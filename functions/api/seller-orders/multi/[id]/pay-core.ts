@@ -23,6 +23,7 @@ import {
   getLatestActiveReleaseForProduct,
   prepareIssueDigitalFileGrantStatement,
 } from '../../../../services/r2_digital_delivery_service';
+import { provisionSellerRemoteMcpItem } from '../../../../services/seller_remote_mcp_service';
 
 interface Env {
   DB: D1Database;
@@ -782,6 +783,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const nowIso = new Date().toISOString();
       const batchStatements: any[] = [];
       const claimedReservedCodeChecks: Array<{ codeId: string; childOrderId: string }> = [];
+      const remoteMcpPendingProvision: Array<{
+        orderId: string;
+        sellerId: string;
+        productId: string;
+        bundleCampaignId: string | null;
+        sku: string;
+        leaseHours: number;
+      }> = [];
       const needsAffRecompute =
         hasAffBreakdownCol &&
         pendingChildren.some((co: any) => Number(co.is_affiliate_order || 0) === 1);
@@ -899,11 +908,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             let keyMissing = false;
             let isManualService = false;
             let isR2File = false;
+            let isRemoteMcp = false;
+            let remoteMcpSku = '';
+            let remoteMcpLeaseHours = 0;
             let r2OriginProductId = '';
 
             if (!reservedCode && co.product_id) {
               const prodModeRow = await env.DB.prepare(`
-                SELECT sp.fulfillment_mode, sp.origin_product_id,
+                SELECT sp.fulfillment_mode, sp.origin_product_id, sp.sku, sp.billing_mode, sp.billing_interval_hours,
                        sp_orig.fulfillment_mode AS orig_fulfillment_mode,
                        dc.delivery_mode AS digital_delivery_mode
                 FROM seller_products sp
@@ -915,6 +927,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 .first<{
                   fulfillment_mode?: string;
                   origin_product_id?: string;
+                  sku?: string;
+                  billing_mode?: string;
+                  billing_interval_hours?: number;
                   orig_fulfillment_mode?: string;
                   digital_delivery_mode?: string;
                 }>()
@@ -928,6 +943,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               const digMode = String((prodModeRow as any)?.digital_delivery_mode || '').toUpperCase();
               isManualService = effMode === 'MANUAL_SERVICE';
               isR2File = effMode === 'R2_FILE' || digMode === 'R2_FILE';
+              isRemoteMcp = effMode === 'REMOTE_MCP' || digMode === 'REMOTE_MCP';
+              remoteMcpSku = String((prodModeRow as any)?.sku || '').trim();
+              if (String((prodModeRow as any)?.billing_mode || '').toUpperCase() === 'PREPAID_CYCLE') {
+                remoteMcpLeaseHours = Math.max(0, Number((prodModeRow as any)?.billing_interval_hours || 0));
+              }
               r2OriginProductId = String(prodModeRow?.origin_product_id || '').trim();
             }
 
@@ -973,6 +993,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
                 );
               }
+            } else if (isRemoteMcp) {
+              remoteMcpPendingProvision.push({
+                orderId: String(co.id),
+                sellerId: String(co.seller_id || ''),
+                productId: String(co.product_id || '0'),
+                bundleCampaignId: co.bundle_campaign_id ? String(co.bundle_campaign_id) : null,
+                sku: remoteMcpSku,
+                leaseHours: remoteMcpLeaseHours,
+              });
+              batchStatements.push(
+                env.DB.prepare(`
+                  UPDATE seller_orders
+                  SET status = 'PAID', payment_method = 'CORE', payment_channel = 'CORE', affiliate_wholesale_reserved_core = 0, pending_manual_code = 1, hold_until = ?, updated_at = ?${affUpdateSql}
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                `).bind(digitalHoldUntil, nowIso, ...affBindVal, co.id),
+                env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
+              );
             } else if (isManualService) {
               batchStatements.push(
                 env.DB.prepare(`
@@ -1181,6 +1218,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ownerToken: expectedOwner,
         });
         throw fulfillErr;
+      }
+
+      for (const target of remoteMcpPendingProvision) {
+        try {
+          const expiresAtUnix =
+            target.leaseHours > 0 ? Math.floor(Date.now() / 1000) + target.leaseHours * 3600 : null;
+          const remoteItemId = target.bundleCampaignId ? `bundle:${target.productId}` : target.productId;
+          const provRes = await provisionSellerRemoteMcpItem({
+            db: env.DB,
+            env,
+            sellerId: target.sellerId,
+            orderId: target.orderId,
+            itemId: remoteItemId,
+            sku: target.sku,
+            quantity: 1,
+            expiresAtUnix,
+          });
+          if (provRes.ok) {
+            const deliveredText = provRes.deliverables.map((d) => d.code_or_token).join('\n');
+            await env.DB
+              .prepare(
+                `UPDATE seller_orders
+                 SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
+                 WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
+              )
+              .bind(deliveredText, new Date().toISOString(), target.orderId)
+              .run()
+              .catch(() => {});
+          }
+        } catch {}
       }
 
       const settledChildren = await loadAllChildOrders();

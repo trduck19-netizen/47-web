@@ -11,9 +11,11 @@ import {
   AlertCircle,
   KeyRound,
   RefreshCw,
+  Fingerprint,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { authService } from '../services/authService';
+import { isWebAuthnSupported, loginWithPasskeyFlow } from '../utils/webauthnClient';
 import { calculatePasswordStrength, isValidUsername, isValidEmail } from '../utils/cryptoUtils';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
@@ -173,6 +175,49 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [isOpen, IS_GOOGLE_OAUTH_ENABLED]);
 
+  const googleLoginBtnRef = useRef<HTMLDivElement | null>(null);
+  const googleRegBtnRef = useRef<HTMLDivElement | null>(null);
+  const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
+  const passkeySupported = isWebAuthnSupported();
+
+  const handlePasskeyLogin = async () => {
+    setIsPasskeyLoading(true);
+    setErrorMessage(null);
+    try {
+      const res = await loginWithPasskeyFlow(loginIdentifier.trim() || undefined);
+      if (!res.success || !res.token) {
+        setErrorMessage(res.error || t('passkeyUi.loginFailed'));
+        return;
+      }
+      const meRes = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${res.token}` },
+        credentials: 'same-origin',
+      }).catch(() => null);
+      const meJson: any = meRes && meRes.ok ? await meRes.json().catch(() => null) : null;
+      const memberData = meJson?.member || res.member || {};
+      const finalUser: UserProfile = {
+        id: String(memberData.id || ''),
+        username: String(memberData.username || ''),
+        displayName: String(memberData.display_name || memberData.username || ''),
+        email: String(memberData.email || ''),
+        role: (memberData.role || 'MEMBER') as any,
+        avatar_url: memberData.avatar_url,
+        wallet_balance: Number(memberData.balance || 0),
+        session_token: res.token,
+        created_at: memberData.created_at || new Date().toISOString(),
+        last_login: new Date().toISOString(),
+      };
+      authService.saveSession(finalUser, res.token, true);
+      onShowToast(t('passkeyUi.loginSuccessTitle'), t('passkeyUi.loginSuccessDesc'), 'success');
+      onSuccess(finalUser);
+      onClose('success');
+    } catch (err: any) {
+      setErrorMessage(err?.message || t('passkeyUi.loginFailed'));
+    } finally {
+      setIsPasskeyLoading(false);
+    }
+  };
+
   const handleGoogleLogin = async (response: any) => {
     const credential = response?.credential;
     if (!credential) return;
@@ -195,6 +240,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setIsLoading(false);
     }
   };
+
+  // Render official Google Identity Services button (works on Safari/Firefox/Incognito where One Tap prompt() is suppressed)
+  useEffect(() => {
+    if (!isOpen || !IS_GOOGLE_OAUTH_ENABLED || (tab !== 'login' && tab !== 'register')) return;
+    let attempts = 0;
+    const renderIfReady = () => {
+      const gsi = (window as any)?.google?.accounts?.id;
+      const targetEl = tab === 'login' ? googleLoginBtnRef.current : googleRegBtnRef.current;
+      if (!gsi || !targetEl) return false;
+      try {
+        gsi.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleLogin,
+        });
+        targetEl.innerHTML = '';
+        gsi.renderButton(targetEl, {
+          theme: 'outline',
+          size: 'large',
+          shape: 'pill',
+          width: Math.min(360, targetEl.clientWidth || 320),
+          text: tab === 'login' ? 'signin_with' : 'signup_with',
+          locale: language,
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (renderIfReady()) return;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (renderIfReady() || attempts >= 15) {
+        window.clearInterval(timer);
+      }
+    }, 300);
+    return () => window.clearInterval(timer);
+  }, [isOpen, IS_GOOGLE_OAUTH_ENABLED, googleClientId, tab, language]);
 
   const handleGoogleButtonClick = () => {
     if (typeof window === 'undefined') return;
@@ -709,6 +791,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 )}
               </button>
 
+              {/* Passkey Sign-in Button (WebAuthn) */}
+              {passkeySupported && (
+                <button
+                  type="button"
+                  onClick={() => void handlePasskeyLogin()}
+                  disabled={isLoading || isPasskeyLoading}
+                  className="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {isPasskeyLoading ? (
+                    <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <Fingerprint className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{isPasskeyLoading ? t('passkeyUi.loginBusy') : t('passkeyUi.loginBtn')}</span>
+                </button>
+              )}
+
               {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
               {IS_GOOGLE_OAUTH_ENABLED && (
                 <>
@@ -717,11 +816,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div className="relative bg-card px-3 text-[11px] text-muted-foreground uppercase">{t('authStrict.k46')}</div>
                   </div>
 
+                  <div ref={googleLoginBtnRef} className="w-full flex justify-center min-h-[40px]" />
+
                   <button
                     type="button"
                     onClick={handleGoogleButtonClick}
                     disabled={isLoading}
-                    className="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 active:scale-98"
+                    className="w-full py-2 sm:py-2.5 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 active:scale-98"
                   >
                     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -922,11 +1023,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div className="relative bg-card px-3 text-[11px] text-muted-foreground uppercase">{t('authStrict.k61')}</div>
                   </div>
 
+                  <div ref={googleRegBtnRef} className="w-full flex justify-center min-h-[40px]" />
+
                   <button
                     type="button"
                     onClick={handleGoogleButtonClick}
                     disabled={isLoading}
-                    className="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-semibold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 active:scale-98"
+                    className="w-full py-2 sm:py-2.5 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 active:scale-98"
                   >
                     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />

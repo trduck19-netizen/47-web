@@ -779,6 +779,9 @@ export async function verifyStoreApiAccess(
 
   // 4. Case C: Web Member Session Fallback (tối ưu 1 D1 RTT qua db.batch khi token là signed JWT)
   const bearerClean = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  const requestedSellerId = String(
+    request.headers.get('X-Seller-Id') || request.headers.get('x-seller-id') || ''
+  ).trim();
   let resolvedMember: any = null;
   let seller: any = null;
   let subRole: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' = 'OWNER';
@@ -800,6 +803,7 @@ export async function verifyStoreApiAccess(
               FROM seller_subaccounts sa
               JOIN sellers s ON sa.seller_id = s.id
               WHERE sa.member_id = ? AND s.deleted_at IS NULL
+              ORDER BY CASE WHEN UPPER(s.status) = 'ACTIVE' THEN 0 WHEN UPPER(s.status) = 'TRIAL' THEN 1 ELSE 2 END, sa.created_at ASC
               LIMIT 1
             `)
             .bind(verified.userId),
@@ -823,14 +827,25 @@ export async function verifyStoreApiAccess(
               };
             }
             resolvedMember = memRow;
-            if (memRow.id === verified.userId) {
-              seller = batchRes?.[1]?.results?.[0] || null;
-              if (!seller) {
-                const subRow = batchRes?.[2]?.results?.[0] || null;
+            // Only resolve default seller from fast-path when caller did NOT specify X-Seller-Id
+            if (!requestedSellerId && memRow.id === verified.userId) {
+              const ownRow = batchRes?.[1]?.results?.[0] || null;
+              const subRow = batchRes?.[2]?.results?.[0] || null;
+              const isDormantAutoShopFast =
+                Boolean(ownRow) &&
+                String(ownRow?.status || '').toUpperCase() === 'DORMANT' &&
+                (ownRow?.is_auto_provisioned === undefined || Number(ownRow.is_auto_provisioned) === 1);
+              if (!ownRow || isDormantAutoShopFast) {
                 if (subRow) {
                   seller = subRow;
                   subRole = subRow.sub_role;
+                } else if (ownRow) {
+                  seller = ownRow;
+                  subRole = 'OWNER';
                 }
+              } else {
+                seller = ownRow;
+                subRole = 'OWNER';
               }
             }
           }
@@ -884,9 +899,6 @@ export async function verifyStoreApiAccess(
   }
 
   const memberId = resolvedMember.id;
-  const requestedSellerId = String(
-    request.headers.get('X-Seller-Id') || request.headers.get('x-seller-id') || ''
-  ).trim();
 
   if (!seller) {
     if (requestedSellerId) {

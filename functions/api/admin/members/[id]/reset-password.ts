@@ -175,6 +175,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const revokeKeyIso = new Date(revokedAtMs).toISOString();
+    await env.DB.prepare(`
+      UPDATE user_ai_api_keys
+      SET is_active = 0, revoked_at = COALESCE(revoked_at, ?), updated_at = ?
+      WHERE member_id = ? AND is_active = 1
+    `).bind(revokeKeyIso, revokeKeyIso, member.id).run().catch(() => {});
+    await env.DB.prepare('DELETE FROM member_passkeys WHERE member_id = ?')
+      .bind(member.id)
+      .run()
+      .catch(() => {});
+
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',
       action: 'ADMIN_RESET_MEMBER_PASSWORD',

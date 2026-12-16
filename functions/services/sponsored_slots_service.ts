@@ -2987,9 +2987,10 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
                     `UPDATE sponsored_campaigns
                      SET starts_at = ?, ends_at = ?, total_paid_core = total_paid_core + ?, current_term_paid_core = ?,
                          daily_rate_core = ?, status = 'ACTIVE', updated_at = ?
-                     WHERE id = ? AND ends_at <= ?`
+                     WHERE id = ? AND status IN ('ACTIVE', 'PAUSED_OOS') AND ends_at <= ?`
                   )
                   .bind(nowIso, newEnd, renewCost, renewCost, Math.max(1, Math.round(renewCost / days)), nowIso, camp.id, nowIso),
+                db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_renew_campaign_invariant') END`),
                 db
                   .prepare("UPDATE sponsored_financial_ops SET status = 'COMPLETED', updated_at = ? WHERE id = ?")
                   .bind(nowIso, renewOpId),

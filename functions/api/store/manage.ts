@@ -824,14 +824,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const existingRow: any = await env.DB.prepare('SELECT title FROM store_products WHERE id = ? LIMIT 1').bind(productId).first();
+      const existingRow: any = await env.DB.prepare('SELECT * FROM store_products WHERE id = ? LIMIT 1').bind(productId).first();
       const productTitle = existingRow?.title || productId;
 
       // 1. Xóa trong D1 (xóa unsold codes, hard delete hoặc soft-delete nếu có FK orders)
       await deleteStoreProductD1(env.DB, productId);
 
       // 2. Ghi nhận Tombstone chống hồi sinh
-      await recordSoftDelete(env.DB, 'store_product', productId);
+      await recordSoftDelete(env.DB, {
+        recordType: 'store_product',
+        recordId: productId,
+        title: productTitle,
+        actor: auth.actor,
+        originalData: existingRow || { id: productId, title: productTitle },
+        env,
+        request,
+        context,
+      });
       const delStoreList = (await getSettingD1<string[]>(env.DB, 'wcg_deleted_store_products', [])) || [];
       if (!delStoreList.includes(productId)) {
         delStoreList.push(productId);

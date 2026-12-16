@@ -167,7 +167,7 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
       });
     }
     let cycleId = String(body?.cycle_id || body?.cycleId || '').trim();
-    let amountVnd = Number(body?.amount_vnd ?? body?.amountVnd ?? 0);
+    let amountVnd = 0;
     if (!cycleId) {
       const pendingCycle = await db
         .prepare(
@@ -185,12 +185,12 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
         });
       }
       cycleId = pendingCycle.id;
-      if (!(amountVnd > 0)) amountVnd = Number(pendingCycle.amount_vnd || sub.unit_price_core || 0);
-    } else if (!(amountVnd > 0)) {
+      amountVnd = Number(pendingCycle.amount_vnd || sub.unit_price_core || 0);
+    } else {
       const cycRow = await db
-        .prepare('SELECT amount_vnd FROM seller_billing_cycles WHERE id = ? AND subscription_id = ? LIMIT 1')
+        .prepare('SELECT id, amount_vnd FROM seller_billing_cycles WHERE id = ? AND subscription_id = ? LIMIT 1')
         .bind(cycleId, sub.id)
-        .first<{ amount_vnd: number }>()
+        .first<{ id: string; amount_vnd: number }>()
         .catch(() => null);
       if (!cycRow) {
         return new Response(JSON.stringify({ success: false, code: 'BILLING_CYCLE_NOT_FOUND', error: 'Billing cycle not found for subscription.' }), {

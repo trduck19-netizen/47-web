@@ -98,8 +98,23 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
       setInputError(t('voucherHub.errNotFound'));
       return;
     }
-    if (!platformWalletEnabled && (found as any).tier === 'platform') {
+    if (!platformWalletEnabled && found.voucherType !== 'shop') {
       setInputError(t('pw.errPlatformVoucherRequiresWallet'));
+      return;
+    }
+    if (found.voucherType === 'shop' && sellerId && found.sellerId && found.sellerId !== sellerId) {
+      setInputError(t('voucherManualErr.wrongShop'));
+      return;
+    }
+    if (found.totalUsage > 0 && Number(found.usedCount || 0) >= found.totalUsage) {
+      setInputError(t('voucherManualErr.exhausted'));
+      return;
+    }
+    const nowMs = Date.now();
+    const startMs = found.startDate ? Date.parse(found.startDate) : NaN;
+    const endMs = found.endDate ? Date.parse(found.endDate) : NaN;
+    if (!found.isActive || (Number.isFinite(startMs) && nowMs < startMs) || (Number.isFinite(endMs) && nowMs > endMs)) {
+      setInputError(t('voucherManualErr.expired'));
       return;
     }
 
@@ -112,7 +127,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
       return;
     }
     if (productTotal < found.minOrderValue) {
-      setInputError(t('voucherHub.errMinOrder', { amount: formatCurrency(found.minOrderValue) }));
+      setInputError(t('voucherHub.errMinOrder', { amount: formatCurrency(found.minOrderValue, language) }));
       return;
     }
 
@@ -192,7 +207,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
           </span>
           <span className="text-xs font-extrabold mt-1">
             {voucher.discountType === 'fixed'
-              ? formatCurrency(voucher.discountValue)
+              ? formatCurrency(voucher.discountValue, language)
               : t('voucherHub.offPercent', { val: voucher.discountValue })}
           </span>
         </div>
@@ -270,11 +285,11 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
             <div className="flex items-center gap-2 flex-wrap mt-1.5 text-[10px] text-slate-500 dark:text-slate-400">
               <span>
                 {voucher.minOrderValue > 0
-                  ? t('voucherHub.minOrder', { amount: formatCurrency(voucher.minOrderValue) })
+                  ? t('voucherHub.minOrder', { amount: formatCurrency(voucher.minOrderValue, language) })
                   : t('voucherHub.noMinOrder')}
               </span>
               {voucher.discountType === 'percent' && voucher.maxDiscount && (
-                <span>• {t('voucherHub.maxCap', { amount: formatCurrency(voucher.maxDiscount) })}</span>
+                <span>• {t('voucherHub.maxCap', { amount: formatCurrency(voucher.maxDiscount, language) })}</span>
               )}
               {tier === 'shop' && voucher.firstShopOrderOnly && (
                 <span className="px-1.5 py-0.2 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-semibold">
@@ -310,7 +325,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
               </span>
             ) : (
               <span className="text-[11px] font-medium text-rose-500">
-                {t('voucherHub.buyMoreNeeded', { amount: formatCurrency(diffNeeded) })}
+                {t('voucherHub.buyMoreNeeded', { amount: formatCurrency(diffNeeded, language) })}
               </span>
             )}
             <div className="flex items-center gap-2 shrink-0">
@@ -468,7 +483,7 @@ export const ShopeeCouponModal: React.FC<ShopeeCouponModalProps> = ({
             <div className="text-slate-600 dark:text-slate-400">
               {t('voucherHub.savingsLabel')}{' '}
               <strong className="text-[#ee4d2d] text-sm font-extrabold">
-                {formatCurrency(stackingPreview.totalSavings)}
+                {formatCurrency(stackingPreview.totalSavings, language)}
               </strong>
             </div>
           </div>

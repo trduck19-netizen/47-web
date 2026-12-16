@@ -359,9 +359,13 @@ async function main() {
         new TextEncoder().encode(JSON.stringify({ type: 'webauthn.create', challenge: regOpt.options.challenge, origin }))
       );
       const regRpHash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(new URL(origin).hostname)));
-      const regAuthDataBytes = new Uint8Array(37);
+      const credIdBytes = new TextEncoder().encode(credId);
+      const regAuthDataBytes = new Uint8Array(55 + credIdBytes.length);
       regAuthDataBytes.set(regRpHash, 0);
       regAuthDataBytes[32] = 0x41; // UP (0x01) | AT (0x40)
+      regAuthDataBytes[53] = (credIdBytes.length >> 8) & 0xff;
+      regAuthDataBytes[54] = credIdBytes.length & 0xff;
+      regAuthDataBytes.set(credIdBytes, 55);
       const regAuthDataB64 = base64UrlEncode(regAuthDataBytes);
 
       const regVerifyRes = await handlePasskeyRoutes({

@@ -42,6 +42,7 @@ import { addressService, type UserAddress } from '../services/addressService';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import { UniversalQrPaymentBox, type UniversalQrSessionData } from './checkout/UniversalQrPaymentBox';
+import { X402TxVerifyBox } from './checkout/X402TxVerifyBox';
 import { CountryFlagSvg } from './common/CountryFlagSvg';
 import {
   pickPreferredCheckoutMethod,
@@ -649,6 +650,19 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setIdempotencyKey(newKey);
     }
   }, [product?.id]);
+
+  // [P1-24] Rotate Idempotency-Key whenever qty, variant/package, voucher, or payment method changes
+  useEffect(() => {
+    if (!product) return;
+    setIdempotencyKey(generateSecureIdempotencyKey());
+  }, [
+    product?.id,
+    quantity,
+    selectedPackage?.id,
+    selectedShopVoucher?.code,
+    selectedPlatformVoucher?.code,
+    paymentMethod,
+  ]);
 
   const [liveStock, setLiveStock] = useState<number | null>(null);
 
@@ -1872,25 +1886,31 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     }
 
     if (isRiskChecking) return;
+    if (isSellerProduct) {
+      if (isRiskBlocked) {
+        setQrStatus('idle');
+        onShowToast(t('checkoutModal.toastQrCreateErrorTitle'), t('shopRisk.blockedGenericDesc'), 'error');
+        return;
+      }
+      if (isRiskHighUnacked) {
+        setQrStatus('idle');
+        onShowToast(t('checkoutModal.toastQrCreateErrorTitle'), t('shopRisk.highAckRequiredHint'), 'error');
+        return;
+      }
+    }
+    const freshQrIdemKey = generateSecureIdempotencyKey();
+    setIdempotencyKey(freshQrIdemKey);
     setQrStatus('creating');
     try {
       const token = user.session_token || localStorage.getItem('pine_auth_token') || '';
 
       if (isSellerProduct) {
-        if (isRiskBlocked) {
-          onShowToast(t('checkoutModal.toastQrCreateErrorTitle'), t('shopRisk.blockedGenericDesc'), 'error');
-          return;
-        }
-        if (isRiskHighUnacked) {
-          onShowToast(t('checkoutModal.toastQrCreateErrorTitle'), t('shopRisk.highAckRequiredHint'), 'error');
-          return;
-        }
         const res = await fetch('/api/seller-orders/multi', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`,
-            'Idempotency-Key': idempotencyKey,
+            'Idempotency-Key': freshQrIdemKey,
           },
           body: JSON.stringify({
             items: [
@@ -4322,6 +4342,20 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                               {paymentMethod === 'crypto' ? t('sellerCrypto.openPayBtn') : t('sellerAlipay.openPayBtn')}
                             </span>
                           </a>
+                        )}
+
+                        {directGatewaySession.provider === 'X402_DIRECT' && directGatewaySession.parentId && (
+                          <X402TxVerifyBox
+                            parentOrderId={directGatewaySession.parentId}
+                            sellerId={directGatewaySession.payeeSellerId || directGatewaySession.sellerId || sellerIdForLookup || undefined}
+                            payCurrency={directGatewaySession.payCurrency}
+                            getHeaders={() => ({
+                              Authorization: `Bearer ${user?.session_token || localStorage.getItem('pine_auth_token') || ''}`,
+                            })}
+                            onVerified={() => {
+                              void handleUniversalQrPaidConfirmed(directGatewaySession.parentId);
+                            }}
+                          />
                         )}
 
                         {qrStatus === 'expired' ? (

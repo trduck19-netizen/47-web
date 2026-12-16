@@ -1417,5 +1417,42 @@
       "x402": "x402 Direct (USDC)",
       "uqr": "Universal QR"
     }
+  },
+  "x402Verify": {
+    "title": "Verify On-Chain USDC Transaction (X402 Direct)",
+    "placeholder": "Paste transaction hash 0x... (tx_hash)",
+    "submitBtn": "Verify Transaction",
+    "verifyingBtn": "Verifying on-chain...",
+    "errEmpty": "Please paste your transaction hash (tx_hash) starting with 0x.",
+    "errInvalidHash": "tx_hash must start with 0x and contain 64 hex characters.",
+    "errFailed": "Could not verify the on-chain transaction yet. Wait 1–2 blocks and retry.",
+    "successMsg": "On-chain transaction verified! Delivering your order..."
+  },
+  "passkeyUi": {
+    "loginBtn": "Sign in with Passkey (Touch ID / Face ID)",
+    "loginBusy": "Verifying Passkey...",
+    "loginFailed": "Passkey sign-in failed or was cancelled.",
+    "loginSuccessTitle": "Signed in with Passkey",
+    "loginSuccessDesc": "Welcome back!",
+    "cardTitle": "Passkeys (Passwordless Sign-In)",
+    "cardDesc": "Sign in quickly and phishing-resistantly with fingerprint, Face ID, or a WebAuthn security key.",
+    "unsupported": "Your current browser or device does not support Passkeys (WebAuthn).",
+    "labelPlaceholder": "Device name (e.g. MacBook Pro, iPhone...)",
+    "addBtn": "Add Passkey",
+    "addingBtn": "Registering Passkey...",
+    "emptyList": "No Passkeys registered yet.",
+    "deleteBtn": "Remove",
+    "confirmDeleteBtn": "Confirm Remove",
+    "cancelBtn": "Cancel",
+    "addedSuccess": "Passkey registered successfully!",
+    "deletedSuccess": "Passkey removed from your account.",
+    "addError": "Could not register a Passkey on this device.",
+    "lastUsedLabel": "Last used",
+    "neverUsed": "Never used"
+  },
+  "voucherManualErr": {
+    "wrongShop": "This voucher belongs to a different store.",
+    "exhausted": "This voucher has reached its usage limit.",
+    "expired": "This voucher is expired or not active yet."
   }
 }

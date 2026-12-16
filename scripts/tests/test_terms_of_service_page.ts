@@ -272,10 +272,7 @@ async function main() {
     `);
 
     const jwtSecret = 'test_terms_acceptance_jwt_secret_key_32bytes';
-    const token = await createSignedToken(
-      { userId: 'usr_terms_1', role: 'USER', email: 'buyer@example.com' },
-      jwtSecret
-    );
+    const token = await createSignedToken('usr_terms_1', jwtSecret);
     sqlite
       .prepare(
         "INSERT INTO members (id, username, display_name, email, role, status, session_token) VALUES (?, ?, ?, ?, 'USER', 'ACTIVE', ?)"

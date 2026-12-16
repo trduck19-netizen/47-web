@@ -194,12 +194,23 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string>('');
 
   const clearAdminFlags = () => {
-    localStorage.removeItem('pine_admin_authenticated');
-    sessionStorage.removeItem('pine_admin_authenticated');
-    localStorage.removeItem('pine_auth_token');
-    sessionStorage.removeItem('pine_auth_token');
-    localStorage.removeItem('pine_auth_user');
-    sessionStorage.removeItem('pine_auth_user');
+    const keysToClear = [
+      'pine_admin_authenticated',
+      'pine_auth_token',
+      'pine_auth_user',
+      'pine_admin_sync_key',
+      'wcg_admin_sync_key',
+      'pine_admin_api_key',
+      'wcg_admin_api_key',
+    ];
+    for (const k of keysToClear) {
+      try {
+        localStorage.removeItem(k);
+      } catch {}
+      try {
+        sessionStorage.removeItem(k);
+      } catch {}
+    }
   };
 
   /**

@@ -142,7 +142,12 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     unreadCount: sellerUnreadMessages,
     setUnreadCount: setSellerUnreadMessages,
   } = useUnreadSummaryPolling({
-    enabled: Boolean(currentUserId && sellerSnapshot.hasSeller && sellerSnapshot.subRole !== 'MANAGE_STOCK'),
+    enabled: Boolean(
+      currentUserId &&
+        sellerSnapshot.hasSeller &&
+        sellerSnapshot.subRole !== 'MANAGE_STOCK' &&
+        sellerSnapshot.subRole !== 'MARKETING'
+    ),
     apiPrefix: '/api/seller/messages',
     intervalMs: 12000,
     pausePolling: activeTab === 'messages',

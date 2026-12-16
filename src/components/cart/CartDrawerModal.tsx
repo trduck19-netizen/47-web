@@ -53,6 +53,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { PHYSICAL_DEFAULT_IMAGE_URL, sanitizeImageUrl } from '../../utils/safeImageUrl';
 import QRCode from 'qrcode';
 import { UniversalQrPaymentBox, type UniversalQrSessionData } from '../checkout/UniversalQrPaymentBox';
+import { X402TxVerifyBox } from '../checkout/X402TxVerifyBox';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import {
   pickPreferredCheckoutMethod,
@@ -622,14 +623,23 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     });
   }, [activeShopGroups, activeChildOrders]);
 
-  // Resume active order when returning from MoMo / Crypto / Alipay (?gateway_return=...&order_id=...)
+  // Resume active order when returning from MoMo / Crypto / Alipay / Universal QR (?gateway_return=...&order_id=...)
   useEffect(() => {
     if (!isOpen || !currentUser || activeParentOrder || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const retGw = String(params.get('gateway_return') || '').toLowerCase();
-    if (!['momo', 'crypto', 'alipay'].includes(retGw)) return;
+    if (!['momo', 'crypto', 'alipay', 'universal_qr'].includes(retGw)) return;
     const retOrderId = params.get('order_id');
     if (!retOrderId) return;
+    // Strip handled return query parameters immediately so closing/reopening cart or F5 never loops
+    params.delete('gateway_return');
+    params.delete('order_id');
+    params.delete('seller_id');
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash || ''}`;
+    try {
+      window.history.replaceState(null, '', cleanUrl);
+    } catch {}
     fetch(`/api/seller-orders/multi/${encodeURIComponent(retOrderId)}`, { headers: getHeaders() })
       .then((r) => r.json())
       .then((data) => {
@@ -2606,6 +2616,28 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                                                       <ExternalLink className="w-3.5 h-3.5" />
                                                       <span>{t('sellerCrypto.openPayBtn')}</span>
                                                     </a>
+                                                  )}
+                                                  {cryptoSession.provider === 'X402_DIRECT' && activeParentOrder?.id && (
+                                                    <X402TxVerifyBox
+                                                      parentOrderId={activeParentOrder.id}
+                                                      sellerId={payeeSellerId}
+                                                      payCurrency={cryptoSession.payCurrency}
+                                                      getHeaders={getHeaders}
+                                                      onVerified={() => {
+                                                        fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrder.id)}`, {
+                                                          headers: getHeaders(),
+                                                        })
+                                                          .then((r) => r.json())
+                                                          .then((d) => {
+                                                            if (d?.success && d?.parent_order) {
+                                                              setActiveParentOrder(d.parent_order);
+                                                              setActiveChildOrders(d.child_orders || []);
+                                                              setActiveShopGroups(Array.isArray(d.shop_groups) ? d.shop_groups : []);
+                                                            }
+                                                          })
+                                                          .catch(() => {});
+                                                      }}
+                                                    />
                                                   )}
                                                   <div className="text-[11px] text-amber-800 dark:text-amber-300 font-semibold flex items-center justify-center gap-1.5">
                                                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />

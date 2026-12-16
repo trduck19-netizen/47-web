@@ -303,7 +303,12 @@ export const App: React.FC = () => {
     if (typeof window !== 'undefined') {
       const path = stripLangPrefix(window.location.pathname).toLowerCase();
       const hash = window.location.hash.toLowerCase();
-      return path === '/gio-hang' || path === '/cart' || hash === '#cart' || hash === '#gio-hang';
+      const searchParams = new URLSearchParams(window.location.search);
+      const retGw = String(searchParams.get('gateway_return') || '').toLowerCase();
+      const hasGatewayReturn =
+        ['momo', 'crypto', 'alipay', 'universal_qr'].includes(retGw) &&
+        Boolean(searchParams.get('order_id'));
+      return hasGatewayReturn || path === '/gio-hang' || path === '/cart' || hash === '#cart' || hash === '#gio-hang';
     }
     return false;
   });

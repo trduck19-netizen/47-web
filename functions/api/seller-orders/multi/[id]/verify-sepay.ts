@@ -117,9 +117,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const pendingRows = pendingRes?.results || [];
     if (pendingRows.length === 0) {
+      const parentStatus = String(parentOrder.status || '').toUpperCase();
+      if (parentStatus === 'EXPIRED' || parentStatus === 'CANCELLED') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            matched: false,
+            code: 'ORDER_EXPIRED',
+            error: 'Đơn hàng đã hết hạn hoặc bị hủy, không thể xác nhận thanh toán.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (parentStatus === 'PAID' || parentStatus === 'COMPLETED') {
+        return new Response(
+          JSON.stringify({ success: true, matched: true, message: 'Đơn hàng đã được xác nhận thanh toán.' }),
+          { status: 200, headers: { ...CORS_HEADERS, 'X-Epoch-Skip': '1' } }
+        );
+      }
       return new Response(
-        JSON.stringify({ success: true, matched: true, message: 'Đơn hàng đã được xác nhận thanh toán.' }),
-        { status: 200, headers: { ...CORS_HEADERS, 'X-Epoch-Skip': '1' } }
+        JSON.stringify({
+          success: false,
+          matched: false,
+          code: 'NO_PENDING_ORDERS',
+          error: `Đơn hàng đang ở trạng thái ${parentStatus || 'UNKNOWN'} và không còn mục chờ thanh toán.`,
+        }),
+        { status: 409, headers: CORS_HEADERS }
       );
     }
 
@@ -144,7 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
         .bind(payeeSellerId)
         .first<SellerSepayConfigRow>();
-      if (!cfg || !cfg.api_token_encrypted || Number(cfg.admin_locked) === 1) {
+      if (!cfg || Number(cfg.is_enabled) !== 1 || !cfg.api_token_encrypted || Number(cfg.admin_locked) === 1) {
         continue;
       }
       checkedSellers++;

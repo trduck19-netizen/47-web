@@ -1417,5 +1417,42 @@
       "x402": "Thanh toán x402 (USDC)",
       "uqr": "QR Đa Quốc Gia"
     }
+  },
+  "x402Verify": {
+    "title": "Xác nhận giao dịch USDC trên chuỗi (X402 Direct)",
+    "placeholder": "Dán mã giao dịch 0x... (tx_hash)",
+    "submitBtn": "Xác minh giao dịch",
+    "verifyingBtn": "Đang xác minh on-chain...",
+    "errEmpty": "Vui lòng dán mã giao dịch (tx_hash) bắt đầu bằng 0x.",
+    "errInvalidHash": "Mã tx_hash phải có dạng 0x và dài 66 ký tự hex.",
+    "errFailed": "Chưa xác minh được giao dịch on-chain. Vui lòng chờ 1–2 block và thử lại.",
+    "successMsg": "Xác minh giao dịch on-chain thành công! Đang giao mã ngay..."
+  },
+  "passkeyUi": {
+    "loginBtn": "Đăng nhập bằng Passkey (Vân tay / Face ID)",
+    "loginBusy": "Đang xác thực Passkey...",
+    "loginFailed": "Đăng nhập Passkey thất bại hoặc đã bị hủy.",
+    "loginSuccessTitle": "Đăng nhập Passkey thành công",
+    "loginSuccessDesc": "Chào mừng bạn quay lại sàn!",
+    "cardTitle": "Passkey (Đăng nhập không mật khẩu)",
+    "cardDesc": "Đăng nhập nhanh và chống giả mạo bằng vân tay, Face ID hoặc khóa bảo mật phần cứng WebAuthn.",
+    "unsupported": "Trình duyệt hoặc thiết bị hiện tại chưa hỗ trợ Passkey (WebAuthn).",
+    "labelPlaceholder": "Tên thiết bị (vd: MacBook Pro, iPhone 16...)",
+    "addBtn": "Thêm Passkey mới",
+    "addingBtn": "Đang đăng ký Passkey...",
+    "emptyList": "Bạn chưa đăng ký Passkey nào.",
+    "deleteBtn": "Xóa",
+    "confirmDeleteBtn": "Xác nhận xóa",
+    "cancelBtn": "Hủy",
+    "addedSuccess": "Đã đăng ký Passkey thành công!",
+    "deletedSuccess": "Đã xóa Passkey khỏi tài khoản.",
+    "addError": "Không thể đăng ký Passkey trên thiết bị này.",
+    "lastUsedLabel": "Dùng gần nhất",
+    "neverUsed": "Chưa sử dụng"
+  },
+  "voucherManualErr": {
+    "wrongShop": "Mã giảm giá này chỉ áp dụng cho gian hàng khác.",
+    "exhausted": "Mã giảm giá này đã hết lượt sử dụng.",
+    "expired": "Mã giảm giá này đã hết hạn hoặc chưa đến thời gian áp dụng."
   }
 }

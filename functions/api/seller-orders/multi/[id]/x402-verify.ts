@@ -76,6 +76,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 403, headers: CORS_HEADERS }
       );
     }
+    if (parentOrder.status === 'PAYING_CORE') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'ORDER_PAYMENT_IN_PROGRESS',
+          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, vui lòng đợi hoàn tất trước khi xác minh X402.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
 
     if (parentOrder.platform_voucher_code || Number(parentOrder.platform_discount_core || 0) > 0) {
       return new Response(

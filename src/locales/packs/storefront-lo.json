@@ -1417,5 +1417,42 @@
       "x402": "ຊຳລະໂດຍກົງ x402 (USDC)",
       "uqr": "QR ສາກົນຫຼາຍປະເທດ"
     }
+  },
+  "x402Verify": {
+    "title": "ຢືນຢັນທຸລະກຳ USDC ໃນເຊນ (X402 Direct)",
+    "placeholder": "ວາງລະຫັດທຸລະກຳ 0x... (tx_hash)",
+    "submitBtn": "ຢືນຢັນທຸລະກຳ",
+    "verifyingBtn": "ກຳລັງກວດສອບໃນເຊນ...",
+    "errEmpty": "ກະລຸນາວາງລະຫັດທຸລະກຳ (tx_hash) ທີ່ຂຶ້ນຕົ້ນດ້ວຍ 0x.",
+    "errInvalidHash": "tx_hash ຕ້ອງຂຶ້ນຕົ້ນດ້ວຍ 0x ແລະ ມີ 64 ຕົວອັກສອນ hex.",
+    "errFailed": "ຍັງບໍ່ສາມາດຢືນຢັນທຸລະກຳໃນເຊນໄດ້. ລໍຖ້າ 1–2 ບລັອກແລ້ວລອງໃໝ່.",
+    "successMsg": "ຢືນຢັນທຸລະກຳສຳເລັດ! ກຳລັງສົ່ງລະຫັດໃຫ້ທ່ານ..."
+  },
+  "passkeyUi": {
+    "loginBtn": "ເຂົ້າສູ່ລະບົບດ້ວຍ Passkey (ລາຍນິ້ວມື / Face ID)",
+    "loginBusy": "ກຳລັງຢືນຢັນ Passkey...",
+    "loginFailed": "ການເຂົ້າສູ່ລະບົບດ້ວຍ Passkey ລົ້ມເຫຼວ ຫຼື ຖືກຍົກເລີກ.",
+    "loginSuccessTitle": "ເຂົ້າສູ່ລະບົບດ້ວຍ Passkey ສຳເລັດ",
+    "loginSuccessDesc": "ຍິນດີຕ້ອນຮັບກັບຄືນ!",
+    "cardTitle": "Passkey (ເຂົ້າສູ່ລະບົບໂດຍບໍ່ໃຊ້ລະຫັດຜ່ານ)",
+    "cardDesc": "ເຂົ້າສູ່ລະບົບໄວ ແລະ ປອດໄພດ້ວຍລາຍນິ້ວມື, Face ID ຫຼື ກະແຈ WebAuthn.",
+    "unsupported": "ບຣາວເຊີ ຫຼື ອຸປະກອນນີ້ຍັງບໍ່ຮອງຮັບ Passkey (WebAuthn).",
+    "labelPlaceholder": "ຊື່ອຸປະກອນ (ເຊັ່ນ: MacBook Pro, iPhone...)",
+    "addBtn": "ເພີ່ມ Passkey",
+    "addingBtn": "ກຳລັງລົງທະບຽນ Passkey...",
+    "emptyList": "ຍັງບໍ່ມີ Passkey ທີ່ລົງທະບຽນ.",
+    "deleteBtn": "ລຶບ",
+    "confirmDeleteBtn": "ຢືນຢັນການລຶບ",
+    "cancelBtn": "ຍົກເລີກ",
+    "addedSuccess": "ລົງທະບຽນ Passkey ສຳເລັດແລ້ວ!",
+    "deletedSuccess": "ລຶບ Passkey ອອກຈາກບັນຊີແລ້ວ.",
+    "addError": "ບໍ່ສາມາດລົງທະບຽນ Passkey ໃນອຸປະກອນນີ້ໄດ້.",
+    "lastUsedLabel": "ໃຊ້ຫຼ້າສຸດ",
+    "neverUsed": "ຍັງບໍ່ເຄີຍໃຊ້"
+  },
+  "voucherManualErr": {
+    "wrongShop": "ຄູປອງນີ້ໃຊ້ໄດ້ກັບຮ້ານຄ້າອື່ນເທົ່ານັ້ນ.",
+    "exhausted": "ຄູປອງນີ້ຖືກໃຊ້ໝົດແລ້ວ.",
+    "expired": "ຄູປອງນີ້ໝົດອາຍຸ ຫຼື ຍັງບໍ່ທັນເປີດໃຊ້."
   }
 }

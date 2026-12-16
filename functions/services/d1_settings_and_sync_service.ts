@@ -1758,9 +1758,7 @@ export async function purgeOrphanedInventoryCodesD1(db: D1Database): Promise<voi
       WHERE status != 'SOLD'
       AND (
         product_id IN (SELECT id FROM store_products WHERE is_active = 0)
-        OR product_id IN (SELECT sku FROM store_products WHERE is_active = 0 AND sku IS NOT NULL AND sku != '')
         OR product_id IN (SELECT id FROM utilities WHERE is_active = 0)
-        OR product_id IN (SELECT sku FROM utilities WHERE is_active = 0 AND sku IS NOT NULL AND sku != '')
       )
     `).run().catch(() => {});
   } catch {}

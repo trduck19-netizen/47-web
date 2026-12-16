@@ -514,6 +514,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             revoked_at = COALESCE(revoked_at, ?)
         WHERE member_id = ? AND is_active = 1
       `).bind(revokeKeyIso, member.id).run().catch(() => {});
+      await env.DB.prepare('DELETE FROM member_passkeys WHERE member_id = ?')
+        .bind(member.id)
+        .run()
+        .catch(() => {});
 
       await Promise.all([
         env.DB.prepare('DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?')

@@ -247,6 +247,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .catch(() => {});
     }
 
+    if (Number(cfg.is_enabled) !== 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'GATEWAY_INACTIVE',
+          error: 'Cổng SePay trực tiếp của gian hàng hiện đang tắt.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     if (transferType !== 'in' || amount <= 0) {
       return new Response(
         JSON.stringify({ success: true, message: 'Bỏ qua giao dịch tiền ra hoặc số tiền <= 0.' }),

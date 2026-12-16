@@ -162,10 +162,7 @@ async function main() {
     try {
       const nowIso = new Date().toISOString();
       const expIso = new Date(Date.now() + 1800_000).toISOString();
-      const buyerToken = await createSignedToken(
-        { id: 'mem_ocr114', username: 'ocrbuyer', role: 'USER', email: 'ocr114@example.com' },
-        JWT_SECRET
-      );
+      const buyerToken = await createSignedToken('mem_ocr114', JWT_SECRET);
       const rawAiKey = 'wcg_ai_usr_suite114_test_key_0000000000000000000000000000';
       const aiKeyHash = await computeSha256(rawAiKey);
       const encCreds = await encryptGatewaySecret(JSON.stringify({ api_key: 'easyslip_test_key_114' }), CODE_KEY);
@@ -442,10 +439,7 @@ async function main() {
       const sellerWallet = '0x1111111111111111111111111111111111111111';
       const usdcBase = '0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913'.toLowerCase();
       const txHash = '0x' + 'a'.repeat(64);
-      const buyerToken = await createSignedToken(
-        { id: 'mem_x402b', username: 'x402buyer', role: 'USER', email: 'x402b@example.com' },
-        JWT_SECRET
-      );
+      const buyerToken = await createSignedToken('mem_x402b', JWT_SECRET);
       const periodEndFuture = new Date(Date.now() + 24 * 3600_000).toISOString();
       await db.batch([
         db.prepare(`INSERT INTO members (id, username, full_name, email, password_hash, role, status, session_token, created_at, updated_at)
@@ -585,10 +579,7 @@ async function main() {
     const db = harness.db as unknown as D1Database;
     try {
       const nowIso = new Date().toISOString();
-      const sellerTok = await createSignedToken(
-        { id: 'mem_wd114', username: 'wdseller', role: 'SELLER', email: 'wd114@example.com' },
-        JWT_SECRET
-      );
+      const sellerTok = await createSignedToken('mem_wd114', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO system_settings (key, value, updated_at)
                     VALUES ('wcg_marketplace_config_v1', ?, ?)`).bind(JSON.stringify({ platform_wallet_enabled: true, withdraw_approval_threshold_core: 500 }), nowIso),
@@ -648,10 +639,7 @@ async function main() {
     const db = harness.db as unknown as D1Database;
     try {
       const nowIso = new Date().toISOString();
-      const userTok = await createSignedToken(
-        { id: 'mem_pk114', username: 'pk114', role: 'USER', email: 'pk114@example.com' },
-        JWT_SECRET
-      );
+      const userTok = await createSignedToken('mem_pk114', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO members (id, username, full_name, email, password_hash, role, status, session_token, created_at, updated_at)
                     VALUES ('mem_pk114', 'pk114', 'PK User', 'pk114@example.com', 'h', 'USER', 'ACTIVE', ?, ?, ?)`).bind(userTok, nowIso, nowIso),
@@ -760,10 +748,7 @@ async function main() {
     const db = harness.db as unknown as D1Database;
     try {
       const nowIso = new Date().toISOString();
-      const sellerTok = await createSignedToken(
-        { id: 'mem_r2q114', username: 'r2qseller', role: 'SELLER', email: 'r2q114@example.com' },
-        JWT_SECRET
-      );
+      const sellerTok = await createSignedToken('mem_r2q114', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO system_settings (key, value, updated_at)
                     VALUES ('wcg_ai_automation_config_v1', ?, ?)`).bind(

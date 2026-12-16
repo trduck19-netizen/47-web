@@ -22,6 +22,7 @@ import {
   releaseSellerVoucherRedemptionsByOrder,
   validatePlatformVoucher,
   claimPlatformVoucherSlot,
+  releasePlatformVoucherAtomic,
   recordPlatformVoucherSubsidy,
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
@@ -772,50 +773,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Pha 2: Trừ ví Core người mua (có hoàn tác kho/mã nếu không trừ được tiền)
-    let debitRes: any;
-    try {
-      debitRes = await env.DB.prepare(`
-        UPDATE members
-        SET balance = balance - ?, updated_at = ?
-        WHERE id = ? AND balance >= ?
-      `).bind(buyerPayCore, nowIso, buyer.id, buyerPayCore).run();
-    } catch (debitErr) {
-      await rollbackStockOrCode();
-      throw debitErr;
-    }
-
-    const debitChanges = Number(debitRes?.meta?.changes ?? debitRes?.changes ?? 0);
-    if (debitChanges !== 1) {
-      await rollbackStockOrCode();
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: 'Số dư không đủ hoặc có giao dịch khác đang thực hiện cùng lúc.',
-          code: 'BALANCE_RACE_CONFLICT',
-        }),
-        { status: 409, headers: CORS_HEADERS }
-      );
-    }
-
+    // Pha 2: Giữ lượt dùng Voucher (chưa trừ ví Core ở bước này — ví Core chỉ trừ nguyên tử cùng lúc chốt đơn trong Pha 3 db.batch())
     let platformVoucherClaimedThisTx = false;
     const rollbackAllOnVoucherRace = async () => {
       await releaseSellerVoucherRedemptionsByOrder(env.DB, orderId);
       if (platformVoucherClaimedThisTx && appliedPlatformVoucher?.id) {
-        await env.DB.prepare('DELETE FROM voucher_redemptions WHERE order_id = ? AND UPPER(code) = ?')
-          .bind(orderId, String(appliedPlatformVoucher.code || '').toUpperCase())
-          .run()
-          .catch(() => {});
-        await env.DB.prepare('UPDATE vouchers SET usage_count = MAX(0, usage_count - 1) WHERE id = ?')
-          .bind(appliedPlatformVoucher.id)
-          .run()
-          .catch(() => {});
+        await releasePlatformVoucherAtomic(env.DB, {
+          parentOrderId: orderId,
+          voucherCode: appliedPlatformVoucher.code,
+          voucherId: appliedPlatformVoucher.id,
+          nowIso: new Date().toISOString(),
+        }).catch(() => {});
       }
-      await env.DB.prepare(`
-        UPDATE members
-        SET balance = balance + ?, updated_at = ?
-        WHERE id = ?
-      `).bind(buyerPayCore, new Date().toISOString(), buyer.id).run().catch(() => {});
       await rollbackStockOrCode();
     };
 
@@ -862,15 +831,47 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       throw voucherClaimErr;
     }
 
-    // Pha 3: Batch chốt đơn nguyên tử (nếu lỗi bất ngờ -> hoàn tác cả tiền lẫn kho/mã & voucher)
+    // Pha 3: Batch chốt đơn nguyên tử (trừ ví Core + kiểm changes()=1 + ghi wallet_transactions + SOLD + cộng pending + HOLD ledger + INSERT seller_orders trong 1 db.batch())
+    const walletTxId = `wtx_core_${orderId}`;
     const finalizeStatements: any[] = [];
+    if (buyerPayCore > 0) {
+      finalizeStatements.push(
+        env.DB.prepare(`
+          UPDATE members
+          SET balance = balance - ?, updated_at = ?
+          WHERE id = ? AND balance >= ?
+        `).bind(buyerPayCore, nowIso, buyer.id, buyerPayCore),
+        env.DB.prepare(`
+          SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_buyer_balance_invariant') END
+        `),
+        env.DB.prepare(`
+          INSERT INTO wallet_transactions (
+            id, member_id, member_email, type, amount, balance_before, balance_after,
+            description, status, created_at, order_id
+          )
+          SELECT ?, id, COALESCE(email, ''), 'ORDER_PAYMENT', ?, balance + ?, balance, ?, 'COMPLETED', ?, ?
+          FROM members WHERE id = ?
+        `).bind(
+          walletTxId,
+          -buyerPayCore,
+          buyerPayCore,
+          `Mua lẻ bằng ví Core (Đơn hàng ${orderCode} - ${product.name})`,
+          nowIso,
+          orderId,
+          buyer.id
+        )
+      );
+    }
     if (!usesStockQuantity && availableCode?.id) {
       finalizeStatements.push(
         env.DB.prepare(`
           UPDATE seller_codes
           SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
           WHERE id = ? AND status = 'RESERVED' AND order_id = ?
-        `).bind(orderId, nowIso, nowIso, availableCode.id, orderId)
+        `).bind(orderId, nowIso, nowIso, availableCode.id, orderId),
+        env.DB.prepare(`
+          SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_code_sold_invariant') END
+        `)
       );
     }
 
@@ -1055,12 +1056,59 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await env.DB.batch(finalizeStatements);
     } catch (finalizeErr: any) {
       await rollbackAllOnVoucherRace();
-      if (validatedBounty && /malformed JSON|bad_bounty_invariant/i.test(String(finalizeErr?.message || ''))) {
+      const errMsg = String(finalizeErr?.message || '');
+      if (/malformed JSON|bad_buyer_balance_invariant|bad_code_sold_invariant|bad_bounty_invariant/i.test(errMsg)) {
+        if (/bad_bounty_invariant/i.test(errMsg)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'BOUNTY_ALREADY_MATCHED',
+              error: 'Yêu cầu săn hàng Bounty vừa được khớp đơn khác hoặc đã hết hạn.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+        if (/bad_code_sold_invariant/i.test(errMsg)) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: 'Mã kho vừa thay đổi trạng thái trong lúc chốt đơn. Vui lòng thử lại.',
+              code: 'STOCK_RACE_CONFLICT',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+        if (buyerPayCore > 0) {
+          const freshBuyer = await env.DB.prepare('SELECT id, balance, email, username FROM members WHERE id = ? LIMIT 1')
+            .bind(buyer.id)
+            .first<any>()
+            .catch(() => null);
+          if (!freshBuyer || Number(freshBuyer.balance || 0) < buyerPayCore || /bad_buyer_balance_invariant/i.test(errMsg)) {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                error: 'Số dư không đủ hoặc có giao dịch khác đang thực hiện cùng lúc.',
+                code: 'BALANCE_RACE_CONFLICT',
+              }),
+              { status: 409, headers: CORS_HEADERS }
+            );
+          }
+        }
+        if (validatedBounty) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'BOUNTY_ALREADY_MATCHED',
+              error: 'Yêu cầu săn hàng Bounty vừa được khớp đơn khác hoặc đã hết hạn.',
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
         return new Response(
           JSON.stringify({
             success: false,
-            code: 'BOUNTY_ALREADY_MATCHED',
-            error: 'Yêu cầu săn hàng Bounty vừa được khớp đơn khác hoặc đã hết hạn.',
+            error: 'Mã kho vừa thay đổi trạng thái trong lúc chốt đơn. Vui lòng thử lại.',
+            code: 'STOCK_RACE_CONFLICT',
           }),
           { status: 409, headers: CORS_HEADERS }
         );

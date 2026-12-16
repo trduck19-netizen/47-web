@@ -283,10 +283,7 @@ async function main() {
     `);
 
     const jwtSecret = 'test_moit_policy_acceptance_secret_32bytes';
-    const token = await createSignedToken(
-      { userId: 'usr_moit_1', role: 'USER', email: 'buyer.moit@example.com' },
-      jwtSecret
-    );
+    const token = await createSignedToken('usr_moit_1', jwtSecret);
     sqlite
       .prepare("INSERT INTO members (id, username, display_name, email, role, status, session_token) VALUES (?, ?, ?, ?, 'USER', 'ACTIVE', ?)")
       .run('usr_moit_1', 'moitbuyer', 'MOIT Buyer', 'buyer.moit@example.com', token);

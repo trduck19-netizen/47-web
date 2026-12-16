@@ -297,10 +297,10 @@ async function run() {
 
     // Seed D1 fixtures for (d), (e), (f), (h), (i)
     const nowIso = new Date().toISOString();
-    const adminToken = await createSignedToken(adminId, 'ADMIN', JWT_SECRET, 'admin109');
-    const ownerAToken = await createSignedToken(ownerAId, 'MEMBER', JWT_SECRET, 'owner109a');
-    const ownerBToken = await createSignedToken(ownerBId, 'MEMBER', JWT_SECRET, 'owner109b');
-    const buyerToken = await createSignedToken(buyerId, 'MEMBER', JWT_SECRET, 'buyer109');
+    const adminToken = await createSignedToken(adminId, JWT_SECRET);
+    const ownerAToken = await createSignedToken(ownerAId, JWT_SECRET);
+    const ownerBToken = await createSignedToken(ownerBId, JWT_SECRET);
+    const buyerToken = await createSignedToken(buyerId, JWT_SECRET);
 
     const insMem = raw.prepare(
       `INSERT INTO members (id, username, full_name, email, password_hash, role, status, balance, trust_score, admin_scopes, session_token, created_at)

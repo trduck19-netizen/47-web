@@ -1,8 +1,8 @@
 {
-  "maxTotalErrors": 801,
-  "baselineSha": "52c7487c",
-  "updatedAt": "2026-12-16T21:06:23.456Z",
-  "filesWithDebtCount": 129,
+  "maxTotalErrors": 799,
+  "baselineSha": "cf499aeb",
+  "updatedAt": "2026-12-16T21:44:35.780Z",
+  "filesWithDebtCount": 127,
   "byFile": {
     "functions/api/admin/audit-log.ts": 1,
     "functions/api/admin/automation/status.ts": 1,
@@ -14,10 +14,8 @@
     "functions/api/admin/security-logs/index.ts": 3,
     "functions/api/admin/sellers/index.ts": 1,
     "functions/api/admin/settings/index.ts": 3,
-    "functions/api/admin/store/first-purchase/[id].ts": 1,
     "functions/api/admin/store/products/[id]/codes.ts": 1,
     "functions/api/admin/utilities/[id]/stock.ts": 2,
-    "functions/api/admin/utilities/first-purchase/[id].ts": 1,
     "functions/api/admin/withdrawals/[id]/mark-paid.ts": 1,
     "functions/api/auth/me.ts": 3,
     "functions/api/auth/register.ts": 1,

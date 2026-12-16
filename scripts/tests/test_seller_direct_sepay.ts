@@ -949,6 +949,7 @@ async function main() {
     ['sel_a', 'lock']
   );
   const cfgA = state.sepayConfigs.find((c) => c.seller_id === 'sel_a')!;
+  cfgA.is_enabled = 1;
   cfgA.unauth_fail_count_1h = 0;
   cfgA.unauth_fail_window_started_at = null;
   const failStatuses: number[] = [];

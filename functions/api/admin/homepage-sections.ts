@@ -118,16 +118,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       actor: auth.adminName || 'Admin',
     });
 
-    await logAdminAudit(
-      env.DB,
-      auth.adminId || 'usr_admin',
-      auth.adminName || 'Admin',
-      'UPDATE_HOMEPAGE_SECTIONS',
-      'system_settings',
-      'homepage_sections',
+    await logAdminAudit(env.DB, {
+      actorName: auth.adminName || 'Admin',
+      actorEmail: auth.adminEmail || auth.adminId || '',
+      action: 'UPDATE_HOMEPAGE_SECTIONS',
+      targetId: 'homepage_sections',
+      ipAddress: request.headers.get('cf-connecting-ip') || '127.0.0.1',
       details,
-      request.headers.get('cf-connecting-ip') || '127.0.0.1'
-    ).catch(() => {});
+    }).catch(() => {});
 
     return new Response(
       JSON.stringify({

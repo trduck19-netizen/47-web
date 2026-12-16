@@ -1417,5 +1417,42 @@
       "x402": "ชำระตรง x402 (USDC)",
       "uqr": "QR สากลหลายประเทศ"
     }
+  },
+  "x402Verify": {
+    "title": "ยืนยันธุรกรรม USDC บนเชน (X402 Direct)",
+    "placeholder": "วางแฮชธุรกรรม 0x... (tx_hash)",
+    "submitBtn": "ยืนยันธุรกรรม",
+    "verifyingBtn": "กำลังตรวจสอบบนเชน...",
+    "errEmpty": "กรุณาวางแฮชธุรกรรม (tx_hash) ที่ขึ้นต้นด้วย 0x",
+    "errInvalidHash": "tx_hash ต้องขึ้นต้นด้วย 0x และมีเลขฐานสิบหก 64 ตัว",
+    "errFailed": "ยังไม่สามารถยืนยันธุรกรรมบนเชนได้ กรุณารอ 1–2 บล็อกแล้วลองใหม่",
+    "successMsg": "ยืนยันธุรกรรมบนเชนสำเร็จ กำลังส่งมอบสินค้า..."
+  },
+  "passkeyUi": {
+    "loginBtn": "เข้าสู่ระบบด้วย Passkey (ลายนิ้วมือ / Face ID)",
+    "loginBusy": "กำลังยืนยัน Passkey...",
+    "loginFailed": "เข้าสู่ระบบด้วย Passkey ไม่สำเร็จหรือถูกยกเลิก",
+    "loginSuccessTitle": "เข้าสู่ระบบด้วย Passkey สำเร็จ",
+    "loginSuccessDesc": "ยินดีต้อนรับกลับมา!",
+    "cardTitle": "Passkey (เข้าสู่ระบบไร้รหัสผ่าน)",
+    "cardDesc": "เข้าสู่ระบบอย่างรวดเร็วและปลอดภัยด้วยลายนิ้วมือ Face ID หรือคีย์ความปลอดภัย WebAuthn",
+    "unsupported": "เบราว์เซอร์หรืออุปกรณ์นี้ยังไม่รองรับ Passkey (WebAuthn)",
+    "labelPlaceholder": "ชื่ออุปกรณ์ (เช่น MacBook Pro, iPhone...)",
+    "addBtn": "เพิ่ม Passkey",
+    "addingBtn": "กำลังลงทะเบียน Passkey...",
+    "emptyList": "ยังไม่มี Passkey ที่ลงทะเบียน",
+    "deleteBtn": "ลบ",
+    "confirmDeleteBtn": "ยืนยันการลบ",
+    "cancelBtn": "ยกเลิก",
+    "addedSuccess": "ลงทะเบียน Passkey สำเร็จ!",
+    "deletedSuccess": "ลบ Passkey ออกจากบัญชีแล้ว",
+    "addError": "ไม่สามารถลงทะเบียน Passkey บนอุปกรณ์นี้ได้",
+    "lastUsedLabel": "ใช้ล่าสุด",
+    "neverUsed": "ยังไม่เคยใช้"
+  },
+  "voucherManualErr": {
+    "wrongShop": "โค้ดส่วนลดนี้ใช้ได้กับร้านค้าอื่นเท่านั้น",
+    "exhausted": "โค้ดส่วนลดนี้ถูกใช้ครบสิทธิ์แล้ว",
+    "expired": "โค้ดส่วนลดนี้หมดอายุหรือยังไม่เปิดใช้งาน"
   }
 }

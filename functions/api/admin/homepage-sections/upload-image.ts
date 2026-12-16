@@ -253,16 +253,17 @@ async function recordTinyPngCall(db: D1Database, isSuccess: boolean, errorMessag
     tracker.dailyCalls += 1;
 
     await db.prepare(`
-      INSERT INTO system_settings (key, value, description, updated_at)
-      VALUES ('tinypng_usage_tracker', ?, 'TinyPNG API Usage Stats (Monthly max 500, Daily max 20)', datetime('now'))
+      INSERT INTO system_settings (key, value, updated_at)
+      VALUES ('tinypng_usage_tracker', ?, datetime('now'))
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
     `).bind(JSON.stringify(tracker)).run();
 
     if (!isSuccess && errorMessage) {
+      const logId = `sec_tpng_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       await db.prepare(`
-        INSERT INTO security_logs (action, details, ip_address, created_at)
-        VALUES ('TINYPNG_API_ERROR', ?, '127.0.0.1', datetime('now'))
-      `).bind(JSON.stringify({ error: errorMessage, tracker, timestamp: now.toISOString() })).run().catch(() => null);
+        INSERT INTO security_logs (id, action, details, ip_address, created_at)
+        VALUES (?, 'TINYPNG_API_ERROR', ?, '127.0.0.1', datetime('now'))
+      `).bind(logId, JSON.stringify({ error: errorMessage, tracker, timestamp: now.toISOString() })).run().catch(() => null);
     }
   } catch (e) {
     console.warn('[TinyPNG Tracker] Failed to record call:', e);

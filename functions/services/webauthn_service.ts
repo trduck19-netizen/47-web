@@ -202,7 +202,7 @@ export async function verifyWebAuthnAssertionSignature(params: {
 
     const newSignCount =
       ((authData[33] << 24) | (authData[34] << 16) | (authData[35] << 8) | authData[36]) >>> 0;
-    if (params.previousSignCount > 0 && newSignCount > 0 && newSignCount <= params.previousSignCount) {
+    if (params.previousSignCount > 0 && newSignCount <= params.previousSignCount) {
       return { ok: false, error: 'PASSKEY_SIGN_COUNT_CLONE_SUSPECTED' };
     }
 
@@ -243,14 +243,16 @@ export async function verifyWebAuthnAssertionSignature(params: {
 }
 
 /**
- * Verifies WebAuthn registration `authenticatorData` (Wave P2 MEDIUM #16):
- * requires >= 37 bytes, constant-time SHA-256(expectedRpId) match on bytes[0..31],
- * User Present flag (UP = 0x01), and Attested Credential Data flag (AT = 0x40).
+ * Verifies WebAuthn registration `authenticatorData`:
+ * requires >= 55 bytes (37 header + 16 AAGUID + 2 credentialIdLength + credentialId),
+ * constant-time SHA-256(expectedRpId) match on bytes[0..31], User Present (UP = 0x01),
+ * Attested Credential Data (AT = 0x40), and verifies extracted credentialId against expectedCredentialId.
  */
 export async function verifyWebAuthnRegistrationAuthenticatorData(params: {
   authenticatorDataB64: string;
   expectedRpId: string;
-}): Promise<{ ok: boolean; signCount?: number; error?: string }> {
+  expectedCredentialId?: string;
+}): Promise<{ ok: boolean; signCount?: number; attestedCredentialId?: string; error?: string }> {
   try {
     const raw = String(params.authenticatorDataB64 || '').trim();
     if (!raw) return { ok: false, error: 'MISSING_AUTHENTICATOR_DATA' };
@@ -270,7 +272,33 @@ export async function verifyWebAuthnRegistrationAuthenticatorData(params: {
 
     const signCount =
       ((authData[33] << 24) | (authData[34] << 16) | (authData[35] << 8) | authData[36]) >>> 0;
-    return { ok: true, signCount };
+
+    // WebAuthn Level 2 §6.5.1: attestedCredentialData = 16-byte AAGUID (37..52) + 2-byte big-endian length (53..54) + credId
+    if (authData.length < 55) {
+      return { ok: false, error: 'ATTESTED_CREDENTIAL_DATA_TRUNCATED' };
+    }
+    const credIdLen = (authData[53] << 8) | authData[54];
+    if (credIdLen <= 0 || authData.length < 55 + credIdLen) {
+      return { ok: false, error: 'ATTESTED_CREDENTIAL_ID_INVALID' };
+    }
+    const credIdBytes = authData.slice(55, 55 + credIdLen);
+    const attestedCredentialId = base64UrlEncode(credIdBytes);
+
+    if (params.expectedCredentialId) {
+      const expectedClean = String(params.expectedCredentialId).trim();
+      const rawUtf8Match = (() => {
+        try {
+          return new TextDecoder().decode(credIdBytes) === expectedClean;
+        } catch {
+          return false;
+        }
+      })();
+      if (attestedCredentialId !== expectedClean && !rawUtf8Match) {
+        return { ok: false, error: 'CREDENTIAL_ID_MISMATCH' };
+      }
+    }
+
+    return { ok: true, signCount, attestedCredentialId };
   } catch {
     return { ok: false, error: 'INVALID_AUTHENTICATOR_DATA' };
   }

@@ -495,7 +495,7 @@ async function main() {
   await runTest('T8: Admin 0-Core Free Grant, Instant Suspend Forfeit & API Endpoints (Auth / Public)', async () => {
     const { sqlite, db } = bootstrapDb();
     const jwtSecret = 'test_sponsored_jwt_secret_32bytes_len';
-    const memberTok = await createSignedToken({ userId: 'm1', role: 'USER', email: 'm1@example.com' }, jwtSecret);
+    const memberTok = await createSignedToken('m1', jwtSecret);
     sqlite.prepare("INSERT INTO members (id, email, balance, session_token) VALUES ('m1', 'm1@example.com', 100000, ?)").run(memberTok);
     sqlite.prepare("INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score) VALUES ('s1', 'm1', 'Seed Shop', 'seed-shop', 'ACTIVE', 75)").run();
 

@@ -1041,15 +1041,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ).toUpperCase();
       const isManualService = !isPhysical && effFulfillMode === 'MANUAL_SERVICE';
       let isR2File = !isPhysical && effFulfillMode === 'R2_FILE';
-      if (!isPhysical && !isManualService && !isR2File) {
+      let isRemoteMcp = !isPhysical && effFulfillMode === 'REMOTE_MCP';
+      if (!isPhysical && !isManualService && !isR2File && !isRemoteMcp) {
         const dcRow = await env.DB.prepare(
           'SELECT delivery_mode FROM seller_product_digital_configs WHERE product_id = ? LIMIT 1'
         )
           .bind(sourceProductId)
           .first<{ delivery_mode?: string }>()
           .catch(() => null);
-        if (String(dcRow?.delivery_mode || '').toUpperCase() === 'R2_FILE') {
+        const digMode = String(dcRow?.delivery_mode || '').toUpperCase();
+        if (digMode === 'R2_FILE') {
           isR2File = true;
+        } else if (digMode === 'REMOTE_MCP') {
+          isRemoteMcp = true;
         }
       }
       const usesStockQuantity = isPhysical || isManualService;
@@ -1081,6 +1085,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             { status: validatedBundle ? 409 : 400, headers: CORS_HEADERS }
           );
         }
+      } else if (isRemoteMcp) {
+        // REMOTE_MCP provisions credentials dynamically via seller MCP endpoint after payment settlement
+        availableCode = null;
       } else {
         const codesRes = await env.DB.prepare(`
           SELECT id FROM seller_codes
@@ -1953,18 +1960,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 5. Pha 1 (Reserve-First): Khóa kho vật lý / giữ mã số + trích nguyên tử vốn sỉ Affiliate của chủ Shop A
+    // 5. Pha 1 (Reserve-First): Khóa kho vật lý / giữ mã số; vốn sỉ Affiliate được trích nguyên tử trong Pha 2 db.batch()
     const reservedItems: typeof itemsToReserve = [];
-    const deductedWholesale: Array<{ ownerMemberId: string; amount: number }> = [];
+    const wholesaleReserveByMember = new Map<string, { amount: number; productNames: string[] }>();
 
     const rollbackReservedItems = async () => {
       const rbIso = new Date().toISOString();
-      for (const d of deductedWholesale) {
-        await env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
-          .bind(d.amount, rbIso, d.ownerMemberId)
-          .run()
-          .catch(() => {});
-      }
       for (const item of reservedItems) {
         if (item.usesStockQuantity) {
           await env.DB.prepare('UPDATE seller_products SET stock_quantity = stock_quantity + 1, updated_at = ? WHERE id = ?')
@@ -2034,28 +2035,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           reservedItems.push(item);
         }
 
-        // Trích tạm vốn sỉ nguyên tử từ Ví Core chủ Shop A cho đơn Liên Shop DIRECT_SEPAY
+        // Gom vốn sỉ Affiliate theo chủ Shop A để trích nguyên tử trong Pha 2 db.batch() cùng lúc tạo đơn
         if (item.affiliateWholesaleCore > 0 && item.resellerOwnerMemberId) {
-          const wRes: any = await env.DB.prepare(`
-            UPDATE members
-            SET balance = balance - ?, updated_at = ?
-            WHERE id = ? AND balance >= ?
-          `)
-            .bind(item.affiliateWholesaleCore, nowIso, item.resellerOwnerMemberId, item.affiliateWholesaleCore)
-            .run();
-          const wChanges = Number(wRes?.meta?.changes ?? wRes?.changes ?? 0);
-          if (wChanges !== 1) {
-            await rollbackReservedItems();
-            return new Response(
-              JSON.stringify({
-                success: false,
-                error: `Chủ gian hàng bán lại vừa không đủ hạn mức Ví Core ứng vốn cho sản phẩm Liên Shop "${item.productName}". Vui lòng thử lại bằng Ví Core.`,
-                code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
-              }),
-              { status: 409, headers: CORS_HEADERS }
-            );
-          }
-          deductedWholesale.push({ ownerMemberId: item.resellerOwnerMemberId, amount: item.affiliateWholesaleCore });
+          const cur = wholesaleReserveByMember.get(item.resellerOwnerMemberId) || { amount: 0, productNames: [] };
+          cur.amount += item.affiliateWholesaleCore;
+          cur.productNames.push(item.productName);
+          wholesaleReserveByMember.set(item.resellerOwnerMemberId, cur);
         }
       }
 
@@ -2158,6 +2143,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         platformDiscountCore
       ),
     ];
+
+    for (const [ownerMemberId, wInfo] of wholesaleReserveByMember.entries()) {
+      batchStatements.push(
+        env.DB.prepare(`
+          UPDATE members
+          SET balance = balance - ?, updated_at = ?
+          WHERE id = ? AND balance >= ?
+        `).bind(wInfo.amount, nowIso, ownerMemberId, wInfo.amount),
+        env.DB.prepare(`
+          SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_affiliate_wholesale_invariant') END
+        `)
+      );
+    }
 
     for (const [partnershipId, info] of creditReserveByPartnership.entries()) {
       batchStatements.push(
@@ -2480,6 +2478,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             code: 'BOUNTY_ALREADY_MATCHED',
             error: 'Yêu cầu săn hàng Bounty vừa được khớp với đơn hàng khác hoặc đã hết hạn. Toàn bộ giữ mã đã được giải phóng.',
             error_en: 'Bounty request was already matched or expired. All reservations released.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      if (
+        wholesaleReserveByMember.size > 0 &&
+        /malformed JSON|bad_affiliate_wholesale_invariant/i.test(String(batchErr?.message || ''))
+      ) {
+        const firstProduct = Array.from(wholesaleReserveByMember.values())[0]?.productNames?.[0] || 'Affiliate';
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Chủ gian hàng bán lại vừa không đủ hạn mức Ví Core ứng vốn cho sản phẩm Liên Shop "${firstProduct}". Vui lòng thử lại bằng Ví Core.`,
+            code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
           }),
           { status: 409, headers: CORS_HEADERS }
         );

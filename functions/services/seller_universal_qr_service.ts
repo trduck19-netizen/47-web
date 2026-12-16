@@ -896,7 +896,7 @@ export function verifyThaiSlipReceiver(
     return { status: 'MANUAL_REVIEW', reason: 'PROXY_TOO_MASKED' };
   }
 
-  // 2. Masked bank account match (e.g. 'xxx-x-xx482-9' -> '4829' >= 4 digits + receiving_bank_code)
+  // 2. Masked bank account match (e.g. SCB 'xxx-x-xx482-9' or KBank 'xxx-x-x4829-x' -> >= 4 revealed digits + receiving_bank_code)
   if (configuredBankDigits && slipBankDigits) {
     if (configuredBankCode && slipBankId && slipBankId !== configuredBankCode) {
       return { status: 'MISMATCH', reason: `BANK_CODE_MISMATCH:${slipBankId}!=${configuredBankCode}` };
@@ -905,7 +905,28 @@ export function verifyThaiSlipReceiver(
       const checkLen = Math.min(slipBankDigits.length, configuredBankDigits.length);
       const slipTail = slipBankDigits.slice(-checkLen);
       const cfgTail = configuredBankDigits.slice(-checkLen);
-      if (slipTail === cfgTail) {
+
+      // Position-aligned masked pattern match (handles KBank trailing mask like 'xxx-x-x4829-x' against '0123448290')
+      const compactMask = slipBankRaw.replace(/[^0-9xX*]/g, '');
+      const hasMaskChars = /[xX*]/.test(compactMask);
+      let maskedAlignedMatch = false;
+      if (hasMaskChars && compactMask.length >= 4 && compactMask.length <= configuredBankDigits.length) {
+        const alignedCfg = configuredBankDigits.slice(-compactMask.length);
+        let allPositionsOk = true;
+        let literalMatches = 0;
+        for (let i = 0; i < compactMask.length; i++) {
+          const ch = compactMask[i];
+          if (ch === 'x' || ch === 'X' || ch === '*') continue;
+          if (alignedCfg[i] !== ch) {
+            allPositionsOk = false;
+            break;
+          }
+          literalMatches++;
+        }
+        maskedAlignedMatch = allPositionsOk && literalMatches >= 4;
+      }
+
+      if (slipTail === cfgTail || maskedAlignedMatch) {
         if (configuredBankCode && !slipBankId) {
           return { status: 'MANUAL_REVIEW', reason: 'BANK_CODE_MISSING_ON_SLIP' };
         }
@@ -2545,11 +2566,26 @@ export async function settleUniversalQrIntentAtomic(params: {
   settled: boolean;
   alreadyPaid?: boolean;
   noPendingOrders?: boolean;
+  conflictPayingCore?: boolean;
+  platformVoucherBlocked?: boolean;
   outcome?: DirectGatewaySettlementOutcome;
 }> {
   const { db, env, intent, paidMinorAmount, gatewayTransId, actorTag, allowExpiredRecovery = false, ctx } = params;
   if (intent.status === 'PAID') {
     return { settled: false, alreadyPaid: true };
+  }
+
+  // Guard against concurrent PAYING_CORE lock or platform voucher Core-only restriction
+  const parentMeta = await db
+    .prepare('SELECT status, platform_voucher_code, platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1')
+    .bind(intent.parent_order_id)
+    .first<{ status?: string; platform_voucher_code?: string | null; platform_discount_core?: number }>()
+    .catch(() => null);
+  if (parentMeta?.status === 'PAYING_CORE') {
+    return { settled: false, conflictPayingCore: true };
+  }
+  if (parentMeta?.platform_voucher_code || Number(parentMeta?.platform_discount_core || 0) > 0) {
+    return { settled: false, platformVoucherBlocked: true };
   }
 
   const nowIso = new Date().toISOString();
@@ -2577,33 +2613,56 @@ export async function settleUniversalQrIntentAtomic(params: {
 
   let targetOrders = await loadPendingTargets();
 
-  // Recovery chỉ chạy khi Seller duyệt tay LATE_PAID_REVIEW: khôi phục đơn con EXPIRED về PENDING_PAYMENT trước khi bàn giao
+  // Recovery chỉ chạy khi Seller duyệt tay LATE_PAID_REVIEW: khôi phục đơn con EXPIRED về PENDING_PAYMENT một cách nguyên tử
+  // (từ chối mở lại đơn Liên Shop đã hoàn vốn/công nợ và trừ lại tồn kho vật lý/dịch vụ nguyên tử chống bán lố +1)
   if (targetOrders.length === 0 && allowExpiredRecovery) {
     const expiredOrdersRes = await db
       .prepare(`
-        SELECT * FROM seller_orders
-        WHERE parent_order_id = ?
-          AND COALESCE(gateway_payee_seller_id, seller_id) = ?
-          AND status = 'EXPIRED'
-          AND deleted_at IS NULL
-        ORDER BY created_at ASC
+        SELECT so.*, sp.fulfillment_mode AS prod_fulfillment_mode
+        FROM seller_orders so
+        LEFT JOIN seller_products sp ON sp.id = so.product_id
+        WHERE so.parent_order_id = ?
+          AND COALESCE(so.gateway_payee_seller_id, so.seller_id) = ?
+          AND so.status = 'EXPIRED'
+          AND so.deleted_at IS NULL
+        ORDER BY so.created_at ASC
       `)
       .bind(intent.parent_order_id, intent.seller_id)
       .all<any>();
     const expiredAll = expiredOrdersRes?.results || [];
-    const expiredTargets =
-      orderIds.length > 0 ? expiredAll.filter((o: any) => orderIds.includes(String(o.id))) : expiredAll;
+    const expiredTargets = (
+      orderIds.length > 0 ? expiredAll.filter((o: any) => orderIds.includes(String(o.id))) : expiredAll
+    ).filter((eo: any) => Number(eo.is_affiliate_order || 0) !== 1);
     if (expiredTargets.length > 0) {
       const extendedExpiryIso = new Date(Date.now() + 15 * 60_000).toISOString();
-      const recoverStmts: D1PreparedStatement[] = expiredTargets.map((eo: any) =>
-        db
-          .prepare(`
-            UPDATE seller_orders
-            SET status = 'PENDING_PAYMENT', expires_at = ?, updated_at = ?
-            WHERE id = ? AND status = 'EXPIRED' AND deleted_at IS NULL
-          `)
-          .bind(extendedExpiryIso, nowIso, eo.id)
-      );
+      const recoverStmts: D1PreparedStatement[] = [];
+      for (const eo of expiredTargets) {
+        const isStockBased =
+          String(eo.product_type || '').toLowerCase() === 'physical' ||
+          String(eo.prod_fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        if (isStockBased && eo.product_id) {
+          recoverStmts.push(
+            db
+              .prepare(`
+                UPDATE seller_products
+                SET stock_quantity = stock_quantity - 1, updated_at = ?
+                WHERE id = ? AND stock_quantity >= 1
+              `)
+              .bind(nowIso, eo.product_id),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_late_stock_invariant') END`)
+          );
+        }
+        recoverStmts.push(
+          db
+            .prepare(`
+              UPDATE seller_orders
+              SET status = 'PENDING_PAYMENT', expires_at = ?, updated_at = ?
+              WHERE id = ? AND status = 'EXPIRED' AND deleted_at IS NULL
+            `)
+            .bind(extendedExpiryIso, nowIso, eo.id),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_late_order_invariant') END`)
+        );
+      }
       recoverStmts.push(
         db
           .prepare(`
@@ -2613,8 +2672,19 @@ export async function settleUniversalQrIntentAtomic(params: {
           `)
           .bind(extendedExpiryIso, nowIso, intent.parent_order_id)
       );
-      await db.batch(recoverStmts);
-      targetOrders = await loadPendingTargets();
+      try {
+        await db.batch(recoverStmts);
+        targetOrders = await loadPendingTargets();
+      } catch (recErr: any) {
+        if (/malformed JSON|bad_late_/i.test(String(recErr?.message || ''))) {
+          return {
+            settled: false,
+            noPendingOrders: true,
+            outcome: { deliveredCodes: [], anyManualCode: false, settledCount: 0 },
+          };
+        }
+        throw recErr;
+      }
     }
   }
 

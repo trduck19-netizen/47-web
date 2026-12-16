@@ -1031,8 +1031,12 @@ export async function settleSubscriptionCycleFromX402Direct(
 
   const nowIso = new Date().toISOString();
   const intervalH = Math.max(1, Number(cycle.interval_hours || 1));
-  const nextPeriodStart = cycle.period_start || nowIso;
-  const nextPeriodEnd = cycle.period_end || addHoursIso(nextPeriodStart, intervalH);
+  const rawPeriodEndMs = cycle.period_end ? Date.parse(cycle.period_end) : NaN;
+  const isOverduePastPeriod = Number.isFinite(rawPeriodEndMs) && rawPeriodEndMs < Date.now();
+  const nextPeriodStart = isOverduePastPeriod ? nowIso : (cycle.period_start || nowIso);
+  const nextPeriodEnd = isOverduePastPeriod
+    ? addHoursIso(nowIso, intervalH)
+    : (cycle.period_end || addHoursIso(nextPeriodStart, intervalH));
   const nextDueAt = cycle.billing_mode === 'POSTPAID_DAILY' ? addHoursIso(nextPeriodEnd, intervalH) : nextPeriodEnd;
 
   // Atomic cross-endpoint claim: record tx_hash in seller_crypto_transactions + settle billing cycle + subscription in ONE db.batch()
@@ -1913,10 +1917,14 @@ export async function evaluateAndSweepBillingState(
         const maxUnpaidAllowed =
           sub.billing_mode === 'POSTPAID_DAILY' ? Math.max(1, Number(sellerSettings.postpaid_max_unpaid_cycles || 1)) : 1;
 
-        await db
-          .prepare("UPDATE seller_billing_cycles SET status = 'OVERDUE', updated_at = ? WHERE id = ?")
+        const overdueRes: any = await db
+          .prepare("UPDATE seller_billing_cycles SET status = 'OVERDUE', updated_at = ? WHERE id = ? AND status = 'PENDING'")
           .bind(nowIso, activePendingCycle.id)
           .run();
+        if (Number(overdueRes?.meta?.changes ?? overdueRes?.changes ?? 0) !== 1) {
+          // Cycle was concurrently settled (PAID) or cancelled during SePay API check -> abort cut!
+          continue;
+        }
 
         const unpaidRes = await db
           .prepare("SELECT COUNT(*) AS cnt FROM seller_billing_cycles WHERE subscription_id = ? AND status = 'OVERDUE'")
@@ -1926,7 +1934,7 @@ export async function evaluateAndSweepBillingState(
 
         if (overdueCyclesCount < maxUnpaidAllowed) {
           await db
-            .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ?")
+            .prepare("UPDATE seller_billing_subscriptions SET status = 'EXPIRING_SOON', updated_at = ? WHERE id = ? AND status IN ('ACTIVE', 'EXPIRING_SOON')")
             .bind(nowIso, sub.id)
             .run();
           await dispatchBillingAlert(db, env, {
@@ -1951,7 +1959,7 @@ export async function evaluateAndSweepBillingState(
         }
 
         await db
-          .prepare("UPDATE seller_billing_cycles SET cut_alert_sent_at = ?, updated_at = ? WHERE id = ?")
+          .prepare("UPDATE seller_billing_cycles SET cut_alert_sent_at = ?, updated_at = ? WHERE id = ? AND status = 'OVERDUE'")
           .bind(nowIso, nowIso, activePendingCycle.id)
           .run();
         await db
@@ -1960,7 +1968,7 @@ export async function evaluateAndSweepBillingState(
             SET status = 'OVERDUE_CUT_REQUIRED',
                 overdue_since = COALESCE(overdue_since, ?),
                 updated_at = ?
-            WHERE id = ?
+            WHERE id = ? AND status IN ('ACTIVE', 'EXPIRING_SOON')
           `)
           .bind(nowIso, nowIso, sub.id)
           .run();

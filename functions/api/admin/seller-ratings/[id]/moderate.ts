@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (pr) {
         const newStatus = decision === 'APPROVED' ? 'approved' : 'rejected';
         await env.DB
-          .prepare('UPDATE product_reviews SET status = ?, admin_note = ?, updated_at = datetime("now") WHERE id = ?')
+          .prepare("UPDATE product_reviews SET status = ?, admin_note = ?, updated_at = datetime('now') WHERE id = ?")
           .bind(newStatus, reason || (decision === 'APPROVED' ? 'Đã duyệt' : 'Từ chối'), ratingId)
           .run();
 

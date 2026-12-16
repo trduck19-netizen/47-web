@@ -103,10 +103,7 @@ async function main() {
     const db = harness.db as unknown as D1Database;
     try {
       const nowIso = new Date().toISOString();
-      const staffToken = await createSignedToken(
-        { id: 'mem_staff113', username: 'staff113', role: 'USER', email: 'staff113@example.com' },
-        JWT_SECRET
-      );
+      const staffToken = await createSignedToken('mem_staff113', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO members (id, username, full_name, email, password_hash, role, status, session_token, created_at, updated_at)
                     VALUES ('mem_boss113', 'boss113', 'Boss', 'boss113@example.com', 'h', 'SELLER', 'ACTIVE', NULL, ?, ?)`).bind(nowIso, nowIso),
@@ -166,10 +163,7 @@ async function main() {
     const db = harness.db as unknown as D1Database;
     try {
       const nowIso = new Date().toISOString();
-      const buyerToken = await createSignedToken(
-        { id: 'mem_r2b', username: 'r2buyer', role: 'USER', email: 'r2b@example.com' },
-        JWT_SECRET
-      );
+      const buyerToken = await createSignedToken('mem_r2b', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO system_settings (key, value, updated_at)
                     VALUES ('wcg_marketplace_config_v1', ?, ?)`).bind(JSON.stringify({ platform_wallet_enabled: true }), nowIso),
@@ -239,10 +233,7 @@ async function main() {
     try {
       const nowIso = new Date().toISOString();
       const expiredIso = new Date(Date.now() - 96 * 3600_000).toISOString(); // > 72h grace
-      const ownerToken = await createSignedToken(
-        { id: 'mem_saas113', username: 'saas113', role: 'SELLER', email: 'saas113@example.com' },
-        JWT_SECRET
-      );
+      const ownerToken = await createSignedToken('mem_saas113', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO members (id, username, full_name, email, password_hash, role, status, session_token, created_at, updated_at)
                     VALUES ('mem_saas113', 'saas113', 'SaaS Owner', 'saas113@example.com', 'h', 'SELLER', 'ACTIVE', ?, ?, ?)`).bind(ownerToken, nowIso, nowIso),
@@ -311,10 +302,7 @@ async function main() {
       assert.ok(sendSrc.includes('resolveEmailProviderConfig(env.DB'), 'send.ts must use resolveEmailProviderConfig');
 
       // Google OAuth user with oauth_google_disabled_ sentinel sets password without oldPassword
-      const gToken = await createSignedToken(
-        { id: 'mem_g113', username: 'guser113', role: 'USER', email: 'g113@example.com' },
-        JWT_SECRET
-      );
+      const gToken = await createSignedToken('mem_g113', JWT_SECRET);
       await db
         .prepare(`INSERT INTO members (id, username, full_name, email, password_hash, salt, role, status, session_token, created_at, updated_at)
                   VALUES ('mem_g113', 'guser113', 'Google User', 'g113@example.com', 'oauth_google_disabled_abcdef', NULL, 'USER', 'ACTIVE', ?, ?, ?)`)
@@ -662,10 +650,7 @@ async function main() {
       assert.equal(credsFromEnv.chatId, '777888');
 
       // Admin JWT works on /api/telegram/manage & Admin Discord returns shop domain
-      const adminToken = await createSignedToken(
-        { id: 'mem_adm113', username: 'adm113', role: 'SUPER_ADMIN', email: 'adm113@example.com' },
-        JWT_SECRET
-      );
+      const adminToken = await createSignedToken('mem_adm113', JWT_SECRET);
       await db
         .prepare(`INSERT INTO members (id, username, full_name, email, password_hash, role, status, session_token, created_at, updated_at)
                   VALUES ('mem_adm113', 'adm113', 'Admin', 'adm113@example.com', 'h', 'SUPER_ADMIN', 'ACTIVE', ?, ?, ?)`)
@@ -726,10 +711,7 @@ async function main() {
 
       // Seller MCP update_product preserves R2_FILE
       const pwHash = await hashPasswordPBKDF2('SellerPass123!', PEPPER);
-      const sellerToken = await createSignedToken(
-        { id: 'mem_mcp113', username: 'mcp113', role: 'SELLER', email: 'mcp113@example.com' },
-        JWT_SECRET
-      );
+      const sellerToken = await createSignedToken('mem_mcp113', JWT_SECRET);
       await db.batch([
         db.prepare(`INSERT INTO members (id, username, full_name, email, password_hash, role, status, session_token, created_at, updated_at)
                     VALUES ('mem_mcp113', 'mcp113', 'MCP Seller', 'mcp113@example.com', ?, 'SELLER', 'ACTIVE', ?, ?, ?)`).bind(pwHash, sellerToken, nowIso, nowIso),

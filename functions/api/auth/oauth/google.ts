@@ -6,6 +6,7 @@ interface Env {
   DB: D1Database;
   JWT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
+  VITE_GOOGLE_CLIENT_ID?: string;
 }
 
 const CORS_HEADERS = {
@@ -27,8 +28,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
-    // 1. Fail-Closed 503 trước mọi thao tác D1/mạng nếu chưa cấu hình GOOGLE_CLIENT_ID
-    if (!isValidGoogleClientId(env.GOOGLE_CLIENT_ID)) {
+    // 1. Fail-Closed 503 trước mọi thao tác D1/mạng nếu chưa cấu hình GOOGLE_CLIENT_ID / VITE_GOOGLE_CLIENT_ID
+    const effectiveGoogleClientId = String(env.GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID || '').trim();
+    if (!isValidGoogleClientId(effectiveGoogleClientId)) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -107,7 +109,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       env.DB,
       body.credential,
       signingSecret,
-      env.GOOGLE_CLIENT_ID,
+      effectiveGoogleClientId,
       fetch,
       clientIp
     );

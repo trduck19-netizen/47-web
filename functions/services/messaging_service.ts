@@ -229,11 +229,15 @@ export function getCallerUnreadColumn(callerRole: ChatActorRole): ChatUnreadColu
   return 'admin_unread_count';
 }
 
-export function normalizeSellerChatSubRole(role?: string | null): 'OWNER' | 'VIEW_ORDERS' | 'MANAGE_STOCK' {
-  const upper = String(role || 'OWNER').trim().toUpperCase();
+export function normalizeSellerChatSubRole(
+  role?: string | null
+): 'OWNER' | 'VIEW_ORDERS' | 'MANAGE_STOCK' | 'MARKETING' | 'UNKNOWN' {
+  const upper = String(role || '').trim().toUpperCase();
+  if (!upper || upper === 'OWNER') return 'OWNER';
   if (upper === 'MANAGE_STOCK') return 'MANAGE_STOCK';
   if (upper === 'VIEW_ORDERS') return 'VIEW_ORDERS';
-  return 'OWNER';
+  if (upper === 'MARKETING') return 'MARKETING';
+  return 'UNKNOWN';
 }
 
 export function checkSellerRoleForChannel(
@@ -241,12 +245,17 @@ export function checkSellerRoleForChannel(
   channelType?: ChatChannelType | null
 ): { allowed: boolean; status: number; error_code?: string; error?: string } {
   const normalized = normalizeSellerChatSubRole(subRole);
-  if (normalized === 'MANAGE_STOCK') {
+  if (normalized === 'MANAGE_STOCK' || normalized === 'MARKETING' || normalized === 'UNKNOWN') {
     return {
       allowed: false,
       status: 403,
       error_code: 'FORBIDDEN_ROLE',
-      error: 'Tài khoản phụ Quản lý kho (MANAGE_STOCK) không có quyền truy cập hộp thư gian hàng.',
+      error:
+        normalized === 'MANAGE_STOCK'
+          ? 'Tài khoản phụ Quản lý kho (MANAGE_STOCK) không có quyền truy cập hộp thư gian hàng.'
+          : normalized === 'MARKETING'
+            ? 'Tài khoản phụ Marketing (MARKETING) không có quyền truy cập hộp thư gian hàng hoặc kênh Admin.'
+            : 'Vai trò tài khoản phụ không được cấp quyền truy cập hộp thư gian hàng.',
     };
   }
   if (normalized === 'VIEW_ORDERS' && channelType === 'SELLER_ADMIN') {
@@ -465,7 +474,7 @@ export interface AccessContext {
   memberId: string;
   displayName: string;
   sellerId?: string;
-  sellerSubRole?: 'OWNER' | 'VIEW_ORDERS' | 'MANAGE_STOCK';
+  sellerSubRole?: 'OWNER' | 'VIEW_ORDERS' | 'MANAGE_STOCK' | 'MARKETING' | 'UNKNOWN';
   adminRole?: 'OWNER_MASTER' | 'SUPER_ADMIN' | 'ADMIN' | 'API_KEY';
   isSuperAdminOwner?: boolean;
 }

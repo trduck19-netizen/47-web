@@ -1417,5 +1417,42 @@
       "x402": "Прямая оплата x402 (USDC)",
       "uqr": "Универсальный QR"
     }
+  },
+  "x402Verify": {
+    "title": "Проверить ончейн-транзакцию USDC (X402 Direct)",
+    "placeholder": "Вставьте хеш транзакции 0x... (tx_hash)",
+    "submitBtn": "Проверить транзакцию",
+    "verifyingBtn": "Проверка в сети...",
+    "errEmpty": "Вставьте хеш транзакции (tx_hash), начинающийся с 0x.",
+    "errInvalidHash": "tx_hash должен начинаться с 0x и содержать 64 hex-символа.",
+    "errFailed": "Транзакция ещё не подтверждена. Подождите 1–2 блока и повторите.",
+    "successMsg": "Транзакция подтверждена! Доставляем заказ..."
+  },
+  "passkeyUi": {
+    "loginBtn": "Войти через Passkey (Touch ID / Face ID)",
+    "loginBusy": "Проверка Passkey...",
+    "loginFailed": "Вход через Passkey не удался или был отменён.",
+    "loginSuccessTitle": "Вход через Passkey выполнен",
+    "loginSuccessDesc": "С возвращением!",
+    "cardTitle": "Ключи доступа Passkey (без пароля)",
+    "cardDesc": "Быстрый и защищённый от фишинга вход по отпечатку, Face ID или ключу WebAuthn.",
+    "unsupported": "Текущий браузер или устройство не поддерживает Passkey (WebAuthn).",
+    "labelPlaceholder": "Название устройства (напр. MacBook Pro, iPhone...)",
+    "addBtn": "Добавить Passkey",
+    "addingBtn": "Регистрация Passkey...",
+    "emptyList": "Ключи Passkey ещё не добавлены.",
+    "deleteBtn": "Удалить",
+    "confirmDeleteBtn": "Подтвердить удаление",
+    "cancelBtn": "Отмена",
+    "addedSuccess": "Passkey успешно зарегистрирован!",
+    "deletedSuccess": "Passkey удалён из аккаунта.",
+    "addError": "Не удалось зарегистрировать Passkey на этом устройстве.",
+    "lastUsedLabel": "Последний вход",
+    "neverUsed": "Не использовался"
+  },
+  "voucherManualErr": {
+    "wrongShop": "Этот купон действует только в другом магазине.",
+    "exhausted": "Лимит использований этого купона исчерпан.",
+    "expired": "Срок действия купона истёк или ещё не начался."
   }
 }

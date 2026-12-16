@@ -2260,7 +2260,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               max_per_user = 3,
               max_per_ip = 3,
               cooldown_hours = 1,
-              global_cooldown_seconds: 2700,
+              global_cooldown_seconds = 2700,
               remaining_codes = 30,
               claimed_codes = 22,
               total_codes = 52,
@@ -2992,9 +2992,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           await setSettingD1(env.DB, 'wcg_deleted_giveaways', mergedDelGw);
           for (const delId of incomingDelGw) {
             if (delId) {
-              await env.DB.prepare('DELETE FROM giveaways WHERE id = ?').bind(delId).run().catch(() => {});
               await env.DB.prepare('DELETE FROM giveaway_codes WHERE giveaway_id = ?').bind(delId).run().catch(() => {});
-              await env.DB.prepare('UPDATE giveaways SET status = "ENDED" WHERE id = ?').bind(delId).run().catch(() => {});
+              await env.DB.prepare('DELETE FROM giveaways WHERE id = ?').bind(delId).run().catch(() => {});
             }
           }
         }

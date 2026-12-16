@@ -46,7 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureSchemaUpgrades(env.DB);
 
     // Kiểm tra sản phẩm tồn tại trong store_products
-    const product = await env.DB.prepare('SELECT id, title, game_slug, price, base_stock FROM store_products WHERE id = ?')
+    const product = await env.DB.prepare('SELECT id, title, game_slug, current_price, stock_quantity FROM store_products WHERE id = ?')
       .bind(productId)
       .first<any>();
 
@@ -102,11 +102,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         productId,
         productTitle: product?.title || null,
         productGameSlug: product?.game_slug || null,
+        productPrice: Number(product?.current_price || 0),
         summary: {
           available: Number(summaryRow?.available_count || 0),
           sold: Number(summaryRow?.sold_count || 0),
           totalInDb: Number(summaryRow?.available_count || 0) + Number(summaryRow?.sold_count || 0),
-          baseStockSetting: Number(product?.base_stock || 0),
+          baseStockSetting: Number(product?.stock_quantity || 0),
         },
         pagination: {
           page,
@@ -190,13 +191,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Loại bỏ mã trùng trong batch nạp
     const uniqueBatch = Array.from(new Set(rawCodes));
 
-    // Lấy các mã đã tồn tại sẵn trong product này để chống nạp đúp
-    const placeholders = uniqueBatch.map(() => '?').join(',');
-    const existingRows = await env.DB.prepare(
-      `SELECT code_content FROM inventory_codes WHERE product_id = ? AND code_content IN (${placeholders})`
-    ).bind(productId, ...uniqueBatch).all<any>().catch(() => ({ results: [] }));
-
-    const existingSet = new Set((existingRows?.results || []).map((r: any) => r.code_content));
+    // Lấy các mã đã tồn tại sẵn trong product này để chống nạp đúp (chia lô <= 50 tham số tránh trần 100 params D1)
+    const existingSet = new Set<string>();
+    const lookupChunkSize = 50;
+    for (let i = 0; i < uniqueBatch.length; i += lookupChunkSize) {
+      const chunk = uniqueBatch.slice(i, i + lookupChunkSize);
+      const placeholders = chunk.map(() => '?').join(',');
+      const existingRows = await env.DB.prepare(
+        `SELECT code_content FROM inventory_codes WHERE product_id = ? AND code_content IN (${placeholders})`
+      ).bind(productId, ...chunk).all<any>().catch(() => ({ results: [] }));
+      for (const r of existingRows?.results || []) {
+        if (r?.code_content) existingSet.add(r.code_content);
+      }
+    }
     const toInsert = uniqueBatch.filter((code) => !existingSet.has(code));
 
     if (toInsert.length === 0) {
@@ -229,13 +236,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       totalInserted += chunk.length;
     }
 
-    // Cập nhật lại số lượng tồn kho trong store_products nếu bảng có tồn tại
+    // Cập nhật lại số lượng tồn kho trong store_products
     const countRow = await env.DB.prepare(
       "SELECT COUNT(*) as available_count FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE'"
     ).bind(productId).first<any>();
     const newAvailableCount = Number(countRow?.available_count || 0);
 
-    await env.DB.prepare('UPDATE store_products SET base_stock = ? WHERE id = ?')
+    await env.DB.prepare('UPDATE store_products SET stock_quantity = ? WHERE id = ?')
       .bind(newAvailableCount, productId)
       .run()
       .catch(() => {});
@@ -318,18 +325,26 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       deletedCount = Number(res?.meta?.changes || 0);
     } else if (Array.isArray(body.codeIds) && body.codeIds.length > 0) {
       const ids = body.codeIds.map((id: any) => String(id).trim()).filter(Boolean);
-      const placeholders = ids.map(() => '?').join(',');
-      const res = await env.DB.prepare(
-        `DELETE FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE' AND id IN (${placeholders})`
-      ).bind(productId, ...ids).run();
-      deletedCount = Number(res?.meta?.changes || 0);
+      const delChunkSize = 50;
+      for (let i = 0; i < ids.length; i += delChunkSize) {
+        const chunk = ids.slice(i, i + delChunkSize);
+        const placeholders = chunk.map(() => '?').join(',');
+        const res = await env.DB.prepare(
+          `DELETE FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE' AND id IN (${placeholders})`
+        ).bind(productId, ...chunk).run();
+        deletedCount += Number(res?.meta?.changes || 0);
+      }
     } else if (Array.isArray(body.codes) && body.codes.length > 0) {
       const codes = body.codes.map((c: any) => String(c).trim()).filter(Boolean);
-      const placeholders = codes.map(() => '?').join(',');
-      const res = await env.DB.prepare(
-        `DELETE FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE' AND code_content IN (${placeholders})`
-      ).bind(productId, ...codes).run();
-      deletedCount = Number(res?.meta?.changes || 0);
+      const delChunkSize = 50;
+      for (let i = 0; i < codes.length; i += delChunkSize) {
+        const chunk = codes.slice(i, i + delChunkSize);
+        const placeholders = chunk.map(() => '?').join(',');
+        const res = await env.DB.prepare(
+          `DELETE FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE' AND code_content IN (${placeholders})`
+        ).bind(productId, ...chunk).run();
+        deletedCount += Number(res?.meta?.changes || 0);
+      }
     } else {
       return new Response(
         JSON.stringify({ success: false, error: 'Vui lòng cung cấp codeIds, codes hoặc deleteAllAvailable: true để xóa' }),
@@ -343,7 +358,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     ).bind(productId).first<any>();
     const newAvailableCount = Number(countRow?.available_count || 0);
 
-    await env.DB.prepare('UPDATE store_products SET base_stock = ? WHERE id = ?')
+    await env.DB.prepare('UPDATE store_products SET stock_quantity = ? WHERE id = ?')
       .bind(newAvailableCount, productId)
       .run()
       .catch(() => {});

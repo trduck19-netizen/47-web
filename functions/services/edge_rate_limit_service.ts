@@ -228,6 +228,9 @@ export function matchEdgeRateLimitPolicy(
   if (lower === '/api/auth/verify-email' && upperMethod === 'POST') {
     return { bucketName: 'auth_verify_email', windowMs: MINUTE_MS, ipLimit: 15, apiKeyLimit: 30, store: 'auth' };
   }
+  if ((lower === '/api/auth/passkey/login/options' || lower === '/api/auth/passkey/login/verify') && upperMethod === 'POST') {
+    return { bucketName: 'auth_passkey_login', windowMs: MINUTE_MS, ipLimit: 15, apiKeyLimit: 30, store: 'auth' };
+  }
   if (lower === '/api/auth/me' && isRead) {
     return { bucketName: 'auth_me', windowMs: MINUTE_MS, ipLimit: 120, apiKeyLimit: 240, store: 'auth' };
   }

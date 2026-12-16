@@ -689,6 +689,18 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     };
 
     try {
+      // 0a. Edge Rate Limiter FIRST (Zero-D1-Read in-isolate sliding window guard for heavy/auth routes,
+      // runs BEFORE verifyUserAiApiAccess & /api/health so forged wcg_ai_usr_* floods never touch D1).
+      const edgeRateLimitRes = await enforceEdgeRateLimit(request, pathname, method);
+      if (edgeRateLimitRes) {
+        return edgeRateLimitRes;
+      }
+
+      // 0b. /api/health (Zero-DDL lightweight liveness, exempt from kill switch & user AI key lookup)
+      if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
+        return await handleHealthCheckRequest(env, url, method);
+      }
+
       // Global Enforcement of Scopes, Hard-Blocks & Device/Rate Limits for ALL Personal User API Keys (wcg_ai_usr_...)
       const aiTokenCandidate = extractUserAiKeyFromRequest(request);
 
@@ -773,18 +785,6 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           }),
           { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } }
         );
-      }
-
-      // 0a. Edge Rate Limiter (Zero-D1-Read in-isolate sliding window guard for heavy routes).
-      // P1-3: runs BEFORE /api/health so liveness floods are capped at 60/min/IP like any other route.
-      const edgeRateLimitRes = await enforceEdgeRateLimit(request, pathname, method);
-      if (edgeRateLimitRes) {
-        return edgeRateLimitRes;
-      }
-
-      // 0b. /api/health (Zero-DDL lightweight liveness, cached KV kill-switch read + memoized D1 probe)
-      if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
-        return await handleHealthCheckRequest(env, url, method);
       }
 
       // 0. /api/db-status & /api/init-database (extracted to legacy_db_and_escrow_routes.ts)

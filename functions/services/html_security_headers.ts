@@ -17,7 +17,7 @@ export const STANDARD_HTML_CSP =
   "default-src 'self'; " +
   "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com; " +
   "worker-src 'self' blob:; " +
-  "style-src 'self' 'unsafe-inline'; " +
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com; " +
   "font-src 'self' data:; " +
   "img-src 'self' data: blob: https:; " +
   "connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; " +

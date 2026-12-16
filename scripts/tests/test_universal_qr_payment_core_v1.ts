@@ -490,9 +490,9 @@ async function run() {
         ctx
       );
       assert.equal(whVmqA.status, 200);
-      const whVmqAJson: any = await whVmqA.json();
-      assert.equal(whVmqAJson.matched, true);
-      assert.equal(whVmqAJson.results[0].status, 'PAID');
+      assert.equal(await whVmqA.text(), 'success');
+      assert.equal(whVmqA.headers.get('X-Qr-Matched'), '1');
+      assert.equal(whVmqA.headers.get('X-Qr-Result-Status'), 'PAID');
 
       // Verify both child orders settled (status='PAID' + auto-delivered vault code) & price_core untouched
       const childrenA = raw
@@ -551,7 +551,8 @@ async function run() {
         ctx
       );
       assert.equal(whVmqB.status, 200);
-      assert.equal(((await whVmqB.json()) as any).results[0].status, 'PAID', 'Shop B VMQ tx_id="1" must not collide with Shop A');
+      assert.equal(await whVmqB.text(), 'success');
+      assert.equal(whVmqB.headers.get('X-Qr-Result-Status'), 'PAID', 'Shop B VMQ tx_id="1" must not collide with Shop A');
 
       // directPendingSoExpr protects paid manual-code DIRECT_UNIVERSAL_QR order from expiry reaper
       raw

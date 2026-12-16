@@ -1417,5 +1417,42 @@
       "x402": "x402 直付 (USDC)",
       "uqr": "多国通用二维码"
     }
+  },
+  "x402Verify": {
+    "title": "验证链上 USDC 交易 (X402 Direct)",
+    "placeholder": "粘贴以 0x 开头的交易哈希 (tx_hash)",
+    "submitBtn": "验证交易",
+    "verifyingBtn": "正在链上验证...",
+    "errEmpty": "请粘贴以 0x 开头的交易哈希 (tx_hash)。",
+    "errInvalidHash": "tx_hash 必须以 0x 开头并包含 64 位十六进制字符。",
+    "errFailed": "暂未验证到链上交易，请等待 1–2 个区块后重试。",
+    "successMsg": "链上交易验证成功！正在自动发货..."
+  },
+  "passkeyUi": {
+    "loginBtn": "使用通行密钥登录 (指纹 / 面容 ID)",
+    "loginBusy": "正在验证通行密钥...",
+    "loginFailed": "通行密钥登录失败或已取消。",
+    "loginSuccessTitle": "通行密钥登录成功",
+    "loginSuccessDesc": "欢迎回来！",
+    "cardTitle": "通行密钥 Passkey（无密码登录）",
+    "cardDesc": "使用指纹、面容 ID 或 WebAuthn 硬件安全密钥快速防钓鱼登录。",
+    "unsupported": "当前浏览器或设备不支持通行密钥 (WebAuthn)。",
+    "labelPlaceholder": "设备名称（如 MacBook Pro、iPhone...）",
+    "addBtn": "添加通行密钥",
+    "addingBtn": "正在注册通行密钥...",
+    "emptyList": "尚未注册任何通行密钥。",
+    "deleteBtn": "删除",
+    "confirmDeleteBtn": "确认删除",
+    "cancelBtn": "取消",
+    "addedSuccess": "通行密钥注册成功！",
+    "deletedSuccess": "已从账户中删除该通行密钥。",
+    "addError": "无法在此设备上注册通行密钥。",
+    "lastUsedLabel": "最近使用",
+    "neverUsed": "从未使用"
+  },
+  "voucherManualErr": {
+    "wrongShop": "此优惠券仅适用于其他店铺。",
+    "exhausted": "此优惠券已被领完。",
+    "expired": "此优惠券已过期或尚未生效。"
   }
 }

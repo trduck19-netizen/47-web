@@ -332,7 +332,7 @@ export async function verifyUserAiApiAccess(
   // CẤM TUYỆT ĐỐI các hành vi quản trị hoặc nhạy cảm qua khóa API
   const routePolicy = resolveUserAiEndpointPolicy(pathname, method);
   if (routePolicy.kind === 'FORBIDDEN') {
-    await logAiCall(env.DB, 'FORBIDDEN', 'system', 'N/A', pathname, method, 403, clientIp, deviceId, 'FORBIDDEN_ENDPOINT', routePolicy.reason, Date.now() - startTime);
+    // Zero D1 write for unverified callers hitting forbidden endpoints (prevents D1 write-amplification DoS)
     return {
       authorized: false,
       status: 403,
@@ -353,7 +353,7 @@ export async function verifyUserAiApiAccess(
     .first<UserAiApiKeyRecord>();
 
   if (!apiKey) {
-    await logAiCall(env.DB, 'UNKNOWN', 'unknown', 'N/A', pathname, method, 401, clientIp, deviceId, 'KEY_NOT_FOUND', 'Khóa không tồn tại hoặc đã bị thu hồi.', Date.now() - startTime);
+    // Zero D1 write for unknown/forged API keys (prevents unauthenticated D1 write-amplification DoS)
     return {
       authorized: false,
       status: 401,

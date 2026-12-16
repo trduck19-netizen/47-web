@@ -341,7 +341,7 @@ export async function handleAdminDrBackupRoute(request: Request, env: any): Prom
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (method !== 'POST') return jsonRes({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Method Not Allowed' }, 405);
 
-  const auth = await verifyAdminAuth(request, env, 'MARKETPLACE_MANAGE');
+  const auth = await verifyAdminAuth(request, env, 'SYSTEM_MAINTENANCE_MANAGE');
   if (!auth.authorized) {
     return jsonRes({ success: false, code: 'UNAUTHORIZED', error: auth.error || 'Unauthorized' }, 401);
   }

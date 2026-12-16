@@ -212,6 +212,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     const resolvedProvider = normalizeCryptoProvider(cfg.provider);
+    if (resolvedProvider === 'OXAPAY') {
+      return new Response('ok', {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Crypto-Status': String(result.status || 'COMPLETED'),
+        },
+      });
+    }
     return new Response(
       JSON.stringify({
         ...(resolvedProvider === 'BINANCE_PAY'

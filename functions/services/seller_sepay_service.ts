@@ -23,6 +23,11 @@ import {
   type WaitUntilContextLike,
 } from './cache_service';
 import { completeBountyForPaidOrders } from './buyer_bounty_service';
+import {
+  getLatestActiveReleaseForProduct,
+  prepareIssueDigitalFileGrantStatement,
+} from './r2_digital_delivery_service';
+import { provisionSellerRemoteMcpItem } from './seller_remote_mcp_service';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -848,6 +853,15 @@ export async function settleDirectSepayTransfer(
   let firstManualOrderId: string | undefined;
   const settlementStatements: D1PreparedStatement[] = [];
   const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
+  const remoteMcpTargets: Array<{
+    orderId: string;
+    orderCode?: string;
+    sellerId: string;
+    productId: string;
+    bundleCampaignId: string | null;
+    sku: string;
+    leaseHours: number;
+  }> = [];
   const directAffOrderSet = new Set<string>();
   const resolvedAffByOrderId = new Map<string, Awaited<ReturnType<typeof resolveDirectAffiliateOrderSettlement>>>();
 
@@ -940,24 +954,52 @@ export async function settleDirectSepayTransfer(
       let plainDeliveredCode = '';
       let keyMissingOrFailed = false;
       let isManualService = false;
+      let isR2File = false;
+      let isRemoteMcp = false;
+      let remoteMcpSku = '';
+      let remoteMcpLeaseHours = 0;
       let originProductId = '';
 
       if (co.product_id) {
         const prodModeRow = await db
           .prepare(`
-            SELECT sp.fulfillment_mode, sp.origin_product_id, sp_orig.fulfillment_mode AS orig_fulfillment_mode
+            SELECT sp.fulfillment_mode, sp.origin_product_id, sp.sku, sp.billing_mode, sp.billing_interval_hours,
+                   sp_orig.fulfillment_mode AS orig_fulfillment_mode,
+                   dc.delivery_mode AS digital_delivery_mode
             FROM seller_products sp
             LEFT JOIN seller_products sp_orig ON sp_orig.id = sp.origin_product_id
+            LEFT JOIN seller_product_digital_configs dc ON dc.product_id = COALESCE(sp.origin_product_id, sp.id)
             WHERE sp.id = ? LIMIT 1
           `)
           .bind(co.product_id)
-          .first<{ fulfillment_mode?: string; origin_product_id?: string; orig_fulfillment_mode?: string }>()
-          .catch(() => null);
-        isManualService =
-          String(prodModeRow?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+          .first<{
+            fulfillment_mode?: string;
+            origin_product_id?: string;
+            sku?: string;
+            billing_mode?: string;
+            billing_interval_hours?: number;
+            orig_fulfillment_mode?: string;
+            digital_delivery_mode?: string;
+          }>()
+          .catch(async () =>
+            await db
+              .prepare('SELECT fulfillment_mode, origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
+              .bind(co.product_id)
+              .first<{ fulfillment_mode?: string; origin_product_id?: string }>()
+              .catch(() => null)
+          );
+        const effMode = String((prodModeRow as any)?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase();
+        const digMode = String((prodModeRow as any)?.digital_delivery_mode || '').toUpperCase();
+        isManualService = effMode === 'MANUAL_SERVICE';
+        isR2File = effMode === 'R2_FILE' || digMode === 'R2_FILE';
+        isRemoteMcp = effMode === 'REMOTE_MCP' || digMode === 'REMOTE_MCP';
+        remoteMcpSku = String((prodModeRow as any)?.sku || '').trim();
+        if (String((prodModeRow as any)?.billing_mode || '').toUpperCase() === 'PREPAID_CYCLE') {
+          remoteMcpLeaseHours = Math.max(0, Number((prodModeRow as any)?.billing_interval_hours || 0));
+        }
         originProductId = String(prodModeRow?.origin_product_id || '').trim();
       }
-      if (!reservedCode && !isManualService && affDirect.isDirectAffiliate && originProductId) {
+      if (!reservedCode && !isManualService && !isR2File && !isRemoteMcp && affDirect.isDirectAffiliate && originProductId) {
         const originSellerForCode = affDirect.supplierSellerId || String(co.supplier_seller_id || '').trim();
         if (originSellerForCode) {
           reservedCode = await db
@@ -970,7 +1012,122 @@ export async function settleDirectSepayTransfer(
         }
       }
 
-      if (isManualService) {
+      if (isR2File) {
+        const targetR2ProdId = originProductId || String(co.product_id || '');
+        const latestRel = targetR2ProdId ? await getLatestActiveReleaseForProduct(db, targetR2ProdId) : null;
+        const holdHours = Number(co.warranty_hours) || 24;
+        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+        if (latestRel) {
+          const grantPrepared = prepareIssueDigitalFileGrantStatement({
+            db,
+            orderId: String(co.id),
+            productId: targetR2ProdId,
+            sellerId: String(latestRel.seller_id || co.seller_id || sellerId),
+            buyerMemberId: String(co.buyer_member_id || ''),
+            releaseId: latestRel.id,
+            nowIso,
+          });
+          const deliveredMarker = `R2_GRANT:${grantPrepared.grantId}`;
+          settlementStatements.push(
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
+                    delivered_code = ?,
+                    sepay_transaction_id = ?,
+                    payment_method = 'QR_SEPAY',
+                    payment_channel = 'DIRECT_SEPAY',
+                    direct_fee_core = ?,
+                    pending_manual_code = 0,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ?
+              `)
+              .bind(deliveredMarker, sepayTxId, orderFeeCore, holdUntil, nowIso, co.id),
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id),
+            grantPrepared.statement
+          );
+          deliveredCodes.push({
+            orderId: co.id,
+            orderCode: co.order_code,
+            deliveredCode: deliveredMarker,
+            productType: 'digital',
+          });
+        } else {
+          anyManualCode = true;
+          firstManualOrderId ??= co.id;
+          settlementStatements.push(
+            db
+              .prepare(`
+                UPDATE seller_orders
+                SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
+                    sepay_transaction_id = ?,
+                    payment_method = 'QR_SEPAY',
+                    payment_channel = 'DIRECT_SEPAY',
+                    direct_fee_core = ?,
+                    pending_manual_code = 1,
+                    hold_until = ?,
+                    updated_at = ?
+                WHERE id = ?
+              `)
+              .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id),
+            db
+              .prepare(`
+                SELECT CASE
+                  WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID')
+                  THEN 1
+                  ELSE json('{"bad_invariant')
+                END
+              `)
+              .bind(co.id)
+          );
+        }
+      } else if (isRemoteMcp) {
+        const holdHours = Number(co.warranty_hours) || 24;
+        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+        remoteMcpTargets.push({
+          orderId: String(co.id),
+          orderCode: String(co.order_code || ''),
+          sellerId: String(co.seller_id || sellerId),
+          productId: String(co.product_id || '0'),
+          bundleCampaignId: co.bundle_campaign_id ? String(co.bundle_campaign_id) : null,
+          sku: remoteMcpSku,
+          leaseHours: remoteMcpLeaseHours,
+        });
+        settlementStatements.push(
+          db
+            .prepare(`
+              UPDATE seller_orders
+              SET status = CASE WHEN status = 'PENDING_PAYMENT' THEN 'PAID' END,
+                  sepay_transaction_id = ?,
+                  payment_method = 'QR_SEPAY',
+                  payment_channel = 'DIRECT_SEPAY',
+                  direct_fee_core = ?,
+                  pending_manual_code = 1,
+                  hold_until = ?,
+                  updated_at = ?
+              WHERE id = ?
+            `)
+            .bind(sepayTxId, orderFeeCore, holdUntil, nowIso, co.id),
+          db
+            .prepare(`
+              SELECT CASE
+                WHEN changes() = 1 AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID')
+                THEN 1
+                ELSE json('{"bad_invariant')
+              END
+            `)
+            .bind(co.id)
+        );
+      } else if (isManualService) {
         const holdHours = Number(co.warranty_hours) || 48;
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
         settlementStatements.push(
@@ -1213,6 +1370,41 @@ export async function settleDirectSepayTransfer(
       pendingOrders.map((po) => String(po.id)),
       nowIso
     ).catch(() => {});
+    for (const target of remoteMcpTargets) {
+      try {
+        const expiresAtUnix =
+          target.leaseHours > 0 ? Math.floor(Date.now() / 1000) + target.leaseHours * 3600 : null;
+        const remoteItemId = target.bundleCampaignId ? `bundle:${target.productId}` : target.productId;
+        const provRes = await provisionSellerRemoteMcpItem({
+          db,
+          env: env as any,
+          sellerId: target.sellerId,
+          orderId: target.orderId,
+          itemId: remoteItemId,
+          sku: target.sku,
+          quantity: 1,
+          expiresAtUnix,
+        });
+        if (provRes.ok) {
+          const deliveredText = provRes.deliverables.map((d) => d.code_or_token).join('\n');
+          await db
+            .prepare(
+              `UPDATE seller_orders
+               SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
+               WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
+            )
+            .bind(deliveredText, new Date().toISOString(), target.orderId)
+            .run()
+            .catch(() => {});
+          deliveredCodes.push({
+            orderId: target.orderId,
+            orderCode: target.orderCode || target.orderId,
+            deliveredCode: deliveredText,
+            productType: 'digital',
+          });
+        }
+      } catch {}
+    }
   } catch (error: any) {
     const settled = await findExistingTx();
     if (settled && terminalStatuses.includes(settled.status)) return duplicateResult();

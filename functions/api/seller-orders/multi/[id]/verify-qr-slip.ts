@@ -82,6 +82,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (parentOrder.buyer_member_id !== auth.member.id) {
       return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền gửi biên lai cho đơn hàng này.' }), { status: 403, headers: CORS_HEADERS });
     }
+    if (parentOrder.status === 'PAYING_CORE') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'ORDER_PAYMENT_IN_PROGRESS',
+          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, vui lòng đợi hoàn tất trước khi xác nhận biên lai QR.',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+    if (parentOrder.platform_voucher_code || Number(parentOrder.platform_discount_core || 0) > 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PLATFORM_VOUCHER_CORE_ONLY',
+          error: 'Đơn hàng áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
 
     const ct = (request.headers.get('content-type') || '').toLowerCase();
     let intentId = '';
@@ -147,6 +167,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (intent.status !== 'PENDING') {
       return new Response(
         JSON.stringify({ success: false, code: 'INTENT_NOT_PENDING', error: `Phiên thanh toán đang ở trạng thái ${intent.status}.` }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
+    if (intent.expires_at && Date.parse(intent.expires_at) <= Date.now()) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INTENT_EXPIRED',
+          error: 'Phiên thanh toán QR đã hết hạn. Vui lòng tạo mã QR mới hoặc liên hệ chủ gian hàng.',
+        }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -371,6 +401,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       actorTag: `slip_ocr:${gateway.provider_code.toLowerCase()}`,
       ctx: context as any,
     });
+
+    if (!settleRes.settled && !settleRes.alreadyPaid) {
+      const errCode = settleRes.conflictPayingCore
+        ? 'ORDER_PAYMENT_IN_PROGRESS'
+        : settleRes.platformVoucherBlocked
+          ? 'PLATFORM_VOUCHER_CORE_ONLY'
+          : 'SLIP_SETTLEMENT_FAILED';
+      const errStatus = settleRes.platformVoucherBlocked ? 400 : 409;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: errCode,
+          settled: false,
+          trans_ref: ocrResult.transRef,
+          error: settleRes.conflictPayingCore
+            ? 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, chưa thể tất toán biên lai.'
+            : 'Biên lai đã được ghi nhận nhưng đơn hàng không còn mục chờ thanh toán hợp lệ. Vui lòng liên hệ chủ gian hàng.',
+        }),
+        { status: errStatus, headers: CORS_HEADERS }
+      );
+    }
 
     return new Response(
       JSON.stringify({

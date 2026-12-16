@@ -293,10 +293,7 @@ async function main() {
     `);
 
     const jwtSecret = 'test_legal_acceptance_multi_doc_secret_32bytes';
-    const token = await createSignedToken(
-      { userId: 'usr_legal_2', role: 'USER', email: 'seller@example.com' },
-      jwtSecret
-    );
+    const token = await createSignedToken('usr_legal_2', jwtSecret);
     sqlite
       .prepare(
         "INSERT INTO members (id, username, display_name, email, role, status, session_token) VALUES (?, ?, ?, ?, 'USER', 'ACTIVE', ?)"

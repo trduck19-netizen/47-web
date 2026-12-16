@@ -192,7 +192,7 @@ function createMockDb(seed?: Partial<MockState>) {
         .map((s) => ({ ...s }));
       return { rows: found, changes: 0 };
     }
-    if (sql.startsWith('SELECT id, name, slug FROM sellers WHERE id = ? AND status = "ACTIVE"')) {
+    if (sql.startsWith("SELECT id, name, slug FROM sellers WHERE id = ? AND status = 'ACTIVE'") || sql.startsWith('SELECT id, name, slug FROM sellers WHERE id = ? AND status = "ACTIVE"')) {
       const s = state.sellers.get(args[0]);
       return { rows: s && s.status === 'ACTIVE' && !s.deleted_at ? [{ id: s.id, name: s.name, slug: s.slug }] : [], changes: 0 };
     }
@@ -1448,12 +1448,43 @@ function createMockDb(seed?: Partial<MockState>) {
       return stmt;
     },
     async batch(stmts: any[]) {
+      const snap = {
+        members: new Map(Array.from(state.members.entries()).map(([k, v]) => [k, { ...v }])),
+        sellers: new Map(Array.from(state.sellers.entries()).map(([k, v]) => [k, { ...v }])),
+        products: new Map(Array.from(state.products.entries()).map(([k, v]) => [k, { ...v }])),
+        codes: new Map(Array.from(state.codes.entries()).map(([k, v]) => [k, { ...v }])),
+        orders: new Map(Array.from(state.orders.entries()).map(([k, v]) => [k, { ...v }])),
+        parentOrders: new Map(Array.from(state.parentOrders.entries()).map(([k, v]) => [k, { ...v }])),
+        ledgerLen: state.ledger.length,
+      };
       const results: any[] = [];
-      for (const s of stmts) {
-        const res = runStatement(s.sql, s.args || []);
-        results.push({ success: true, results: cloneRows(res.rows), meta: { changes: res.changes } });
+      let lastChanges = 0;
+      try {
+        for (const s of stmts) {
+          const normSql = String(s.sql || '').replace(/\s+/g, ' ').trim();
+          if (/SELECT CASE WHEN changes\(\) = 1 THEN 1 ELSE json\('\{/i.test(normSql)) {
+            if (lastChanges !== 1) {
+              const m = normSql.match(/json\('\{([^']+)'\)/i);
+              throw new Error(`malformed JSON (${m ? m[1] : 'bad_invariant'})`);
+            }
+            results.push({ success: true, results: [{ 1: 1 }], meta: { changes: 0 } });
+            continue;
+          }
+          const res = runStatement(s.sql, s.args || []);
+          lastChanges = Number(res.changes || 0);
+          results.push({ success: true, results: cloneRows(res.rows), meta: { changes: res.changes } });
+        }
+        return results;
+      } catch (err) {
+        state.members = snap.members;
+        state.sellers = snap.sellers;
+        state.products = snap.products;
+        state.codes = snap.codes;
+        state.orders = snap.orders;
+        state.parentOrders = snap.parentOrders;
+        state.ledger.length = snap.ledgerLen;
+        throw err;
       }
-      return results;
     },
   };
 

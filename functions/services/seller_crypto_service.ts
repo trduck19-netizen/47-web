@@ -2165,10 +2165,10 @@ export async function verifyAndSettleX402DirectPayment(params: {
   const [existingTx, existingCycleTx] = await Promise.all([
     db
       .prepare(
-        'SELECT id, parent_order_id, status FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1'
+        'SELECT id, parent_order_id, status, created_at FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1'
       )
       .bind(network, txHash)
-      .first<{ id: string; parent_order_id?: string | null; status?: string }>()
+      .first<{ id: string; parent_order_id?: string | null; status?: string; created_at?: string }>()
       .catch(() => null),
     hasBillingCyclesTable
       ? db
@@ -2203,14 +2203,28 @@ export async function verifyAndSettleX402DirectPayment(params: {
         matchedOrderIds: pendingOrders.map((o) => String(o.id)),
       };
     }
-    return {
-      httpStatus: 409,
-      status: 'REPLAY_BLOCKED',
-      code: 'X402_TX_REPLAY_DETECTED',
-      txHash,
-      network,
-      message: 'Mã giao dịch on-chain (tx_hash) đã được sử dụng cho đơn hàng khác — từ chối replay.',
-    };
+    const createdMs = existingTx.created_at ? Date.parse(existingTx.created_at) : NaN;
+    const isStaleProcessingSameOrder =
+      String(existingTx.parent_order_id || '') === parentOrderId &&
+      existingTx.status === 'PROCESSING' &&
+      Number.isFinite(createdMs) &&
+      Date.now() - createdMs > 120_000;
+    if (isStaleProcessingSameOrder) {
+      await db
+        .prepare("DELETE FROM seller_crypto_transactions WHERE id = ? AND status = 'PROCESSING'")
+        .bind(existingTx.id)
+        .run()
+        .catch(() => {});
+    } else {
+      return {
+        httpStatus: 409,
+        status: 'REPLAY_BLOCKED',
+        code: 'X402_TX_REPLAY_DETECTED',
+        txHash,
+        network,
+        message: 'Mã giao dịch on-chain (tx_hash) đã được sử dụng cho đơn hàng khác — từ chối replay.',
+      };
+    }
   }
 
   const orderCreatedSecs = pendingOrders
@@ -2257,6 +2271,10 @@ export async function verifyAndSettleX402DirectPayment(params: {
               SELECT 1 FROM seller_orders
               WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM seller_parent_orders
+              WHERE id = ? AND status = 'PAYING_CORE'
+            )
             THEN 1
             ELSE json('{"bad_x402_claim_invariant')
           END
@@ -2271,12 +2289,20 @@ export async function verifyAndSettleX402DirectPayment(params: {
               SELECT 1 FROM seller_orders
               WHERE parent_order_id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
             )
+            AND NOT EXISTS (
+              SELECT 1 FROM seller_parent_orders
+              WHERE id = ? AND status = 'PAYING_CORE'
+            )
             THEN 1
             ELSE json('{"bad_x402_claim_invariant')
           END
         `
         )
-        .bind(...(hasBillingCyclesTable ? [network, txHash, billingCycleTxTagLower, parentOrderId] : [network, txHash, parentOrderId])),
+        .bind(
+          ...(hasBillingCyclesTable
+            ? [network, txHash, billingCycleTxTagLower, parentOrderId, parentOrderId]
+            : [network, txHash, parentOrderId, parentOrderId])
+        ),
       db
         .prepare(`
           INSERT INTO seller_crypto_transactions (
@@ -2347,6 +2373,12 @@ export async function verifyAndSettleX402DirectPayment(params: {
       ctx: params.ctx,
     });
   } catch (err: any) {
+    // Release PROCESSING claim row so transient D1 error never traps tx_hash forever
+    await db
+      .prepare("DELETE FROM seller_crypto_transactions WHERE id = ? AND status = 'PROCESSING'")
+      .bind(txId)
+      .run()
+      .catch(() => {});
     const errMsg = String(err?.message || err || '');
     if (/(?:bad_.*invariant|malformed JSON|UNIQUE constraint failed)/i.test(errMsg)) {
       return {
@@ -2359,6 +2391,22 @@ export async function verifyAndSettleX402DirectPayment(params: {
       };
     }
     throw err;
+  }
+
+  if (Number(outcome.settledCount || 0) === 0 && !outcome.anyManualCode) {
+    await db
+      .prepare("DELETE FROM seller_crypto_transactions WHERE id = ? AND status = 'PROCESSING'")
+      .bind(txId)
+      .run()
+      .catch(() => {});
+    return {
+      httpStatus: 409,
+      status: 'ORDER_NOT_PENDING',
+      code: 'X402_NO_PENDING_ORDERS',
+      txHash,
+      network,
+      message: 'Không còn đơn hàng PENDING_PAYMENT nào để tất toán x402 (có thể đã tất toán qua kênh khác).',
+    };
   }
 
   const countedOrders = outcome.anyManualCode ? pendingOrders.length : outcome.settledCount;

@@ -38,9 +38,13 @@ import {
   Smartphone,
   ExternalLink,
   MapPin,
+  Coins,
+  Globe,
 } from 'lucide-react';
 import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
 import QRCode from 'qrcode';
+import { UniversalQrPaymentBox, type UniversalQrSessionData } from '../checkout/UniversalQrPaymentBox';
+import { X402TxVerifyBox } from '../checkout/X402TxVerifyBox';
 import { dataService } from '../../services/dataService';
 import { cartService } from '../../services/cartService';
 import { voucherService, VoucherItem } from '../../services/voucherService';
@@ -192,6 +196,21 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     fallbackMethods?: string[];
   } | null>(null);
   const [creatingMomo, setCreatingMomo] = useState<boolean>(false);
+  const [directUniversalQrSession, setDirectUniversalQrSession] = useState<UniversalQrSessionData | null>(null);
+  const [creatingUniversalQr, setCreatingUniversalQr] = useState<boolean>(false);
+  const [directGatewaySession, setDirectGatewaySession] = useState<{
+    gateway: 'CRYPTO' | 'ALIPAY';
+    parentId: string;
+    provider: string;
+    payUrl: string | null;
+    qrCodeUrl: string | null;
+    localQrDataUrl: string | null;
+    payAddress: string | null;
+    payAmountCrypto: string | number | null;
+    payCurrency: string | null;
+    amountVnd: number;
+  } | null>(null);
+  const [creatingDirectGateway, setCreatingDirectGateway] = useState<'CRYPTO' | 'ALIPAY' | null>(null);
   const [riskAckChecked, setRiskAckChecked] = useState<boolean>(false);
   const [storeShipName, setStoreShipName] = useState<string>('');
   const [storeShipPhone, setStoreShipPhone] = useState<string>('');
@@ -392,12 +411,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setDirectQrOrder(null);
     setDirectQrImg('');
     setDirectMomoSession(null);
+    setDirectUniversalQrSession(null);
+    setDirectGatewaySession(null);
     setRiskAckChecked(false);
   };
 
-  // Poll Direct SePay VietQR & Direct MoMo order status (guarded against unmount/modal switch race)
+  // Poll Direct SePay VietQR, Direct MoMo & Direct Crypto/Alipay order status (guarded against unmount/modal switch race)
   useEffect(() => {
-    const activeParentId = directQrOrder?.parentId || directMomoSession?.parentId;
+    const activeParentId =
+      directQrOrder?.parentId || directMomoSession?.parentId || directGatewaySession?.parentId;
     if (!activeParentId) return;
     let cancelled = false;
     const pollSessionId = activeModalSessionRef.current;
@@ -423,6 +445,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           setDirectQrOrder(null);
           setDirectQrImg('');
           setDirectMomoSession(null);
+          setDirectUniversalQrSession(null);
+          setDirectGatewaySession(null);
         }
       } catch {}
     }, 3000);
@@ -430,7 +454,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [directQrOrder?.parentId, directMomoSession?.parentId]);
+  }, [directQrOrder?.parentId, directMomoSession?.parentId, directGatewaySession?.parentId]);
 
   // Quietly probe Sub-Shop Deal Hunter tab availability (fail-closed false)
   useEffect(() => {
@@ -1012,6 +1036,211 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     }
   };
 
+  const storeUniversalQrGateways = Array.isArray(store?.universal_qr_gateways) ? store.universal_qr_gateways : [];
+  const storeHasUniversalQr = Boolean(
+    store?.available_gateways?.universal_qr || storeUniversalQrGateways.length > 0
+  );
+  const storeHasCrypto = Boolean(
+    store?.crypto_available || store?.seller_crypto_available || store?.available_gateways?.crypto
+  );
+  const storeHasAlipay = Boolean(
+    store?.alipay_available || store?.seller_alipay_available || store?.available_gateways?.alipay
+  );
+  const storeHasAnyDirectGateway = Boolean(
+    store?.sepay_qr_available ||
+      store?.momo_available ||
+      store?.available_gateways?.momo ||
+      storeHasUniversalQr ||
+      storeHasCrypto ||
+      storeHasAlipay
+  );
+
+  const handleCreateDirectUniversalQr = async () => {
+    if (!currentUser) {
+      onOpenLogin();
+      return;
+    }
+    if (!selectedProduct || !store) return;
+    if (platformVoucherInput.trim()) {
+      setPurchaseError(t('sellerMomo.platformVoucherBlockedNote'));
+      return;
+    }
+    if (isStoreRiskBlocked) {
+      setPurchaseError(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isStoreRiskHighUnacked) {
+      setPurchaseError(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
+    const shipVal = validateStorePhysicalShipping();
+    if (!shipVal.ok) return;
+    setCreatingUniversalQr(true);
+    setPurchaseError('');
+    try {
+      const orderRes = await fetch('/api/seller-orders/multi', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          items: [
+            {
+              product_id: selectedProduct.id,
+              quantity: 1,
+              variant_id: activeVariantObj?.id,
+              variant_name: activeVariantObj?.name,
+            },
+          ],
+          voucher_code: voucherInput.trim().toUpperCase() || undefined,
+          payment_preference: 'UNIVERSAL_QR',
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
+          ...(shipVal.payload || {}),
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
+        setPurchaseError(orderData.error || t('sellerSepay.connectionError'));
+        return;
+      }
+      const primaryGroup = Array.isArray(orderData?.shop_groups) ? orderData.shop_groups[0] : null;
+      const targetSellerId = String(primaryGroup?.payee_seller_id || primaryGroup?.seller_id || store.id).trim();
+      const chosenGatewayId = storeUniversalQrGateways[0]?.id;
+      const initRes = await fetch(
+        `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
+        {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({
+            gateway: 'UNIVERSAL_QR',
+            seller_id: targetSellerId,
+            gateway_id: chosenGatewayId || undefined,
+            redirect_url: `${window.location.origin}/?gateway_return=universal_qr&order_id=${encodeURIComponent(
+              orderData.parent_order.id
+            )}&seller_id=${encodeURIComponent(targetSellerId)}`,
+          }),
+        }
+      );
+      const initData = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !initData.success || !initData.intent_id) {
+        setPurchaseError(initData.error || t('sellerSepay.connectionError'));
+        return;
+      }
+      setDirectUniversalQrSession({
+        ...initData,
+        parent_order_id: orderData.parent_order.id,
+      });
+    } catch {
+      setPurchaseError(t('sellerSepay.connectionError'));
+    } finally {
+      setCreatingUniversalQr(false);
+    }
+  };
+
+  const handleCreateDirectGateway = async (gateway: 'CRYPTO' | 'ALIPAY') => {
+    if (!currentUser) {
+      onOpenLogin();
+      return;
+    }
+    if (!selectedProduct || !store) return;
+    if (platformVoucherInput.trim()) {
+      setPurchaseError(
+        gateway === 'CRYPTO' ? t('sellerCrypto.platformVoucherBlocked') : t('sellerAlipay.platformVoucherBlocked')
+      );
+      return;
+    }
+    if (isStoreRiskBlocked) {
+      setPurchaseError(t('shopRisk.blockedGenericDesc'));
+      return;
+    }
+    if (isStoreRiskHighUnacked) {
+      setPurchaseError(t('shopRisk.highAckRequiredHint'));
+      return;
+    }
+    const shipVal = validateStorePhysicalShipping();
+    if (!shipVal.ok) return;
+    setCreatingDirectGateway(gateway);
+    setPurchaseError('');
+    try {
+      const orderRes = await fetch('/api/seller-orders/multi', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          items: [
+            {
+              product_id: selectedProduct.id,
+              quantity: 1,
+              variant_id: activeVariantObj?.id,
+              variant_name: activeVariantObj?.name,
+            },
+          ],
+          voucher_code: voucherInput.trim().toUpperCase() || undefined,
+          payment_preference: gateway,
+          acknowledge_high_risk: riskAckChecked,
+          risk_acknowledged_seller_ids: riskAckChecked && store?.id ? [store.id] : [],
+          ...(shipVal.payload || {}),
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok || !orderData.success || !orderData?.parent_order?.id) {
+        setPurchaseError(
+          orderData.error ||
+            (gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'))
+        );
+        return;
+      }
+      const primaryGroup = Array.isArray(orderData?.shop_groups) ? orderData.shop_groups[0] : null;
+      const targetSellerId = String(primaryGroup?.payee_seller_id || primaryGroup?.seller_id || store.id).trim();
+      const returnParam = gateway === 'CRYPTO' ? 'crypto' : 'alipay';
+      const initRes = await fetch(
+        `/api/seller-orders/multi/${encodeURIComponent(orderData.parent_order.id)}/gateway-init`,
+        {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({
+            gateway,
+            seller_id: targetSellerId,
+            redirect_url: `${window.location.origin}/?gateway_return=${returnParam}&order_id=${encodeURIComponent(
+              orderData.parent_order.id
+            )}&seller_id=${encodeURIComponent(targetSellerId)}`,
+          }),
+        }
+      );
+      const initData = await initRes.json().catch(() => ({}));
+      if (!initRes.ok || !initData.success || (!initData.pay_url && !initData.qr_code_url && !initData.pay_address)) {
+        setPurchaseError(
+          initData.error ||
+            (gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'))
+        );
+        return;
+      }
+      const rawQrUrl = String(initData.qr_code_url || '').trim();
+      const isQrImg = /^data:image\//i.test(rawQrUrl) || /\.(png|svg|webp|jpg|jpeg)(\?|$)/i.test(rawQrUrl);
+      const qrSrc = String(initData.pay_address || (!isQrImg && rawQrUrl) || initData.pay_url || '').trim();
+      let localQr: string | null = null;
+      if (qrSrc) {
+        try {
+          localQr = await QRCode.toDataURL(qrSrc, { width: 200, margin: 1 });
+        } catch {}
+      }
+      setDirectGatewaySession({
+        gateway,
+        parentId: orderData.parent_order.id,
+        provider: String(initData.provider || gateway),
+        payUrl: initData.pay_url || null,
+        qrCodeUrl: isQrImg ? rawQrUrl : null,
+        localQrDataUrl: localQr,
+        payAddress: initData.pay_address || null,
+        payAmountCrypto: initData.pay_amount_crypto ?? null,
+        payCurrency: initData.pay_currency || null,
+        amountVnd: Number(initData.amount_vnd || orderData.parent_order.total_amount || finalPayableCore),
+      });
+    } catch {
+      setPurchaseError(gateway === 'CRYPTO' ? t('sellerCrypto.connectionError') : t('sellerAlipay.connectionError'));
+    } finally {
+      setCreatingDirectGateway(null);
+    }
+  };
+
   const handlePurchase = async () => {
     if (!currentUser) {
       onOpenLogin();
@@ -1023,8 +1252,20 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         await handleCreateDirectQr();
         return;
       }
+      if (storeHasUniversalQr) {
+        await handleCreateDirectUniversalQr();
+        return;
+      }
       if (store?.momo_available || store?.available_gateways?.momo) {
         await handleCreateDirectMomo();
+        return;
+      }
+      if (storeHasCrypto) {
+        await handleCreateDirectGateway('CRYPTO');
+        return;
+      }
+      if (storeHasAlipay) {
+        await handleCreateDirectGateway('ALIPAY');
         return;
       }
       setPurchaseError(t('pw.noGatewayTitle'));
@@ -2907,6 +3148,117 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         >
                           {t('publicStore.loginToBuyBtn')}
                         </button>
+                      ) : directUniversalQrSession ? (
+                        <UniversalQrPaymentBox
+                          session={directUniversalQrSession}
+                          getHeaders={getHeaders}
+                          onPaid={async () => {
+                            try {
+                              const r = await fetch(
+                                `/api/seller-orders/multi/${encodeURIComponent(directUniversalQrSession.parent_order_id)}`,
+                                { headers: getHeaders() }
+                              );
+                              const d = await r.json().catch(() => ({}));
+                              const firstChild = (d?.child_orders || [])[0];
+                              setPurchasedOrder(firstChild || { delivered_code: '' });
+                            } catch {
+                              setPurchasedOrder({ delivered_code: '' });
+                            } finally {
+                              setDirectUniversalQrSession(null);
+                            }
+                          }}
+                        />
+                      ) : directGatewaySession ? (
+                        <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-2.5 text-center">
+                          <div className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center justify-center gap-1.5">
+                            {directGatewaySession.gateway === 'CRYPTO' ? (
+                              <Coins className="w-4 h-4" />
+                            ) : (
+                              <Globe className="w-4 h-4" />
+                            )}
+                            <span>
+                              {directGatewaySession.gateway === 'CRYPTO'
+                                ? t('sellerCrypto.readyTitle')
+                                : t('sellerAlipay.readyTitle')}
+                            </span>
+                          </div>
+                          {(directGatewaySession.qrCodeUrl || directGatewaySession.localQrDataUrl) && (
+                            <div className="inline-block p-2 rounded-lg bg-white border border-slate-200">
+                              <img
+                                src={directGatewaySession.qrCodeUrl || directGatewaySession.localQrDataUrl || ''}
+                                alt={directGatewaySession.provider}
+                                className="w-36 h-36 object-contain"
+                              />
+                            </div>
+                          )}
+                          {directGatewaySession.payAmountCrypto && (
+                            <div className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300">
+                              {directGatewaySession.payAmountCrypto} {directGatewaySession.payCurrency}
+                            </div>
+                          )}
+                          {directGatewaySession.payAddress && (
+                            <div className="p-2 rounded-lg bg-background border border-border text-[11px] font-mono break-all select-all">
+                              {directGatewaySession.payAddress}
+                            </div>
+                          )}
+                          {directGatewaySession.payUrl && (
+                            <a
+                              href={directGatewaySession.payUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`w-full py-2.5 rounded-xl text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 ${
+                                directGatewaySession.gateway === 'CRYPTO'
+                                  ? 'bg-amber-600 hover:bg-amber-700'
+                                  : 'bg-sky-600 hover:bg-sky-700'
+                              }`}
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>
+                                {directGatewaySession.gateway === 'CRYPTO'
+                                  ? t('sellerCrypto.openPayBtn')
+                                  : t('sellerAlipay.openPayBtn')}
+                              </span>
+                            </a>
+                          )}
+                          {directGatewaySession.provider === 'X402_DIRECT' && directGatewaySession.parentId && (
+                            <X402TxVerifyBox
+                              parentOrderId={directGatewaySession.parentId}
+                              sellerId={store?.id}
+                              payCurrency={directGatewaySession.payCurrency}
+                              getHeaders={getHeaders}
+                              onVerified={async () => {
+                                try {
+                                  const r = await fetch(
+                                    `/api/seller-orders/multi/${encodeURIComponent(directGatewaySession.parentId)}`,
+                                    { headers: getHeaders() }
+                                  );
+                                  const d = await r.json().catch(() => ({}));
+                                  const firstChild = (d?.child_orders || [])[0];
+                                  setPurchasedOrder(firstChild || { delivered_code: '' });
+                                } catch {
+                                  setPurchasedOrder({ delivered_code: '' });
+                                } finally {
+                                  setDirectGatewaySession(null);
+                                }
+                              }}
+                            />
+                          )}
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold flex items-center justify-center gap-1.5">
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>
+                              {directGatewaySession.gateway === 'CRYPTO'
+                                ? t('sellerCrypto.waitIpnHint')
+                                : t('sellerAlipay.waitIpnHint')}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setDirectGatewaySession(null)}
+                            className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-bold cursor-pointer"
+                          >
+                            {t('passkeyUi.cancelBtn')}
+                          </button>
+                        </div>
                       ) : directMomoSession ? (
                         <div className="p-3.5 rounded-xl bg-fuchsia-50 dark:bg-fuchsia-500/10 border border-fuchsia-200 dark:border-fuchsia-500/30 space-y-2.5 text-center">
                           <div className="text-xs font-extrabold text-fuchsia-800 dark:text-fuchsia-300 flex items-center justify-center gap-1.5">
@@ -3008,7 +3360,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                                   })}
                             </button>
                           )}
-                          {!platformWalletEnabled && !store?.sepay_qr_available && !(store?.momo_available || store?.available_gateways?.momo) && (
+                          {!platformWalletEnabled && !storeHasAnyDirectGateway && (
                             <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 space-y-2 text-xs">
                               <div className="font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                                 <AlertCircle className="w-4 h-4 shrink-0" />
@@ -3048,6 +3400,19 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                               </span>
                             </button>
                           )}
+                          {storeHasUniversalQr && selectedProduct.has_stock && (
+                            <button
+                              type="button"
+                              disabled={creatingUniversalQr || isStoreRiskGateClosed}
+                              onClick={handleCreateDirectUniversalQr}
+                              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                            >
+                              <QrCode className="w-4 h-4" />
+                              <span>
+                                {creatingUniversalQr ? t('universalQrCheckout.creatingBtn') : t('universalQrCheckout.payBtn')}
+                              </span>
+                            </button>
+                          )}
                           {(store?.momo_available || store?.available_gateways?.momo) && selectedProduct.has_stock && (
                             finalPayableCore < 1000 ? (
                               <div className="space-y-1">
@@ -3076,6 +3441,28 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                                 </span>
                               </button>
                             )
+                          )}
+                          {storeHasCrypto && selectedProduct.has_stock && (
+                            <button
+                              type="button"
+                              disabled={creatingDirectGateway === 'CRYPTO' || isStoreRiskGateClosed}
+                              onClick={() => void handleCreateDirectGateway('CRYPTO')}
+                              className="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Coins className="w-4 h-4" />
+                              <span>{t('sellerCrypto.payBtn')}</span>
+                            </button>
+                          )}
+                          {storeHasAlipay && selectedProduct.has_stock && (
+                            <button
+                              type="button"
+                              disabled={creatingDirectGateway === 'ALIPAY' || isStoreRiskGateClosed}
+                              onClick={() => void handleCreateDirectGateway('ALIPAY')}
+                              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Globe className="w-4 h-4" />
+                              <span>{t('sellerAlipay.payBtn')}</span>
+                            </button>
                           )}
                         </>
                       )}

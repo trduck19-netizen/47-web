@@ -60,22 +60,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const productId = body.productId ? String(body.productId).trim() : null;
     const now = new Date().toISOString();
 
-    // Ghi sự kiện vào wcg_virtual_events
+    // Ghi sự kiện vào wcg_virtual_events theo đúng schema D1 thật
+    const itemName = String(body.productName || 'Vật phẩm game').slice(0, 180);
+    const amount = Math.max(1, Math.round(Number(body.amount || 1)));
+    const detailsJson = JSON.stringify({
+      userName: body.userName || 'Người chơi ẩn danh',
+      productName: itemName,
+      amount,
+      source: 'ADMIN_REMOTE_TRIGGER',
+    });
     await env.DB.prepare(`
-      INSERT INTO wcg_virtual_events (id, type, product_id, event_data, created_at)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO wcg_virtual_events (id, type, product_id, item_name, amount, details, is_simulated, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 1, ?)
     `).bind(
       eventId,
       type,
       productId,
-      JSON.stringify({
-        userName: body.userName || 'Người chơi ẩn danh',
-        productName: body.productName || 'Vật phẩm game',
-        amount: body.amount || 1,
-        source: 'ADMIN_REMOTE_TRIGGER',
-      }),
+      itemName,
+      amount,
+      detailsJson,
       now
-    ).run().catch(() => {});
+    ).run();
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'API Client',

@@ -1767,6 +1767,14 @@ export async function resolveDirectGatewayExceptionTransaction(
     throw new SellerGatewayConfigError('ORDER_ALREADY_DELIVERED', 'Đơn hàng này đã giao mã trước đó.', 400);
   }
 
+  const allowExpiredStatus = String(tx.status || '').toUpperCase() === 'EXPIRED_PAYMENT';
+  const orderEligiblePredicate = allowExpiredStatus
+    ? `(status IN ('PENDING_PAYMENT', 'EXPIRED') OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))`
+    : `(status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))`;
+  const digitalOrderEligiblePredicate = allowExpiredStatus
+    ? `(status IN ('PENDING_PAYMENT', 'EXPIRED') OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))`
+    : `(status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))`;
+
   const walletGateEx = await readPlatformWalletEnabledStrict(db);
   const affDirectEx =
     order.status === 'PENDING_PAYMENT'
@@ -1775,6 +1783,13 @@ export async function resolveDirectGatewayExceptionTransaction(
 
   const isPhysical = String(order.product_type || '').toLowerCase() === 'physical';
   if (isPhysical) {
+    if (order.status === 'EXPIRED' && Number(order.is_affiliate_order || 0) === 1) {
+      throw new SellerGatewayConfigError(
+        'AFFILIATE_EXPIRED_CANNOT_AUTO_PICK',
+        'Đơn Liên Shop vật lý quá hạn cần tạo đơn mới hoặc hoàn tiền.',
+        400
+      );
+    }
     const physicalStmts: D1PreparedStatement[] = [
       db
         .prepare(`
@@ -1786,11 +1801,21 @@ export async function resolveDirectGatewayExceptionTransaction(
             AND EXISTS (
               SELECT 1 FROM seller_orders
               WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
-                AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
+                AND ${orderEligiblePredicate}
             )
           ) THEN 1 ELSE json('{"bad_invariant') END AS ok
         `)
         .bind(tx.id, sellerId, order.id, sellerId),
+    ];
+    if (order.status === 'EXPIRED' && order.product_id) {
+      physicalStmts.push(
+        db
+          .prepare('UPDATE seller_products SET stock_quantity = stock_quantity - 1, updated_at = ? WHERE id = ? AND stock_quantity >= 1')
+          .bind(nowIso, order.product_id),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`)
+      );
+    }
+    physicalStmts.push(
       db
         .prepare(`
           UPDATE seller_orders
@@ -1801,7 +1826,7 @@ export async function resolveDirectGatewayExceptionTransaction(
               pending_manual_code = 0,
               updated_at = ?
           WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
-            AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID')))
+            AND ${orderEligiblePredicate}
         `)
         .bind(paymentMethod, paymentChannel, tx.gateway_trans_id, nowIso, order.id, sellerId),
       db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END AS ok`),
@@ -1815,8 +1840,8 @@ export async function resolveDirectGatewayExceptionTransaction(
           WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
         `)
         .bind(order.id, note?.trim() || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, sellerId),
-      ...affDirectEx.settlementStatements,
-    ];
+      ...affDirectEx.settlementStatements
+    );
     if (order.parent_order_id) {
       physicalStmts.push(buildParentSyncStmt(String(order.parent_order_id), nowIso));
     }
@@ -1914,7 +1939,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             AND EXISTS (
               SELECT 1 FROM seller_orders
               WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
-                AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+                AND ${digitalOrderEligiblePredicate}
             )
             AND EXISTS (
               SELECT 1 FROM seller_codes
@@ -1932,7 +1957,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             AND EXISTS (
               SELECT 1 FROM seller_orders
               WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
-                AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+                AND ${digitalOrderEligiblePredicate}
             )
           ) THEN 1 ELSE json('{"bad_invariant') END AS ok
         `
@@ -1955,7 +1980,7 @@ export async function resolveDirectGatewayExceptionTransaction(
             hold_until = COALESCE(?, hold_until),
             updated_at = ?
         WHERE id = ? AND ${payeeOrderPredicate} AND deleted_at IS NULL
-          AND (status = 'PENDING_PAYMENT' OR (COALESCE(pending_manual_code, 0) = 1 AND status IN ('PENDING_PAYMENT', 'PAID') AND (delivered_code IS NULL OR TRIM(delivered_code) = '')))
+          AND ${digitalOrderEligiblePredicate}
       `)
       .bind(
         pickedCodeId,

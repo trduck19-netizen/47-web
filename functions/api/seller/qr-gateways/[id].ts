@@ -272,12 +272,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Promote LATE_PAID_REVIEW / UNDERPAID to MANUAL_REVIEW before CAS PAID transition
+    // Promote LATE_PAID_REVIEW / UNDERPAID to MANUAL_REVIEW with strict CAS guard before PAID transition
     const wasLatePaidReview = intent.status === 'LATE_PAID_REVIEW';
     if (intent.status === 'LATE_PAID_REVIEW' || intent.status === 'UNDERPAID') {
-      await env.DB.prepare("UPDATE seller_qr_payment_intents SET status = 'MANUAL_REVIEW', updated_at = ? WHERE id = ?")
+      const promoteRes: any = await env.DB.prepare(
+        "UPDATE seller_qr_payment_intents SET status = 'MANUAL_REVIEW', updated_at = ? WHERE id = ? AND status IN ('LATE_PAID_REVIEW', 'UNDERPAID')"
+      )
         .bind(new Date().toISOString(), intent.id)
         .run();
+      if (Number(promoteRes?.meta?.changes ?? promoteRes?.changes ?? 0) !== 1) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INTENT_CONCURRENT_MODIFIED',
+            error: 'Phiên thanh toán QR vừa được xử lý đồng thời bởi yêu cầu khác.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
       intent.status = 'MANUAL_REVIEW';
     }
 

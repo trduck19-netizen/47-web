@@ -476,7 +476,8 @@ export async function authenticateCaller(
   }
 
   // 1. Token có chữ ký HMAC-SHA256 (pine_edge_tok_ / wcg_edge_tok_): xác thực chữ ký trong RAM trước (0 D1 RTT),
-  // rồi tra trực tiếp theo id/username thay vì quét session_token.
+  // rồi tra trực tiếp theo id/username. Nếu token có tiền tố ký số nhưng chữ ký sai hoặc quá hạn >30 ngày -> fail-closed ngay,
+  // TUYỆT ĐỐI không rơi xuống nhánh fallback WHERE session_token = ? (vô hiệu hóa TTL 30 ngày & xoay JWT_SECRET).
   const isSignedToken = clean.startsWith('pine_edge_tok_') || clean.startsWith('wcg_edge_tok_');
   if (isSignedToken) {
     try {
@@ -498,9 +499,10 @@ export async function authenticateCaller(
         }
       }
     } catch {}
+    return { authenticated: false, member: null };
   }
 
-  // 2. Fallback: kiểm tra session_token trong bảng members (token DB truyền thống)
+  // 2. Fallback: chỉ áp dụng cho session_token truyền thống không mang tiền tố ký số
   try {
     const memberBySession = await db
       .prepare('SELECT * FROM members WHERE session_token = ? LIMIT 1')

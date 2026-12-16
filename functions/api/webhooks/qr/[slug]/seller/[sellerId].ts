@@ -287,6 +287,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const anyMatched = results.some((r) => r.matched);
+    const plainAckBySlug: Record<string, string> = {
+      vmq: 'success',
+      ecpay: '1|OK',
+      tpay: 'TRUE',
+    };
+    const plainAck = plainAckBySlug[slug];
+    if (plainAck) {
+      return new Response(plainAck, {
+        status: 200,
+        headers: {
+          ...CORS_HEADERS,
+          'Content-Type': 'text/plain; charset=utf-8',
+          'X-Qr-Matched': anyMatched ? '1' : '0',
+          'X-Qr-Result-Status': String(results[0]?.status || 'OK'),
+        },
+      });
+    }
     return new Response(
       JSON.stringify({ ok: true, matched: anyMatched, results }),
       { status: 200, headers: CORS_HEADERS }

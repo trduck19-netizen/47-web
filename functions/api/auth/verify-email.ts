@@ -111,19 +111,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Strict authentication: verified cryptographic token or exact session_token in D1
+    // Strict authentication: signed edge tokens MUST pass cryptographic verifyToken() (TTL + JWT_SECRET + revocation);
+    // legacy non-signed tokens may match exact session_token in D1.
+    const isSignedToken = token.startsWith('pine_edge_tok_') || token.startsWith('wcg_edge_tok_');
     const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
 
-    let member: any = await env.DB.prepare(
-      'SELECT * FROM members WHERE session_token = ? LIMIT 1'
-    ).bind(token).first<any>();
-
-    if (!member && valid && tokenUserId) {
+    let member: any = null;
+    if (isSignedToken) {
+      if (valid && tokenUserId) {
+        member = await env.DB.prepare(
+          'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
+        ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+        if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+          member = null;
+        }
+      }
+    } else {
       member = await env.DB.prepare(
-        'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
-      ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
-      if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
-        member = null;
+        'SELECT * FROM members WHERE session_token = ? LIMIT 1'
+      ).bind(token).first<any>();
+
+      if (!member && valid && tokenUserId) {
+        member = await env.DB.prepare(
+          'SELECT * FROM members WHERE id = ? OR username = ? OR email = ? LIMIT 1'
+        ).bind(tokenUserId, tokenUserId, tokenUserId).first<any>();
+        if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
+          member = null;
+        }
       }
     }
 

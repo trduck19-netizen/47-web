@@ -204,7 +204,6 @@ export async function reapOrphanPayCoreAndSoldCodes(
   const nowIso = new Date(nowMs).toISOString();
   const newLeaseIso = new Date(nowMs + REAPER_LEASE_TTL_MS).toISOString();
   const cutoffIso = new Date(nowMs - graceMinutes * 60 * 1000).toISOString();
-  const cutoffSqlite = cutoffIso.replace('T', ' ').slice(0, 19);
 
   let recoveredLocked = 0;
   let compensatedDebited = 0;
@@ -540,20 +539,20 @@ export async function reapOrphanPayCoreAndSoldCodes(
                 so.id AS linked_order_id, so.status AS order_status, so.delivered_code
          FROM seller_codes sc
          LEFT JOIN seller_orders so ON so.id = sc.order_id
-         WHERE sc.status = 'SOLD'
-           AND sc.deleted_at IS NULL
-           AND (sc.updated_at < ? OR sc.updated_at < ?)
-           AND (
-             so.id IS NULL
-             OR (
-               so.status IN ('PENDING_PAYMENT', 'CANCELLED', 'EXPIRED', 'FAILED')
-               AND (so.delivered_code IS NULL OR TRIM(so.delivered_code) = '')
-             )
-           )
-         ORDER BY sc.updated_at ASC
-         LIMIT ?`
-      )
-      .bind(cutoffIso, cutoffSqlite, limit)
+          WHERE sc.status = 'SOLD'
+            AND sc.deleted_at IS NULL
+            AND datetime(sc.updated_at) < datetime(?)
+            AND (
+              so.id IS NULL
+              OR (
+                so.status IN ('PENDING_PAYMENT', 'CANCELLED', 'EXPIRED', 'FAILED')
+                AND (so.delivered_code IS NULL OR TRIM(so.delivered_code) = '')
+              )
+            )
+          ORDER BY sc.updated_at ASC
+          LIMIT ?`
+       )
+       .bind(cutoffIso, limit)
       .all<any>();
 
     const recoveredToInstockIds: string[] = [];

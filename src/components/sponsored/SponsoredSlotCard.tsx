@@ -140,11 +140,11 @@ export const SponsoredSlotCard: React.FC<SponsoredSlotCardProps> = ({
         ) : price !== null ? (
           <div className="min-w-0">
             <div className="text-xs font-black text-[#ee4d2d] truncate">
-              {formatCurrency(price)}
+              {formatCurrency(price, language)}
             </div>
             {origPrice !== null && origPrice > price && (
               <div className="text-[10px] text-slate-400 line-through truncate">
-                {formatCurrency(origPrice)}
+                {formatCurrency(origPrice, language)}
               </div>
             )}
           </div>

@@ -49,6 +49,7 @@ import type { Mission } from '../types/mission';
 import { MissionDetailModal } from './MissionDetailModal';
 import { UserAiKeysManager } from './UserAiKeysManager';
 import { WebPushToggleCard } from './shared/WebPushToggleCard';
+import { PasskeySecurityCard } from './auth/PasskeySecurityCard';
 const LazyUserAiApprovalsCard = React.lazy(() =>
   import('./shared/UserAiApprovalsCard').then((m) => ({ default: m.UserAiApprovalsCard }))
 );
@@ -1821,6 +1822,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             /* TAB 4: BẢO MẬT & MẬT KHẨU */
             <div className="space-y-4">
               <WebPushToggleCard />
+              <PasskeySecurityCard onShowToast={onShowToast} />
             <form onSubmit={handleSaveProfile} className="space-y-5">
               <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />

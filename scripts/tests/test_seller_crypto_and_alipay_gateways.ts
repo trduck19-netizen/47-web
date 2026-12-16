@@ -295,7 +295,10 @@ async function main() {
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    if (urlStr.includes('alipay.com/ams/api/v1/payments/pay')) {
+    if (
+      urlStr.includes('alipay.com/ams/api/v1/payments/pay') ||
+      urlStr.includes('alipay.com/ams/sandbox/api/v1/payments/pay')
+    ) {
       const parsed = JSON.parse(bodyText || '{}');
       return new Response(
         JSON.stringify({
@@ -811,7 +814,8 @@ async function main() {
         )
       );
       assert.equal(ipnRes.status, 200);
-      assert.equal((await ipnRes.json<any>()).status, 'COMPLETED');
+      assert.equal(await ipnRes.text(), 'ok');
+      assert.equal(ipnRes.headers.get('X-Crypto-Status'), 'COMPLETED');
     });
 
     await step('Crypto BINANCE_PAY E2E: invalid SPKI rejection -> 400, valid RSA-2048 RSA-SHA512 IPN -> 0s code delivery', async () => {

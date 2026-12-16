@@ -9,6 +9,7 @@ import {
   ensureSellerAlipaySchema,
   normalizeAlipayProviderMode,
   processAlipayIpnWebhook,
+  signAntomWebhookResponseHeaders,
   verifyAlipayWebhookSignature,
 } from '../../../../services/seller_alipay_service';
 
@@ -216,20 +217,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (mode === 'ANTOM') {
-      return new Response(
-        JSON.stringify({
-          result: {
-            resultCode: 'SUCCESS',
-            resultStatus: 'S',
-            resultMessage: 'success',
-          },
-          status: result.status,
-          gateway_trans_id: result.gatewayTransId,
-          gateway_fee_vnd: result.gatewayFeeVnd,
-          matched_order_ids: result.matchedOrderIds || [],
-        }),
-        { status: 200, headers: CORS_HEADERS }
-      );
+      const antomBody = JSON.stringify({
+        result: {
+          resultCode: 'SUCCESS',
+          resultStatus: 'S',
+          resultMessage: 'success',
+        },
+        status: result.status,
+        gateway_trans_id: result.gatewayTransId,
+        gateway_fee_vnd: result.gatewayFeeVnd,
+        matched_order_ids: result.matchedOrderIds || [],
+      });
+      const antomSignHeaders = await signAntomWebhookResponseHeaders({
+        cfg,
+        secretKeyMaster: env.MARKETPLACE_CODE_KEY,
+        requestPath: new URL(request.url).pathname,
+        responseBodyText: antomBody,
+      });
+      return new Response(antomBody, {
+        status: 200,
+        headers: { ...CORS_HEADERS, ...antomSignHeaders },
+      });
     }
 
     return new Response(

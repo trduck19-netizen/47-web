@@ -82,7 +82,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
 
     // Lấy thông tin NCC
     const supplier = await env.DB
-      .prepare('SELECT id, name, slug FROM sellers WHERE id = ? AND status = "ACTIVE" LIMIT 1')
+      .prepare("SELECT id, name, slug FROM sellers WHERE id = ? AND status = 'ACTIVE' LIMIT 1")
       .bind(supplierId)
       .first<any>();
 

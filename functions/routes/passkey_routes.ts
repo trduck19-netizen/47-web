@@ -156,6 +156,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       db: db,
       challenge: clientCheck.challenge,
       flow: 'login',
+      memberId: String(member.id),
     });
     if (!consumed.ok) {
       return jsonRes({ success: false, code: 'CHALLENGE_INVALID_OR_EXPIRED', error: 'Thử thách Passkey đã hết hạn hoặc đã sử dụng.' }, 401);
@@ -217,7 +218,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
   if (!auth.authenticated || !auth.member) {
     return jsonRes({ success: false, code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập để quản lý Passkey.' }, 401);
   }
-  if (auth.authType === 'USER_AI_KEY') {
+  if (auth.authSource === 'USER_API_KEY' || (auth as any).authType === 'USER_AI_KEY') {
     return jsonRes(
       { success: false, code: 'USER_API_KEY_FORBIDDEN', error: 'Khóa API cá nhân không được phép quản lý Passkey.' },
       403
@@ -291,13 +292,14 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
     const authDataCheck = await verifyWebAuthnRegistrationAuthenticatorData({
       authenticatorDataB64: authenticatorData,
       expectedRpId: rpId,
+      expectedCredentialId: credentialId,
     });
     if (!authDataCheck.ok) {
       return jsonRes(
         {
           success: false,
           code: authDataCheck.error || 'INVALID_AUTHENTICATOR_DATA',
-          error: 'authenticatorData đăng ký Passkey không hợp lệ hoặc sai RP ID / cờ UP+AT.',
+          error: 'authenticatorData đăng ký Passkey không hợp lệ hoặc sai RP ID / cờ UP+AT / credentialId.',
         },
         400
       );
@@ -329,18 +331,19 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
 
     const pkId = `pk_${Date.now()}_${randomBase64Url(6)}`;
     const nowIso = new Date().toISOString();
+    const initialSignCount = Math.max(0, Number(authDataCheck.signCount || 0));
     try {
       await db.prepare(
         `INSERT INTO member_passkeys (id, member_id, credential_id, public_key_spki_b64, alg, sign_count, transports_json, label, created_at)
-         VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(pkId, memberId, credentialId, publicKeySpkiB64, alg, JSON.stringify(transports), label, nowIso)
+        .bind(pkId, memberId, credentialId, publicKeySpkiB64, alg, initialSignCount, JSON.stringify(transports), label, nowIso)
         .run();
     } catch {
       return jsonRes({ success: false, code: 'CREDENTIAL_ALREADY_REGISTERED', error: 'Passkey này đã được đăng ký trước đó.' }, 409);
     }
 
-    return jsonRes({ success: true, passkey: { id: pkId, credential_id: credentialId, label, alg, created_at: nowIso } }, 201);
+    return jsonRes({ success: true, passkey: { id: pkId, credential_id: credentialId, label, alg, sign_count: initialSignCount, created_at: nowIso } }, 201);
   }
 
   const delMatch = pathname.match(/^\/api\/auth\/passkey\/([^/]+)$/);

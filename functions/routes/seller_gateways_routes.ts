@@ -471,7 +471,10 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
     const segs = pathname.replace(/^\/api\/seller\/billing\/?/, '').split('/').filter(Boolean);
     return await sellerBillingApi.handleSellerBillingRequest(ctxAny, segs);
   }
-  if (pathname === '/api/billing' || pathname.startsWith('/api/billing/')) {
+  if (
+    (pathname === '/api/billing' || pathname.startsWith('/api/billing/')) &&
+    !/^\/api\/billing\/subscriptions\/[^/]+\/x402-renew$/.test(pathname)
+  ) {
     const segs = pathname.replace(/^\/api\/billing\/?/, '').split('/').filter(Boolean);
     return await buyerBillingApi.handleBuyerBillingRequest(ctxAny, segs);
   }
