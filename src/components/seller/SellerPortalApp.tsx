@@ -85,6 +85,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   const [momoActive, setMomoActive] = useState<boolean>(false);
   const [cryptoActive, setCryptoActive] = useState<boolean>(false);
   const [alipayActive, setAlipayActive] = useState<boolean>(false);
+  const [universalQrActive, setUniversalQrActive] = useState<boolean>(false);
 
   const [activeTab, setActiveTab] = useState<SellerPortalTabId>(() => {
     if (typeof window !== 'undefined') {
@@ -512,6 +513,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
       setMomoActive(false);
       setCryptoActive(false);
       setAlipayActive(false);
+      setUniversalQrActive(false);
       return;
     }
     let active = true;
@@ -526,15 +528,22 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
       fetch('/api/seller/momo', reqInit).then((r) => (r.ok ? r.json() : null)),
       fetch('/api/seller/crypto', reqInit).then((r) => (r.ok ? r.json() : null)),
       fetch('/api/seller/alipay', reqInit).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/seller/qr-gateways', reqInit).then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([momoRes, cryptoRes, alipayRes]) => {
+      .then(([momoRes, cryptoRes, alipayRes, uqrRes]) => {
         if (!active) return;
         const m: any = momoRes.status === 'fulfilled' ? momoRes.value : null;
         const c: any = cryptoRes.status === 'fulfilled' ? cryptoRes.value : null;
         const a: any = alipayRes.status === 'fulfilled' ? alipayRes.value : null;
+        const u: any = uqrRes.status === 'fulfilled' ? uqrRes.value : null;
         if (m?.success) setMomoActive(Boolean(m?.config?.is_active));
         if (c?.success) setCryptoActive(Boolean(c?.config?.is_active && !c?.config?.admin_locked));
         if (a?.success) setAlipayActive(Boolean(a?.config?.is_active && !a?.config?.admin_locked));
+        if (u?.success && Array.isArray(u?.gateways)) {
+          setUniversalQrActive(
+            u.gateways.some((g: any) => Number(g?.is_enabled) === 1 && Number(g?.admin_locked) === 0)
+          );
+        }
       })
       .catch(() => {});
     return () => {
@@ -721,6 +730,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           momoActive={momoActive}
           cryptoActive={cryptoActive}
           alipayActive={alipayActive}
+          universalQrActive={universalQrActive}
           platformWalletEnabled={platformWalletEnabled}
           palette={palette}
           isDarkMode={effectiveDarkMode}

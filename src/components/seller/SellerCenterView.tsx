@@ -139,6 +139,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [momoActive, setMomoActive] = useState<boolean>(false);
   const [cryptoActive, setCryptoActive] = useState<boolean>(false);
   const [alipayActive, setAlipayActive] = useState<boolean>(false);
+  const [universalQrActive, setUniversalQrActive] = useState<boolean>(false);
   const [momoStatusChecked, setMomoStatusChecked] = useState<boolean>(false);
   const hasBootstrap = Boolean(initialBootstrap && !initialBootstrap.loading);
   const [loading, setLoading] = useState<boolean>(() => (hasBootstrap ? false : true));
@@ -491,6 +492,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       setMomoActive(false);
       setCryptoActive(false);
       setAlipayActive(false);
+      setUniversalQrActive(false);
       setMomoStatusChecked(false);
       return;
     }
@@ -504,15 +506,22 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       fetch('/api/seller/momo', reqInit).then((r) => (r.ok ? r.json() : null)),
       fetch('/api/seller/crypto', reqInit).then((r) => (r.ok ? r.json() : null)),
       fetch('/api/seller/alipay', reqInit).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/seller/qr-gateways', reqInit).then((r) => (r.ok ? r.json() : null)),
     ])
-      .then(([momoRes, cryptoRes, alipayRes]) => {
+      .then(([momoRes, cryptoRes, alipayRes, uqrRes]) => {
         if (!active) return;
         const m: any = momoRes.status === 'fulfilled' ? momoRes.value : null;
         const c: any = cryptoRes.status === 'fulfilled' ? cryptoRes.value : null;
         const a: any = alipayRes.status === 'fulfilled' ? alipayRes.value : null;
+        const u: any = uqrRes.status === 'fulfilled' ? uqrRes.value : null;
         if (m?.success) setMomoActive(Boolean(m?.config?.is_active));
         if (c?.success) setCryptoActive(Boolean(c?.config?.is_active && !c?.config?.admin_locked));
         if (a?.success) setAlipayActive(Boolean(a?.config?.is_active && !a?.config?.admin_locked));
+        if (u?.success && Array.isArray(u?.gateways)) {
+          setUniversalQrActive(
+            u.gateways.some((g: any) => Number(g?.is_enabled) === 1 && Number(g?.admin_locked) === 0)
+          );
+        }
         setMomoStatusChecked(true);
       })
       .catch(() => {
@@ -1981,7 +1990,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             momoStatusChecked &&
             !momoActive &&
             !cryptoActive &&
-            !alipayActive && (
+            !alipayActive &&
+            !universalQrActive && (
               <div
                 data-testid="seller-no-gateway-blocker"
                 className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/35 border-2 border-rose-300 dark:border-rose-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"

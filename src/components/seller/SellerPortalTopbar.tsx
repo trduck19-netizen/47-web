@@ -40,6 +40,7 @@ interface SellerPortalTopbarProps {
   momoActive?: boolean;
   cryptoActive?: boolean;
   alipayActive?: boolean;
+  universalQrActive?: boolean;
   platformWalletEnabled?: boolean;
   palette: ThemePresetPalette;
   isDarkMode: boolean;
@@ -61,6 +62,7 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
   momoActive = false,
   cryptoActive = false,
   alipayActive = false,
+  universalQrActive = false,
   platformWalletEnabled: platformWalletProp,
   palette,
   isDarkMode,
@@ -131,6 +133,12 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
         label: t('sellerAlipay.tabLabel'),
         cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
         dot: 'bg-sky-500',
+      }
+    : !isPlatformWalletOn && universalQrActive
+    ? {
+        label: t('sellerUniversalQr.tabLabel'),
+        cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+        dot: 'bg-indigo-500',
       }
     : !isPlatformWalletOn
     ? {
