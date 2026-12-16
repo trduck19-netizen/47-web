@@ -1189,7 +1189,16 @@
     "ecd_unitD": "D",
     "ecd_unitH": "H",
     "ecd_unitM": "M",
-    "ecd_unitS": "S"
+    "ecd_unitS": "S",
+    "specBrand": "Brand",
+    "specBrandOrigin": "Brand / Origin",
+    "specConnectivity": "Connectivity / Interface",
+    "specWarranty": "Warranty",
+    "specCodeWarranty": "Key Warranty",
+    "specWarrantyPolicy": "Warranty Policy",
+    "specWarrantyReturn": "Warranty / Returns",
+    "specOrigin": "Origin",
+    "specOriginRegion": "Origin / Region"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "Article illustration",

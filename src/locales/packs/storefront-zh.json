@@ -1189,7 +1189,16 @@
     "ecd_unitD": "天",
     "ecd_unitH": "时",
     "ecd_unitM": "分",
-    "ecd_unitS": "秒"
+    "ecd_unitS": "秒",
+    "specBrand": "品牌",
+    "specBrandOrigin": "品牌 / 来源",
+    "specConnectivity": "连接 / 接口标准",
+    "specWarranty": "保修",
+    "specCodeWarranty": "激活码保修",
+    "specWarrantyPolicy": "保修政策",
+    "specWarrantyReturn": "保修 / 退换",
+    "specOrigin": "产地",
+    "specOriginRegion": "产地 / 原料来源"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "文章配图",

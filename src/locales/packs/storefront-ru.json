@@ -1189,7 +1189,16 @@
     "ecd_unitD": "Д",
     "ecd_unitH": "Ч",
     "ecd_unitM": "М",
-    "ecd_unitS": "С"
+    "ecd_unitS": "С",
+    "specBrand": "Бренд",
+    "specBrandOrigin": "Бренд / Происхождение",
+    "specConnectivity": "Подключение / Интерфейс",
+    "specWarranty": "Гарантия",
+    "specCodeWarranty": "Гарантия ключа",
+    "specWarrantyPolicy": "Условия гарантии",
+    "specWarrantyReturn": "Гарантия / Возврат",
+    "specOrigin": "Происхождение",
+    "specOriginRegion": "Происхождение / Регион"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "Иллюстрация к статье",

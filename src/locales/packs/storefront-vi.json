@@ -1189,7 +1189,16 @@
     "ecd_unitD": "N",
     "ecd_unitH": "G",
     "ecd_unitM": "P",
-    "ecd_unitS": "S"
+    "ecd_unitS": "S",
+    "specBrand": "Thương hiệu",
+    "specBrandOrigin": "Thương hiệu / Nguồn gốc",
+    "specConnectivity": "Kết nối / Chuẩn cắm",
+    "specWarranty": "Bảo hành",
+    "specCodeWarranty": "Bảo hành mã số",
+    "specWarrantyPolicy": "Chế độ bảo hành",
+    "specWarrantyReturn": "Bảo hành / Đổi trả",
+    "specOrigin": "Xuất xứ",
+    "specOriginRegion": "Xuất xứ / Vùng nguyên liệu"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "Ảnh minh họa bài viết",

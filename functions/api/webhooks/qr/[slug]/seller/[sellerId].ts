@@ -73,10 +73,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (contentLen > MAX_WEBHOOK_BYTES) {
       return new Response(JSON.stringify({ ok: false, error: 'Payload too large (max 64 KB)' }), { status: 413, headers: CORS_HEADERS });
     }
-    const rawBody = await request.text();
-    if (rawBody.length > MAX_WEBHOOK_BYTES) {
+    const rawBytes = new Uint8Array(await request.arrayBuffer());
+    if (rawBytes.byteLength > MAX_WEBHOOK_BYTES) {
       return new Response(JSON.stringify({ ok: false, error: 'Payload too large (max 64 KB)' }), { status: 413, headers: CORS_HEADERS });
     }
+    const rawBody = new TextDecoder().decode(rawBytes);
 
     // 2. RAM 60s positive/negative gateway lookup cache
     const gateway = await lookupUniversalQrGatewayBySlugCached(env.DB, sellerId, slug);
@@ -135,6 +136,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         continue;
       }
 
+      if (ev.missingCurrency || !String(ev.currency || '').trim()) {
+        results.push({ tx_id: ev.externalTxId, matched: false, status: 'MISSING_WEBHOOK_CURRENCY' });
+        continue;
+      }
+
       const { intent, isLate } = await findMatchingUniversalQrIntent({
         db: env.DB,
         sellerId,
@@ -142,13 +148,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         event: ev,
       });
 
+      const evCurrencyUpper = String(ev.currency || '').trim().toUpperCase();
+      const intentCurrencyUpper = intent ? String(intent.settlement_currency || '').trim().toUpperCase() : '';
+      const isAlreadyClosed = Boolean(intent && (intent.status === 'PAID' || intent.status === 'CANCELLED'));
+      const isCurrencyMismatch = Boolean(intent && !isAlreadyClosed && evCurrencyUpper !== intentCurrencyUpper);
+      const isGatewayMismatch = Boolean(
+        intent && !isAlreadyClosed && !isCurrencyMismatch && String(intent.gateway_id) !== String(gateway.id)
+      );
+
       const processResult = !intent
         ? 'UNMATCHED'
-        : isLate
-          ? 'LATE_PAID_REVIEW'
-          : ev.receivedMinorAmount < intent.payable_minor_amount
-            ? 'UNDERPAID'
-            : 'SETTLED';
+        : isAlreadyClosed
+          ? 'ALREADY_PAID'
+          : isCurrencyMismatch
+            ? 'CURRENCY_MISMATCH'
+            : isGatewayMismatch
+              ? 'GATEWAY_MISMATCH'
+              : isLate
+                ? 'LATE_PAID_REVIEW'
+                : ev.receivedMinorAmount < intent.payable_minor_amount
+                  ? 'UNDERPAID'
+                  : 'SETTLED';
 
       const evRecord = await recordUniversalQrEventAtomic({
         db: env.DB,
@@ -157,7 +177,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         sellerId,
         intentId: intent ? intent.id : null,
         receivedMinorAmount: ev.receivedMinorAmount,
-        currency: ev.currency,
+        currency: evCurrencyUpper,
         processResult,
         rawPayloadForDigest: rawBody || `${eventNamespace}:${ev.externalTxId}`,
       });
@@ -172,7 +192,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         continue;
       }
 
+      if (isAlreadyClosed) {
+        results.push({ tx_id: ev.externalTxId, matched: true, status: 'ALREADY_PAID', intent_id: intent.id });
+        continue;
+      }
+
       const nowIso = new Date().toISOString();
+      if (isCurrencyMismatch) {
+        // Keep CHECK constraint ('MANUAL_REVIEW') and NEVER overwrite paid_minor_amount with foreign minor units
+        await env.DB.prepare(
+          "UPDATE seller_qr_payment_intents SET status = 'MANUAL_REVIEW', updated_at = ? WHERE id = ? AND status IN ('PENDING', 'EXPIRED')"
+        )
+          .bind(nowIso, intent.id)
+          .run();
+        results.push({ tx_id: ev.externalTxId, matched: true, status: 'CURRENCY_MISMATCH', intent_id: intent.id });
+        continue;
+      }
+
+      if (isGatewayMismatch) {
+        await env.DB.prepare(
+          "UPDATE seller_qr_payment_intents SET status = 'MANUAL_REVIEW', updated_at = ? WHERE id = ? AND status IN ('PENDING', 'EXPIRED')"
+        )
+          .bind(nowIso, intent.id)
+          .run();
+        results.push({ tx_id: ev.externalTxId, matched: true, status: 'GATEWAY_MISMATCH', intent_id: intent.id });
+        continue;
+      }
+
       if (isLate) {
         await env.DB.prepare(
           "UPDATE seller_qr_payment_intents SET status = 'LATE_PAID_REVIEW', paid_minor_amount = ?, updated_at = ? WHERE id = ? AND status IN ('PENDING', 'EXPIRED')"
@@ -211,9 +257,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({ ok: true, matched: anyMatched, results }),
       { status: 200, headers: CORS_HEADERS }
     );
-  } catch (err: any) {
+  } catch {
     return new Response(
-      JSON.stringify({ ok: false, error: err?.message || 'Webhook processing error' }),
+      JSON.stringify({ ok: false, error: 'Webhook processing error' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

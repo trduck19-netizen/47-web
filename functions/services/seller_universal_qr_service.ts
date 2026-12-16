@@ -15,6 +15,7 @@ import {
   formatMinorUnits,
   getCurrencyExponent,
   getFxRates,
+  isSupportedFxCurrency,
   normalizeFxCurrency,
 } from './fx_rate_service';
 import {
@@ -648,9 +649,19 @@ export async function prepareSellerQrGatewayWrite(params: {
   }
 
   const presetSpec = presetCode ? CUSTOM_WEBHOOK_PRESETS[presetCode] : null;
+  const isMultiCurrencyGateway =
+    providerCode === 'HITPAY' || (providerCode === 'CUSTOM_WEBHOOK' && presetCode === 'CUSTOM');
+  const fixedNativeCurrency = presetSpec?.default_currency || spec.default_currency;
   const currency = normalizeFxCurrency(
-    params.settlement_currency || presetSpec?.default_currency || spec.default_currency
+    params.settlement_currency || fixedNativeCurrency
   );
+  if (!isMultiCurrencyGateway && currency !== fixedNativeCurrency) {
+    throw new SellerGatewayConfigError(
+      'GATEWAY_CURRENCY_MISMATCH',
+      `Cổng thanh toán nội địa ${presetCode || providerCode} chỉ hỗ trợ đồng tiền bản địa ${fixedNativeCurrency}, không thể cấu hình ${currency}.`,
+      400
+    );
+  }
   const matchModeRaw = String(
     params.match_mode || presetSpec?.default_match_mode || spec.default_match_mode
   )
@@ -1111,10 +1122,11 @@ export async function createOrReuseUniversalQrIntent(params: {
 export interface ParsedUniversalQrWebhookEvent {
   externalTxId: string;
   receivedMinorAmount: number;
-  currency: SupportedFxCurrency;
+  currency: string;
   memoText: string;
   externalIntentId: string | null;
   isTestPing: boolean;
+  missingCurrency?: boolean;
 }
 
 function parseAmountToMinor(raw: unknown, exponent: 0 | 2, amountInMajor = true): number {
@@ -1122,6 +1134,90 @@ function parseAmountToMinor(raw: unknown, exponent: 0 | 2, amountInMajor = true)
   if (!Number.isFinite(n) || n <= 0) return 0;
   if (!amountInMajor || exponent === 0) return Math.round(n);
   return Math.round(n * 100);
+}
+
+function resolveWebhookEventCurrencyAndExponent(params: {
+  rawCurrency: unknown;
+  requireCurrency: boolean;
+  fallbackNativeCurrency: SupportedFxCurrency;
+}): { currency: string; exponent: 0 | 2; missingCurrency: boolean } {
+  const normalized = String(params.rawCurrency ?? '').trim().toUpperCase();
+  if (!normalized) {
+    if (params.requireCurrency) {
+      return { currency: '', exponent: 2, missingCurrency: true };
+    }
+    const fb = params.fallbackNativeCurrency;
+    return { currency: fb, exponent: getCurrencyExponent(fb), missingCurrency: false };
+  }
+  const exp: 0 | 2 = isSupportedFxCurrency(normalized) ? getCurrencyExponent(normalized) : 2;
+  return { currency: normalized, exponent: exp, missingCurrency: false };
+}
+
+/**
+ * Parse Thai Slip OCR transaction timestamp (EasySlip `data.date` ISO-8601; SlipOK `data.transTimestamp` ISO
+ * or `data.transDate` [YYYYMMDD | YYYY-MM-DD] + `data.transTime` [HH:mm:ss | HH:mm | HHmmss] in UTC+7).
+ */
+export function parseThaiSlipTimestampMs(rawData: Record<string, any> | null | undefined): number | null {
+  if (!rawData || typeof rawData !== 'object') return null;
+
+  const isoCandidate = String(rawData.transTimestamp || rawData.date || '').trim();
+  if (isoCandidate) {
+    const hasTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(isoCandidate);
+    const normalizedIso = hasTz
+      ? isoCandidate
+      : isoCandidate.replace(' ', 'T') + (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/.test(isoCandidate) ? ':00+07:00' : '+07:00');
+    const parsed = Date.parse(normalizedIso);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+
+  const rawDate = String(rawData.transDate || '').trim();
+  const rawTime = String(rawData.transTime || '').trim();
+  if (!rawDate || !rawTime) return null;
+
+  let year = '';
+  let month = '';
+  let day = '';
+  const compactDate = rawDate.match(/^(\d{4})(\d{2})(\d{2})$/);
+  const dashedDate = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (compactDate) {
+    [, year, month, day] = compactDate;
+  } else if (dashedDate) {
+    [, year, month, day] = dashedDate;
+  } else {
+    return null;
+  }
+
+  let hh = '';
+  let mm = '';
+  let ss = '00';
+  const fullColonTime = rawTime.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  const shortColonTime = rawTime.match(/^(\d{1,2}):(\d{2})$/);
+  const compactTime = rawTime.match(/^(\d{2})(\d{2})(\d{2})$/);
+  if (fullColonTime) {
+    hh = fullColonTime[1].padStart(2, '0');
+    mm = fullColonTime[2];
+    ss = fullColonTime[3];
+  } else if (shortColonTime) {
+    hh = shortColonTime[1].padStart(2, '0');
+    mm = shortColonTime[2];
+    ss = '00';
+  } else if (compactTime) {
+    [, hh, mm, ss] = compactTime;
+  } else {
+    return null;
+  }
+
+  const mNum = Number(month);
+  const dNum = Number(day);
+  const hNum = Number(hh);
+  const minNum = Number(mm);
+  const sNum = Number(ss);
+  if (mNum < 1 || mNum > 12 || dNum < 1 || dNum > 31 || hNum > 23 || minNum > 59 || sNum > 59) {
+    return null;
+  }
+
+  const parsed = Date.parse(`${year}-${month}-${day}T${hh}:${mm}:${ss}+07:00`);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 /** Verify signature in constant time and parse normalized event(s) for any webhook-capable provider */
@@ -1134,8 +1230,8 @@ export async function verifyAndParseUniversalQrWebhook(params: {
   const { request, rawBody, gateway, creds } = params;
   const headers = request.headers;
   const provider = gateway.provider_code;
-  const currency = normalizeFxCurrency(gateway.settlement_currency);
-  const exponent = getCurrencyExponent(currency);
+  const providerSpec = UNIVERSAL_QR_PROVIDERS[provider];
+  const providerNativeCurrency: SupportedFxCurrency = providerSpec?.default_currency || 'USD';
 
   const tryJson = (): any => {
     try { return JSON.parse(rawBody || '{}'); } catch { return null; }
@@ -1163,14 +1259,19 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     }
     const isPing = String(data.orderCode || '') === '123' || !data.amount;
     if (isPing) {
-      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText: '', externalIntentId: null, isTestPing: true }] };
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'VND', memoText: '', externalIntentId: null, isTestPing: true }] };
     }
+    const evCurr = resolveWebhookEventCurrencyAndExponent({
+      rawCurrency: data.currency,
+      requireCurrency: false,
+      fallbackNativeCurrency: 'VND',
+    });
     return {
       verified: true,
       events: [{
         externalTxId: String(data.reference || data.paymentLinkId || data.orderCode),
-        receivedMinorAmount: parseAmountToMinor(data.amount, exponent, false),
-        currency,
+        receivedMinorAmount: parseAmountToMinor(data.amount, evCurr.exponent, false),
+        currency: evCurr.currency,
         memoText: String(data.description || ''),
         externalIntentId: String(data.paymentLinkId || data.orderCode || ''),
         isTestPing: false,
@@ -1194,16 +1295,21 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     if (!ok) return { verified: false, reason: 'OPENPIX_AUTH_MISMATCH', events: [] };
     const json = tryJson() || {};
     if (json.evento === 'teste_webhook' || json.event === 'OPENPIX:TEST' || (!json.charge && !json.pix)) {
-      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText: '', externalIntentId: null, isTestPing: true }] };
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'BRL', memoText: '', externalIntentId: null, isTestPing: true }] };
     }
     const charge = json.charge || {};
     const pix = json.pix || {};
+    const evCurr = resolveWebhookEventCurrencyAndExponent({
+      rawCurrency: pix.currency ?? charge.currency,
+      requireCurrency: false,
+      fallbackNativeCurrency: 'BRL',
+    });
     return {
       verified: true,
       events: [{
         externalTxId: String(pix.endToEndId || pix.transactionID || charge.transactionID || charge.correlationID || ''),
-        receivedMinorAmount: parseAmountToMinor(pix.value ?? charge.value, exponent, false),
-        currency,
+        receivedMinorAmount: parseAmountToMinor(pix.value ?? charge.value, evCurr.exponent, false),
+        currency: evCurr.currency,
         memoText: String(charge.correlationID || charge.comment || ''),
         externalIntentId: String(charge.correlationID || charge.transactionID || ''),
         isTestPing: false,
@@ -1240,17 +1346,26 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     }
     const status = String(fields.status || '').toLowerCase();
     if (status && status !== 'completed' && status !== 'succeeded') {
-      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText: '', externalIntentId: null, isTestPing: true }] };
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }] };
     }
+    if (!fields.amount) {
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }] };
+    }
+    const evCurr = resolveWebhookEventCurrencyAndExponent({
+      rawCurrency: fields.currency,
+      requireCurrency: true,
+      fallbackNativeCurrency: 'SGD',
+    });
     return {
       verified: true,
       events: [{
         externalTxId: String(fields.payment_id || fields.payment_request_id || ''),
-        receivedMinorAmount: parseAmountToMinor(fields.amount, exponent, true),
-        currency: fields.currency ? normalizeFxCurrency(fields.currency) : currency,
+        receivedMinorAmount: parseAmountToMinor(fields.amount, evCurr.exponent, true),
+        currency: evCurr.currency,
         memoText: String(fields.reference_number || ''),
         externalIntentId: String(fields.payment_request_id || fields.reference_number || ''),
-        isTestPing: !fields.amount,
+        isTestPing: false,
+        ...(evCurr.missingCurrency ? { missingCurrency: true } : {}),
       }],
     };
   }
@@ -1268,16 +1383,21 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     const json = tryJson() || {};
     const list = Array.isArray(json.data) ? json.data : json.data ? [json.data] : [];
     if (list.length === 0) {
-      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText: '', externalIntentId: null, isTestPing: true }] };
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'VND', memoText: '', externalIntentId: null, isTestPing: true }] };
     }
     const events: ParsedUniversalQrWebhookEvent[] = [];
     for (const item of list) {
-      const amt = parseAmountToMinor(item?.amount, exponent, false);
+      const evCurr = resolveWebhookEventCurrencyAndExponent({
+        rawCurrency: item?.currency,
+        requireCurrency: false,
+        fallbackNativeCurrency: 'VND',
+      });
+      const amt = parseAmountToMinor(item?.amount, evCurr.exponent, false);
       if (amt <= 0) continue;
       events.push({
         externalTxId: String(item.tid || item.id || ''),
         receivedMinorAmount: amt,
-        currency,
+        currency: evCurr.currency,
         memoText: String(item.description || ''),
         externalIntentId: null,
         isTestPing: false,
@@ -1314,14 +1434,19 @@ export async function verifyAndParseUniversalQrWebhook(params: {
         return { verified: false, reason: 'VMQ_MD5_MISMATCH', events: [] };
       }
       if (!payId || !reallyPrice) {
-        return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText: '', externalIntentId: null, isTestPing: true }] };
+        return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: preset.default_currency, memoText: '', externalIntentId: null, isTestPing: true }] };
       }
+      const evCurr = resolveWebhookEventCurrencyAndExponent({
+        rawCurrency: q('currency'),
+        requireCurrency: false,
+        fallbackNativeCurrency: preset.default_currency,
+      });
       return {
         verified: true,
         events: [{
           externalTxId: payId,
-          receivedMinorAmount: parseAmountToMinor(reallyPrice, exponent, true),
-          currency,
+          receivedMinorAmount: parseAmountToMinor(reallyPrice, evCurr.exponent, true),
+          currency: evCurr.currency,
           memoText: param || payId,
           externalIntentId: payId,
           isTestPing: false,
@@ -1351,6 +1476,9 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     const txPath = String(pubAcc.tx_id_path || preset.tx_id_path);
     const amtPath = String(pubAcc.amount_path || preset.amount_path);
     const memoPath = String(pubAcc.memo_path || preset.memo_path);
+    const configuredCurrencyPath = String(pubAcc.currency_path || preset.currency_path || '').trim();
+    const requireCurrency = gateway.preset_code === 'CUSTOM' || Boolean(configuredCurrencyPath);
+    const effectiveCurrencyPath = configuredCurrencyPath || 'currency';
     const rootList = Array.isArray(json)
       ? json
       : preset.array_root_path
@@ -1362,27 +1490,34 @@ export async function verifyAndParseUniversalQrWebhook(params: {
             : [];
     const items = Array.isArray(rootList) ? rootList : [];
     if (items.length === 0) {
-      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText: '', externalIntentId: null, isTestPing: true }] };
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: preset.default_currency, memoText: '', externalIntentId: null, isTestPing: true }] };
     }
 
     const events: ParsedUniversalQrWebhookEvent[] = [];
     for (const item of items) {
       const txId = String(safeGetByPath(item, txPath) ?? '').trim();
-      const amtMinor = parseAmountToMinor(safeGetByPath(item, amtPath), exponent, preset.amount_in_major !== false);
+      const rawCurrency = safeGetByPath(item, effectiveCurrencyPath);
+      const evCurr = resolveWebhookEventCurrencyAndExponent({
+        rawCurrency,
+        requireCurrency,
+        fallbackNativeCurrency: preset.default_currency,
+      });
+      const amtMinor = parseAmountToMinor(safeGetByPath(item, amtPath), evCurr.exponent, preset.amount_in_major !== false);
       const memoText = String(safeGetByPath(item, memoPath) ?? '').trim();
       if (!txId || amtMinor <= 0) {
         if (items.length === 1) {
-          events.push({ externalTxId: 'ping', receivedMinorAmount: 0, currency, memoText, externalIntentId: null, isTestPing: true });
+          events.push({ externalTxId: 'ping', receivedMinorAmount: 0, currency: preset.default_currency, memoText, externalIntentId: null, isTestPing: true });
         }
         continue;
       }
       events.push({
         externalTxId: txId,
         receivedMinorAmount: amtMinor,
-        currency,
+        currency: evCurr.currency,
         memoText,
         externalIntentId: null,
         isTestPing: false,
+        ...(evCurr.missingCurrency ? { missingCurrency: true } : {}),
       });
     }
     return { verified: true, events };
@@ -1402,6 +1537,8 @@ export async function verifyThaiSlipViaOcrProvider(params: {
 }): Promise<{
   transRef: string;
   amountMinorThb: number;
+  transTimestampMs: number | null;
+  currency: string | null;
   rawData: Record<string, any>;
 }> {
   const { gateway, creds, slipPayloadText, imageBytes, imageContentType, fetchImpl } = params;
@@ -1434,9 +1571,12 @@ export async function verifyThaiSlipViaOcrProvider(params: {
     if (!res.ok || !d?.transRef) {
       throw new SellerGatewayConfigError('EASYSLIP_VERIFY_FAILED', json?.message || `EasySlip từ chối biên lai (HTTP ${res.status}).`, 400);
     }
+    const rawCurrency = d?.amount?.currency ?? d?.currency ?? null;
     return {
       transRef: String(d.transRef).trim(),
       amountMinorThb: parseAmountToMinor(d?.amount?.amount ?? d?.amount, 2, true),
+      transTimestampMs: parseThaiSlipTimestampMs(d),
+      currency: rawCurrency !== null && rawCurrency !== undefined && String(rawCurrency).trim() !== '' ? String(rawCurrency).trim().toUpperCase() : null,
       rawData: d,
     };
   }
@@ -1471,9 +1611,12 @@ export async function verifyThaiSlipViaOcrProvider(params: {
     if (!res.ok || !d?.transRef) {
       throw new SellerGatewayConfigError('SLIPOK_VERIFY_FAILED', json?.message || `SlipOK từ chối biên lai (HTTP ${res.status}).`, 400);
     }
+    const rawCurrency = d?.currency ?? d?.amount?.currency ?? null;
     return {
       transRef: String(d.transRef).trim(),
       amountMinorThb: parseAmountToMinor(d?.amount, 2, true),
+      transTimestampMs: parseThaiSlipTimestampMs(d),
+      currency: rawCurrency !== null && rawCurrency !== undefined && String(rawCurrency).trim() !== '' ? String(rawCurrency).trim().toUpperCase() : null,
       rawData: d,
     };
   }

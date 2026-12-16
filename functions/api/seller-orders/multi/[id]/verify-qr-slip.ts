@@ -196,6 +196,55 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // Validate currency & transaction timestamp window BEFORE claiming transRef in THAI_SLIP_OCR
+    // so a buyer submitting a wrong/older slip never permanently burns a valid transRef.
+    const intentCurrency = String(intent.settlement_currency || '').trim().toUpperCase();
+    const ocrCurrency = ocrResult.currency ? String(ocrResult.currency).trim().toUpperCase() : null;
+    if (intentCurrency !== 'THB' || (ocrCurrency && ocrCurrency !== 'THB' && ocrCurrency !== '764')) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SLIP_CURRENCY_MISMATCH',
+          error: 'Đơn vị tiền tệ trên biên lai không khớp với đơn hàng THB.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    if (ocrResult.transTimestampMs === null || !Number.isFinite(ocrResult.transTimestampMs)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SLIP_TIMESTAMP_MISSING',
+          error: 'Biên lai thiếu thông tin thời gian giao dịch hợp lệ để xác minh tự động.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const intentCreatedMs = Date.parse(intent.created_at);
+    if (Number.isFinite(intentCreatedMs) && ocrResult.transTimestampMs < intentCreatedMs - 120_000) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SLIP_TIMESTAMP_BEFORE_ORDER',
+          error: 'Thời gian chuyển khoản trên biên lai xảy ra trước khi tạo đơn hàng.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    if (ocrResult.transTimestampMs > Date.now() + 300_000) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SLIP_TIMESTAMP_INVALID',
+          error: 'Thời gian giao dịch trên biên lai không hợp lệ.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     // Claim transRef globally under 'THAI_SLIP_OCR' (blocks reuse across Shop A EasySlip <-> Shop B SlipOK)
     const namespace = resolveUniversalQrEventNamespace(gateway.provider_code, gateway.id);
     const evRec = await recordUniversalQrEventAtomic({
@@ -286,7 +335,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xác minh biên lai QR.' }),
+      JSON.stringify({ success: false, error: 'Lỗi xác minh biên lai QR.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

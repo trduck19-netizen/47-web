@@ -50,6 +50,8 @@ import {
   createOrReuseUniversalQrIntent,
   hmacHex,
   md5Hex,
+  parseThaiSlipTimestampMs,
+  prepareSellerQrGatewayWrite,
   resetUniversalQrCachesForTests,
   resolveUniversalQrEventNamespace,
   safeGetByPath,
@@ -57,6 +59,7 @@ import {
   verifyThaiSlipReceiver,
 } from '../../functions/services/seller_universal_qr_service';
 import * as verifyQrSlipApi from '../../functions/api/seller-orders/multi/[id]/verify-qr-slip';
+import * as qrWebhookApi from '../../functions/api/webhooks/qr/[slug]/seller/[sellerId]';
 import { ALL_SELLER_TABS } from '../../src/components/seller/sellerPortalTheme';
 
 const JWT_SECRET = 'test_jwt_secret_ch8_suite_108_strong_32b';
@@ -645,7 +648,8 @@ async function run() {
             status: 200,
             data: {
               transRef: sharedTransRef,
-              amount: { amount: Number(intentEasy.amount_formatted) },
+              date: new Date().toISOString(),
+              amount: { amount: Number(intentEasy.amount_formatted), currency: 'THB' },
               receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
             },
           }),
@@ -672,6 +676,7 @@ async function run() {
             success: true,
             data: {
               transRef: sharedTransRef,
+              transTimestamp: new Date().toISOString(),
               amount: Number(intentSlipOk.amount_formatted),
               receivingBank: '004',
               receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
@@ -789,6 +794,468 @@ async function run() {
         assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.resolve(`src/locales/packs/seller-${loc}.json`), 'utf8')).sellerUniversalQr || {}).sort(), refSeller);
         assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.resolve(`src/locales/packs/storefront-${loc}.json`), 'utf8')).universalQrCheckout || {}).sort(), refStore);
         assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.resolve(`src/locales/packs/admin-ops-${loc}.json`), 'utf8')).adminUniversalQr || {}).sort(), refAdmin);
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // 8. Universal QR Security Hardening v1.2 (Currency/Gateway Lock, Thai Slip Timestamp,
+    //    UTF-8 Byte Limit, Sanitized 500s & 3 UI Polishing Guards)
+    // -------------------------------------------------------------------------
+    await step('8. Security Hardening v1.2: webhook currency/cross-gateway lock, Thai slip timestamp window, UTF-8 413, safe 500 & 3 UI guards', async () => {
+      resetUniversalQrCachesForTests();
+
+      // (a) Single-currency fixed gateway rejects mismatched settlement_currency at config save
+      await assert.rejects(
+        () =>
+          prepareSellerQrGatewayWrite({
+            provider_code: 'CASSO',
+            display_label: 'Bad Casso USD',
+            settlement_currency: 'USD',
+            credentials: { webhook_secret: 'casso_secret_1234567890_strong!' },
+            secretKeyStr: CODE_KEY,
+          }),
+        (err: any) => err?.code === 'GATEWAY_CURRENCY_MISMATCH' && err?.httpStatus === 400
+      );
+
+      // Setup Seller A gateways: HITPAY (USD) + CASSO (VND) + CUSTOM_WEBHOOK:CUSTOM (USD)
+      const HITPAY_SALT = 'hitpay_salt_secure_key_32_chars!!';
+      const CASSO_SECRET = 'casso_secret_secure_key_32_chars!';
+      const CUSTOM_SECRET = 'custom_hmac_secret_key_32_chars!!';
+
+      const gwHitpayRes = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/seller/qr-gateways`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerAToken}` },
+          body: JSON.stringify({
+            provider_code: 'HITPAY',
+            display_label: 'HitPay USD',
+            settlement_currency: 'USD',
+            match_mode: 'API_ORDER_ID',
+            credentials: { api_key: 'hp_ak_12345678901234', salt: HITPAY_SALT },
+          }),
+        }),
+        env,
+        ctx
+      );
+      assert.equal(gwHitpayRes.status, 201);
+      const gwHitpayId = ((await gwHitpayRes.json()) as any).gateway.id;
+
+      const gwCassoRes = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/seller/qr-gateways`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerAToken}` },
+          body: JSON.stringify({
+            provider_code: 'CASSO',
+            display_label: 'Casso VND',
+            settlement_currency: 'VND',
+            match_mode: 'MEMO_AND_AMOUNT',
+            public_account: { bank_code: 'VCB', account_no: '1010101010', account_name: 'SHOP A' },
+            credentials: { webhook_secret: CASSO_SECRET },
+          }),
+        }),
+        env,
+        ctx
+      );
+      assert.equal(gwCassoRes.status, 201);
+
+      const gwCustomRes = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/seller/qr-gateways`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerAToken}` },
+          body: JSON.stringify({
+            provider_code: 'CUSTOM_WEBHOOK',
+            preset_code: 'CUSTOM',
+            display_label: 'Custom Multi USD',
+            settlement_currency: 'USD',
+            match_mode: 'MEMO_AND_AMOUNT',
+            public_account: { currency_path: 'ccy' },
+            credentials: { webhook_secret: CUSTOM_SECRET },
+          }),
+        }),
+        env,
+        ctx
+      );
+      assert.equal(gwCustomRes.status, 201);
+
+      // Seed extra codes & stock for prod_ch8_a1 so Step 8 has ample stock
+      await db.prepare(`UPDATE seller_products SET stock_quantity = 10 WHERE id = 'prod_ch8_a1'`).run();
+      await db.prepare(
+        `INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, code_hash, status)
+         VALUES ('sc_sec_1', ?, 'prod_ch8_a1', ?, 'hash_sec_1', 'IN_STOCK'),
+                ('sc_sec_2', ?, 'prod_ch8_a1', ?, 'hash_sec_2', 'IN_STOCK'),
+                ('sc_sec_3', ?, 'prod_ch8_a1', ?, 'hash_sec_3', 'IN_STOCK')`
+      )
+        .bind(
+          sellerAId, await encryptCode('SEC-CODE-1', CODE_KEY),
+          sellerAId, await encryptCode('SEC-CODE-2', CODE_KEY),
+          sellerAId, await encryptCode('SEC-CODE-3', CODE_KEY)
+        )
+        .run();
+
+      const secOrder1 = (await (
+        await workerEntry.fetch(
+          new Request(`${ORIGIN}/api/seller-orders/multi`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}`, 'Idempotency-Key': 'idem_ch8_sec_1' },
+            body: JSON.stringify({
+              payment_preference: 'UNIVERSAL_QR',
+              items: [{ product_id: 'prod_ch8_a1', quantity: 1 }],
+            }),
+          }),
+          env,
+          ctx
+        )
+      ).json()) as any;
+      assert.ok(secOrder1.parent_order?.id, 'secOrder1 must create parent_order');
+      const secChild1 = await db
+        .prepare('SELECT id FROM seller_orders WHERE parent_order_id = ?')
+        .bind(secOrder1.parent_order.id)
+        .first<any>();
+      assert.ok(secChild1?.id, 'secOrder1 must have a child seller_order');
+
+      const usdIntentId = 'qrint_sec_usd_1';
+      const usdMemo = 'P47SECUSD01';
+      const futureIso = new Date(Date.now() + 15 * 60_000).toISOString();
+      const nowIsoSec = new Date().toISOString();
+      await db.prepare(
+        `INSERT INTO seller_qr_payment_intents (
+          id, parent_order_id, seller_id, order_ids_json, gateway_id, provider_code, preset_code,
+          engine_type, match_mode, amount_core, settlement_currency, currency_exponent,
+          fx_vnd_per_unit_snapshot, fx_spread_pct_snapshot, base_minor_amount, unique_suffix_minor,
+          payable_minor_amount, paid_minor_amount, payment_memo_code, external_intent_id, status, expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, 'HITPAY', '', 'API_DYNAMIC_QR', 'API_ORDER_ID', 2550000, 'USD', 2, 25500, 0.5, 10000, 0, 10000, 0, ?, 'hp_req_usd_1', 'PENDING', ?, ?, ?)`
+      )
+        .bind(usdIntentId, secOrder1.parent_order.id, sellerAId, JSON.stringify([secChild1.id]), gwHitpayId, usdMemo, futureIso, nowIsoSec, nowIsoSec)
+        .run();
+
+      // (b) HitPay sends valid HMAC + 100.00 THB (or unknown currency AUD) for $100 USD intent -> CURRENCY_MISMATCH + MANUAL_REVIEW (CHECK constraint intact, paid_minor_amount stays 0, order NOT settled)
+      const hpMismatchBody = JSON.stringify({
+        payment_id: 'hp_pay_mismatch_aud',
+        payment_request_id: 'hp_req_usd_1',
+        reference_number: usdMemo,
+        amount: '100.00',
+        currency: 'AUD',
+        status: 'completed',
+      });
+      const hpMismatchSig = await hmacHex('SHA-256', HITPAY_SALT, hpMismatchBody);
+      const hpMismatchRes = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/webhooks/qr/hitpay/seller/${sellerAId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'hitpay-signature': hpMismatchSig, 'cf-connecting-ip': '198.51.100.11' },
+          body: hpMismatchBody,
+        }),
+        env,
+        ctx
+      );
+      assert.equal(hpMismatchRes.status, 200);
+      const hpMismatchJson = (await hpMismatchRes.json()) as any;
+      assert.equal(hpMismatchJson.results[0].status, 'CURRENCY_MISMATCH');
+
+      const intentAfterAud = await db.prepare('SELECT status, paid_minor_amount FROM seller_qr_payment_intents WHERE id = ?').bind(usdIntentId).first<any>();
+      assert.equal(intentAfterAud.status, 'MANUAL_REVIEW', 'Intent must move to MANUAL_REVIEW (preserving CHECK constraint)');
+      assert.equal(Number(intentAfterAud.paid_minor_amount), 0, 'Foreign minor units must NEVER overwrite paid_minor_amount');
+      const evAfterAud = await db.prepare('SELECT process_result, currency FROM seller_qr_webhook_events WHERE external_tx_id = ?').bind('hp_pay_mismatch_aud').first<any>();
+      assert.equal(evAfterAud.process_result, 'CURRENCY_MISMATCH');
+      assert.equal(evAfterAud.currency, 'AUD');
+
+      // (c) Multi-currency CUSTOM webhook missing currency field -> MISSING_WEBHOOK_CURRENCY, does NOT trip 429 bad-sig
+      for (let i = 0; i < 3; i++) {
+        const missingCcyBody = JSON.stringify({ tx_id: `cust_noccy_${i}`, amount: '100.00', memo: usdMemo });
+        const missingCcySig = await hmacHex('SHA-256', CUSTOM_SECRET, missingCcyBody);
+        const missingCcyRes = await workerEntry.fetch(
+          new Request(`${ORIGIN}/api/webhooks/qr/custom/seller/${sellerAId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-webhook-signature': missingCcySig, 'cf-connecting-ip': '198.51.100.12' },
+            body: missingCcyBody,
+          }),
+          env,
+          ctx
+        );
+        assert.equal(missingCcyRes.status, 200);
+        assert.equal(((await missingCcyRes.json()) as any).results[0].status, 'MISSING_WEBHOOK_CURRENCY');
+      }
+
+      // (d) Cross-gateway attack: CASSO (VND) sends 10,000 VND with P47SECUSD01 into an EXPIRED USD intent -> MUST be CURRENCY_MISMATCH (NOT LATE_PAID_REVIEW) & NOT settle
+      await db.prepare("UPDATE seller_qr_payment_intents SET status = 'EXPIRED', expires_at = ? WHERE id = ?")
+        .bind(new Date(Date.now() - 60_000).toISOString(), usdIntentId)
+        .run();
+      const cassoCrossBody = JSON.stringify({
+        data: [{ id: 'casso_cross_1', amount: 10000, description: `Chuyen khoan ${usdMemo}` }],
+      });
+      const cassoCrossRes = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/webhooks/qr/casso/seller/${sellerAId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'secure-token': CASSO_SECRET, 'cf-connecting-ip': '198.51.100.13' },
+          body: cassoCrossBody,
+        }),
+        env,
+        ctx
+      );
+      assert.equal(cassoCrossRes.status, 200);
+      assert.equal(((await cassoCrossRes.json()) as any).results[0].status, 'CURRENCY_MISMATCH');
+      const intentAfterCross = await db.prepare('SELECT status, paid_minor_amount FROM seller_qr_payment_intents WHERE id = ?').bind(usdIntentId).first<any>();
+      assert.equal(intentAfterCross.status, 'MANUAL_REVIEW');
+      assert.equal(Number(intentAfterCross.paid_minor_amount), 0);
+      const childOrderCheck = await db.prepare('SELECT status FROM seller_orders WHERE id = ?').bind(secChild1.id).first<any>();
+      assert.equal(childOrderCheck.status, 'PENDING_PAYMENT', 'Child order must remain PENDING_PAYMENT on currency mismatch');
+
+      // (d2) Same-currency cross-gateway attack: CUSTOM (USD) sends $100.00 with P47SECUSD01 into a PENDING HITPAY (USD) intent -> GATEWAY_MISMATCH + MANUAL_REVIEW
+      await db.prepare("UPDATE seller_qr_payment_intents SET status = 'PENDING', expires_at = ? WHERE id = ?")
+        .bind(futureIso, usdIntentId)
+        .run();
+      const customCrossBody = JSON.stringify({ tx_id: 'cust_cross_gw_1', amount: '100.00', ccy: 'USD', memo: usdMemo });
+      const customCrossSig = await hmacHex('SHA-256', CUSTOM_SECRET, customCrossBody);
+      const customCrossRes = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/webhooks/qr/custom/seller/${sellerAId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-webhook-signature': customCrossSig, 'cf-connecting-ip': '198.51.100.16' },
+          body: customCrossBody,
+        }),
+        env,
+        ctx
+      );
+      assert.equal(customCrossRes.status, 200);
+      assert.equal(((await customCrossRes.json()) as any).results[0].status, 'GATEWAY_MISMATCH');
+      const intentAfterGwCross = await db.prepare('SELECT status, paid_minor_amount FROM seller_qr_payment_intents WHERE id = ?').bind(usdIntentId).first<any>();
+      assert.equal(intentAfterGwCross.status, 'MANUAL_REVIEW');
+      assert.equal(Number(intentAfterGwCross.paid_minor_amount), 0);
+
+      // (e) Thai Slip OCR currency & timestamp guards: rejected slips do NOT burn transRef; HH:mm within 120s tolerance PASSES!
+      assert.ok(parseThaiSlipTimestampMs({ transDate: '2026-12-16', transTime: '14:30' }) !== null);
+      assert.ok(parseThaiSlipTimestampMs({ transDate: '20261216', transTime: '143025' }) !== null);
+      assert.equal(parseThaiSlipTimestampMs({ transDate: 'bad', transTime: 'xx' }), null);
+
+      const secOrder2 = (await (
+        await workerEntry.fetch(
+          new Request(`${ORIGIN}/api/seller-orders/multi`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}`, 'Idempotency-Key': 'idem_ch8_sec_2' },
+            body: JSON.stringify({
+              payment_preference: 'UNIVERSAL_QR',
+              items: [{ product_id: 'prod_ch8_a1', quantity: 1 }],
+            }),
+          }),
+          env,
+          ctx
+        )
+      ).json()) as any;
+      const intentThai2 = (await (
+        await workerEntry.fetch(
+          new Request(`${ORIGIN}/api/seller-orders/multi/${secOrder2.parent_order.id}/gateway-init`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+            body: JSON.stringify({ gateway: 'UNIVERSAL_QR', seller_id: sellerAId, gateway_id: gwEasySlipA }),
+          }),
+          env,
+          ctx
+        )
+      ).json()) as any;
+
+      const reusableTransRef = 'THSLIP_OLD_REUSABLE_99';
+      // 0) Foreign currency on Thai slip (USD instead of THB/764) -> 400 SLIP_CURRENCY_MISMATCH, does NOT burn transRef
+      const badSlipCcyRes = await verifyQrSlipApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/seller-orders/multi/${secOrder2.parent_order.id}/verify-qr-slip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+          body: JSON.stringify({ intent_id: intentThai2.intent_id, slip_payload: '004100060000010103004022020261216' }),
+        }),
+        env,
+        params: { id: secOrder2.parent_order.id },
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              status: 200,
+              data: {
+                transRef: reusableTransRef,
+                date: new Date().toISOString(),
+                amount: { amount: Number(intentThai2.amount_formatted), currency: 'USD' },
+                receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ),
+      } as any);
+      assert.equal(badSlipCcyRes.status, 400);
+      assert.equal(((await badSlipCcyRes.json()) as any).code, 'SLIP_CURRENCY_MISMATCH');
+      // 1) Old slip (10 min before intent.created_at) -> 400 SLIP_TIMESTAMP_BEFORE_ORDER
+      const oldSlipRes = await verifyQrSlipApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/seller-orders/multi/${secOrder2.parent_order.id}/verify-qr-slip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+          body: JSON.stringify({ intent_id: intentThai2.intent_id, slip_payload: '004100060000010103004022020261216' }),
+        }),
+        env,
+        params: { id: secOrder2.parent_order.id },
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              status: 200,
+              data: {
+                transRef: reusableTransRef,
+                date: new Date(Date.now() - 10 * 60_000).toISOString(),
+                amount: { amount: Number(intentThai2.amount_formatted), currency: 'THB' },
+                receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ),
+      } as any);
+      assert.equal(oldSlipRes.status, 400);
+      assert.equal(((await oldSlipRes.json()) as any).code, 'SLIP_TIMESTAMP_BEFORE_ORDER');
+
+      // Verify transRef was NOT burned in seller_qr_webhook_events!
+      const burnedCheck = await db.prepare('SELECT id FROM seller_qr_webhook_events WHERE external_tx_id = ?').bind(reusableTransRef).first<any>();
+      assert.equal(burnedCheck, null, 'Rejected old slip must NOT claim/burn transRef');
+
+      // 2) Missing timestamp -> 400 SLIP_TIMESTAMP_MISSING
+      const missingTsRes = await verifyQrSlipApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/seller-orders/multi/${secOrder2.parent_order.id}/verify-qr-slip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+          body: JSON.stringify({ intent_id: intentThai2.intent_id, slip_payload: '004100060000010103004022020261216' }),
+        }),
+        env,
+        params: { id: secOrder2.parent_order.id },
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              status: 200,
+              data: {
+                transRef: reusableTransRef,
+                amount: { amount: Number(intentThai2.amount_formatted) },
+                receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ),
+      } as any);
+      assert.equal(missingTsRes.status, 400);
+      assert.equal(((await missingTsRes.json()) as any).code, 'SLIP_TIMESTAMP_MISSING');
+
+      // 3) Future timestamp (+10m) -> 400 SLIP_TIMESTAMP_INVALID
+      const futureTsRes = await verifyQrSlipApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/seller-orders/multi/${secOrder2.parent_order.id}/verify-qr-slip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+          body: JSON.stringify({ intent_id: intentThai2.intent_id, slip_payload: '004100060000010103004022020261216' }),
+        }),
+        env,
+        params: { id: secOrder2.parent_order.id },
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              status: 200,
+              data: {
+                transRef: reusableTransRef,
+                date: new Date(Date.now() + 10 * 60_000).toISOString(),
+                amount: { amount: Number(intentThai2.amount_formatted), currency: 'THB' },
+                receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ),
+      } as any);
+      assert.equal(futureTsRes.status, 400);
+      assert.equal(((await futureTsRes.json()) as any).code, 'SLIP_TIMESTAMP_INVALID');
+
+      // 4) SlipOK short HH:mm (seconds truncated to :00, within 120s tolerance of intent.created_at at :45) -> 200 PAID!
+      const bkkNow = new Date(Date.now() + 7 * 3600_000);
+      const bkkDateDashed = `${bkkNow.getUTCFullYear()}-${String(bkkNow.getUTCMonth() + 1).padStart(2, '0')}-${String(bkkNow.getUTCDate()).padStart(2, '0')}`;
+      const bkkTimeShort = `${String(bkkNow.getUTCHours()).padStart(2, '0')}:${String(bkkNow.getUTCMinutes()).padStart(2, '0')}`;
+      const shortTimeRes = await verifyQrSlipApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/seller-orders/multi/${secOrder2.parent_order.id}/verify-qr-slip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+          body: JSON.stringify({ intent_id: intentThai2.intent_id, slip_payload: '004100060000010103004022020261216' }),
+        }),
+        env,
+        params: { id: secOrder2.parent_order.id },
+        fetchImpl: async () =>
+          new Response(
+            JSON.stringify({
+              status: 200,
+              data: {
+                transRef: reusableTransRef,
+                transDate: bkkDateDashed,
+                transTime: bkkTimeShort,
+                amount: { amount: Number(intentThai2.amount_formatted), currency: '764' },
+                receiver: { bank: { id: '004' }, account: { bank: { account: 'xxx-x-xx482-9' } } },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          ),
+      } as any);
+      assert.equal(shortTimeRes.status, 200);
+      assert.equal(((await shortTimeRes.json()) as any).status, 'PAID');
+
+      // (f) UTF-8 multi-byte payload > 65,536 bytes (with string length < 65,536 and NO Content-Length header) -> 413
+      const utf8HeavyPayload = 'あ'.repeat(30_000); // 30,000 UTF-16 chars = 90,000 UTF-8 bytes > 65,536
+      const bigReq = new Request(`${ORIGIN}/api/webhooks/qr/casso/seller/${sellerAId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'secure-token': CASSO_SECRET, 'cf-connecting-ip': '198.51.100.14' },
+        body: utf8HeavyPayload,
+      });
+      const bigRes = await qrWebhookApi.onRequestPost({
+        request: bigReq,
+        env,
+        params: { slug: 'casso', sellerId: sellerAId },
+      } as any);
+      assert.equal(bigRes.status, 413);
+
+      // (g) Sanitized 500 error responses (zero internal error leak on both QR routes)
+      const brokenDbEnv = {
+        ...env,
+        DB: {
+          prepare() {
+            throw new Error('SECRET_INTERNAL_SQLITE_DIAGNOSTIC_TOKEN');
+          },
+        },
+      };
+      const wh500Res = await qrWebhookApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/webhooks/qr/casso/seller/unknown_500_test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '198.51.100.15' },
+          body: '{}',
+        }),
+        env: brokenDbEnv,
+        params: { slug: 'casso', sellerId: 'unknown_500_test' },
+      } as any);
+      assert.equal(wh500Res.status, 500);
+      assert.equal((await wh500Res.text()).includes('SECRET_INTERNAL_SQLITE_DIAGNOSTIC_TOKEN'), false);
+
+      const brokenOrderDbEnv = {
+        ...env,
+        DB: {
+          prepare(sql: string) {
+            if (sql.includes('seller_parent_orders')) {
+              throw new Error('SECRET_INTERNAL_SQLITE_DIAGNOSTIC_TOKEN');
+            }
+            return db.prepare(sql);
+          },
+        },
+      };
+      const slip500Res = await verifyQrSlipApi.onRequestPost({
+        request: new Request(`${ORIGIN}/api/seller-orders/multi/ord_500/verify-qr-slip`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
+          body: JSON.stringify({ intent_id: 'qrint_500' }),
+        }),
+        env: brokenOrderDbEnv,
+        params: { id: 'ord_500' },
+      } as any);
+      assert.equal(slip500Res.status, 500);
+      assert.equal((await slip500Res.text()).includes('SECRET_INTERNAL_SQLITE_DIAGNOSTIC_TOKEN'), false);
+
+      // (h) 3 UI Polishing Guards (ProductDetailModal out-of-stock guest disabled + 6-lang specs + MultiLineAnalyticsChart clamp)
+      const pdmSrc = fs.readFileSync(path.resolve('src/components/ProductDetailModal.tsx'), 'utf8');
+      assert.ok(pdmSrc.includes('SPEC_LABEL_I18N_MAP'), 'ProductDetailModal must localize default spec labels via ASCII map');
+      assert.ok((pdmSrc.match(/disabled=\{isOutOfStock \|\| isRiskChecking \|\| isRiskBlocked\}/g) || []).length >= 2, 'ProductDetailModal must disable guest buy CTA when out of stock on both Desktop and Mobile');
+      const chartSrc = fs.readFileSync(path.resolve('src/admin/components/MultiLineAnalyticsChart.tsx'), 'utf8');
+      assert.ok(chartSrc.includes('buildSvgPath(points, paddingTop, paddingTop + chartHeight)'), 'MultiLineAnalyticsChart must clamp Bezier control points inside [paddingTop, paddingTop + chartHeight]');
+      const secLocales = ['vi', 'en', 'zh', 'th', 'lo', 'ru'];
+      for (const loc of secLocales) {
+        const sfPack = JSON.parse(fs.readFileSync(path.resolve(`src/locales/packs/storefront-${loc}.json`), 'utf8'));
+        assert.ok(sfPack.sfModulesExt?.specBrand && sfPack.sfModulesExt?.specConnectivity && sfPack.sfModulesExt?.specWarranty && sfPack.sfModulesExt?.specOrigin, `storefront-${loc}.json missing spec* keys`);
       }
     });
 

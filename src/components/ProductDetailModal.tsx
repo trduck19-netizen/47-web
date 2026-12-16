@@ -51,7 +51,19 @@ import {
   Copy,
 } from 'lucide-react';
 import type { StoreProduct, UtilityProduct, UserProfile, ProductPackageVariant } from '../types/game';
-import { formatCore } from '../utils/textUtils';
+import { formatCore, normalizeVietnamese } from '../utils/textUtils';
+
+const SPEC_LABEL_I18N_MAP: Record<string, string> = {
+  'thuong hieu': 'sfModulesExt.specBrand',
+  'thuong hieu / nguon goc': 'sfModulesExt.specBrandOrigin',
+  'ket noi / chuan cam': 'sfModulesExt.specConnectivity',
+  'bao hanh': 'sfModulesExt.specWarranty',
+  'bao hanh ma so': 'sfModulesExt.specCodeWarranty',
+  'che do bao hanh': 'sfModulesExt.specWarrantyPolicy',
+  'bao hanh / doi tra': 'sfModulesExt.specWarrantyReturn',
+  'xuat xu': 'sfModulesExt.specOrigin',
+  'xuat xu / vung nguyen lieu': 'sfModulesExt.specOriginRegion',
+};
 import { marketingService } from '../services/marketingService';
 import { dataService } from '../services/dataService';
 import { cartService } from '../services/cartService';
@@ -2106,17 +2118,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               type="button"
                               data-auth-trigger="desktop-buy"
                               aria-busy={isRiskChecking}
-                              disabled={isRiskChecking || isRiskBlocked}
+                              disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                               onClick={() => handleTriggerBuyNow('desktop-buy')}
-                              className="flex-1 sm:flex-[1.55] min-w-0 min-h-[46px] h-auto py-2 px-3 rounded-lg bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs xl:text-[13px] shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                              className={`flex-1 sm:flex-[1.55] min-w-0 min-h-[46px] h-auto py-2 px-3 rounded-lg font-display font-bold text-xs xl:text-[13px] shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed ${
+                                isOutOfStock
+                                  ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                                  : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white cursor-pointer'
+                              }`}
                             >
-                              <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              {!isOutOfStock && <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />}
                               <span className="leading-tight text-center whitespace-normal">
                                 {isRiskChecking
                                   ? t('shopRisk.checkingRiskHint')
-                                  : offerData.campaign?.enabled
-                                    ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
-                                    : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
+                                  : isOutOfStock
+                                    ? t('productDetailModal.outOfStock')
+                                    : offerData.campaign?.enabled
+                                      ? t('productDetailModal.loginForOffer', { price: formatPriceVal(totalPrice) })
+                                      : t('productDetailModal.loginToBuy', { price: formatPriceVal(totalPrice) })}
                               </span>
                             </button>
                           ) : (
@@ -2502,14 +2520,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       : Array.isArray((product as any).specs)
                         ? (product as any).specs
                         : []
-                    ).map((sp: any, sIdx: number) =>
-                      sp?.label && sp?.value ? (
+                    ).map((sp: any, sIdx: number) => {
+                      if (!sp?.label || !sp?.value) return null;
+                      const normSpecKey = normalizeVietnamese(String(sp.label)).replace(/\s+/g, ' ').trim();
+                      const mappedSpecI18n = SPEC_LABEL_I18N_MAP[normSpecKey];
+                      const displaySpecLabel = mappedSpecI18n ? t(mappedSpecI18n, { defaultValue: sp.label }) : sp.label;
+                      return (
                         <div key={`${sp.label}-${sIdx}`}>
-                          <span className="text-muted-foreground">{sp.label}: </span>
+                          <span className="text-muted-foreground">{displaySpecLabel}: </span>
                           <span className="font-bold text-foreground">{sp.value}</span>
                         </div>
-                      ) : null
-                    )}
+                      );
+                    })}
                     {isPhysicalProduct && (
                       <div>
                         <span className="text-muted-foreground">{t('shopeePhysical.warehouseLabel')}: </span>
@@ -2717,15 +2739,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     type="button"
                     data-auth-trigger="mobile-buy"
                     aria-busy={isRiskChecking}
-                    disabled={isRiskChecking || isRiskBlocked}
+                    disabled={isOutOfStock || isRiskChecking || isRiskBlocked}
                     onClick={() => handleTriggerBuyNow('mobile-buy')}
-                    className="flex-1 min-w-0 min-h-[44px] h-auto py-2 px-2.5 rounded-xl bg-[#ee4d2d] hover:bg-[#d73211] text-white font-display font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed"
+                    className={`flex-1 min-w-0 min-h-[44px] h-auto py-2 px-2.5 rounded-xl font-display font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-45 disabled:cursor-not-allowed ${
+                      isOutOfStock
+                        ? 'bg-slate-200 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
+                        : 'bg-[#ee4d2d] hover:bg-[#d73211] text-white cursor-pointer'
+                    }`}
                   >
-                    <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {!isOutOfStock && <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />}
                     <span className="leading-tight text-center whitespace-normal">
                       {isRiskChecking
                         ? t('shopRisk.checkingRiskHint')
-                        : t('publicStore.loginToBuyBtn')}
+                        : isOutOfStock
+                          ? t('productDetailModal.outOfStock')
+                          : t('publicStore.loginToBuyBtn')}
                     </span>
                   </button>
                 ) : (

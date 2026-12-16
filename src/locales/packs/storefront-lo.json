@@ -1189,7 +1189,16 @@
     "ecd_unitD": "ມ",
     "ecd_unitH": "ຊມ",
     "ecd_unitM": "ນ",
-    "ecd_unitS": "ວິ"
+    "ecd_unitS": "ວິ",
+    "specBrand": "ຍີ່ຫໍ້",
+    "specBrandOrigin": "ຍີ່ຫໍ້ / ແຫຼ່ງທີ່ມາ",
+    "specConnectivity": "ການເຊື່ອມຕໍ່ / ພອດ",
+    "specWarranty": "ການຮັບປະກັນ",
+    "specCodeWarranty": "ຮັບປະກັນລະຫັດ",
+    "specWarrantyPolicy": "ນະໂຍບາຍການຮັບປະກັນ",
+    "specWarrantyReturn": "ຮັບປະກັນ / ປ່ຽນຄືນ",
+    "specOrigin": "ແຫຼ່ງກຳເນີດ",
+    "specOriginRegion": "ແຫຼ່ງກຳເນີດ / ພື້ນທີ່"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "ຮູບປະກອບບົດຄວາມ",

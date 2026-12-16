@@ -103,10 +103,17 @@ const METRIC_CONFIGS: InternalMetricConfig[] = [
   },
 ];
 
-// Generate smooth cubic bezier SVG path from coordinates
-function buildSvgPath(points: Array<{ x: number; y: number }>): string {
+// Generate smooth cubic bezier SVG path from coordinates (clamping control points inside [minY, maxY] to avoid dipping below 0%)
+function buildSvgPath(points: Array<{ x: number; y: number }>, minY?: number, maxY?: number): string {
   if (points.length === 0) return '';
   if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+  const clampY = (y: number): number => {
+    let out = y;
+    if (typeof minY === 'number' && out < minY) out = minY;
+    if (typeof maxY === 'number' && out > maxY) out = maxY;
+    return out;
+  };
 
   let path = `M ${points[0].x} ${points[0].y}`;
   for (let i = 0; i < points.length - 1; i++) {
@@ -116,10 +123,10 @@ function buildSvgPath(points: Array<{ x: number; y: number }>): string {
     const p3 = i != points.length - 2 ? points[i + 2] : p2;
 
     const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
 
     const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
 
     path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
   }
@@ -599,7 +606,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             const points = metricCoordinates[config.key];
             if (!points || points.length === 0) return null;
 
-            const linePath = buildSvgPath(points);
+            const linePath = buildSvgPath(points, paddingTop, paddingTop + chartHeight);
             const firstPt = points[0];
             const lastPt = points[points.length - 1];
             const areaPath = `${linePath} L ${lastPt.x} ${paddingTop + chartHeight} L ${firstPt.x} ${paddingTop + chartHeight} Z`;
@@ -620,7 +627,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
             const points = metricCoordinates[config.key];
             if (!points || points.length === 0) return null;
 
-            const linePath = buildSvgPath(points);
+            const linePath = buildSvgPath(points, paddingTop, paddingTop + chartHeight);
 
             return (
               <g key={`line-${config.key}`}>

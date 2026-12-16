@@ -1189,7 +1189,16 @@
     "ecd_unitD": "ว",
     "ecd_unitH": "ชม",
     "ecd_unitM": "น",
-    "ecd_unitS": "วิ"
+    "ecd_unitS": "วิ",
+    "specBrand": "แบรนด์",
+    "specBrandOrigin": "แบรนด์ / แหล่งที่มา",
+    "specConnectivity": "การเชื่อมต่อ / พอร์ต",
+    "specWarranty": "การรับประกัน",
+    "specCodeWarranty": "รับประกันรหัส",
+    "specWarrantyPolicy": "นโยบายการรับประกัน",
+    "specWarrantyReturn": "รับประกัน / คืนสินค้า",
+    "specOrigin": "แหล่งกำเนิด",
+    "specOriginRegion": "แหล่งกำเนิด / พื้นที่"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "ภาพประกอบบทความ",
