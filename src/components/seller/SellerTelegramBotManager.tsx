@@ -49,7 +49,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
   getHeaders,
   onShowToast,
 }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -519,7 +519,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
           </div>
           <div className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">{stats.total_bot_orders}</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400">
-            {Math.round(stats.total_bot_revenue_vnd).toLocaleString('vi-VN')}đ
+            {formatCurrency(Math.round(stats.total_bot_revenue_vnd))}
           </div>
         </div>
       </div>
@@ -678,8 +678,8 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                 onChange={(e) => setDefaultLang(e.target.value === 'vi' ? 'vi' : 'en')}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
               >
-                <option value="en">English (EN)</option>
-                <option value="vi">Tiếng Việt (VI)</option>
+                <option value="en">{t('sellerPanelsExt.botLangEn')}</option>
+                <option value="vi">{t('sellerPanelsExt.botLangVi')}</option>
               </select>
             </div>
             <div>
@@ -752,7 +752,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                 disabled={!canEdit || Boolean(bot?.admin_locked)}
                 value={supportContact}
                 onChange={(e) => setSupportContact(e.target.value)}
-                placeholder="@ten_cskh_shop"
+                placeholder={t('sellerPanelsExt.tgSupportContactPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
               />
             </div>
@@ -766,7 +766,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                 disabled={!canEdit || Boolean(bot?.admin_locked)}
                 value={channelUrl}
                 onChange={(e) => setChannelUrl(e.target.value)}
-                placeholder="https://t.me/kenh_cua_shop"
+                placeholder={t('sellerPanelsExt.tgChannelUrlPlaceholder')}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
               />
             </div>
@@ -917,7 +917,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                       </div>
                     </td>
                     <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-white truncate">
-                      {Math.round(p.price_core).toLocaleString('vi-VN')}đ
+                      {formatCurrency(Math.round(p.price_core))}
                     </td>
                     <td className="px-3 py-2.5">
                       <span
@@ -1005,7 +1005,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                       {o.product_name}
                     </td>
                     <td className="px-3 py-2 font-bold text-slate-900 dark:text-white truncate">
-                      {Math.round(Number(o.price_core || 0)).toLocaleString('vi-VN')}đ
+                      {formatCurrency(Math.round(Number(o.price_core || 0)))}
                     </td>
                     <td className="px-3 py-2 truncate font-semibold text-slate-700 dark:text-slate-300">{o.status}</td>
                     <td className="px-3 py-2 truncate font-semibold text-sky-700 dark:text-sky-300">

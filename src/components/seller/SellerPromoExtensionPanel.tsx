@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { formatDateTime } from '../../utils/formatUtils';
 
@@ -135,7 +136,7 @@ export const SellerPromoExtensionPanel: React.FC<SellerPromoExtensionPanelProps>
     (rawList: any, codeValue: string): PromoTemplateItem[] => {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev';
       const slug = sellerData?.slug ? encodeURIComponent(String(sellerData.slug)) : '';
-      const langPrefix = language === 'en' ? '/en' : '';
+      const langPrefix = getStorefrontLangPrefix(language);
       const shopUrl = slug ? `${origin}${langPrefix}/gian-hang/${slug}` : origin;
       const storeLabel = String(sellerData?.name || brand.brandName || 'Universal Mall');
 
@@ -768,7 +769,10 @@ export const SellerPromoExtensionPanel: React.FC<SellerPromoExtensionPanelProps>
                   <div className="font-semibold tabular-nums">
                     {submitFeedback.score}/100
                     {typeof submitFeedback.ruleScore === 'number' && typeof submitFeedback.aiScore === 'number'
-                      ? ` (Rule ${submitFeedback.ruleScore} · AI ${submitFeedback.aiScore})`
+                      ? ` ${t('sellerPanelsExt.promoScoreBreakdown', {
+                          rule: String(submitFeedback.ruleScore),
+                          ai: String(submitFeedback.aiScore),
+                        })}`
                       : ''}
                   </div>
                 )}

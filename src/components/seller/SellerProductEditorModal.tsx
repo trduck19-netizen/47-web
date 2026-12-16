@@ -17,6 +17,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import {
   SELLER_INDUSTRY_OPTIONS,
+  getLocalizedSellerIndustryLabel,
   getSellerIndustryById,
   parseSafeJsonArray,
   type ProductSpecItem,
@@ -58,7 +59,6 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
 }) => {
   const { t, language } = useLanguage();
   const { brand } = useBrand();
-  const isEn = language === 'en';
   const dialogRef = useRef<HTMLDialogElement>(null);
   const isEditMode = Boolean(editingProduct?.id);
 
@@ -129,7 +129,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       const indOpt = getSellerIndustryById(initInd);
       setName(p.name || '');
       setIndustryId(indOpt.id);
-      setCategoryName(p.category_name || p.game_name || (isEn ? indOpt.labelEn : indOpt.labelVi));
+      setCategoryName(
+        p.category_name || p.game_name || getLocalizedSellerIndustryLabel(indOpt.id, language, t)
+      );
       setShopCategory(p.shop_category || '');
       setSku(p.sku || '');
 
@@ -202,7 +204,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       const defInd = SELLER_INDUSTRY_OPTIONS[0];
       setName('');
       setIndustryId(defInd.id);
-      setCategoryName(isEn ? defInd.labelEn : defInd.labelVi);
+      setCategoryName(getLocalizedSellerIndustryLabel(defInd.id, language, t));
       setShopCategory('');
       setSku('');
       setImages([]);
@@ -230,7 +232,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setVariants([]);
       setSpecs([]);
     }
-  }, [isOpen, editingProduct, isEn]);
+  }, [isOpen, editingProduct, language, t]);
 
   const activeIndustry = getSellerIndustryById(industryId);
 
@@ -255,18 +257,22 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const handleSelectIndustry = (nextId: string) => {
     const opt = getSellerIndustryById(nextId);
     setIndustryId(opt.id);
-    setCategoryName(isEn ? opt.labelEn : opt.labelVi);
+    setCategoryName(getLocalizedSellerIndustryLabel(opt.id, language, t));
     if (!isEditMode) {
       setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry(opt.defaultProductType));
     }
   };
 
   const handleApplySuggestedSpecs = () => {
-    const templates = isEn ? activeIndustry.suggestedSpecsEn : activeIndustry.suggestedSpecsVi;
+    const templates = activeIndustry.suggestedSpecsEn.map((tpl, idx) => {
+      const key = `sellerPanelsExt.spec_${activeIndustry.id}_${idx}`;
+      const localized = t(key);
+      return localized && localized !== key ? localized : tpl.label;
+    });
     const existingLabels = new Set(specs.map((s) => s.label.toLowerCase()));
     const additions: ProductSpecItem[] = templates
-      .filter((tpl) => !existingLabels.has(tpl.label.toLowerCase()))
-      .map((tpl) => ({ label: tpl.label, value: '' }));
+      .filter((label) => !existingLabels.has(label.toLowerCase()))
+      .map((label) => ({ label, value: '' }));
     setSpecs([...specs, ...additions].slice(0, 15));
   };
 
@@ -339,7 +345,8 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       const payload: any = {
         name: name.trim(),
         industry_id: industryId,
-        category_name: categoryName.trim() || (isEn ? activeIndustry.labelEn : activeIndustry.labelVi),
+        category_name:
+          categoryName.trim() || getLocalizedSellerIndustryLabel(activeIndustry.id, language, t),
         shop_category: shopCategory.trim() || null,
         sku: sku.trim() || null,
         images,
@@ -525,7 +532,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   >
                     {SELLER_INDUSTRY_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
-                        {opt.icon} {isEn ? opt.labelEn : opt.labelVi}
+                        {opt.icon} {getLocalizedSellerIndustryLabel(opt.id, language, t)}
                       </option>
                     ))}
                   </select>
@@ -688,7 +695,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                         onChange={(e) =>
                           handleUpdateVariant(idx, { stock_quantity: Math.max(0, parseInt(e.target.value, 10) || 0) })
                         }
-                        placeholder="SL"
+                        placeholder={t('sellerPanelsExt.variantQtyPlaceholder')}
                         className="col-span-3 px-2.5 py-1.5 rounded-lg border border-border bg-muted/30"
                       />
                       <button
@@ -860,7 +867,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                           min={1}
                           value={lengthCm}
                           onChange={(e) => setLengthCm(e.target.value)}
-                          placeholder="L"
+                          placeholder={t('sellerPanelsExt.dimLengthShort')}
                           className="px-2 py-2 rounded-xl border border-border bg-background text-center"
                         />
                         <input
@@ -868,7 +875,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                           min={1}
                           value={widthCm}
                           onChange={(e) => setWidthCm(e.target.value)}
-                          placeholder="W"
+                          placeholder={t('sellerPanelsExt.dimWidthShort')}
                           className="px-2 py-2 rounded-xl border border-border bg-background text-center"
                         />
                         <input
@@ -876,7 +883,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                           min={1}
                           value={heightCm}
                           onChange={(e) => setHeightCm(e.target.value)}
-                          placeholder="H"
+                          placeholder={t('sellerPanelsExt.dimHeightShort')}
                           className="px-2 py-2 rounded-xl border border-border bg-background text-center"
                         />
                       </div>

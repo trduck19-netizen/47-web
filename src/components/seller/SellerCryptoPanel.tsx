@@ -48,7 +48,7 @@ const parseCurrenciesList = (raw: unknown): string[] => {
 };
 
 export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders, onRefreshSeller }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
@@ -397,7 +397,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{t('sellerCrypto.kpiVolume')}</div>
           <div className="mt-1 text-lg font-black text-slate-900 dark:text-white truncate">
-            {Number(config?.total_volume_vnd || 0).toLocaleString()}đ
+            {formatCurrency(Number(config?.total_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400">
             {t('sellerCrypto.kpiOrders', { count: Number(config?.total_orders || 0) })}
@@ -407,10 +407,10 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{t('sellerCrypto.kpiFx')}</div>
           <div className="mt-1 text-lg font-black text-emerald-600 dark:text-emerald-400">
-            {fxRateUsd.toLocaleString()}đ
+            {formatCurrency(fxRateUsd)}
           </div>
           <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-            {t('sellerCrypto.kpiFxDesc', { min: minOrderUsd, rate: fxRateUsd.toLocaleString() })}
+            {t('sellerCrypto.kpiFxDesc', { min: minOrderUsd, rate: formatCurrency(fxRateUsd) })}
           </div>
         </div>
       </div>
@@ -749,7 +749,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
                       </td>
                       <td className="py-2.5 px-2 align-top text-right font-mono">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
-                          +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                          +{formatCurrency(Number(tx.amount_vnd || 0))}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                           {tx.paid_usd_cents ? `$${(Number(tx.paid_usd_cents) / 100).toFixed(2)}` : '—'}
@@ -820,7 +820,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
                   <div className="flex justify-between gap-2">
                     <span className="font-mono font-bold truncate">{tx.gateway_trans_id}</span>
                     <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                      +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                      +{formatCurrency(Number(tx.amount_vnd || 0))}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -889,7 +889,7 @@ export const SellerCryptoPanel: React.FC<SellerCryptoPanelProps> = ({ getHeaders
             <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {t('sellerCrypto.resolveDesc', {
                 transId: txActionModal.tx.gateway_trans_id,
-                amount: `${Number(txActionModal.tx.amount_vnd || 0).toLocaleString()}đ`,
+                amount: formatCurrency(Number(txActionModal.tx.amount_vnd || 0)),
               })}
             </p>
             <input

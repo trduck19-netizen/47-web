@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Crown, HardDrive, Sparkles, Copy, Check, RefreshCw, AlertCircle } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
 interface SaasVoucherItem {
   code: string;
@@ -47,7 +48,7 @@ function formatBytesHuman(bytes: number): string {
 }
 
 export const SellerSaasProCard: React.FC<SellerSaasProCardProps> = ({ getHeaders }) => {
-  const { t } = useLanguage();
+  const { t, language, formatCurrency, formatNumber } = useLanguage();
   const [data, setData] = useState<SaasStatusResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [upgrading, setUpgrading] = useState<boolean>(false);
@@ -173,7 +174,7 @@ export const SellerSaasProCard: React.FC<SellerSaasProCardProps> = ({ getHeaders
               <span>{t('sellerSaas.zeroCommissionNote')}</span>
               {data.saas_plan_expires_at && (
                 <span>
-                  {t('sellerSaas.expiresLabel')}: {new Date(data.saas_plan_expires_at).toLocaleDateString()}
+                  {t('sellerSaas.expiresLabel')}: {new Date(data.saas_plan_expires_at).toLocaleDateString(getStorefrontLocaleTag(language))}
                 </span>
               )}
             </div>
@@ -232,7 +233,7 @@ export const SellerSaasProCard: React.FC<SellerSaasProCardProps> = ({ getHeaders
                 </button>
               </div>
               <div className="text-[11px] text-slate-600 dark:text-slate-400">
-                {t('sellerSaas.amountLabel')}: {invoice.amount_vnd.toLocaleString()} VND
+                {t('sellerSaas.amountLabel')}: {formatCurrency(invoice.amount_vnd)}
               </div>
             </div>
           )}
@@ -240,7 +241,7 @@ export const SellerSaasProCard: React.FC<SellerSaasProCardProps> = ({ getHeaders
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {data.saas_billing_enabled
-                ? t('sellerSaas.proBenefitsSummary', { price: data.pro_monthly_price_vnd.toLocaleString() })
+                ? t('sellerSaas.proBenefitsSummary', { price: formatNumber(data.pro_monthly_price_vnd) })
                 : t('sellerSaas.billingPausedNote')}
             </div>
             <button

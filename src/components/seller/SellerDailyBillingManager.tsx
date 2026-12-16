@@ -17,6 +17,7 @@ import {
   Webhook,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { formatCore } from '../../utils/textUtils';
 import type { ThemePresetPalette } from './sellerPortalTheme';
 
@@ -30,7 +31,7 @@ function formatShortDateTime(iso: string | null | undefined, lang: string): stri
   if (!iso) return '—';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '—';
-  return d.toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN', {
+  return d.toLocaleString(getStorefrontLocaleTag(lang), {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
@@ -153,7 +154,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
         }
         setToastMsg({ text: t('sellerBilling.saveSettingsSuccess'), ok: true });
       } else {
-        setToastMsg({ text: data?.error || 'Error', ok: false });
+        setToastMsg({ text: data?.error || t('sellerPanelsExt.genericError'), ok: false });
       }
     } finally {
       setSavingSettings(false);
@@ -184,7 +185,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
         setToastMsg({ text: t('sellerBilling.testAlertSuccess', { channels: sent }), ok: true });
         loadOverview();
       } else {
-        setToastMsg({ text: data?.error || 'Error', ok: false });
+        setToastMsg({ text: data?.error || t('sellerPanelsExt.genericError'), ok: false });
       }
     } finally {
       setTestingAlert(false);
@@ -205,7 +206,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
         setToastMsg({ text: t('sellerBilling.ackCutSuccess'), ok: true });
         loadOverview();
       } else {
-        setToastMsg({ text: data?.error || 'Error', ok: false });
+        setToastMsg({ text: data?.error || t('sellerPanelsExt.genericError'), ok: false });
       }
     } finally {
       setActionBusyId(null);
@@ -226,7 +227,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
         setToastMsg({ text: t('sellerBilling.resumeSuccess'), ok: true });
         loadOverview();
       } else {
-        setToastMsg({ text: data?.error || 'Error', ok: false });
+        setToastMsg({ text: data?.error || t('sellerPanelsExt.genericError'), ok: false });
       }
     } finally {
       setActionBusyId(null);
@@ -315,7 +316,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
             <ShieldCheck className="w-4 h-4" />
             <span>
               {t('sellerBilling.sepayConnectedBadge', {
-                bank: sepayStatus.bank_name || 'Bank',
+                bank: sepayStatus.bank_name || t('sellerPanelsExt.bankFallback'),
                 account: sepayStatus.account_number_masked || '',
               })}
             </span>

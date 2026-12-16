@@ -11,6 +11,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import {
@@ -23,7 +24,7 @@ interface SellerSponsoredManagerProps {
 }
 
 export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ onNotify }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatNumber } = useLanguage();
   const { brand, platformWalletEnabled } = useBrand();
   const unit = brand.coreUnitName || 'Core';
 
@@ -64,7 +65,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
         setTargetIndustryId(products[0].industry_id || '');
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Network error');
+      setErrorMsg(err?.message || t('sellerPanelsExt.networkError'));
     } finally {
       setLoading(false);
     }
@@ -196,7 +197,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
       if (!res.ok || !json?.success) {
         setErrorMsg(mapPlatformWalletErrorCode(json?.code || json?.error, t, json?.error || `HTTP ${res.status}`));
       } else {
-        onNotify?.(t('sponsored.seller.bidRaised', { amount: nextBid.toLocaleString('vi-VN'), unit }));
+        onNotify?.(t('sponsored.seller.bidRaised', { amount: formatNumber(nextBid), unit }));
         await loadSnapshot();
       }
     } finally {
@@ -235,11 +236,11 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
             <>
               <div className="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 tabular-nums">
                 <Coins className="w-3.5 h-3.5 inline mr-1" aria-hidden="true" />
-                {t('sponsored.seller.memberWalletLabel')}: {Number(member?.balance_core || 0).toLocaleString('vi-VN')} {unit}
+                {t('sponsored.seller.memberWalletLabel')}: {formatNumber(Number(member?.balance_core || 0))} {unit}
               </div>
               {config?.allow_seller_revenue_wallet && (
                 <div className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 font-bold text-emerald-800 dark:text-emerald-300 tabular-nums">
-                  {t('sponsored.seller.revenueWalletLabel')}: {Number(seller?.available_balance_core || 0).toLocaleString('vi-VN')} {unit}
+                  {t('sponsored.seller.revenueWalletLabel')}: {formatNumber(Number(seller?.available_balance_core || 0))} {unit}
                 </div>
               )}
             </>
@@ -298,10 +299,11 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                   }`}
                 >
                   <div className="font-bold text-slate-900 dark:text-white truncate">
-                    {language === 'en' ? z.name_en : z.name_vi}
+                    {pickBilingualRecordField(language, z.name_vi, z.name_en)}
                   </div>
                   <div className="text-[10.5px] text-slate-500 tabular-nums">
-                    {Number(z.base_daily_core || 0).toLocaleString('vi-VN')} {unit}/d • Max {z.max_slots}
+                    {formatNumber(Number(z.base_daily_core || 0))} {unit}/{t('sellerPanelsExt.dayShort')} •{' '}
+                    {t('sellerPanelsExt.maxSlotsShort', { count: z.max_slots })}
                   </div>
                 </button>
               ))}
@@ -328,7 +330,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.title} ({Number(p.price_core || 0).toLocaleString('vi-VN')} • {t('sponsored.seller.stockLabel')}: {p.stock_quantity})
+                      {p.title} ({formatNumber(Number(p.price_core || 0))} • {t('sponsored.seller.stockLabel')}: {p.stock_quantity})
                     </option>
                   ))}
                 </select>
@@ -381,7 +383,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                             : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900'
                         }`}
                       >
-                        <div>{d}d</div>
+                        <div>{t('sellerPanelsExt.daysShortCount', { count: d })}</div>
                         {disc > 0 && <div className="text-[9.5px] text-emerald-600">-{disc}%</div>}
                       </button>
                     );
@@ -474,7 +476,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
               <div className="flex items-center justify-between font-extrabold">
                 <span>{t('sponsored.seller.totalLabel')}</span>
                 <span className="text-sm text-[#ee4d2d] tabular-nums">
-                  {(mode === 'FIXED' ? finalPayableCore : bidAmount).toLocaleString('vi-VN')} {unit}
+                  {formatNumber(mode === 'FIXED' ? finalPayableCore : bidAmount)} {unit}
                 </span>
               </div>
               <button
@@ -529,8 +531,11 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                     : '∞';
                 return (
                   <tr key={c.id}>
-                    <td className="px-2 py-2 font-bold truncate" title={c.product_title || c.ext_title_vi}>
-                      {c.product_title || c.ext_title_vi || c.id}
+                    <td
+                      className="px-2 py-2 font-bold truncate"
+                      title={c.product_title || pickBilingualRecordField(language, c.ext_title_vi, c.ext_title_en)}
+                    >
+                      {c.product_title || pickBilingualRecordField(language, c.ext_title_vi, c.ext_title_en) || c.id}
                     </td>
                     <td className="px-2 py-2 font-mono text-[10.5px] truncate">{c.zone_id}</td>
                     <td className="px-2 py-2">
@@ -565,7 +570,11 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                           }`}
                         >
                           <RotateCw className="w-3 h-3" aria-hidden="true" />
-                          <span>{Number(c.auto_renew) === 1 ? 'ON' : 'OFF'}</span>
+                          <span>
+                            {Number(c.auto_renew) === 1
+                              ? t('sellerPanelsExt.statusOn')
+                              : t('sellerPanelsExt.statusOff')}
+                          </span>
                         </button>
                       )}
                     </td>
@@ -591,7 +600,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                   <span className="font-mono font-bold">{b.auction_date}</span> •{' '}
                   <span className="font-mono text-[11px]">{b.zone_id}</span> •{' '}
                   <strong className="text-indigo-600 dark:text-indigo-400">
-                    {Number(b.bid_amount_core || 0).toLocaleString('vi-VN')} {unit}
+                    {formatNumber(Number(b.bid_amount_core || 0))} {unit}
                   </strong>
                   {b.projected_rank && (
                     <span className="ml-2 px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-bold text-[10px]">
@@ -608,7 +617,7 @@ export const SellerSponsoredManager: React.FC<SellerSponsoredManagerProps> = ({ 
                       disabled={submitting}
                       className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10.5px] font-bold cursor-pointer"
                     >
-                      +{Number(selectedZone?.min_bid_step_core || 5000).toLocaleString('vi-VN')} {unit}
+                      +{formatNumber(Number(selectedZone?.min_bid_step_core || 5000))} {unit}
                     </button>
                   )}
                 </div>

@@ -15,6 +15,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLangPrefix, getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { getClientTrustTier } from '../../utils/trustTier';
 import { ImageUploadInput } from '../../admin/components/ui/ImageUploadInput';
 import {
@@ -47,7 +48,6 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
   onUpdated,
 }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
 
   const [name, setName] = useState<string>(seller?.name || '');
   const [avatarUrl, setAvatarUrl] = useState<string>(seller?.avatar_url || '');
@@ -134,7 +134,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
   const effectivePublicPreset = getStorefrontBannerPreset(effectivePreviewPresetId);
   const isHolidayPreview = isHolidayPresetId(activePreset.id);
   const isHolidayLive = isHolidayPresetId(effectivePublicPreset.id);
-  const storePath = isEn ? `/en/gian-hang/${seller?.slug || ''}` : `/gian-hang/${seller?.slug || ''}`;
+  const storePath = `${getStorefrontLangPrefix(language)}/gian-hang/${seller?.slug || ''}`;
   const fullStoreUrl =
     typeof window !== 'undefined' ? `${window.location.origin}${storePath}` : storePath;
 
@@ -202,7 +202,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
     }
   };
 
-  const previewName = name.trim() || seller?.name || 'Shop';
+  const previewName = name.trim() || seller?.name || t('sellerPanelsExt.shopFallbackName');
 
   return (
     <div className="rounded-2xl bg-card border border-border shadow-sm overflow-hidden">
@@ -284,7 +284,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
                       )}
                     </div>
                     <div className="px-2.5 py-1.5 bg-background text-[11px] font-bold text-foreground truncate">
-                      {isEn ? preset.labelEn : preset.labelVi}
+                      {t(`sellerPanelsExt.theme_${preset.id}`)}
                     </div>
                   </button>
                 );
@@ -323,7 +323,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
                 <span>
                   {effectiveGate.reason === 'BEFORE_SCHEDULE' && effectiveGate.activeFrom
                     ? t('holidayThemes.studio.adminScheduledWaitNotice', {
-                        from: new Date(effectiveGate.activeFrom).toLocaleString(isEn ? 'en-US' : 'vi-VN'),
+                        from: new Date(effectiveGate.activeFrom).toLocaleString(getStorefrontLocaleTag(language)),
                       })
                     : t('holidayThemes.studio.adminOffNotice')}
                 </span>
@@ -364,11 +364,11 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
                         </div>
                         <div className="px-2.5 py-1.5 bg-background">
                           <div className="text-[11px] font-bold text-foreground truncate">
-                            {isEn ? preset.labelEn : preset.labelVi}
+                            {t(`sellerPanelsExt.theme_${preset.id}`)}
                           </div>
                           {preset.seasonVi && (
                             <div className="text-[10px] text-muted-foreground truncate">
-                              {isEn ? preset.seasonEn : preset.seasonVi}
+                              {t(`sellerPanelsExt.theme_${preset.id}_season`)}
                             </div>
                           )}
                         </div>
@@ -562,7 +562,7 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
               <span>{t('holidayThemes.studio.previewShelfTitle')}</span>
               {holidayOptIn && (
                 <span className="text-[10px] font-mono">
-                  {isHolidayLive ? activePreset.tagText : (isEn ? effectivePublicPreset.labelEn : effectivePublicPreset.labelVi)}
+                  {isHolidayLive ? activePreset.tagText : t(`sellerPanelsExt.theme_${effectivePublicPreset.id}`)}
                 </span>
               )}
             </div>
@@ -679,7 +679,10 @@ export const SellerStorefrontStudio: React.FC<SellerStorefrontStudioProps> = ({
                   <span className="truncate">{warrantyPolicy || t('publicStore.defaultWarranty')}</span>
                 </span>
                 <span className="inline-flex items-center gap-1 shrink-0 font-semibold">
-                  <Store className="w-3 h-3" /> {seller?.status === 'ACTIVE' ? 'OFFICIAL' : 'TRIAL'}
+                  <Store className="w-3 h-3" />{' '}
+                  {seller?.status === 'ACTIVE'
+                    ? t('sellerPanelsExt.studioBadgeOfficial')
+                    : t('sellerPanelsExt.studioBadgeTrial')}
                 </span>
               </div>
             </div>

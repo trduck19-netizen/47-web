@@ -49,7 +49,8 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { getActiveBrandIdentity, mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
-import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
+import { formatCore, formatCurrencyVND, stripAccents, hasVietnameseDiacritics } from '../../utils/textUtils';
+import { getStorefrontLocaleTag, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import { resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
 import { Game } from '../../types/game';
 import { parseSafeJsonArray, resolveSellerProductStockCount } from '../../config/sellerIndustries';
@@ -121,9 +122,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   onPortalContextChange,
   onUnreadMessagesChanged,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const isEn = language === 'en';
+  const localeTag = getStorefrontLocaleTag(language);
+  const storeLangPrefix = getStorefrontLangPrefix(language);
+  const localizeServerError = (rawError: unknown, fallbackKey: string) => {
+    const msg = typeof rawError === 'string' ? rawError.trim() : '';
+    if (!msg) return t(fallbackKey);
+    if (hasVietnameseDiacritics(msg) && localeTag !== 'vi-VN') return t(fallbackKey);
+    return msg;
+  };
   const formatSellerAmount = (amount: number) =>
     platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
@@ -254,8 +262,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [regBankAccountName, setRegBankAccountName] = useState<string>('');
   const [regDescription, setRegDescription] = useState<string>('');
   const [regSupportHours, setRegSupportHours] = useState<string>('08:00 - 22:00');
-  const [regWarranty, setRegWarranty] = useState<string>(isEn ? '7-day official warranty & 1-to-1 replacement if item is defective' : 'Bảo hành chính hãng & hỗ trợ đổi mới 1 đổi 1 nếu sản phẩm lỗi');
-  const [regRefund, setRegRefund] = useState<string>(isEn ? '100% refund under 168h buyer protection if item does not match description' : 'Hoàn tiền 100% qua bảo chứng sàn 168h nếu không đúng mô tả');
+  const [regWarranty, setRegWarranty] = useState<string>(() => t('sellerCenterExt.defaultWarrantyPolicy'));
+  const [regRefund, setRegRefund] = useState<string>(() => t('sellerCenterExt.defaultRefundPolicy'));
   const [isSubmittingReg, setIsSubmittingReg] = useState<boolean>(false);
 
   // Add Codes Input
@@ -370,7 +378,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       setAppealEvidenceUrl('');
       setSuccessMsg(
         t('scamRisk.sellerRiskAppealSuccess', {
-          deadline: data.sla_deadline_at ? new Date(data.sla_deadline_at).toLocaleString() : 'SLA 3d',
+          deadline: data.sla_deadline_at ? new Date(data.sla_deadline_at).toLocaleString(localeTag) : 'SLA 3d',
         })
       );
     } catch {
@@ -414,15 +422,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           setLifecycle(null);
         }
       } else {
-        const isNoStore = res.status === 404 || String(data?.error || '').includes('chưa có gian hàng');
+        const isNoStore = res.status === 404 || stripAccents(String(data?.error || '')).includes('chua co gian hang');
         setErrorMsg(
           isNoStore
             ? t('sellerCenter.noStoreAccessError')
-            : (isEn ? t('sellerCenter.loadStoreError') : (data.error || t('sellerCenter.loadStoreError')))
+            : localizeServerError(data?.error, 'sellerCenter.loadStoreError')
         );
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     } finally {
       if (!silent) {
         setLoading(false);
@@ -748,7 +756,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     e.preventDefault();
     const amt = parseInt(withdrawAmount, 10);
     if (isNaN(amt) || amt < 1) {
-      setErrorMsg(isEn ? 'Minimum withdrawal is 1 Core.' : 'Số tiền rút tối thiểu là 1 Core.');
+      setErrorMsg(t('sellerCenterExt.minWithdrawError'));
       return;
     }
     setIsSubmittingWithdraw(true);
@@ -761,16 +769,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg(data.message || (isEn ? 'Withdrawal request submitted successfully!' : 'Gửi yêu cầu rút tiền thành công!'));
+        setSuccessMsg(data.message || t('sellerCenterExt.withdrawSubmittedSuccess'));
         setShowWithdrawModal(false);
         setWithdrawAmount('');
         fetchSellerFinance();
         fetchSellerInfo();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Withdrawal failed.' : 'Rút tiền thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.withdrawFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Không thể kết nối đến máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     } finally {
       setIsSubmittingWithdraw(false);
     }
@@ -821,13 +829,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg(isEn ? 'Store registered successfully! Your application is pending Admin approval.' : 'Đăng ký mở gian hàng thành công! Hồ sơ đang chờ Quản trị viên duyệt.');
+        setSuccessMsg(t('sellerCenterExt.storeRegisteredPending'));
         fetchSellerInfo();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Registration failed.' : 'Đăng ký thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.registerFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     } finally {
       setIsSubmittingReg(false);
     }
@@ -848,10 +856,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         setSellerData({ ...sellerData, is_vacation: nextVacation });
         setSuccessMsg(data.message);
       } else {
-        setErrorMsg(data.error || (isEn ? 'Action failed.' : 'Thao tác thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.actionFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     }
   };
 
@@ -1007,14 +1015,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         fetchProducts();
         fetchSellerInfo(true);
       } else {
-        setErrorMsg(
-          isEn
-            ? t('sellerCenter.deleteProductFailed')
-            : (data.error || t('sellerCenter.deleteProductFailed'))
-        );
+        setErrorMsg(localizeServerError(data?.error, 'sellerCenter.deleteProductFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     } finally {
       setDeletingProductId(null);
     }
@@ -1039,10 +1043,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         fetchCodes(selectedProductId);
         fetchProducts();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Restock failed.' : 'Nạp mã thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.restockFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     }
   };
 
@@ -1057,16 +1061,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       if (data.success) {
         setRevealedCode({ id: codeId, code: data.code });
       } else {
-        setErrorMsg(data.error || (isEn ? 'Cannot view code.' : 'Không thể xem mã.'));
+        setErrorMsg(data.error || t('sellerCenterExt.revealCodeFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     }
   };
 
   // Handle Delete Code
   const handleDeleteCode = async (codeId: string) => {
-    if (!confirm(isEn ? 'Are you sure you want to remove this code from vault?' : 'Bạn có chắc chắn muốn xóa mã này khỏi kho?')) return;
+    if (!confirm(t('sellerCenterExt.deleteCodeConfirm'))) return;
     try {
       const res = await fetch(`/api/seller/codes/${codeId}`, {
         method: 'DELETE',
@@ -1078,10 +1082,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         if (selectedProductId) fetchCodes(selectedProductId);
         fetchProducts();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Failed to delete code.' : 'Xóa mã thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.deleteCodeFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     }
   };
 
@@ -1106,10 +1110,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         fetchOrders();
         fetchSellerInfo();
       } else {
-        setErrorMsg(mapPlatformWalletErrorCode(data.code || data.error, t, data.error || (isEn ? 'Action failed.' : 'Xử lý thất bại.')));
+        setErrorMsg(mapPlatformWalletErrorCode(data.code || data.error, t, data.error || t('sellerCenterExt.resolveFailed')));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     }
   };
 
@@ -1151,13 +1155,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         setRespondingDispute(null);
         setDisputeResponseMsg('');
         setDisputeReplacementCode('');
-        setSuccessMsg(data.message || (isEn ? 'Dispute response submitted successfully!' : 'Đã gửi phản hồi khiếu nại thành công!'));
+        setSuccessMsg(data.message || t('sellerCenterExt.disputeRespondSuccess'));
         fetchDisputes();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Response failed.' : 'Phản hồi thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.disputeRespondFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     } finally {
       setIsSubmittingDisputeResp(false);
     }
@@ -1182,10 +1186,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         setSuccessMsg(data.message);
         fetchSubaccounts();
       } else {
-        setErrorMsg(data.error || (isEn ? 'Failed to add staff account.' : 'Thêm tài khoản phụ thất bại.'));
+        setErrorMsg(data.error || t('sellerCenterExt.addSubaccountFailed'));
       }
     } catch {
-      setErrorMsg(isEn ? 'Cannot connect to server.' : 'Lỗi kết nối máy chủ.');
+      setErrorMsg(t('sellerCenterExt.serverConnectError'));
     }
   };
 
@@ -1208,17 +1212,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         setNewKeyScope('FULL');
         fetchApiKeys();
       } else {
-        setErrorMsg(data.error || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+        setErrorMsg(data.error || t('common.error'));
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+      setErrorMsg(err?.message || t('common.error'));
     } finally {
       setIsCreatingKey(false);
     }
   };
 
   const handleRevokeApiKey = async (keyId: string, keyName: string) => {
-    if (!confirm(t('sellerApiKeys.revokeConfirm', 'Bạn có chắc chắn muốn thu hồi khóa này? Mọi hệ thống dùng khóa này sẽ bị từ chối ngay lập tức.'))) return;
+    if (!confirm(t('sellerApiKeys.revokeConfirm'))) return;
     try {
       const res = await fetch(`/api/seller/api-keys/${keyId}`, {
         method: 'DELETE',
@@ -1226,18 +1230,18 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg(data.message || t('common.success', 'Thành công!'));
+        setSuccessMsg(data.message || t('common.success'));
         fetchApiKeys();
       } else {
-        setErrorMsg(data.error || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+        setErrorMsg(data.error || t('common.error'));
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+      setErrorMsg(err?.message || t('common.error'));
     }
   };
 
   const handleRotateApiKey = async (keyId: string, keyName: string) => {
-    if (!confirm(t('sellerApiKeys.rotateConfirm', 'Bạn có chắc chắn muốn xoay khóa này? Khóa cũ sẽ bị hủy ngay lập tức và cấp khóa mới.'))) return;
+    if (!confirm(t('sellerApiKeys.rotateConfirm'))) return;
     try {
       const res = await fetch(`/api/seller/api-keys/${keyId}/rotate`, {
         method: 'POST',
@@ -1248,15 +1252,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         setGeneratedRawKeyData({ rawKey: data.raw_key, name: data.key.name });
         fetchApiKeys();
       } else {
-        setErrorMsg(data.error || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+        setErrorMsg(data.error || t('common.error'));
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+      setErrorMsg(err?.message || t('common.error'));
     }
   };
 
   const handleRevokeApp = async (authId: string, appName: string) => {
-    if (!confirm(t('sellerApiKeys.revokeAppConfirm', 'Bạn có chắc chắn muốn thu hồi quyền của ứng dụng này?'))) return;
+    if (!confirm(t('sellerApiKeys.revokeAppConfirm'))) return;
     try {
       const res = await fetch(`/api/seller/apps/${authId}`, {
         method: 'DELETE',
@@ -1264,13 +1268,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        setSuccessMsg(data.message || t('common.success', 'Thành công!'));
+        setSuccessMsg(data.message || t('common.success'));
         fetchApps();
       } else {
-        setErrorMsg(data.error || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+        setErrorMsg(data.error || t('common.error'));
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || t('common.error', 'Có lỗi xảy ra, vui lòng thử lại.'));
+      setErrorMsg(err?.message || t('common.error'));
     }
   };
 
@@ -1281,15 +1285,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4 text-amber-500">
           <Store className="w-8 h-8" />
         </div>
-        <h2 className="text-2xl font-bold mb-2">{isEn ? getActiveBrandIdentity().sellerPortalName : `Trung Tâm Người Bán ${getActiveBrandIdentity().brandName}`}</h2>
+        <h2 className="text-2xl font-bold mb-2">{t('sellerCenterExt.portalTitle', { brandName: getActiveBrandIdentity().brandName })}</h2>
         <p className="text-muted-foreground max-w-md mb-6">
-          {isEn ? 'Please log in with a member account to register a store and manage your business.' : 'Vui lòng đăng nhập tài khoản thành viên để đăng ký mở gian hàng và quản lý kinh doanh.'}
+          {t('sellerCenterExt.loginPrompt')}
         </p>
         <button
           onClick={onOpenLogin}
           className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-all shadow-lg shadow-primary/20"
         >
-          {isEn ? 'Log In Now' : 'Đăng Nhập Ngay'}
+          {t('sellerCenterExt.loginNowBtn')}
         </button>
       </div>
     );
@@ -1338,7 +1342,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/10 text-amber-500 text-xs font-semibold mb-3 border border-amber-500/20">
             <Sparkles className="w-4 h-4" /> {t('sellerProductEditor.regBadge')}
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight">{isEn ? 'Register Store & Start Selling' : 'Đăng Ký Mở Gian Hàng Kinh Doanh'}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight">{t('sellerCenterExt.registerHeading')}</h1>
           <p className="text-muted-foreground text-sm mt-2 max-w-xl mx-auto">
             {t('sellerProductEditor.regSubtitle')}
           </p>
@@ -1361,7 +1365,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <form onSubmit={handleRegister} className="bg-card border border-border rounded-2xl p-6 sm:p-8 space-y-6 shadow-sm">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Store Name *' : 'Tên Gian Hàng *'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regStoreNameLabel')}</label>
               <input
                 type="text"
                 required
@@ -1379,12 +1383,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     );
                   }
                 }}
-                placeholder={isEn ? "E.g. Nova Lifestyle Official Store" : "Ví dụ: Gian Hàng Chính Hãng Nova Lifestyle"}
+                placeholder={t('sellerCenterExt.regStoreNamePlaceholder')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Store URL (Slug) *' : 'Đường Dẫn Gian Hàng (Slug) *'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regStoreSlugLabel')}</label>
               <div className="flex items-center">
                 <span className="px-3 py-2.5 bg-muted text-muted-foreground text-xs rounded-l-xl border border-r-0 border-border select-none whitespace-nowrap shrink-0">
                   /gian-hang/
@@ -1403,7 +1407,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Phone / WhatsApp / Zalo' : 'Số Điện Thoại / Zalo'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regPhoneLabel')}</label>
               <input
                 type="text"
                 value={regPhone}
@@ -1413,17 +1417,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Bank Name (For Settlement)' : 'Ngân Hàng (Dùng đối soát)'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regBankNameLabel')}</label>
               <input
                 type="text"
                 value={regBankName}
                 onChange={(e) => setRegBankName(e.target.value)}
-                placeholder={isEn ? "MBBank / Vietcombank / Global Bank" : "MBBank / Vietcombank"}
+                placeholder={t('sellerCenterExt.regBankNamePlaceholder')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Bank Account Number' : 'Số Tài Khoản'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regBankAccountLabel')}</label>
               <input
                 type="text"
                 value={regBankAccount}
@@ -1435,45 +1439,45 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Customer Support Hours' : 'Giờ Hỗ Trợ Khách Hàng'}</label>
+            <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regSupportHoursLabel')}</label>
             <input
               type="text"
               value={regSupportHours}
               onChange={(e) => setRegSupportHours(e.target.value)}
-              placeholder={isEn ? "08:00 - 22:00 Daily" : "08:00 - 22:00 hàng ngày"}
+              placeholder={t('sellerCenterExt.regSupportHoursPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Store Description' : 'Mô Tả Giới Thiệu Gian Hàng'}</label>
+            <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regDescriptionLabel')}</label>
             <textarea
               rows={3}
               value={regDescription}
               onChange={(e) => setRegDescription(e.target.value)}
-              placeholder={isEn ? "Official multi-category store offering authentic products, fast fulfillment & dedicated support..." : "Gian hàng phân phối sản phẩm chính hãng đa ngành, đóng gói chuẩn mực và hỗ trợ tận tâm..."}
+              placeholder={t('sellerCenterExt.regDescriptionPlaceholder')}
               className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Warranty Policy' : 'Chính Sách Bảo Hành'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regWarrantyLabel')}</label>
               <textarea
                 rows={3}
                 value={regWarranty}
                 onChange={(e) => setRegWarranty(e.target.value)}
-                placeholder={isEn ? "E.g. 7-day 1-to-1 replacement if defective, official manufacturer warranty..." : "Ví dụ: Bảo hành chính hãng, hỗ trợ đổi mới 1 đổi 1 trong 7 ngày nếu lỗi nhà sản xuất..."}
+                placeholder={t('sellerCenterExt.regWarrantyPlaceholder')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">{isEn ? 'Refund Policy' : 'Chính Sách Hoàn Tiền'}</label>
+              <label className="block text-xs font-semibold mb-1.5">{t('sellerCenterExt.regRefundLabel')}</label>
               <textarea
                 rows={3}
                 value={regRefund}
                 onChange={(e) => setRegRefund(e.target.value)}
-                placeholder={isEn ? "E.g. 100% refund under 168h buyer protection if item does not match description..." : "Ví dụ: Hoàn tiền 100% qua bảo chứng sàn 168h nếu sản phẩm không đúng mô tả..."}
+                placeholder={t('sellerCenterExt.regRefundPlaceholder')}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:border-primary"
               />
             </div>
@@ -1484,7 +1488,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             disabled={isSubmittingReg}
             className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-bold hover:opacity-95 transition-all shadow-md shadow-primary/20 disabled:opacity-50"
           >
-            {isSubmittingReg ? (isEn ? 'Submitting...' : 'Đang gửi hồ sơ...') : (isEn ? 'Submit Store Application' : 'Gửi Hồ Sơ Đăng Ký Mở Gian Hàng')}
+            {isSubmittingReg ? t('sellerCenterExt.submittingApp') : t('sellerCenterExt.submitStoreAppBtn')}
           </button>
         </form>
       </div>
@@ -1498,17 +1502,21 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center mx-auto mb-4">
           <Clock className="w-8 h-8" />
         </div>
-        <h2 className="text-2xl font-bold mb-2">{isEn ? 'Application Pending Review' : 'Hồ Sơ Đang Chờ Xét Duyệt'}</h2>
+        <h2 className="text-2xl font-bold mb-2">{t('sellerCenterExt.pendingReviewTitle')}</h2>
         <p className="text-muted-foreground text-sm mb-6">
-          {isEn ? <>Store <strong>{sellerData.name}</strong> (/gian-hang/{sellerData.slug}) has been received and is queued for verification by Mall Admins.</> : <>{isEn ? <>Store <strong>{sellerData.name}</strong> (/gian-hang/{sellerData.slug}) has been received and is queued for verification by Mall Admins.</> : <>{isEn ? <>Store <strong>{sellerData.name}</strong> (/gian-hang/{sellerData.slug}) has been received and is queued for verification by Mall Admins.</> : <>Gian hàng <strong>{sellerData.name}</strong> (/gian-hang/{sellerData.slug}) đã được tiếp nhận và đang trong hàng chờ thẩm định của Quản trị viên Pine Universal Mall.</>}</>}</>}
+          {t('sellerCenterExt.pendingReviewDesc', {
+            name: sellerData.name,
+            slug: sellerData.slug,
+            brandName: getActiveBrandIdentity().brandName,
+          })}
         </p>
         {sellerData.request_info_note && (
           <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs text-left mb-6">
-            <strong>{isEn ? 'Additional info requested by Admin:' : 'Yêu cầu bổ sung từ Quản trị viên:'}</strong> {sellerData.request_info_note}
+            <strong>{t('sellerCenterExt.adminRequestInfoLabel')}</strong> {sellerData.request_info_note}
           </div>
         )}
-        <button onClick={fetchSellerInfo} className="px-5 py-2 rounded-xl bg-muted hover:bg-muted/80 text-sm font-semibold">
-          {isEn ? 'Refresh Status' : 'Làm Mới Trạng Thái'}
+        <button onClick={() => fetchSellerInfo(false)} className="px-5 py-2 rounded-xl bg-muted hover:bg-muted/80 text-sm font-semibold">
+          {t('sellerCenterExt.refreshStatusBtn')}
         </button>
       </div>
     );
@@ -1520,18 +1528,18 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <div className="w-16 h-16 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive flex items-center justify-center mx-auto mb-4">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h2 className="text-2xl font-bold mb-2">{isEn ? 'Application Rejected' : 'Hồ Sơ Bị Từ Chối'}</h2>
+        <h2 className="text-2xl font-bold mb-2">{t('sellerCenterExt.rejectedTitle')}</h2>
         <p className="text-muted-foreground text-sm mb-4">
-          {isEn ? <>Store <strong>{sellerData.name}</strong> does not meet approval criteria.</> : <>{isEn ? <>Store <strong>{sellerData.name}</strong> does not meet approval criteria.</> : <>{isEn ? <>Store <strong>{sellerData.name}</strong> does not meet approval criteria.</> : <>Gian hàng <strong>{sellerData.name}</strong> chưa đủ điều kiện phê duyệt.</>}</>}</>}
+          {t('sellerCenterExt.rejectedDesc', { name: sellerData.name })}
         </p>
         <div className="p-4 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs text-left mb-6">
-          <strong>{isEn ? 'Reason for rejection:' : 'Lý do từ chối:'}</strong> {sellerData.reject_reason || (isEn ? 'Does not meet platform quality standards.' : 'Không đáp ứng tiêu chuẩn sàn.')}
+          <strong>{t('sellerCenterExt.rejectReasonLabel')}</strong> {sellerData.reject_reason || t('sellerCenterExt.defaultRejectReason')}
         </div>
         <button
           onClick={() => setSellerData(null)}
           className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold shadow-md"
         >
-          {isEn ? 'Submit New Application' : 'Nộp Lại Hồ Sơ Mới'}
+          {t('sellerCenterExt.submitNewAppBtn')}
         </button>
       </div>
     );
@@ -1570,22 +1578,22 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
                   }`}
                 >
-                  {sellerData.status === 'ACTIVE' ? (isEn ? 'OFFICIAL (ACTIVE)' : 'CHÍNH THỨC (ACTIVE)') : (isEn ? 'PROBATION (TRIAL)' : 'THỬ VIỆC (TRIAL)')}
+                  {sellerData.status === 'ACTIVE' ? t('sellerCenterExt.statusOfficial') : t('sellerCenterExt.statusTrial')}
                 </span>
                 {sellerData.is_vacation === 1 && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center gap-1">
-                    <PauseCircle className="w-3 h-3" /> {isEn ? 'On Vacation' : 'Đang Nghỉ Bán'}
+                    <PauseCircle className="w-3 h-3" /> {t('sellerPortal.dashboardStrip.onVacation')}
                   </span>
                 )}
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
                 <span>
-                  {isEn ? 'URL:' : 'Đường dẫn:'} <a href={`/gian-hang/${sellerData.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/gian-hang/{sellerData.slug}</a>
+                  {t('sellerCenterExt.storeUrlLabel')} <a href={`${storeLangPrefix}/gian-hang/${sellerData.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/gian-hang/{sellerData.slug}</a>
                 </span>
                 <span>•</span>
-                <span>{isEn ? 'Reputation:' : 'Uy tín:'} <strong className="text-foreground">{sellerData.reputation_score ?? 75} {isEn ? 'pts' : 'điểm'}</strong></span>
+                <span>{t('sellerCenterExt.reputationLabel')} <strong className="text-foreground">{sellerData.reputation_score ?? 75} {t('sellerCenterExt.reputationPts')}</strong></span>
                 <span>•</span>
-                <span>{isEn ? 'Support Hours:' : 'Giờ hỗ trợ:'} {sellerData.support_hours}</span>
+                <span>{t('sellerPortal.dashboardStrip.supportHours')}: {sellerData.support_hours}</span>
               </div>
             </div>
           </div>
@@ -1600,15 +1608,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               }`}
             >
               {sellerData.is_vacation ? <PlayCircle className="w-4 h-4" /> : <PauseCircle className="w-4 h-4" />}
-              {sellerData.is_vacation ? (isEn ? 'Resume Selling' : 'Mở Bán Lại') : (isEn ? 'Vacation Mode' : 'Nghỉ Bán 1 Chạm')}
+              {sellerData.is_vacation ? t('sellerPortal.dashboardStrip.resumeSelling') : t('sellerPortal.dashboardStrip.vacationMode')}
             </button>
             <a
-              href={`/gian-hang/${sellerData.slug}`}
+              href={`${storeLangPrefix}/gian-hang/${sellerData.slug}`}
               target="_blank"
               rel="noreferrer"
               className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-all flex items-center gap-1.5 shadow-sm"
             >
-              <Store className="w-4 h-4" /> {isEn ? 'View Store' : 'Xem Gian Hàng'}
+              <Store className="w-4 h-4" /> {t('sellerCenterExt.viewStoreBtn')}
             </a>
           </div>
         </div>
@@ -1676,7 +1684,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'dashboard' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Sliders className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Overview' : 'Tổng Quan'}
+          <Sliders className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabOverview')}
         </button>
         <button
           onClick={() => setActiveTab('products')}
@@ -1684,7 +1692,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'products' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Package className="w-3.5 h-3.5 shrink-0" /> {isEn ? `Products (${stats?.total_products || products.length})` : `Sản Phẩm (${stats?.total_products || products.length})`}
+          <Package className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabProductsCount', { count: stats?.total_products || products.length })}
         </button>
         <button
           onClick={() => setActiveTab('vouchers')}
@@ -1700,7 +1708,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'codes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <KeyRound className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Vault & Restock' : 'Kho Mã & Nạp Kho'}
+          <KeyRound className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabVaultRestock')}
         </button>
         <button
           onClick={() => setActiveTab('orders')}
@@ -1708,7 +1716,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'orders' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <ShoppingBag className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Sales Orders' : 'Đơn Hàng Bán'}
+          <ShoppingBag className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabSalesOrders')}
           {(stats?.reported_orders_count || 0) > 0 && (
             <span className="px-1.5 py-0.2 rounded-full bg-destructive text-white text-[10px]">
               {stats.reported_orders_count}
@@ -1724,7 +1732,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'disputes' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <ShieldAlert className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Platform Disputes' : 'Khiếu Nại Sàn'}
+          <ShieldAlert className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabDisputes')}
           {unresolvedDisputeCount > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-destructive text-white text-[10px] font-bold">
               {unresolvedDisputeCount}
@@ -1737,7 +1745,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'finance' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Coins className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Finance & Payouts' : 'Tài Chính & Rút Tiền'}
+          <Coins className="w-3.5 h-3.5 shrink-0" /> {t('sellerPortal.sidebar.finance')}
         </button>
         <button
           onClick={() => setActiveTab('sepay')}
@@ -1761,7 +1769,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'deal_hunter' ? 'bg-orange-600 text-white shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Link2 className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok'}
+          <Link2 className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabDealHunter')}
         </button>
         <button
           onClick={() => setActiveTab('promo_extension')}
@@ -1777,7 +1785,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'settings' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Settings className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'Settings & Staff' : 'Cài Đặt & Tài Khoản Phụ'}
+          <Settings className="w-3.5 h-3.5 shrink-0" /> {t('sellerCenterExt.tabSettingsStaff')}
         </button>
         <button
           onClick={() => {
@@ -1789,7 +1797,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'api_keys' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Code2 className="w-3.5 h-3.5 shrink-0" /> {isEn ? 'API Keys & Integrations' : 'Khóa API & Tích Hợp'}
+          <Code2 className="w-3.5 h-3.5 shrink-0" /> {t('sellerApiKeys.tabTitle')}
         </button>
         <button
           onClick={() => setActiveTab('affiliate')}
@@ -1797,7 +1805,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             activeTab === 'affiliate' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted/60'
           }`}
         >
-          <Share2 className="w-3.5 h-3.5 shrink-0" /> {t('sellerAffiliate.tabTitle', 'Bán Lại & Gán Shop')}
+          <Share2 className="w-3.5 h-3.5 shrink-0" /> {t('sellerAffiliate.tabTitle')}
         </button>
       </div>
       )}
@@ -2022,7 +2030,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   </button>
                 )}
                 <a
-                  href={isEn ? `/en/gian-hang/${sellerData.slug}` : `/gian-hang/${sellerData.slug}`}
+                  href={`${storeLangPrefix}/gian-hang/${sellerData.slug}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold transition"
@@ -2111,7 +2119,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 const isRefreshBusy = loadingSellerRisk || refreshingSellerRisk;
                 const isRefreshBlocked = isRefreshBusy || inCooldown;
                 const formattedNextRefresh = sellerRiskSummary?.next_refresh_at
-                  ? new Date(sellerRiskSummary.next_refresh_at).toLocaleString()
+                  ? new Date(sellerRiskSummary.next_refresh_at).toLocaleString(localeTag)
                   : '';
                 const statusDescription = isRefreshBusy
                   ? t('scamRisk.sellerRiskRefreshLoadingHint')
@@ -2177,7 +2185,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 {t('scamRisk.sellerRiskAppealStatusBanner', {
                   status: String(sellerRiskSummary.latest_appeal.status || 'APPEALED'),
                   deadline: sellerRiskSummary.latest_appeal.sla_deadline_at
-                    ? new Date(sellerRiskSummary.latest_appeal.sla_deadline_at).toLocaleString()
+                    ? new Date(sellerRiskSummary.latest_appeal.sla_deadline_at).toLocaleString(localeTag)
                     : '—',
                 })}
               </div>
@@ -2221,12 +2229,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   <div className="flex items-center gap-3">
                     <ShieldAlert className="w-5 h-5 shrink-0" />
                     <div>
-                      <div className="text-xs font-bold">{isEn ? `${stats.reported_orders_count} reported order(s) need attention!` : `Có ${stats.reported_orders_count} đơn hàng báo lỗi cần xử lý!`}</div>
-                      <div className="text-[11px] opacity-80">{isEn ? 'Please review and issue a replacement code or refund Core to buyer.' : 'Vui lòng kiểm tra và đổi mã mới hoặc hoàn Core cho khách.'}</div>
+                      <div className="text-xs font-bold">{t('sellerCenterExt.alertReportedOrdersTitle', { count: stats.reported_orders_count })}</div>
+                      <div className="text-[11px] opacity-80">{t('sellerCenterExt.alertReportedOrdersDesc')}</div>
                     </div>
                   </div>
                   <button onClick={() => setActiveTab('orders')} className="px-3 py-1.5 rounded-lg bg-destructive text-white text-xs font-semibold shrink-0">
-                    {isEn ? 'Resolve Now' : 'Xử Lý Ngay'}
+                    {t('sellerCenterExt.resolveNowBtn')}
                   </button>
                 </div>
               )}
@@ -2235,12 +2243,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   <div className="flex items-center gap-3">
                     <AlertTriangle className="w-5 h-5 shrink-0" />
                     <div>
-                      <div className="text-xs font-bold">{isEn ? `${stats.low_stock_products_count} product(s) running low on stock!` : `Có ${stats.low_stock_products_count} sản phẩm sắp hết kho!`}</div>
-                      <div className="text-[11px] opacity-80">{isEn ? 'Deposit more codes to prevent items from being hidden from customers.' : 'Nạp thêm mã để tránh bị tự động ẩn ngoài web khách.'}</div>
+                      <div className="text-xs font-bold">{t('sellerCenterExt.alertLowStockTitle', { count: stats.low_stock_products_count })}</div>
+                      <div className="text-[11px] opacity-80">{t('sellerCenterExt.alertLowStockDesc')}</div>
                     </div>
                   </div>
                   <button onClick={() => setActiveTab('codes')} className="px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-semibold shrink-0">
-                    {isEn ? 'Restock' : 'Nạp Kho'}
+                    {t('sellerCenterExt.restockBtn')}
                   </button>
                 </div>
               )}
@@ -2266,7 +2274,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               {resolvedQuotas.max_order_price_core > 0 && (
                 <p className="text-muted-foreground">
                   {t('sellerConfigPanel.trialOrderMaxHint', {
-                    value: Number(resolvedQuotas.max_order_price_core).toLocaleString(),
+                    value: Number(resolvedQuotas.max_order_price_core).toLocaleString(localeTag),
                     unit: platformWalletEnabled ? 'Core' : 'VND',
                   })}
                 </p>
@@ -2415,7 +2423,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           )}
 
           {loadingProducts ? (
-            <div className="py-12 text-center text-muted-foreground">{isEn ? 'Loading products...' : 'Đang tải sản phẩm...'}</div>
+            <div className="py-12 text-center text-muted-foreground">{t('sellerCenterExt.loadingProducts')}</div>
           ) : products.length === 0 ? (
             <div className="py-12 text-center bg-card border border-border rounded-2xl px-4">
               <Package className="w-12 h-12 text-muted-foreground/40 mx-auto mb-2" />
@@ -2515,7 +2523,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                                 </span>
                                 {p.is_affiliate === 1 && (
                                   <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
-                                    {isEn ? 'Reseller' : 'Gán Shop'}
+                                    {t('sellerCenterExt.resellerBadge')}
                                   </span>
                                 )}
                                 <span className="font-bold truncate" title={p.name}>{p.name}</span>
@@ -2582,7 +2590,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                                 ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
                                 : 'bg-destructive/10 text-destructive border border-destructive/20'
                             }`}>
-                              {p.status === 'APPROVED' ? (isEn ? 'Approved' : 'Đã Duyệt') : p.status === 'PENDING_REVIEW' ? (isEn ? 'Pending' : 'Chờ Duyệt') : (isEn ? 'Rejected' : 'Từ Chối')}
+                              {p.status === 'APPROVED' ? t('sellerCenterExt.statusApproved') : p.status === 'PENDING_REVIEW' ? t('sellerCenterExt.statusPending') : t('sellerCenterExt.statusRejected')}
                             </span>
                             {p.status === 'REJECTED' && p.reject_reason && (
                               <span
@@ -2645,7 +2653,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                                 }}
                                 className="px-2 py-0.5 rounded-lg bg-muted hover:bg-muted/80 text-[10px] font-semibold whitespace-nowrap cursor-pointer"
                               >
-                                {isEn ? 'Vault' : 'Kho Mã'}
+                                {t('sellerCenterExt.vaultShortBtn')}
                               </button>
                             )}
                             {p.is_affiliate !== 1 && (
@@ -2655,10 +2663,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                                     type="button"
                                     onClick={() => setResellModalProduct(p)}
                                     className="px-1.5 py-0.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-semibold flex items-center gap-0.5 whitespace-nowrap cursor-pointer"
-                                    title={t('sellerAffiliate.resellSettingsTitle', 'Cài đặt bán lại')}
+                                    title={t('sellerAffiliate.resellSettingsTitle')}
                                   >
                                     <Share2 className="w-2.5 h-2.5 shrink-0" />
-                                    <span>{isEn ? 'Resell' : 'Bán Lại'}</span>
+                                    <span>{t('sellerCenterExt.resellShortBtn')}</span>
                                   </button>
                                 )}
                                 <button
@@ -2728,7 +2736,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <label className="text-xs font-semibold whitespace-nowrap">{isEn ? 'Select Product:' : 'Chọn Sản Phẩm:'}</label>
+              <label className="text-xs font-semibold whitespace-nowrap">{t('sellerCenterExt.selectProductLabel')}</label>
               <select
                 value={selectedProductId}
                 onChange={(e) => {
@@ -2739,7 +2747,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({isEn ? `Stock: ${p.in_stock_count}` : `Còn ${p.in_stock_count}`})
+                    {p.name} ({t('sellerCenterExt.stockCountOption', { count: p.in_stock_count })})
                   </option>
                 ))}
               </select>
@@ -2749,22 +2757,22 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               onClick={() => setShowAddCodesModal(true)}
               className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0"
             >
-              <Plus className="w-4 h-4" /> {isEn ? 'Add Codes to Vault' : 'Nạp Thêm Mã Vào Kho'}
+              <Plus className="w-4 h-4" /> {t('sellerCenterExt.addCodesToVaultBtn')}
             </button>
           </div>
 
           {loadingCodes ? (
-            <div className="py-12 text-center text-muted-foreground">{isEn ? 'Loading codes...' : 'Đang tải danh sách mã...'}</div>
+            <div className="py-12 text-center text-muted-foreground">{t('sellerCenterExt.loadingCodes')}</div>
           ) : codes.length === 0 ? (
             <div className="py-12 text-center bg-card border border-border rounded-2xl">
               <KeyRound className="w-12 h-12 text-muted-foreground/40 mx-auto mb-2" />
-              <div className="text-sm font-semibold">{isEn ? 'No codes in vault for this product' : 'Kho sản phẩm này đang trống'}</div>
-              <p className="text-xs text-muted-foreground mt-1 mb-4">{isEn ? 'Deposit giftcode inventory to enable automated fulfillment.' : 'Nạp danh sách mã giftcode để bắt đầu bán tự động.'}</p>
+              <div className="text-sm font-semibold">{t('sellerCenterExt.emptyVaultTitle')}</div>
+              <p className="text-xs text-muted-foreground mt-1 mb-4">{t('sellerCenterExt.emptyVaultDesc')}</p>
               <button
                 onClick={() => setShowAddCodesModal(true)}
                 className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
-                {isEn ? 'Deposit Codes Now' : 'Nạp Mã Ngay'}
+                {t('sellerCenterExt.depositCodesNowBtn')}
               </button>
             </div>
           ) : (
@@ -2772,10 +2780,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               <table className="table-fixed w-full text-xs text-left">
                 <thead className="bg-muted/50 text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="p-3 w-[45%]">{isEn ? 'Vault Code (Encrypted / Masked)' : 'Mã Kho (Mã Hóa / Che)'}</th>
-                    <th className="p-3 w-[20%] text-center">{isEn ? 'Status' : 'Trạng Thái'}</th>
-                    <th className="p-3 w-[20%] text-center">{isEn ? 'Batch' : 'Lô Nạp'}</th>
-                    <th className="p-3 w-[15%] text-center">{isEn ? 'Actions' : 'Thao Tác'}</th>
+                    <th className="p-3 w-[45%]">{t('sellerCenterExt.colVaultCode')}</th>
+                    <th className="p-3 w-[20%] text-center">{t('sellerCenterExt.colStatus')}</th>
+                    <th className="p-3 w-[20%] text-center">{t('sellerCenterExt.colBatch')}</th>
+                    <th className="p-3 w-[15%] text-center">{t('sellerCenterExt.colActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -2798,7 +2806,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             ? 'bg-destructive/10 text-destructive'
                             : 'bg-muted text-muted-foreground'
                         }`}>
-                          {c.status === 'IN_STOCK' ? (isEn ? 'In Stock' : 'Chưa Bán') : c.status === 'SOLD' ? (isEn ? 'Sold' : 'Đã Bán') : c.status === 'REPORTED' ? (isEn ? 'Reported' : 'Báo Lỗi') : (isEn ? 'Reserved' : 'Đang Giữ Chỗ')}
+                          {c.status === 'IN_STOCK' ? t('sellerCenterExt.codeStatusInStock') : c.status === 'SOLD' ? t('sellerCenterExt.codeStatusSold') : c.status === 'REPORTED' ? t('sellerCenterExt.codeStatusReported') : t('sellerCenterExt.codeStatusReserved')}
                         </span>
                       </td>
                       <td className="p-3 text-center text-muted-foreground font-mono text-[10px]">
@@ -2808,7 +2816,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         <button
                           onClick={() => handleRevealCode(c.id)}
                           className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground mr-1"
-                          title={isEn ? "View unmasked code (Audit logged)" : "Xem mã nguyên vẹn (Ghi log kiểm toán)"}
+                          title={t('sellerCenterExt.revealCodeTitle')}
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
@@ -2816,7 +2824,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           <button
                             onClick={() => handleDeleteCode(c.id)}
                             className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                            title={isEn ? "Delete unsold code" : "Xóa mã chưa bán"}
+                            title={t('sellerCenterExt.deleteUnsoldCodeTitle')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -2835,30 +2843,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {activeTab === 'orders' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 id="seller-orders-heading" className="text-base font-bold">{isEn ? 'Sales Orders List' : 'Danh Sách Đơn Hàng Bán Ra'}</h2>
+            <h2 id="seller-orders-heading" className="text-base font-bold">{t('sellerCenterExt.ordersListTitle')}</h2>
             <div className="flex items-center gap-2">
               <select
                 value={orderFilter}
                 onChange={(e) => setOrderFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-medium focus:outline-none focus:border-primary"
               >
-                <option value="">{isEn ? 'All Statuses' : 'Tất cả trạng thái'}</option>
-                <option value="PAID">{isEn ? 'Paid / Processing (PAID)' : 'Đã Thanh Toán (PAID)'}</option>
+                <option value="">{t('sellerCenterExt.filterAllStatuses')}</option>
+                <option value="PAID">{t('sellerCenterExt.orderStatusPaidOpt')}</option>
                 <option value="SHIPPING">{t('sellerProductEditor.orderStatusShipping')}</option>
-                <option value="DELIVERED">{isEn ? 'Delivered (DELIVERED)' : 'Đã Giao (DELIVERED)'}</option>
-                <option value="REPORTED">{isEn ? 'Reported / Disputed (REPORTED)' : 'Báo Lỗi / Khiếu Nại (REPORTED)'}</option>
-                <option value="REFUNDED">{isEn ? 'Refunded (REFUNDED)' : 'Đã Hoàn Tiền (REFUNDED)'}</option>
+                <option value="DELIVERED">{t('sellerCenterExt.orderStatusDeliveredOpt')}</option>
+                <option value="REPORTED">{t('sellerCenterExt.orderStatusReportedOpt')}</option>
+                <option value="REFUNDED">{t('sellerCenterExt.orderStatusRefundedOpt')}</option>
               </select>
             </div>
           </div>
 
           {loadingOrders ? (
-            <div className="py-12 text-center text-muted-foreground">{isEn ? 'Loading orders...' : 'Đang tải đơn hàng...'}</div>
+            <div className="py-12 text-center text-muted-foreground">{t('sellerCenterExt.loadingOrders')}</div>
           ) : orders.length === 0 ? (
             <div className="py-12 text-center bg-card border border-border rounded-2xl">
               <ShoppingBag className="w-12 h-12 text-muted-foreground/40 mx-auto mb-2" />
-              <div className="text-sm font-semibold">{isEn ? 'No orders yet' : 'Chưa có đơn hàng nào'}</div>
-              <p className="text-xs text-muted-foreground mt-1">{isEn ? 'Customer orders from the storefront will appear here.' : 'Các đơn hàng phát sinh từ web khách sẽ hiển thị tại đây.'}</p>
+              <div className="text-sm font-semibold">{t('sellerCenterExt.noOrdersTitle')}</div>
+              <p className="text-xs text-muted-foreground mt-1">{t('sellerCenterExt.noOrdersDesc')}</p>
             </div>
           ) : (
             <div
@@ -2871,11 +2879,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               <table className="table-fixed w-full text-xs text-left">
                 <thead className="bg-muted/50 text-muted-foreground border-b border-border">
                   <tr>
-                    <th className="p-3 w-[22%]">{isEn ? 'Order Code & Date' : 'Mã Đơn & Ngày Mua'}</th>
-                    <th className="p-3 w-[32%]">{isEn ? 'Product, Variant & Customer' : 'Sản Phẩm, Phân Loại & Khách'}</th>
+                    <th className="p-3 w-[22%]">{t('sellerCenterExt.colOrderCodeDate')}</th>
+                    <th className="p-3 w-[32%]">{t('sellerCenterExt.colProductVariantBuyer')}</th>
                     <th className="p-3 w-[15%] text-right">{t('sellerProductEditor.colPrice')}</th>
-                    <th className="p-3 w-[14%] text-center">{isEn ? 'Status' : 'Trạng Thái'}</th>
-                    <th className="p-3 w-[17%] text-center">{isEn ? 'Actions' : 'Xử Lý'}</th>
+                    <th className="p-3 w-[14%] text-center">{t('sellerCenterExt.colStatus')}</th>
+                    <th className="p-3 w-[17%] text-center">{t('sellerCenterExt.colOrderActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -2883,7 +2891,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     <tr key={o.id} className="hover:bg-muted/30">
                       <td className="p-3">
                         <div className="font-mono font-bold truncate" title={o.order_code}>{o.order_code}</div>
-                        <div className="text-[10px] text-muted-foreground">{new Date(o.created_at).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</div>
+                        <div className="text-[10px] text-muted-foreground">{new Date(o.created_at).toLocaleString(localeTag)}</div>
                         {o.tracking_code && (
                           <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-400 font-mono text-[10px] font-bold max-w-full truncate">
                             <Truck className="w-2.5 h-2.5 shrink-0" />
@@ -2900,7 +2908,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             </span>
                           )}
                           <span className="text-[11px] text-muted-foreground truncate">
-                            {isEn ? 'Buyer:' : 'Khách:'} {o.buyer_name || o.buyer_member_id}
+                            {t('sellerCenterExt.buyerPrefix')} {o.buyer_name || o.buyer_member_id}
                           </span>
                         </div>
                         {o.buyer_note && (
@@ -2930,13 +2938,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             : 'bg-muted text-muted-foreground'
                         }`}>
                           {o.status === 'DELIVERED'
-                            ? (isEn ? 'Delivered' : 'Đã Giao')
+                            ? t('sellerCenterExt.orderStatusDeliveredShort')
                             : o.status === 'SHIPPING'
                               ? t('sellerProductEditor.orderStatusShippingShort')
                               : o.status === 'REPORTED'
-                                ? (isEn ? 'Reported' : 'Báo Lỗi')
+                                ? t('sellerCenterExt.codeStatusReported')
                                 : o.status === 'REFUNDED'
-                                  ? (isEn ? 'Refunded' : 'Đã Hoàn Tiền')
+                                  ? t('sellerCenterExt.orderStatusRefundedShort')
                                   : o.status}
                         </span>
                       </td>
@@ -2951,7 +2959,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                               }}
                               className="px-2 py-1 rounded-lg bg-destructive text-white text-[10px] font-bold shadow-sm cursor-pointer"
                             >
-                              {isEn ? 'Resolve' : 'Xử Lý'}
+                              {t('sellerCenterExt.resolveBtn')}
                             </button>
                           )}
                           {o.status !== 'REFUNDED' && o.status !== 'EXPIRED' && (
@@ -3011,10 +3019,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-bold flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-destructive" /> {isEn ? 'Platform Disputes & Arbitration' : 'Khiếu Nại & Tranh Chấp Sàn TMĐT'}
+                <ShieldAlert className="w-5 h-5 text-destructive" /> {t('sellerCenterExt.disputesTitle')}
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {isEn ? 'Orders under escrow hold reported by buyers requiring response or replacement code.' : 'Các đơn hàng đang trong thời hạn 168h giữ tiền bị người mua báo lỗi cần phản hồi hoặc cấp mã thay thế.'}
+                {t('sellerCenterExt.disputesSubtitle')}
               </p>
             </div>
 
@@ -3024,19 +3032,19 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 onChange={(e) => setDisputeFilter(e.target.value)}
                 className="px-3 py-1.5 rounded-xl border border-border bg-card text-foreground text-xs font-semibold focus:outline-none"
               >
-                <option value="">{isEn ? 'All Statuses' : 'Tất cả trạng thái'}</option>
-                <option value="OPEN">{isEn ? 'Waiting for Store (OPEN)' : 'Chờ Shop phản hồi (OPEN)'}</option>
-                <option value="WAITING_SELLER">{isEn ? 'Store Responded (WAITING)' : 'Đã phản hồi (WAITING)'}</option>
-                <option value="RESOLVED_REPLACED">{isEn ? 'Code Replaced (REPLACED)' : 'Đã đổi mã (REPLACED)'}</option>
-                <option value="RESOLVED_REFUNDED">{isEn ? 'Core Refunded (REFUNDED)' : 'Đã hoàn tiền (REFUNDED)'}</option>
-                <option value="REJECTED">{isEn ? 'Dispute Rejected (REJECTED)' : 'Từ chối khiếu nại (REJECTED)'}</option>
+                <option value="">{t('sellerCenterExt.filterAllStatuses')}</option>
+                <option value="OPEN">{t('sellerCenterExt.disputeStatusOpenOpt')}</option>
+                <option value="WAITING_SELLER">{t('sellerCenterExt.disputeStatusWaitingOpt')}</option>
+                <option value="RESOLVED_REPLACED">{t('sellerCenterExt.disputeStatusReplacedOpt')}</option>
+                <option value="RESOLVED_REFUNDED">{t('sellerCenterExt.disputeStatusRefundedOpt')}</option>
+                <option value="REJECTED">{t('sellerCenterExt.disputeStatusRejectedOpt')}</option>
               </select>
 
               <button
                 onClick={fetchDisputes}
                 disabled={loadingDisputes}
                 className="p-2 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground transition-all"
-                title={isEn ? "Refresh list" : "Làm mới danh sách"}
+                title={t('sellerCenterExt.refreshListTitle')}
               >
                 <RefreshCw className={`w-4 h-4 ${loadingDisputes ? 'animate-spin' : ''}`} />
               </button>
@@ -3046,24 +3054,24 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           {loadingDisputes ? (
             <div className="py-16 text-center text-muted-foreground">
               <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto mb-2" />
-              <p className="text-xs">{isEn ? 'Loading dispute list...' : 'Đang tải danh sách khiếu nại...'}</p>
+              <p className="text-xs">{t('sellerCenterExt.loadingDisputes')}</p>
             </div>
           ) : disputes.length === 0 ? (
             <div className="py-16 text-center bg-card border border-border rounded-2xl">
               <CheckCircle2 className="w-12 h-12 text-emerald-500/30 mx-auto mb-2" />
-              <div className="text-sm font-semibold">{isEn ? 'No disputes found' : 'Không có khiếu nại nào'}</div>
-              <p className="text-xs text-muted-foreground mt-1">{isEn ? 'Your store currently has no disputed orders.' : 'Gian hàng của bạn hiện không có đơn hàng nào bị khiếu nại.'}</p>
+              <div className="text-sm font-semibold">{t('sellerCenterExt.noDisputesTitle')}</div>
+              <p className="text-xs text-muted-foreground mt-1">{t('sellerCenterExt.noDisputesDesc')}</p>
             </div>
           ) : (
             <div className="rounded-2xl border border-border overflow-hidden bg-card shadow-sm">
               <table className="table-fixed w-full text-xs">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-muted-foreground font-semibold">
-                    <th className="w-[22%] p-3 text-left">{isEn ? 'Order & Package' : 'Đơn Hàng & Gói'}</th>
-                    <th className="w-[20%] p-3 text-left">{isEn ? 'Buyer & Reason' : 'Khách & Lý Do'}</th>
-                    <th className="w-[28%] p-3 text-left">{isEn ? 'Details' : 'Nội Dung Chi Tiết'}</th>
-                    <th className="w-[15%] p-3 text-center">{isEn ? 'Status' : 'Trạng Thái'}</th>
-                    <th className="w-[15%] p-3 text-center">{isEn ? 'Actions' : 'Thao Tác'}</th>
+                    <th className="w-[22%] p-3 text-left">{t('sellerCenterExt.colOrderPackage')}</th>
+                    <th className="w-[20%] p-3 text-left">{t('sellerCenterExt.colBuyerReason')}</th>
+                    <th className="w-[28%] p-3 text-left">{t('sellerCenterExt.colDetails')}</th>
+                    <th className="w-[15%] p-3 text-center">{t('sellerCenterExt.colStatus')}</th>
+                    <th className="w-[15%] p-3 text-center">{t('sellerCenterExt.colActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -3071,20 +3079,20 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     <tr key={d.id} className="hover:bg-muted/20 transition-colors">
                       <td className="p-3">
                         <div className="font-mono font-bold text-foreground text-xs">{d.order_code}</div>
-                        <div className="text-[10px] font-mono text-primary/80 truncate mt-0.5" title={`${isEn ? 'Dispute ID:' : 'Mã khiếu nại:'} ${d.id}`}>
+                        <div className="text-[10px] font-mono text-primary/80 truncate mt-0.5" title={`${t('sellerCenterExt.disputeIdLabel')} ${d.id}`}>
                           ID: {d.id}
                         </div>
                         <div className="text-[11px] text-muted-foreground truncate" title={d.product_name}>
                           {d.product_name}
                         </div>
                         <div className="text-[10px] text-amber-500 font-semibold mt-0.5">
-                          {Number(d.price_core).toLocaleString()} Core
+                          {Number(d.price_core).toLocaleString(localeTag)} Core
                         </div>
                       </td>
 
                       <td className="p-3">
                         <div className="font-semibold text-foreground truncate" title={d.buyer_username}>
-                          {d.buyer_username || (isEn ? 'Customer' : 'Khách hàng')}
+                          {d.buyer_username || t('sellerCenterExt.customerFallback')}
                         </div>
                         <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           d.reason === 'WRONG_CODE'
@@ -3095,9 +3103,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             ? 'bg-orange-500/10 text-orange-400 border border-orange-500/20'
                             : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                         }`}>
-                          {d.reason === 'WRONG_CODE' ? (isEn ? 'Invalid Code' : 'Mã Sai') :
-                           d.reason === 'USED_CODE' ? (isEn ? 'Used Code' : 'Mã Đã Dùng') :
-                           d.reason === 'EXPIRED_CODE' ? (isEn ? 'Expired' : 'Hết Hạn') : (isEn ? 'Misdescribed' : 'Sai Mô Tả')}
+                          {d.reason === 'WRONG_CODE' ? t('sellerCenterExt.reasonWrongCode') :
+                           d.reason === 'USED_CODE' ? t('sellerCenterExt.reasonUsedCode') :
+                           d.reason === 'EXPIRED_CODE' ? t('sellerCenterExt.reasonExpiredCode') : t('sellerCenterExt.reasonMisdescribed')}
                         </span>
                       </td>
 
@@ -3109,12 +3117,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         )}
                         {d.seller_response && (
                           <div className="mt-1 text-[10px] text-primary-light bg-muted/40 p-1.5 rounded-lg border border-border/60">
-                            <strong>{isEn ? 'Store:' : 'Shop:'}</strong> {d.seller_response}
+                            <strong>{t('sellerCenterExt.storePrefix')}</strong> {d.seller_response}
                           </div>
                         )}
                         {d.seller_replacement_code && (
                           <div className="mt-0.5 text-[10px] font-mono text-emerald-400">
-                            {isEn ? 'Replacement:' : 'Mã đổi:'} {d.seller_replacement_code}
+                            {t('sellerCenterExt.replacementCodePrefix')} {d.seller_replacement_code}
                           </div>
                         )}
                       </td>
@@ -3131,11 +3139,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
                             : 'bg-destructive/15 text-destructive border border-destructive/30'
                         }`}>
-                          {d.status === 'OPEN' ? (isEn ? 'Pending Response' : 'Chờ Phản Hồi') :
-                           d.status === 'WAITING_SELLER' ? (isEn ? 'Responded' : 'Đã Phản Hồi') :
-                           d.status === 'RESOLVED_REPLACED' ? (isEn ? 'Code Replaced' : 'Đã Đổi Mã') :
-                           d.status === 'RESOLVED_REFUNDED' ? (isEn ? 'Core Refunded' : 'Đã Hoàn Core') :
-                           (isEn ? 'Rejected' : 'Đã Từ Chối')}
+                          {d.status === 'OPEN' ? t('sellerCenterExt.disputeStatusPendingResp') :
+                           d.status === 'WAITING_SELLER' ? t('sellerCenterExt.disputeStatusResponded') :
+                           d.status === 'RESOLVED_REPLACED' ? t('sellerCenterExt.disputeStatusReplacedShort') :
+                           d.status === 'RESOLVED_REFUNDED' ? t('sellerCenterExt.disputeStatusRefundedShort') :
+                           t('sellerCenterExt.disputeStatusRejectedShort')}
                         </span>
                       </td>
 
@@ -3149,10 +3157,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             }}
                             className="px-2.5 py-1 rounded-xl bg-primary hover:opacity-90 text-primary-foreground text-[11px] font-bold shadow-sm transition-opacity"
                           >
-                            {isEn ? 'Respond' : 'Phản Hồi'}
+                            {t('sellerCenterExt.respondBtn')}
                           </button>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground font-mono">{isEn ? 'Resolved' : 'Đã xong'}</span>
+                          <span className="text-[11px] text-muted-foreground font-mono">{t('sellerCenterExt.resolvedLabel')}</span>
                         )}
                       </td>
                     </tr>
@@ -3186,35 +3194,35 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           {/* 3 Ngăn số dư */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-card border border-border">
-              <div className="text-xs text-muted-foreground font-medium mb-1">{isEn ? 'Escrow Held (Hold)' : 'Đang Giữ (Hold)'}</div>
+              <div className="text-xs text-muted-foreground font-medium mb-1">{t('sellerCenterExt.escrowHeldLabel')}</div>
               <div className="text-2xl font-black text-amber-500 flex items-center gap-1.5">
-                {Number(financeData?.balances?.held_core ?? sellerData?.pending_balance_core ?? 0).toLocaleString('vi-VN')}
+                {Number(financeData?.balances?.held_core ?? sellerData?.pending_balance_core ?? 0).toLocaleString(localeTag)}
                 <span className="text-xs font-semibold">Core</span>
               </div>
               <p className="text-[11px] text-muted-foreground mt-2">
-                {isEn ? `Held for ${financeData?.config?.hold_hours || 168}h after delivery to protect buyers.` : `Tạm giữ ${financeData?.config?.hold_hours || 168}h sau khi giao mã thành công để bảo vệ người mua.`}
+                {t('sellerCenterExt.escrowHeldDesc', { hours: financeData?.config?.hold_hours || 168 })}
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-card border border-border">
-              <div className="text-xs text-muted-foreground font-medium mb-1">{isEn ? 'Available for Payout' : 'Khả Dụng (Available)'}</div>
+              <div className="text-xs text-muted-foreground font-medium mb-1">{t('sellerCenterExt.availablePayoutLabel')}</div>
               <div className="text-2xl font-black text-emerald-500 flex items-center gap-1.5">
-                {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(localeTag)}
                 <span className="text-xs font-semibold">Core</span>
               </div>
               <p className="text-[11px] text-muted-foreground mt-2">
-                {isEn ? 'Cleared escrow balance, eligible for bank withdrawal.' : 'Số dư đã hoàn tất thời gian giữ, có thể yêu cầu rút về tài khoản ngân hàng.'}
+                {t('sellerCenterExt.availablePayoutDesc')}
               </p>
             </div>
 
             <div className="p-5 rounded-2xl bg-card border border-border">
-              <div className="text-xs text-muted-foreground font-medium mb-1">{isEn ? 'Total Withdrawn' : 'Đã Chi Trả (Withdrawn)'}</div>
+              <div className="text-xs text-muted-foreground font-medium mb-1">{t('sellerCenterExt.totalWithdrawnLabel')}</div>
               <div className="text-2xl font-black text-blue-500 flex items-center gap-1.5">
-                {Number(financeData?.balances?.withdrawn_core ?? sellerData?.withdrawn_balance_core ?? 0).toLocaleString(isEn ? 'en-US' : 'vi-VN')}
+                {Number(financeData?.balances?.withdrawn_core ?? sellerData?.withdrawn_balance_core ?? 0).toLocaleString(localeTag)}
                 <span className="text-xs font-semibold">Core</span>
               </div>
               <p className="text-[11px] text-muted-foreground mt-2">
-                {isEn ? 'Total Core transferred out to your bank account.' : 'Tổng số Core đã chuyển khoản ra ngoài tài khoản ngân hàng của bạn.'}
+                {t('sellerCenterExt.totalWithdrawnDesc')}
               </p>
             </div>
           </div>
@@ -3223,17 +3231,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="p-5 rounded-2xl bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Coins className="w-4 h-4 text-primary" /> {isEn ? 'Withdraw Funds to Bank Account' : 'Rút Tiền Về Tài Khoản Ngân Hàng'}
+                <Coins className="w-4 h-4 text-primary" /> {t('sellerCenterExt.withdrawToBankTitle')}
               </h4>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {isEn ? 'Beneficiary bank:' : 'Ngân hàng nhận:'} <span className="font-bold text-foreground">{sellerData?.bank_name || (isEn ? 'Not set' : 'Chưa cài đặt')}</span> • {isEn ? 'Account No:' : 'STK:'} <span className="font-mono font-bold text-foreground">{sellerData?.bank_account || '—'}</span> ({sellerData?.bank_account_name || '—'})
+                {t('sellerCenterExt.beneficiaryBankLabel')} <span className="font-bold text-foreground">{sellerData?.bank_name || t('sellerCenterExt.notSet')}</span> • {t('sellerCenterExt.accountNoLabel')} <span className="font-mono font-bold text-foreground">{sellerData?.bank_account || '—'}</span> ({sellerData?.bank_account_name || '—'})
               </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               {sellerData?.sub_role ? (
                 <span className="text-xs text-muted-foreground italic bg-muted px-3 py-1.5 rounded-xl border border-border">
-                  {isEn ? 'Staff accounts cannot withdraw funds' : 'Tài khoản phụ không có quyền rút tiền'}
+                  {t('sellerCenterExt.staffNoWithdrawNote')}
                 </span>
               ) : (
                 <button
@@ -3241,7 +3249,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   disabled={Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0) < 1}
                   className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs flex items-center gap-2 shadow-sm disabled:opacity-50 transition-all hover:bg-primary/90"
                 >
-                  <ArrowRight className="w-4 h-4" /> {isEn ? 'Request Payout' : 'Yêu Cầu Rút Tiền'}
+                  <ArrowRight className="w-4 h-4" /> {t('sellerCenterExt.requestPayoutBtn')}
                 </button>
               )}
             </div>
@@ -3250,33 +3258,33 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           {/* Lịch sử yêu cầu rút tiền */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
-              <span>{isEn ? 'Withdrawal Requests History' : 'Lịch Sử Yêu Cầu Rút Tiền'}</span>
+              <span>{t('sellerCenterExt.withdrawalHistoryTitle')}</span>
               <button onClick={fetchSellerFinance} className="text-muted-foreground hover:text-foreground text-[11px] flex items-center gap-1">
-                <RefreshCw className={`w-3 h-3 ${loadingFinance ? 'animate-spin' : ''}`} /> {isEn ? 'Refresh' : 'Làm mới'}
+                <RefreshCw className={`w-3 h-3 ${loadingFinance ? 'animate-spin' : ''}`} /> {t('sellerCenterExt.refreshBtn')}
               </button>
             </div>
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '22%' }} className="p-3">{isEn ? 'Time' : 'Thời Gian'}</th>
-                  <th style={{ width: '22%' }} className="p-3">{isEn ? 'Amount (Core)' : 'Số Core Yêu Cầu'}</th>
-                  <th style={{ width: '28%' }} className="p-3">{isEn ? 'Beneficiary Account' : 'Tài Khoản Nhận'}</th>
-                  <th style={{ width: '28%' }} className="p-3 text-right">{isEn ? 'Status & Notes' : 'Trạng Thái & Ghi Chú'}</th>
+                  <th style={{ width: '22%' }} className="p-3">{t('sellerCenterExt.colTime')}</th>
+                  <th style={{ width: '22%' }} className="p-3">{t('sellerCenterExt.colAmountCore')}</th>
+                  <th style={{ width: '28%' }} className="p-3">{t('sellerCenterExt.colBeneficiaryAccount')}</th>
+                  <th style={{ width: '28%' }} className="p-3 text-right">{t('sellerCenterExt.colStatusNotes')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {sellerWithdrawals.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="p-6 text-center text-muted-foreground">
-                      {isEn ? 'No withdrawal requests yet.' : 'Bạn chưa có yêu cầu rút tiền nào.'}
+                      {t('sellerCenterExt.noWithdrawalsYet')}
                     </td>
                   </tr>
                 ) : (
                   sellerWithdrawals.map((w) => (
                     <tr key={w.id} className="hover:bg-muted/20">
-                      <td className="p-3 font-semibold">{new Date(w.created_at).toLocaleString('vi-VN')}</td>
+                      <td className="p-3 font-semibold">{new Date(w.created_at).toLocaleString(localeTag)}</td>
                       <td className="p-3 font-bold font-mono text-primary text-sm">
-                        {Number(w.amount_core).toLocaleString('vi-VN')} Core
+                        {Number(w.amount_core).toLocaleString(localeTag)} Core
                       </td>
                       <td className="p-3">
                         <div className="font-semibold truncate">{w.bank_name}</div>
@@ -3284,10 +3292,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       </td>
                       <td className="p-3 text-right">
                         <div>
-                          {w.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{isEn ? 'Pending' : 'Chờ duyệt'}</span>}
-                          {w.status === 'APPROVED' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{isEn ? 'Approved (Processing)' : 'Đã duyệt (Chờ chuyển)'}</span>}
-                          {w.status === 'PAID' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{isEn ? 'Paid' : 'Đã chi trả'}</span>}
-                          {w.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{isEn ? 'Rejected' : 'Đã từ chối'}</span>}
+                          {w.status === 'PENDING' && <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-500 font-bold text-[10px] border border-amber-500/20">{t('sellerCenterExt.withdrawStatusPending')}</span>}
+                          {w.status === 'APPROVED' && <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 font-bold text-[10px] border border-blue-500/20">{t('sellerCenterExt.withdrawStatusApproved')}</span>}
+                          {w.status === 'PAID' && <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold text-[10px] border border-emerald-500/20">{t('sellerCenterExt.withdrawStatusPaid')}</span>}
+                          {w.status === 'REJECTED' && <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-bold text-[10px] border border-destructive/20">{t('sellerCenterExt.withdrawStatusRejected')}</span>}
                         </div>
                         {w.review_note && (
                           <div className="text-[10px] text-muted-foreground mt-0.5 truncate" title={w.review_note}>
@@ -3305,30 +3313,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           {/* Sổ cái gian hàng */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
-              <span>{isEn ? 'Balance Change Ledger' : 'Sổ Cái Biến Động Số Dư (Ledger)'}</span>
-              <span className="text-[11px] text-muted-foreground">{isEn ? '100% transparent transaction history' : 'Minh bạch 100% từng dòng giao dịch'}</span>
+              <span>{t('sellerCenterExt.ledgerTitle')}</span>
+              <span className="text-[11px] text-muted-foreground">{t('sellerCenterExt.ledgerSubtitle')}</span>
             </div>
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
                 <tr>
-                  <th style={{ width: '20%' }} className="p-3">{isEn ? 'Time' : 'Thời Gian'}</th>
-                  <th style={{ width: '16%' }} className="p-3">{isEn ? 'Operation' : 'Nghiệp Vụ'}</th>
-                  <th style={{ width: '18%' }} className="p-3">{isEn ? 'Change (Core)' : 'Biến Động (Core)'}</th>
-                  <th style={{ width: '26%' }} className="p-3">{isEn ? 'Balances After Transaction' : '3 Ngăn Số Dư Sau Giao Dịch'}</th>
-                  <th style={{ width: '20%' }} className="p-3 text-right">{isEn ? 'Description' : 'Diễn Giải'}</th>
+                  <th style={{ width: '20%' }} className="p-3">{t('sellerCenterExt.colTime')}</th>
+                  <th style={{ width: '16%' }} className="p-3">{t('sellerCenterExt.colOperation')}</th>
+                  <th style={{ width: '18%' }} className="p-3">{t('sellerCenterExt.colChangeCore')}</th>
+                  <th style={{ width: '26%' }} className="p-3">{t('sellerCenterExt.colBalancesAfter')}</th>
+                  <th style={{ width: '20%' }} className="p-3 text-right">{t('sellerCenterExt.colDescription')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {(!financeData?.ledger || financeData.ledger.length === 0) ? (
                   <tr>
                     <td colSpan={5} className="p-6 text-center text-muted-foreground">
-                      {isEn ? 'No ledger transactions recorded yet.' : 'Chưa có phát sinh biến động sổ cái.'}
+                      {t('sellerCenterExt.noLedgerYet')}
                     </td>
                   </tr>
                 ) : (
                   financeData.ledger.map((l: any) => (
                     <tr key={l.id} className="hover:bg-muted/20">
-                      <td className="p-3 font-semibold">{new Date(l.created_at).toLocaleString('vi-VN')}</td>
+                      <td className="p-3 font-semibold">{new Date(l.created_at).toLocaleString(localeTag)}</td>
                       <td className="p-3">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                           l.type === 'HOLD' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
@@ -3343,12 +3351,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       </td>
                       <td className="p-3 font-bold font-mono">
                         <span className={l.amount_core >= 0 ? 'text-emerald-500' : 'text-destructive'}>
-                          {l.amount_core >= 0 ? `+${Number(l.amount_core).toLocaleString('vi-VN')}` : Number(l.amount_core).toLocaleString('vi-VN')} Core
+                          {l.amount_core >= 0 ? `+${Number(l.amount_core).toLocaleString(localeTag)}` : Number(l.amount_core).toLocaleString(localeTag)} Core
                         </span>
                       </td>
                       <td className="p-3 font-mono text-[11px]">
-                        <div>{isEn ? 'Held:' : 'Giữ:'} <span className="text-amber-500 font-bold">{Number(l.balance_held_after).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</span></div>
-                        <div className="text-[10px] text-muted-foreground">{isEn ? 'Available:' : 'Khả dụng:'} <span className="text-emerald-500 font-bold">{Number(l.balance_available_after).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</span> | {isEn ? 'Withdrawn:' : 'Đã rút:'} {Number(l.balance_withdrawn_after).toLocaleString(isEn ? 'en-US' : 'vi-VN')}</div>
+                        <div>{t('sellerCenterExt.ledgerHeldPrefix')} <span className="text-amber-500 font-bold">{Number(l.balance_held_after).toLocaleString(localeTag)}</span></div>
+                        <div className="text-[10px] text-muted-foreground">{t('sellerCenterExt.ledgerAvailablePrefix')} <span className="text-emerald-500 font-bold">{Number(l.balance_available_after).toLocaleString(localeTag)}</span> | {t('sellerCenterExt.ledgerWithdrawnPrefix')} {Number(l.balance_withdrawn_after).toLocaleString(localeTag)}</div>
                       </td>
                       <td className="p-3 text-right">
                         <span className="truncate block text-muted-foreground" title={l.reason}>
@@ -3370,24 +3378,24 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-base font-bold flex items-center gap-2">
-                <Coins className="w-5 h-5 text-primary" /> {isEn ? 'Withdraw Funds to Bank' : 'Rút Tiền Về Ngân Hàng'}
+                <Coins className="w-5 h-5 text-primary" /> {t('sellerCenterExt.withdrawModalTitle')}
               </h4>
               <button onClick={() => setShowWithdrawModal(false)}><X className="w-4 h-4" /></button>
             </div>
 
             <div className="p-3.5 bg-muted/40 rounded-xl space-y-1.5 text-xs">
-              <div className="text-muted-foreground">{isEn ? 'Current available balance:' : 'Số dư khả dụng hiện tại:'}</div>
+              <div className="text-muted-foreground">{t('sellerCenterExt.currentAvailableBalanceLabel')}</div>
               <div className="text-xl font-black text-emerald-500">
-                {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString('vi-VN')} Core
+                {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(localeTag)} Core
               </div>
               <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
-                {isEn ? 'Beneficiary account:' : 'Tài khoản nhận:'} <span className="font-bold text-foreground">{sellerData?.bank_name}</span> - <span className="font-mono font-bold text-foreground">{sellerData?.bank_account}</span> ({sellerData?.bank_account_name})
+                {t('sellerCenterExt.beneficiaryAccountLabel')} <span className="font-bold text-foreground">{sellerData?.bank_name}</span> - <span className="font-mono font-bold text-foreground">{sellerData?.bank_account}</span> ({sellerData?.bank_account_name})
               </div>
             </div>
 
             <form onSubmit={handleRequestWithdraw} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">{isEn ? 'Core amount to withdraw *' : 'Số Core muốn rút *'}</label>
+                <label className="block font-semibold mb-1">{t('sellerCenterExt.withdrawAmountLabel')}</label>
                 <input
                   type="number"
                   required
@@ -3395,16 +3403,20 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   max={Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0)}
                   value={withdrawAmount}
                   onChange={(e) => setWithdrawAmount(e.target.value)}
-                  placeholder={isEn ? "Enter Core amount (min 1)..." : "Nhập số Core (tối thiểu 1)..."}
+                  placeholder={t('sellerCenterExt.withdrawAmountPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono font-bold text-base focus:outline-none focus:border-primary"
                 />
                 <span className="text-[10px] text-muted-foreground mt-1 block">
-                  {isEn ? `Exchange rate: 1 Core = 1 VND. Transfer amount: ${parseInt(withdrawAmount || '0', 10).toLocaleString('en-US')} VND.` : `Tỷ lệ quy đổi: 1 Core = 1 VND. Số tiền chuyển khoản: ${parseInt(withdrawAmount || '0', 10).toLocaleString('vi-VN')} VNĐ.`}
+                  {t('sellerCenterExt.withdrawExchangeHint', {
+                    amount: formatCurrency(parseInt(withdrawAmount || '0', 10)),
+                  })}
                 </span>
               </div>
 
               <div className="p-2.5 bg-primary/10 border border-primary/20 rounded-xl text-[11px] text-primary">
-                {isEn ? `ℹ️ Note: Requests ≤ ${financeData?.config?.withdraw_approval_threshold_core || 500} Core are auto-approved. Larger amounts require manual approval by Mall Admin.` : `ℹ️ Lưu ý: Yêu cầu rút ≤ ${financeData?.config?.withdraw_approval_threshold_core || 500} Core sẽ được duyệt tự động. Yêu cầu lớn hơn sẽ được Chủ Sàn duyệt thủ công.`}
+                {t('sellerCenterExt.withdrawThresholdNote', {
+                  threshold: financeData?.config?.withdraw_approval_threshold_core || 500,
+                })}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -3413,14 +3425,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   onClick={() => setShowWithdrawModal(false)}
                   className="px-4 py-2 rounded-xl border border-border font-semibold hover:bg-muted"
                 >
-                  {isEn ? 'Cancel' : 'Hủy'}
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingWithdraw}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50"
                 >
-                  {isSubmittingWithdraw ? (isEn ? 'Submitting...' : 'Đang gửi...') : (isEn ? 'Confirm Payout' : 'Xác Nhận Rút Tiền')}
+                  {isSubmittingWithdraw ? t('sellerCenterExt.submittingBtn') : t('sellerCenterExt.confirmPayoutBtn')}
                 </button>
               </div>
             </form>
@@ -3528,10 +3540,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4 max-w-3xl">
             <h3 className="text-base font-bold flex items-center gap-2">
-              <Users className="w-5 h-5 text-primary" /> {isEn ? 'Manage Staff & Subaccounts' : 'Quản Lý Tài Khoản Phụ (Nhân Viên / Hỗ Trợ)'}
+              <Users className="w-5 h-5 text-primary" /> {t('sellerCenterExt.staffTitle')}
             </h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              {isEn ? 'Invite staff members to manage inventory or view orders. Subaccounts cannot view/edit bank details or withdraw funds.' : 'Mời thành viên khác hỗ trợ quản lý kho hoặc xem đơn hàng. Tài khoản phụ tuyệt đối không thể xem hoặc sửa thông tin thanh toán ngân hàng và không thể rút tiền.'}
+              {t('sellerCenterExt.staffDesc')}
             </p>
 
             <form onSubmit={handleAddSubaccount} className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -3540,7 +3552,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 required
                 value={newSubEmail}
                 onChange={(e) => setNewSubEmail(e.target.value)}
-                placeholder={isEn ? "Enter staff email address..." : "Nhập email thành viên cần gán quyền..."}
+                placeholder={t('sellerCenterExt.staffEmailPlaceholder')}
                 className="flex-1 px-3.5 py-2 rounded-xl border border-border bg-background text-xs focus:outline-none focus:border-primary"
               />
               <select
@@ -3548,30 +3560,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 onChange={(e: any) => setNewSubRole(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-border bg-background text-xs font-medium focus:outline-none focus:border-primary"
               >
-                <option value="VIEW_ORDERS">{isEn ? 'View Orders Only (VIEW_ORDERS)' : 'Chỉ Xem Đơn (VIEW_ORDERS)'}</option>
-                <option value="MANAGE_STOCK">{isEn ? 'Manage Vault (MANAGE_STOCK)' : 'Quản Lý Kho Mã (MANAGE_STOCK)'}</option>
+                <option value="VIEW_ORDERS">{t('sellerCenterExt.roleViewOrdersOpt')}</option>
+                <option value="MANAGE_STOCK">{t('sellerCenterExt.roleManageStockOpt')}</option>
               </select>
               <button
                 type="submit"
                 className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm shrink-0"
               >
-                {isEn ? 'Grant Access' : 'Thêm Quyền'}
+                {t('sellerCenterExt.grantAccessBtn')}
               </button>
             </form>
 
             <div className="pt-2 divide-y divide-border/60">
               {subaccounts.length === 0 ? (
-                <div className="py-4 text-xs text-muted-foreground text-center">{isEn ? 'No staff accounts added yet.' : 'Chưa có tài khoản phụ nào.'}</div>
+                <div className="py-4 text-xs text-muted-foreground text-center">{t('sellerCenterExt.noStaffYet')}</div>
               ) : (
                 subaccounts.map((sa) => (
                   <div key={sa.id} className="py-2.5 flex items-center justify-between text-xs">
                     <div>
                       <div className="font-bold text-foreground">{sa.member_email}</div>
-                      <div className="text-[11px] text-muted-foreground">{isEn ? 'Role:' : 'Vai trò:'} {sa.role}</div>
+                      <div className="text-[11px] text-muted-foreground">{t('sellerCenterExt.rolePrefix')} {sa.role}</div>
                     </div>
                     <button
                       onClick={async () => {
-                        if (confirm(isEn ? `Remove access for ${sa.member_email}?` : `Xóa quyền của ${sa.member_email}?`)) {
+                        if (confirm(t('sellerCenterExt.removeStaffConfirm', { email: sa.member_email }))) {
                           await fetch(`/api/seller/subaccounts/${sa.id}`, { method: 'DELETE', headers: getHeaders() });
                           fetchSubaccounts();
                         }
@@ -3601,10 +3613,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <div className="space-y-1">
               <h3 className="text-base font-bold flex items-center gap-2">
                 <Code2 className="w-5 h-5 text-primary" />
-                {t('sellerApiKeys.tabTitle', 'Khóa API & Tích Hợp')}
+                {t('sellerApiKeys.tabTitle')}
               </h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                {t('sellerApiKeys.tabDesc', 'Quản lý khóa API kết nối máy-máy và ủy quyền ứng dụng bên thứ ba cho gian hàng.')}
+                {t('sellerApiKeys.tabDesc')}
               </p>
             </div>
             <button
@@ -3612,7 +3624,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs flex items-center gap-2 shadow-sm shrink-0"
             >
               <Plus className="w-4 h-4" />
-              {t('sellerApiKeys.createBtn', 'Tạo Khóa Mới')}
+              {t('sellerApiKeys.createBtn')}
             </button>
           </div>
 
@@ -3620,30 +3632,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4">
             <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Key className="w-4 h-4 text-primary" />
-              {t('sellerApiKeys.tableTitle', 'Danh Sách Khóa API Gian Hàng')}
+              {t('sellerApiKeys.tableTitle')}
             </h4>
 
             {loadingApiKeys ? (
               <div className="py-8 text-center text-xs text-muted-foreground animate-pulse">
-                {t('common.loading', 'Đang tải dữ liệu...')}
+                {t('common.loading')}
               </div>
             ) : apiKeys.length === 0 ? (
               <div className="py-8 text-center text-xs text-muted-foreground">
-                {t('sellerApiKeys.noKeys', isEn ? 'No API keys yet. Click "Create Key" to issue your first key.' : 'Chưa có khóa API nào. Bấm "Tạo Khóa Mới" để cấp khóa đầu tiên.')}
+                {t('sellerApiKeys.noKeys')}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-border text-muted-foreground">
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colName', 'Tên Khóa')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colPrefix', 'Tiền Tố Khóa')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colScope', 'Phạm Vi Quyền')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colCreated', 'Ngày Tạo')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colLastUsed', 'Dùng Lần Cuối')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colCalls', 'Số Lần Gọi')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-center">{t('sellerApiKeys.colStatus', 'Trạng Thái')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colActions', 'Thao Tác')}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colName')}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colPrefix')}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colScope')}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colCreated')}</th>
+                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colLastUsed')}</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colCalls')}</th>
+                      <th className="py-2.5 px-3 font-semibold text-center">{t('sellerApiKeys.colStatus')}</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -3662,29 +3674,29 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             k.scope === 'PRODUCTS_ONLY' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                             'bg-purple-500/10 text-purple-500 border border-purple-500/20'
                           }`}>
-                            {k.scope === 'FULL' ? t('sellerApiKeys.scopeFull', 'Toàn Quyền') :
-                             k.scope === 'READ_ONLY' ? t('sellerApiKeys.scopeReadOnly', 'Chỉ Đọc') :
-                             k.scope === 'PRODUCTS_ONLY' ? t('sellerApiKeys.scopeProducts', 'Chỉ Sản Phẩm') :
-                             t('sellerApiKeys.scopeOrders', 'Chỉ Đơn Hàng')}
+                            {k.scope === 'FULL' ? t('sellerApiKeys.scopeFull') :
+                             k.scope === 'READ_ONLY' ? t('sellerApiKeys.scopeReadOnly') :
+                             k.scope === 'PRODUCTS_ONLY' ? t('sellerApiKeys.scopeProducts') :
+                             t('sellerApiKeys.scopeOrders')}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-muted-foreground">
-                          {new Date(k.created_at).toLocaleDateString('vi-VN')}
+                          {new Date(k.created_at).toLocaleDateString(localeTag)}
                         </td>
                         <td className="py-3 px-3 text-muted-foreground">
-                          {k.last_used_at ? new Date(k.last_used_at).toLocaleString('vi-VN') : t('sellerApiKeys.neverUsed', 'Chưa dùng')}
+                          {k.last_used_at ? new Date(k.last_used_at).toLocaleString(localeTag) : t('sellerApiKeys.neverUsed')}
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold">
-                          {Number(k.calls_count || 0).toLocaleString()}
+                          {Number(k.calls_count || 0).toLocaleString(localeTag)}
                         </td>
                         <td className="py-3 px-3 text-center">
                           {k.is_active ? (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px] font-bold">
-                              {t('sellerApiKeys.statusActive', 'Hoạt Động')}
+                              {t('sellerApiKeys.statusActive')}
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/20 text-[10px] font-bold">
-                              {t('sellerApiKeys.statusRevoked', 'Đã Thu Hồi')}
+                              {t('sellerApiKeys.statusRevoked')}
                             </span>
                           )}
                         </td>
@@ -3693,24 +3705,24 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => handleRotateApiKey(k.id, k.name)}
-                                title={t('sellerApiKeys.rotateBtn', 'Xoay Khóa')}
+                                title={t('sellerApiKeys.rotateBtn')}
                                 className="px-2 py-1 rounded-lg border border-border hover:bg-muted text-muted-foreground text-[11px] font-semibold flex items-center gap-1"
                               >
                                 <RefreshCw className="w-3 h-3" />
-                                {t('sellerApiKeys.rotateBtn', 'Xoay Khóa')}
+                                {t('sellerApiKeys.rotateBtn')}
                               </button>
                               <button
                                 onClick={() => handleRevokeApiKey(k.id, k.name)}
-                                title={t('sellerApiKeys.revokeBtn', 'Thu Hồi')}
+                                title={t('sellerApiKeys.revokeBtn')}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 text-[11px] font-semibold flex items-center gap-1"
                               >
                                 <Trash2 className="w-3 h-3" />
-                                {t('sellerApiKeys.revokeBtn', 'Thu Hồi')}
+                                {t('sellerApiKeys.revokeBtn')}
                               </button>
                             </div>
                           ) : (
                             <span className="text-[11px] text-muted-foreground italic">
-                              {t('sellerApiKeys.statusRevoked', 'Đã Thu Hồi')}
+                              {t('sellerApiKeys.statusRevoked')}
                             </span>
                           )}
                         </td>
@@ -3726,19 +3738,19 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4">
             <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Shield className="w-4 h-4 text-primary" />
-              {t('sellerApiKeys.thirdPartySectionTitle', 'Ứng Dụng Bên Thứ Ba Đang Có Quyền')}
+              {t('sellerApiKeys.thirdPartySectionTitle')}
             </h4>
             <p className="text-xs text-muted-foreground">
-              {t('sellerApiKeys.thirdPartySectionDesc', 'Các hệ thống bên ngoài hoặc ứng dụng AI được bạn cấp quyền thay mặt quản lý gian hàng.')}
+              {t('sellerApiKeys.thirdPartySectionDesc')}
             </p>
 
             {loadingApps ? (
               <div className="py-4 text-center text-xs text-muted-foreground animate-pulse">
-                {t('common.loading', 'Đang tải dữ liệu...')}
+                {t('common.loading')}
               </div>
             ) : thirdPartyApps.length === 0 ? (
               <div className="py-4 text-xs text-muted-foreground text-center bg-muted/30 rounded-xl">
-                {t('sellerApiKeys.noThirdPartyApps', 'Chưa có ứng dụng bên thứ ba nào được liên kết.')}
+                {t('sellerApiKeys.noThirdPartyApps')}
               </div>
             ) : (
               <div className="divide-y divide-border/60">
@@ -3752,7 +3764,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         </span>
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">
-                        {t('sellerApiKeys.authorizedAt', 'Thời Điểm Duyệt')}: {new Date(app.created_at).toLocaleString('vi-VN')}
+                        {t('sellerApiKeys.authorizedAt')}: {new Date(app.created_at).toLocaleString(localeTag)}
                       </div>
                     </div>
                     {app.status === 'ACTIVE' ? (
@@ -3760,11 +3772,11 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         onClick={() => handleRevokeApp(app.id, app.app_name)}
                         className="px-3 py-1 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 text-xs font-semibold"
                       >
-                        {t('sellerApiKeys.revokeAppBtn', 'Thu Hồi Quyền')}
+                        {t('sellerApiKeys.revokeAppBtn')}
                       </button>
                     ) : (
                       <span className="text-muted-foreground text-[11px] italic">
-                        {t('sellerApiKeys.statusRevoked', 'Đã Thu Hồi')}
+                        {t('sellerApiKeys.statusRevoked')}
                       </span>
                     )}
                   </div>
@@ -3778,15 +3790,15 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Terminal className="w-4 h-4 text-primary" />
-                {t('sellerApiKeys.apiDocsTitle', 'Tài Liệu Hướng Dẫn Tích Hợp API')}
+                {t('sellerApiKeys.apiDocsTitle')}
               </h4>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t('sellerApiKeys.apiDocsDesc', 'Sử dụng Store API để kết nối máy-máy, ứng dụng ngoài hoặc cấu hình AI tự động quản lý.')}
+              {t('sellerApiKeys.apiDocsDesc')}
             </p>
 
             <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-2 text-xs">
-              <div className="font-bold text-foreground">{t('sellerApiKeys.authHeaderTitle', 'Header Xác Thực Yêu Cầu')}:</div>
+              <div className="font-bold text-foreground">{t('sellerApiKeys.authHeaderTitle')}:</div>
               <div className="space-y-1 font-mono text-[11px]">
                 <div className="p-2 rounded bg-background border border-border">
                   X-Store-Key: pine_sk_YOUR_STORE_API_KEY_HERE
@@ -3796,14 +3808,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </div>
               </div>
               <div className="text-[11px] text-muted-foreground pt-1">
-                {isEn ? <>⚡ Rate limit: Max 600 requests / minute. See technical details in <strong className="text-foreground">docs/STORE_API_GUIDE.md</strong> in repository.</> : <>⚡ Giới hạn: Tối đa 600 yêu cầu / phút. Xem tài liệu kỹ thuật chi tiết tại file <strong className="text-foreground">docs/STORE_API_GUIDE.md</strong> trong mã nguồn.</>}
+                {t('sellerCenterExt.apiRateLimitNote', { docPath: 'docs/STORE_API_GUIDE.md' })}
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
               <div className="p-4 rounded-xl bg-background border border-border space-y-2">
                 <div className="font-sans font-bold text-foreground flex items-center justify-between">
-                  <span>{t('sellerApiKeys.sampleCurlTitle', 'Mẫu Gọi cURL')}</span>
+                  <span>{t('sellerApiKeys.sampleCurlTitle')}</span>
                 </div>
                 <pre className="text-[11px] text-muted-foreground overflow-x-auto p-2 bg-muted/50 rounded-lg whitespace-pre-wrap">
 {`curl -X GET "https://universal-mall-shop.pages.dev/api/seller" \\
@@ -3813,7 +3825,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
               <div className="p-4 rounded-xl bg-background border border-border space-y-2">
                 <div className="font-sans font-bold text-foreground flex items-center justify-between">
-                  <span>{t('sellerApiKeys.sampleFetchTitle', 'Mẫu Gọi Fetch (Node.js/JS)')}</span>
+                  <span>{t('sellerApiKeys.sampleFetchTitle')}</span>
                 </div>
                 <pre className="text-[11px] text-muted-foreground overflow-x-auto p-2 bg-muted/50 rounded-lg whitespace-pre-wrap">
 {`const res = await fetch('/api/seller/products', {
@@ -3906,7 +3918,6 @@ const data = await res.json();`}
       {activeTab === 'affiliate' && (
         <SellerAffiliateManager
           getHeaders={getHeaders}
-          isEn={isEn}
           t={t}
           products={products}
           fetchProducts={fetchProducts}
@@ -4010,8 +4021,8 @@ const data = await res.json();`}
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-              <div>{isEn ? 'Order:' : 'Đơn hàng:'} <strong className="font-mono">{fulfillingOrder.order_code}</strong></div>
-              <div>{isEn ? 'Product:' : 'Sản phẩm:'} <strong>{fulfillingOrder.product_name}</strong></div>
+              <div>{t('sellerCenterExt.orderLabel')} <strong className="font-mono">{fulfillingOrder.order_code}</strong></div>
+              <div>{t('sellerCenterExt.productLabel')} <strong>{fulfillingOrder.product_name}</strong></div>
               {fulfillingOrder.selected_variant && (
                 <div>{t('sellerProductEditor.variantLabel')}: <strong>{fulfillingOrder.selected_variant}</strong></div>
               )}
@@ -4030,8 +4041,8 @@ const data = await res.json();`}
                       onChange={(e) => setShipCarrier(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-border bg-background"
                     >
-                      <option value="GHN">Giao Hàng Nhanh (GHN)</option>
-                      <option value="GHTK">Giao Hàng Tiết Kiệm (GHTK)</option>
+                      <option value="GHN">{t('sellerCenterExt.carrierGhn')}</option>
+                      <option value="GHTK">{t('sellerCenterExt.carrierGhtk')}</option>
                       <option value="VIETTEL_POST">Viettel Post</option>
                       <option value="JT_EXPRESS">J&T Express</option>
                       <option value="SPX">SPX Express</option>
@@ -4081,7 +4092,7 @@ const data = await res.json();`}
                   onClick={() => setFulfillingOrder(null)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold cursor-pointer"
                 >
-                  {isEn ? 'Close' : 'Đóng'}
+                  {t('common.close')}
                 </button>
                 <button
                   type="submit"
@@ -4101,7 +4112,7 @@ const data = await res.json();`}
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">{isEn ? 'Restock Codes Into Vault' : 'Nạp Mã Vào Kho Sản Phẩm'}</h3>
+              <h3 className="text-base font-bold">{t('sellerCenterExt.restockModalTitle')}</h3>
               <button onClick={() => { setErrorMsg(''); setShowAddCodesModal(false); }}><X className="w-5 h-5" /></button>
             </div>
 
@@ -4114,7 +4125,7 @@ const data = await res.json();`}
 
             <form onSubmit={handleAddCodes} className="space-y-4 text-xs">
               <p className="text-muted-foreground">
-                {isEn ? 'Paste code list below (one code per line). System will automatically deduplicate and securely encrypt codes.' : 'Dán danh sách mã code vào ô bên dưới (mỗi dòng 1 mã code). Hệ thống sẽ tự động lọc trùng và mã hóa an toàn.'}
+                {t('sellerCenterExt.restockModalDesc')}
               </p>
 
               <textarea
@@ -4129,15 +4140,11 @@ const data = await res.json();`}
               <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-foreground">
-                    {isEn
-                      ? `System will deposit ${parsedCodesPreview.length} code(s)`
-                      : `Hệ thống sẽ nạp ${parsedCodesPreview.length} mã`}
+                    {t('sellerCenterExt.restockPreviewCount', { count: parsedCodesPreview.length })}
                   </span>
                   {parsedCodesPreview.length > 0 && (
                     <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                      {isEn
-                        ? `${new Set(parsedCodesPreview).size} unique`
-                        : `${new Set(parsedCodesPreview).size} mã không trùng`}
+                      {t('sellerCenterExt.restockUniqueCount', { count: new Set(parsedCodesPreview).size })}
                     </span>
                   )}
                 </div>
@@ -4166,13 +4173,13 @@ const data = await res.json();`}
                   onClick={() => setShowAddCodesModal(false)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
                 >
-                  {isEn ? 'Cancel' : 'Hủy'}
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm"
                 >
-                  {isEn ? 'Deposit Codes Now' : 'Nạp Kho Ngay'}
+                  {t('sellerCenterExt.depositCodesNowBtn')}
                 </button>
               </div>
             </form>
@@ -4186,17 +4193,17 @@ const data = await res.json();`}
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-destructive flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5" /> {isEn ? 'Resolve Order Report' : 'Xử Lý Báo Lỗi Đơn Hàng'}
+                <ShieldAlert className="w-5 h-5" /> {t('sellerCenterExt.resolveOrderModalTitle')}
               </h3>
               <button onClick={() => setResolvingOrder(null)}><X className="w-5 h-5" /></button>
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-              <div>{isEn ? 'Order:' : 'Đơn hàng:'} <strong>{resolvingOrder.order_code}</strong></div>
-              <div>{isEn ? 'Product:' : 'Sản phẩm:'} <strong>{resolvingOrder.product_name}</strong></div>
-              <div>{isEn ? 'Price:' : 'Giá:'} <strong>{resolvingOrder.price_core} Core</strong></div>
-              <div>{isEn ? 'Buyer reason:' : 'Lý do khách báo:'} <span className="text-destructive font-semibold">{resolvingOrder.report_reason === 'expired' ? (isEn ? 'Expired code' : 'Mã hết hạn') : (isEn ? 'Cannot redeem' : 'Nhập không được')}</span></div>
-              {resolvingOrder.report_note && <div>{isEn ? 'Note:' : 'Ghi chú:'} {resolvingOrder.report_note}</div>}
+              <div>{t('sellerCenterExt.orderLabel')} <strong>{resolvingOrder.order_code}</strong></div>
+              <div>{t('sellerCenterExt.productLabel')} <strong>{resolvingOrder.product_name}</strong></div>
+              <div>{t('sellerCenterExt.priceLabel')} <strong>{resolvingOrder.price_core} Core</strong></div>
+              <div>{t('sellerCenterExt.buyerReasonLabel')} <span className="text-destructive font-semibold">{resolvingOrder.report_reason === 'expired' ? t('sellerCenterExt.reportReasonExpired') : t('sellerCenterExt.reportReasonCannotRedeem')}</span></div>
+              {resolvingOrder.report_note && <div>{t('sellerCenterExt.noteLabel')} {resolvingOrder.report_note}</div>}
             </div>
 
             <form onSubmit={handleResolveOrder} className="space-y-4 text-xs">
@@ -4216,7 +4223,7 @@ const data = await res.json();`}
                 const hideRefundCore = !platformWalletEnabled && isDirectGatewayOrder;
                 return (
                   <div className="space-y-1.5">
-                    <label className="block font-semibold">{isEn ? 'Select Resolution Option:' : 'Chọn Phương Án Xử Lý:'}</label>
+                    <label className="block font-semibold">{t('sellerCenterExt.selectResolutionOptionLabel')}</label>
                     <div className={`grid ${hideRefundCore ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
                       <button
                         type="button"
@@ -4227,7 +4234,7 @@ const data = await res.json();`}
                             : 'border-border bg-background'
                         }`}
                       >
-                        {isEn ? 'Auto Replace With New Code' : 'Đổi Mã Mới Tự Động'}
+                        {t('sellerCenterExt.autoReplaceCodeBtn')}
                       </button>
                       {!hideRefundCore && (
                         <button
@@ -4239,7 +4246,7 @@ const data = await res.json();`}
                               : 'border-border bg-background'
                           }`}
                         >
-                          {isEn ? `Refund Core (${resolvingOrder.price_core} Core)` : `Hoàn Trả Core (${resolvingOrder.price_core} Core)`}
+                          {t('sellerCenterExt.refundCoreBtn', { amount: resolvingOrder.price_core })}
                         </button>
                       )}
                     </div>
@@ -4253,12 +4260,12 @@ const data = await res.json();`}
               })()}
 
               <div>
-                <label className="block font-semibold mb-1">{isEn ? 'Response Note to Buyer' : 'Ghi Chú Phản Hồi Cho Khách'}</label>
+                <label className="block font-semibold mb-1">{t('sellerCenterExt.responseNoteBuyerLabel')}</label>
                 <input
                   type="text"
                   value={resolveNote}
                   onChange={(e) => setResolveNote(e.target.value)}
-                  placeholder={isEn ? "Replaced new code / Refunded Core..." : "Đã đổi mã mới / Đã hoàn Core..."}
+                  placeholder={t('sellerCenterExt.responseNoteBuyerPlaceholder')}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary"
                 />
               </div>
@@ -4269,13 +4276,13 @@ const data = await res.json();`}
                   onClick={() => setResolvingOrder(null)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
                 >
-                  {isEn ? 'Close' : 'Đóng'}
+                  {t('common.close')}
                 </button>
                 <button
                   type="submit"
                   className="px-5 py-2 rounded-xl bg-destructive text-white font-bold shadow-sm"
                 >
-                  {isEn ? 'Confirm Resolution' : 'Xác Nhận Giải Quyết'}
+                  {t('sellerCenterExt.confirmResolutionBtn')}
                 </button>
               </div>
             </form>
@@ -4289,7 +4296,7 @@ const data = await res.json();`}
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4 animate-scale-in">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
-                <ShieldAlert className="w-5 h-5 text-primary" /> {isEn ? 'Respond to Order Dispute' : 'Phản Hồi Khiếu Nại Đơn Hàng'}
+                <ShieldAlert className="w-5 h-5 text-primary" /> {t('sellerCenterExt.respondDisputeModalTitle')}
               </h3>
               <button onClick={() => setRespondingDispute(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                 <X className="w-5 h-5" />
@@ -4297,48 +4304,48 @@ const data = await res.json();`}
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
-              <div>{isEn ? 'Dispute ID:' : 'Mã khiếu nại:'} <strong className="font-mono text-primary-light">{respondingDispute.id}</strong></div>
-              <div>{isEn ? 'Order:' : 'Đơn hàng:'} <strong className="font-mono">{respondingDispute.order_code}</strong> ({Number(respondingDispute.price_core).toLocaleString(isEn ? 'en-US' : 'vi-VN')} Core)</div>
-              <div>{isEn ? 'Package:' : 'Gói:'} <strong>{respondingDispute.product_name}</strong></div>
-              <div>{isEn ? 'Customer:' : 'Khách:'} <strong>{respondingDispute.buyer_username || (isEn ? 'Customer' : 'Khách hàng')}</strong></div>
-              <div>{isEn ? 'Dispute reason:' : 'Lý do khiếu nại:'} <span className="text-destructive font-semibold">
-                {respondingDispute.reason === 'WRONG_CODE' ? (isEn ? 'Wrong code format' : 'Mã sai định dạng') :
-                 respondingDispute.reason === 'USED_CODE' ? (isEn ? 'Already used' : 'Mã đã dùng') :
-                 respondingDispute.reason === 'EXPIRED_CODE' ? (isEn ? 'Expired code' : 'Mã hết hạn') : (isEn ? 'Wrong description' : 'Sai mô tả')}
+              <div>{t('sellerCenterExt.disputeIdLabel')} <strong className="font-mono text-primary-light">{respondingDispute.id}</strong></div>
+              <div>{t('sellerCenterExt.orderLabel')} <strong className="font-mono">{respondingDispute.order_code}</strong> ({Number(respondingDispute.price_core).toLocaleString(localeTag)} Core)</div>
+              <div>{t('sellerCenterExt.packageLabel')} <strong>{respondingDispute.product_name}</strong></div>
+              <div>{t('sellerCenterExt.customerLabel')} <strong>{respondingDispute.buyer_username || t('sellerCenterExt.customerFallback')}</strong></div>
+              <div>{t('sellerCenterExt.disputeReasonLabel')} <span className="text-destructive font-semibold">
+                {respondingDispute.reason === 'WRONG_CODE' ? t('sellerCenterExt.disputeReasonWrongFormat') :
+                 respondingDispute.reason === 'USED_CODE' ? t('sellerCenterExt.disputeReasonAlreadyUsed') :
+                 respondingDispute.reason === 'EXPIRED_CODE' ? t('sellerCenterExt.disputeReasonExpiredCode') : t('sellerCenterExt.disputeReasonWrongDesc')}
               </span></div>
               {respondingDispute.detail && (
-                <div className="text-muted-foreground italic">{isEn ? 'Buyer wrote:' : 'Khách viết:'} "{respondingDispute.detail}"</div>
+                <div className="text-muted-foreground italic">{t('sellerCenterExt.buyerWroteLabel')} "{respondingDispute.detail}"</div>
               )}
             </div>
 
             <form onSubmit={handleRespondDispute} className="space-y-3.5 text-xs">
               <div>
-                <label className="block font-semibold mb-1">{isEn ? 'Response explanation / Justification *' : 'Nội dung phản hồi / Giải trình *'}</label>
+                <label className="block font-semibold mb-1">{t('sellerCenterExt.responseExplanationLabel')}</label>
                 <textarea
                   rows={3}
                   maxLength={1000}
                   required
                   value={disputeResponseMsg}
                   onChange={(e) => setDisputeResponseMsg(e.target.value)}
-                  placeholder={isEn ? "Explain reason or guide customer on redeeming code..." : "Giải thích nguyên nhân hoặc hướng dẫn khách hàng nhập mã..."}
+                  placeholder={t('sellerCenterExt.responseExplanationPlaceholder')}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs resize-none"
                 />
                 <div className="text-[10px] text-muted-foreground text-right mt-0.5">
-                  {disputeResponseMsg.length}/1000 {isEn ? 'chars' : 'ký tự'}
+                  {t('sellerCenterExt.charsCounter', { count: disputeResponseMsg.length, max: 1000 })}
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">{isEn ? 'Attach new replacement code (Optional)' : 'Đính kèm mã thay thế mới (Tùy chọn)'}</label>
+                <label className="block font-semibold mb-1">{t('sellerCenterExt.attachReplacementCodeLabel')}</label>
                 <input
                   type="text"
                   value={disputeReplacementCode}
                   onChange={(e) => setDisputeReplacementCode(e.target.value)}
-                  placeholder={isEn ? "Enter replacement giftcode if applicable..." : "Nhập mã giftcode thay thế nếu có..."}
+                  placeholder={t('sellerCenterExt.attachReplacementCodePlaceholder')}
                   className="w-full font-mono px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs"
                 />
                 <p className="text-[10px] text-muted-foreground mt-1">
-                  {isEn ? 'If you attach a replacement code here, Admins can immediately deliver it to the buyer upon approving the exchange.' : 'Nếu bạn nạp mã thay thế tại đây, Quản trị viên có thể bàn giao ngay mã này cho khách hàng khi duyệt đổi mã.'}
+                  {t('sellerCenterExt.attachReplacementCodeHint')}
                 </p>
               </div>
 
@@ -4348,14 +4355,14 @@ const data = await res.json();`}
                   onClick={() => setRespondingDispute(null)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
                 >
-                  {isEn ? 'Close' : 'Đóng'}
+                  {t('common.close')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingDisputeResp}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50 transition-opacity"
                 >
-                  {isSubmittingDisputeResp ? (isEn ? 'Submitting...' : 'Đang gửi...') : (isEn ? 'Submit Response' : 'Gửi Phản Hồi')}
+                  {isSubmittingDisputeResp ? t('sellerCenterExt.submittingBtn') : t('sellerCenterExt.submitResponseBtn')}
                 </button>
               </div>
             </form>
@@ -4370,7 +4377,7 @@ const data = await res.json();`}
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold flex items-center gap-2">
                 <Key className="w-5 h-5 text-primary" />
-                {t('sellerApiKeys.modalCreateTitle', 'Tạo Khóa API Mới')}
+                {t('sellerApiKeys.modalCreateTitle')}
               </h3>
               <button onClick={() => setShowCreateKeyModal(false)} className="p-1 rounded hover:bg-muted text-muted-foreground">
                 <X className="w-4 h-4" />
@@ -4380,31 +4387,31 @@ const data = await res.json();`}
             <form onSubmit={handleCreateApiKey} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold mb-1">
-                  {t('sellerApiKeys.keyNameLabel', 'Tên Khóa / Mục Đích Sử Dụng')} *
+                  {t('sellerApiKeys.keyNameLabel')} *
                 </label>
                 <input
                   type="text"
                   required
                   value={newKeyName}
                   onChange={(e) => setNewKeyName(e.target.value)}
-                  placeholder={t('sellerApiKeys.keyNamePlaceholder', 'Ví dụ: Bot Đồng Bộ Đơn Hàng Shopee / AI Quản Lý Kho')}
+                  placeholder={t('sellerApiKeys.keyNamePlaceholder')}
                   className="w-full px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs"
                 />
               </div>
 
               <div>
                 <label className="block font-semibold mb-1">
-                  {t('sellerApiKeys.scopeLabel', 'Phạm Vi Thẩm Quyền')}
+                  {t('sellerApiKeys.scopeLabel')}
                 </label>
                 <select
                   value={newKeyScope}
                   onChange={(e: any) => setNewKeyScope(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs font-medium"
                 >
-                  <option value="FULL">{t('sellerApiKeys.scopeFull', 'Toàn Quyền')}</option>
-                  <option value="READ_ONLY">{t('sellerApiKeys.scopeReadOnly', 'Chỉ Đọc')}</option>
-                  <option value="PRODUCTS_ONLY">{t('sellerApiKeys.scopeProducts', 'Chỉ Sản Phẩm')}</option>
-                  <option value="ORDERS_ONLY">{t('sellerApiKeys.scopeOrders', 'Chỉ Đơn Hàng')}</option>
+                  <option value="FULL">{t('sellerApiKeys.scopeFull')}</option>
+                  <option value="READ_ONLY">{t('sellerApiKeys.scopeReadOnly')}</option>
+                  <option value="PRODUCTS_ONLY">{t('sellerApiKeys.scopeProducts')}</option>
+                  <option value="ORDERS_ONLY">{t('sellerApiKeys.scopeOrders')}</option>
                 </select>
               </div>
 
@@ -4414,14 +4421,14 @@ const data = await res.json();`}
                   onClick={() => setShowCreateKeyModal(false)}
                   className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold text-xs"
                 >
-                  {t('sellerApiKeys.cancelBtn', 'Hủy')}
+                  {t('sellerApiKeys.cancelBtn')}
                 </button>
                 <button
                   type="submit"
                   disabled={isCreatingKey}
                   className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs shadow-sm disabled:opacity-50"
                 >
-                  {isCreatingKey ? t('common.loading', 'Đang tạo...') : t('sellerApiKeys.confirmCreateBtn', 'Tạo Khóa')}
+                  {isCreatingKey ? t('common.loading') : t('sellerApiKeys.confirmCreateBtn')}
                 </button>
               </div>
             </form>
@@ -4436,16 +4443,16 @@ const data = await res.json();`}
             <div className="flex items-center gap-3 text-emerald-500">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <h3 className="text-base font-bold text-foreground">
-                {t('sellerApiKeys.modalNewKeyTitle', 'Khóa API Đã Được Tạo Thành Công!')}
+                {t('sellerApiKeys.modalNewKeyTitle')}
               </h3>
             </div>
 
             <div className="p-3.5 bg-destructive/10 border border-destructive/30 rounded-xl text-destructive text-xs leading-relaxed font-semibold">
-              ⚠️ {t('sellerApiKeys.modalNewKeyWarning', 'LƯU Ý QUAN TRỌNG: Hãy sao chép và lưu trữ khóa này ở nơi an toàn ngay bây giờ. Vì lý do an toàn bảo mật, khóa API thô này sẽ KHÔNG BAO GIỜ hiển thị lại!')}
+              ⚠️ {t('sellerApiKeys.modalNewKeyWarning')}
             </div>
 
             <div className="space-y-1.5 text-xs">
-              <div className="text-muted-foreground">{t('sellerApiKeys.colName', 'Tên Khóa')}: <strong className="text-foreground">{generatedRawKeyData.name}</strong></div>
+              <div className="text-muted-foreground">{t('sellerApiKeys.colName')}: <strong className="text-foreground">{generatedRawKeyData.name}</strong></div>
               <div className="relative flex items-center">
                 <input
                   type="text"
@@ -4465,12 +4472,12 @@ const data = await res.json();`}
                   {copiedKey ? (
                     <>
                       <Check className="w-3.5 h-3.5" />
-                      {t('sellerApiKeys.copied', 'Đã chép!')}
+                      {t('sellerApiKeys.copied')}
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" />
-                      {t('sellerApiKeys.copyBtn', 'Sao Chép')}
+                      {t('sellerApiKeys.copyBtn')}
                     </>
                   )}
                 </button>
@@ -4483,7 +4490,7 @@ const data = await res.json();`}
                 onClick={() => setGeneratedRawKeyData(null)}
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-foreground text-background font-bold text-xs shadow hover:opacity-90"
               >
-                {t('sellerApiKeys.closeModalBtn', 'Tôi Đã Lưu Khóa An Toàn')}
+                {t('sellerApiKeys.closeModalBtn')}
               </button>
             </div>
           </div>
@@ -4497,10 +4504,9 @@ const data = await res.json();`}
         onClose={() => setResellModalProduct(null)}
         getHeaders={getHeaders}
         onSuccess={() => {
-          setSuccessMsg(isEn ? 'Resell settings updated successfully!' : 'Cập nhật cài đặt bán lại thành công!');
+          setSuccessMsg(t('sellerCenterExt.resellSettingsUpdated'));
           fetchProducts();
         }}
-        isEn={isEn}
         t={t}
       />
     </div>

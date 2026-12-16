@@ -19,6 +19,7 @@ import {
   Globe,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
 import { SellerMomoPanel } from './SellerMomoPanel';
 
@@ -56,7 +57,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   getHeaders,
   onRefreshSeller,
 }) => {
-  const { t } = useLanguage();
+  const { t, language, formatCurrency, formatNumber } = useLanguage();
   const { platformWalletEnabled } = useBrand();
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
@@ -561,8 +562,8 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
             <div className="font-bold">{t('sellerSepay.affiliateWholesaleWarnTitle')}</div>
             <p className="mt-0.5">
               {t('sellerSepay.affiliateWholesaleWarnDesc', {
-                balance: Number(config.owner_core_balance || 0).toLocaleString(),
-                needed: Number(config.affiliate_min_wholesale_core || 0).toLocaleString(),
+                balance: formatNumber(Number(config.owner_core_balance || 0)),
+                needed: formatNumber(Number(config.affiliate_min_wholesale_core || 0)),
               })}
             </p>
           </div>
@@ -658,7 +659,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
         <div className="p-3.5 rounded-xl bg-card border border-border">
           <div className="text-[11px] text-muted-foreground font-medium">{t('sellerSepay.kpiDirectVolume')}</div>
           <div className="mt-1 text-lg font-black text-foreground">
-            {Number(config?.total_direct_volume_vnd || 0).toLocaleString()}đ
+            {formatCurrency(Number(config?.total_direct_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-muted-foreground">
             {t('sellerSepay.kpiOrderCount', { count: Number(config?.total_direct_orders || 0) })}
@@ -680,7 +681,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
             )}
           </div>
           <div className="mt-1 text-lg font-black text-foreground flex items-center gap-2">
-            <span>{feeDebt.toLocaleString()} Core</span>
+            <span>{formatNumber(feeDebt)} Core</span>
             {txSummary.open_exceptions > 0 && (
               <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                 {t('sellerSepay.openExceptionsBadge', { count: txSummary.open_exceptions })}
@@ -693,7 +694,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
             </div>
           ) : debtLimit > 0 && feePct > 0 ? (
             <div className="text-[10px] text-muted-foreground">
-              {t('sellerSepay.debtLimitNote', { limit: debtLimit.toLocaleString() })}
+              {t('sellerSepay.debtLimitNote', { limit: formatNumber(debtLimit) })}
             </div>
           ) : null}
         </div>
@@ -984,7 +985,10 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
                       {tx.sepay_tx_id}
                     </div>
                     <div className="text-[10px] text-muted-foreground truncate">
-                      {tx.gateway} • {tx.created_at ? new Date(tx.created_at).toLocaleString() : ''}
+                      {tx.gateway} •{' '}
+                      {tx.created_at
+                        ? new Date(tx.created_at).toLocaleString(getStorefrontLocaleTag(language))
+                        : ''}
                     </div>
                   </td>
                   <td className="py-2.5 pr-2 align-top">
@@ -998,7 +1002,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
                     )}
                   </td>
                   <td className="py-2.5 pr-2 align-top text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                    +{Number(tx.amount_in || 0).toLocaleString()}đ
+                    +{formatCurrency(Number(tx.amount_in || 0))}
                   </td>
                   <td className="py-2.5 pr-2 align-top">
                     <span
@@ -1072,7 +1076,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
                 : dialogState.kind === 'clear_token'
                   ? t('sellerSepay.clearTokenConfirm')
                   : dialogState.kind === 'pay_debt'
-                    ? t('sellerSepay.payDebtConfirm', { amount: Number(config?.fee_debt_core || 0).toLocaleString() })
+                    ? t('sellerSepay.payDebtConfirm', { amount: formatNumber(Number(config?.fee_debt_core || 0)) })
                     : dialogState.action === 'DELIVER_ORDER'
                       ? t('sellerSepay.resolveDeliverPrompt')
                       : t('sellerSepay.resolveRefundPrompt')}

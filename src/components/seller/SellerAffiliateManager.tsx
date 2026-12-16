@@ -27,12 +27,13 @@ import {
   PauseCircle,
 } from 'lucide-react';
 import { useBrand } from '../../context/BrandContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { mapPlatformWalletErrorCode } from '../../utils/brandRuntime';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 interface SellerAffiliateManagerProps {
   getHeaders: () => Record<string, string>;
-  isEn: boolean;
   t: (key: string, params?: Record<string, any>) => string;
   products: any[];
   fetchProducts: () => void;
@@ -95,12 +96,12 @@ function consumeAffiliatePrefetch(
 
 export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
   getHeaders,
-  isEn,
   t,
   fetchProducts,
 }) => {
+  const { language } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const locale = isEn ? 'en-US' : 'vi-VN';
+  const locale = getStorefrontLocaleTag(language);
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
@@ -2310,15 +2311,15 @@ export const SellerAffiliateManager: React.FC<SellerAffiliateManagerProps> = ({
                   className="px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs"
                 >
                   <option value="">{t('sellerAffiliate.ordersAllStatuses')}</option>
-                  <option value="PAID">PAID (HELD)</option>
-                  <option value="COMPLETED">COMPLETED (RELEASED)</option>
-                  <option value="PENDING_PAYMENT">PENDING_PAYMENT</option>
-                  <option value="PROCESSING">PROCESSING</option>
-                  <option value="DELIVERED">DELIVERED</option>
-                  <option value="REPORTED">REPORTED (DISPUTED)</option>
-                  <option value="RESOLVED_BUYER_REFUND">RESOLVED_BUYER_REFUND</option>
-                  <option value="EXPIRED">EXPIRED</option>
-                  <option value="CANCELLED">CANCELLED</option>
+                  <option value="PAID">{t('sellerPanelsExt.affOrderStatusPaid')}</option>
+                  <option value="COMPLETED">{t('sellerPanelsExt.affOrderStatusCompleted')}</option>
+                  <option value="PENDING_PAYMENT">{t('sellerPanelsExt.affOrderStatusPendingPayment')}</option>
+                  <option value="PROCESSING">{t('sellerPanelsExt.affOrderStatusProcessing')}</option>
+                  <option value="DELIVERED">{t('sellerPanelsExt.affOrderStatusDelivered')}</option>
+                  <option value="REPORTED">{t('sellerPanelsExt.affOrderStatusReported')}</option>
+                  <option value="RESOLVED_BUYER_REFUND">{t('sellerPanelsExt.affOrderStatusRefunded')}</option>
+                  <option value="EXPIRED">{t('sellerPanelsExt.affOrderStatusExpired')}</option>
+                  <option value="CANCELLED">{t('sellerPanelsExt.affOrderStatusCancelled')}</option>
                 </select>
                 <button
                   type="button"
@@ -3481,7 +3482,6 @@ export const ResellSettingsModal: React.FC<{
   onClose: () => void;
   getHeaders: () => Record<string, string>;
   onSuccess: () => void;
-  isEn: boolean;
   t: (key: string, params?: Record<string, any>) => string;
 }> = ({ product, isOpen, onClose, getHeaders, onSuccess, t }) => {
   const getHeadersRef = useRef(getHeaders);

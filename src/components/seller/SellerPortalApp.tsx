@@ -2,7 +2,12 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { RefreshCw, AlertCircle, Store } from 'lucide-react';
 import { useLanguage, ensureDomainLocalePacks } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
-import { getSellerPortalHref, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
+import {
+  getSellerPortalHref,
+  getStorefrontLangPrefix,
+  normalizeStorefrontLang,
+  pickBilingualRecordField,
+} from '../../i18n/storefrontMultilangText';
 import type { GameItem } from '../../types/game';
 import {
   applyStorefrontThemeToDocument,
@@ -71,12 +76,11 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   onLogout,
   onShowToast,
 }) => {
-  const { t, language, setLanguage } = useLanguage();
+  const { t, language, setLanguage, activeLanguages } = useLanguage();
   const { platformWalletEnabled, setPlatformWalletEnabledLocal } = useBrand();
   useEffect(() => {
     void ensureDomainLocalePacks(['seller'], language);
   }, [language]);
-  const isEn = language === 'en';
   const currentUserId = currentUser?.id ? String(currentUser.id) : '';
   const [momoActive, setMomoActive] = useState<boolean>(false);
   const [cryptoActive, setCryptoActive] = useState<boolean>(false);
@@ -243,11 +247,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           unresolvedDisputeCount: 0,
           sepaySummary: null,
         });
-        setBootstrapError(
-          isEn
-            ? 'Your login session has expired. Please sign in again.'
-            : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-        );
+        setBootstrapError(t('sellerPanelsExt.sessionExpiredError'));
         return;
       }
       const reqHeaders: Record<string, string> = {
@@ -329,29 +329,20 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           unresolvedDisputeCount: 0,
           sepaySummary: null,
         });
-        setBootstrapError(
-          isEn
-            ? 'Your login session has expired. Please sign in again.'
-            : 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-        );
+        setBootstrapError(t('sellerPanelsExt.sessionExpiredError'));
       } else {
         setSellerSnapshot((prev) => ({ ...prev, loading: false }));
-        setBootstrapError(
-          data?.error ||
-            (isEn ? 'Unable to load store information. Please retry.' : 'Không thể tải thông tin gian hàng. Vui lòng thử lại.')
-        );
+        setBootstrapError(data?.error || t('sellerPanelsExt.loadStoreFailed'));
       }
     } catch (err: any) {
       const timedOut = Boolean(timeoutSignal?.aborted || err?.name === 'TimeoutError');
       if (ctrl.signal.aborted && !timedOut) return;
       setSellerSnapshot((prev) => ({ ...prev, loading: false }));
       setBootstrapError(
-        timedOut
-          ? (isEn ? 'Network timeout while loading Seller Portal. Please retry.' : 'Kết nối quá thời gian khi tải Kênh Người Bán. Vui lòng thử lại.')
-          : (isEn ? 'Unable to load Seller Portal right now. Please retry.' : 'Không thể tải Kênh Người Bán lúc này. Vui lòng thử lại.')
+        timedOut ? t('sellerPanelsExt.portalLoadTimeout') : t('sellerPanelsExt.portalLoadFailed')
       );
     }
-  }, [currentUserId, currentUser?.session_token, isEn]);
+  }, [currentUserId, currentUser?.session_token, t]);
 
   useEffect(() => {
     fetchPortalBootstrap(false);
@@ -377,16 +368,14 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     setBootstrapVersion((v) => v + 1);
   }, []);
 
-  // Normalize URL pathname to /seller (EN default), /vi/seller (VI), or preserve /en/seller if visited directly
+  // Normalize URL pathname to /seller (EN default), /{lang}/seller (zh|th|vi|lo|ru), or preserve /en/seller if visited directly
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isExplicitEnSeller = /^\/en\/seller(\/|$)/i.test(window.location.pathname);
     const expectedPath =
-      language === 'vi'
-        ? '/vi/seller'
-        : isExplicitEnSeller
-          ? '/en/seller'
-          : '/seller';
+      isExplicitEnSeller && normalizeStorefrontLang(language) === 'en'
+        ? '/en/seller'
+        : getSellerPortalHref(language);
     const currentHash = window.location.hash || formatSellerPortalHash(activeTab);
     if (window.location.pathname !== expectedPath) {
       window.history.replaceState(null, '', `${expectedPath}${currentHash}`);
@@ -468,14 +457,16 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
   }, [portalConfig.allow_dark_mode, isDarkMode]);
 
   const handleToggleLanguage = useCallback(() => {
-    const nextLang = language === 'vi' ? 'en' : 'vi';
+    const codes = activeLanguages.length > 0 ? activeLanguages.map((l) => l.code) : ['en', 'vi'];
+    const idx = codes.indexOf(language);
+    const nextLang = codes[(idx + 1) % codes.length] || 'en';
     setLanguage(nextLang);
     if (typeof window !== 'undefined') {
       const nextPath = getSellerPortalHref(nextLang);
       const curHash = window.location.hash || formatSellerPortalHash(activeTab);
       window.history.replaceState(null, '', `${nextPath}${curHash}`);
     }
-  }, [language, setLanguage, activeTab]);
+  }, [activeLanguages, language, setLanguage, activeTab]);
 
   const handleNavigateMarketplace = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -505,9 +496,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     }
   }, []);
 
-  const activeBanner = isEn
-    ? (portalConfig.banner_en || portalConfig.banner_vi || '').trim()
-    : (portalConfig.banner_vi || portalConfig.banner_en || '').trim();
+  const activeBanner = pickBilingualRecordField(language, portalConfig.banner_vi, portalConfig.banner_en);
 
   const isApprovedWorkspace =
     Boolean(currentUserId) &&
@@ -636,14 +625,14 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white ${palette.accentBgClass} hover:opacity-95 cursor-pointer`}
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>{isEn ? 'Retry' : 'Thử Lại'}</span>
+              <span>{t('sellerPanelsExt.retryBtn')}</span>
             </button>
             <button
               type="button"
               onClick={onOpenLogin}
               className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
-              {isEn ? 'Sign In' : 'Đăng Nhập Lại'}
+              {t('sellerPanelsExt.signInBtn')}
             </button>
           </div>
         </div>

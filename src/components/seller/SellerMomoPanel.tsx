@@ -21,7 +21,7 @@ interface SellerMomoPanelProps {
 }
 
 export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, onRefreshSeller }) => {
-  const { t } = useLanguage();
+  const { t, formatCurrency, formatNumber } = useLanguage();
   const getHeadersRef = useRef(getHeaders);
   getHeadersRef.current = getHeaders;
 
@@ -381,7 +381,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
         <div className="p-3.5 rounded-xl bg-card border border-border">
           <div className="text-[11px] text-muted-foreground font-medium">{t('sellerMomo.kpiVolume')}</div>
           <div className="mt-1 text-lg font-black text-foreground">
-            {Number(config?.total_volume_vnd || 0).toLocaleString()}đ
+            {formatCurrency(Number(config?.total_volume_vnd || 0))}
           </div>
           <div className="text-[10px] text-muted-foreground">
             {t('sellerMomo.kpiOrders', { count: Number(config?.total_orders || 0) })}
@@ -392,7 +392,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
           <div className="text-[11px] text-muted-foreground font-medium">{t('sellerMomo.kpiTotalFee')}</div>
           <div className="mt-1 text-lg font-black text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
             <Coins className="w-4 h-4 shrink-0" />
-            <span>{Number(config?.total_fee_vnd || 0).toLocaleString()}đ</span>
+            <span>{formatCurrency(Number(config?.total_fee_vnd || 0))}</span>
           </div>
         </div>
       </div>
@@ -599,10 +599,10 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
                   </td>
                   <td className="py-2.5 pr-2 align-top text-right font-mono">
                     <div className="font-bold text-emerald-600 dark:text-emerald-400">
-                      +{Number(tx.amount_vnd || 0).toLocaleString()}đ
+                      +{formatCurrency(Number(tx.amount_vnd || 0))}
                     </div>
                     <div className="text-[10px] text-muted-foreground">
-                      -{Number(tx.gateway_fee_vnd || 0).toLocaleString()}đ
+                      -{formatCurrency(Number(tx.gateway_fee_vnd || 0))}
                     </div>
                   </td>
                   <td className="py-2.5 pr-2 align-top">
@@ -670,7 +670,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
             <p className="text-xs text-muted-foreground leading-relaxed">
               {txActionModal.mode === 'refund'
                 ? t('sellerMomo.refundOneClickDesc', {
-                    amount: Number(txActionModal.tx.amount_vnd || 0).toLocaleString(),
+                    amount: formatNumber(Number(txActionModal.tx.amount_vnd || 0)),
                     transId: txActionModal.tx.gateway_trans_id,
                   })
                 : (

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Package, BellRing, Plus, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { getStorefrontLocaleTag, pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 import {
   createSellerDigitalBundleApi,
   fetchSellerDigitalBundles,
@@ -14,7 +15,6 @@ export interface SellerDigitalBundlesPanelProps {
 
 export const SellerDigitalBundlesPanel: React.FC<SellerDigitalBundlesPanelProps> = ({ products }) => {
   const { t, language } = useLanguage();
-  const isEn = language === 'en';
 
   const [bundles, setBundles] = useState<any[]>([]);
   const [watchSummary, setWatchSummary] = useState<any[]>([]);
@@ -175,7 +175,7 @@ export const SellerDigitalBundlesPanel: React.FC<SellerDigitalBundlesPanelProps>
                 >
                   <option value="PERCENT">%</option>
                   <option value="FIXED_CORE">Core</option>
-                  <option value="FIXED_BUNDLE_PRICE">Fixed</option>
+                  <option value="FIXED_BUNDLE_PRICE">{t('sellerPanelsExt.bundleDiscountFixed')}</option>
                 </select>
               </label>
               <label className="block">
@@ -236,7 +236,9 @@ export const SellerDigitalBundlesPanel: React.FC<SellerDigitalBundlesPanelProps>
                 className="rounded-xl border border-border bg-background p-3 flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-foreground truncate">{isEn ? c.title_en : c.title_vi}</div>
+                  <div className="font-bold text-foreground truncate">
+                    {pickBilingualRecordField(language, c.title_vi, c.title_en)}
+                  </div>
                   <div className="text-[11px] text-muted-foreground">
                     {c.required_pick_count} SKU • {c.discount_type} {c.discount_value} • {c.status}
                   </div>
@@ -276,7 +278,7 @@ export const SellerDigitalBundlesPanel: React.FC<SellerDigitalBundlesPanelProps>
                   {row.avg_target_price_core && (
                     <div className="text-[11px] text-muted-foreground">
                       {t('digitalFeatures.bundle.avgTargetPrice', {
-                        price: Number(row.avg_target_price_core).toLocaleString(isEn ? 'en-US' : 'vi-VN'),
+                        price: Number(row.avg_target_price_core).toLocaleString(getStorefrontLocaleTag(language)),
                       })}
                     </div>
                   )}

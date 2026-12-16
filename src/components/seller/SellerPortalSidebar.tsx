@@ -88,7 +88,7 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
   affiliateEnabled: affiliateEnabledProp,
   affiliateDirectSettlementEnabled: affiliateDirectSettlementProp,
 }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { brand, platformWalletEnabled: brandWalletEnabled } = useBrand();
   const isPlatformWalletOn = platformWalletProp ?? brandWalletEnabled;
 
@@ -183,8 +183,7 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
         },
         {
           id: 'deal_hunter',
-          labelKey: 'dealHunter.sellerSidebarLabel',
-          labelOverride: language === 'en' ? 'Shopee/TikTok Deal Hunter' : 'Săn Giá Shopee/TikTok',
+          labelKey: 'sellerPanelsExt.sidebarDealHunter',
           icon: Link2,
         },
         {

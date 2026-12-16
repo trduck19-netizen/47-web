@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { getStorefrontLangPrefix, getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 
 export interface SellerDealHunterManagerProps {
@@ -112,17 +113,9 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
   sellerSlug,
   onShowToast,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
-  const isEn = language === 'en';
-  const tr = useCallback((vi: string, en: string) => (isEn ? en : vi), [isEn]);
-  const formatVnd = useCallback(
-    (val: number) =>
-      isEn
-        ? `${Number(val || 0).toLocaleString('en-US')} VND`
-        : `${Number(val || 0).toLocaleString('vi-VN')}đ`,
-    [isEn]
-  );
+  const localeTag = getStorefrontLocaleTag(language);
 
   const [loading, setLoading] = useState<boolean>(true);
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
@@ -389,7 +382,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       const data = await res.json();
       if (!res.ok || !data.success) {
         notify(
-          tr('Không tải được cấu hình Săn Giá', 'Failed to load Deal Hunter config'),
+          t('sellerDealExt.errLoadConfigTitle'),
           data.error || `HTTP ${res.status}`,
           'error'
         );
@@ -398,14 +391,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       applyServerPayload(data);
     } catch {
       notify(
-        tr('Lỗi kết nối', 'Connection error'),
-        tr('Không thể kết nối máy chủ Săn Giá.', 'Unable to reach Deal Hunter API.'),
+        t('sellerDealExt.errConnectionTitle'),
+        t('sellerDealExt.errReachApi'),
         'error'
       );
     } finally {
       setLoading(false);
     }
-  }, [getHeaders, applyServerPayload, notify, tr]);
+  }, [getHeaders, applyServerPayload, notify, t]);
 
   useEffect(() => {
     loadData();
@@ -430,8 +423,8 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
   const handleSaveConfig = async (nextEnabledOverride?: boolean) => {
     if (adminLocked) {
       notify(
-        tr('Đang bị Quản trị Sàn khóa nóng', 'Hot-locked by Platform Admin'),
-        lockReason || tr('Vui lòng liên hệ Quản trị Sàn để mở khóa.', 'Contact Platform Admin to unlock.'),
+        t('sellerDealExt.errHotLockedTitle'),
+        lockReason || t('sellerDealExt.errContactAdminUnlock'),
         'error'
       );
       return;
@@ -483,7 +476,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       const data = await res.json();
       if (!res.ok || !data.success) {
         notify(
-          tr('Lưu cấu hình thất bại', 'Save failed'),
+          t('sellerDealExt.errSaveConfigTitle'),
           data.error || `HTTP ${res.status}`,
           'error'
         );
@@ -503,17 +496,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
         await loadData();
       }
       notify(
-        tr('Đã lưu cấu hình Săn Giá', 'Deal Hunter settings saved'),
-        tr(
-          'Cấu hình công tắc và chế độ hoa hồng của shop đã được cập nhật.',
-          'Your shop switches and affiliate credential mode have been updated.'
-        ),
+        t('sellerDealExt.savedConfigTitle'),
+        t('sellerDealExt.savedConfigMsg'),
         'success'
       );
     } catch {
       notify(
-        tr('Lỗi kết nối', 'Connection error'),
-        tr('Không thể lưu cấu hình lúc này.', 'Could not save settings right now.'),
+        t('sellerDealExt.errConnectionTitle'),
+        t('sellerDealExt.errSaveConfigNow'),
         'error'
       );
     } finally {
@@ -569,18 +559,18 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        notify(tr('Không lưu được Deal', 'Failed to save offer'), data.error || `HTTP ${res.status}`, 'error');
+        notify(t('sellerDealExt.errSaveOfferTitle'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setOfferModalOpen(false);
       await loadData();
       notify(
-        tr('Đã lưu Deal đối chiếu', 'Curated deal saved'),
+        t('sellerDealExt.savedOfferTitle'),
         offerForm.title,
         'success'
       );
     } catch {
-      notify(tr('Lỗi kết nối', 'Connection error'), tr('Không thể lưu Deal.', 'Unable to save deal.'), 'error');
+      notify(t('sellerDealExt.errConnectionTitle'), t('sellerDealExt.errSaveOfferMsg'), 'error');
     } finally {
       setSavingItem(false);
     }
@@ -632,7 +622,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       const data = await res.json();
       if (!res.ok || !data.success) {
         notify(
-          tr('Không lưu được Mã giảm giá', 'Failed to save voucher'),
+          t('sellerDealExt.errSaveVoucherTitle'),
           data.error || `HTTP ${res.status}`,
           'error'
         );
@@ -641,14 +631,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       setVoucherModalOpen(false);
       await loadData();
       notify(
-        tr('Đã lưu Mã giảm giá', 'Voucher saved'),
+        t('sellerDealExt.savedVoucherTitle'),
         voucherForm.code.toUpperCase(),
         'success'
       );
     } catch {
       notify(
-        tr('Lỗi kết nối', 'Connection error'),
-        tr('Không thể lưu Mã giảm giá.', 'Unable to save voucher.'),
+        t('sellerDealExt.errConnectionTitle'),
+        t('sellerDealExt.errSaveVoucherMsg'),
         'error'
       );
     } finally {
@@ -677,14 +667,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        notify(tr('Xóa thất bại', 'Delete failed'), data.error || `HTTP ${res.status}`, 'error');
+        notify(t('sellerDealExt.errDeleteTitle'), data.error || `HTTP ${res.status}`, 'error');
         return;
       }
       setDeleteTarget(null);
       await loadData();
-      notify(tr('Đã xóa thành công', 'Deleted successfully'), deleteTarget.label, 'success');
+      notify(t('sellerDealExt.deletedSuccessTitle'), deleteTarget.label, 'success');
     } catch {
-      notify(tr('Lỗi kết nối', 'Connection error'), tr('Không thể xóa mục này.', 'Unable to delete item.'), 'error');
+      notify(t('sellerDealExt.errConnectionTitle'), t('sellerDealExt.errDeleteItemMsg'), 'error');
     } finally {
       setSavingItem(false);
     }
@@ -692,49 +682,37 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
 
   const mechanismList: Array<{
     key: MechanismKey;
-    titleVi: string;
-    titleEn: string;
-    descVi: string;
-    descEn: string;
+    title: string;
+    desc: string;
   }> = useMemo(
     () => [
       {
         key: 'mech_internal_shop_match',
-        titleVi: '1. Ưu tiên khớp sản phẩm nội bộ của Shop rẻ hơn',
-        titleEn: '1. Match Cheaper Internal Shop Products',
-        descVi: 'Tự động gợi ý sản phẩm đang bán trong gian hàng của bạn khi có mức giá thực trả tốt hơn link khách dán.',
-        descEn: 'Suggest matching items directly from your store catalog when your net effective price beats the pasted link.',
+        title: t('sellerDealExt.mechInternalMatchTitle'),
+        desc: t('sellerDealExt.mechInternalMatchDesc'),
       },
       {
         key: 'mech_cross_platform_compare',
-        titleVi: '2. So sánh giá chéo Shopee ↔ TikTok Shop (Chống rác 45%–135%)',
-        titleEn: '2. Cross-Platform Shopee ↔ TikTok Price Compare (45%–135% Guard)',
-        descVi: 'Đối chiếu cùng mẫu sản phẩm giữa Shopee và TikTok Shop, tự lọc bỏ ốp lưng/phụ kiện giá rẻ lệch biên độ.',
-        descEn: 'Compare identical SKUs across Shopee and TikTok Shop while filtering out cheap accessory noise.',
+        title: t('sellerDealExt.mechCrossPlatformTitle'),
+        desc: t('sellerDealExt.mechCrossPlatformDesc'),
       },
       {
         key: 'mech_core_cashback',
-        titleVi: '3. Hoàn tiền Affiliate về Ví Core khách mua',
-        titleEn: '3. Buyer Core Wallet Affiliate Cashback',
-        descVi: 'Trích % hoa hồng hoàn vào Ví Core sau đối soát 2 bước (chỉ áp dụng khi dùng Kho Affiliate chung Sàn Tổng).',
-        descEn: 'Credit verified Core cashback to buyers after 2-step settlement (Platform Pool mode only).',
+        title: t('sellerDealExt.mechCoreCashbackTitle'),
+        desc: t('sellerDealExt.mechCoreCashbackDesc'),
       },
       {
         key: 'mech_hidden_vouchers',
-        titleVi: '4. Tự động khớp Kho Mã Giảm Giá ẩn Shopee / TikTok',
-        titleEn: '4. Auto-Match Curated Shopee / TikTok Vouchers',
-        descVi: 'Hiển thị dải mã giảm giá áp dụng được cho sản phẩm để khách sao chép 1 chạm trước khi sang app chốt đơn.',
-        descEn: 'Surface matching voucher codes with 1-click copy to lower the buyer net checkout price.',
+        title: t('sellerDealExt.mechHiddenVouchersTitle'),
+        desc: t('sellerDealExt.mechHiddenVouchersDesc'),
       },
       {
         key: 'mech_video_live_deals',
-        titleVi: '5. Kho Link Shopee Video / TikTok Live gắn sẵn ưu đãi',
-        titleEn: '5. Curated Shopee Video / TikTok Live Deal Links',
-        descVi: 'Đính kèm nút mở link Video/Livestream chính thống có voucher giảm thêm cho đúng sản phẩm đó.',
-        descEn: 'Attach verified Shopee Video or TikTok Live URLs offering extra live/video voucher discounts.',
+        title: t('sellerDealExt.mechVideoLiveTitle'),
+        desc: t('sellerDealExt.mechVideoLiveDesc'),
       },
     ],
-    []
+    [t]
   );
 
   const statusBanner = useMemo(() => {
@@ -742,83 +720,61 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       return {
         tone: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30',
         icon: ShieldAlert,
-        badge: 'PLATFORM_OFF',
-        title: tr('Tính năng Săn Giá toàn sàn đang tạm tắt bởi Quản trị Sàn', 'Platform Deal Hunter is temporarily disabled by Admin'),
-        desc: tr(
-          'Tab Săn Giá trên gian hàng công khai sẽ tự động ẩn cho tới khi Quản trị Sàn bật lại công tắc tổng.',
-          'Your public store Deal Hunter tab remains hidden until Platform Admin re-enables the master switch.'
-        ),
+        badge: t('sellerDealExt.badgePlatformOff'),
+        title: t('sellerDealExt.bannerPlatformOffTitle'),
+        desc: t('sellerDealExt.bannerPlatformOffDesc'),
       };
     }
     if (adminLocked) {
       return {
         tone: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30',
         icon: Lock,
-        badge: 'ADMIN_LOCKED',
-        title: tr('Đang bị Quản trị Sàn khóa nóng (ADMIN_LOCKED)', 'Hot-Locked by Platform Admin (ADMIN_LOCKED)'),
-        desc:
-          lockReason ||
-          tr(
-            'Mọi chỉnh sửa và Tab Săn Giá công khai của shop đang tạm khóa bởi Quản trị Sàn.',
-            'Configuration updates and your public Deal Hunter tab are currently locked by Platform Admin.'
-          ),
+        badge: t('sellerDealExt.badgeAdminLocked'),
+        title: t('sellerDealExt.bannerAdminLockedTitle'),
+        desc: lockReason || t('sellerDealExt.bannerAdminLockedDesc'),
       };
     }
     if (approvalStatus === 'REJECTED') {
       return {
         tone: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:border-rose-500/30',
         icon: AlertTriangle,
-        badge: 'REJECTED',
-        title: tr('Yêu cầu bật Tab Săn Giá đã bị từ chối (REJECTED)', 'Deal Hunter activation rejected (REJECTED)'),
-        desc:
-          lockReason ||
-          tr(
-            'Vui lòng kiểm tra lại kho Deal/cấu hình và bấm Lưu để gửi duyệt lại.',
-            'Please review your curated deals and settings, then save to re-submit for review.'
-          ),
+        badge: t('sellerDealExt.badgeRejected'),
+        title: t('sellerDealExt.bannerRejectedTitle'),
+        desc: lockReason || t('sellerDealExt.bannerRejectedDesc'),
       };
     }
     if (approvalStatus === 'APPROVED' || !globalPolicy.require_seller_approval) {
       return {
         tone: 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/30',
         icon: CheckCircle2,
-        badge: 'APPROVED',
+        badge: t('sellerDealExt.badgeApproved'),
         title: enabled
-          ? tr('Đang hoạt động trên Gian hàng công khai (APPROVED)', 'Live on your Public Storefront (APPROVED)')
-          : tr('Đã được Admin phê duyệt — Đang tạm tắt bởi Shop', 'Approved by Admin — Currently paused by Shop'),
+          ? t('sellerDealExt.bannerApprovedOnTitle')
+          : t('sellerDealExt.bannerApprovedOffTitle'),
         desc: enabled
-          ? tr(
-              'Khách vào gian hàng của bạn có thể mở tab "Săn Giá Shopee / TikTok" để dán link đối chiếu ngay.',
-              'Visitors on your storefront can now open the "Shopee / TikTok Deal Hunter" tab and paste links.'
-            )
-          : tr(
-              'Gạt công tắc Bật bên phải để hiển thị tab Săn Giá trên trang gian hàng của bạn.',
-              'Toggle the Enable switch on the right to publish the Deal Hunter tab on your store.'
-            ),
+          ? t('sellerDealExt.bannerApprovedOnDesc')
+          : t('sellerDealExt.bannerApprovedOffDesc'),
       };
     }
     return {
       tone: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-200 dark:border-amber-500/30',
       icon: Clock,
-      badge: 'PENDING',
-      title: tr('Đang chờ Quản trị Sàn phê duyệt (PENDING)', 'Awaiting Platform Admin Approval (PENDING)'),
-      desc: tr(
-        'Bạn có thể chuẩn bị sẵn kho Deal & Mã giảm giá ngay bây giờ. Tab công khai sẽ tự mở ngay khi Admin bấm Duyệt.',
-        'You can prepare your curated deals and vouchers now. Your public tab goes live automatically once approved.'
-      ),
+      badge: t('sellerDealExt.badgePending'),
+      title: t('sellerDealExt.bannerPendingTitle'),
+      desc: t('sellerDealExt.bannerPendingDesc'),
     };
-  }, [globalPolicy, adminLocked, lockReason, approvalStatus, enabled, tr]);
+  }, [globalPolicy, adminLocked, lockReason, approvalStatus, enabled, t]);
 
   const BannerIcon = statusBanner.icon;
   const publicStoreUrl = sellerSlug
-    ? `${isEn ? '/en' : ''}/gian-hang/${encodeURIComponent(sellerSlug)}`
+    ? `${getStorefrontLangPrefix(language)}/gian-hang/${encodeURIComponent(sellerSlug)}`
     : null;
 
   if (loading) {
     return (
       <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2">
         <RefreshCw className="w-4 h-4 animate-spin text-orange-500" />
-        <span>{tr('Đang tải cấu hình Săn Giá Shopee & TikTok...', 'Loading Shopee & TikTok Deal Hunter...')}</span>
+        <span>{t('sellerDealExt.loadingConfig')}</span>
       </div>
     );
   }
@@ -833,17 +789,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               <Link2 className="w-4 h-4" />
             </span>
             <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-              {tr('Tab Săn Giá Rẻ Shopee & TikTok Shop', 'Shopee & TikTok Deal Hunter Tab')}
+              {t('sellerDealExt.headerTitle')}
             </h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold border bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700">
               {statusBanner.badge}
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            {tr(
-              'Mở tab riêng trong gian hàng để khách dán link Shopee/TikTok so giá thực trả, nhận mã giảm giá và chốt đơn hàng nội bộ của shop bạn (0 đụng ô tìm kiếm sản phẩm).',
-              'Add a dedicated tab inside your store where buyers paste Shopee/TikTok links to compare net prices, grab vouchers, and discover your cheaper store items.'
-            )}
+            {t('sellerDealExt.headerDesc')}
           </p>
         </div>
 
@@ -856,15 +809,15 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               className="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1.5"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>{tr('Xem Gian Hàng', 'View Store')}</span>
+              <span>{t('sellerDealExt.btnViewStore')}</span>
             </a>
           )}
           <button
             type="button"
             onClick={loadData}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-            title={tr('Làm mới', 'Refresh')}
-            aria-label={tr('Làm mới', 'Refresh')}
+            title={t('sellerDealExt.btnRefresh')}
+            aria-label={t('sellerDealExt.btnRefresh')}
           >
             <RefreshCw className="w-4 h-4" />
           </button>
@@ -889,7 +842,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               className={`w-2 h-2 rounded-full ${enabled ? 'bg-white' : 'bg-slate-400'}`}
               aria-hidden="true"
             />
-            <span>{enabled ? tr('Đang BẬT Tab', 'Tab ENABLED') : tr('Đang TẮT Tab', 'Tab DISABLED')}</span>
+            <span>{enabled ? t('sellerDealExt.tabEnabled') : t('sellerDealExt.tabDisabled')}</span>
           </button>
         </div>
       </div>
@@ -917,7 +870,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             onClick={() => setFeedback(null)}
             className="underline text-[11px] shrink-0 cursor-pointer"
           >
-            {tr('Đóng', 'Dismiss')}
+            {t('sellerDealExt.btnDismiss')}
           </button>
         </div>
       )}
@@ -926,34 +879,34 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>{tr('Lượt tra link tại Shop', 'Store Link Lookups')}</span>
+            <span>{t('sellerDealExt.kpiLookupsLabel')}</span>
             <MousePointerClick className="w-4 h-4 text-sky-500" />
           </div>
           <div className="mt-1.5 text-lg font-extrabold text-slate-900 dark:text-white">
-            {stats.total_clicks.toLocaleString()}
+            {stats.total_clicks.toLocaleString(localeTag)}
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>{tr('Hoa hồng chờ đối soát', 'Pending Commission')}</span>
+            <span>{t('sellerDealExt.kpiPendingCommissionLabel')}</span>
             <Clock className="w-4 h-4 text-amber-500" />
           </div>
           <div className="mt-1.5 text-lg font-extrabold text-amber-600 dark:text-amber-400">
-            +{stats.pending_commission_core.toLocaleString()} Core
+            +{stats.pending_commission_core.toLocaleString(localeTag)} Core
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>{tr('Hoa hồng đã cộng Ví', 'Settled Commission')}</span>
+            <span>{t('sellerDealExt.kpiSettledCommissionLabel')}</span>
             <Coins className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-1.5 text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-            +{stats.approved_commission_core.toLocaleString()} Core
+            +{stats.approved_commission_core.toLocaleString(localeTag)} Core
           </div>
         </div>
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>{tr('Deal & Mã riêng của Shop', 'Curated Deals & Vouchers')}</span>
+            <span>{t('sellerDealExt.kpiCatalogLabel')}</span>
             <Sparkles className="w-4 h-4 text-orange-500" />
           </div>
           <div className="mt-1.5 text-lg font-extrabold text-slate-900 dark:text-white">
@@ -969,13 +922,10 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {tr('5 Công Tắc Cách Thức Làm Rẻ Giá Của Shop', '5 Price-Lowering Mechanism Switches')}
+                {t('sellerDealExt.mechanismsHeading')}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {tr(
-                  'Bật/tắt độc lập từng khối kết quả trên Tab Săn Giá của gian hàng trong phạm vi Quản trị Sàn cho phép.',
-                  'Independently toggle each deal-hunting mechanism on your store tab within Platform Admin policy.'
-                )}
+                {t('sellerDealExt.mechanismsSubtitle')}
               </p>
             </div>
           </div>
@@ -1003,23 +953,23 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {isEn ? m.titleEn : m.titleVi}
+                        {m.title}
                       </span>
                       {lockedByAdmin && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
                           <Lock className="w-2.5 h-2.5" />
-                          {tr('Đang khóa bởi Quản trị Sàn', 'Locked by Platform Admin')}
+                          {t('sellerDealExt.lockedByAdminBadge')}
                         </span>
                       )}
                       {!lockedByAdmin && lockedByCustomKey && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
                           <Lock className="w-2.5 h-2.5" />
-                          {tr('Tự tắt khi dùng Key riêng', 'Disabled in Custom Key mode')}
+                          {t('sellerDealExt.lockedByCustomKeyBadge')}
                         </span>
                       )}
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                      {isEn ? m.descEn : m.descVi}
+                      {m.desc}
                     </p>
                   </div>
 
@@ -1057,13 +1007,10 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             <div>
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-indigo-500" />
-                <span>{tr('Chế Độ Hoa Hồng Affiliate', 'Affiliate Credential Mode')}</span>
+                <span>{t('sellerDealExt.credModeHeading')}</span>
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {tr(
-                  'Chọn dùng kho Affiliate sẵn có của Sàn Tổng hoặc gắn khóa Affiliate riêng của Shop (mã hóa AES-256-GCM).',
-                  'Use the zero-setup Platform Affiliate Pool or attach your own AES-256-GCM encrypted Affiliate keys.'
-                )}
+                {t('sellerDealExt.credModeSubtitle')}
               </p>
             </div>
 
@@ -1081,18 +1028,19 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {tr('Kho Chung Sàn Tổng (PLATFORM_POOL)', 'Platform Affiliate Pool (PLATFORM_POOL)')}
+                    {t('sellerDealExt.poolOptionTitle')}
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">
-                    {tr('Khuyên dùng', 'Recommended')}
+                    {t('sellerDealExt.recommendedBadge')}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
                   {platformWalletEnabled
-                    ? tr(
-                        `Không cần tài khoản Affiliate riêng. Hoa hồng tự chia: Chủ Shop nhận ${effectiveSplit.seller}% (cộng Ví Seller Core), Khách mua nhận ${effectiveSplit.buyer_cashback}% Hoàn Ví Core, Sàn vận hành ${effectiveSplit.platform}%.`,
-                        `Zero API keys required. Revenue split: ${effectiveSplit.seller}% credited to your Seller Core Wallet, ${effectiveSplit.buyer_cashback}% Buyer Core Cashback, ${effectiveSplit.platform}% Platform.`
-                      )
+                    ? t('sellerDealExt.poolOptionDesc', {
+                        seller: effectiveSplit.seller,
+                        buyer: effectiveSplit.buyer_cashback,
+                        platform: effectiveSplit.platform,
+                      })
                     : t('pw.dealHunterCashbackPaused')}
                 </p>
               </button>
@@ -1112,20 +1060,17 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {tr('Key Affiliate Riêng Của Shop (SELLER_CUSTOM)', 'Seller Custom Affiliate Keys (SELLER_CUSTOM)')}
+                    {t('sellerDealExt.customOptionTitle')}
                   </span>
                   {!globalPolicy.allow_seller_custom_keys && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
                       <Lock className="w-2.5 h-2.5" />
-                      {tr('Locked by Platform Admin', 'Locked by Platform Admin')}
+                      {t('sellerDealExt.lockedByAdminBadge')}
                     </span>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-                  {tr(
-                    'Dành cho KOL/Shop lớn gắn mã AccessTrade / Shopee / TikTok riêng (100% doanh thu chảy thẳng về tài khoản ngoài của bạn).',
-                    'For KOLs/Merchants attaching own AccessTrade, Shopee, or TikTok affiliate IDs (100% external payout directly to your network account).'
-                  )}
+                  {t('sellerDealExt.customOptionDesc')}
                 </p>
               </button>
             </div>
@@ -1137,22 +1082,16 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                   <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                   <div>
                     <span className="font-extrabold">
-                      {tr(
-                        'Chốt chặn bảo vệ tài chính: Hoàn Ví Core Sàn tự động TẮT ở chế độ Key riêng.',
-                        'Financial Guardrail: Platform Core Cashback is automatically DISABLED in Custom Key mode.'
-                      )}
+                      {t('sellerDealExt.customGuardrailTitle')}
                     </span>{' '}
-                    {tr(
-                      'Mọi khóa lưu bằng mã hóa AES-256-GCM và không bao giờ trả khóa thô ra trình duyệt.',
-                      'All keys are encrypted via AES-256-GCM and raw secrets are never returned to the browser.'
-                    )}
+                    {t('sellerDealExt.customGuardrailDesc')}
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      AccessTrade API Key{' '}
+                      {t('sellerDealExt.labelAccessTradeApiKey')}{' '}
                       {configuredKeys.accesstrade_api_key_masked && (
                         <span className="text-emerald-600 dark:text-emerald-400 font-mono">
                           ({configuredKeys.accesstrade_api_key_masked})
@@ -1166,15 +1105,15 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       onChange={(e) => setCredInputs((p) => ({ ...p, accesstrade_api_key: e.target.value }))}
                       placeholder={
                         configuredKeys.accesstrade_api_key_masked
-                          ? tr('Để trống nếu giữ khóa đã lưu', 'Leave blank to keep saved key')
-                          : tr('Nhập AccessTrade API Key...', 'Enter AccessTrade API Key...')
+                          ? t('sellerDealExt.placeholderKeepSavedKey')
+                          : t('sellerDealExt.placeholderEnterAccessTradeKey')
                       }
                       className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      AccessTrade UTM Source{' '}
+                      {t('sellerDealExt.labelAccessTradeUtmSource')}{' '}
                       {configuredKeys.utm_source_masked && (
                         <span className="text-emerald-600 dark:text-emerald-400 font-mono">
                           ({configuredKeys.utm_source_masked})
@@ -1185,13 +1124,13 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       type="text"
                       value={credInputs.utm_source}
                       onChange={(e) => setCredInputs((p) => ({ ...p, utm_source: e.target.value }))}
-                      placeholder={tr('VD: shop_kol_vn', 'e.g. shop_kol_vn')}
+                      placeholder={t('sellerDealExt.placeholderUtmSource')}
                       className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      AccessTrade Campaign ID{' '}
+                      {t('sellerDealExt.labelAccessTradeCampaignId')}{' '}
                       {configuredKeys.campaign_id_masked && (
                         <span className="text-emerald-600 dark:text-emerald-400 font-mono">
                           ({configuredKeys.campaign_id_masked})
@@ -1204,15 +1143,15 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       onChange={(e) => setCredInputs((p) => ({ ...p, campaign_id: e.target.value }))}
                       placeholder={
                         configuredKeys.campaign_id_masked
-                          ? tr('Để trống nếu giữ Campaign ID đã lưu', 'Leave blank to keep saved Campaign ID')
-                          : tr('Nhập AccessTrade Campaign ID (tùy chọn)...', 'Enter AccessTrade Campaign ID (optional)...')
+                          ? t('sellerDealExt.placeholderKeepSavedCampaignId')
+                          : t('sellerDealExt.placeholderEnterCampaignId')
                       }
                       className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      Shopee Affiliate ID{' '}
+                      {t('sellerDealExt.labelShopeeAffiliateId')}{' '}
                       {configuredKeys.shopee_affiliate_id_masked && (
                         <span className="text-emerald-600 dark:text-emerald-400 font-mono">
                           ({configuredKeys.shopee_affiliate_id_masked})
@@ -1226,15 +1165,15 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       onChange={(e) => setCredInputs((p) => ({ ...p, shopee_affiliate_id: e.target.value }))}
                       placeholder={
                         configuredKeys.shopee_affiliate_id_masked
-                          ? tr('Để trống nếu giữ mã đã lưu', 'Leave blank to keep saved ID')
-                          : tr('Nhập Shopee Affiliate ID...', 'Enter Shopee Affiliate ID...')
+                          ? t('sellerDealExt.placeholderKeepSavedId')
+                          : t('sellerDealExt.placeholderEnterShopeeAffId')
                       }
                       className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-200 mb-1">
-                      TikTok Affiliate ID{' '}
+                      {t('sellerDealExt.labelTikTokAffiliateId')}{' '}
                       {configuredKeys.tiktok_affiliate_id_masked && (
                         <span className="text-emerald-600 dark:text-emerald-400 font-mono">
                           ({configuredKeys.tiktok_affiliate_id_masked})
@@ -1248,8 +1187,8 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       onChange={(e) => setCredInputs((p) => ({ ...p, tiktok_affiliate_id: e.target.value }))}
                       placeholder={
                         configuredKeys.tiktok_affiliate_id_masked
-                          ? tr('Để trống nếu giữ mã đã lưu', 'Leave blank to keep saved ID')
-                          : tr('Nhập TikTok Affiliate ID...', 'Enter TikTok Affiliate ID...')
+                          ? t('sellerDealExt.placeholderKeepSavedId')
+                          : t('sellerDealExt.placeholderEnterTikTokAffId')
                       }
                       className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
                     />
@@ -1263,7 +1202,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       checked={clearSavedCustomKeys}
                       onChange={(e) => setClearSavedCustomKeys(e.target.checked)}
                     />
-                    <span>{tr('Xóa toàn bộ khóa Affiliate riêng đã lưu khi bấm Lưu', 'Wipe saved custom keys on Save')}</span>
+                    <span>{t('sellerDealExt.wipeSavedKeysLabel')}</span>
                   </label>
                 )}
               </div>
@@ -1278,7 +1217,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-extrabold shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {savingConfig ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-              <span>{tr('Lưu Công Tắc & Cấu Hình Hoa Hồng', 'Save Switches & Affiliate Settings')}</span>
+              <span>{t('sellerDealExt.btnSaveConfig')}</span>
             </button>
           </div>
         </div>
@@ -1299,7 +1238,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             >
               <Video className="w-3.5 h-3.5" />
               <span>
-                {tr('Kho Deal Đối Chiếu & Link Video/Live', 'Curated Deals & Video/Live Links')} ({offers.length})
+                {t('sellerDealExt.tabCuratedOffers')} ({offers.length})
               </span>
             </button>
             <button
@@ -1313,7 +1252,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             >
               <Ticket className="w-3.5 h-3.5" />
               <span>
-                {tr('Kho Mã Giảm Giá Shopee / TikTok', 'Curated Shopee / TikTok Vouchers')} ({vouchers.length})
+                {t('sellerDealExt.tabCuratedVouchers')} ({vouchers.length})
               </span>
             </button>
           </div>
@@ -1327,8 +1266,8 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               <Plus className="w-3.5 h-3.5" />
               <span>
                 {activeCatalogTab === 'offers'
-                  ? tr('Thêm Deal Shopee / TikTok', 'Add Shopee / TikTok Deal')
-                  : tr('Thêm Mã Giảm Giá', 'Add Voucher')}
+                  ? t('sellerDealExt.btnAddOffer')
+                  : t('sellerDealExt.btnAddVoucher')}
               </span>
             </button>
           )}
@@ -1339,21 +1278,18 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             <table className="table-fixed w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-2.5 px-3 w-[12%] font-bold">{tr('Sàn', 'Platform')}</th>
-                  <th className="py-2.5 px-3 w-[34%] font-bold">{tr('Sản phẩm & Từ khóa khớp', 'Product & Keywords')}</th>
-                  <th className="py-2.5 px-3 w-[18%] font-bold">{tr('Giá niêm yết', 'Listed Price')}</th>
-                  <th className="py-2.5 px-3 w-[20%] font-bold">{tr('Video/Live & HH', 'Video/Live & Comm')}</th>
-                  <th className="py-2.5 px-3 w-[16%] font-bold text-right">{tr('Thao tác', 'Actions')}</th>
+                  <th className="py-2.5 px-3 w-[12%] font-bold">{t('sellerDealExt.colPlatform')}</th>
+                  <th className="py-2.5 px-3 w-[34%] font-bold">{t('sellerDealExt.colProductKeywords')}</th>
+                  <th className="py-2.5 px-3 w-[18%] font-bold">{t('sellerDealExt.colListedPrice')}</th>
+                  <th className="py-2.5 px-3 w-[20%] font-bold">{t('sellerDealExt.colVideoLiveComm')}</th>
+                  <th className="py-2.5 px-3 w-[16%] font-bold text-right">{t('sellerDealExt.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {offers.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
-                      {tr(
-                        'Chưa có Deal riêng nào. Bấm "Thêm Deal Shopee / TikTok" để gắn sản phẩm đối chiếu & link Video/Live của shop bạn.',
-                        'No custom shop deals yet. Click "Add Shopee / TikTok Deal" to add curated offers and Video/Live links.'
-                      )}
+                      {t('sellerDealExt.emptyOffersText')}
                     </td>
                   </tr>
                 ) : (
@@ -1384,22 +1320,22 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
-                          {formatVnd(row.listed_price_vnd)}
+                          {formatCurrency(row.listed_price_vnd)}
                         </div>
                         {Number(row.original_price_vnd || 0) > Number(row.listed_price_vnd || 0) && (
                           <div className="text-[10px] text-slate-400 line-through truncate">
-                            {formatVnd(row.original_price_vnd)}
+                            {formatCurrency(row.original_price_vnd)}
                           </div>
                         )}
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="truncate text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                          {tr('HH', 'Comm')}: {Number(row.commission_pct ?? 0)}%
+                          {t('sellerDealExt.commRateShort', { pct: Number(row.commission_pct ?? 0) })}
                         </div>
                         {row.video_live_deal_url ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-violet-600 dark:text-violet-400 truncate">
                             <Video className="w-3 h-3 shrink-0" />
-                            -{formatVnd(row.video_live_discount_vnd)}
+                            -{formatCurrency(row.video_live_discount_vnd)}
                           </span>
                         ) : (
                           <span className="text-[10px] text-slate-400">—</span>
@@ -1412,7 +1348,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                             disabled={adminLocked || !canEdit}
                             onClick={() => openEditOffer(row)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-40"
-                            title={tr('Sửa', 'Edit')}
+                            title={t('sellerDealExt.btnEdit')}
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1423,7 +1359,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                               setDeleteTarget({ kind: 'offer', id: row.id, label: row.title })
                             }
                             className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-40"
-                            title={tr('Xóa', 'Delete')}
+                            title={t('sellerDealExt.btnDelete')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1440,21 +1376,18 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             <table className="table-fixed w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-2.5 px-3 w-[12%] font-bold">{tr('Sàn', 'Platform')}</th>
-                  <th className="py-2.5 px-3 w-[20%] font-bold">{tr('Mã Code', 'Code')}</th>
-                  <th className="py-2.5 px-3 w-[32%] font-bold">{tr('Mô tả & Từ khóa', 'Title & Keyword')}</th>
-                  <th className="py-2.5 px-3 w-[20%] font-bold">{tr('Mức giảm', 'Discount')}</th>
-                  <th className="py-2.5 px-3 w-[16%] font-bold text-right">{tr('Thao tác', 'Actions')}</th>
+                  <th className="py-2.5 px-3 w-[12%] font-bold">{t('sellerDealExt.colPlatform')}</th>
+                  <th className="py-2.5 px-3 w-[20%] font-bold">{t('sellerDealExt.colCode')}</th>
+                  <th className="py-2.5 px-3 w-[32%] font-bold">{t('sellerDealExt.colTitleKeyword')}</th>
+                  <th className="py-2.5 px-3 w-[20%] font-bold">{t('sellerDealExt.colDiscount')}</th>
+                  <th className="py-2.5 px-3 w-[16%] font-bold text-right">{t('sellerDealExt.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {vouchers.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-8 px-4 text-center text-slate-500 dark:text-slate-400">
-                      {tr(
-                        'Chưa có Mã giảm giá Shopee/TikTok riêng nào cho gian hàng.',
-                        'No custom Shopee/TikTok vouchers added for your store yet.'
-                      )}
+                      {t('sellerDealExt.emptyVouchersText')}
                     </td>
                   </tr>
                 ) : (
@@ -1473,17 +1406,20 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                           {v.title}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {v.category_keyword || tr('Mọi sản phẩm khớp', 'All matching items')}
+                          {v.category_keyword || t('sellerDealExt.allMatchingItems')}
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-emerald-600 dark:text-emerald-400 truncate">
                           {v.discount_type === 'PERCENT'
-                            ? `${v.discount_value}% (max ${formatVnd(v.max_discount_vnd)})`
-                            : `-${formatVnd(v.discount_value)}`}
+                            ? t('sellerDealExt.discountPercentMax', {
+                                pct: v.discount_value,
+                                max: formatCurrency(v.max_discount_vnd),
+                              })
+                            : `-${formatCurrency(v.discount_value)}`}
                         </div>
                         <div className="text-[10px] text-slate-500 truncate">
-                          Min: {formatVnd(v.min_order_vnd)}
+                          {t('sellerDealExt.minOrderLabel', { amount: formatCurrency(v.min_order_vnd) })}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-right">
@@ -1493,7 +1429,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                             disabled={adminLocked || !canEdit}
                             onClick={() => openEditVoucher(v)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-40"
-                            title={tr('Sửa', 'Edit')}
+                            title={t('sellerDealExt.btnEdit')}
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
@@ -1504,7 +1440,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                               setDeleteTarget({ kind: 'voucher', id: v.id, label: v.code })
                             }
                             className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-40"
-                            title={tr('Xóa', 'Delete')}
+                            title={t('sellerDealExt.btnDelete')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1529,13 +1465,13 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       >
         <h3 id="seller-dh-offer-modal-title" className="text-sm font-extrabold mb-3">
           {offerForm.id
-            ? tr('Cập Nhật Deal Đối Chiếu Shopee / TikTok', 'Edit Curated Shopee / TikTok Offer')
-            : tr('Thêm Deal Đối Chiếu Shopee / TikTok Mới', 'Add Curated Shopee / TikTok Offer')}
+            ? t('sellerDealExt.modalOfferEditTitle')
+            : t('sellerDealExt.modalOfferAddTitle')}
         </h3>
         <form onSubmit={handleSubmitOffer} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Nền tảng', 'Platform')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldPlatform')}</label>
               <select
                 value={offerForm.platform}
                 onChange={(e) =>
@@ -1548,46 +1484,46 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Tên shop trên sàn ngoài', 'External Shop Name')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldExternalShopName')}</label>
               <input
                 type="text"
                 value={offerForm.shop_name}
                 onChange={(e) => setOfferForm((p) => ({ ...p, shop_name: e.target.value }))}
-                placeholder="Official Flagship Store"
+                placeholder={t('sellerDealExt.placeholderExternalShopName')}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               />
             </div>
           </div>
 
           <div>
-            <label className="block font-bold mb-1">{tr('Tên sản phẩm chuẩn *', 'Product Title *')}</label>
+            <label className="block font-bold mb-1">{t('sellerDealExt.fieldProductTitle')}</label>
             <input
               type="text"
               required
               value={offerForm.title}
               onChange={(e) => setOfferForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder={tr('Tai nghe Bluetooth Anker Soundcore R50i NC', 'Anker Soundcore R50i NC Wireless Earbuds')}
+              placeholder={t('sellerDealExt.placeholderProductTitle')}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
             />
           </div>
 
           <div>
             <label className="block font-bold mb-1">
-              {tr('Từ khóa chuẩn hóa để khớp link *', 'Normalized Matching Keywords *')}
+              {t('sellerDealExt.fieldNormalizedKeywords')}
             </label>
             <input
               type="text"
               required
               value={offerForm.normalized_keywords}
               onChange={(e) => setOfferForm((p) => ({ ...p, normalized_keywords: e.target.value }))}
-              placeholder={tr('anker soundcore r50i nc tai nghe bluetooth', 'anker soundcore r50i nc wireless earbuds')}
+              placeholder={t('sellerDealExt.placeholderNormalizedKeywords')}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Giá bán (VNĐ) *', 'Listed Price (VND) *')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldListedPrice')}</label>
               <input
                 type="number"
                 min={1000}
@@ -1598,7 +1534,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giá gốc (VNĐ)', 'Original Price')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldOriginalPrice')}</label>
               <input
                 type="number"
                 min={0}
@@ -1608,7 +1544,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('% Hoa hồng dự kiến', 'Est. Commission %')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldEstCommission')}</label>
               <input
                 type="number"
                 min={0}
@@ -1623,7 +1559,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
 
           <div>
             <label className="block font-bold mb-1">
-              {tr('Link đích chính thức (HTTPS Shopee / TikTok) *', 'Target Official URL (HTTPS Shopee / TikTok) *')}
+              {t('sellerDealExt.fieldTargetUrl')}
             </label>
             <input
               type="url"
@@ -1638,7 +1574,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div className="sm:col-span-2">
               <label className="block font-bold mb-1">
-                {tr('Link Shopee Video / TikTok Live (tùy chọn)', 'Shopee Video / TikTok Live URL (optional)')}
+                {t('sellerDealExt.fieldVideoLiveUrl')}
               </label>
               <input
                 type="url"
@@ -1649,7 +1585,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giảm thêm Video (đ)', 'Video Extra Off')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldVideoExtraOff')}</label>
               <input
                 type="number"
                 min={0}
@@ -1668,14 +1604,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               onClick={() => setOfferModalOpen(false)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Hủy', 'Cancel')}
+              {t('sellerDealExt.btnCancel')}
             </button>
             <button
               type="submit"
               disabled={savingItem}
               className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
             >
-              {savingItem ? tr('Đang lưu...', 'Saving...') : tr('Lưu Deal', 'Save Deal')}
+              {savingItem ? t('sellerDealExt.btnSaving') : t('sellerDealExt.btnSaveOffer')}
             </button>
           </div>
         </form>
@@ -1691,13 +1627,13 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
       >
         <h3 id="seller-dh-voucher-modal-title" className="text-sm font-extrabold mb-3">
           {voucherForm.id
-            ? tr('Cập Nhật Mã Giảm Giá Đối Chiếu', 'Edit Curated Voucher')
-            : tr('Thêm Mã Giảm Giá Shopee / TikTok', 'Add Shopee / TikTok Voucher')}
+            ? t('sellerDealExt.modalVoucherEditTitle')
+            : t('sellerDealExt.modalVoucherAddTitle')}
         </h3>
         <form onSubmit={handleSubmitVoucher} className="space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Nền tảng', 'Platform')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldPlatform')}</label>
               <select
                 value={voucherForm.platform}
                 onChange={(e) =>
@@ -1715,11 +1651,11 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               >
                 <option value="SHOPEE">SHOPEE</option>
                 <option value="TIKTOK">TIKTOK</option>
-                <option value="ALL">{tr('Tất cả (SHOPEE + TIKTOK)', 'ALL (Shopee + TikTok)')}</option>
+                <option value="ALL">{t('sellerDealExt.optionAllPlatforms')}</option>
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Mã Voucher *', 'Voucher Code *')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldVoucherCode')}</label>
               <input
                 type="text"
                 required
@@ -1732,23 +1668,20 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
           </div>
 
           <div>
-            <label className="block font-bold mb-1">{tr('Mô tả ưu đãi *', 'Voucher Title *')}</label>
+            <label className="block font-bold mb-1">{t('sellerDealExt.fieldVoucherTitle')}</label>
             <input
               type="text"
               required
               value={voucherForm.title}
               onChange={(e) => setVoucherForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder={tr(
-                'Giảm 15% tối đa 50.000đ đơn từ 99.000đ',
-                '15% OFF up to 50,000 VND on orders from 99,000 VND'
-              )}
+              placeholder={t('sellerDealExt.placeholderVoucherTitle')}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Loại giảm', 'Discount Type')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldDiscountType')}</label>
               <select
                 value={voucherForm.discount_type}
                 onChange={(e) =>
@@ -1760,11 +1693,11 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               >
                 <option value="PERCENT">%</option>
-                <option value="FIXED">{tr('VNĐ', 'VND')}</option>
+                <option value="FIXED">{t('sellerDealExt.currencyVndOption')}</option>
               </select>
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giá trị giảm *', 'Value *')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldDiscountValue')}</label>
               <input
                 type="number"
                 min={1}
@@ -1775,7 +1708,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Giảm tối đa (đ)', 'Max Cap (VND)')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldMaxCap')}</label>
               <input
                 type="number"
                 min={0}
@@ -1788,7 +1721,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-bold mb-1">{tr('Đơn tối thiểu (đ)', 'Min Order (VND)')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldMinOrder')}</label>
               <input
                 type="number"
                 min={0}
@@ -1798,12 +1731,12 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               />
             </div>
             <div>
-              <label className="block font-bold mb-1">{tr('Từ khóa ngành hàng', 'Category Keyword')}</label>
+              <label className="block font-bold mb-1">{t('sellerDealExt.fieldCategoryKeyword')}</label>
               <input
                 type="text"
                 value={voucherForm.category_keyword}
                 onChange={(e) => setVoucherForm((p) => ({ ...p, category_keyword: e.target.value }))}
-                placeholder={tr('Để trống = mọi mặt hàng', 'Blank = all items')}
+                placeholder={t('sellerDealExt.placeholderCategoryKeyword')}
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"
               />
             </div>
@@ -1815,14 +1748,14 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
               onClick={() => setVoucherModalOpen(false)}
               className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-bold cursor-pointer"
             >
-              {tr('Hủy', 'Cancel')}
+              {t('sellerDealExt.btnCancel')}
             </button>
             <button
               type="submit"
               disabled={savingItem}
               className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
             >
-              {savingItem ? tr('Đang lưu...', 'Saving...') : tr('Lưu Voucher', 'Save Voucher')}
+              {savingItem ? t('sellerDealExt.btnSaving') : t('sellerDealExt.btnSaveVoucher')}
             </button>
           </div>
         </form>
@@ -1837,11 +1770,11 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
         panelClassName="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 text-slate-900 dark:text-white"
       >
         <h3 id="seller-dh-delete-modal-title" className="text-sm font-extrabold text-rose-600 dark:text-rose-400">
-          {tr('Xác nhận xóa mục đã chọn', 'Confirm Deletion')}
+          {t('sellerDealExt.modalDeleteTitle')}
         </h3>
         <p className="text-xs text-slate-600 dark:text-slate-300 mt-2">
-          {tr('Bạn có chắc chắn muốn xóa', 'Are you sure you want to delete')}{' '}
-          <strong className="text-slate-900 dark:text-white">{deleteTarget?.label}</strong>?
+          {t('sellerDealExt.modalDeletePrompt')}{' '}
+          <strong className="text-slate-900 dark:text-white">{deleteTarget?.label}</strong>
         </p>
         <div className="flex items-center justify-end gap-2 mt-4">
           <button
@@ -1849,7 +1782,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             onClick={() => setDeleteTarget(null)}
             className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer"
           >
-            {tr('Hủy', 'Cancel')}
+            {t('sellerDealExt.btnCancel')}
           </button>
           <button
             type="button"
@@ -1857,7 +1790,7 @@ export const SellerDealHunterManager: React.FC<SellerDealHunterManagerProps> = (
             onClick={handleConfirmDelete}
             className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
           >
-            {savingItem ? tr('Đang xóa...', 'Deleting...') : tr('Xác nhận Xóa', 'Delete Now')}
+            {savingItem ? t('sellerDealExt.btnDeleting') : t('sellerDealExt.btnConfirmDelete')}
           </button>
         </div>
       </AccessibleModalShell>
