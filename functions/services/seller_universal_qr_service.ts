@@ -171,6 +171,14 @@ export const UNIVERSAL_QR_PROVIDERS: Record<string, ProviderSpec> = {
     allowed_currencies: ['CHF', 'EUR'],
     local_qr_standard: 'LOCAL_SWISSQR',
   },
+  LOCAL_LAOQR: {
+    provider_code: 'LOCAL_LAOQR',
+    engine_type: 'LOCAL_EMVCO',
+    default_match_mode: 'MANUAL_CONFIRM',
+    allowed_match_modes: ['MANUAL_CONFIRM', 'MEMO_AND_AMOUNT'],
+    default_currency: 'LAK',
+    local_qr_standard: 'LOCAL_LAOQR',
+  },
   // Engine 2: API Dynamic QR (Provider creates dynamic QR + sends signed webhook)
   PAYOS: {
     provider_code: 'PAYOS',
@@ -196,6 +204,36 @@ export const UNIVERSAL_QR_PROVIDERS: Record<string, ProviderSpec> = {
     default_match_mode: 'API_ORDER_ID',
     allowed_match_modes: ['API_ORDER_ID'],
     default_currency: 'SGD',
+    requires_secret: true,
+    webhook_capable: true,
+  },
+  AIRWALLEX: {
+    provider_code: 'AIRWALLEX',
+    engine_type: 'API_DYNAMIC_QR',
+    default_match_mode: 'API_ORDER_ID',
+    allowed_match_modes: ['API_ORDER_ID'],
+    default_currency: 'USD',
+    allowed_currencies: ['USD', 'EUR', 'GBP', 'SGD', 'HKD', 'CNY', 'MYR', 'THB', 'IDR', 'JPY', 'KRW', 'VND', 'PHP', 'TWD', 'CHF', 'PLN', 'TRY', 'INR'],
+    requires_secret: true,
+    webhook_capable: true,
+  },
+  ABA_PAYWAY: {
+    provider_code: 'ABA_PAYWAY',
+    engine_type: 'API_DYNAMIC_QR',
+    default_match_mode: 'API_ORDER_ID',
+    allowed_match_modes: ['API_ORDER_ID'],
+    default_currency: 'KHR',
+    allowed_currencies: ['KHR', 'USD'],
+    requires_secret: true,
+    webhook_capable: true,
+  },
+  SETU_UPI: {
+    provider_code: 'SETU_UPI',
+    engine_type: 'API_DYNAMIC_QR',
+    default_match_mode: 'API_ORDER_ID',
+    allowed_match_modes: ['API_ORDER_ID'],
+    default_currency: 'INR',
+    allowed_currencies: ['INR'],
     requires_secret: true,
     webhook_capable: true,
   },
@@ -383,12 +421,18 @@ export const ALLOWED_UNIVERSAL_QR_HOSTS = new Set<string>([
   'api-merchant.payos.vn',
   'api.openpix.com.br',
   'api.hit-pay.com',
+  'api.airwallex.com',
+  'checkout.payway.com.kh',
+  'prod.setu.co',
   'developer.easyslip.com',
   'api.slipok.com',
 ]);
 
 export const SANDBOX_UNIVERSAL_QR_HOSTS = new Set<string>([
   'api.sandbox.hit-pay.com',
+  'api-demo.airwallex.com',
+  'checkout-sandbox.payway.com.kh',
+  'uat.setu.co',
 ]);
 
 /** Safe dot-path lookup immune to prototype pollution (__proto__, constructor, prototype blocked) */
@@ -467,6 +511,16 @@ export async function hmacHex(algorithm: 'SHA-256' | 'SHA-512', secret: string, 
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+export async function hmacBase64(algorithm: 'SHA-256' | 'SHA-512', secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: algorithm }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+  const bytes = new Uint8Array(sig);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
 /** Outbound SSRF-locked fetch for Universal QR providers only */
 export async function safeUniversalQrFetch(
   urlStr: string,
@@ -529,10 +583,12 @@ interface BadSigBucket {
 
 const badSigLimiterMap = new Map<string, BadSigBucket>();
 const gatewayLookupCache = new Map<string, { row: SellerQrGatewayRow | null; expiresAt: number }>();
+const dynamicProviderTokenCache = new Map<string, { token: string; expiresAt: number }>();
 
 export function resetUniversalQrCachesForTests(): void {
   badSigLimiterMap.clear();
   gatewayLookupCache.clear();
+  dynamicProviderTokenCache.clear();
 }
 
 export function invalidateSellerUniversalQrCache(sellerId: string): void {
@@ -989,6 +1045,228 @@ async function callDynamicQrProviderApi(params: {
       qrPayload: json?.qr_code_data?.qr_code ? String(json.qr_code_data.qr_code) : null,
       qrImageUrl: json?.qr_code_data?.qr_code_url ? String(json.qr_code_data.qr_code_url) : null,
       checkoutUrl: json?.url ? String(json.url) : null,
+    };
+  }
+
+  if (gateway.provider_code === 'AIRWALLEX') {
+    const clientId = creds.client_id || '';
+    const apiKey = creds.api_key || '';
+    if (!clientId || !apiKey) {
+      throw new SellerGatewayConfigError('AIRWALLEX_CREDS_INCOMPLETE', 'Airwallex yêu cầu client_id và api_key.', 400);
+    }
+    const baseUrl = sandboxMode ? 'https://api-demo.airwallex.com' : 'https://api.airwallex.com';
+    const tokenKey = `airwallex:${gateway.id}:${sandboxMode ? 'sbx' : 'prod'}`;
+    let bearerToken = '';
+    const cachedTok = dynamicProviderTokenCache.get(tokenKey);
+    if (cachedTok && cachedTok.expiresAt > Date.now() + 30_000) {
+      bearerToken = cachedTok.token;
+    } else {
+      const authRes = await safeUniversalQrFetch(
+        `${baseUrl}/api/v1/authentication/login`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-client-id': clientId,
+            'x-api-key': apiKey,
+          },
+          body: '{}',
+        },
+        { sandboxMode, fetchImpl }
+      );
+      const authJson: any = await authRes.json().catch(() => ({}));
+      if (!authRes.ok || !authJson?.token) {
+        throw new SellerGatewayConfigError('AIRWALLEX_AUTH_ERROR', authJson?.message || `Airwallex OAuth trả mã HTTP ${authRes.status}`, 502);
+      }
+      bearerToken = String(authJson.token);
+      const expMs = authJson.expires_at ? Date.parse(String(authJson.expires_at)) : NaN;
+      dynamicProviderTokenCache.set(tokenKey, {
+        token: bearerToken,
+        expiresAt: Number.isFinite(expMs) ? expMs : Date.now() + 20 * 60_000,
+      });
+    }
+
+    const createRes = await safeUniversalQrFetch(
+      `${baseUrl}/api/v1/pa/payment_intents/create`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+        },
+        body: JSON.stringify({
+          request_id: `${memoCode}_${Date.now()}`,
+          amount: Number(formatMinorUnits(amountMinor, exponent)),
+          currency: gateway.settlement_currency,
+          merchant_order_id: memoCode,
+          return_url: returnUrl,
+        }),
+      },
+      { sandboxMode, fetchImpl }
+    );
+    const json: any = await createRes.json().catch(() => ({}));
+    if (!createRes.ok || !json?.id) {
+      throw new SellerGatewayConfigError('AIRWALLEX_API_ERROR', json?.message || `Airwallex trả mã HTTP ${createRes.status}`, 502);
+    }
+
+    let finalObj = json;
+    const pmType = String(pubAcc?.payment_method_type || '').trim();
+    if (!json?.next_action?.qrcode && !json?.qr_code && pmType) {
+      const confirmRes = await safeUniversalQrFetch(
+        `${baseUrl}/api/v1/pa/payment_intents/${encodeURIComponent(String(json.id))}/confirm`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearerToken}`,
+          },
+          body: JSON.stringify({
+            request_id: `${memoCode}_cfm_${Date.now()}`,
+            payment_method: { type: pmType },
+          }),
+        },
+        { sandboxMode, fetchImpl }
+      );
+      const cfmJson: any = await confirmRes.json().catch(() => ({}));
+      if (confirmRes.ok && cfmJson?.id) {
+        finalObj = cfmJson;
+      }
+    }
+
+    return {
+      externalIntentId: String(finalObj.id || memoCode),
+      qrPayload: finalObj?.next_action?.qrcode
+        ? String(finalObj.next_action.qrcode)
+        : finalObj?.qr_code
+          ? String(finalObj.qr_code)
+          : null,
+      qrImageUrl: finalObj?.next_action?.qr_code_url ? String(finalObj.next_action.qr_code_url) : null,
+      checkoutUrl: finalObj?.next_action?.url
+        ? String(finalObj.next_action.url)
+        : finalObj?.hosted_url
+          ? String(finalObj.hosted_url)
+          : null,
+    };
+  }
+
+  if (gateway.provider_code === 'ABA_PAYWAY') {
+    const merchantId = String(creds.client_id || pubAcc?.merchant_id || '').trim();
+    const apiKey = creds.api_key || '';
+    if (!merchantId || !apiKey) {
+      throw new SellerGatewayConfigError('ABA_PAYWAY_CREDS_INCOMPLETE', 'ABA PayWay yêu cầu merchant_id (client_id) và api_key.', 400);
+    }
+    const baseUrl = sandboxMode ? 'https://checkout-sandbox.payway.com.kh' : 'https://checkout.payway.com.kh';
+    const d = new Date();
+    const pad2 = (n: number) => String(n).padStart(2, '0');
+    const reqTime = `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}`;
+    const tranId = memoCode.slice(0, 20);
+    const amountStr = formatMinorUnits(amountMinor, exponent);
+    const paymentOption = 'abapay_khqr';
+    const callbackB64 = btoa(webhookUrl);
+    const hashStr = `${reqTime}${merchantId}${tranId}${amountStr}${paymentOption}${gateway.settlement_currency}`;
+    const hash = await hmacBase64('SHA-512', apiKey, hashStr);
+
+    const res = await safeUniversalQrFetch(
+      `${baseUrl}/api/payment-gateway/v1/payments/generate-qr`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          req_time: reqTime,
+          merchant_id: merchantId,
+          tran_id: tranId,
+          amount: Number(amountStr),
+          currency: gateway.settlement_currency,
+          payment_option: paymentOption,
+          callback_url: callbackB64,
+          lifetime: 15,
+          qr_image_template: 'template3_color',
+          hash,
+        }),
+      },
+      { sandboxMode, fetchImpl }
+    );
+    const json: any = await res.json().catch(() => ({}));
+    const qrString = json?.qrString || json?.data?.qrString || null;
+    if (!res.ok || (!qrString && !json?.qrImage && !json?.abapay_deeplink)) {
+      throw new SellerGatewayConfigError(
+        'ABA_PAYWAY_API_ERROR',
+        json?.status?.message || json?.message || `ABA PayWay trả mã HTTP ${res.status}`,
+        502
+      );
+    }
+    return {
+      externalIntentId: String(json?.tran_id || tranId),
+      qrPayload: qrString ? String(qrString) : null,
+      qrImageUrl: json?.qrImage ? String(json.qrImage) : null,
+      checkoutUrl: json?.abapay_deeplink ? String(json.abapay_deeplink) : null,
+    };
+  }
+
+  if (gateway.provider_code === 'SETU_UPI') {
+    const schemeId = String(creds.client_id || pubAcc?.scheme_id || '').trim();
+    const secret = creds.api_key || creds.webhook_secret || '';
+    if (!schemeId || !secret) {
+      throw new SellerGatewayConfigError('SETU_UPI_CREDS_INCOMPLETE', 'Setu UPI yêu cầu scheme_id (client_id) và secret (api_key).', 400);
+    }
+    const baseUrl = sandboxMode ? 'https://uat.setu.co' : 'https://prod.setu.co';
+    const tokenKey = `setu:${gateway.id}:${sandboxMode ? 'sbx' : 'prod'}`;
+    let bearerToken = '';
+    const cachedTok = dynamicProviderTokenCache.get(tokenKey);
+    if (cachedTok && cachedTok.expiresAt > Date.now() + 30_000) {
+      bearerToken = cachedTok.token;
+    } else {
+      const authRes = await safeUniversalQrFetch(
+        `${baseUrl}/api/v2/auth/token`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientID: schemeId, secret }),
+        },
+        { sandboxMode, fetchImpl }
+      );
+      const authJson: any = await authRes.json().catch(() => ({}));
+      const tok = authJson?.data?.token || authJson?.token || '';
+      if (!authRes.ok || !tok) {
+        throw new SellerGatewayConfigError('SETU_UPI_AUTH_ERROR', authJson?.error?.detail || authJson?.message || `Setu Auth trả mã HTTP ${authRes.status}`, 502);
+      }
+      bearerToken = String(tok);
+      dynamicProviderTokenCache.set(tokenKey, {
+        token: bearerToken,
+        expiresAt: Date.now() + 10 * 60_000,
+      });
+    }
+
+    const res = await safeUniversalQrFetch(
+      `${baseUrl}/api/v2/payment-links`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${bearerToken}`,
+          'X-Setu-Product-Instance-ID': schemeId,
+        },
+        body: JSON.stringify({
+          amount: { value: amountMinor, currencyCode: 'INR' },
+          amountExactness: 'EXACT',
+          billerBillID: memoCode,
+          name: `Order ${orderCode}`.slice(0, 60),
+        }),
+      },
+      { sandboxMode, fetchImpl }
+    );
+    const json: any = await res.json().catch(() => ({}));
+    const d = json?.data || json || {};
+    const upiLink = d?.paymentLink?.upiLink || d?.upiLink || null;
+    const shortUrl = d?.paymentLink?.shortURL || d?.shortURL || null;
+    if (!res.ok || (!upiLink && !shortUrl && !d?.platformBillID)) {
+      throw new SellerGatewayConfigError('SETU_UPI_API_ERROR', json?.error?.detail || json?.message || `Setu UPI trả mã HTTP ${res.status}`, 502);
+    }
+    return {
+      externalIntentId: String(d.platformBillID || d.id || memoCode),
+      qrPayload: upiLink ? String(upiLink) : null,
+      qrImageUrl: d?.paymentLink?.qrImageUrl ? String(d.paymentLink.qrImageUrl) : null,
+      checkoutUrl: shortUrl ? String(shortUrl) : null,
     };
   }
 
@@ -1519,6 +1797,173 @@ export async function verifyAndParseUniversalQrWebhook(params: {
         externalIntentId: String(fields.payment_request_id || nestedReq?.id || fields.reference_number || fields.id || ''),
         isTestPing: false,
         ...(evCurr.missingCurrency ? { missingCurrency: true } : {}),
+      }],
+    };
+  }
+
+  // 3b. AIRWALLEX (x-signature HMAC-SHA256 over `${x-timestamp}${rawBody}`, ±300s replay guard, terminal `payment_intent.succeeded` only)
+  if (provider === 'AIRWALLEX') {
+    const secret = creds.webhook_secret || creds.api_key || '';
+    if (!secret) return { verified: false, reason: 'AIRWALLEX_SECRET_MISSING', events: [] };
+    const providedSig = String(headers.get('x-signature') || '').trim().toLowerCase();
+    const rawTs = String(headers.get('x-timestamp') || '').trim();
+    const tsNum = Number(rawTs);
+    if (!providedSig || !rawTs || !Number.isFinite(tsNum) || tsNum <= 0) {
+      return { verified: false, reason: 'AIRWALLEX_HEADERS_MISSING', events: [] };
+    }
+    const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;
+    if (Math.abs(Date.now() - tsMs) > 300_000) {
+      return { verified: false, reason: 'AIRWALLEX_TIMESTAMP_EXPIRED', events: [] };
+    }
+    const expected = (await hmacHex('SHA-256', secret, `${rawTs}${rawBody}`)).toLowerCase();
+    if (!timingSafeEqualStr(providedSig, expected)) {
+      return { verified: false, reason: 'AIRWALLEX_SIGNATURE_MISMATCH', events: [] };
+    }
+    const json = tryJson() || {};
+    const eventName = String(json.name || json.event || '').toLowerCase().trim();
+    const obj = json?.data?.object || json?.data || {};
+    if (eventName !== 'payment_intent.succeeded') {
+      return {
+        verified: true,
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }],
+      };
+    }
+    const evCurr = resolveWebhookEventCurrencyAndExponent({
+      rawCurrency: obj.currency,
+      requireCurrency: true,
+      fallbackNativeCurrency: 'USD',
+    });
+    const amtMinor = parseAmountToMinor(obj.captured_amount ?? obj.amount, evCurr.exponent, true);
+    if (amtMinor <= 0) {
+      return {
+        verified: true,
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: evCurr.currency || providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }],
+      };
+    }
+    return {
+      verified: true,
+      events: [{
+        externalTxId: String(json.id || obj.latest_payment_attempt?.id || obj.id || ''),
+        receivedMinorAmount: amtMinor,
+        currency: evCurr.currency,
+        memoText: String(obj.merchant_order_id || ''),
+        externalIntentId: String(obj.id || obj.merchant_order_id || ''),
+        isTestPing: false,
+        ...(evCurr.missingCurrency ? { missingCurrency: true } : {}),
+      }],
+    };
+  }
+
+  // 3c. ABA_PAYWAY (HMAC-SHA512 Base64 via x-aba-signature / x-payway-signature / body hash; terminal status=0/'0'/'APPROVED'/'SUCCESS')
+  if (provider === 'ABA_PAYWAY') {
+    const secret = creds.webhook_secret || creds.api_key || '';
+    if (!secret) return { verified: false, reason: 'ABA_PAYWAY_SECRET_MISSING', events: [] };
+    const json = tryJson() || tryForm() || null;
+    if (!json || typeof json !== 'object') {
+      return { verified: false, reason: 'INVALID_ABA_PAYWAY_PAYLOAD', events: [] };
+    }
+    const providedSig = String(
+      headers.get('x-aba-signature') || headers.get('x-payway-signature') || json.hash || ''
+    ).trim();
+    if (!providedSig) {
+      return { verified: false, reason: 'ABA_PAYWAY_SIGNATURE_MISSING', events: [] };
+    }
+    const tranId = String(json.tran_id || '').trim();
+    const apv = String(json.apv || '').trim();
+    const rawStatus = json.status === undefined || json.status === null ? '' : String(json.status).trim();
+    const returnParams = String(json.return_params || '').trim();
+    const expRawB64 = await hmacBase64('SHA-512', secret, rawBody);
+    const expFieldsB64 = await hmacBase64('SHA-512', secret, `${tranId}${apv}${rawStatus}${returnParams}`);
+    const expRawHex = (await hmacHex('SHA-512', secret, rawBody)).toLowerCase();
+    const sigOk =
+      timingSafeEqualStr(providedSig, expRawB64) ||
+      timingSafeEqualStr(providedSig, expFieldsB64) ||
+      timingSafeEqualStr(providedSig.toLowerCase(), expRawHex);
+    if (!sigOk) {
+      return { verified: false, reason: 'ABA_PAYWAY_SIGNATURE_MISMATCH', events: [] };
+    }
+    const statusUp = rawStatus.toUpperCase();
+    const isSuccess = statusUp === '0' || statusUp === 'APPROVED' || statusUp === 'SUCCESS';
+    if (!isSuccess || !tranId || json.amount === undefined || json.amount === null) {
+      return {
+        verified: true,
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: gateway.settlement_currency || 'KHR', memoText: '', externalIntentId: null, isTestPing: true }],
+      };
+    }
+    const evCurr = resolveWebhookEventCurrencyAndExponent({
+      rawCurrency: json.currency,
+      requireCurrency: false,
+      fallbackNativeCurrency: gateway.settlement_currency || 'KHR',
+    });
+    const amtMinor = parseAmountToMinor(json.amount, evCurr.exponent, true);
+    if (amtMinor <= 0) {
+      return {
+        verified: true,
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: evCurr.currency, memoText: '', externalIntentId: null, isTestPing: true }],
+      };
+    }
+    return {
+      verified: true,
+      events: [{
+        externalTxId: String(apv || tranId),
+        receivedMinorAmount: amtMinor,
+        currency: evCurr.currency,
+        memoText: tranId,
+        externalIntentId: tranId,
+        isTestPing: false,
+      }],
+    };
+  }
+
+  // 3d. SETU_UPI (x-setu-signature HMAC-SHA256 hex or base64 over rawBody; terminal PAYMENT_SUCCESSFUL only)
+  if (provider === 'SETU_UPI') {
+    const secret = creds.webhook_secret || creds.api_key || '';
+    if (!secret) return { verified: false, reason: 'SETU_UPI_SECRET_MISSING', events: [] };
+    const providedSig = String(headers.get('x-setu-signature') || '').trim();
+    if (!providedSig) {
+      return { verified: false, reason: 'SETU_UPI_SIGNATURE_MISSING', events: [] };
+    }
+    const expHex = (await hmacHex('SHA-256', secret, rawBody)).toLowerCase();
+    const expB64 = await hmacBase64('SHA-256', secret, rawBody);
+    const sigOk =
+      timingSafeEqualStr(providedSig.toLowerCase(), expHex) ||
+      timingSafeEqualStr(providedSig, expB64);
+    if (!sigOk) {
+      return { verified: false, reason: 'SETU_UPI_SIGNATURE_MISMATCH', events: [] };
+    }
+    const json = tryJson() || {};
+    const evType = String(json.eventType || json.type || json.status || '').toUpperCase().trim();
+    const d = json?.data && typeof json.data === 'object' ? json.data : json;
+    if (evType !== 'PAYMENT_SUCCESSFUL') {
+      return {
+        verified: true,
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'INR', memoText: '', externalIntentId: null, isTestPing: true }],
+      };
+    }
+    const evCurr = resolveWebhookEventCurrencyAndExponent({
+      rawCurrency: d?.amountPaid?.currencyCode || d?.currency,
+      requireCurrency: false,
+      fallbackNativeCurrency: 'INR',
+    });
+    const amtMinor =
+      d?.amountPaid?.value !== undefined && d?.amountPaid?.value !== null
+        ? parseAmountToMinor(d.amountPaid.value, evCurr.exponent, false)
+        : parseAmountToMinor(d?.amount, evCurr.exponent, true);
+    if (amtMinor <= 0) {
+      return {
+        verified: true,
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'INR', memoText: '', externalIntentId: null, isTestPing: true }],
+      };
+    }
+    return {
+      verified: true,
+      events: [{
+        externalTxId: String(d.upiReferenceId || d.transactionId || json.eventId || d.platformBillID || ''),
+        receivedMinorAmount: amtMinor,
+        currency: evCurr.currency,
+        memoText: String(d.billerBillID || ''),
+        externalIntentId: String(d.platformBillID || d.billerBillID || ''),
+        isTestPing: false,
       }],
     };
   }

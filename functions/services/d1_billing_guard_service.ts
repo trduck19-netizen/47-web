@@ -1003,6 +1003,10 @@ export function isKillSwitchExemptWebhookRoute(
         'x-tochka-signature',
         'x-cekmutasi-signature',
         'x-moota-signature',
+        'x-signature',
+        'x-setu-signature',
+        'x-aba-signature',
+        'x-payway-signature',
       ]) ||
       hasNonEmptyAuthTokenHeader(headers, ['authorization'])
     ) {

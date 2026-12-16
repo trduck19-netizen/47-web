@@ -18,7 +18,7 @@ export const CURRENCY_TO_COUNTRY_MAP: Readonly<Record<string, SupportedDomesticP
 };
 
 const GATEWAY_HINTS: Readonly<Record<string, string>> = {
-  VN:'vietqr_or_momo', CN:'alipay_or_uqr_cny', TH:'uqr_promptpay_thb', EU:'uqr_sepa_eur',
+  VN:'vietqr_or_momo', CN:'alipay_or_uqr_cny', TH:'uqr_promptpay_thb', LA:'uqr_laoqr_lak', EU:'uqr_sepa_eur',
   SG:'uqr_sgqr_sgd', KH:'uqr_khqr_khr', BR:'uqr_pix_brl', IN:'uqr_upi_inr', CH:'uqr_swiss_chf', GLOBAL:'crypto_or_uqr',
 };
 

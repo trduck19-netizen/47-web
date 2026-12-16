@@ -356,8 +356,7 @@ export async function ensurePeerMarketSchemaReady(db: D1Database): Promise<void>
       .prepare(
         "SELECT COUNT(*) AS cnt FROM sqlite_master WHERE type = 'table' AND name IN ('peer_listings','peer_offers','peer_trades','peer_trade_events','peer_trade_reports','peer_media_assets')"
       )
-      .first<{ cnt?: number }>()
-      .catch(() => null);
+      .first<{ cnt?: number }>();
     if (!verify || Number(verify.cnt || 0) < 6) {
       throw new Error('Peer direct market migration 0075_peer_direct_market_v1 did not initialize');
     }

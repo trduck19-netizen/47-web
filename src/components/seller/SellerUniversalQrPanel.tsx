@@ -30,9 +30,13 @@ const PROVIDER_OPTIONS = [
   { code: 'LOCAL_UPI', label: 'India UPI Intent (INR)', currency: 'INR', engine: 'LOCAL_EMVCO' },
   { code: 'LOCAL_SEPA', label: 'Europe SEPA EPC069-12 (EUR)', currency: 'EUR', engine: 'LOCAL_EMVCO' },
   { code: 'LOCAL_SWISSQR', label: 'Swiss QR-bill SPC (CHF/EUR)', currency: 'CHF', engine: 'LOCAL_EMVCO' },
+  { code: 'LOCAL_LAOQR', label: 'Laos LAPNet LaoQR (LAK)', currency: 'LAK', engine: 'LOCAL_EMVCO' },
   { code: 'PAYOS', label: 'PayOS Dynamic QR (VND)', currency: 'VND', engine: 'API_DYNAMIC_QR' },
   { code: 'OPENPIX', label: 'OpenPix Woovi Dynamic QR (BRL)', currency: 'BRL', engine: 'API_DYNAMIC_QR' },
   { code: 'HITPAY', label: 'HitPay Dynamic QR (SGD/SEA)', currency: 'SGD', engine: 'API_DYNAMIC_QR' },
+  { code: 'AIRWALLEX', label: 'Airwallex Global Dynamic QR (Multi-CCY)', currency: 'USD', engine: 'API_DYNAMIC_QR' },
+  { code: 'ABA_PAYWAY', label: 'ABA PayWay KHQR Dynamic (KHR/USD)', currency: 'KHR', engine: 'API_DYNAMIC_QR' },
+  { code: 'SETU_UPI', label: 'Setu UPI Dynamic QR (INR)', currency: 'INR', engine: 'API_DYNAMIC_QR' },
   { code: 'CASSO', label: 'Casso Balance Webhook (VND)', currency: 'VND', engine: 'BALANCE_WEBHOOK' },
   { code: 'CUSTOM_WEBHOOK', label: 'Custom / Regional Webhook (9 Presets)', currency: 'IDR', engine: 'BALANCE_WEBHOOK' },
   { code: 'EASYSLIP', label: 'EasySlip Thai Slip OCR (THB)', currency: 'THB', engine: 'SLIP_OCR' },
@@ -54,7 +58,7 @@ const PRESET_OPTIONS = [
 
 const CURRENCY_OPTIONS = [
   'VND', 'USD', 'CNY', 'THB', 'BRL', 'SGD', 'MYR', 'PHP', 'IDR', 'KRW',
-  'JPY', 'KHR', 'TWD', 'HKD', 'EUR', 'GBP', 'CHF', 'PLN', 'TRY', 'INR', 'RUB',
+  'JPY', 'KHR', 'LAK', 'TWD', 'HKD', 'EUR', 'GBP', 'CHF', 'PLN', 'TRY', 'INR', 'RUB',
 ];
 
 export const SellerUniversalQrPanel: React.FC<SellerUniversalQrPanelProps> = ({
@@ -380,11 +384,15 @@ export const SellerUniversalQrPanel: React.FC<SellerUniversalQrPanelProps> = ({
               onChange={(e) => setCurrency(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs font-mono font-bold"
             >
-              {(providerCode === 'LOCAL_KHQR'
+              {(providerCode === 'LOCAL_KHQR' || providerCode === 'ABA_PAYWAY'
                 ? ['KHR', 'USD']
                 : providerCode === 'LOCAL_SWISSQR'
                   ? ['CHF', 'EUR']
-                  : CURRENCY_OPTIONS
+                  : providerCode === 'LOCAL_LAOQR'
+                    ? ['LAK']
+                    : providerCode === 'SETU_UPI'
+                      ? ['INR']
+                      : CURRENCY_OPTIONS
               ).map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}

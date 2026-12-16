@@ -133,8 +133,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let configuredAccountNumber = '';
     try {
       const [sepaySetting, privSetting] = await Promise.all([
-        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>().catch(() => null),
-        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_private_v1' LIMIT 1").first<any>().catch(() => null),
+        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>(),
+        env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_private_v1' LIMIT 1").first<any>(),
       ]);
 
       if (privSetting?.value) {
@@ -162,7 +162,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           autoCreditRatio = Number(parsed.autoCreditCoreRatio);
         }
       }
-    } catch {}
+    } catch (cfgErr: any) {
+      if (!/no such table/i.test(String(cfgErr?.message || ''))) {
+        console.error('[SePay Webhook] Fail-closed: D1 config read failed:', cfgErr?.message || String(cfgErr));
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'SEPAY_CONFIG_READ_FAILED',
+            error: 'Không thể đọc cấu hình SePay từ D1. Vui lòng thử lại.',
+          }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     // Fail-closed: nếu chưa cấu hình khóa bí mật SePay -> từ chối 503 trước khi đọc body / ghi D1
     if (!configuredApiKey) {

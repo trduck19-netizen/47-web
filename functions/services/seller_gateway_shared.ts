@@ -404,7 +404,7 @@ async function findActiveLivenessHook(db: D1Database, sellerId: string): Promise
   return null;
 }
 
-async function casLockNextInStockCode(
+export async function casLockNextInStockCode(
   db: D1Database,
   productId: string,
   ownerSellerId: string,
@@ -412,15 +412,20 @@ async function casLockNextInStockCode(
   nowIso: string
 ): Promise<any | null> {
   for (let attempt = 0; attempt < 4; attempt++) {
-    const nextRow = await db
-      .prepare(
-        `SELECT * FROM seller_codes
-         WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
-         ORDER BY created_at ASC LIMIT 1`
-      )
-      .bind(productId, ownerSellerId)
-      .first<any>()
-      .catch(() => null);
+    let nextRow: any = null;
+    try {
+      nextRow = await db
+        .prepare(
+          `SELECT * FROM seller_codes
+           WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
+           ORDER BY created_at ASC LIMIT 1`
+        )
+        .bind(productId, ownerSellerId)
+        .first<any>();
+    } catch (err: any) {
+      if (/no such table/i.test(String(err?.message || ''))) return null;
+      throw err;
+    }
     if (!nextRow?.id) return null;
     const upd = await db
       .prepare(
@@ -429,8 +434,7 @@ async function casLockNextInStockCode(
          WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL`
       )
       .bind(orderId, nowIso, nextRow.id)
-      .run()
-      .catch(() => null);
+      .run();
     if (Number(upd?.meta?.changes || 0) === 1) {
       return { ...nextRow, status: 'RESERVED', order_id: orderId };
     }
@@ -509,8 +513,7 @@ async function runPreDeliveryLivenessChecks(params: {
          WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL`
       )
       .bind(orderId, nowIso, candidate.id)
-      .run()
-      .catch(() => null);
+      .run();
     if (Number(lockRes?.meta?.changes || 0) === 1) {
       candidate = { ...candidate, status: 'RESERVED', order_id: orderId };
     } else {

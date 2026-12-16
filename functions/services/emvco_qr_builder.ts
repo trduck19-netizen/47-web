@@ -1,7 +1,7 @@
 /**
  * Universal EMVCo & Local Banking QR Builder (Chặng 8.2 — 0 npm dependencies)
  * Reuses SSOT crc16Ccitt, tlv, BANK_BIN_MAP, getBankBin, generateVietQrPayload from marketplace_service.ts.
- * Supports 8 standards:
+ * Supports 9 standards:
  *  1. LOCAL_VIETQR     (Vietnam NAPAS 247 — SSOT delegate)
  *  2. LOCAL_PROMPTPAY  (Thailand Tag 29 subtag 01/02/03 — disallows MEMO_AND_AMOUNT)
  *  3. LOCAL_SGQR       (Singapore PayNow Tag 26 SG.PAYNOW)
@@ -10,6 +10,7 @@
  *  6. LOCAL_UPI        (India NPCI upi://pay URI)
  *  7. LOCAL_SEPA       (Europe EPC069-12 — exact 12 lines)
  *  8. LOCAL_SWISSQR    (Switzerland SIX QR-bill SPC 0200 — exact 31 lines ending 'EPD')
+ *  9. LOCAL_LAOQR      (Laos LAPNet LaoQR Tag 38, 58=LA, 53=418 LAK, CRC16-CCITT)
  */
 import {
   BANK_BIN_MAP,
@@ -30,7 +31,8 @@ export type LocalQrStandard =
   | 'LOCAL_PIX'
   | 'LOCAL_UPI'
   | 'LOCAL_SEPA'
-  | 'LOCAL_SWISSQR';
+  | 'LOCAL_SWISSQR'
+  | 'LOCAL_LAOQR';
 
 const MEMO_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -430,6 +432,46 @@ export function buildSwissQrBill(params: {
   return lines.join('\n');
 }
 
+/** 9. LOCAL_LAOQR — Laos LAPNet LaoQR EMVCo Tag 38 (AID A0000005241010), 58=LA, 53=418 LAK, CRC16-CCITT */
+export function buildLaoQrLocal(params: {
+  bankCode?: string;
+  accountNumber: string;
+  merchantName: string;
+  city?: string;
+  amountMinorLak: number;
+  memo?: string;
+}): string {
+  const cleanAccount = String(params.accountNumber || '').replace(/\s+/g, '').replace(/[^A-Za-z0-9.\-_]/g, '').slice(0, 32);
+  if (cleanAccount.length < 4) {
+    throw new SellerGatewayConfigError('INVALID_LAOQR_ACCOUNT', 'LaoQR yêu cầu số tài khoản/Merchant ID tối thiểu 4 ký tự.', 400);
+  }
+  const cleanBankCode = sanitizeAscii(params.bankCode, 16, 'BCEL').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BCEL';
+  const tag38Val =
+    tlv('00', 'A0000005241010') +
+    tlv('01', cleanBankCode) +
+    tlv('02', cleanAccount);
+
+  const isDynamic = params.amountMinorLak > 0;
+  let raw =
+    tlv('00', '01') +
+    tlv('01', isDynamic ? '12' : '11') +
+    tlv('38', tag38Val) +
+    tlv('52', '5999') +
+    tlv('53', '418');
+  if (isDynamic) {
+    raw += tlv('54', formatAmount(params.amountMinorLak, 0));
+  }
+  raw +=
+    tlv('58', 'LA') +
+    tlv('59', sanitizeAscii(params.merchantName, 25, 'LAO MERCHANT')) +
+    tlv('60', sanitizeAscii(params.city, 15, 'Vientiane'));
+  const cleanMemo = sanitizeAscii(params.memo, 25);
+  if (cleanMemo) {
+    raw += tlv('62', tlv('01', cleanMemo));
+  }
+  return appendEmvcoCrc(raw);
+}
+
 export function buildLocalQrByStandard(params: {
   standard: LocalQrStandard;
   publicAccount: Record<string, any>;
@@ -509,6 +551,15 @@ export function buildLocalQrByStandard(params: {
         country: acc.country || 'CH',
         currency: String(params.currency || 'CHF').toUpperCase() === 'EUR' ? 'EUR' : 'CHF',
         amountMinor: params.amountMinor,
+        memo: params.memo,
+      });
+    case 'LOCAL_LAOQR':
+      return buildLaoQrLocal({
+        bankCode: String(acc.receiving_bank_code || acc.bank_code || acc.bank_name || 'BCEL'),
+        accountNumber: String(acc.account_number || acc.accountNumber || ''),
+        merchantName: String(acc.account_name || acc.merchant_name || 'LAO STORE'),
+        city: acc.city,
+        amountMinorLak: params.amountMinor,
         memo: params.memo,
       });
     default:

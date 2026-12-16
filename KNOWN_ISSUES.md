@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-443 → ISSUE-428)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-444 → ISSUE-428)
+
+### ISSUE-444: Wave 2 — Tách 3 Siêu Tệp (`d1_service`/`sync`/`CrawlerModule`), Fail-Closed Tài Chính & Universal QR Pha 2 (`LOCAL_LAOQR`/`AIRWALLEX`/`ABA_PAYWAY`/`SETU_UPI`) (Mục 618, Suite `#116`) (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Điểm neo static-grep khi tách 3 siêu tệp (`d1_service.ts`, `sync.ts`, `CrawlerModule.tsx`)*: 9 bộ test đọc trực tiếp mã nguồn `d1_service.ts` tìm các mốc migration (`0029`..`0073`) và `seller_momo_available`, còn Suites `#30`/`#51` kiểm `>= 4` thẻ `<table className="table-fixed w-full`, `localStorage.getItem('pine_auth_token')` và `if (!hasSyncCredentials()) return;` trong `CrawlerModule.tsx`. **Quy chuẩn**: Giữ `ensureSchemaUpgrades`, `ensureMarketplaceSchema`, `loadAllStoreProductsD1`, `loadAllGiveawaysD1` tại `d1_service.ts` và tách commerce/settings sang module con có re-export 100%; giữ đủ 4 bảng và helper sync trong `CrawlerModule.tsx`; luôn chạy `tsc:ratchet --verify-only` ngay sau khi tách để bắt lỗi thiếu import/implicit `any` (giảm TS `869 → 814`).
+  2. *Universal QR Pha 2 & Cầu Dao D1 (`fx_rate_service.ts`, `seller_universal_qr_service.ts`, `d1_billing_guard_service.ts`)*: Khi thêm tiền tệ `LAK` (`SUPPORTED_FX_CURRENCIES` tăng `21 → 22`), cập nhật đồng bộ assertion của Suite `#108`; mọi cổng Engine 2 mới (`AIRWALLEX`, `ABA_PAYWAY`, `SETU_UPI`) PHẢI khai báo cả host production lẫn sandbox tách biệt (`ALLOWED_UNIVERSAL_QR_HOSTS` vs `SANDBOX_UNIVERSAL_QR_HOSTS`), chỉ gạch nợ ở sự kiện đầu cuối (`payment_intent.succeeded`, `status=0`, `PAYMENT_SUCCESSFUL`), kiểm cửa sổ `±300s` với `x-timestamp`, và thêm header chữ ký (`x-signature`, `x-setu-signature`, `x-aba-signature`, `x-payway-signature`) vào `isKillSwitchExemptWebhookRoute`.
 
 ### ISSUE-443: Wave 1 — Chặng 9 CI/CD Auto-Rollback, Giải Tỏa 5 Trần (`App.tsx`/`_worker.ts`/`th-*.js`), Hạ TS `1,222 → 869` & `hasSqliteTableStrict` (Mục 617, Suite `#115`) (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

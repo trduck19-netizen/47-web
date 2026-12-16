@@ -248,7 +248,7 @@ async function run() {
     // 3. 21-Currency BigInt FX + Sanity Bounds + 60s RAM Cache + Admin FX API
     // -------------------------------------------------------------------------
     await step('3. 21-currency BigInt FX conversion, sanity bounds, RAM cache 60s & Admin FX API', async () => {
-      assert.equal(SUPPORTED_FX_CURRENCIES.length, 21);
+      assert.equal(SUPPORTED_FX_CURRENCIES.length, 22);
       assert.equal(convertCoreToMinorUnits(100000, 'IDR', DEFAULT_FX_RATES).amountMinor, 62813);
       assert.equal(convertCoreToMinorUnits(100000, 'KRW', DEFAULT_FX_RATES).amountMinor, 5433);
       assert.equal(convertCoreToMinorUnits(100000, 'THB', DEFAULT_FX_RATES).amountMinor, 13582);

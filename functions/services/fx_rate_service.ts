@@ -1,7 +1,7 @@
 /**
- * FX Rate Service (wcg_fx_rates_v1) — Chặng 8.1 Universal 21-Currency BigInt + 60s RAM Cache
+ * FX Rate Service (wcg_fx_rates_v1) — Chặng 8.1 / 10A Universal 22-Currency BigInt + 60s RAM Cache
  * - Giữ tương thích ngược 100% với vnd_per_usd, vnd_per_cny, fx_spread_pct trên system_settings('wcg_fx_rates_v1').
- * - Mở rộng 21 tiền tệ toàn cầu (5 tiền tệ exponent=0: VND, IDR, KRW, JPY, KHR; 16 tiền tệ exponent=2)
+ * - Hỗ trợ 22 tiền tệ toàn cầu (6 tiền tệ exponent=0: VND, IDR, KRW, JPY, KHR, LAK; 16 tiền tệ exponent=2)
  *   kèm biên độ an toàn FX_SANITY_BOUNDS và RAM cache isolate TTL 60_000 ms (xóa ngay khi saveFxRates).
  * - Quy đổi Core (1 Core = 1 VND) -> minor_units dùng 100% số học BigInt làm tròn lên (ceil), chống lệch float.
  */
@@ -23,6 +23,7 @@ export const SUPPORTED_FX_CURRENCIES = [
   'KRW',
   'JPY',
   'KHR',
+  'LAK',
   'TWD',
   'HKD',
   'EUR',
@@ -56,6 +57,7 @@ export const FX_SANITY_BOUNDS: Record<SupportedFxCurrency, FxSanityBound> = {
   KRW: { min: 8, max: 40, default: 18.5, exponent: 0 },
   JPY: { min: 80, max: 350, default: 170, exponent: 0 },
   KHR: { min: 2, max: 15, default: 6.3, exponent: 0 },
+  LAK: { min: 0.4, max: 3, default: 1.15, exponent: 0 },
   TWD: { min: 450, max: 1500, default: 800, exponent: 2 },
   HKD: { min: 1800, max: 5500, default: 3280, exponent: 2 },
   EUR: { min: 16000, max: 45000, default: 27800, exponent: 2 },
