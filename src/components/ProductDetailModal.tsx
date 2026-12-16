@@ -55,14 +55,14 @@ import { formatCore, normalizeVietnamese } from '../utils/textUtils';
 
 const SPEC_LABEL_I18N_MAP: Record<string, string> = {
   'thuong hieu': 'sfModulesExt.specBrand',
-  'thuong hieu / nguon goc': 'sfModulesExt.specBrandOrigin',
-  'ket noi / chuan cam': 'sfModulesExt.specConnectivity',
+  'thuong hieu nguon goc': 'sfModulesExt.specBrandOrigin',
+  'ket noi chuan cam': 'sfModulesExt.specConnectivity',
   'bao hanh': 'sfModulesExt.specWarranty',
   'bao hanh ma so': 'sfModulesExt.specCodeWarranty',
   'che do bao hanh': 'sfModulesExt.specWarrantyPolicy',
-  'bao hanh / doi tra': 'sfModulesExt.specWarrantyReturn',
+  'bao hanh doi tra': 'sfModulesExt.specWarrantyReturn',
   'xuat xu': 'sfModulesExt.specOrigin',
-  'xuat xu / vung nguyen lieu': 'sfModulesExt.specOriginRegion',
+  'xuat xu vung nguyen lieu': 'sfModulesExt.specOriginRegion',
 };
 import { marketingService } from '../services/marketingService';
 import { dataService } from '../services/dataService';
@@ -2522,9 +2522,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         : []
                     ).map((sp: any, sIdx: number) => {
                       if (!sp?.label || !sp?.value) return null;
-                      const normSpecKey = normalizeVietnamese(String(sp.label)).replace(/\s+/g, ' ').trim();
+                      const normSpecKey = normalizeVietnamese(String(sp.label));
                       const mappedSpecI18n = SPEC_LABEL_I18N_MAP[normSpecKey];
-                      const displaySpecLabel = mappedSpecI18n ? t(mappedSpecI18n, { defaultValue: sp.label }) : sp.label;
+                      const translatedSpec = mappedSpecI18n ? t(mappedSpecI18n) : '';
+                      const displaySpecLabel = translatedSpec && translatedSpec !== mappedSpecI18n ? translatedSpec : sp.label;
                       return (
                         <div key={`${sp.label}-${sIdx}`}>
                           <span className="text-muted-foreground">{displaySpecLabel}: </span>

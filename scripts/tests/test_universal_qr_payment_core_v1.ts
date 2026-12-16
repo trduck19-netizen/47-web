@@ -61,6 +61,7 @@ import {
 import * as verifyQrSlipApi from '../../functions/api/seller-orders/multi/[id]/verify-qr-slip';
 import * as qrWebhookApi from '../../functions/api/webhooks/qr/[slug]/seller/[sellerId]';
 import { ALL_SELLER_TABS } from '../../src/components/seller/sellerPortalTheme';
+import { normalizeVietnamese } from '../../src/utils/textUtils';
 
 const JWT_SECRET = 'test_jwt_secret_ch8_suite_108_strong_32b';
 const CODE_KEY = 'test_marketplace_code_key_ch8_108_32b!';
@@ -1249,6 +1250,11 @@ async function run() {
       // (h) 3 UI Polishing Guards (ProductDetailModal out-of-stock guest disabled + 6-lang specs + MultiLineAnalyticsChart clamp)
       const pdmSrc = fs.readFileSync(path.resolve('src/components/ProductDetailModal.tsx'), 'utf8');
       assert.ok(pdmSrc.includes('SPEC_LABEL_I18N_MAP'), 'ProductDetailModal must localize default spec labels via ASCII map');
+      assert.equal(normalizeVietnamese('Kết nối / Chuẩn cắm'), 'ket noi chuan cam');
+      assert.ok(pdmSrc.includes("'ket noi chuan cam': 'sfModulesExt.specConnectivity'"), 'SPEC_LABEL_I18N_MAP keys must match normalizeVietnamese() output without slashes');
+      assert.ok(pdmSrc.includes("'thuong hieu nguon goc': 'sfModulesExt.specBrandOrigin'"));
+      assert.ok(pdmSrc.includes("'bao hanh doi tra': 'sfModulesExt.specWarrantyReturn'"));
+      assert.ok(pdmSrc.includes("'xuat xu vung nguyen lieu': 'sfModulesExt.specOriginRegion'"));
       assert.ok((pdmSrc.match(/disabled=\{isOutOfStock \|\| isRiskChecking \|\| isRiskBlocked\}/g) || []).length >= 2, 'ProductDetailModal must disable guest buy CTA when out of stock on both Desktop and Mobile');
       const chartSrc = fs.readFileSync(path.resolve('src/admin/components/MultiLineAnalyticsChart.tsx'), 'utf8');
       assert.ok(chartSrc.includes('buildSvgPath(points, paddingTop, paddingTop + chartHeight)'), 'MultiLineAnalyticsChart must clamp Bezier control points inside [paddingTop, paddingTop + chartHeight]');
