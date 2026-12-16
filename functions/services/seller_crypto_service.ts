@@ -1835,6 +1835,200 @@ export function extractErc20TransferAmountToWallet(
   return total;
 }
 
+function parseUtcTimestampSec(raw: unknown): number | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const normalized =
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(s) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)
+      ? `${s.replace(' ', 'T')}Z`
+      : s;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+export async function verifyX402OnChainPaymentRpc(params: {
+  network: X402Network;
+  sellerWallet: string;
+  txHash: string;
+  expectedUsdCents: number;
+  minBlockTimestampSec?: number | null;
+  rpcUrlOverride?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<
+  | {
+      ok: true;
+      confirmations: number;
+      requiredConfirmations: number;
+      paidUsdCents: number;
+      expectedUsdCents: number;
+      receivedRawUnits: bigint;
+      blockTimestampSec: number | null;
+    }
+  | {
+      ok: false;
+      result: VerifyAndSettleX402Result;
+    }
+> {
+  const { network, sellerWallet, expectedUsdCents, minBlockTimestampSec, fetchImpl = fetch } = params;
+  const txHash = String(params.txHash || '').trim().toLowerCase();
+  const spec = X402_NETWORK_SPECS[network];
+  const rpcUrl = params.rpcUrlOverride || spec.defaultRpcUrl;
+
+  const [chainIdHex, receipt, latestBlockHex] = await Promise.all([
+    safeX402RpcCall(rpcUrl, 'eth_chainId', [], fetchImpl),
+    safeX402RpcCall(rpcUrl, 'eth_getTransactionReceipt', [txHash], fetchImpl),
+    safeX402RpcCall(rpcUrl, 'eth_blockNumber', [], fetchImpl),
+  ]);
+
+  const rpcChainId = parseHexBigInt(chainIdHex);
+  if (rpcChainId === null || rpcChainId !== BigInt(spec.chainId)) {
+    return {
+      ok: false,
+      result: {
+        httpStatus: 400,
+        status: 'INVALID_TX',
+        code: 'X402_CHAIN_MISMATCH',
+        txHash,
+        network,
+        message: `RPC trả về chainId không khớp mạng ${spec.network} (yêu cầu chainId ${spec.chainId}).`,
+      },
+    };
+  }
+
+  if (!receipt || !receipt.blockNumber) {
+    return {
+      ok: false,
+      result: {
+        httpStatus: 202,
+        status: 'CONFIRMING_ONCHAIN',
+        code: 'CONFIRMING_ONCHAIN',
+        retryAfter: 3,
+        confirmations: 0,
+        requiredConfirmations: spec.minConfirmations,
+        txHash,
+        network,
+        message: 'Giao dịch chưa xuất hiện trên block — vui lòng kiểm tra lại sau 3 giây.',
+      },
+    };
+  }
+
+  if (receipt.transactionHash && String(receipt.transactionHash).trim().toLowerCase() !== txHash) {
+    return {
+      ok: false,
+      result: {
+        httpStatus: 400,
+        status: 'INVALID_TX',
+        code: 'X402_TX_HASH_MISMATCH',
+        txHash,
+        network,
+        message: 'Receipt on-chain không khớp mã giao dịch tx_hash yêu cầu.',
+      },
+    };
+  }
+
+  if (String(receipt.status || '').toLowerCase() !== '0x1') {
+    return {
+      ok: false,
+      result: {
+        httpStatus: 400,
+        status: 'INVALID_TX',
+        code: 'X402_TX_REVERTED',
+        txHash,
+        network,
+        message: 'Giao dịch on-chain đã bị revert (status != 0x1).',
+      },
+    };
+  }
+
+  const txBlock = parseHexBigInt(receipt.blockNumber);
+  const latestBlock = parseHexBigInt(latestBlockHex);
+  const confirmations =
+    txBlock !== null && latestBlock !== null && latestBlock >= txBlock
+      ? Number(latestBlock - txBlock + 1n)
+      : 0;
+  if (confirmations < spec.minConfirmations) {
+    return {
+      ok: false,
+      result: {
+        httpStatus: 202,
+        status: 'CONFIRMING_ONCHAIN',
+        code: 'CONFIRMING_ONCHAIN',
+        retryAfter: 3,
+        confirmations,
+        requiredConfirmations: spec.minConfirmations,
+        txHash,
+        network,
+        message: `Đang chờ xác nhận finality (${confirmations}/${spec.minConfirmations} blocks).`,
+      },
+    };
+  }
+
+  const receivedRawUnits = extractErc20TransferAmountToWallet(receipt, spec.tokenContract, sellerWallet);
+  const expectedRawUnits = usdCentsToTokenRawUnits(expectedUsdCents, spec.decimals);
+  const paidUsdCents = tokenRawUnitsToUsdCents(receivedRawUnits, spec.decimals);
+  if (receivedRawUnits < expectedRawUnits) {
+    return {
+      ok: false,
+      result: {
+        httpStatus: 400,
+        status: 'UNDERPAID',
+        code: receivedRawUnits === 0n ? 'X402_WALLET_OR_TOKEN_MISMATCH' : 'X402_AMOUNT_INSUFFICIENT',
+        paidUsdCents,
+        expectedUsdCents,
+        txHash,
+        network,
+        message:
+          receivedRawUnits === 0n
+            ? `Không tìm thấy giao dịch chuyển ${spec.tokenSymbol} vào ví người bán ${sellerWallet}.`
+            : `Số tiền on-chain ($${(paidUsdCents / 100).toFixed(2)}) thấp hơn mức yêu cầu ($${(expectedUsdCents / 100).toFixed(2)}).`,
+      },
+    };
+  }
+
+  let blockTimestampSec: number | null = null;
+  if (typeof minBlockTimestampSec === 'number' && Number.isFinite(minBlockTimestampSec) && minBlockTimestampSec > 0) {
+    const blockObj = await safeX402RpcCall(rpcUrl, 'eth_getBlockByNumber', [receipt.blockNumber, false], fetchImpl);
+    const tsBig = parseHexBigInt(blockObj?.timestamp);
+    if (tsBig === null) {
+      return {
+        ok: false,
+        result: {
+          httpStatus: 400,
+          status: 'INVALID_TX',
+          code: 'X402_BLOCK_TIMESTAMP_UNAVAILABLE',
+          txHash,
+          network,
+          message: 'Không thể xác minh thời điểm block on-chain để chống dùng lại giao dịch cũ.',
+        },
+      };
+    }
+    blockTimestampSec = Number(tsBig);
+    if (blockTimestampSec < minBlockTimestampSec - 30) {
+      return {
+        ok: false,
+        result: {
+          httpStatus: 400,
+          status: 'INVALID_TX',
+          code: 'X402_TX_TOO_OLD',
+          txHash,
+          network,
+          message: 'Giao dịch on-chain phát sinh trước thời điểm tạo đơn/chu kỳ — từ chối xác nhận để chống dùng lại tx cũ.',
+        },
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    confirmations,
+    requiredConfirmations: spec.minConfirmations,
+    paidUsdCents,
+    expectedUsdCents,
+    receivedRawUnits,
+    blockTimestampSec,
+  };
+}
+
 export interface VerifyAndSettleX402Result {
   httpStatus: number;
   status:
@@ -1963,98 +2157,24 @@ export async function verifyAndSettleX402DirectPayment(params: {
     };
   }
 
-  const [chainIdHex, receipt, latestBlockHex] = await Promise.all([
-    safeX402RpcCall(rpcUrl, 'eth_chainId', [], fetchImpl),
-    safeX402RpcCall(rpcUrl, 'eth_getTransactionReceipt', [txHash], fetchImpl),
-    safeX402RpcCall(rpcUrl, 'eth_blockNumber', [], fetchImpl),
-  ]);
+  const orderCreatedSecs = pendingOrders
+    .map((o) => parseUtcTimestampSec(o.created_at))
+    .filter((s): s is number => s !== null && s > 0);
+  const minOrderCreatedSec = orderCreatedSecs.length > 0 ? Math.min(...orderCreatedSecs) : null;
 
-  const rpcChainId = parseHexBigInt(chainIdHex);
-  if (rpcChainId === null || rpcChainId !== BigInt(spec.chainId)) {
-    return {
-      httpStatus: 400,
-      status: 'INVALID_TX',
-      code: 'X402_CHAIN_MISMATCH',
-      txHash,
-      network,
-      message: `RPC trả về chainId không khớp mạng ${spec.network} (yêu cầu chainId ${spec.chainId}).`,
-    };
+  const rpcVerify = await verifyX402OnChainPaymentRpc({
+    network,
+    sellerWallet,
+    txHash,
+    expectedUsdCents,
+    minBlockTimestampSec: minOrderCreatedSec,
+    rpcUrlOverride: rpcUrl,
+    fetchImpl,
+  });
+  if (!rpcVerify.ok) {
+    return rpcVerify.result;
   }
-
-  if (!receipt || !receipt.blockNumber) {
-    return {
-      httpStatus: 202,
-      status: 'CONFIRMING_ONCHAIN',
-      code: 'CONFIRMING_ONCHAIN',
-      retryAfter: 3,
-      confirmations: 0,
-      requiredConfirmations: spec.minConfirmations,
-      txHash,
-      network,
-      message: 'Giao dịch chưa xuất hiện trên block — vui lòng kiểm tra lại sau 3 giây.',
-    };
-  }
-
-  if (receipt.transactionHash && String(receipt.transactionHash).trim().toLowerCase() !== txHash) {
-    return {
-      httpStatus: 400,
-      status: 'INVALID_TX',
-      code: 'X402_TX_HASH_MISMATCH',
-      txHash,
-      network,
-      message: 'Receipt on-chain không khớp mã giao dịch tx_hash yêu cầu.',
-    };
-  }
-
-  if (String(receipt.status || '').toLowerCase() !== '0x1') {
-    return {
-      httpStatus: 400,
-      status: 'INVALID_TX',
-      code: 'X402_TX_REVERTED',
-      txHash,
-      network,
-      message: 'Giao dịch on-chain đã bị revert (status != 0x1).',
-    };
-  }
-
-  const txBlock = parseHexBigInt(receipt.blockNumber);
-  const latestBlock = parseHexBigInt(latestBlockHex);
-  const confirmations =
-    txBlock !== null && latestBlock !== null && latestBlock >= txBlock
-      ? Number(latestBlock - txBlock + 1n)
-      : 0;
-  if (confirmations < spec.minConfirmations) {
-    return {
-      httpStatus: 202,
-      status: 'CONFIRMING_ONCHAIN',
-      code: 'CONFIRMING_ONCHAIN',
-      retryAfter: 3,
-      confirmations,
-      requiredConfirmations: spec.minConfirmations,
-      txHash,
-      network,
-      message: `Đang chờ xác nhận finality (${confirmations}/${spec.minConfirmations} blocks).`,
-    };
-  }
-
-  const receivedRawUnits = extractErc20TransferAmountToWallet(receipt, spec.tokenContract, sellerWallet);
-  const expectedRawUnits = usdCentsToTokenRawUnits(expectedUsdCents, spec.decimals);
-  const paidUsdCents = tokenRawUnitsToUsdCents(receivedRawUnits, spec.decimals);
-  if (receivedRawUnits < expectedRawUnits) {
-    return {
-      httpStatus: 400,
-      status: 'UNDERPAID',
-      code: receivedRawUnits === 0n ? 'X402_WALLET_OR_TOKEN_MISMATCH' : 'X402_AMOUNT_INSUFFICIENT',
-      paidUsdCents,
-      expectedUsdCents,
-      txHash,
-      network,
-      message:
-        receivedRawUnits === 0n
-          ? `Không tìm thấy giao dịch chuyển ${spec.tokenSymbol} vào ví người bán ${sellerWallet}.`
-          : `Số tiền on-chain ($${(paidUsdCents / 100).toFixed(2)}) thấp hơn mức yêu cầu ($${(expectedUsdCents / 100).toFixed(2)}).`,
-    };
-  }
+  const { confirmations, paidUsdCents, receivedRawUnits } = rpcVerify;
 
   // Atomic replay lock inside db.batch() with entry/exit json('{"bad_invariant') guards (ISSUE-419)
   const txId = `sx402_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;

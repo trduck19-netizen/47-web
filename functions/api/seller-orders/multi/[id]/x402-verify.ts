@@ -1,6 +1,6 @@
 import { checkAndExpireSellerOrdersD1 } from '../../../../services/d1_service';
 import { convertVndToMinorUnits, getFxRates } from '../../../../services/fx_rate_service';
-import { getMarketplaceConfig } from '../../../../services/marketplace_service';
+import { getMarketplaceConfig, readPlatformWalletEnabledStrict } from '../../../../services/marketplace_service';
 import { verifyMemberAuth } from '../../../../services/mission_service';
 import { SellerGatewayConfigError } from '../../../../services/seller_gateway_shared';
 import {
@@ -77,6 +77,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (parentOrder.platform_voucher_code || Number(parentOrder.platform_discount_core || 0) > 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PLATFORM_VOUCHER_CORE_ONLY',
+          error: 'Đơn hàng có áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core, không hỗ trợ cổng X402_DIRECT.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     const body = (await request.json().catch(() => ({}))) as any;
     const targetSellerId = String(body.seller_id || '').trim();
 
@@ -110,6 +121,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const sellerId = distinctPayees[0];
+
+    const walletGate = await readPlatformWalletEnabledStrict(env.DB);
+    if (walletGate.enabled === true) {
+      const missingAffReserve = pendingOrders.find((co: any) => {
+        const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
+        const mode = String(co.affiliate_settlement_mode || '').toUpperCase();
+        const isDirectMode = mode === 'SUPPLIER_DIRECT' || mode === 'RESELLER_DIRECT';
+        return isAff && !isDirectMode && Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0)) <= 0;
+      });
+      if (missingAffReserve) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
+            error: 'Đơn liên shop chưa khóa đủ vốn sỉ Ví Core; vui lòng khởi tạo lại phiên X402 qua gateway-init.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     const [cryptoCfg, mConfig, fxRates] = await Promise.all([
       env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')

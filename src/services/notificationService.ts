@@ -162,10 +162,18 @@ class NotificationService {
     const current = this.getSubscription();
     if (current && current.email) {
       try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (typeof window !== 'undefined') {
+          try {
+            const memberToken = localStorage.getItem('wcg_member_token') || '';
+            if (memberToken) headers.Authorization = `Bearer ${memberToken}`;
+          } catch {}
+        }
+        const unsubToken = String((current as any).unsubscribeToken || (current as any).unsubscribe_token || '').trim();
         await fetch('/api/notifications/unsubscribe', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: current.email }),
+          headers,
+          body: JSON.stringify(unsubToken ? { token: unsubToken, email: current.email } : { email: current.email }),
         });
       } catch {}
     }

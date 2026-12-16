@@ -94,6 +94,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (parentOrder.platform_voucher_code || Number(parentOrder.platform_discount_core || 0) > 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PLATFORM_VOUCHER_CORE_ONLY',
+          error: 'Đơn hàng có áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core, không hỗ trợ đối soát SePay trực tiếp.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     const hasPayeeCol = await hasOrderGatewayPayeeColumn(env.DB);
     const payeeSelectExpr = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id)' : 'seller_id';
     const pendingRes = await env.DB.prepare(`

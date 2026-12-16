@@ -89,7 +89,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           key_prefix: key.key_prefix,
           max_devices: Number(key.max_devices || 1),
         },
-        devices: rows.results || [],
+        devices: (rows.results || []).map((d) => ({
+          ...d,
+          device_id: String(d.device_id || '').replace(/^hdr:/, ''),
+        })),
       }),
       { status: 200, headers: CORS_HEADERS }
     );

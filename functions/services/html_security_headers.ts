@@ -37,7 +37,10 @@ export const SYNC_BRIDGE_HTML_CSP =
   "style-src 'self'; " +
   "object-src 'none'; " +
   "base-uri 'self'; " +
-  "frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev http://localhost:* http://127.0.0.1:*;";
+  "frame-ancestors 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev;";
+
+export const UNSUBSCRIBE_HTML_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';";
 
 export const HTML_PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=()';
 export const HTML_REFERRER_POLICY = 'strict-origin-when-cross-origin';
@@ -47,6 +50,11 @@ export const HTML_HSTS_HOSTNAME_SCOPED = 'max-age=31536000';
 export function isSyncBridgePathname(pathname: string): boolean {
   const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
   return clean === '/sync-bridge' || clean === '/sync-bridge.html' || clean.startsWith('/sync-bridge/');
+}
+
+export function isUnsubscribeHtmlPathname(pathname: string): boolean {
+  const clean = (pathname || '/').toLowerCase().replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/';
+  return clean === '/api/notifications/unsubscribe';
 }
 
 export function isTelegramMiniAppStorePathname(pathname: string): boolean {
@@ -93,8 +101,12 @@ export function applyHtmlSecurityHeaders(
 
   if (isSyncBridgePathname(pathname)) {
     headers.delete('X-Frame-Options');
-    headers.delete('Cross-Origin-Opener-Policy');
+    headers.set('Cross-Origin-Opener-Policy', 'same-origin');
     headers.set('Content-Security-Policy', SYNC_BRIDGE_HTML_CSP);
+  } else if (isUnsubscribeHtmlPathname(pathname)) {
+    headers.set('X-Frame-Options', 'DENY');
+    headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+    headers.set('Content-Security-Policy', UNSUBSCRIBE_HTML_CSP);
   } else if (!isAdminHost && isTelegramMiniAppStorePathname(pathname)) {
     headers.delete('X-Frame-Options');
     headers.set('Cross-Origin-Opener-Policy', HTML_COOP_POLICY);

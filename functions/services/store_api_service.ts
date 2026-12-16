@@ -237,6 +237,26 @@ export async function verifyStoreApiAccess(
       };
     }
 
+    // Fail-closed: Chặn Store API Key nếu tài khoản chủ gian hàng đang bị khóa (BANNED/SUSPENDED — HIGH-05)
+    if (seller.owner_member_id) {
+      const ownerRow = await env.DB
+        .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
+        .bind(seller.owner_member_id)
+        .first<{ status?: string }>()
+        .catch(() => null);
+      const ownerStatus = String(ownerRow?.status || '').toUpperCase();
+      if (ownerStatus === 'BANNED' || ownerStatus === 'SUSPENDED') {
+        await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+        return {
+          authorized: false,
+          status: 403,
+          code: 'OWNER_ACCOUNT_BANNED',
+          errorCode: 'OWNER_ACCOUNT_BANNED',
+          error: 'Tài khoản chủ gian hàng đang bị khóa hoặc tạm đình chỉ — từ chối truy cập khóa API gian hàng.',
+        };
+      }
+    }
+
     // Strict Boundary Check (Cannot touch other stores)
     if (targetSellerId && targetSellerId !== apiKey.seller_id) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
@@ -256,10 +276,10 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Hard block STORE_API_KEY (wcg_sk_*, even scope=FULL) on sensitive payment/webhook/MCP/key writes,
+    // Hard block STORE_API_KEY (wcg_sk_*, even scope=FULL) on sensitive payment/webhook/MCP/bot/withdraw/staff/key writes,
     // and also block GET/HEAD on api-keys & rotate-key; preserve GET/HEAD masked read-only on sepay|crypto|momo|alipay|webhooks.
     const isSensitiveSellerPath =
-      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isKeyManagementPath =
       /^\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||
@@ -272,21 +292,19 @@ export async function verifyStoreApiAccess(
         status: 403,
         code: 'INTERACTIVE_SESSION_REQUIRED',
         errorCode: 'INTERACTIVE_SESSION_REQUIRED',
-        error: 'INTERACTIVE_SESSION_REQUIRED: Khóa API gian hàng (wcg_sk_*) không được phép thực hiện thao tác thay đổi cổng thanh toán, webhook, MCP endpoint hoặc khóa API. Vui lòng đăng nhập phiên Web tương tác.',
+        error: 'INTERACTIVE_SESSION_REQUIRED: Khóa API gian hàng (wcg_sk_*) không được phép thực hiện thao tác thay đổi cổng thanh toán, webhook, bot, rút tiền, nhân sự, MCP endpoint hoặc khóa API. Vui lòng đăng nhập phiên Web tương tác.',
       };
     }
 
-    // Device Limit Enforcement (Đợt P0 — Migration 0107):
-    // Default max_devices = 1 (flexible 1..50). Strict X-Device-Id priority (Q1):
-    // - Blocked rows match either ip_address or device_id -> 403 DEVICE_BLOCKED.
-    // - Explicit X-Device-Id matches ONLY by device_id (office NAT with 2 different X-Device-Id = 2 devices; roaming Wi-Fi<->4G with same X-Device-Id = 1 device).
-    // - Missing X-Device-Id falls back to dev_<sha256(UA).slice(0,16)> matched with ip_address.
+    // Device Limit Enforcement (Đợt P0 — Migration 0107 + P0-C Atomic Insert & Anti-Spoof hdr: prefix):
+    // - Explicit X-Device-Id is stored as `hdr:<value>` so it can NEVER spoof fallback `dev_<16hex>` rows.
+    // - New device registration uses atomic INSERT ... SELECT ... WHERE COUNT(*) < max_devices.
     try {
-      const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim().slice(0, 128);
+      const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim().slice(0, 120);
       const hasExplicitDeviceId = customDeviceId.length > 0;
       const userAgent = request.headers.get('user-agent') || 'Unknown';
       const effectiveDeviceId = hasExplicitDeviceId
-        ? customDeviceId
+        ? `hdr:${customDeviceId}`
         : `dev_${(await computeSha256(userAgent)).substring(0, 16)}`;
 
       const existingDevices = await env.DB
@@ -295,10 +313,16 @@ export async function verifyStoreApiAccess(
         .all<SellerApiKeyDeviceRecord>();
       const deviceList = existingDevices.results || [];
 
+      const matchesExplicitOrLegacy = (stored: string) =>
+        hasExplicitDeviceId
+          ? stored === effectiveDeviceId || (!stored.startsWith('dev_') && stored === customDeviceId)
+          : stored === effectiveDeviceId;
+
       for (const dev of deviceList) {
         if (Number(dev.is_blocked || 0) !== 1) continue;
+        const storedDevId = String(dev.device_id || '').trim();
         const ipMatch = dev.ip_address === clientIp;
-        const deviceMatch = Boolean(effectiveDeviceId && dev.device_id && dev.device_id === effectiveDeviceId);
+        const deviceMatch = Boolean(storedDevId && matchesExplicitOrLegacy(storedDevId));
         if (ipMatch || deviceMatch) {
           await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
           await insertSecurityAuditLog(env.DB, {
@@ -324,7 +348,7 @@ export async function verifyStoreApiAccess(
         if (Number(dev.is_blocked || 0) === 1) continue;
         const storedDeviceId = String(dev.device_id || '').trim();
         const isSlotMatch = hasExplicitDeviceId
-          ? Boolean(storedDeviceId && storedDeviceId === effectiveDeviceId)
+          ? Boolean(storedDeviceId && matchesExplicitOrLegacy(storedDeviceId))
           : (storedDeviceId === effectiveDeviceId && dev.ip_address === clientIp) ||
             (!storedDeviceId && dev.ip_address === clientIp);
         if (isSlotMatch) {
@@ -342,41 +366,85 @@ export async function verifyStoreApiAccess(
       } else {
         const rawMax = Number(apiKey.max_devices);
         const maxDevices = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(50, Math.floor(rawMax)) : 1;
-        if (deviceList.length >= maxDevices) {
-          await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
-          await insertSecurityAuditLog(env.DB, {
-            actorName: seller.slug || apiKey.seller_id,
-            action: 'SELLER_API_KEY_DEVICE_LIMIT',
-            targetId: apiKey.id,
-            severity: 'WARN',
-            ipAddress: clientIp,
-            details: {
-              sellerId: apiKey.seller_id,
-              keyPrefix: apiKey.key_prefix,
-              deviceId: effectiveDeviceId,
-              currentDevices: deviceList.length,
-              maxDevices,
-              endpoint: pathname,
-            },
-          });
-          return {
-            authorized: false,
-            status: 403,
-            code: 'DEVICE_LIMIT_EXCEEDED',
-            errorCode: 'DEVICE_LIMIT_EXCEEDED',
-            error: `Kết nối bị từ chối: Số thiết bị kết nối (${deviceList.length}/${maxDevices}) đã đạt giới hạn của khóa API '${apiKey.name}'. Vui lòng tăng giới hạn hoặc xóa thiết bị cũ trong mục Khóa API Gian Hàng.`,
-          };
-        }
-
+        const activeCount = deviceList.filter((d) => Number(d.is_blocked || 0) !== 1).length;
         const newDevId = `sak_dev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        await env.DB
-          .prepare(`
-            INSERT INTO seller_api_key_devices (id, key_id, seller_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked)
-            VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), 0)
-          `)
-          .bind(newDevId, apiKey.id, apiKey.seller_id, clientIp, effectiveDeviceId)
-          .run()
-          .catch(() => {});
+        const insRes: any = await env.DB
+          .prepare(
+            hasExplicitDeviceId
+              ? `
+                INSERT INTO seller_api_key_devices (id, key_id, seller_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked)
+                SELECT ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 0
+                WHERE (SELECT COUNT(*) FROM seller_api_key_devices WHERE key_id = ? AND COALESCE(is_blocked, 0) = 0) < ?
+                  AND NOT EXISTS (
+                    SELECT 1 FROM seller_api_key_devices
+                    WHERE key_id = ? AND (device_id = ? OR (COALESCE(is_blocked, 0) = 1 AND ip_address = ?))
+                  )
+              `
+              : `
+                INSERT INTO seller_api_key_devices (id, key_id, seller_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked)
+                SELECT ?, ?, ?, ?, ?, datetime('now'), datetime('now'), 0
+                WHERE (SELECT COUNT(*) FROM seller_api_key_devices WHERE key_id = ? AND COALESCE(is_blocked, 0) = 0) < ?
+                  AND NOT EXISTS (
+                    SELECT 1 FROM seller_api_key_devices
+                    WHERE key_id = ? AND ((device_id = ? AND ip_address = ?) OR (COALESCE(is_blocked, 0) = 1 AND (ip_address = ? OR device_id = ?)))
+                  )
+              `
+          )
+          .bind(
+            ...(hasExplicitDeviceId
+              ? [newDevId, apiKey.id, apiKey.seller_id, clientIp, effectiveDeviceId, apiKey.id, maxDevices, apiKey.id, effectiveDeviceId, clientIp]
+              : [newDevId, apiKey.id, apiKey.seller_id, clientIp, effectiveDeviceId, apiKey.id, maxDevices, apiKey.id, effectiveDeviceId, clientIp, clientIp, effectiveDeviceId])
+          )
+          .run();
+
+        if (Number(insRes?.meta?.changes || 0) === 0) {
+          const raceRow = hasExplicitDeviceId
+            ? await env.DB
+                .prepare('SELECT id, is_blocked FROM seller_api_key_devices WHERE key_id = ? AND device_id = ? LIMIT 1')
+                .bind(apiKey.id, effectiveDeviceId)
+                .first<{ id?: string; is_blocked?: number }>()
+                .catch(() => null)
+            : await env.DB
+                .prepare('SELECT id, is_blocked FROM seller_api_key_devices WHERE key_id = ? AND device_id = ? AND ip_address = ? LIMIT 1')
+                .bind(apiKey.id, effectiveDeviceId, clientIp)
+                .first<{ id?: string; is_blocked?: number }>()
+                .catch(() => null);
+          if (raceRow?.id && Number(raceRow.is_blocked || 0) === 1) {
+            await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+            return {
+              authorized: false,
+              status: 403,
+              code: 'DEVICE_BLOCKED',
+              errorCode: 'DEVICE_BLOCKED',
+              error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chủ gian hàng chặn khỏi khóa API '${apiKey.name}'.`,
+            };
+          }
+          if (!raceRow?.id) {
+            await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+            await insertSecurityAuditLog(env.DB, {
+              actorName: seller.slug || apiKey.seller_id,
+              action: 'SELLER_API_KEY_DEVICE_LIMIT',
+              targetId: apiKey.id,
+              severity: 'WARN',
+              ipAddress: clientIp,
+              details: {
+                sellerId: apiKey.seller_id,
+                keyPrefix: apiKey.key_prefix,
+                deviceId: effectiveDeviceId,
+                currentDevices: Math.max(activeCount, maxDevices),
+                maxDevices,
+                endpoint: pathname,
+              },
+            });
+            return {
+              authorized: false,
+              status: 403,
+              code: 'DEVICE_LIMIT_EXCEEDED',
+              errorCode: 'DEVICE_LIMIT_EXCEEDED',
+              error: `Kết nối bị từ chối: Số thiết bị kết nối (${Math.max(activeCount, maxDevices)}/${maxDevices}) đã đạt giới hạn của khóa API '${apiKey.name}'. Vui lòng tăng giới hạn hoặc xóa thiết bị cũ trong mục Khóa API Gian Hàng.`,
+            };
+          }
+        }
       }
     } catch (devErr: any) {
       const msg = String(devErr?.message || devErr || '');
@@ -560,6 +628,25 @@ export async function verifyStoreApiAccess(
       };
     }
 
+    if (seller.owner_member_id) {
+      const ownerRow = await env.DB
+        .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
+        .bind(seller.owner_member_id)
+        .first<{ status?: string }>()
+        .catch(() => null);
+      const ownerStatus = String(ownerRow?.status || '').toUpperCase();
+      if (ownerStatus === 'BANNED' || ownerStatus === 'SUSPENDED') {
+        await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);
+        return {
+          authorized: false,
+          status: 403,
+          code: 'OWNER_ACCOUNT_BANNED',
+          errorCode: 'OWNER_ACCOUNT_BANNED',
+          error: 'Tài khoản chủ gian hàng đang bị khóa hoặc tạm đình chỉ.',
+        };
+      }
+    }
+
     // Strict Boundary Check
     if (targetSellerId && targetSellerId !== appAuth.seller_id) {
       await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);
@@ -576,6 +663,25 @@ export async function verifyStoreApiAccess(
         authorized: false,
         status: 403,
         error: 'Từ chối truy cập: Token ứng dụng không khớp với slug của gian hàng được yêu cầu.',
+      };
+    }
+
+    // Hard block THIRD_PARTY_TOKEN on sensitive seller payment/webhook/bot/withdraw/staff/key mutations (HIGH-05)
+    const isSensitiveAppPath =
+      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
+      /\/rotate-key(\/|$)/i.test(pathname);
+    const isAppKeyMgmtPath =
+      /^\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||
+      /\/rotate-key(\/|$)/i.test(pathname);
+    const isAppReadOnly = method === 'GET' || method === 'HEAD';
+    if (isSensitiveAppPath && (!isAppReadOnly || isAppKeyMgmtPath)) {
+      await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);
+      return {
+        authorized: false,
+        status: 403,
+        code: 'INTERACTIVE_SESSION_REQUIRED',
+        errorCode: 'INTERACTIVE_SESSION_REQUIRED',
+        error: 'INTERACTIVE_SESSION_REQUIRED: Token ứng dụng bên thứ ba không được phép thay đổi cổng thanh toán, webhook, bot, rút tiền, nhân sự hoặc khóa API.',
       };
     }
 
@@ -757,17 +863,20 @@ export async function verifyStoreApiAccess(
         pLower.startsWith('/api/seller/api-keys') ||
         pLower.startsWith('/api/seller/apps') ||
         pLower.startsWith('/api/seller/subaccounts') ||
+        pLower.startsWith('/api/seller/staff') ||
         pLower.includes('/rotate-key') ||
         pLower.includes('/test-connection') ||
         /^\/api\/bounties\/[^/]+\/proposals(\/|$)/.test(pLower) ||
         (methodUpper !== 'GET' &&
           methodUpper !== 'HEAD' &&
           (/^\/api\/seller\/(sepay|momo|crypto|alipay)\/?$/.test(pLower) ||
-            /^\/api\/seller\/qr-gateways(\/|$)/.test(pLower)))
+            /^\/api\/seller\/(qr-gateways|webhooks|mcp-endpoint|discord-bot|telegram-bot|payment-country|saas)(\/|$)/.test(pLower)))
       ) {
         return {
           authorized: false,
           status: 403,
+          code: 'INTERACTIVE_SESSION_REQUIRED',
+          errorCode: 'INTERACTIVE_SESSION_REQUIRED',
           error: 'Khóa API cá nhân không được phép tạo/xoay khóa gian hàng, ứng dụng, tài khoản phụ hoặc sửa cấu hình cổng thanh toán SePay/MoMo. Vui lòng thao tác trực tiếp trên Web.',
         };
       }

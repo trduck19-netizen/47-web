@@ -52,8 +52,26 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const scopeUpper = String(auth.scope || '').toUpperCase();
+    const isReadOnlyCaller = auth.role === 'VIEW_ORDERS' || scopeUpper === 'READ_ONLY';
+    const isAffiliateReseller =
+      Number(order.is_affiliate_order || 0) === 1 &&
+      Boolean(order.supplier_seller_id) &&
+      String(order.supplier_seller_id) !== String(sellerId);
+    const isRefundedOrder = String(order.status || '').toUpperCase() === 'REFUNDED';
+    const safeOrder =
+      isReadOnlyCaller || isAffiliateReseller || isRefundedOrder
+        ? {
+            ...order,
+            delivered_code: null,
+            replacement_code: null,
+            delivered_code_encrypted: null,
+            code_masked: true,
+          }
+        : order;
+
     return new Response(
-      JSON.stringify({ success: true, order }),
+      JSON.stringify({ success: true, order: safeOrder }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {

@@ -666,7 +666,23 @@ async function runPreDeliveryLivenessChecks(params: {
   };
 }
 
-function buildDirectAffiliateHoldStmts(
+export const DIRECT_SELLER_PAYMENT_CHANNELS = [
+  'DIRECT_SEPAY',
+  'DIRECT_MOMO',
+  'DIRECT_CRYPTO',
+  'DIRECT_ALIPAY',
+  'DIRECT_UNIVERSAL_QR',
+] as const;
+
+export const DIRECT_SELLER_PAYMENT_CHANNELS_SQL =
+  "'DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR'";
+
+export function isDirectSellerPaymentChannel(channel: unknown): boolean {
+  const upper = String(channel || '').trim().toUpperCase();
+  return (DIRECT_SELLER_PAYMENT_CHANNELS as readonly string[]).includes(upper);
+}
+
+export function buildDirectAffiliateHoldStmts(
   db: D1Database,
   co: any,
   sellerId: string,
@@ -741,6 +757,28 @@ export async function settleDirectGatewayOrders(
   const nowIso = new Date().toISOString();
   const walletGate = await readPlatformWalletEnabledStrict(db);
   const walletEnabled = walletGate.enabled === true;
+
+  // CRITICAL-04: Never settle direct gateway orders if parent order carries a platform voucher/discount
+  if (parentOrderId) {
+    const parentVoucherRow = await db
+      .prepare('SELECT platform_voucher_code, platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1')
+      .bind(parentOrderId)
+      .first<{ platform_voucher_code?: string | null; platform_discount_core?: number | null }>()
+      .catch(() => null);
+    if (
+      parentVoucherRow &&
+      (String(parentVoucherRow.platform_voucher_code || '').trim() !== '' ||
+        Number(parentVoucherRow.platform_discount_core || 0) > 0)
+    ) {
+      return {
+        settledCount: 0,
+        anyManualCode: false,
+        deliveredCodes: [],
+        livenessSummary: [],
+      };
+    }
+  }
+
   const totalOrderAmount = pendingOrders.reduce((s, o) => s + Math.max(0, Number(o.price_core || 0)), 0);
   const deliveredCodes: DirectGatewayDeliveredItem[] = [];
   const livenessSummary: DirectGatewayLivenessSummaryItem[] = [];
@@ -753,6 +791,12 @@ export async function settleDirectGatewayOrders(
   for (let i = 0; i < pendingOrders.length; i++) {
     const co = pendingOrders[i];
     const affDirect = await resolveDirectAffiliateOrderSettlement(db, co, paymentChannel, walletEnabled);
+    // CRITICAL-05 Fail-Closed: When wallet-mode affiliate order has 0 wholesale reserved, refuse to release supplier vault codes
+    const isAffOrder = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
+    const reservedWholesaleCore = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+    if (isAffOrder && !affDirect.isDirectAffiliate && reservedWholesaleCore <= 0) {
+      continue;
+    }
     const orderFee =
       affDirect.isDirectAffiliate
         ? 0

@@ -13,21 +13,45 @@
         window.location.origin
       ]);
 
+      const ALLOWED_KEY_PREFIX_RE = /^(?:pine|wcg)_(?:admin|deleted|crawler)_/i;
+      const FORBIDDEN_KEY_RE = /(?:token|auth|session|secret|key|pass|jwt|cookie)/i;
+
+      function isLocalDevHost() {
+        return window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      }
+
       function isAllowed(origin) {
+        if (typeof origin !== 'string' || !origin) return false;
         if (ALLOWED_ORIGINS.has(origin)) return true;
-        if (origin.endsWith('.universal-mall-shop.pages.dev')) return true;
-        if (origin.endsWith('.admin-universal-mall.pages.dev')) return true;
-        if (origin.includes('localhost') || origin.includes('127.0.0.1')) return true;
+        try {
+          const parsed = new URL(origin);
+          if (parsed.origin !== origin) return false;
+          const host = parsed.hostname.toLowerCase();
+          if (
+            parsed.protocol === 'https:' &&
+            (host.endsWith('.universal-mall-shop.pages.dev') || host.endsWith('.admin-universal-mall.pages.dev'))
+          ) {
+            return true;
+          }
+          if (isLocalDevHost() && (parsed.protocol === 'http:' || parsed.protocol === 'https:') && (host === 'localhost' || host === '127.0.0.1')) {
+            return true;
+          }
+        } catch {}
         return false;
       }
 
+      function isAllowedSyncKey(key) {
+        return typeof key === 'string' && key.length > 0 && key.length <= 128 && ALLOWED_KEY_PREFIX_RE.test(key) && !FORBIDDEN_KEY_RE.test(key);
+      }
+
       window.addEventListener('message', function(event) {
+        if (!window.parent || window.parent === window || event.source !== window.parent) return;
         if (!isAllowed(event.origin)) return;
 
         const data = event.data;
         if (!data || typeof data !== 'object') return;
 
-        if (data.type === 'WCG_CROSS_SYNC_SET' && data.key) {
+        if (data.type === 'WCG_CROSS_SYNC_SET' && isAllowedSyncKey(data.key)) {
           try {
             if (data.value === null || data.value === undefined) {
               localStorage.removeItem(data.key);
@@ -44,25 +68,16 @@
           } catch (e) {
             console.error('[SyncBridge] Error writing localStorage:', e);
           }
-        } else if (data.type === 'WCG_CROSS_SYNC_GET' && data.key && event.source) {
-          try {
-            const val = localStorage.getItem(data.key);
-            event.source.postMessage({
-              type: 'WCG_CROSS_SYNC_GET_RES',
-              key: data.key,
-              value: val,
-              requestId: data.requestId
-            }, event.origin);
-          } catch (e) {
-            console.error('[SyncBridge] Error reading localStorage:', e);
-          }
         }
       });
 
-      // Notify parent that bridge is ready
-      if (window.parent && window.parent !== window) {
+      // Notify trusted parent origin that bridge is ready (never wildcard '*')
+      if (window.parent && window.parent !== window && document.referrer) {
         try {
-          window.parent.postMessage({ type: 'WCG_SYNC_BRIDGE_READY' }, '*');
+          const parentOrigin = new URL(document.referrer).origin;
+          if (isAllowed(parentOrigin)) {
+            window.parent.postMessage({ type: 'WCG_SYNC_BRIDGE_READY' }, parentOrigin);
+          }
         } catch {}
       }
     })();

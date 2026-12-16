@@ -248,7 +248,23 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
   }
 
   const seller = auth.seller;
-  const scope = String(auth.scope || 'FULL').toUpperCase();
+  const sellerStatusUpper = String(seller.status || '').toUpperCase();
+  if (
+    Number((seller as any).fraud_banned || 0) === 1 ||
+    sellerStatusUpper === 'SUSPENDED' ||
+    sellerStatusUpper === 'BANNED' ||
+    sellerStatusUpper === 'REJECTED'
+  ) {
+    return jsonRpcError(
+      null,
+      -32003,
+      'Forbidden: Seller store is suspended or banned from Seller MCP access.',
+      { code: 'SELLER_SUSPENDED_OR_BANNED' },
+      403
+    );
+  }
+  const rawScope = auth.scope ? String(auth.scope).toUpperCase() : auth.role === 'VIEW_ORDERS' ? 'READ_ONLY' : 'FULL';
+  const scope = auth.role === 'VIEW_ORDERS' ? 'READ_ONLY' : rawScope;
   const sandbox = isSandboxRequest(request);
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || null;
 

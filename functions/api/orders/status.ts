@@ -107,17 +107,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               status: parentOrder.status,
               totalAmount: parentOrder.total_amount,
               expiresAt: parentOrder.expires_at,
-              childOrders: childOrders.map((co: any) => ({
-                id: co.id,
-                orderCode: co.order_code,
-                sellerId: co.seller_id,
-                productId: co.product_id,
-                productName: co.product_name,
-                priceCore: co.price_core,
-                status: co.status,
-                deliveredCode: co.delivered_code,
-                holdUntil: co.hold_until,
-              })),
+              childOrders: childOrders.map((co: any) => {
+                const coStatusUpper = String(co.status || '').toUpperCase();
+                const hideCode = coStatusUpper === 'REFUNDED' || coStatusUpper === 'CANCELLED' || coStatusUpper === 'EXPIRED';
+                return {
+                  id: co.id,
+                  orderCode: co.order_code,
+                  sellerId: co.seller_id,
+                  productId: co.product_id,
+                  productName: co.product_name,
+                  priceCore: co.price_core,
+                  status: co.status,
+                  deliveredCode: hideCode ? null : co.delivered_code,
+                  holdUntil: co.hold_until,
+                };
+              }),
             },
           }),
           {
@@ -164,8 +168,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               priceCore: sellerOrder.price_core,
               totalAmount: sellerOrder.price_core,
               status: sellerOrder.status,
-              deliveredCodes: sellerOrder.delivered_code ? [sellerOrder.delivered_code] : [],
-              deliveredCode: sellerOrder.delivered_code,
+              deliveredCodes:
+                ['REFUNDED', 'CANCELLED', 'EXPIRED'].includes(String(sellerOrder.status || '').toUpperCase())
+                  ? []
+                  : sellerOrder.delivered_code
+                    ? [sellerOrder.delivered_code]
+                    : [],
+              deliveredCode:
+                ['REFUNDED', 'CANCELLED', 'EXPIRED'].includes(String(sellerOrder.status || '').toUpperCase())
+                  ? null
+                  : sellerOrder.delivered_code,
               holdUntil: sellerOrder.hold_until,
               expiresAt: sellerOrder.expires_at,
             },

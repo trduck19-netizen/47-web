@@ -1,8 +1,11 @@
 import { ensureNotificationTablesD1 } from './_emailHelper';
 import { getBrandIdentity } from '../../services/brand_service';
+import { UNSUBSCRIBE_HTML_CSP } from '../../services/html_security_headers';
+import { verifyMemberAuth } from '../../services/mission_service';
 
 interface Env {
   DB?: any;
+  JWT_SECRET?: string;
 }
 
 const CORS_HEADERS = {
@@ -11,34 +14,42 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Xử lý hủy đăng ký nhận email (qua GET link trong email hoặc POST API)
+ * Xử lý hủy đăng ký nhận email (bắt buộc unsubscribe_token hợp lệ cho cả GET & POST)
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
   const url = new URL(request.url);
   const token = (url.searchParams.get('token') || '').trim();
-  const email = (url.searchParams.get('email') || '').trim().toLowerCase();
 
   let unsubscribed = false;
-  let targetEmail = email;
+  let targetEmail = '';
 
-  if (env.DB && (token || email)) {
+  if (env.DB && token) {
     await ensureNotificationTablesD1(env.DB);
     try {
-      if (token) {
-        const found: any = await env.DB.prepare('SELECT email FROM email_subscribers WHERE unsubscribe_token = ? LIMIT 1').bind(token).first().catch(() => null);
-        if (found) {
-          targetEmail = found.email;
-          await env.DB.prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE unsubscribe_token = ?')
-            .bind(new Date().toISOString(), token).run();
-          unsubscribed = true;
-        }
-      } else if (email) {
-        await env.DB.prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE email = ?')
-          .bind(new Date().toISOString(), email).run();
+      const found: any = await env.DB
+        .prepare('SELECT email FROM email_subscribers WHERE unsubscribe_token = ? LIMIT 1')
+        .bind(token)
+        .first()
+        .catch(() => null);
+      if (found && found.email) {
+        targetEmail = String(found.email);
+        await env.DB
+          .prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE unsubscribe_token = ?')
+          .bind(new Date().toISOString(), token)
+          .run();
         unsubscribed = true;
       }
     } catch (err) {
@@ -47,14 +58,16 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   }
 
   const brand = await getBrandIdentity(env.DB);
-  // Trả về trang HTML thông báo trực quan, thân thiện
+  const safeBrandName = escapeHtml(brand.brandName);
+  const safeTargetEmail = escapeHtml(targetEmail);
+  // Trả về trang HTML thông báo trực quan, đã escape chống Reflected XSS + CSP không chạy script
   const html = `
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hủy Nhận Thông Báo - ${brand.brandName}</title>
+  <title>Hủy Nhận Thông Báo - ${safeBrandName}</title>
   <style>
     body {
       margin: 0; padding: 0;
@@ -91,20 +104,27 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   <div class="card">
     <div class="icon">✓</div>
     <h1>${unsubscribed ? 'Đã Hủy Nhận Thông Báo' : 'Không Tìm Thấy Thông Tin'}</h1>
-    ${targetEmail ? `<div class="email-box">${targetEmail}</div>` : ''}
+    ${safeTargetEmail ? `<div class="email-box">${safeTargetEmail}</div>` : ''}
     <p>
       ${unsubscribed
-        ? `Bạn sẽ không còn nhận email cập nhật mã giftcode và sự kiện tự động từ ${brand.brandName}. Bạn có thể đăng ký lại bất cứ khi nào bạn muốn trên website.`
-        : 'Liên kết không hợp lệ hoặc bạn đã hủy đăng ký trước đó.'}
+        ? `Bạn sẽ không còn nhận email cập nhật mã giftcode và sự kiện tự động từ ${safeBrandName}. Bạn có thể đăng ký lại bất cứ khi nào bạn muốn trên website.`
+        : 'Liên kết không hợp lệ, thiếu mã xác thực hủy đăng ký hoặc bạn đã hủy trước đó.'}
     </p>
-    <a href="https://universal-mall-shop.pages.dev" class="btn">Quay Về Trang Chủ ${brand.brandName}</a>
+    <a href="https://universal-mall-shop.pages.dev" class="btn">Quay Về Trang Chủ ${safeBrandName}</a>
   </div>
 </body>
 </html>
   `;
 
   return new Response(html, {
-    headers: { ...CORS_HEADERS, 'Content-Type': 'text/html; charset=utf-8' },
+    headers: {
+      ...CORS_HEADERS,
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': UNSUBSCRIBE_HTML_CSP,
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Cross-Origin-Opener-Policy': 'same-origin',
+    },
   });
 };
 
@@ -113,24 +133,49 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
   try {
     const body: any = await request.json().catch(() => ({}));
     const token = String(body.token || '').trim();
-    const email = String(body.email || '').trim().toLowerCase();
+    const rawEmail = String(body.email || '').trim().toLowerCase();
 
-    if (!token && !email) {
+    if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu token hoặc email.' }),
-        { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
+        JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+        { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
       );
     }
 
-    if (env.DB) {
-      await ensureNotificationTablesD1(env.DB);
-      if (token) {
-        await env.DB.prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE unsubscribe_token = ?')
-          .bind(new Date().toISOString(), token).run();
-      } else if (email) {
-        await env.DB.prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE email = ?')
-          .bind(new Date().toISOString(), email).run();
+    await ensureNotificationTablesD1(env.DB);
+
+    if (token) {
+      const found: any = await env.DB
+        .prepare('SELECT id FROM email_subscribers WHERE unsubscribe_token = ? LIMIT 1')
+        .bind(token)
+        .first()
+        .catch(() => null);
+      if (!found) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'INVALID_UNSUBSCRIBE_TOKEN', message: 'Mã xác thực hủy đăng ký không hợp lệ.' }),
+          { status: 404, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
+        );
       }
+
+      await env.DB
+        .prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE unsubscribe_token = ?')
+        .bind(new Date().toISOString(), token)
+        .run();
+
+      return new Response(
+        JSON.stringify({ success: true, message: 'Đã hủy nhận thông báo email thành công.' }),
+        { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
+      );
+    }
+
+    // Fallback an toàn cho người dùng đã đăng nhập bấm "Hủy nhận thông báo" ngay trong UI tài khoản
+    const auth = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false, member: null as any }));
+    const authedEmail = auth.authorized && auth.member?.email ? String(auth.member.email).trim().toLowerCase() : '';
+    if (authedEmail && (!rawEmail || rawEmail === authedEmail)) {
+      await env.DB
+        .prepare('UPDATE email_subscribers SET is_active = 0, updated_at = ? WHERE LOWER(email) = ?')
+        .bind(new Date().toISOString(), authedEmail)
+        .run();
 
       return new Response(
         JSON.stringify({ success: true, message: 'Đã hủy nhận thông báo email thành công.' }),
@@ -139,8 +184,8 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
-      { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
+      JSON.stringify({ success: false, code: 'UNSUBSCRIBE_TOKEN_REQUIRED', message: 'Thiếu mã xác thực hủy đăng ký (unsubscribe_token).' }),
+      { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
     );
   } catch (err: any) {
     return new Response(

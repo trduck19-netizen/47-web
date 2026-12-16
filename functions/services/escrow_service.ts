@@ -221,7 +221,8 @@ export async function confirmReceivedAndRelease(
       paymentChannelUpper === 'DIRECT_SEPAY' ||
       paymentChannelUpper === 'DIRECT_MOMO' ||
       paymentChannelUpper === 'DIRECT_CRYPTO' ||
-      paymentChannelUpper === 'DIRECT_ALIPAY';
+      paymentChannelUpper === 'DIRECT_ALIPAY' ||
+      paymentChannelUpper === 'DIRECT_UNIVERSAL_QR';
 
     if (isSellerOrderTable && isDirectGateway && Number(order.pending_manual_code) === 1) {
       return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
@@ -399,7 +400,7 @@ export async function autoReleaseDueEscrow(
             SELECT id FROM seller_orders
             WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING')
               ${soReportGuard}
-              AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)
+              AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1)
               AND hold_until IS NOT NULL
               AND datetime(hold_until) <= datetime('now')
               AND released_at IS NULL
@@ -744,7 +745,8 @@ export async function resolveAdminDispute(
         (disputePayChannel === 'DIRECT_SEPAY' ||
           disputePayChannel === 'DIRECT_MOMO' ||
           disputePayChannel === 'DIRECT_CRYPTO' ||
-          disputePayChannel === 'DIRECT_ALIPAY');
+          disputePayChannel === 'DIRECT_ALIPAY' ||
+          disputePayChannel === 'DIRECT_UNIVERSAL_QR');
 
       if (isDirectGatewayDispute) {
         const walletGate = await readPlatformWalletEnabledStrict(db);

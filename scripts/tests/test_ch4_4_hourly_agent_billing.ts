@@ -164,8 +164,40 @@ async function main() {
       ).bind(subRow.id, pStart, pEnd, pStart, now, now).run();
 
       const seenEvents: Array<{ event: string; data: any }> = [];
+      const transferTopic = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+      const padAddr = (a: string) => `0x${a.toLowerCase().replace(/^0x/, '').padStart(64, '0')}`;
+      const blockTsHex = `0x${Math.floor(Date.now() / 1000).toString(16)}`;
       const mockFetch: typeof fetch = async (_url, init) => {
         const parsed = JSON.parse(String(init?.body || '{}'));
+        if (parsed.jsonrpc === '2.0') {
+          if (parsed.method === 'eth_chainId') return Response.json({ jsonrpc: '2.0', id: 1, result: '0x2105' });
+          if (parsed.method === 'eth_blockNumber') return Response.json({ jsonrpc: '2.0', id: 1, result: '0x105' });
+          if (parsed.method === 'eth_getBlockByNumber') {
+            return Response.json({ jsonrpc: '2.0', id: 1, result: { number: '0x100', timestamp: blockTsHex } });
+          }
+          if (parsed.method === 'eth_getTransactionReceipt') {
+            return Response.json({
+              jsonrpc: '2.0',
+              id: 1,
+              result: {
+                status: '0x1',
+                blockNumber: '0x100',
+                transactionHash: parsed.params?.[0],
+                logs: [
+                  {
+                    address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
+                    topics: [
+                      transferTopic,
+                      padAddr('0x9999999999999999999999999999999999999999'),
+                      padAddr('0x111122223333444455556666777788889999aaaa'),
+                    ],
+                    data: `0x${(500_000n).toString(16).padStart(64, '0')}`, // $0.50 USDC >= 3000 VND
+                  },
+                ],
+              },
+            });
+          }
+        }
         seenEvents.push({ event: parsed.event, data: parsed.data });
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       };

@@ -3,6 +3,7 @@ import { enforceUserApiPaymentGuard } from '../../../services/user_ai_api_servic
 import { decryptCode, readPlatformWalletEnabledStrict } from '../../../services/marketplace_service';
 import { ensureSellerSepaySchema } from '../../../services/seller_sepay_service';
 import {
+  buildDirectAffiliateHoldStmts,
   hasOrderGatewayPayeeColumn,
   resolveDirectAffiliateOrderSettlement,
 } from '../../../services/seller_gateway_shared';
@@ -27,7 +28,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     await ensureSellerSepaySchema(env.DB);
-    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
+    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
         JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
@@ -240,6 +241,25 @@ export const handleResolveSellerSepayTx = async (
         order.status === 'PENDING_PAYMENT'
           ? await resolveDirectAffiliateOrderSettlement(env.DB, order, 'DIRECT_SEPAY', walletGateEx.enabled === true)
           : { isDirectAffiliate: false, supplierSellerId: '', partnershipId: '', settlementStatements: [] as D1PreparedStatement[] };
+      const isAffWalletEx =
+        order.status === 'PENDING_PAYMENT' &&
+        Number(order.is_affiliate_order || 0) === 1 &&
+        Boolean(order.supplier_seller_id) &&
+        !affDirectEx.isDirectAffiliate;
+      if (isAffWalletEx && Math.max(0, Number(order.affiliate_wholesale_reserved_core || 0)) <= 0) {
+        await resolveGuard.releaseReservation();
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
+            error: 'Đơn liên shop chưa khóa vốn sỉ Ví Core; từ chối giao bù tự động để bảo vệ tiền NCC.',
+          }),
+          { status: 409, headers: CORS_HEADERS }
+        );
+      }
+      const affHoldStmtsEx = isAffWalletEx
+        ? buildDirectAffiliateHoldStmts(env.DB, order, seller.id, 'QR_SEPAY', 'seller_sepay_resolve', nowIso)
+        : [];
 
       const buildParentSyncStmt = (parentId: string) =>
         env.DB.prepare(`
@@ -296,6 +316,7 @@ export const handleResolveSellerSepayTx = async (
             WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
           `).bind(order.id, note || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, seller.id),
           ...affDirectEx.settlementStatements,
+          ...affHoldStmtsEx,
         ];
         if (order.parent_order_id) {
           physicalStmts.push(buildParentSyncStmt(String(order.parent_order_id)));
@@ -470,7 +491,7 @@ export const handleResolveSellerSepayTx = async (
           WHERE id = ? AND seller_id = ? AND status = 'PENDING_MANUAL_CODE' AND matched_order_id = ?
         `).bind(tx.id, seller.id, order.id));
       }
-      stmts.push(...affDirectEx.settlementStatements);
+      stmts.push(...affDirectEx.settlementStatements, ...affHoldStmtsEx);
       if (pickedCodeId) {
         stmts.push(
           env.DB.prepare(`

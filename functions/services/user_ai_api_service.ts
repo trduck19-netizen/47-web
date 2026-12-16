@@ -310,14 +310,12 @@ export async function verifyUserAiApiAccess(
   const pathname = url.pathname;
   const method = request.method.toUpperCase();
   const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
-  const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim().slice(0, 128);
+  const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim().slice(0, 120);
   const hasExplicitDeviceId = customDeviceId.length > 0;
   const userAgent = request.headers.get('user-agent') || 'Unknown';
-  let deviceId = customDeviceId;
-  if (!deviceId) {
-    const uaHash = await computeSha256(userAgent);
-    deviceId = `dev_${uaHash.substring(0, 16)}`;
-  }
+  const deviceId = hasExplicitDeviceId
+    ? `hdr:${customDeviceId}`
+    : `dev_${(await computeSha256(userAgent)).substring(0, 16)}`;
 
   // 1. Trích xuất Authorization Bearer, X-User-AI-Key hoặc X-Api-Key
   const tokenCandidate = extractUserAiKeyFromRequest(request);
@@ -407,11 +405,17 @@ export async function verifyUserAiApiAccess(
   const deviceList = existingDevices.results || [];
   let isMatched = false;
 
+  const matchesExplicitOrLegacy = (stored: string) =>
+    hasExplicitDeviceId
+      ? stored === deviceId || (!stored.startsWith('dev_') && stored === customDeviceId)
+      : stored === deviceId;
+
   // Ưu tiên quét toàn bộ danh sách để chặn mọi IP/Device bị đánh dấu is_blocked = 1 TRƯỚC khi khớp dòng hợp lệ
   for (const dev of deviceList) {
     if (Number(dev.is_blocked || 0) !== 1) continue;
+    const storedDevId = String(dev.device_id || '').trim();
     const ipMatch = dev.ip_address === clientIp;
-    const deviceMatch = Boolean(deviceId && dev.device_id && dev.device_id === deviceId);
+    const deviceMatch = Boolean(storedDevId && matchesExplicitOrLegacy(storedDevId));
     if (ipMatch || deviceMatch) {
       await logAiCall(
         env.DB,
@@ -436,14 +440,12 @@ export async function verifyUserAiApiAccess(
     }
   }
 
-  // Khớp slot đang hoạt động theo chính sách ưu tiên X-Device-Id nghiêm ngặt (Q1):
-  // - Khi client gửi X-Device-Id tường minh: CHỈ khớp đúng device_id (2 máy chung NAT Wi-Fi khác X-Device-Id bị tính 2 slot; 1 máy đổi Wi-Fi↔4G giữ cùng X-Device-Id giữ nguyên 1 slot).
-  // - Khi client không gửi X-Device-Id: khớp đồng thời (device_id fallback theo UA + ip_address) hoặc dòng legacy device_id rỗng khớp ip_address.
+  // Khớp slot đang hoạt động theo chính sách ưu tiên X-Device-Id nghiêm ngặt (Q1 + Anti-Spoof hdr: prefix):
   for (const dev of deviceList) {
     if (Number(dev.is_blocked || 0) === 1) continue;
     const storedDeviceId = String(dev.device_id || '').trim();
     const isSlotMatch = hasExplicitDeviceId
-      ? Boolean(storedDeviceId && storedDeviceId === deviceId)
+      ? Boolean(storedDeviceId && matchesExplicitOrLegacy(storedDeviceId))
       : (storedDeviceId === deviceId && dev.ip_address === clientIp) ||
         (!storedDeviceId && dev.ip_address === clientIp);
 
@@ -459,30 +461,70 @@ export async function verifyUserAiApiAccess(
   }
 
   if (!isMatched) {
-    const currentDeviceCount = deviceList.length;
+    const activeDeviceCount = deviceList.filter((d) => Number(d.is_blocked || 0) !== 1).length;
     const rawMax = Number(apiKey.max_devices);
     const maxDevices = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(50, Math.floor(rawMax)) : 1;
+    const newDevId = `uai_dev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const insRes: any = await env.DB
+      .prepare(
+        hasExplicitDeviceId
+          ? `
+            INSERT INTO user_ai_api_devices (id, key_id, member_id, ip_address, device_id, first_seen_at, last_seen_at)
+            SELECT ?, ?, ?, ?, ?, datetime('now'), datetime('now')
+            WHERE (SELECT COUNT(*) FROM user_ai_api_devices WHERE key_id = ? AND COALESCE(is_blocked, 0) = 0) < ?
+              AND NOT EXISTS (
+                SELECT 1 FROM user_ai_api_devices
+                WHERE key_id = ? AND (device_id = ? OR (COALESCE(is_blocked, 0) = 1 AND ip_address = ?))
+              )
+          `
+          : `
+            INSERT INTO user_ai_api_devices (id, key_id, member_id, ip_address, device_id, first_seen_at, last_seen_at)
+            SELECT ?, ?, ?, ?, ?, datetime('now'), datetime('now')
+            WHERE (SELECT COUNT(*) FROM user_ai_api_devices WHERE key_id = ? AND COALESCE(is_blocked, 0) = 0) < ?
+              AND NOT EXISTS (
+                SELECT 1 FROM user_ai_api_devices
+                WHERE key_id = ? AND ((device_id = ? AND ip_address = ?) OR (COALESCE(is_blocked, 0) = 1 AND (ip_address = ? OR device_id = ?)))
+              )
+          `
+      )
+      .bind(
+        ...(hasExplicitDeviceId
+          ? [newDevId, apiKey.id, apiKey.member_id, clientIp, deviceId, apiKey.id, maxDevices, apiKey.id, deviceId, clientIp]
+          : [newDevId, apiKey.id, apiKey.member_id, clientIp, deviceId, apiKey.id, maxDevices, apiKey.id, deviceId, clientIp, clientIp, deviceId])
+      )
+      .run();
 
-    if (currentDeviceCount >= maxDevices) {
-      await handleSecurityAlertForDeviceLimit(env, apiKey, clientIp, deviceId);
-      await logAiCall(env.DB, apiKey.id, apiKey.member_id, apiKey.key_prefix, pathname, method, 403, clientIp, deviceId, 'DEVICE_LIMIT_EXCEEDED', `Vượt giới hạn kết nối (${currentDeviceCount}/${maxDevices}).`, Date.now() - startTime);
-      
-      return {
-        authorized: false,
-        status: 403,
-        error: `Kết nối bị từ chối: Số lượng thiết bị / mạng kết nối (${currentDeviceCount}/${maxDevices}) đã vượt quá giới hạn cho phép của khóa '${apiKey.name}'. Vui lòng nâng giới hạn trong Cài đặt tài khoản.`,
-        errorCode: 'DEVICE_LIMIT_EXCEEDED',
-      };
-    } else {
-      const newDevId = `uai_dev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      await env.DB
-        .prepare(`
-          INSERT INTO user_ai_api_devices (id, key_id, member_id, ip_address, device_id, first_seen_at, last_seen_at)
-          VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))
-        `)
-        .bind(newDevId, apiKey.id, apiKey.member_id, clientIp, deviceId)
-        .run()
-        .catch(() => {});
+    if (Number(insRes?.meta?.changes || 0) === 0) {
+      const raceRow = hasExplicitDeviceId
+        ? await env.DB
+            .prepare('SELECT id, is_blocked FROM user_ai_api_devices WHERE key_id = ? AND device_id = ? LIMIT 1')
+            .bind(apiKey.id, deviceId)
+            .first<{ id?: string; is_blocked?: number }>()
+            .catch(() => null)
+        : await env.DB
+            .prepare('SELECT id, is_blocked FROM user_ai_api_devices WHERE key_id = ? AND device_id = ? AND ip_address = ? LIMIT 1')
+            .bind(apiKey.id, deviceId, clientIp)
+            .first<{ id?: string; is_blocked?: number }>()
+            .catch(() => null);
+      if (raceRow?.id && Number(raceRow.is_blocked || 0) === 1) {
+        return {
+          authorized: false,
+          status: 403,
+          error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chặn khỏi Khóa API '${apiKey.name}'.`,
+          errorCode: 'DEVICE_BLOCKED',
+        };
+      }
+      if (!raceRow?.id) {
+        const shownCount = Math.max(activeDeviceCount, maxDevices);
+        await handleSecurityAlertForDeviceLimit(env, apiKey, clientIp, deviceId);
+        await logAiCall(env.DB, apiKey.id, apiKey.member_id, apiKey.key_prefix, pathname, method, 403, clientIp, deviceId, 'DEVICE_LIMIT_EXCEEDED', `Vượt giới hạn kết nối (${shownCount}/${maxDevices}).`, Date.now() - startTime);
+        return {
+          authorized: false,
+          status: 403,
+          error: `Kết nối bị từ chối: Số lượng thiết bị / mạng kết nối (${shownCount}/${maxDevices}) đã vượt quá giới hạn cho phép của khóa '${apiKey.name}'. Vui lòng nâng giới hạn trong Cài đặt tài khoản.`,
+          errorCode: 'DEVICE_LIMIT_EXCEEDED',
+        };
+      }
     }
   }
 

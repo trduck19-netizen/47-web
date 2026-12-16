@@ -75,11 +75,13 @@ export async function evaluateBuyerOrderHitlGate(params: {
   quantity: number;
   totalCore: number;
   approvalId?: string | null;
+  actionType?: 'CREATE_DIRECT_ORDER' | 'CREATE_BUNDLE_DIRECT_ORDER';
   requireAutonomousApproval?: boolean;
   nowMs?: number;
 }): Promise<BuyerHitlGateResult> {
   const { db, memberId, keyRecord, sellerId, productId, quantity, totalCore } = params;
   if (!keyRecord) return { allowed: true };
+  const targetActionType = params.actionType || 'CREATE_DIRECT_ORDER';
 
   const nowMs = params.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
@@ -92,10 +94,10 @@ export async function evaluateBuyerOrderHitlGate(params: {
         `SELECT id, payload_json, estimated_amount_core, status, expires_at
          FROM agent_action_approvals
          WHERE id = ? AND owner_member_id = ? AND actor_type = 'BUYER_AI_KEY'
-           AND action_type = 'CREATE_DIRECT_ORDER' AND status = 'APPROVED' AND expires_at > ?
+           AND action_type = ? AND status = 'APPROVED' AND expires_at > ?
          LIMIT 1`
       )
-      .bind(suppliedApprovalId, memberId, nowIso)
+      .bind(suppliedApprovalId, memberId, targetActionType, nowIso)
       .first<any>()
       .catch(() => null);
     if (approvedRow) {
@@ -117,12 +119,16 @@ export async function evaluateBuyerOrderHitlGate(params: {
 
   const perms = parseUserAiWalletPermissions(keyRecord.wallet_permissions);
   const perOrderCap = Math.max(0, Number(perms.per_order_spend_limit || 0));
+  const dailySpendCap = Number(keyRecord.daily_spend_limit || 0);
   const requireNewSeller = Number(keyRecord.require_confirm_new_seller ?? 1) === 1;
 
   let triggerReason: string | null = null;
   let actionLevel: 3 | 4 = 3;
 
-  if (perOrderCap > 0 && totalCore > perOrderCap) {
+  if (dailySpendCap <= 0) {
+    triggerReason = 'DAILY_SPEND_LIMIT_UNSET_REQUIRES_APPROVAL';
+    actionLevel = 3;
+  } else if (perOrderCap > 0 && totalCore > perOrderCap) {
     triggerReason = 'PER_ORDER_SPEND_LIMIT_EXCEEDED';
     actionLevel = 3;
   } else if (perms.payment_enabled && !perms.auto_approve_pay) {
@@ -166,7 +172,7 @@ export async function evaluateBuyerOrderHitlGate(params: {
          id, actor_type, owner_member_id, seller_id, api_key_id,
          action_level, action_type, summary, payload_json, estimated_amount_core,
          status, approval_reason, expires_at, created_at, updated_at
-       ) VALUES (?, 'BUYER_AI_KEY', ?, ?, ?, ?, 'CREATE_DIRECT_ORDER', ?, ?, ?, 'PENDING', ?, ?, ?, ?)`
+       ) VALUES (?, 'BUYER_AI_KEY', ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?)`
     )
     .bind(
       approvalId,
@@ -174,6 +180,7 @@ export async function evaluateBuyerOrderHitlGate(params: {
       sellerId,
       String(keyRecord.id || ''),
       actionLevel,
+      targetActionType,
       summary,
       payloadJson,
       totalCore,

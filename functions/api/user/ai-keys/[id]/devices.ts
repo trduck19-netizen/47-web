@@ -60,7 +60,10 @@ export async function onRequestGet(context: { request: Request; params: any; env
       JSON.stringify({
         success: true,
         key: { id: key.id, name: key.name, key_prefix: key.key_prefix, max_devices: key.max_devices },
-        devices: rows.results || [],
+        devices: (rows.results || []).map((d) => ({
+          ...d,
+          device_id: String(d.device_id || '').replace(/^hdr:/, ''),
+        })),
       }),
       { headers: CORS_HEADERS }
     );

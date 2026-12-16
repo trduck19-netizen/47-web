@@ -101,7 +101,7 @@ async function main() {
     const { rawKey: uakBuyer, keyPrefix: uakPrefix, keyHash: uakHash } = await generateUserAiApiKey('mem_43_b');
     await db.prepare(
       `INSERT INTO user_ai_api_keys (id, member_id, name, key_prefix, key_hash, scopes, wallet_permissions, daily_spend_limit, is_active, created_at, updated_at)
-       VALUES ('uak_43_b', 'mem_43_b', 'Buyer AI', ?, ?, '["shopping"]', '{"payment_enabled":false}', 0, 1, ?, ?)`
+       VALUES ('uak_43_b', 'mem_43_b', 'Buyer AI', ?, ?, '["shopping"]', '{"payment_enabled":false}', 500000, 1, ?, ?)`
     ).bind(uakPrefix, uakHash, now, now).run();
 
     async function callSellerMcp(apiKey: string, name: string, args: Record<string, any>) {

@@ -204,8 +204,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         ? parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions)
         : null;
     const canViewWallet =
-      storeAuth.authSource !== 'USER_API_KEY' ||
-      Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
+      subRole === 'OWNER' &&
+      (storeAuth.authSource !== 'USER_API_KEY' ||
+        Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view));
 
     const enrichedSeller = {
       ...seller,

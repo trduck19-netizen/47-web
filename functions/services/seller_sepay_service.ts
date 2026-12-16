@@ -476,7 +476,9 @@ export interface DirectSepaySettleResult {
     | 'UNDERPAID'
     | 'UNMATCHED'
     | 'ACCOUNT_MISMATCH'
-    | 'PENDING_MANUAL_CODE';
+    | 'PENDING_MANUAL_CODE'
+    | 'PLATFORM_VOUCHER_CORE_ONLY'
+    | 'AFFILIATE_WHOLESALE_NOT_RESERVED';
   message: string;
   sepayTxId: string;
   matchedOrderIds?: string[];
@@ -768,12 +770,14 @@ export async function settleDirectSepayTransfer(
     };
   }
 
-  // 6. Underpaid check & guard against concurrent PAYING_CORE settlement on same parent order
+  // 6. Underpaid check & guard against concurrent PAYING_CORE settlement / platform voucher on same parent order
   if (parentOrderId) {
     const parentRow = await db
-      .prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
+      .prepare(
+        'SELECT status, platform_voucher_code, COALESCE(platform_discount_core, 0) AS platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1'
+      )
       .bind(parentOrderId)
-      .first<{ status?: string }>()
+      .first<{ status?: string; platform_voucher_code?: string | null; platform_discount_core?: number }>()
       .catch(() => null);
     if (parentRow && String(parentRow.status || '').toUpperCase() === 'PAYING_CORE') {
       await recordSellerTx({
@@ -788,6 +792,23 @@ export async function settleDirectSepayTransfer(
         success: true,
         status: 'DUPLICATE_PAYMENT',
         message: 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), không chốt kép qua Direct SePay.',
+        sepayTxId,
+        matchedOrderIds: pendingOrders.map((o) => o.id),
+      };
+    }
+    if (parentRow && (parentRow.platform_voucher_code || Number(parentRow.platform_discount_core || 0) > 0)) {
+      await recordSellerTx({
+        status: 'UNMATCHED',
+        exceptionCode: 'PLATFORM_VOUCHER_CORE_ONLY',
+        parentOrderId,
+        orderId: primaryOrder.id,
+        buyerMemberId: buyerId,
+        note: `Từ chối chốt đơn Direct SePay vì đơn cha có áp dụng Mã Giảm Giá Sàn (${String(parentRow.platform_voucher_code || '')}).`,
+      });
+      return {
+        success: true,
+        status: 'PLATFORM_VOUCHER_CORE_ONLY',
+        message: 'Đơn hàng có áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core, không hỗ trợ chốt qua Direct SePay.',
         sepayTxId,
         matchedOrderIds: pendingOrders.map((o) => o.id),
       };
@@ -828,10 +849,36 @@ export async function settleDirectSepayTransfer(
   const settlementStatements: D1PreparedStatement[] = [];
   const deliveredCodes: Array<{ orderId: string; orderCode: string; deliveredCode: string | null; productType: string }> = [];
   const directAffOrderSet = new Set<string>();
+  const resolvedAffByOrderId = new Map<string, Awaited<ReturnType<typeof resolveDirectAffiliateOrderSettlement>>>();
+
+  // Fail-closed: Kiểm tra toàn bộ đơn Affiliate cần bảo chứng Ví Core trước khi nhả mã (CRITICAL-05)
+  for (const co of pendingOrders) {
+    const affDirectPre = await resolveDirectAffiliateOrderSettlement(db, co, 'DIRECT_SEPAY', walletEnabled);
+    resolvedAffByOrderId.set(String(co.id), affDirectPre);
+    const isAffPre = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);
+    const reservedPre = Math.max(0, Number(co.affiliate_wholesale_reserved_core || 0));
+    if (isAffPre && !affDirectPre.isDirectAffiliate && reservedPre <= 0) {
+      await recordSellerTx({
+        status: 'UNMATCHED',
+        exceptionCode: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
+        parentOrderId,
+        orderId: co.id,
+        buyerMemberId: buyerId,
+        note: `Fail-closed: Đơn liên shop ${co.order_code || co.id} chưa khóa vốn sỉ Ví Core (affiliate_wholesale_reserved_core = 0); chặn tự động giao mã.`,
+      });
+      return {
+        success: true,
+        status: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
+        message: `Đơn liên shop ${co.order_code || co.id} chưa khóa vốn sỉ Ví Core nên tạm chặn giao mã tự động.`,
+        sepayTxId,
+        matchedOrderIds: pendingOrders.map((o) => o.id),
+      };
+    }
+  }
 
   for (let i = 0; i < pendingOrders.length; i++) {
     const co = pendingOrders[i];
-    const affDirect = await resolveDirectAffiliateOrderSettlement(db, co, 'DIRECT_SEPAY', walletEnabled);
+    const affDirect = resolvedAffByOrderId.get(String(co.id))!;
     if (affDirect.isDirectAffiliate) {
       directAffOrderSet.add(String(co.id));
     }

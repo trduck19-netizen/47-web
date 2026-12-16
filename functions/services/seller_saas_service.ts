@@ -199,7 +199,7 @@ export async function handleSellerSaasRoute(
       403
     );
   }
-  const auth = await verifyStoreApiAccess(request, env);
+  const auth = await verifyStoreApiAccess(request, env, { requiredRole: 'OWNER' });
   if (!auth.authorized || !auth.seller) {
     return jsonRes(
       { success: false, code: auth.errorCode || auth.code || 'UNAUTHORIZED', error: auth.error || 'Unauthorized' },

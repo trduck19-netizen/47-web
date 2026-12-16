@@ -74,7 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     await ensureSellerMomoSchema(env.DB);
-    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
+    const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
         JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),

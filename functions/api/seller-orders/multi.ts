@@ -1132,6 +1132,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             ? variantResolvedPrice
             : Number(product.price_core) || 0;
       const isBundleItem = item.bundle_allocated_price_core !== undefined;
+      if (isBundleItem && isAffiliate) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'BUNDLE_AFFILIATE_FORBIDDEN',
+            error: 'Không hỗ trợ áp dụng giảm giá Combo/Bundle cho sản phẩm bán lại liên shop (Affiliate).',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
       if (validatedBounty && (product.seller_id !== validatedBounty.seller_id || isAffiliate)) {
         return new Response(
           JSON.stringify({

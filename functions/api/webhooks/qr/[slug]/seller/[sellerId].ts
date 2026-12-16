@@ -170,6 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   ? 'UNDERPAID'
                   : 'SETTLED';
 
+      const initialRecordStatus = processResult === 'SETTLED' ? 'PENDING_SETTLE' : processResult;
       const evRecord = await recordUniversalQrEventAtomic({
         db: env.DB,
         eventNamespace,
@@ -178,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         intentId: intent ? intent.id : null,
         receivedMinorAmount: ev.receivedMinorAmount,
         currency: evCurrencyUpper,
-        processResult,
+        processResult: initialRecordStatus,
         rawPayloadForDigest: rawBody || `${eventNamespace}:${ev.externalTxId}`,
       });
 
@@ -239,7 +240,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         continue;
       }
 
-      await settleUniversalQrIntentAtomic({
+      const settleRes = await settleUniversalQrIntentAtomic({
         db: env.DB,
         env,
         intent,
@@ -248,6 +249,30 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         actorTag: `qr_webhook:${slug}`,
         ctx: context as any,
       });
+
+      if (settleRes.noPendingOrders) {
+        await env.DB.prepare(
+          "UPDATE seller_qr_payment_intents SET status = 'LATE_PAID_REVIEW', paid_minor_amount = ?, updated_at = ? WHERE id = ? AND status IN ('PENDING', 'UNDERPAID', 'MANUAL_REVIEW', 'EXPIRED')"
+        )
+          .bind(ev.receivedMinorAmount, new Date().toISOString(), intent.id)
+          .run()
+          .catch(() => {});
+        await env.DB.prepare(
+          "UPDATE seller_qr_webhook_events SET process_result = 'LATE_PAID_REVIEW' WHERE id = ?"
+        )
+          .bind(evRecord.eventId)
+          .run()
+          .catch(() => {});
+        results.push({ tx_id: ev.externalTxId, matched: true, status: 'LATE_PAID_REVIEW', intent_id: intent.id });
+        continue;
+      }
+
+      await env.DB.prepare(
+        "UPDATE seller_qr_webhook_events SET process_result = 'SETTLED' WHERE id = ?"
+      )
+        .bind(evRecord.eventId)
+        .run()
+        .catch(() => {});
 
       results.push({ tx_id: ev.externalTxId, matched: true, status: 'PAID', intent_id: intent.id });
     }

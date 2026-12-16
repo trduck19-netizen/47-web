@@ -598,6 +598,12 @@ async function runTests() {
         if (reqJson.method === 'eth_blockNumber') {
           return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: latestBlockHex }), { status: 200 });
         }
+        if (reqJson.method === 'eth_getBlockByNumber') {
+          return new Response(
+            JSON.stringify({ jsonrpc: '2.0', id: 1, result: { timestamp: '0x' + Math.floor(Date.now() / 1000).toString(16) } }),
+            { status: 200 }
+          );
+        }
         if (reqJson.method === 'eth_getTransactionReceipt') {
           return new Response(
             JSON.stringify({

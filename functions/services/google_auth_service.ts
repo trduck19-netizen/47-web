@@ -254,20 +254,54 @@ export async function authenticateWithGoogle(
     const token = await createSignedToken(member.id, envSecret);
 
     if (matchedByEmail) {
-      await db
-        .prepare(`
-          UPDATE members SET
-            google_id = ?,
-            auth_provider = COALESCE(auth_provider, 'google'),
-            avatar_url = COALESCE(avatar_url, ?),
-            email_verified = 1,
-            session_token = ?,
-            last_login = ?,
-            updated_at = ?
-          WHERE id = ?
-        `)
-        .bind(googleId, picture || null, token, nowIso, nowIso, member.id)
-        .run();
+      const wasUnverified = Number(member.email_verified) !== 1;
+      if (wasUnverified) {
+        // HIGH-01 Pre-ATO Defense: Invalidate any attacker-planted password, old sessions, API keys & passkeys
+        const oauthDisabledHash = `oauth_google_disabled_${randomHex(16)}`;
+        const revokedAtMs = Date.now();
+        await db
+          .prepare(`
+            UPDATE members SET
+              google_id = ?,
+              auth_provider = 'google',
+              avatar_url = COALESCE(avatar_url, ?),
+              email_verified = 1,
+              password_hash = ?,
+              salt = NULL,
+              session_token = ?,
+              session_revoked_at = ?,
+              last_login = ?,
+              updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(googleId, picture || null, oauthDisabledHash, token, revokedAtMs, nowIso, nowIso, member.id)
+          .run();
+        await db
+          .prepare(`UPDATE user_ai_api_keys SET is_active = 0, revoked_at = COALESCE(revoked_at, ?), updated_at = ? WHERE member_id = ? AND is_active = 1`)
+          .bind(nowIso, nowIso, member.id)
+          .run()
+          .catch(() => {});
+        await db
+          .prepare(`DELETE FROM member_passkeys WHERE member_id = ?`)
+          .bind(member.id)
+          .run()
+          .catch(() => {});
+      } else {
+        await db
+          .prepare(`
+            UPDATE members SET
+              google_id = ?,
+              auth_provider = COALESCE(auth_provider, 'google'),
+              avatar_url = COALESCE(avatar_url, ?),
+              email_verified = 1,
+              session_token = ?,
+              last_login = ?,
+              updated_at = ?
+            WHERE id = ?
+          `)
+          .bind(googleId, picture || null, token, nowIso, nowIso, member.id)
+          .run();
+      }
     } else {
       await db
         .prepare(`

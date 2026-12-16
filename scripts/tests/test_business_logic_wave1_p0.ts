@@ -766,13 +766,15 @@ async function main() {
         env,
       } as any);
       assert.equal(emptyStockRes.status, 200);
+      const emptyStockJson: any = await emptyStockRes.json();
+      assert.equal(emptyStockJson.status, 'LEGACY_SELLER_ORDER_CLOSED', 'Legacy branch 4c on Platform SePay webhook must be closed (HIGH-04)');
       const ordAfter = sqlite.prepare('SELECT status, pending_manual_code, sepay_transaction_id FROM seller_orders WHERE id = ?').get('ORD-BL08-SP1') as any;
-      assert.equal(Number(ordAfter.pending_manual_code), 1, 'Missing code SePay order must atomically set pending_manual_code = 1');
-      assert.equal(String(ordAfter.sepay_transaction_id), '880801');
+      assert.equal(String(ordAfter.status), 'PENDING_PAYMENT', 'Closed legacy branch 4c must NOT settle seller_orders');
+      assert.equal(Number(ordAfter.pending_manual_code || 0), 0);
       const selPending = (sqlite.prepare('SELECT pending_balance_core FROM sellers WHERE id = ?').get('sel_w1_1') as any).pending_balance_core;
-      assert.equal(Number(selPending), 30000);
+      assert.equal(Number(selPending), 0, 'Closed legacy branch 4c must NOT credit seller HOLD balance');
 
-      // Duplicate/replay webhook with different tx id for already-marked pending_manual_code must NOT double-credit seller HOLD
+      // Duplicate/replay webhook with different tx id for seller_order must also remain closed & credit 0
       const replayDiffTx = await sepayWebhookApi.onRequestPost({
         request: new Request('https://universal-mall-shop.pages.dev/api/webhooks/sepay', {
           method: 'POST',
@@ -789,7 +791,7 @@ async function main() {
         env,
       } as any);
       assert.equal(replayDiffTx.status, 200);
-      assert.equal(Number((sqlite.prepare('SELECT pending_balance_core FROM sellers WHERE id = ?').get('sel_w1_1') as any).pending_balance_core), 30000);
+      assert.equal(Number((sqlite.prepare('SELECT pending_balance_core FROM sellers WHERE id = ?').get('sel_w1_1') as any).pending_balance_core), 0);
 
       const makeDepReq = () =>
         sepayWebhookApi.onRequestPost({

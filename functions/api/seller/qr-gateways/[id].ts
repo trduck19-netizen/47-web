@@ -273,6 +273,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // Promote LATE_PAID_REVIEW / UNDERPAID to MANUAL_REVIEW before CAS PAID transition
+    const wasLatePaidReview = intent.status === 'LATE_PAID_REVIEW';
     if (intent.status === 'LATE_PAID_REVIEW' || intent.status === 'UNDERPAID') {
       await env.DB.prepare("UPDATE seller_qr_payment_intents SET status = 'MANUAL_REVIEW', updated_at = ? WHERE id = ?")
         .bind(new Date().toISOString(), intent.id)
@@ -287,8 +288,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       paidMinorAmount: intent.paid_minor_amount > 0 ? intent.paid_minor_amount : intent.payable_minor_amount,
       gatewayTransId: intent.buyer_proof_ref || `manual_${intent.id}`,
       actorTag: `seller_manual_qr:${sellerId}`,
+      allowExpiredRecovery: wasLatePaidReview,
       ctx: context as any,
     });
+
+    if (!settleRes.settled || Number(settleRes.outcome?.settledCount || 0) === 0) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'NO_SETTLEABLE_ORDERS',
+          settled: false,
+          settled_count: 0,
+          error: 'Không còn đơn hàng hợp lệ để bàn giao (đơn đã tất toán, bị hủy hoặc không thể khôi phục).',
+        }),
+        { status: 409, headers: CORS_HEADERS }
+      );
+    }
 
     await insertSecurityAuditLog(env.DB, {
       actorName: check.seller.slug || sellerId,

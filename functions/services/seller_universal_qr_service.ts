@@ -976,6 +976,7 @@ export async function createOrReuseUniversalQrIntent(params: {
   amountCore: number;
   gateway: SellerQrGatewayRow;
   origin: string;
+  orderExpiresAtIso?: string | null;
   fetchImpl?: typeof fetch;
 }): Promise<{ intent: SellerQrPaymentIntentRow; reused: boolean }> {
   const { db, env, parentOrderId, payeeSellerId, orderIds, orderCode, amountCore, gateway, origin, fetchImpl } = params;
@@ -1003,7 +1004,13 @@ export async function createOrReuseUniversalQrIntent(params: {
   const currency = normalizeFxCurrency(gateway.settlement_currency);
   const fxConv = convertCoreToMinorUnits(amountCore, currency, fxRates);
   const exponent = getCurrencyExponent(currency);
-  const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+  const defaultExpiryMs = Date.now() + 15 * 60_000;
+  const orderCapMs = params.orderExpiresAtIso ? Date.parse(String(params.orderExpiresAtIso)) : NaN;
+  const effectiveExpiryMs =
+    Number.isFinite(orderCapMs) && orderCapMs > Date.now()
+      ? Math.min(defaultExpiryMs, orderCapMs)
+      : defaultExpiryMs;
+  const expiresAt = new Date(effectiveExpiryMs).toISOString();
   const pubAcc = (() => {
     try { return JSON.parse(gateway.public_account_json || '{}'); } catch { return {}; }
   })();
@@ -1294,11 +1301,22 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     }
     if (!ok) return { verified: false, reason: 'OPENPIX_AUTH_MISMATCH', events: [] };
     const json = tryJson() || {};
-    if (json.evento === 'teste_webhook' || json.event === 'OPENPIX:TEST' || (!json.charge && !json.pix)) {
-      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'BRL', memoText: '', externalIntentId: null, isTestPing: true }] };
-    }
+    const rawEventName = String(json.event || json.evento || '').toUpperCase().trim();
     const charge = json.charge || {};
     const pix = json.pix || {};
+    const chargeStatus = String(charge.status || '').toUpperCase().trim();
+    const isCompletedOpenPix =
+      rawEventName === 'OPENPIX:CHARGE_COMPLETED' ||
+      rawEventName === 'OPENPIX:TRANSACTION_RECEIVED' ||
+      chargeStatus === 'COMPLETED';
+    if (
+      json.evento === 'teste_webhook' ||
+      rawEventName === 'OPENPIX:TEST' ||
+      (!json.charge && !json.pix) ||
+      !isCompletedOpenPix
+    ) {
+      return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'BRL', memoText: '', externalIntentId: null, isTestPing: true }] };
+    }
     const evCurr = resolveWebhookEventCurrencyAndExponent({
       rawCurrency: pix.currency ?? charge.currency,
       requireCurrency: false,
@@ -1635,7 +1653,7 @@ export async function recordUniversalQrEventAtomic(params: {
   currency: string;
   processResult: string;
   rawPayloadForDigest: string;
-}): Promise<{ inserted: boolean; duplicate: boolean; eventId: string }> {
+}): Promise<{ inserted: boolean; duplicate: boolean; retryablePending?: boolean; eventId: string }> {
   const digest = await hashSecretSha256(params.rawPayloadForDigest || `${params.eventNamespace}:${params.externalTxId}`);
   const eventId = `qrev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   try {
@@ -1658,11 +1676,23 @@ export async function recordUniversalQrEventAtomic(params: {
         digest
       )
       .run();
-    return { inserted: true, duplicate: false, eventId };
+    return { inserted: true, duplicate: false, retryablePending: false, eventId };
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     if (msg.includes('UNIQUE') || msg.includes('SQLITE_CONSTRAINT')) {
-      return { inserted: false, duplicate: true, eventId };
+      const existingEv = await params.db
+        .prepare(`
+          SELECT id, process_result FROM seller_qr_webhook_events
+          WHERE provider_code = ? AND external_tx_id = ? AND seller_id = ?
+          LIMIT 1
+        `)
+        .bind(params.eventNamespace, params.externalTxId, params.sellerId)
+        .first<{ id?: string; process_result?: string }>()
+        .catch(() => null);
+      if (existingEv?.id && String(existingEv.process_result || '') === 'PENDING_SETTLE') {
+        return { inserted: false, duplicate: false, retryablePending: true, eventId: String(existingEv.id) };
+      }
+      return { inserted: false, duplicate: true, retryablePending: false, eventId: String(existingEv?.id || eventId) };
     }
     throw err;
   }
@@ -1709,13 +1739,13 @@ export async function findMatchingUniversalQrIntent(params: {
     }
   }
 
-  // 3. EXACT_AMOUNT_ONLY match by (seller_id, currency, payable_minor_amount) among active PENDING intents
+  // 3. EXACT_AMOUNT_ONLY match by (seller_id, currency, payable_minor_amount) among active PENDING/UNDERPAID intents
   if (gateway.match_mode === 'EXACT_AMOUNT_ONLY' && event.receivedMinorAmount > 0) {
     const byExact = await db
       .prepare(`
         SELECT * FROM seller_qr_payment_intents
         WHERE seller_id = ? AND settlement_currency = ? AND payable_minor_amount = ?
-          AND status = 'PENDING' AND match_mode = 'EXACT_AMOUNT_ONLY'
+          AND status IN ('PENDING', 'UNDERPAID') AND match_mode = 'EXACT_AMOUNT_ONLY'
         ORDER BY created_at DESC LIMIT 1
       `)
       .bind(sellerId, event.currency, event.receivedMinorAmount)
@@ -1768,19 +1798,95 @@ export async function settleUniversalQrIntentAtomic(params: {
   paidMinorAmount: number;
   gatewayTransId: string;
   actorTag: string;
+  allowExpiredRecovery?: boolean;
   ctx?: { waitUntil?: (p: Promise<any>) => void } | null;
 }): Promise<{
   settled: boolean;
   alreadyPaid?: boolean;
+  noPendingOrders?: boolean;
   outcome?: DirectGatewaySettlementOutcome;
 }> {
-  const { db, env, intent, paidMinorAmount, gatewayTransId, actorTag, ctx } = params;
+  const { db, env, intent, paidMinorAmount, gatewayTransId, actorTag, allowExpiredRecovery = false, ctx } = params;
   if (intent.status === 'PAID') {
     return { settled: false, alreadyPaid: true };
   }
 
   const nowIso = new Date().toISOString();
-  // CAS transition: only PENDING or MANUAL_REVIEW can become PAID
+  let orderIds: string[] = [];
+  try {
+    const parsed = JSON.parse(intent.order_ids_json || '[]');
+    if (Array.isArray(parsed)) orderIds = parsed.map((x) => String(x)).filter(Boolean);
+  } catch {}
+
+  const loadPendingTargets = async () => {
+    const pendingOrdersRes = await db
+      .prepare(`
+        SELECT * FROM seller_orders
+        WHERE parent_order_id = ?
+          AND COALESCE(gateway_payee_seller_id, seller_id) = ?
+          AND status = 'PENDING_PAYMENT'
+          AND deleted_at IS NULL
+        ORDER BY created_at ASC
+      `)
+      .bind(intent.parent_order_id, intent.seller_id)
+      .all<any>();
+    const allPending = pendingOrdersRes?.results || [];
+    return orderIds.length > 0 ? allPending.filter((o: any) => orderIds.includes(String(o.id))) : allPending;
+  };
+
+  let targetOrders = await loadPendingTargets();
+
+  // Recovery chỉ chạy khi Seller duyệt tay LATE_PAID_REVIEW: khôi phục đơn con EXPIRED về PENDING_PAYMENT trước khi bàn giao
+  if (targetOrders.length === 0 && allowExpiredRecovery) {
+    const expiredOrdersRes = await db
+      .prepare(`
+        SELECT * FROM seller_orders
+        WHERE parent_order_id = ?
+          AND COALESCE(gateway_payee_seller_id, seller_id) = ?
+          AND status = 'EXPIRED'
+          AND deleted_at IS NULL
+        ORDER BY created_at ASC
+      `)
+      .bind(intent.parent_order_id, intent.seller_id)
+      .all<any>();
+    const expiredAll = expiredOrdersRes?.results || [];
+    const expiredTargets =
+      orderIds.length > 0 ? expiredAll.filter((o: any) => orderIds.includes(String(o.id))) : expiredAll;
+    if (expiredTargets.length > 0) {
+      const extendedExpiryIso = new Date(Date.now() + 15 * 60_000).toISOString();
+      const recoverStmts: D1PreparedStatement[] = expiredTargets.map((eo: any) =>
+        db
+          .prepare(`
+            UPDATE seller_orders
+            SET status = 'PENDING_PAYMENT', expires_at = ?, updated_at = ?
+            WHERE id = ? AND status = 'EXPIRED' AND deleted_at IS NULL
+          `)
+          .bind(extendedExpiryIso, nowIso, eo.id)
+      );
+      recoverStmts.push(
+        db
+          .prepare(`
+            UPDATE seller_parent_orders
+            SET status = 'PENDING_PAYMENT', expires_at = ?, updated_at = ?
+            WHERE id = ? AND status = 'EXPIRED' AND deleted_at IS NULL
+          `)
+          .bind(extendedExpiryIso, nowIso, intent.parent_order_id)
+      );
+      await db.batch(recoverStmts);
+      targetOrders = await loadPendingTargets();
+    }
+  }
+
+  // Tuyệt đối KHÔNG đánh dấu intent = PAID nếu không còn đơn con nào hợp lệ để bàn giao (HIGH-02)
+  if (targetOrders.length === 0) {
+    return {
+      settled: false,
+      noPendingOrders: true,
+      outcome: { deliveredCodes: [], anyManualCode: false, settledCount: 0 },
+    };
+  }
+
+  // CAS transition: PENDING, UNDERPAID hoặc MANUAL_REVIEW có thể chuyển sang PAID
   const casRes: any = await db
     .prepare(`
       UPDATE seller_qr_payment_intents
@@ -1788,7 +1894,7 @@ export async function settleUniversalQrIntentAtomic(params: {
           paid_minor_amount = ?,
           paid_at = ?,
           updated_at = ?
-      WHERE id = ? AND status IN ('PENDING', 'MANUAL_REVIEW')
+      WHERE id = ? AND status IN ('PENDING', 'UNDERPAID', 'MANUAL_REVIEW')
     `)
     .bind(Math.max(0, Math.round(paidMinorAmount)), nowIso, nowIso, intent.id)
     .run();
@@ -1808,45 +1914,46 @@ export async function settleUniversalQrIntentAtomic(params: {
     .run()
     .catch(() => {});
 
-  let orderIds: string[] = [];
+  let outcome: DirectGatewaySettlementOutcome;
   try {
-    const parsed = JSON.parse(intent.order_ids_json || '[]');
-    if (Array.isArray(parsed)) orderIds = parsed.map((x) => String(x)).filter(Boolean);
-  } catch {}
-
-  const pendingOrdersRes = await db
-    .prepare(`
-      SELECT * FROM seller_orders
-      WHERE parent_order_id = ?
-        AND COALESCE(gateway_payee_seller_id, seller_id) = ?
-        AND status = 'PENDING_PAYMENT'
-        AND deleted_at IS NULL
-      ORDER BY created_at ASC
-    `)
-    .bind(intent.parent_order_id, intent.seller_id)
-    .all<any>();
-
-  const allPending = pendingOrdersRes?.results || [];
-  const targetOrders =
-    orderIds.length > 0 ? allPending.filter((o: any) => orderIds.includes(String(o.id))) : allPending;
-
-  if (targetOrders.length === 0) {
-    return { settled: true, outcome: { deliveredCodes: [], anyManualCode: false, settledCount: 0 } };
+    outcome = await settleDirectGatewayOrders({
+      db,
+      env,
+      sellerId: intent.seller_id,
+      paymentMethod: 'DIRECT_UNIVERSAL_QR',
+      paymentChannel: 'DIRECT_UNIVERSAL_QR',
+      gatewayTransId,
+      pendingOrders: targetOrders,
+      parentOrderId: intent.parent_order_id,
+      gatewayFeeVnd: 0,
+      actorTag,
+      ctx: ctx || null,
+    });
+  } catch (err) {
+    await db
+      .prepare(`
+        UPDATE seller_qr_payment_intents
+        SET status = 'MANUAL_REVIEW', paid_at = NULL, updated_at = ?
+        WHERE id = ? AND status = 'PAID'
+      `)
+      .bind(new Date().toISOString(), intent.id)
+      .run()
+      .catch(() => {});
+    throw err;
   }
 
-  const outcome = await settleDirectGatewayOrders({
-    db,
-    env,
-    sellerId: intent.seller_id,
-    paymentMethod: 'DIRECT_UNIVERSAL_QR',
-    paymentChannel: 'DIRECT_UNIVERSAL_QR',
-    gatewayTransId,
-    pendingOrders: targetOrders,
-    parentOrderId: intent.parent_order_id,
-    gatewayFeeVnd: 0,
-    actorTag,
-    ctx: ctx || null,
-  });
+  if (Number(outcome?.settledCount || 0) === 0) {
+    await db
+      .prepare(`
+        UPDATE seller_qr_payment_intents
+        SET status = 'MANUAL_REVIEW', paid_at = NULL, updated_at = ?
+        WHERE id = ? AND status = 'PAID'
+      `)
+      .bind(new Date().toISOString(), intent.id)
+      .run()
+      .catch(() => {});
+    return { settled: false, noPendingOrders: true, outcome };
+  }
 
   // Notify Discord bot if the parent order originated from Discord
   try {

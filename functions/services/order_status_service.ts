@@ -64,6 +64,8 @@ const QR_PAYMENT_METHODS = new Set<string>([
   'direct_momo',
   'direct_crypto',
   'direct_alipay',
+  'direct_universal_qr',
+  'universal_qr_direct',
   'bank_transfer',
 ]);
 
@@ -81,6 +83,7 @@ export function resolvePaymentMethodGroup(params: {
     channel === 'DIRECT_MOMO' ||
     channel === 'DIRECT_CRYPTO' ||
     channel === 'DIRECT_ALIPAY' ||
+    channel === 'DIRECT_UNIVERSAL_QR' ||
     id.startsWith('ORD-QR')
   ) {
     return 'VIETQR';
@@ -105,6 +108,7 @@ export function resolveSpecificSellerPaymentMethod(row: {
   const raw = String(row.payment_method || '').trim().toLowerCase();
   if (raw) return raw;
   const ch = String(row.payment_channel || '').trim().toUpperCase();
+  if (ch === 'DIRECT_UNIVERSAL_QR') return 'universal_qr_direct';
   if (ch === 'DIRECT_CRYPTO') return 'crypto_direct';
   if (ch === 'DIRECT_ALIPAY') return 'alipay_direct';
   if (ch === 'DIRECT_MOMO') return 'momo_direct';

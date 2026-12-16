@@ -183,6 +183,7 @@ async function main() {
       const expectedUnits = usdCentsToTokenRawUnits(chBody.x402.amount_usd_cents, 6);
 
       // 3c. Insufficient confirmations -> 202 CONFIRMING_ONCHAIN + Retry-After: 3
+      const blockTsHex = `0x${Math.floor(Date.now() / 1000).toString(16)}`;
       const mockRpcConfirming: typeof fetch = async (_url, init) => {
         const rpcBody = JSON.parse(String(init?.body || '{}'));
         if (rpcBody.method === 'eth_chainId') {
@@ -190,6 +191,9 @@ async function main() {
         }
         if (rpcBody.method === 'eth_blockNumber') {
           return Response.json({ jsonrpc: '2.0', id: 1, result: '0x100' });
+        }
+        if (rpcBody.method === 'eth_getBlockByNumber') {
+          return Response.json({ jsonrpc: '2.0', id: 1, result: { number: '0x100', timestamp: blockTsHex } });
         }
         return Response.json({
           jsonrpc: '2.0',
@@ -223,6 +227,9 @@ async function main() {
         }
         if (rpcBody.method === 'eth_blockNumber') {
           return Response.json({ jsonrpc: '2.0', id: 1, result: '0x102' });
+        }
+        if (rpcBody.method === 'eth_getBlockByNumber') {
+          return Response.json({ jsonrpc: '2.0', id: 1, result: { number: '0x100', timestamp: blockTsHex } });
         }
         return Response.json({
           jsonrpc: '2.0',

@@ -451,18 +451,115 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const { intent, reused } = await createOrReuseUniversalQrIntent({
-        db: env.DB,
-        env,
-        parentOrderId: parentOrder.id,
-        payeeSellerId: sellerId,
-        orderIds: pendingChildren.map((c: any) => String(c.id)),
-        orderCode: String(parentOrder.parent_order_code || pendingChildren[0]?.order_code || parentOrder.id),
-        amountCore: totalAmountVnd,
-        gateway: qrGw,
-        origin: new URL(request.url).origin,
-        fetchImpl: (context as any).fetchImpl,
-      });
+      const uqrExpiryCaps = pendingChildren
+        .map((c: any) => (c.expires_at ? Date.parse(String(c.expires_at)) : NaN))
+        .filter((ms: number) => Number.isFinite(ms) && ms > Date.now());
+      if (parentOrder.expires_at) {
+        const pMs = Date.parse(String(parentOrder.expires_at));
+        if (Number.isFinite(pMs) && pMs > Date.now()) uqrExpiryCaps.push(pMs);
+      }
+      const uqrOrderExpiresAtIso =
+        uqrExpiryCaps.length > 0
+          ? new Date(uqrExpiryCaps.reduce((min: number, cur: number) => Math.min(min, cur), Date.now() + 15 * 60 * 1000)).toISOString()
+          : null;
+
+      if (missingWholesaleTotal > 0) {
+        if (!sellerOwnerMemberId) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'UNIVERSAL_QR_INELIGIBLE',
+              error: 'Không xác định được Ví Core chủ shop để tạm giữ vốn sỉ đơn liên kết.',
+              fallback_methods: fallbackMethods,
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+        const uqrReserveBatch: D1PreparedStatement[] = [
+          env.DB.prepare(`
+            SELECT CASE
+              WHEN EXISTS (SELECT 1 FROM members WHERE id = ? AND balance >= ?)
+               AND NOT EXISTS (
+                 SELECT 1 FROM seller_orders
+                 WHERE parent_order_id = ? AND COALESCE(gateway_payee_seller_id, seller_id) = ? AND status != 'PENDING_PAYMENT' AND deleted_at IS NULL
+               )
+              THEN 1
+              ELSE json('{"bad_gateway_reserve_invariant')
+            END
+          `).bind(sellerOwnerMemberId, missingWholesaleTotal, parentOrder.id, sellerId),
+          env.DB.prepare(`
+            UPDATE members
+            SET balance = balance - ?, updated_at = ?
+            WHERE id = ? AND balance >= ?
+          `).bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId, missingWholesaleTotal),
+          env.DB.prepare(`
+            UPDATE seller_orders
+            SET payment_method = 'DIRECT_UNIVERSAL_QR',
+                payment_channel = 'DIRECT_UNIVERSAL_QR',
+                updated_at = ?
+            WHERE parent_order_id = ? AND COALESCE(gateway_payee_seller_id, seller_id) = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+          `).bind(nowIso, parentOrder.id, sellerId),
+        ];
+        for (const itemRes of affiliateReservesToAdd) {
+          uqrReserveBatch.push(
+            env.DB.prepare(`
+              UPDATE seller_orders
+              SET affiliate_wholesale_reserved_core = ?, updated_at = ?
+              WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+            `).bind(itemRes.totalReserve, nowIso, itemRes.childId)
+          );
+        }
+        try {
+          await env.DB.batch(uqrReserveBatch);
+        } catch {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
+              error: 'Ví Core chủ gian hàng không đủ hạn mức ứng vốn sỉ khi chuyển sang cổng UNIVERSAL_QR.',
+              fallback_methods: fallbackMethods,
+            }),
+            { status: 409, headers: CORS_HEADERS }
+          );
+        }
+      }
+
+      let intentRes: { intent: any; reused: boolean };
+      try {
+        intentRes = await createOrReuseUniversalQrIntent({
+          db: env.DB,
+          env,
+          parentOrderId: parentOrder.id,
+          payeeSellerId: sellerId,
+          orderIds: pendingChildren.map((c: any) => String(c.id)),
+          orderCode: String(parentOrder.parent_order_code || pendingChildren[0]?.order_code || parentOrder.id),
+          amountCore: totalAmountVnd,
+          gateway: qrGw,
+          origin: new URL(request.url).origin,
+          orderExpiresAtIso: uqrOrderExpiresAtIso,
+          fetchImpl: (context as any).fetchImpl,
+        });
+      } catch (uqrErr) {
+        if (missingWholesaleTotal > 0 && sellerOwnerMemberId) {
+          const rbBatch: D1PreparedStatement[] = [
+            env.DB.prepare('UPDATE members SET balance = balance + ?, updated_at = ? WHERE id = ?')
+              .bind(missingWholesaleTotal, nowIso, sellerOwnerMemberId),
+          ];
+          for (const itemRes of affiliateReservesToAdd) {
+            rbBatch.push(
+              env.DB.prepare(`
+                UPDATE seller_orders
+                SET affiliate_wholesale_reserved_core = MAX(0, COALESCE(affiliate_wholesale_reserved_core, 0) - ?),
+                    updated_at = ?
+                WHERE id = ? AND status = 'PENDING_PAYMENT' AND deleted_at IS NULL
+              `).bind(itemRes.addReserve, nowIso, itemRes.childId)
+            );
+          }
+          await env.DB.batch(rbBatch).catch(() => {});
+        }
+        throw uqrErr;
+      }
+      const { intent, reused } = intentRes;
 
       let pubAcc: Record<string, any> = {};
       try { pubAcc = JSON.parse(qrGw.public_account_json || '{}'); } catch {}

@@ -360,6 +360,13 @@ async function run() {
           if (rpcBody.method === 'eth_blockNumber') {
             return Response.json({ jsonrpc: '2.0', id: 1, result: '0x205' });
           }
+          if (rpcBody.method === 'eth_getBlockByNumber') {
+            return Response.json({
+              jsonrpc: '2.0',
+              id: 1,
+              result: { timestamp: '0x' + Math.floor(Date.now() / 1000).toString(16) },
+            });
+          }
           return Response.json({
             jsonrpc: '2.0',
             id: 1,

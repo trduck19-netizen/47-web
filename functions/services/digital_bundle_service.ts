@@ -206,6 +206,7 @@ async function validateBundleItemsOwnership(
         .prepare(
           `SELECT sp.id, sp.seller_id, sp.status, COALESCE(sp.is_paused, 0) AS is_paused,
                   sp.deleted_at, sp.product_type, sp.fulfillment_mode,
+                  COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id,
                   sp.billing_mode, sp.billing_interval_hours,
                   COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
            FROM seller_products sp
@@ -221,6 +222,7 @@ async function validateBundleItemsOwnership(
         .prepare(
           `SELECT sp.id, sp.seller_id, sp.status, COALESCE(sp.is_paused, 0) AS is_paused,
                   sp.deleted_at, sp.product_type, sp.fulfillment_mode,
+                  COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id,
                   'ONE_TIME' AS billing_mode, 24 AS billing_interval_hours,
                   COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
            FROM seller_products sp
@@ -240,6 +242,13 @@ async function validateBundleItemsOwnership(
         ok: false,
         code: 'BUNDLE_CROSS_SHOP_NOT_ALLOWED',
         error: `Sản phẩm "${productId}" không thuộc gian hàng của bạn (đợt đầu chỉ hỗ trợ combo cùng 1 gian hàng).`,
+      };
+    }
+    if (Number(prodRow.is_affiliate || 0) === 1 || Boolean(prodRow.origin_product_id)) {
+      return {
+        ok: false,
+        code: 'BUNDLE_AFFILIATE_FORBIDDEN',
+        error: `Sản phẩm bán lại liên shop "${productId}" không được phép đưa vào Combo/Bundle.`,
       };
     }
     if ((String(prodRow.status || '') !== 'APPROVED' && String(prodRow.status || '') !== 'ACTIVE') || Number(prodRow.is_paused || 0) === 1) {
@@ -777,6 +786,7 @@ export async function createDigitalBundleQuote(
       .prepare(
         `SELECT bi.*, sp.name AS product_title, sp.price_core, sp.status AS product_status,
                 COALESCE(sp.is_paused, 0) AS is_paused, sp.deleted_at,
+                COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id,
                 sp.fulfillment_mode, sp.stock_quantity AS product_stock_qty,
                 COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode,
                 (
@@ -802,6 +812,7 @@ export async function createDigitalBundleQuote(
       .prepare(
         `SELECT bi.*, sp.name AS product_title, sp.price_core, sp.status AS product_status,
                 COALESCE(sp.is_paused, 0) AS is_paused, sp.deleted_at,
+                COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id,
                 sp.fulfillment_mode, 0 AS product_stock_qty,
                 COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode,
                 (
@@ -838,6 +849,9 @@ export async function createDigitalBundleQuote(
       allowed.deleted_at
     ) {
       return { ok: false, status: 400, code: 'BUNDLE_SKU_NOT_ELIGIBLE', error: `SKU "${sel.product_id}" không nằm trong combo hoặc đã ngừng bán.` };
+    }
+    if (Number(allowed.is_affiliate || 0) === 1 || Boolean(allowed.origin_product_id)) {
+      return { ok: false, status: 400, code: 'BUNDLE_AFFILIATE_FORBIDDEN', error: `Sản phẩm bán lại liên shop "${sel.product_id}" không được phép áp dụng giảm giá Combo/Bundle.` };
     }
     if (sel.quantity > Number(allowed.max_qty_per_bundle || 1)) {
       return {

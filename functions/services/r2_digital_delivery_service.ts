@@ -371,7 +371,7 @@ export async function handleSellerProductReleasesRoute(
       403
     );
   }
-  const auth = await verifyStoreApiAccess(request, env);
+  const auth = await verifyStoreApiAccess(request, env, { requiredRole: 'MANAGE_STOCK' });
   if (!auth.authorized || !auth.seller) {
     return jsonRes(
       { success: false, code: auth.errorCode || auth.code || 'UNAUTHORIZED', error: auth.error || 'Unauthorized' },

@@ -723,6 +723,7 @@ export async function handleBuyerMcpRequest(
           }
         }
 
+        let consumedApprovalId: string | null = null;
         if (keyRecord && !sandbox) {
           const hitlGate = await evaluateBuyerOrderHitlGate({
             db,
@@ -749,6 +750,9 @@ export async function handleBuyerMcpRequest(
               expires_at: hitlGate.expires_at,
               message: 'Order requires human confirmation via Web session before execution.',
             };
+          }
+          if (hitlGate.approvedById) {
+            consumedApprovalId = String(hitlGate.approvedById);
           }
         }
 
@@ -832,6 +836,18 @@ export async function handleBuyerMcpRequest(
         const nowIso = new Date().toISOString();
 
         const batchStmts: D1PreparedStatement[] = [];
+        if (consumedApprovalId) {
+          batchStmts.push(
+            db
+              .prepare(
+                `UPDATE agent_action_approvals
+                 SET status = 'EXECUTED', updated_at = ?
+                 WHERE id = ? AND owner_member_id = ? AND status = 'APPROVED' AND expires_at > ?`
+              )
+              .bind(nowIso, consumedApprovalId, member.id, nowIso),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_approval_replay') END`)
+          );
+        }
         if (keyRecord && dailyCap > 0) {
           batchStmts.push(
             db
@@ -932,6 +948,9 @@ export async function handleBuyerMcpRequest(
           await db.batch(batchStmts);
         } catch (err: any) {
           const msg = String(err?.message || err);
+          if (msg.includes('bad_approval_replay') || (consumedApprovalId && msg.includes('malformed JSON'))) {
+            return toolErr('APPROVAL_ALREADY_USED', 'Approval ID has already been consumed or expired');
+          }
           if (msg.includes('bad_invariant') || msg.includes('incomplete input') || msg.includes('malformed JSON')) {
             return toolErr(
               rfqApplied ? 'RFQ_STOCK_OR_LIMIT_CONFLICT' : 'WALLET_DAILY_LIMIT_EXCEEDED',
@@ -943,15 +962,19 @@ export async function handleBuyerMcpRequest(
           throw err;
         }
 
-        const qrPayload =
-          bankName && bankAccount
-            ? generateVietQrPayload({
-                bankName,
-                accountNumber: bankAccount,
-                amount: totalCore,
-                content: orderCode,
-              })
-            : null;
+        const qrPayload = (() => {
+          if (!bankName || !bankAccount) return null;
+          try {
+            return generateVietQrPayload({
+              bankName,
+              accountNumber: bankAccount,
+              amount: totalCore,
+              content: orderCode,
+            });
+          } catch {
+            return null;
+          }
+        })();
 
         let x402Challenge: ReturnType<typeof buildX402PaymentChallenge> | null = null;
         if (
@@ -1175,10 +1198,14 @@ export async function handleBuyerMcpRequest(
         return { sandbox, bundles: rows?.results || [] };
       }
 
-      // 9. create_bundle_direct_order (Đợt 7.4)
+      // 9. create_bundle_direct_order (Đợt 7.4 — full parity HITL/Trust/Scope/Spend/Stock-Lock, CRITICAL-09)
       if (toolName === 'create_bundle_direct_order') {
         const campaignId = String(args.campaign_id || '').trim();
         const selections = Array.isArray(args.selections) ? args.selections : [];
+        const maxTotalCore =
+          args.max_total_core !== undefined && args.max_total_core !== null
+            ? Number(args.max_total_core)
+            : null;
         if (!campaignId || selections.length === 0) {
           return toolErr('INVALID_BUNDLE_REQUEST', 'campaign_id and selections are required');
         }
@@ -1201,11 +1228,134 @@ export async function handleBuyerMcpRequest(
           return toolErr(qRes.code || 'BUNDLE_QUOTE_FAILED', qRes.error || 'Failed to quote bundle', { http_status: qRes.status });
         }
         const q = qRes.quote;
+        if (scopedSeller && String(q.seller_id) !== String(scopedSeller.id)) {
+          return toolErr('SELLER_SCOPE_MISMATCH', 'Bundle does not belong to the scoped seller store', { http_status: 403 });
+        }
+
+        const bundleSeller = await db
+          .prepare(
+            `SELECT id, slug, name, status, is_vacation, COALESCE(reputation_score, 75) AS reputation_score
+             FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1`
+          )
+          .bind(q.seller_id)
+          .first<any>()
+          .catch(() => null);
+        if (!bundleSeller || String(bundleSeller.status || '').toUpperCase() !== 'ACTIVE' || Number(bundleSeller.is_vacation || 0) === 1) {
+          return toolErr('SELLER_UNAVAILABLE', 'Seller store is not active or is on vacation');
+        }
+        const bundleKeyMinTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
+        if (bundleKeyMinTrust > 0 && Number(bundleSeller.reputation_score ?? 75) < bundleKeyMinTrust) {
+          return toolErr(
+            'SELLER_TRUST_SCORE_BELOW_KEY_MIN',
+            `Seller reputation ${Number(bundleSeller.reputation_score ?? 75)} is below API key min_seller_trust_score (${bundleKeyMinTrust})`,
+            { http_status: 403 }
+          );
+        }
+        const totalPayableCore = Math.max(0, Math.round(Number(q.total_payable_core || 0)));
+        if (totalPayableCore <= 0) {
+          return toolErr('INVALID_PRICE', 'Invalid bundle total price');
+        }
+        if (maxTotalCore !== null && Number.isFinite(maxTotalCore) && totalPayableCore > maxTotalCore) {
+          return toolErr(
+            'MAX_TOTAL_CORE_EXCEEDED',
+            `Bundle total ${totalPayableCore} exceeds caller max_total_core ${maxTotalCore}`
+          );
+        }
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const dailyCap = keyRecord ? Number(keyRecord.daily_spend_limit || 0) : 0;
+        if (keyRecord && dailyCap > 0) {
+          const spentToday = keyRecord.daily_spent_date === todayStr ? Number(keyRecord.daily_spent_today || 0) : 0;
+          if (spentToday + totalPayableCore > dailyCap) {
+            return toolErr(
+              'WALLET_DAILY_LIMIT_EXCEEDED',
+              `Bundle total ${totalPayableCore} exceeds remaining daily_spend_limit (${Math.max(0, dailyCap - spentToday)} / ${dailyCap})`
+            );
+          }
+        }
+
+        const lines: any[] = Array.isArray(q.items) ? q.items : [];
+        let consumedBundleApprovalId: string | null = null;
+        if (keyRecord) {
+          const hitlGate = await evaluateBuyerOrderHitlGate({
+            db,
+            memberId: member.id,
+            keyRecord,
+            sellerId: String(q.seller_id),
+            sellerName: String(bundleSeller.name || bundleSeller.slug || q.seller_id),
+            productId: campaignId,
+            productName: String((q as any).campaign_name || campaignId),
+            quantity: Math.max(1, lines.length),
+            totalCore: totalPayableCore,
+            approvalId: args.approval_id ? String(args.approval_id) : null,
+            actionType: 'CREATE_BUNDLE_DIRECT_ORDER',
+            requireAutonomousApproval: args.require_autonomous_approval === true,
+          });
+          if (!hitlGate.allowed) {
+            return {
+              sandbox: false,
+              status: hitlGate.status,
+              code: 'AWAITING_HUMAN_APPROVAL',
+              action_level: hitlGate.action_level,
+              approval_id: hitlGate.approval_id,
+              approval_url: hitlGate.approval_url,
+              approval_reason: hitlGate.approval_reason,
+              expires_at: hitlGate.expires_at,
+              message: 'Bundle order requires human confirmation via Web session before execution.',
+            };
+          }
+          if (hitlGate.approvedById) {
+            consumedBundleApprovalId = String(hitlGate.approvedById);
+          }
+        }
+
+        const trustEval = await evaluateAndSyncSellerMcpTrust(db, q.seller_id, { actorIp: clientIp });
+        if (trustEval.quarantined || !trustEval.eligible) {
+          return toolErr(
+            trustEval.reasonCode,
+            trustEval.quarantined
+              ? `Seller is temporarily soft-quarantined until ${trustEval.quarantinedUntil}`
+              : 'Seller does not yet meet MCP Trust Gate eligibility (requires ACTIVE, rep >= 85, >= 3 distinct buyers)'
+          );
+        }
+
         const parentOrderId = generateId('bpord');
         const parentCode = `PB${Date.now().toString().slice(-6)}`;
         const nowIso = new Date().toISOString();
         const expIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-        const stmts: D1PreparedStatement[] = [
+        const stmts: D1PreparedStatement[] = [];
+        if (consumedBundleApprovalId) {
+          stmts.push(
+            db
+              .prepare(
+                `UPDATE agent_action_approvals
+                 SET status = 'EXECUTED', updated_at = ?
+                 WHERE id = ? AND owner_member_id = ? AND status = 'APPROVED' AND expires_at > ?`
+              )
+              .bind(nowIso, consumedBundleApprovalId, member.id, nowIso),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_approval_replay') END`)
+          );
+        }
+        if (keyRecord && dailyCap > 0) {
+          stmts.push(
+            db
+              .prepare(
+                `UPDATE user_ai_api_keys
+                 SET daily_spent_today = CASE WHEN daily_spent_date = ? THEN daily_spent_today + ? ELSE ? END,
+                     daily_spent_date = ?,
+                     updated_at = datetime('now')
+                 WHERE id = ?
+                   AND is_active = 1
+                   AND (revoked_at IS NULL OR revoked_at = '')
+                   AND daily_spend_limit > 0
+                   AND (CASE WHEN daily_spent_date = ? THEN daily_spent_today ELSE 0 END) + ? <= daily_spend_limit`
+              )
+              .bind(todayStr, totalPayableCore, totalPayableCore, todayStr, keyRecord.id, todayStr, totalPayableCore),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`)
+          );
+        }
+
+        stmts.push(
           db
             .prepare(
               `INSERT INTO seller_parent_orders (
@@ -1213,23 +1363,55 @@ export async function handleBuyerMcpRequest(
                  payment_method, payment_channel, status, expires_at, created_at, updated_at
                ) VALUES (?, ?, ?, ?, ?, 'QR_SEPAY', 'DIRECT_SEPAY', 'PENDING_PAYMENT', ?, ?, ?)`
             )
-            .bind(parentOrderId, parentCode, member.id, member.email || null, q.total_payable_core, expIso, nowIso, nowIso),
-        ];
+            .bind(parentOrderId, parentCode, member.id, member.email || null, totalPayableCore, expIso, nowIso, nowIso)
+        );
         const childIds: string[] = [];
-        const lines: any[] = Array.isArray(q.items) ? q.items : [];
+        const pickedCodeIds = new Set<string>();
         for (let i = 0; i < lines.length; i++) {
           const ln = lines[i];
           const childId = generateId('bsord');
           childIds.push(childId);
+
+          // Khóa mã tồn kho cho sản phẩm AUTO_VAULT trong combo ngay trong db.batch()
+          const prodMeta = await db
+            .prepare(
+              `SELECT sp.fulfillment_mode, sp.product_type, COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode
+               FROM seller_products sp
+               LEFT JOIN seller_product_digital_configs dc ON dc.product_id = sp.id
+               WHERE sp.id = ? LIMIT 1`
+            )
+            .bind(ln.product_id)
+            .first<{ fulfillment_mode?: string; product_type?: string; delivery_mode?: string }>()
+            .catch(() => null);
+          const fMode = String(prodMeta?.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
+          const dMode = String(prodMeta?.delivery_mode || 'INVENTORY').toUpperCase();
+          let lockedCodeId: string | null = null;
+          if (String(prodMeta?.product_type || 'digital') !== 'physical' && fMode === 'AUTO_VAULT' && dMode === 'INVENTORY') {
+            const availRows = await db
+              .prepare(
+                `SELECT id FROM seller_codes
+                 WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
+                 ORDER BY created_at ASC LIMIT 20`
+              )
+              .bind(ln.product_id, q.seller_id)
+              .all<{ id: string }>();
+            const nextCode = (availRows?.results || []).find((r) => !pickedCodeIds.has(String(r.id)));
+            if (!nextCode?.id) {
+              return toolErr('OUT_OF_STOCK', `Insufficient IN_STOCK codes for bundle item "${ln.product_title || ln.product_id}"`);
+            }
+            lockedCodeId = String(nextCode.id);
+            pickedCodeIds.add(lockedCodeId);
+          }
+
           stmts.push(
             db
               .prepare(
                 `INSERT INTO seller_orders (
                    id, order_code, parent_order_id, buyer_member_id, buyer_email,
                    seller_id, gateway_payee_seller_id, product_id, product_name, game_slug,
-                   price_core, discount_core, bundle_campaign_id, bundle_quote_id,
+                   code_id, price_core, discount_core, bundle_campaign_id, bundle_quote_id,
                    status, payment_method, payment_channel, product_type, expires_at, created_at, updated_at
-                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'universal-digital', ?, ?, ?, ?, 'PENDING_PAYMENT', 'QR_SEPAY', 'DIRECT_SEPAY', 'digital', ?, ?, ?)`
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'universal-digital', ?, ?, ?, ?, ?, 'PENDING_PAYMENT', 'QR_SEPAY', 'DIRECT_SEPAY', 'digital', ?, ?, ?)`
               )
               .bind(
                 childId,
@@ -1241,6 +1423,7 @@ export async function handleBuyerMcpRequest(
                 q.seller_id,
                 ln.product_id,
                 ln.product_title || ln.product_id,
+                lockedCodeId,
                 ln.final_line_core ?? ln.unit_price_core,
                 ln.discount_core ?? 0,
                 campaignId,
@@ -1250,15 +1433,35 @@ export async function handleBuyerMcpRequest(
                 nowIso
               )
           );
+          if (lockedCodeId) {
+            stmts.push(
+              db
+                .prepare(
+                  `UPDATE seller_codes
+                   SET status = 'RESERVED', order_id = ?, updated_at = ?
+                   WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL`
+                )
+                .bind(childId, nowIso, lockedCodeId),
+              db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bundle_stock_invariant') END`)
+            );
+          }
         }
-        await db.batch(stmts);
+        try {
+          await db.batch(stmts);
+        } catch (bundleErr: any) {
+          const msg = String(bundleErr?.message || '');
+          if (msg.includes('bad_approval_replay') || msg.includes('malformed JSON')) {
+            return toolErr('BUNDLE_ORDER_CONFLICT', 'Order failed atomic approval, spend limit, or stock lock invariant');
+          }
+          throw bundleErr;
+        }
         return {
           sandbox: false,
           parent_order_id: parentOrderId,
           order_ids: childIds,
           campaign_id: campaignId,
           quote_id: q.id,
-          total_payable_core: q.total_payable_core,
+          total_payable_core: totalPayableCore,
           status: 'PENDING_PAYMENT',
         };
       }

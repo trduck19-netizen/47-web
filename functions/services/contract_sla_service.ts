@@ -220,7 +220,7 @@ export async function handleSellerDisputeQuickResolveRoute(
   if (extractUserAiKeyFromRequest(request)) {
     return jsonRes({ success: false, code: 'USER_API_KEY_FORBIDDEN', error: 'Forbidden for User AI Keys.' }, 403);
   }
-  const auth = await verifyStoreApiAccess(request, env);
+  const auth = await verifyStoreApiAccess(request, env, { requiredRole: 'MANAGE_STOCK' });
   if (!auth.authorized || !auth.seller) {
     return jsonRes(
       { success: false, code: auth.errorCode || auth.code || 'UNAUTHORIZED', error: auth.error || 'Unauthorized' },

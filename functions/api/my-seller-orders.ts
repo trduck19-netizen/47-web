@@ -109,10 +109,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         }
       }
     }
-    const enrichedOrders = rawOrders.map((o: any) => ({
-      ...o,
-      digital_file_grant: grantByOrderId.get(String(o.id || '')) || null,
-    }));
+    const enrichedOrders = rawOrders.map((o: any) => {
+      const isRefunded = String(o.status || '').toUpperCase() === 'REFUNDED';
+      return {
+        ...o,
+        delivered_code: isRefunded ? null : o.delivered_code,
+        replacement_code: isRefunded ? null : o.replacement_code,
+        digital_file_grant: isRefunded ? null : grantByOrderId.get(String(o.id || '')) || null,
+      };
+    });
 
     const countResult = await env.DB
       .prepare("SELECT COUNT(*) as total FROM seller_orders WHERE buyer_member_id = ?")

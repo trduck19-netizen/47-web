@@ -135,7 +135,7 @@ async function main() {
     sqlite
       .prepare(
         `INSERT INTO user_ai_api_keys (id, member_id, name, key_hash, key_prefix, scopes, wallet_permissions, daily_spend_limit, is_active, created_at)
-         VALUES ('__TEST_VERIFY__uak1', '__TEST_VERIFY__buyer1', 'Buyer Shopping Key', ?, ?, ?, ?, 0, 1, datetime('now'))`
+         VALUES ('__TEST_VERIFY__uak1', '__TEST_VERIFY__buyer1', 'Buyer Shopping Key', ?, ?, ?, ?, 500000, 1, datetime('now'))`
       )
       .run(
         b1Hash,

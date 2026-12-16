@@ -220,10 +220,16 @@ async function compensateDebitedAttempt(params: {
       );
     }
 
-    // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con kênh CORE (tuyệt đối KHÔNG chạm đơn anh em DIRECT_SEPAY / DIRECT_MOMO đã PAID)
+    // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con kênh CORE (tuyệt đối KHÔNG chạm đơn anh em DIRECT_* đã PAID)
     const coreSiblingOrders = childOrders.filter((co: any) => {
       const ch = String(co?.payment_channel || 'CORE').toUpperCase();
-      return ch !== 'DIRECT_SEPAY' && ch !== 'DIRECT_MOMO' && ch !== 'DIRECT_CRYPTO' && ch !== 'DIRECT_ALIPAY';
+      return (
+        ch !== 'DIRECT_SEPAY' &&
+        ch !== 'DIRECT_MOMO' &&
+        ch !== 'DIRECT_CRYPTO' &&
+        ch !== 'DIRECT_ALIPAY' &&
+        ch !== 'DIRECT_UNIVERSAL_QR'
+      );
     });
     for (const co of coreSiblingOrders) {
       compStmts.push(
@@ -241,7 +247,7 @@ async function compensateDebitedAttempt(params: {
             UPDATE seller_orders
             SET status = 'PENDING_PAYMENT', delivered_code = NULL, updated_at = ?
             WHERE id = ? AND status IN ('PAID', 'PROCESSING')
-              AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY')
+              AND UPPER(COALESCE(payment_channel, 'CORE')) NOT IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR')
           `)
           .bind(nowIso, co.id)
       );
@@ -567,6 +573,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       for (const co of settledChildren) {
         if (recordedIds.has(String(co.id))) continue;
+        const coCh = String(co?.payment_channel || 'CORE').toUpperCase();
+        if (
+          coCh === 'DIRECT_SEPAY' ||
+          coCh === 'DIRECT_MOMO' ||
+          coCh === 'DIRECT_CRYPTO' ||
+          coCh === 'DIRECT_ALIPAY' ||
+          coCh === 'DIRECT_UNIVERSAL_QR'
+        ) {
+          continue;
+        }
         const isPhys = co.product_type === 'physical';
         const holdNote = isPhys
           ? `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng vật lý đơn con ${co.order_code} (Bảo chứng 168h, phí sàn 2%)`
@@ -1511,7 +1527,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       (sum: number, co: any) => sum + Math.max(0, Number(co.platform_discount_core || 0)),
       0
     );
-    const effectivePlatDiscount = parentPlatDiscount > 0 ? parentPlatDiscount : childPlatDiscountSum;
+    const nonPendingSiblingRow = await env.DB.prepare(`
+      SELECT COUNT(*) AS cnt
+      FROM seller_orders
+      WHERE parent_order_id = ? AND deleted_at IS NULL AND status != 'PENDING_PAYMENT'
+    `)
+      .bind(parentOrder.id)
+      .first<{ cnt?: number }>()
+      .catch(() => ({ cnt: 0 }));
+    const hasNonPendingSibling = Number(nonPendingSiblingRow?.cnt || 0) > 0;
+    const rawEffectivePlatDiscount =
+      childPlatDiscountSum > 0
+        ? Math.min(parentPlatDiscount > 0 ? parentPlatDiscount : childPlatDiscountSum, childPlatDiscountSum)
+        : hasNonPendingSibling
+          ? 0
+          : parentPlatDiscount;
+    const effectivePlatDiscount = Math.min(rawEffectivePlatDiscount, totalBeforePlat);
     const totalToPay = Math.max(1, totalBeforePlat - effectivePlatDiscount);
 
     // 3.95 Dry-run Quota Check TRƯỚC kiểm tra số dư ví (chống oracle 400 vs 403 dò số dư)

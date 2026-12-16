@@ -1281,7 +1281,7 @@ export async function releaseDirectGatewayOrderAtomic(
   const statusGuardSql = params.requirePaidStatusOnly
     ? `status = 'PAID'`
     : `COALESCE(UPPER(status), '') NOT IN (${blockedStatusesSql})`;
-  const orderWhereSql = `id = ? AND ${statusGuardSql} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)`;
+  const orderWhereSql = `id = ? AND ${statusGuardSql} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1)`;
 
   const entryConds: string[] = [`EXISTS (SELECT 1 FROM seller_orders WHERE ${orderWhereSql})`];
   const entryBinds: any[] = [order.id];
@@ -1419,7 +1419,7 @@ export async function releaseDirectGatewayOrderAtomic(
       const freshStatus = String(freshOrd?.status || '').toUpperCase();
       const freshChannel = String(freshOrd?.payment_channel || params.paymentChannelUpper || '').toUpperCase();
       const isDirectPendingManual =
-        (freshChannel === 'DIRECT_SEPAY' || freshChannel === 'DIRECT_MOMO' || freshChannel === 'DIRECT_CRYPTO' || freshChannel === 'DIRECT_ALIPAY') &&
+        (freshChannel === 'DIRECT_SEPAY' || freshChannel === 'DIRECT_MOMO' || freshChannel === 'DIRECT_CRYPTO' || freshChannel === 'DIRECT_ALIPAY' || freshChannel === 'DIRECT_UNIVERSAL_QR') &&
         Number(freshOrd?.pending_manual_code || 0) === 1;
       const blockedStatuses = new Set([
         'COMPLETED',
@@ -1520,7 +1520,7 @@ export async function releaseEscrowOrderAtomic(
     const statusGuard = params.requirePaidOrDeliveredOnly
       ? `UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = ''`
       : `UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedSql})`;
-    const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)`;
+    const orderWhere = `id = ? AND ${statusGuard} AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1)`;
 
     const resLedgerId = `ledg_rel_res_${order.id}`;
     const supLedgerId = `ledg_rel_sup_${order.id}`;
@@ -1728,8 +1728,8 @@ export async function releaseEscrowOrderAtomic(
 
   const tableGuardSql = params.isSellerOrderTable
     ? params.requirePaidOrDeliveredOnly
-      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = '' AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1))`
-      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql}) AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1))`
+      ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING') AND TRIM(COALESCE(report_reason, '')) = '' AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1))`
+      : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql}) AND released_at IS NULL AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1))`
     : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND UPPER(COALESCE(escrow_status, '')) IN (${ordersEscrowAllowedSql}) AND UPPER(COALESCE(status, '')) NOT IN ('PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'RETURNED', 'COMPLETED') AND released_at IS NULL)`;
 
   const updateOrderStmt = params.isSellerOrderTable
@@ -1743,7 +1743,7 @@ export async function releaseEscrowOrderAtomic(
            WHERE id = ?
              AND released_at IS NULL
              AND UPPER(COALESCE(status, '')) NOT IN (${sellerBlockedStdSql})
-             AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)`
+             AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1)`
         )
         .bind(nowIso, feeCore, nowIso, order.id)
     : db
@@ -1917,7 +1917,7 @@ export async function releaseDueSellerOrders(
       SELECT * FROM seller_orders
       WHERE UPPER(COALESCE(status, '')) IN ('PAID', 'DELIVERED', 'SHIPPING')
         AND TRIM(COALESCE(report_reason, '')) = ''
-        AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY') AND COALESCE(pending_manual_code, 0) = 1)
+        AND NOT (UPPER(COALESCE(payment_channel, '')) IN ('DIRECT_SEPAY', 'DIRECT_MOMO', 'DIRECT_CRYPTO', 'DIRECT_ALIPAY', 'DIRECT_UNIVERSAL_QR') AND COALESCE(pending_manual_code, 0) = 1)
         AND hold_until IS NOT NULL
         AND datetime(hold_until) <= datetime('now')
         AND released_at IS NULL
@@ -1943,7 +1943,8 @@ export async function releaseDueSellerOrders(
         paymentChannelUpper === 'DIRECT_SEPAY' ||
         paymentChannelUpper === 'DIRECT_MOMO' ||
         paymentChannelUpper === 'DIRECT_CRYPTO' ||
-        paymentChannelUpper === 'DIRECT_ALIPAY'
+        paymentChannelUpper === 'DIRECT_ALIPAY' ||
+        paymentChannelUpper === 'DIRECT_UNIVERSAL_QR'
       ) {
         const directRes = await releaseDirectGatewayOrderAtomic(db, order, {
           actor,
@@ -2100,7 +2101,8 @@ export async function runDailyReconciliation(
       payChannelUpper === 'DIRECT_SEPAY' ||
       payChannelUpper === 'DIRECT_MOMO' ||
       payChannelUpper === 'DIRECT_CRYPTO' ||
-      payChannelUpper === 'DIRECT_ALIPAY';
+      payChannelUpper === 'DIRECT_ALIPAY' ||
+      payChannelUpper === 'DIRECT_UNIVERSAL_QR';
     if (isDirectOrder) {
       matchedCount++;
     } else {
@@ -2302,10 +2304,13 @@ function removeVietnameseAccents(str: string): string {
 }
 
 export const BANK_BIN_MAP: Record<string, string> = {
+  // Complete Vietnam NAPAS Bank BIN directory (SSOT)
   TPBANK: '970423',
   TPB: '970423',
+  TIENPHONGBANK: '970423',
   MBBANK: '970422',
   MB: '970422',
+  QUANDOI: '970422',
   VIETCOMBANK: '970436',
   VCB: '970436',
   VIETINBANK: '970415',
@@ -2313,23 +2318,104 @@ export const BANK_BIN_MAP: Record<string, string> = {
   TECHCOMBANK: '970407',
   TCB: '970407',
   VPBANK: '970432',
+  VPB: '970432',
   ACB: '970416',
+  ACHAU: '970416',
   BIDV: '970418',
   SACOMBANK: '970403',
+  STB: '970403',
+  EXIMBANK: '970431',
+  EIB: '970431',
   MSB: '970426',
+  MARITIMEBANK: '970426',
   VIB: '970441',
   SHB: '970443',
   HDBANK: '970437',
+  HDB: '970437',
   OCB: '970448',
+  PHUONGDONG: '970448',
   AGRIBANK: '970405',
+  VBARD: '970405',
+  LPBANK: '970449',
+  LIENVIETPOSTBANK: '970449',
+  LPB: '970449',
+  NAMABANK: '970428',
+  NAB: '970428',
+  SEABANK: '970440',
+  ABBANK: '970425',
+  ANBINH: '970425',
+  BACABANK: '970409',
+  BAB: '970409',
+  BAOVIETBANK: '970438',
+  BVB: '970438',
+  CAKE: '546034',
+  UBANK: '546035',
+  TIMO: '963388',
+  VIETABANK: '970427',
+  VAB: '970427',
+  VIETBANK: '970433',
+  VIETCAPITALBANK: '970454',
+  BVBANK: '970454',
+  BANVIET: '970454',
+  KIENLONGBANK: '970452',
+  KLB: '970452',
+  NCB: '970419',
+  PGBANK: '970430',
+  PVCOMBANK: '970412',
+  SAIGONBANK: '970400',
+  SGB: '970400',
+  SCB: '970429',
+  SHINHAN: '970424',
+  SHINHANBANK: '970424',
+  WOORI: '970457',
+  WOORIBANK: '970457',
+  HSBC: '458761',
+  STANDARDCHARTERED: '970410',
+  PUBLICBANK: '970439',
+  CIMB: '422589',
+  UOB: '970458',
+  CBBANK: '970444',
+  GPBANK: '970408',
+  OCEANBANK: '970414',
+  COOPBANK: '970446',
+  INDOVINABANK: '970434',
+  IVB: '970434',
+  VRB: '970421',
+  DONGABANK: '970406',
+  DAB: '970406',
+  VIKKI: '970406',
 };
 
+const SORTED_LONG_BANK_BIN_ENTRIES = Object.entries(BANK_BIN_MAP)
+  .filter(([k]) => k.length >= 4)
+  .sort((a, b) => b[0].length - a[0].length);
+
+const VALID_DIRECT_NAPAS_BINS = new Set<string>(Object.values(BANK_BIN_MAP));
+
 export function getBankBin(bankName: string): string {
-  const clean = (bankName || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  for (const [key, bin] of Object.entries(BANK_BIN_MAP)) {
+  const raw = removeVietnameseAccents(String(bankName || '')).toUpperCase().trim();
+  const clean = raw.replace(/[^A-Z0-9]/g, '');
+  if (!clean) {
+    throw new Error('INVALID_VIETQR_BANK: Thiếu tên ngân hàng hoặc mã BIN VietQR.');
+  }
+  // 1. Direct 6-digit NAPAS/VietQR BIN pass-through
+  if (/^9704\d{2}$/.test(clean) || VALID_DIRECT_NAPAS_BINS.has(clean)) {
+    return clean;
+  }
+  // 2. Exact normalized match (handles MB, VCB, ACB, TPB, SACOMBANK, EXIMBANK, etc.)
+  if (BANK_BIN_MAP[clean]) {
+    return BANK_BIN_MAP[clean];
+  }
+  // 3. Word-token match for short abbreviations (e.g., "MB Bank", "NH VCB") — prevents MB matching SACOMBANK/EXIMBANK
+  const tokens = raw.split(/[^A-Z0-9]+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (BANK_BIN_MAP[tok]) return BANK_BIN_MAP[tok];
+  }
+  // 4. Substring match ONLY for unambiguous >= 4-char names sorted longest-first
+  for (const [key, bin] of SORTED_LONG_BANK_BIN_ENTRIES) {
     if (clean.includes(key)) return bin;
   }
-  return '970423'; // Default TPBank BIN
+  throw new Error(`INVALID_VIETQR_BANK: Ngân hàng "${String(bankName || '').trim().slice(0, 60)}" chưa khớp mã BIN NAPAS hợp lệ.`);
 }
 
 export function tlv(tag: string, value: string): string {

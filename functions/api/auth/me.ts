@@ -594,6 +594,13 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
     if (isPasswordChanged) {
+      // Thu hồi đồng bộ toàn bộ Personal User AI API Keys khi đổi mật khẩu (HIGH-05)
+      await env.DB.prepare(`
+        UPDATE user_ai_api_keys
+        SET is_active = 0, revoked_at = datetime('now'), updated_at = datetime('now')
+        WHERE member_id = ? AND is_active = 1
+      `).bind(member.id).run().catch(() => {});
+
       const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)

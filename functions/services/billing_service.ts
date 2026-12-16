@@ -15,7 +15,9 @@ import {
   isValidEvmWalletAddress,
   normalizeCryptoProvider,
   normalizeX402Network,
+  verifyX402OnChainPaymentRpc,
 } from './seller_crypto_service';
+import { convertVndToMinorUnits, getFxRates } from './fx_rate_service';
 import {
   type DirectSepaySettleResult,
   SellerSepayConfigError,
@@ -922,6 +924,21 @@ export async function settleSubscriptionCycleFromX402Direct(
     return { ok: false, code: 'X402_DIRECT_NOT_ACTIVE' };
   }
 
+  const cryptoCfg = await db
+    .prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+    .bind(input.sellerId)
+    .first<SellerCryptoConfigRow>()
+    .catch(() => null);
+  const cfgNetwork = cryptoCfg ? normalizeX402Network(cryptoCfg.x402_network) : null;
+  const sellerWallet = String(cryptoCfg?.x402_wallet_address || '').trim();
+  if (!cryptoCfg || normalizeCryptoProvider(cryptoCfg.provider) !== 'X402_DIRECT' || !cfgNetwork || !isValidEvmWalletAddress(sellerWallet)) {
+    return { ok: false, code: 'X402_DIRECT_NOT_CONFIGURED' };
+  }
+  const reqNetwork = normalizeX402Network(input.network);
+  if (!reqNetwork || reqNetwork !== cfgNetwork) {
+    return { ok: false, code: 'X402_NETWORK_MISMATCH' };
+  }
+
   const cycle = input.cycleId
     ? await db
         .prepare(
@@ -950,7 +967,7 @@ export async function settleSubscriptionCycleFromX402Direct(
     return { ok: false, code: 'BILLING_CYCLE_NOT_FOUND' };
   }
 
-  const existingTxTag = `x402:${input.network}:${txHashClean}`;
+  const existingTxTag = `x402:${cfgNetwork}:${txHashClean}`;
   if (cycle.status === 'PAID') {
     const expUnix = Math.floor(Date.parse(String(cycle.period_end || new Date().toISOString())) / 1000);
     return {
@@ -962,18 +979,53 @@ export async function settleSubscriptionCycleFromX402Direct(
     };
   }
 
-  const replayRow = await db
-    .prepare('SELECT id FROM seller_billing_cycles WHERE matched_sepay_tx_id = ? LIMIT 1')
-    .bind(existingTxTag)
-    .first<{ id?: string }>()
-    .catch(() => null);
-  if (replayRow?.id) {
+  const [replayRow, crossOrderReplay] = await Promise.all([
+    db
+      .prepare('SELECT id FROM seller_billing_cycles WHERE matched_sepay_tx_id = ? LIMIT 1')
+      .bind(existingTxTag)
+      .first<{ id?: string }>()
+      .catch(() => null),
+    db
+      .prepare('SELECT id FROM seller_crypto_transactions WHERE pay_currency = ? AND LOWER(tx_hash) = ? LIMIT 1')
+      .bind(cfgNetwork, txHashClean)
+      .first<{ id?: string }>()
+      .catch(() => null),
+  ]);
+  if (replayRow?.id || crossOrderReplay?.id) {
     return { ok: false, code: 'X402_TX_REPLAY_DETECTED' };
   }
 
   const expectedAmount = Math.round(Number(cycle.amount_vnd || 0));
   if (Math.round(Number(input.amountVnd || 0)) < expectedAmount) {
     return { ok: false, code: 'X402_AMOUNT_UNDERPAID' };
+  }
+
+  // Bắt buộc xác minh on-chain thật qua EVM JSON-RPC (chống giả mạo txHash không cần tiền thật — HIGH-03)
+  const fxRates = await getFxRates(db);
+  const expectedUsdCents = convertVndToMinorUnits(expectedAmount, 'USD', fxRates).amountMinor;
+  const rawCreated = String(cycle.created_at || '').trim();
+  const normalizedCreated =
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(rawCreated) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(rawCreated)
+      ? `${rawCreated.replace(' ', 'T')}Z`
+      : rawCreated;
+  const cycleCreatedMs = Date.parse(normalizedCreated);
+  const minCycleSec = Number.isFinite(cycleCreatedMs) ? Math.floor(cycleCreatedMs / 1000) : null;
+
+  let rpcVerify: Awaited<ReturnType<typeof verifyX402OnChainPaymentRpc>>;
+  try {
+    rpcVerify = await verifyX402OnChainPaymentRpc({
+      network: cfgNetwork,
+      sellerWallet,
+      txHash: txHashClean,
+      expectedUsdCents,
+      minBlockTimestampSec: minCycleSec,
+      fetchImpl: env.fetchImpl,
+    });
+  } catch (err: any) {
+    return { ok: false, code: String(err?.code || 'X402_RPC_VERIFY_FAILED') };
+  }
+  if (!rpcVerify.ok) {
+    return { ok: false, code: rpcVerify.result.code || 'X402_ONCHAIN_VERIFY_FAILED' };
   }
 
   const nowIso = new Date().toISOString();

@@ -57,6 +57,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         so.price_core,
         so.delivered_code,
         so.replacement_code as order_replacement_code,
+        so.is_affiliate_order,
+        so.supplier_seller_id,
         so.hold_until,
         so.status as order_status,
         m.username as buyer_username
@@ -86,6 +88,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     binds.push(limit, offset);
 
     const rowsRes = await env.DB.prepare(sql).bind(...binds).all<any>();
+    const scopeUpper = String(storeAuth.scope || '').toUpperCase();
+    const isReadOnlyCaller = storeAuth.role === 'VIEW_ORDERS' || scopeUpper === 'READ_ONLY';
+    const safeDisputes = (rowsRes?.results || []).map((row: any) => {
+      const isAffiliateReseller =
+        Number(row.is_affiliate_order || 0) === 1 &&
+        Boolean(row.supplier_seller_id) &&
+        String(row.supplier_seller_id) !== String(seller.id);
+      const isRefunded = String(row.order_status || '').toUpperCase() === 'REFUNDED';
+      if (isReadOnlyCaller || isAffiliateReseller || isRefunded) {
+        return {
+          ...row,
+          delivered_code: null,
+          order_replacement_code: null,
+          code_masked: true,
+        };
+      }
+      return row;
+    });
 
     return new Response(
       JSON.stringify({
@@ -93,7 +113,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         seller_id: seller.id,
         seller_name: seller.name,
         unresolved_count: Number(countUnresolvedRow?.unresolved_count) || 0,
-        disputes: rowsRes?.results || [],
+        disputes: safeDisputes,
         pagination: {
           page,
           limit,

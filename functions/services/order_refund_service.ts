@@ -1187,7 +1187,7 @@ export async function executeAdminOrderRefundAuthoritative(
   }
 
   const paymentChannel = String(so.payment_channel || 'CORE').toUpperCase().trim();
-  const isDirectGateway = paymentChannel === 'DIRECT_SEPAY' || paymentChannel === 'DIRECT_MOMO' || paymentChannel === 'DIRECT_CRYPTO' || paymentChannel === 'DIRECT_ALIPAY';
+  const isDirectGateway = paymentChannel === 'DIRECT_SEPAY' || paymentChannel === 'DIRECT_MOMO' || paymentChannel === 'DIRECT_CRYPTO' || paymentChannel === 'DIRECT_ALIPAY' || paymentChannel === 'DIRECT_UNIVERSAL_QR';
   const isOrderAlreadyReleased = Boolean(so.released_at || rawUpperStatus === 'COMPLETED');
   const sellerId = String(so.seller_id || '').trim();
   const supplierSellerId = String(so.supplier_seller_id || '').trim();
@@ -1513,6 +1513,13 @@ export async function executeAdminOrderRefundAuthoritative(
     }
   }
 
+  const hasDigitalFileGrantsTbl = Boolean(
+    await db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='digital_file_grants' LIMIT 1")
+      .first<{ name?: string }>()
+      .catch(() => null)
+  );
+
   const stmts: D1PreparedStatement[] = [
     // 0. Atomic Entry Guard
     db
@@ -1530,7 +1537,7 @@ export async function executeAdminOrderRefundAuthoritative(
       .prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
       .bind(receiptKey, JSON.stringify(receiptObj), nowIso),
 
-    // 2. Conditional seller_orders transition -> REFUNDED (redact plaintext codes on RECALLED)
+    // 2. Conditional seller_orders transition -> REFUNDED (luôn xóa plaintext codes khi hoàn tiền — CRITICAL-08)
     db
       .prepare(
         `UPDATE seller_orders
@@ -1539,16 +1546,24 @@ export async function executeAdminOrderRefundAuthoritative(
              resolution_type = 'REFUND',
              resolution_note = ?,
              resolved_at = ?,
-             delivered_code = CASE WHEN ? = 'RECALLED' THEN NULL ELSE delivered_code END,
-             replacement_code = CASE WHEN ? = 'RECALLED' THEN NULL ELSE replacement_code END,
+             delivered_code = NULL,
+             replacement_code = NULL,
              updated_at = ?
          WHERE id = ?
            AND deleted_at IS NULL
            AND COALESCE(UPPER(status), '') != 'REFUNDED'
            ${sellerReleasePinSql}`
       )
-      .bind(refundAmount, reason, nowIso, codeDisposition, codeDisposition, nowIso, orderId),
+      .bind(refundAmount, reason, nowIso, nowIso, orderId),
   ];
+
+  if (hasDigitalFileGrantsTbl) {
+    stmts.push(
+      db
+        .prepare("UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'")
+        .bind(nowIso, orderId)
+    );
+  }
 
   // 3. Code / physical stock handling (recall BOTH code_id & replacement_code_id; restore origin_product_id for affiliate)
   if (codeDisposition === 'RECALLED' && allCodeIdsToRecall.length > 0) {

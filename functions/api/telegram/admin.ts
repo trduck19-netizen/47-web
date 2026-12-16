@@ -63,7 +63,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
   try {
     // 1. Thống kê số user liên kết
     const linkedUserRes: any = await env.DB.prepare(
-      'SELECT COUNT(*) as count FROM members WHERE telegram_chat_id IS NOT NULL AND telegram_chat_id != "" AND telegram_chat_id NOT LIKE "web:%"'
+      "SELECT COUNT(*) as count FROM members WHERE telegram_chat_id IS NOT NULL AND telegram_chat_id != '' AND telegram_chat_id NOT LIKE 'web:%'"
     ).first();
     const totalLinkedUsers = linkedUserRes?.count || 0;
 
@@ -148,8 +148,14 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
       bot_username: effectiveConfig.bot_username,
       group_link: effectiveConfig.group_link,
       admin_chat_id: effectiveConfig.admin_chat_id,
-      webhook_secret: effectiveConfig.webhook_secret,
-      notify_key: effectiveConfig.notify_key,
+      webhook_secret: effectiveConfig.webhook_secret
+        ? `${effectiveConfig.webhook_secret.slice(0, 4)}***${effectiveConfig.webhook_secret.slice(-4)}`
+        : '',
+      has_webhook_secret: Boolean(effectiveConfig.webhook_secret),
+      notify_key: effectiveConfig.notify_key
+        ? `${effectiveConfig.notify_key.slice(0, 4)}***${effectiveConfig.notify_key.slice(-4)}`
+        : '',
+      has_notify_key: Boolean(effectiveConfig.notify_key),
     };
 
     return new Response(
@@ -317,9 +323,40 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
 
     const customUrl = (body.webhook_url || 'https://universal-mall-shop.pages.dev/api/telegram/webhook').trim();
+    const reqHost = (() => {
+      try { return new URL(request.url).hostname.toLowerCase(); } catch { return ''; }
+    })();
+    const allowedTelegramHosts = new Set<string>([
+      'universal-mall-shop.pages.dev',
+      'admin-universal-mall.pages.dev',
+      ...(reqHost ? [reqHost] : []),
+    ]);
+    let parsedWebhookUrl: URL;
+    try {
+      parsedWebhookUrl = new URL(customUrl);
+    } catch {
+      return new Response(
+        JSON.stringify({ success: false, code: 'INVALID_WEBHOOK_URL', error: 'URL Telegram Webhook không hợp lệ.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+    if (
+      parsedWebhookUrl.protocol !== 'https:' ||
+      !allowedTelegramHosts.has(parsedWebhookUrl.hostname.toLowerCase()) ||
+      parsedWebhookUrl.pathname !== '/api/telegram/webhook'
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'INVALID_WEBHOOK_URL',
+          error: 'URL Telegram Webhook phải thuộc tên miền hợp lệ của sàn với đường dẫn /api/telegram/webhook (HTTPS).',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
     const secret = (effectiveConfig.webhook_secret || env.TELEGRAM_WEBHOOK_SECRET || '').trim();
 
-    const res = await setTelegramWebhook(botToken, customUrl, secret || undefined);
+    const res = await setTelegramWebhook(botToken, parsedWebhookUrl.toString(), secret || undefined);
     return new Response(JSON.stringify({ success: res.ok, result: res }), {
       status: res.ok ? 200 : 400,
       headers: CORS_HEADERS,

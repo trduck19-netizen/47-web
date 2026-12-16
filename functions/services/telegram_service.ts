@@ -656,9 +656,15 @@ export async function saveTelegramConfigToDb(env: any, config: Partial<TelegramC
       group_id: config.group_id !== undefined ? config.group_id.trim() : existing.group_id,
       bot_username: config.bot_username !== undefined ? config.bot_username.trim().replace(/^@/, '') : existing.bot_username,
       group_link: config.group_link !== undefined ? config.group_link.trim() : existing.group_link,
-      webhook_secret: config.webhook_secret !== undefined ? config.webhook_secret.trim() : existing.webhook_secret,
+      webhook_secret:
+        config.webhook_secret !== undefined && !config.webhook_secret.includes('***')
+          ? config.webhook_secret.trim()
+          : existing.webhook_secret,
       admin_chat_id: config.admin_chat_id !== undefined ? config.admin_chat_id.trim() : existing.admin_chat_id,
-      notify_key: config.notify_key !== undefined ? config.notify_key.trim() : existing.notify_key,
+      notify_key:
+        config.notify_key !== undefined && !config.notify_key.includes('***')
+          ? config.notify_key.trim()
+          : existing.notify_key,
     };
 
     await env.DB.prepare(`

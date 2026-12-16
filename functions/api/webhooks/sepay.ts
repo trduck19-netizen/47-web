@@ -5,11 +5,8 @@ import {
   logAdminAudit,
   recordSepayExceptionD1,
   checkAndExpireOrdersD1,
-  checkAndExpireSellerOrdersD1,
 } from '../../services/d1_service';
 import {
-  decryptCode,
-  getMarketplaceConfig,
   readPlatformWalletEnabledStrict,
 } from '../../services/marketplace_service';
 import {
@@ -21,7 +18,6 @@ import { isDummySepayApiKey } from '../admin/sepay/config';
 import {
   ORDER_EPOCH_COALESCE_WINDOW_MS,
   bumpCatalogEpochCoalesced,
-  checkAnyProductStockDepleted,
 } from '../../services/cache_service';
 
 interface Env {
@@ -134,6 +130,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       sanitizeConfiguredSepayKey(env.SEPAY_API_KEY);
     let configuredPrefix = 'UM';
     let autoCreditRatio = 1;
+    let configuredAccountNumber = '';
     try {
       const [sepaySetting, privSetting] = await Promise.all([
         env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_sepay_v4' LIMIT 1").first<any>().catch(() => null),
@@ -145,12 +142,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (!configuredApiKey) {
           configuredApiKey = sanitizeConfiguredSepayKey(parsedPriv?.apiKey);
         }
+        if (!configuredAccountNumber && typeof parsedPriv?.accountNumber === 'string') {
+          configuredAccountNumber = parsedPriv.accountNumber.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+        }
       }
 
       if (sepaySetting?.value) {
         const parsed = typeof sepaySetting.value === 'string' ? JSON.parse(sepaySetting.value) : sepaySetting.value;
         if (!configuredApiKey) {
           configuredApiKey = sanitizeConfiguredSepayKey(parsed?.apiKey);
+        }
+        if (!configuredAccountNumber && typeof parsed?.accountNumber === 'string') {
+          configuredAccountNumber = parsed.accountNumber.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
         }
         if (parsed?.paymentPrefix && typeof parsed.paymentPrefix === 'string') {
           configuredPrefix = parsed.paymentPrefix.trim().toUpperCase() || 'UM';
@@ -253,6 +256,32 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({ success: false, message: 'Thiếu mã định danh giao dịch (transaction_id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
+    }
+
+    // 3b. Đối chiếu STK nhận với cấu hình wcg_admin_sepay_v4.accountNumber nếu đã cấu hình (HIGH-04)
+    if (configuredAccountNumber) {
+      const incomingAccNorm = accountNumber.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+      if (!incomingAccNorm || incomingAccNorm !== configuredAccountNumber) {
+        await recordSepayExceptionD1(env.DB, {
+          transactionId,
+          gateway,
+          accountNumber,
+          amount,
+          content,
+          status: 'FAILED',
+          note: `ACCOUNT_MISMATCH: STK nhận "${accountNumber}" không khớp STK nhận của Sàn (${configuredAccountNumber}). Không cộng tiền.`,
+          action: 'SEPAY_EXCEPTION',
+        });
+        return new Response(
+          JSON.stringify({
+            success: true,
+            status: 'ACCOUNT_MISMATCH',
+            message: 'Số tài khoản nhận trong webhook không khớp cấu hình tài khoản của Sàn. Đã ghi nhận ngoại lệ.',
+            transactionId,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
     }
 
     // 4. Kiểm tra Idempotency trước khi xử lý (nếu transaction_id đã tồn tại)
@@ -490,441 +519,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4c. Kiểm tra xem giao dịch có phải là thanh toán ĐƠN HÀNG SÀN TMĐT (Seller Child Order)
+    // 4c. ĐÓNG NHÁNH LEGACY: Tuyệt đối không tất toán đơn sàn seller_orders qua webhook Sàn (HIGH-04)
+    // Mọi đơn gian hàng chỉ được thanh toán bằng Ví Core (pay-core) hoặc Webhook SePay riêng của gian hàng.
     if (orderIdMatch) {
       const orderCandidate = orderIdMatch[1].trim();
       const matchedSellerOrder = await env.DB.prepare(
-        "SELECT * FROM seller_orders WHERE (id = ? OR order_code = ?) COLLATE NOCASE LIMIT 1"
+        "SELECT id, order_code, buyer_member_id FROM seller_orders WHERE (id = ? OR order_code = ?) COLLATE NOCASE LIMIT 1"
       ).bind(orderCandidate, orderCandidate).first<any>();
 
       if (matchedSellerOrder) {
         const orderCode = matchedSellerOrder.order_code || matchedSellerOrder.id;
-        const buyerId = matchedSellerOrder.buyer_member_id;
-
-        // TÌNH HUỐNG 1 (Trùng thanh toán): Đơn hàng sàn đã hoàn tất trước đó
-        if (matchedSellerOrder.status === 'PAID' || matchedSellerOrder.status === 'COMPLETED' || matchedSellerOrder.status === 'DELIVERED') {
-          const dupNote = `DUPLICATE_PAYMENT: Đơn hàng sàn ${orderCode} đã hoàn tất trước đó, khách chuyển tiền lần 2 (+${amount.toLocaleString('vi-VN')}đ). Không giao thêm mã. Chờ admin xử lý.`;
-          await recordSepayExceptionD1(env.DB, {
-            transactionId,
-            gateway,
-            accountNumber,
-            amount,
-            content,
-            orderId: matchedSellerOrder.id,
-            memberId: buyerId,
-            status: 'FAILED',
-            note: dupNote,
-            action: 'SEPAY_DUPLICATE_PAYMENT',
-          });
-
-          return new Response(
-            JSON.stringify({
-              success: true,
-              status: 'DUPLICATE_PAYMENT',
-              message: `Đơn hàng sàn ${orderCode} đã hoàn tất trước đó. Không giao thêm mã. Ghi nhận giao dịch lần 2 để quản trị viên xử lý thủ công.`,
-              transactionId,
-              orderId: matchedSellerOrder.id,
-            }),
-            { status: 200, headers: CORS_HEADERS }
-          );
-        }
-
-        // TÌNH HUỐNG 2: Đơn hàng sàn đã hết hạn (> 15 phút) hoặc đã bị hủy
-        const isOrderExpired = matchedSellerOrder.status === 'CANCELLED' ||
-          matchedSellerOrder.status === 'EXPIRED' ||
-          (matchedSellerOrder.expires_at && new Date(matchedSellerOrder.expires_at).getTime() <= Date.now());
-
-        if (isOrderExpired) {
-          await checkAndExpireSellerOrdersD1(env.DB, matchedSellerOrder.id);
-          const expNote = `EXPIRED_PAYMENT: Khách chuyển tiền (+${amount.toLocaleString('vi-VN')}đ) sau khi đơn sàn ${orderCode} đã hết hạn 15 phút (mã đã trả về kho). Không giao mã. Chờ admin xử lý.`;
-          await recordSepayExceptionD1(env.DB, {
-            transactionId,
-            gateway,
-            accountNumber,
-            amount,
-            content,
-            orderId: matchedSellerOrder.id,
-            memberId: buyerId,
-            status: 'FAILED',
-            note: expNote,
-            action: 'SEPAY_EXPIRED_PAYMENT',
-          });
-
-          return new Response(
-            JSON.stringify({
-              success: true,
-              status: 'EXPIRED_PAYMENT',
-              message: `Đơn hàng sàn ${orderCode} đã hết hạn (quá 15 phút). Không giao mã. Đã ghi nhận khoản tiền để quản trị viên xử lý thủ công.`,
-              transactionId,
-              orderId: matchedSellerOrder.id,
-            }),
-            { status: 200, headers: CORS_HEADERS }
-          );
-        }
-
-        // TÌNH HUỐNG 3: Chuyển thiếu tiền
-        const requiredAmount = Number(matchedSellerOrder.price_core || 0);
-        if (amount < requiredAmount) {
-          const underNote = `UNDERPAID: Chuyển thiếu tiền cho đơn sàn ${orderCode} (nhận ${amount.toLocaleString('vi-VN')}đ, cần ${requiredAmount.toLocaleString('vi-VN')}đ). Không giao mã. Chờ admin xử lý.`;
-          await recordSepayExceptionD1(env.DB, {
-            transactionId,
-            gateway,
-            accountNumber,
-            amount,
-            content,
-            orderId: matchedSellerOrder.id,
-            memberId: buyerId,
-            status: 'FAILED',
-            note: underNote,
-            action: 'SEPAY_UNDERPAID',
-          });
-
-          return new Response(
-            JSON.stringify({
-              success: true,
-              status: 'UNDERPAID',
-              message: `Số tiền chuyển (${amount.toLocaleString('vi-VN')}đ) không đủ đơn hàng sàn (${requiredAmount.toLocaleString('vi-VN')}đ). Đã ghi nhận để quản trị viên xử lý thủ công.`,
-              transactionId,
-              orderId: matchedSellerOrder.id,
-              received: amount,
-              required: requiredAmount,
-            }),
-            { status: 200, headers: CORS_HEADERS }
-          );
-        }
-
-        // TÌNH HUỐNG 4: Chuyển đúng tiền hoặc thừa tiền, còn hạn
-        const isOverpaid = amount > requiredAmount;
-        const excessAmount = isOverpaid ? (amount - requiredAmount) : 0;
-        const nowIso = new Date().toISOString();
-
-        let reservedCode = null;
-        if (matchedSellerOrder.code_id) {
-          reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE id = ? LIMIT 1")
-            .bind(matchedSellerOrder.code_id).first<any>();
-        }
-        if (!reservedCode) {
-          reservedCode = await env.DB.prepare("SELECT * FROM seller_codes WHERE order_id = ? AND status = 'RESERVED' LIMIT 1")
-            .bind(matchedSellerOrder.id).first<any>();
-        }
-
-        // Thử giải mã mã code
-        let plainDeliveredCode = '';
-        let keyMissingOrFailed = false;
-
-        if (!env.MARKETPLACE_CODE_KEY || !env.MARKETPLACE_CODE_KEY.trim()) {
-          keyMissingOrFailed = true;
-        } else if (reservedCode?.code_encrypted) {
-          try {
-            plainDeliveredCode = await decryptCode(reservedCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
-          } catch {
-            keyMissingOrFailed = true;
-          }
-        } else {
-          keyMissingOrFailed = true;
-        }
-
-        const mConfig = await getMarketplaceConfig(env.DB);
-        const holdHours = mConfig.hold_hours || 168;
-        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-
-        if (keyMissingOrFailed) {
-          // Trường hợp thiếu key hoặc giải mã thất bại:
-          // Thực thi 100% nguyên tử 1 db.batch(): pre-guard -> HOLD ledger -> seller_orders pending_manual_code -> sepay_transactions -> post-guard
-          const manualLedId = `led_sepaym_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-          const manualNote = `PAID_WAITING_MANUAL_CODE: Đã nhận ${amount}đ cho đơn sàn ${orderCode}. Chưa có khóa MARKETPLACE_CODE_KEY để giải mã tự động. Tiền đã vào ngăn đang giữ, quản trị cần giao mã thủ công.`;
-          try {
-            await env.DB.batch([
-              env.DB.prepare(`
-                SELECT CASE
-                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT' AND COALESCE(pending_manual_code, 0) = 0)
-                   AND NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
-                  THEN 1
-                  ELSE json('{"bad_sepay_seller_invariant')
-                END
-              `).bind(matchedSellerOrder.id, transactionId),
-              env.DB.prepare(`
-                UPDATE sellers
-                SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?, updated_at = ?
-                WHERE id = ?
-              `).bind(requiredAmount, nowIso, matchedSellerOrder.seller_id),
-              env.DB.prepare(`
-                INSERT INTO seller_ledger (
-                  id, seller_id, order_id, type, amount_core,
-                  balance_held_after, balance_available_after, balance_withdrawn_after,
-                  actor, reason, created_at
-                )
-                SELECT ?, s.id, ?, 'HOLD', ?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), 'sepay_webhook', ?, ?
-                FROM sellers s WHERE s.id = ?
-              `).bind(
-                manualLedId,
-                matchedSellerOrder.id,
-                requiredAmount,
-                `Nhận thanh toán tiền thật qua QR SePay (Đơn sàn ${orderCode}) - Chờ giải mã thủ công do thiếu key`,
-                nowIso,
-                matchedSellerOrder.seller_id
-              ),
-              env.DB.prepare(`
-                UPDATE seller_orders
-                SET sepay_transaction_id = ?,
-                    pending_manual_code = 1,
-                    updated_at = ?
-                WHERE id = ? AND status = 'PENDING_PAYMENT'
-              `).bind(transactionId, nowIso, matchedSellerOrder.id),
-              env.DB.prepare(`
-                INSERT INTO sepay_transactions (
-                  transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', ?, datetime('now'))
-                ON CONFLICT(transaction_id) DO UPDATE SET
-                  status = 'SUCCESS',
-                  member_id = excluded.member_id,
-                  amount_in = excluded.amount_in,
-                  note = excluded.note
-                WHERE sepay_transactions.status != 'SUCCESS'
-              `).bind(transactionId, gateway, accountNumber, amount, content, buyerId, manualNote),
-              env.DB.prepare(`
-                SELECT CASE
-                  WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND sepay_transaction_id = ? AND pending_manual_code = 1)
-                   AND EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
-                  THEN 1
-                  ELSE json('{"bad_sepay_seller_invariant')
-                END
-              `).bind(matchedSellerOrder.id, transactionId, transactionId),
-            ]);
-          } catch (sellerManualErr: any) {
-            const msg = String(sellerManualErr?.message || '');
-            if (/UNIQUE|bad_sepay_seller_invariant|malformed JSON/i.test(msg)) {
-              return new Response(
-                JSON.stringify({
-                  success: true,
-                  status: 'DUPLICATE_IDEMPOTENT',
-                  message: `Giao dịch ${transactionId} hoặc đơn sàn ${orderCode} đã được xử lý trước đó.`,
-                  transactionId,
-                  orderId: matchedSellerOrder.id,
-                }),
-                { status: 200, headers: CORS_HEADERS }
-              );
-            }
-            throw sellerManualErr;
-          }
-
-          // Mở 1 ngoại lệ đối soát để quản trị giao mã thủ công
-          await env.DB.prepare(`
-            INSERT INTO reconciliation_exceptions (
-              id, run_id, source, reference_id, expected_amount, actual_amount, suggested_cause, status, created_at, updated_at
-            ) VALUES (?, ?, 'ORDERS', ?, ?, ?, ?, 'OPEN', datetime('now'), datetime('now'))
-          `).bind(
-            `ex_manual_${transactionId}`,
-            `rec_adhoc_${transactionId}`,
-            orderCode,
-            requiredAmount,
-            amount,
-            `Đơn sàn ${orderCode} đã thanh toán thành công nhưng thiếu MARKETPLACE_CODE_KEY để giải mã. Quản trị cần giao mã thủ công.`
-          ).run().catch(() => {});
-
-          const manualDepleted = await checkAnyProductStockDepleted(
-            env.DB,
-            matchedSellerOrder.product_id ? [String(matchedSellerOrder.product_id)] : []
-          );
-          await bumpCatalogEpochCoalesced(env.DB, 'sepay_platform_seller_manual_order', {
-            cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
-            forceImmediate: manualDepleted,
-            ctx: context,
-          }).catch(() => {});
-
-          return new Response(
-            JSON.stringify({
-              success: true,
-              status: 'PENDING_MANUAL_CODE',
-              message: `Thanh toán đơn hàng sàn ${orderCode} thành công. Mã đang chờ quản trị viên giao thủ công do hệ thống chưa nạp khóa giải mã.`,
-              transactionId,
-              orderId: matchedSellerOrder.id,
-            }),
-            { status: 200, headers: CORS_HEADERS }
-          );
-        }
-
-        // Nếu giải mã thành công: Hoàn tất đơn con nguyên tử trong 1 db.batch() gồm cả HOLD ledger, đổi mã sang SOLD, cập nhật PAID và sepay_transactions
-        const paidLedId = `led_sepay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-        const successNote = isOverpaid
-          ? `OVERPAID: Đã nhận ${amount}đ (thừa ${excessAmount}đ) cho đơn sàn ${orderCode}. Đã giao mã, mở ngoại lệ để admin xử lý số tiền thừa.`
-          : `COMPLETED: Đã nhận đủ ${amount}đ cho đơn sàn ${orderCode}. Đã giao mã cho khách, tiền vào ngăn đang giữ ${holdHours}h.`;
-
-        const sellerPreConds = [
-          `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')`,
-          `NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')`,
-        ];
-        const sellerPreBinds: any[] = [matchedSellerOrder.id, transactionId];
-        if (reservedCode?.id) {
-          sellerPreConds.push(`EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND status IN ('RESERVED', 'IN_STOCK'))`);
-          sellerPreBinds.push(reservedCode.id);
-        }
-
-        const batchStatements: D1PreparedStatement[] = [
-          env.DB.prepare(`
-            SELECT CASE
-              WHEN ${sellerPreConds.join('\n               AND ')}
-              THEN 1
-              ELSE json('{"bad_sepay_seller_invariant')
-            END
-          `).bind(...sellerPreBinds),
-          env.DB.prepare(`
-            UPDATE sellers
-            SET pending_balance_core = COALESCE(pending_balance_core, 0) + ?, updated_at = ?
-            WHERE id = ?
-          `).bind(requiredAmount, nowIso, matchedSellerOrder.seller_id),
-          env.DB.prepare(`
-            INSERT INTO seller_ledger (
-              id, seller_id, order_id, type, amount_core,
-              balance_held_after, balance_available_after, balance_withdrawn_after,
-              actor, reason, created_at
-            )
-            SELECT ?, s.id, ?, 'HOLD', ?, COALESCE(s.pending_balance_core, 0), COALESCE(s.available_balance_core, 0), COALESCE(s.withdrawn_balance_core, 0), 'sepay_webhook', ?, ?
-            FROM sellers s WHERE s.id = ?
-          `).bind(
-            paidLedId,
-            matchedSellerOrder.id,
-            requiredAmount,
-            `Nhận thanh toán tiền thật qua QR SePay (Đơn sàn ${orderCode})`,
-            nowIso,
-            matchedSellerOrder.seller_id
-          ),
-          env.DB.prepare(`
-            UPDATE seller_orders
-            SET status = 'PAID',
-                code_id = ?,
-                delivered_code = ?,
-                sepay_transaction_id = ?,
-                payment_method = 'QR_SEPAY',
-                hold_until = ?,
-                updated_at = ?
-            WHERE id = ? AND status = 'PENDING_PAYMENT'
-          `).bind(
-            reservedCode?.id || matchedSellerOrder.code_id,
-            plainDeliveredCode,
-            transactionId,
-            holdUntil,
-            nowIso,
-            matchedSellerOrder.id
-          ),
-        ];
-
-        if (reservedCode?.id) {
-          batchStatements.push(
-            env.DB.prepare(`
-              UPDATE seller_codes
-              SET status = 'SOLD',
-                  order_id = ?,
-                  sold_at = ?,
-                  updated_at = ?
-              WHERE id = ? AND status IN ('RESERVED', 'IN_STOCK')
-            `).bind(matchedSellerOrder.id, nowIso, nowIso, reservedCode.id)
-          );
-        }
-
-        batchStatements.push(
-          env.DB.prepare(`
-            INSERT INTO sepay_transactions (
-              transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS', ?, datetime('now'))
-            ON CONFLICT(transaction_id) DO UPDATE SET
-              status = 'SUCCESS',
-              member_id = excluded.member_id,
-              amount_in = excluded.amount_in,
-              note = excluded.note
-            WHERE sepay_transactions.status != 'SUCCESS'
-          `).bind(transactionId, gateway, accountNumber, amount, content, buyerId, successNote),
-          env.DB.prepare(`
-            SELECT CASE
-              WHEN EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PAID' AND sepay_transaction_id = ?)
-               AND EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
-              THEN 1
-              ELSE json('{"bad_sepay_seller_invariant')
-            END
-          `).bind(matchedSellerOrder.id, transactionId, transactionId)
-        );
-
-        try {
-          await env.DB.batch(batchStatements);
-        } catch (sellerPaidErr: any) {
-          const msg = String(sellerPaidErr?.message || '');
-          if (/UNIQUE|bad_sepay_seller_invariant|malformed JSON/i.test(msg)) {
-            return new Response(
-              JSON.stringify({
-                success: true,
-                status: 'DUPLICATE_IDEMPOTENT',
-                message: `Giao dịch ${transactionId} hoặc đơn sàn ${orderCode} đã được xử lý trước đó.`,
-                transactionId,
-                orderId: matchedSellerOrder.id,
-              }),
-              { status: 200, headers: CORS_HEADERS }
-            );
-          }
-          throw sellerPaidErr;
-        }
-
-        // Nếu thừa tiền, mở ngoại lệ đối soát để admin xử lý số tiền thừa (§5 tình huống 3)
-        if (isOverpaid) {
-          await env.DB.prepare(`
-            INSERT INTO reconciliation_exceptions (
-              id, run_id, source, reference_id, expected_amount, actual_amount, suggested_cause, status, created_at, updated_at
-            ) VALUES (?, ?, 'SEPAY', ?, ?, ?, ?, 'OPEN', datetime('now'), datetime('now'))
-          `).bind(
-            `ex_overpaid_${transactionId}`,
-            `rec_adhoc_${transactionId}`,
-            transactionId,
-            requiredAmount,
-            amount,
-            `Khách chuyển thừa ${excessAmount.toLocaleString('vi-VN')}đ cho đơn con ${orderCode}. Quản trị viên cần hoàn thừa hoặc cộng ví Core cho khách.`
-          ).run().catch(() => {});
-        }
-
-        // Cập nhật trạng thái đơn cha (nếu có)
-        if (matchedSellerOrder.parent_order_id) {
-          const siblingsRes = await env.DB.prepare(`
-            SELECT status FROM seller_orders WHERE parent_order_id = ?
-          `).bind(matchedSellerOrder.parent_order_id).all<any>();
-
-          const siblings = siblingsRes?.results || [];
-          const allPaid = siblings.length > 0 && siblings.every((s: any) =>
-            s.status === 'PAID' || s.status === 'COMPLETED' || s.status === 'DELIVERED'
-          );
-
-          await env.DB.prepare(`
-            UPDATE seller_parent_orders
-            SET status = ?, updated_at = ?
-            WHERE id = ?
-          `).bind(
-            allPaid ? 'PAID' : 'PARTIALLY_PAID',
-            nowIso,
-            matchedSellerOrder.parent_order_id
-          ).run().catch(() => {});
-        }
-
-        const buyer = await env.DB.prepare("SELECT * FROM members WHERE id = ?").bind(buyerId).first<any>();
-        if (buyer) {
-          await broadcastRealDepositToHub(env, buyer, amount, requiredAmount);
-        }
-
-        const sellerDepleted = await checkAnyProductStockDepleted(
-          env.DB,
-          matchedSellerOrder.product_id ? [String(matchedSellerOrder.product_id)] : []
-        );
-        await bumpCatalogEpochCoalesced(env.DB, 'sepay_platform_seller_order', {
-          cooldownMs: ORDER_EPOCH_COALESCE_WINDOW_MS,
-          forceImmediate: sellerDepleted,
-          ctx: context,
-        }).catch(() => {});
-
+        await recordSepayExceptionD1(env.DB, {
+          transactionId,
+          gateway,
+          accountNumber,
+          amount,
+          content,
+          orderId: matchedSellerOrder.id,
+          memberId: matchedSellerOrder.buyer_member_id || null,
+          status: 'FAILED',
+          note: `LEGACY_SELLER_ORDER_CLOSED: Giao dịch gửi vào STK Sàn kèm mã đơn gian hàng ${orderCode} (+${amount.toLocaleString('vi-VN')}đ). Đã đóng luồng tất toán legacy; chờ quản trị viên đối soát thủ công.`,
+          action: 'SEPAY_EXCEPTION',
+        });
         return new Response(
           JSON.stringify({
             success: true,
-            status: 'COMPLETED',
-            message: `Thanh toán đơn hàng sàn ${orderCode} thành công! Đã giao mã quà tặng cho khách.`,
+            status: 'LEGACY_SELLER_ORDER_CLOSED',
+            message: `Luồng tất toán đơn gian hàng ${orderCode} qua Webhook Sàn đã đóng; giao dịch đã được ghi nhận đối soát thủ công.`,
             transactionId,
             orderId: matchedSellerOrder.id,
-            deliveredCode: plainDeliveredCode,
-            holdUntil,
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -977,86 +600,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Dự phòng 2: Quét thông minh qua danh sách thành viên trong DB
-    if (!matchedMember) {
-      try {
-        const allMembersRes = await env.DB.prepare(`
-          SELECT id, username, display_name, email, role, balance, status
-          FROM members
-        `).all<any>();
-        if (allMembersRes?.results) {
-          const lowerContent = cleanContent.toLowerCase();
-          const cleanAlphaContent = lowerContent.replace(/[^a-z0-9]/g, '');
-          const cleanAlphaTarget = (rawTarget || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-
-          for (const m of allMembersRes.results) {
-            if (!m) continue;
-            const mId = (m.id || '').trim().toLowerCase();
-            const uName = (m.username || '').trim().toLowerCase();
-            const mEmail = (m.email || '').trim().toLowerCase();
-
-            const mIdAlpha = mId.replace(/[^a-z0-9]/g, '');
-            const uNameAlpha = uName.replace(/[^a-z0-9]/g, '');
-            const mEmailAlpha = mEmail.replace(/[^a-z0-9]/g, '');
-
-            // 1. So khớp trực tiếp target đã chuẩn hóa bỏ dấu gạch dưới / gạch ngang
-            if (cleanAlphaTarget) {
-              if (mIdAlpha && cleanAlphaTarget === mIdAlpha) {
-                matchedMember = m;
-                break;
-              }
-              if (uNameAlpha && uNameAlpha.length >= 3 && cleanAlphaTarget === uNameAlpha) {
-                matchedMember = m;
-                break;
-              }
-              if (mEmailAlpha && mEmailAlpha.length >= 4 && cleanAlphaTarget === mEmailAlpha) {
-                matchedMember = m;
-                break;
-              }
-            }
-
-            // 2. So khớp chuỗi ID người dùng có trong nội dung chuyển khoản
-            if (mId && lowerContent.includes(mId)) {
-              matchedMember = m;
-              break;
-            }
-            if (mIdAlpha && mIdAlpha.length >= 6 && cleanAlphaContent.includes(mIdAlpha)) {
-              matchedMember = m;
-              break;
-            }
-
-            // 3. So khớp tên người dùng (username) trong nội dung
-            // Tránh nhận diện nhầm các từ khóa phổ biến trong giao dịch ngân hàng nếu thành viên vô tình trùng tên
-            const GENERIC_BANK_WORDS = new Set(['bank', 'tien', 'chuyen', 'thanh', 'toan', 'nap', 'core', 'code', 'game', 'shop', 'user', 'viet', 'tpbank', 'mbbank', 'vcb', 'techcombank']);
-            const isGenericWord = GENERIC_BANK_WORDS.has(uNameAlpha);
-
-            if (uName && uName.length >= 3 && !isGenericWord) {
-              const uRegex = new RegExp(`(?:^|\\s|[^A-Za-z0-9])${uName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:$|\\s|[^A-Za-z0-9])`, 'i');
-              if (uRegex.test(cleanContent)) {
-                matchedMember = m;
-                break;
-              }
-            }
-            // Chỉ cho phép khớp dạng chuỗi liền nếu có tiền tố WCG đi kèm (VD: wcgusername hoặc wcgadmin290200)
-            const cleanPrefix = (configuredPrefix || 'WCG').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (uNameAlpha && uNameAlpha.length >= 3 && cleanAlphaContent.includes(cleanPrefix + uNameAlpha)) {
-              matchedMember = m;
-              break;
-            }
-
-            // 4. So khớp email
-            if (mEmail && lowerContent.includes(mEmail)) {
-              matchedMember = m;
-              break;
-            }
-          }
-        }
-      } catch (scanErr) {
-        console.warn('[SePay Webhook] Member scan error:', scanErr);
-      }
-    }
-
-    // Không khớp chính xác mã thành viên -> Lưu trạng thái FAILED (đối soát chưa khớp) vào D1 và trả về HTTP 200 an toàn để SePay xác nhận
+    // Đã xóa Dự phòng 2 (SELECT * FROM members full-table scan — HIGH-04) để chống D1 rows-read & ghi nhầm tài khoản.
+    // Không khớp chính xác mã thành viên qua truy vấn có index -> Lưu trạng thái FAILED (đối soát thủ công).
     if (!matchedMember) {
       const unmatchedNote = `UNMATCHED: Không khớp tài khoản thành viên từ nội dung "${content}" (rawTarget="${rawTarget}")`;
       try {

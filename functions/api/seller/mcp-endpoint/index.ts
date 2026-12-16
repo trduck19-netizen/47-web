@@ -53,7 +53,7 @@ export async function handleSellerRemoteMcpEndpointRequest(
     );
   }
 
-  const auth = await verifyStoreApiAccess(request, env);
+  const auth = await verifyStoreApiAccess(request, env, { requiredRole: 'OWNER' });
   if (!auth.authorized || !auth.seller) {
     return jsonRes(
       {

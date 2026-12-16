@@ -205,7 +205,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const platformDiscountCore = Math.max(0, Number(order.platform_discount_core || 0));
       const buyerPaidCore = Math.max(0, grossPriceCore - platformDiscountCore);
       const paymentChannelUpper = String(order.payment_channel || '').toUpperCase();
-      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO' || paymentChannelUpper === 'DIRECT_CRYPTO' || paymentChannelUpper === 'DIRECT_ALIPAY';
+      const isDirectGateway = paymentChannelUpper === 'DIRECT_SEPAY' || paymentChannelUpper === 'DIRECT_MOMO' || paymentChannelUpper === 'DIRECT_CRYPTO' || paymentChannelUpper === 'DIRECT_ALIPAY' || paymentChannelUpper === 'DIRECT_UNIVERSAL_QR';
       if (isDirectGateway) {
         const walletGateRes = await assertPlatformWalletEnabled(env.DB, CORS_HEADERS);
         if (walletGateRes) return walletGateRes;
@@ -374,6 +374,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             );
           }
 
+          const hasGrantsTbl = Boolean(
+            await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='digital_file_grants' LIMIT 1")
+              .first<{ name?: string }>()
+              .catch(() => null)
+          );
+
           directStmts.push(
             env.DB.prepare(`
               UPDATE seller_orders
@@ -381,6 +387,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   resolution_type = 'REFUND_CORE',
                   resolution_note = ?,
                   resolved_at = ?,
+                  delivered_code = NULL,
+                  replacement_code = NULL,
                   updated_at = ?
               WHERE id = ? AND status = 'REPORTED'
             `).bind(
@@ -404,6 +412,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               order.id
             )
           );
+          if (hasGrantsTbl) {
+            directStmts.push(
+              env.DB.prepare(
+                "UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'"
+              ).bind(nowIso, order.id)
+            );
+          }
 
           try {
             await env.DB.batch(directStmts);
@@ -540,6 +555,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             );
           }
 
+          const hasGrantsTblEscrow = Boolean(
+            await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='digital_file_grants' LIMIT 1")
+              .first<{ name?: string }>()
+              .catch(() => null)
+          );
+
           escrowStmts.push(
             env.DB.prepare(`
               UPDATE seller_orders
@@ -547,6 +568,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   resolution_type = 'REFUND_CORE',
                   resolution_note = ?,
                   resolved_at = ?,
+                  delivered_code = NULL,
+                  replacement_code = NULL,
                   updated_at = ?
               WHERE id = ? AND status = 'REPORTED'
             `).bind(
@@ -570,6 +593,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               order.id
             )
           );
+          if (hasGrantsTblEscrow) {
+            escrowStmts.push(
+              env.DB.prepare(
+                "UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'"
+              ).bind(nowIso, order.id)
+            );
+          }
 
           try {
             await env.DB.batch(escrowStmts);
