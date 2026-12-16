@@ -310,11 +310,12 @@ export async function verifyUserAiApiAccess(
   const pathname = url.pathname;
   const method = request.method.toUpperCase();
   const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
-  const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim();
+  const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim().slice(0, 128);
+  const hasExplicitDeviceId = customDeviceId.length > 0;
   const userAgent = request.headers.get('user-agent') || 'Unknown';
   let deviceId = customDeviceId;
   if (!deviceId) {
-    const uaHash = await computeSha256(`${userAgent}:${clientIp}`);
+    const uaHash = await computeSha256(userAgent);
     deviceId = `dev_${uaHash.substring(0, 16)}`;
   }
 
@@ -435,15 +436,22 @@ export async function verifyUserAiApiAccess(
     }
   }
 
+  // Khớp slot đang hoạt động theo chính sách ưu tiên X-Device-Id nghiêm ngặt (Q1):
+  // - Khi client gửi X-Device-Id tường minh: CHỈ khớp đúng device_id (2 máy chung NAT Wi-Fi khác X-Device-Id bị tính 2 slot; 1 máy đổi Wi-Fi↔4G giữ cùng X-Device-Id giữ nguyên 1 slot).
+  // - Khi client không gửi X-Device-Id: khớp đồng thời (device_id fallback theo UA + ip_address) hoặc dòng legacy device_id rỗng khớp ip_address.
   for (const dev of deviceList) {
-    const ipMatch = dev.ip_address === clientIp;
-    const deviceMatch = Boolean(deviceId && dev.device_id && dev.device_id === deviceId);
+    if (Number(dev.is_blocked || 0) === 1) continue;
+    const storedDeviceId = String(dev.device_id || '').trim();
+    const isSlotMatch = hasExplicitDeviceId
+      ? Boolean(storedDeviceId && storedDeviceId === deviceId)
+      : (storedDeviceId === deviceId && dev.ip_address === clientIp) ||
+        (!storedDeviceId && dev.ip_address === clientIp);
 
-    if (ipMatch || deviceMatch) {
+    if (isSlotMatch) {
       isMatched = true;
       await env.DB
         .prepare("UPDATE user_ai_api_devices SET last_seen_at = datetime('now'), ip_address = ?, device_id = ? WHERE id = ?")
-        .bind(clientIp, deviceId || dev.device_id, dev.id)
+        .bind(clientIp, deviceId || storedDeviceId, dev.id)
         .run()
         .catch(() => {});
       break;
@@ -452,7 +460,8 @@ export async function verifyUserAiApiAccess(
 
   if (!isMatched) {
     const currentDeviceCount = deviceList.length;
-    const maxDevices = Math.max(1, apiKey.max_devices || 3);
+    const rawMax = Number(apiKey.max_devices);
+    const maxDevices = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(50, Math.floor(rawMax)) : 1;
 
     if (currentDeviceCount >= maxDevices) {
       await handleSecurityAlertForDeviceLimit(env, apiKey, clientIp, deviceId);

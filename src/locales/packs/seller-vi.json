@@ -594,5 +594,31 @@
     "reasonBuyerNote": "Yêu cầu ghi chú người mua",
     "reasonNoGateway": "Chưa bật cổng thanh toán trực tiếp",
     "reasonOther": "Mua qua gian hàng Web"
+  },
+  "sellerApiKeysExt": {
+    "colDevices": "Thiết bị",
+    "maxDevicesLabel": "Giới hạn thiết bị tối đa (1–50)",
+    "maxDevicesDesc": "Mặc định 1 thiết bị để bảo mật tối đa. Có thể mở rộng đến 50 thiết bị khi chạy nhiều máy/agent.",
+    "manageDevicesBtn": "Thiết bị",
+    "devicesModalTitle": "Quản Lý Thiết Bị Khóa API",
+    "devicesSlotLabel": "{used} / {max} thiết bị",
+    "saveLimitBtn": "Lưu giới hạn",
+    "savingLimit": "Đang lưu...",
+    "limitUpdated": "Đã cập nhật giới hạn thiết bị thành công.",
+    "noDevices": "Chưa có thiết bị nào kết nối bằng khóa này.",
+    "blockDeviceBtn": "Chặn",
+    "unblockDeviceBtn": "Mở chặn",
+    "removeDeviceBtn": "Xóa slot",
+    "deviceBlockedBadge": "Đã chặn",
+    "deviceActiveBadge": "Hoạt động",
+    "mcpQuickCopyTitle": "Kết Nối AI Agent qua Seller MCP (Copy 1 Chạm)",
+    "mcpQuickCopyDesc": "Dán cấu hình JSON này vào Cursor, Claude Desktop, Windsurf hoặc Antigravity. Thay YOUR_SELLER_API_KEY bằng khóa wcg_sk_* vừa tạo và đặt X-Device-Id riêng cho từng máy.",
+    "mcpCopyJsonBtn": "Sao chép cấu hình MCP JSON",
+    "mcpCopied": "Đã sao chép JSON MCP!",
+    "copyMcpWithKeyBtn": "Sao chép MCP JSON kèm khóa này",
+    "mcpEndpointLabel": "MCP Endpoint",
+    "copyRawKeyEmptyErr": "Không có khóa thô để sao chép.",
+    "deviceLimitNotice": "Mặc định khóa mới giới hạn 1 thiết bị (tăng lên 2–50 khi cần nhiều agent song song).",
+    "scopeCodes": "Chỉ Kho Mã (CODES)"
   }
 }

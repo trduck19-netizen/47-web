@@ -594,5 +594,31 @@
     "reasonBuyerNote": "ต้องระบุหมายเหตุผู้ซื้อ",
     "reasonNoGateway": "ยังไม่เปิดช่องทางชำระเงินตรง",
     "reasonOther": "สั่งซื้อผ่านหน้าเว็บ"
+  },
+  "sellerApiKeysExt": {
+    "colDevices": "อุปกรณ์",
+    "maxDevicesLabel": "จำนวนอุปกรณ์สูงสุด (1–50)",
+    "maxDevicesDesc": "ค่าเริ่มต้น 1 อุปกรณ์เพื่อความปลอดภัยสูงสุด สามารถเพิ่มได้ถึง 50 เครื่องเมื่อรันหลายเอเจนต์",
+    "manageDevicesBtn": "อุปกรณ์",
+    "devicesModalTitle": "จัดการอุปกรณ์ของคีย์ API",
+    "devicesSlotLabel": "{used} / {max} อุปกรณ์",
+    "saveLimitBtn": "บันทึกขีดจำกัด",
+    "savingLimit": "กำลังบันทึก...",
+    "limitUpdated": "อัปเดตขีดจำกัดอุปกรณ์เรียบร้อยแล้ว",
+    "noDevices": "ยังไม่มีอุปกรณ์เชื่อมต่อด้วยคีย์นี้",
+    "blockDeviceBtn": "บล็อก",
+    "unblockDeviceBtn": "ปลดบล็อก",
+    "removeDeviceBtn": "ลบสล็อต",
+    "deviceBlockedBadge": "ถูกบล็อก",
+    "deviceActiveBadge": "ใช้งานอยู่",
+    "mcpQuickCopyTitle": "เชื่อมต่อ AI Agent ผ่าน Seller MCP (คัดลอก 1 คลิก)",
+    "mcpQuickCopyDesc": "วาง JSON นี้ใน Cursor, Claude Desktop, Windsurf หรือ Antigravity แทนที่ YOUR_SELLER_API_KEY ด้วยคีย์ wcg_sk_* และกำหนด X-Device-Id เฉพาะแต่ละเครื่อง",
+    "mcpCopyJsonBtn": "คัดลอกคอนฟิก MCP JSON",
+    "mcpCopied": "คัดลอก MCP JSON แล้ว!",
+    "copyMcpWithKeyBtn": "คัดลอก MCP JSON พร้อมคีย์นี้",
+    "mcpEndpointLabel": "MCP Endpoint",
+    "copyRawKeyEmptyErr": "ไม่มีคีย์ดิบให้คัดลอก",
+    "deviceLimitNotice": "คีย์ใหม่จำกัดเริ่มต้น 1 อุปกรณ์ (ปรับเพิ่ม 2–50 เมื่อรันหลายเอเจนต์พร้อมกัน)",
+    "scopeCodes": "เฉพาะคลังโค้ด (CODES)"
   }
 }

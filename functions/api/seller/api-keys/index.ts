@@ -11,7 +11,7 @@ interface Env {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Store-Key, X-Device-Id',
   'Content-Type': 'application/json; charset=utf-8',
 };
 
@@ -38,13 +38,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const sellerId = auth.seller.id;
 
-    // Lấy danh sách khóa API (Tuyệt đối không trả về key_hash)
+    // Lấy danh sách khóa API + số thiết bị đang kết nối (Tuyệt đối không trả về key_hash)
     const keysRes = await env.DB
       .prepare(`
-        SELECT id, seller_id, name, key_prefix, scope, is_active, call_count, last_used_at, last_used_endpoint, created_at, revoked_at
-        FROM seller_api_keys
-        WHERE seller_id = ?
-        ORDER BY created_at DESC
+        SELECT
+          k.id, k.seller_id, k.name, k.key_prefix, k.scope,
+          COALESCE(k.max_devices, 1) AS max_devices,
+          k.is_active, k.call_count, k.last_used_at, k.last_used_endpoint, k.created_at, k.revoked_at,
+          (SELECT COUNT(*) FROM seller_api_key_devices d WHERE d.key_id = k.id) AS connected_devices
+        FROM seller_api_keys k
+        WHERE k.seller_id = ?
+        ORDER BY k.created_at DESC
       `)
       .bind(sellerId)
       .all<any>();
@@ -99,18 +103,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Token bên thứ ba KHÔNG ĐƯỢC PHÉP tạo khóa API mới cho chủ gian hàng
-    if (auth.authType === 'THIRD_PARTY_TOKEN') {
+    // Token bên thứ ba hoặc Store API Key KHÔNG ĐƯỢC PHÉP tạo khóa API mới (bắt buộc phiên Web tương tác)
+    if (auth.authType === 'THIRD_PARTY_TOKEN' || auth.authType === 'STORE_API_KEY') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Ứng dụng bên thứ ba không có quyền tạo khóa API cho gian hàng.' }),
-        { status: 403, headers: CORS_HEADERS }
-      );
-    }
-
-    // Khóa API phân quyền (PRODUCTS/ORDERS/CODES/READ_ONLY) KHÔNG ĐƯỢC PHÉP tạo khóa API mới (chống leo thang đặc quyền)
-    if (auth.authType === 'STORE_API_KEY' && auth.scope !== 'FULL') {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API phân quyền không có quyền quản lý hoặc tạo khóa API mới. Yêu cầu quyền FULL hoặc phiên đăng nhập của Chủ gian hàng.' }),
+        JSON.stringify({
+          success: false,
+          code: 'INTERACTIVE_SESSION_REQUIRED',
+          error: 'Chỉ phiên đăng nhập Web của Chủ gian hàng mới được phép tạo khóa API mới.',
+        }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -118,8 +118,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const sellerId = auth.seller.id;
     const body = (await request.json().catch(() => ({}))) as any;
     const keyName = String(body.name || '').trim();
-    const rawScope = String(body.scope || 'FULL').toUpperCase().trim();
-    const scope = ['FULL', 'READ_ONLY', 'PRODUCTS', 'ORDERS', 'CODES'].includes(rawScope) ? rawScope : 'FULL';
+    const rawScopeInput = String(body.scope || 'FULL').toUpperCase().trim();
+    const normalizedScope =
+      rawScopeInput === 'PRODUCTS_ONLY' ? 'PRODUCTS' : rawScopeInput === 'ORDERS_ONLY' ? 'ORDERS' : rawScopeInput;
+    const scope = ['FULL', 'READ_ONLY', 'PRODUCTS', 'ORDERS', 'CODES'].includes(normalizedScope) ? normalizedScope : 'FULL';
+    const parsedMaxDevices = parseInt(String(body.max_devices ?? ''), 10);
+    const maxDevices = Number.isFinite(parsedMaxDevices) && parsedMaxDevices >= 1 ? Math.min(50, parsedMaxDevices) : 1;
 
     if (!keyName) {
       return new Response(
@@ -135,17 +139,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await env.DB
       .prepare(`
-        INSERT INTO seller_api_keys (id, seller_id, name, key_hash, key_prefix, scope, is_active, call_count, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?)
+        INSERT INTO seller_api_keys (id, seller_id, name, key_hash, key_prefix, scope, max_devices, is_active, call_count, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
       `)
-      .bind(keyId, sellerId, keyName, keyHash, keyPrefix, scope, nowIso)
+      .bind(keyId, sellerId, keyName, keyHash, keyPrefix, scope, maxDevices, nowIso)
       .run();
 
-    // rawKey chỉ hiển thị ĐÚNG 1 LẦN DUY NHẤT trong phản hồi tạo mới
+    // rawKey chỉ hiển thị ĐÚNG 1 LẦN DUY NHẤT trong phản hồi tạo mới (trả cả top-level raw_key và key.raw_key tương thích ngược)
     return new Response(
       JSON.stringify({
         success: true,
         message: 'Khóa API gian hàng đã được tạo thành công. Vui lòng sao chép và lưu trữ an toàn, khóa thô sẽ không bao giờ hiển thị lại.',
+        raw_key: rawKey,
         key: {
           id: keyId,
           seller_id: sellerId,
@@ -153,6 +158,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           key_prefix: keyPrefix,
           raw_key: rawKey,
           scope,
+          max_devices: maxDevices,
+          connected_devices: 0,
           created_at: nowIso,
         },
       }),

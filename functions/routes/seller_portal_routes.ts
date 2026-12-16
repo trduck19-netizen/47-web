@@ -15,6 +15,7 @@ import * as sellerOrdersIdApi from '../api/seller/orders/[id]';
 import * as sellerOrdersResolveReportApi from '../api/seller/orders/[id]/resolve-report';
 import * as sellerApiKeysIndexApi from '../api/seller/api-keys/index';
 import * as sellerApiKeysIdApi from '../api/seller/api-keys/[id]';
+import * as sellerApiKeysDevicesApi from '../api/seller/api-keys/[id]/devices';
 import * as userAiKeysIndexApi from '../api/user/ai-keys/index';
 import * as userAiKeysIdApi from '../api/user/ai-keys/[id]';
 import * as userAiKeysRevokeAllApi from '../api/user/ai-keys/revoke-all';
@@ -231,6 +232,16 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
     return methodNotAllowedText();
   }
 
+  const matchSellerApiKeyDevices = pathname.match(/^\/api\/seller\/api-keys\/([^/]+)\/devices$/);
+  if (matchSellerApiKeyDevices) {
+    context.params = { ...(context.params || {}), id: matchSellerApiKeyDevices[1] };
+    if (method === 'OPTIONS') return await sellerApiKeysDevicesApi.onRequestOptions(ctxAny);
+    if (method === 'GET') return await sellerApiKeysDevicesApi.onRequestGet(ctxAny);
+    if (method === 'PUT') return await sellerApiKeysDevicesApi.onRequestPut(ctxAny);
+    if (method === 'DELETE') return await sellerApiKeysDevicesApi.onRequestDelete(ctxAny);
+    return methodNotAllowedText();
+  }
+
   const matchSellerApiKeyRotate = pathname.match(/^\/api\/seller\/api-keys\/([^/]+)\/rotate$/);
   if (matchSellerApiKeyRotate) {
     context.params = { ...(context.params || {}), id: matchSellerApiKeyRotate[1] };
@@ -244,6 +255,7 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
     context.params = { ...(context.params || {}), id: matchSellerApiKeyId[1] };
     if (method === 'OPTIONS') return await sellerApiKeysIdApi.onRequestOptions(ctxAny);
     if (method === 'POST') return await sellerApiKeysIdApi.onRequestPost(ctxAny);
+    if (method === 'PATCH') return await sellerApiKeysIdApi.onRequestPatch(ctxAny);
     if (method === 'DELETE') return await sellerApiKeysIdApi.onRequestDelete(ctxAny);
     return methodNotAllowedText();
   }

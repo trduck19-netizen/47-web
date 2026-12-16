@@ -594,5 +594,31 @@
     "reasonBuyerNote": "ຕ້ອງການໝາຍເຫດຜູ້ຊື້",
     "reasonNoGateway": "ຍັງບໍ່ເປີດຊ່ອງທາງຮັບເງິນກົງ",
     "reasonOther": "ສັ່ງຊື້ຜ່ານໜ້າເວັບ"
+  },
+  "sellerApiKeysExt": {
+    "colDevices": "ອຸປະກອນ",
+    "maxDevicesLabel": "ຈຳນວນອຸປະກອນສູງສຸດ (1–50)",
+    "maxDevicesDesc": "ຄ່າເລີ່ມຕົ້ນ 1 ອຸປະກອນເພື່ອຄວາມປອດໄພສູງສຸດ. ສາມາດປັບໄດ້ເຖິງ 50 ເຄື່ອງເມື່ອໃຊ້ຫຼາຍເອເຈັນ.",
+    "manageDevicesBtn": "ອຸປະກອນ",
+    "devicesModalTitle": "ຈັດການອຸປະກອນຂອງກະແຈ API",
+    "devicesSlotLabel": "{used} / {max} ອຸປະກອນ",
+    "saveLimitBtn": "ບັນທຶກຂີດຈຳກັດ",
+    "savingLimit": "ກຳລັງບັນທຶກ...",
+    "limitUpdated": "ອັບເດດຂີດຈຳກັດອຸປະກອນສຳເລັດແລ້ວ.",
+    "noDevices": "ຍັງບໍ່ມີອຸປະກອນເຊື່ອມຕໍ່ດ້ວຍກະແຈນີ້.",
+    "blockDeviceBtn": "ບລັອກ",
+    "unblockDeviceBtn": "ປົດບລັອກ",
+    "removeDeviceBtn": "ລຶບສະລັອດ",
+    "deviceBlockedBadge": "ຖືກບລັອກ",
+    "deviceActiveBadge": "ໃຊ້ງານຢູ່",
+    "mcpQuickCopyTitle": "ເຊື່ອມຕໍ່ AI Agent ຜ່ານ Seller MCP (ກ໋ອບປີ້ 1 ຄລິກ)",
+    "mcpQuickCopyDesc": "ວາງ JSON ນີ້ໃນ Cursor, Claude Desktop, Windsurf ຫຼື Antigravity. ປ່ຽນ YOUR_SELLER_API_KEY ເປັນກະແຈ wcg_sk_* ແລະຕັ້ງ X-Device-Id ສະເພາະແຕ່ລະເຄື່ອງ.",
+    "mcpCopyJsonBtn": "ກ໋ອບປີ້ຄ່າ MCP JSON",
+    "mcpCopied": "ກ໋ອບປີ້ MCP JSON ແລ້ວ!",
+    "copyMcpWithKeyBtn": "ກ໋ອບປີ້ MCP JSON ພ້ອມກະແຈນີ້",
+    "mcpEndpointLabel": "MCP Endpoint",
+    "copyRawKeyEmptyErr": "ບໍ່ມີກະແຈດິບໃຫ້ກ໋ອບປີ້.",
+    "deviceLimitNotice": "ກະແຈໃໝ່ຈຳກັດເລີ່ມຕົ້ນ 1 ອຸປະກອນ (ເພີ່ມເປັນ 2–50 ເມື່ອໃຊ້ຫຼາຍເອເຈັນ).",
+    "scopeCodes": "ສະເພາະຄັງລະຫັດ (CODES)"
   }
 }

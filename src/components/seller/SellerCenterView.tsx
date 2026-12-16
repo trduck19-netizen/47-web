@@ -59,6 +59,7 @@ import { SellerSepayManager } from './SellerSepayManager';
 import { SellerStorefrontStudio } from './SellerStorefrontStudio';
 import { SellerProductEditorModal } from './SellerProductEditorModal';
 import { SellerVouchersManager } from './SellerVouchersManager';
+import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredManager'));
 const SellerDigitalBundlesPanel = lazyWithRetry(() =>
@@ -247,10 +248,18 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [loadingApps, setLoadingApps] = useState<boolean>(false);
   const [showCreateKeyModal, setShowCreateKeyModal] = useState<boolean>(false);
   const [newKeyName, setNewKeyName] = useState<string>('');
-  const [newKeyScope, setNewKeyScope] = useState<'FULL' | 'READ_ONLY' | 'PRODUCTS_ONLY' | 'ORDERS_ONLY'>('FULL');
+  const [newKeyScope, setNewKeyScope] = useState<'FULL' | 'READ_ONLY' | 'PRODUCTS' | 'ORDERS' | 'CODES'>('FULL');
+  const [newKeyMaxDevices, setNewKeyMaxDevices] = useState<number>(1);
   const [isCreatingKey, setIsCreatingKey] = useState<boolean>(false);
   const [generatedRawKeyData, setGeneratedRawKeyData] = useState<{ rawKey: string; name: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
+  const [copiedMcpConfig, setCopiedMcpConfig] = useState<boolean>(false);
+  const [copiedModalMcp, setCopiedModalMcp] = useState<boolean>(false);
+  const [devicesModalKey, setDevicesModalKey] = useState<any | null>(null);
+  const [keyDevices, setKeyDevices] = useState<any[]>([]);
+  const [loadingKeyDevices, setLoadingKeyDevices] = useState<boolean>(false);
+  const [editingMaxDevices, setEditingMaxDevices] = useState<number>(1);
+  const [savingMaxDevices, setSavingMaxDevices] = useState<boolean>(false);
   const [copiedTrustBadge, setCopiedTrustBadge] = useState<'html' | 'md' | null>(null);
 
   // Registration Form State
@@ -1193,26 +1202,175 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     }
   };
 
+  const copyTextSafely = async (value: string): Promise<boolean> => {
+    const clean = String(value || '');
+    if (!clean) return false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(clean);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = clean;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const sellerMcpEndpointUrl = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://universal-mall-shop.pages.dev';
+    return `${origin}/api/mcp/seller`;
+  }, []);
+
+  const buildSellerMcpConfigJson = (storeKeyValue: string) =>
+    JSON.stringify(
+      {
+        mcpServers: {
+          'universal-mall-seller': {
+            url: sellerMcpEndpointUrl,
+            headers: {
+              'X-Store-Key': storeKeyValue,
+              'X-Device-Id': 'my-device-1',
+            },
+          },
+        },
+      },
+      null,
+      2
+    );
+
+  const openKeyDevicesModal = async (keyRow: any) => {
+    setDevicesModalKey(keyRow);
+    setEditingMaxDevices(Math.max(1, Math.min(50, Number(keyRow?.max_devices || 1))));
+    setLoadingKeyDevices(true);
+    setKeyDevices([]);
+    try {
+      const res = await fetch(`/api/seller/api-keys/${encodeURIComponent(keyRow.id)}/devices`, {
+        headers: getHeaders(),
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setKeyDevices(Array.isArray(data.devices) ? data.devices : []);
+        if (data.key?.max_devices) {
+          setEditingMaxDevices(Math.max(1, Math.min(50, Number(data.key.max_devices))));
+        }
+      } else {
+        setErrorMsg(data.error || t('common.error'));
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('common.error'));
+    } finally {
+      setLoadingKeyDevices(false);
+    }
+  };
+
+  const handleUpdateKeyMaxDevices = async () => {
+    if (!devicesModalKey) return;
+    const clamped = Math.max(1, Math.min(50, Math.floor(Number(editingMaxDevices) || 1)));
+    setSavingMaxDevices(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/seller/api-keys/${encodeURIComponent(devicesModalKey.id)}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify({ max_devices: clamped }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setDevicesModalKey((prev: any) => (prev ? { ...prev, max_devices: clamped } : prev));
+        setSuccessMsg(t('sellerApiKeysExt.limitUpdated'));
+        fetchApiKeys();
+      } else {
+        setErrorMsg(data.error || t('common.error'));
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('common.error'));
+    } finally {
+      setSavingMaxDevices(false);
+    }
+  };
+
+  const handleToggleBlockKeyDevice = async (dev: any) => {
+    if (!devicesModalKey) return;
+    const nextBlocked = Number(dev.is_blocked || 0) === 1 ? 0 : 1;
+    try {
+      const res = await fetch(`/api/seller/api-keys/${encodeURIComponent(devicesModalKey.id)}/devices`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({ deviceRowId: dev.id, is_blocked: nextBlocked }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setKeyDevices((prev) => prev.map((d) => (d.id === dev.id ? { ...d, is_blocked: nextBlocked } : d)));
+        setSuccessMsg(data.message || t('common.success'));
+      } else {
+        setErrorMsg(data.error || t('common.error'));
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('common.error'));
+    }
+  };
+
+  const handleDeleteKeyDevice = async (dev: any) => {
+    if (!devicesModalKey) return;
+    try {
+      const res = await fetch(`/api/seller/api-keys/${encodeURIComponent(devicesModalKey.id)}/devices`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+        body: JSON.stringify({ deviceRowId: dev.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setKeyDevices((prev) => prev.filter((d) => d.id !== dev.id));
+        setSuccessMsg(data.message || t('common.success'));
+        fetchApiKeys();
+      } else {
+        setErrorMsg(data.error || t('common.error'));
+      }
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('common.error'));
+    }
+  };
+
   const handleCreateApiKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newKeyName.trim()) return;
     setIsCreatingKey(true);
     setErrorMsg('');
     try {
+      const clampedMax = Math.max(1, Math.min(50, Math.floor(Number(newKeyMaxDevices) || 1)));
       const res = await fetch('/api/seller/api-keys', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ name: newKeyName.trim(), scope: newKeyScope }),
+        body: JSON.stringify({ name: newKeyName.trim(), scope: newKeyScope, max_devices: clampedMax }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setGeneratedRawKeyData({ rawKey: data.raw_key, name: data.key.name });
+      const data = await res.json().catch(() => ({}));
+      const rawKey = String(data?.key?.raw_key || data?.raw_key || '').trim();
+      const keyDisplayName = String(data?.key?.name || newKeyName.trim());
+      if (data.success && rawKey) {
+        setCopiedKey(false);
+        setCopiedModalMcp(false);
+        setGeneratedRawKeyData({ rawKey, name: keyDisplayName });
         setShowCreateKeyModal(false);
         setNewKeyName('');
         setNewKeyScope('FULL');
+        setNewKeyMaxDevices(1);
         fetchApiKeys();
       } else {
-        setErrorMsg(data.error || t('common.error'));
+        setErrorMsg(data.error || t('sellerApiKeysExt.copyRawKeyEmptyErr'));
       }
     } catch (err: any) {
       setErrorMsg(err?.message || t('common.error'));
@@ -1247,12 +1405,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         method: 'POST',
         headers: getHeaders(),
       });
-      const data = await res.json();
-      if (data.success) {
-        setGeneratedRawKeyData({ rawKey: data.raw_key, name: data.key.name });
+      const data = await res.json().catch(() => ({}));
+      const rawKey = String(data?.new_key?.raw_key || data?.key?.raw_key || data?.raw_key || '').trim();
+      const rotatedName = String(data?.new_key?.name || data?.key?.name || keyName);
+      if (data.success && rawKey) {
+        setCopiedKey(false);
+        setCopiedModalMcp(false);
+        setGeneratedRawKeyData({ rawKey, name: rotatedName });
         fetchApiKeys();
       } else {
-        setErrorMsg(data.error || t('common.error'));
+        setErrorMsg(data.error || t('sellerApiKeysExt.copyRawKeyEmptyErr'));
       }
     } catch (err: any) {
       setErrorMsg(err?.message || t('common.error'));
@@ -3628,6 +3790,45 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </button>
           </div>
 
+          {/* Card: Seller MCP 1-Click Copy Config */}
+          <div className="p-5 rounded-2xl bg-card border border-primary/25 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-primary shrink-0" />
+                  <span>{t('sellerApiKeysExt.mcpQuickCopyTitle')}</span>
+                </h4>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t('sellerApiKeysExt.mcpQuickCopyDesc')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await copyTextSafely(buildSellerMcpConfigJson('YOUR_SELLER_API_KEY'));
+                  if (ok) {
+                    setCopiedMcpConfig(true);
+                    setTimeout(() => setCopiedMcpConfig(false), 2500);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs flex items-center gap-1.5 shadow-sm shrink-0 hover:opacity-95"
+              >
+                {copiedMcpConfig ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedMcpConfig ? t('sellerApiKeysExt.mcpCopied') : t('sellerApiKeysExt.mcpCopyJsonBtn')}</span>
+              </button>
+            </div>
+            <div className="text-[11px] text-muted-foreground flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-foreground">{t('sellerApiKeysExt.mcpEndpointLabel')}:</span>
+              <code className="px-2 py-0.5 rounded bg-muted font-mono text-primary break-all">{sellerMcpEndpointUrl}</code>
+            </div>
+            <pre className="p-3 rounded-xl bg-muted/60 border border-border text-[11px] font-mono text-foreground overflow-x-auto leading-relaxed">
+              {buildSellerMcpConfigJson('YOUR_SELLER_API_KEY')}
+            </pre>
+            <p className="text-[11px] text-muted-foreground">
+              {t('sellerApiKeysExt.deviceLimitNotice')}
+            </p>
+          </div>
+
           {/* Table: Danh Sách Khóa API */}
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4">
             <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -3651,7 +3852,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colName')}</th>
                       <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colPrefix')}</th>
                       <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colScope')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colCreated')}</th>
+                      <th className="py-2.5 px-3 font-semibold text-center">{t('sellerApiKeysExt.colDevices')}</th>
                       <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colLastUsed')}</th>
                       <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colCalls')}</th>
                       <th className="py-2.5 px-3 font-semibold text-center">{t('sellerApiKeys.colStatus')}</th>
@@ -3671,23 +3872,32 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                             k.scope === 'FULL' ? 'bg-primary/10 text-primary border border-primary/20' :
                             k.scope === 'READ_ONLY' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
-                            k.scope === 'PRODUCTS_ONLY' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                            k.scope === 'PRODUCTS' || k.scope === 'PRODUCTS_ONLY' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                            k.scope === 'CODES' ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20' :
                             'bg-purple-500/10 text-purple-500 border border-purple-500/20'
                           }`}>
                             {k.scope === 'FULL' ? t('sellerApiKeys.scopeFull') :
                              k.scope === 'READ_ONLY' ? t('sellerApiKeys.scopeReadOnly') :
-                             k.scope === 'PRODUCTS_ONLY' ? t('sellerApiKeys.scopeProducts') :
+                             k.scope === 'PRODUCTS' || k.scope === 'PRODUCTS_ONLY' ? t('sellerApiKeys.scopeProducts') :
+                             k.scope === 'CODES' ? t('sellerApiKeysExt.scopeCodes') :
                              t('sellerApiKeys.scopeOrders')}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-muted-foreground">
-                          {new Date(k.created_at).toLocaleDateString(localeTag)}
+                        <td className="py-3 px-3 text-center font-mono font-bold text-foreground">
+                          <button
+                            type="button"
+                            onClick={() => openKeyDevicesModal(k)}
+                            className="px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/15 hover:text-primary border border-border text-[11px] font-mono font-bold transition-colors"
+                            title={t('sellerApiKeysExt.devicesModalTitle')}
+                          >
+                            {Number(k.connected_devices || 0)}/{Number(k.max_devices || 1)}
+                          </button>
                         </td>
                         <td className="py-3 px-3 text-muted-foreground">
                           {k.last_used_at ? new Date(k.last_used_at).toLocaleString(localeTag) : t('sellerApiKeys.neverUsed')}
                         </td>
                         <td className="py-3 px-3 text-right font-mono font-bold">
-                          {Number(k.calls_count || 0).toLocaleString(localeTag)}
+                          {Number(k.call_count ?? k.calls_count ?? 0).toLocaleString(localeTag)}
                         </td>
                         <td className="py-3 px-3 text-center">
                           {k.is_active ? (
@@ -3702,8 +3912,18 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         </td>
                         <td className="py-3 px-3 text-right">
                           {k.is_active ? (
-                            <div className="flex items-center justify-end gap-1.5">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
                               <button
+                                type="button"
+                                onClick={() => openKeyDevicesModal(k)}
+                                title={t('sellerApiKeysExt.devicesModalTitle')}
+                                className="px-2 py-1 rounded-lg border border-primary/30 text-primary hover:bg-primary/10 text-[11px] font-semibold flex items-center gap-1"
+                              >
+                                <Shield className="w-3 h-3" />
+                                {t('sellerApiKeysExt.manageDevicesBtn')}
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => handleRotateApiKey(k.id, k.name)}
                                 title={t('sellerApiKeys.rotateBtn')}
                                 className="px-2 py-1 rounded-lg border border-border hover:bg-muted text-muted-foreground text-[11px] font-semibold flex items-center gap-1"
@@ -3712,6 +3932,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                                 {t('sellerApiKeys.rotateBtn')}
                               </button>
                               <button
+                                type="button"
                                 onClick={() => handleRevokeApiKey(k.id, k.name)}
                                 title={t('sellerApiKeys.revokeBtn')}
                                 className="px-2 py-1 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 text-[11px] font-semibold flex items-center gap-1"
@@ -4410,9 +4631,27 @@ const data = await res.json();`}
                 >
                   <option value="FULL">{t('sellerApiKeys.scopeFull')}</option>
                   <option value="READ_ONLY">{t('sellerApiKeys.scopeReadOnly')}</option>
-                  <option value="PRODUCTS_ONLY">{t('sellerApiKeys.scopeProducts')}</option>
-                  <option value="ORDERS_ONLY">{t('sellerApiKeys.scopeOrders')}</option>
+                  <option value="PRODUCTS">{t('sellerApiKeys.scopeProducts')}</option>
+                  <option value="ORDERS">{t('sellerApiKeys.scopeOrders')}</option>
+                  <option value="CODES">{t('sellerApiKeysExt.scopeCodes')}</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">
+                  {t('sellerApiKeysExt.maxDevicesLabel')}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={newKeyMaxDevices}
+                  onChange={(e) => setNewKeyMaxDevices(Math.min(50, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary text-xs font-mono font-bold"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {t('sellerApiKeysExt.maxDevicesDesc')}
+                </p>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -4447,11 +4686,12 @@ const data = await res.json();`}
               </h3>
             </div>
 
-            <div className="p-3.5 bg-destructive/10 border border-destructive/30 rounded-xl text-destructive text-xs leading-relaxed font-semibold">
-              ⚠️ {t('sellerApiKeys.modalNewKeyWarning')}
+            <div className="p-3.5 bg-destructive/10 border border-destructive/30 rounded-xl text-destructive text-xs leading-relaxed font-semibold flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{t('sellerApiKeys.modalNewKeyWarning')}</span>
             </div>
 
-            <div className="space-y-1.5 text-xs">
+            <div className="space-y-2.5 text-xs">
               <div className="text-muted-foreground">{t('sellerApiKeys.colName')}: <strong className="text-foreground">{generatedRawKeyData.name}</strong></div>
               <div className="relative flex items-center">
                 <input
@@ -4462,12 +4702,15 @@ const data = await res.json();`}
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(generatedRawKeyData.rawKey);
-                    setCopiedKey(true);
-                    setTimeout(() => setCopiedKey(false), 2500);
+                  disabled={!generatedRawKeyData.rawKey}
+                  onClick={async () => {
+                    const ok = await copyTextSafely(generatedRawKeyData.rawKey);
+                    if (ok) {
+                      setCopiedKey(true);
+                      setTimeout(() => setCopiedKey(false), 2500);
+                    }
                   }}
-                  className="absolute right-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold text-xs flex items-center gap-1 shadow-sm hover:opacity-95"
+                  className="absolute right-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold text-xs flex items-center gap-1 shadow-sm hover:opacity-95 disabled:opacity-40"
                 >
                   {copiedKey ? (
                     <>
@@ -4482,6 +4725,22 @@ const data = await res.json();`}
                   )}
                 </button>
               </div>
+
+              <button
+                type="button"
+                disabled={!generatedRawKeyData.rawKey}
+                onClick={async () => {
+                  const ok = await copyTextSafely(buildSellerMcpConfigJson(generatedRawKeyData.rawKey));
+                  if (ok) {
+                    setCopiedModalMcp(true);
+                    setTimeout(() => setCopiedModalMcp(false), 2500);
+                  }
+                }}
+                className="w-full px-3.5 py-2 rounded-xl border border-primary/40 bg-primary/10 hover:bg-primary/20 text-primary font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-40"
+              >
+                {copiedModalMcp ? <Check className="w-3.5 h-3.5" /> : <Terminal className="w-3.5 h-3.5" />}
+                <span>{copiedModalMcp ? t('sellerApiKeysExt.mcpCopied') : t('sellerApiKeysExt.copyMcpWithKeyBtn')}</span>
+              </button>
             </div>
 
             <div className="pt-2 flex justify-end">
@@ -4496,6 +4755,121 @@ const data = await res.json();`}
           </div>
         </div>
       )}
+
+      {/* Modal: Quản Lý Thiết Bị & Giới Hạn max_devices Cho Khóa API Gian Hàng */}
+      <AccessibleModalShell
+        isOpen={Boolean(devicesModalKey)}
+        onClose={() => setDevicesModalKey(null)}
+        labelledBy="seller-api-key-devices-title"
+        panelClassName="w-full max-w-xl max-h-[85vh] p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-slate-900 dark:text-slate-100 flex flex-col space-y-4"
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
+          <div className="min-w-0">
+            <h3 id="seller-api-key-devices-title" className="text-sm font-bold flex items-center gap-2">
+              <Shield className="w-4 h-4 text-primary shrink-0" />
+              <span className="truncate">{t('sellerApiKeysExt.devicesModalTitle')}: {devicesModalKey?.name}</span>
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {t('sellerApiKeysExt.devicesSlotLabel', {
+                used: keyDevices.length,
+                max: Number(devicesModalKey?.max_devices || editingMaxDevices || 1),
+              })}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDevicesModalKey(null)}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="flex-1 space-y-1">
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+              {t('sellerApiKeysExt.maxDevicesLabel')}
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={editingMaxDevices}
+              onChange={(e) => setEditingMaxDevices(Math.min(50, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+              className="w-full sm:w-32 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white"
+            />
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {t('sellerApiKeysExt.maxDevicesDesc')}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={savingMaxDevices}
+            onClick={handleUpdateKeyMaxDevices}
+            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs shadow-sm disabled:opacity-50 shrink-0"
+          >
+            {savingMaxDevices ? t('sellerApiKeysExt.savingLimit') : t('sellerApiKeysExt.saveLimitBtn')}
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+          {loadingKeyDevices ? (
+            <div className="py-8 text-center text-xs text-slate-500 animate-pulse">{t('common.loading')}</div>
+          ) : keyDevices.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">{t('sellerApiKeysExt.noDevices')}</div>
+          ) : (
+            keyDevices.map((dev) => {
+              const blocked = Number(dev.is_blocked || 0) === 1;
+              return (
+                <div
+                  key={dev.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">{dev.ip_address}</span>
+                      {dev.device_id && (
+                        <span className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px]">
+                          {dev.device_id}
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          blocked
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {blocked ? t('sellerApiKeysExt.deviceBlockedBadge') : t('sellerApiKeysExt.deviceActiveBadge')}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {String(dev.first_seen_at || '').slice(0, 19).replace('T', ' ')} — {String(dev.last_seen_at || '').slice(0, 19).replace('T', ' ')}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBlockKeyDevice(dev)}
+                      className="px-2.5 py-1 rounded-lg border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 text-[11px] font-semibold"
+                    >
+                      {blocked ? t('sellerApiKeysExt.unblockDeviceBtn') : t('sellerApiKeysExt.blockDeviceBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteKeyDevice(dev)}
+                      className="px-2.5 py-1 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-[11px] font-semibold flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>{t('sellerApiKeysExt.removeDeviceBtn')}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </AccessibleModalShell>
 
       {/* Modal: Cài Đặt Mở Bán Lại Cho Sản Phẩm (Dành cho NCC) */}
       <ResellSettingsModal

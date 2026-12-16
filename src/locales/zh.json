@@ -1716,7 +1716,7 @@
     "expiresAtDesc": "默认是永不过期。如果您希望密钥在一段时间后自动过期，请选择一个日期。",
     "neverExpires": "永不过期",
     "maxDevicesLabel": "设备/网络限制",
-    "maxDevicesDesc": "允许同时调用此键的设备或网络 IP 的最大数量（默认值：3）。",
+    "maxDevicesDesc": "允许同时调用此键的设备或网络 IP 的最大数量（默认值：1）。",
     "scopesTitle": "会员权限范围",
     "scopeProfile": "个人资料（查看/编辑信息、头像、电话、送货地址）",
     "scopeShopping": "购物和订单（搜索、购物车、结帐、优惠券、运费）",

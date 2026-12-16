@@ -2438,6 +2438,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
             key_hash TEXT NOT NULL UNIQUE,
             key_prefix TEXT NOT NULL,
             scope TEXT NOT NULL DEFAULT 'FULL',
+            max_devices INTEGER NOT NULL DEFAULT 1,
             is_active INTEGER NOT NULL DEFAULT 1,
             call_count INTEGER NOT NULL DEFAULT 0,
             last_used_at TEXT DEFAULT '',

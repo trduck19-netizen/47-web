@@ -230,8 +230,9 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const dailySpendLimit = 0;
     const dailyWithdrawLimit = 0;
 
-    // Giới hạn số thiết bị / kết nối (Nhóm 4): mặc định 3, tối thiểu 1
-    const maxDevices = Math.max(1, parseInt(body.max_devices, 10) || 3);
+    // Giới hạn số thiết bị / kết nối (Nhóm 4): mặc định 1 (an toàn tối đa), linh hoạt 1..50
+    const parsedMaxDevices = parseInt(String(body.max_devices ?? ''), 10);
+    const maxDevices = Number.isFinite(parsedMaxDevices) && parsedMaxDevices >= 1 ? Math.min(50, parsedMaxDevices) : 1;
     const minSellerTrustScore =
       body.min_seller_trust_score !== undefined
         ? Math.max(0, Math.min(100, Math.floor(Number(body.min_seller_trust_score) || 0)))

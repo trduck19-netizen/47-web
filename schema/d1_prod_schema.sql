@@ -1266,6 +1266,7 @@ CREATE TABLE seller_api_keys (
             key_hash TEXT NOT NULL UNIQUE,
             key_prefix TEXT NOT NULL,
             scope TEXT NOT NULL DEFAULT 'FULL',
+            max_devices INTEGER NOT NULL DEFAULT 1,
             is_active INTEGER NOT NULL DEFAULT 1,
             call_count INTEGER NOT NULL DEFAULT 0,
             last_used_at TEXT DEFAULT '',
@@ -1274,6 +1275,16 @@ CREATE TABLE seller_api_keys (
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             revoked_at TEXT
           );
+CREATE TABLE seller_api_key_devices (
+  id TEXT PRIMARY KEY,
+  key_id TEXT NOT NULL,
+  seller_id TEXT NOT NULL,
+  ip_address TEXT NOT NULL,
+  device_id TEXT NOT NULL DEFAULT '',
+  first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+  is_blocked INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE seller_app_authorizations (
             id TEXT PRIMARY KEY,
             seller_id TEXT NOT NULL,
@@ -3130,6 +3141,8 @@ CREATE INDEX idx_tg_tokens_user ON telegram_link_tokens(user_id);
 CREATE INDEX idx_translations_lookup ON translations(object_type, object_id, language);
 CREATE INDEX idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, created_at DESC);
 CREATE INDEX idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at DESC);
+CREATE INDEX idx_sak_dev_key ON seller_api_key_devices(key_id);
+CREATE INDEX idx_sak_dev_key_ip_dev ON seller_api_key_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_key ON user_ai_api_devices(key_id);
 CREATE INDEX idx_uak_active ON user_ai_api_keys(is_active);

@@ -170,10 +170,11 @@ export async function onRequestPut(context: {
       }
     }
 
-    // Giới hạn thiết bị & ngưỡng tín nhiệm người bán tối thiểu (Chặng 3.2)
+    // Giới hạn thiết bị & ngưỡng tín nhiệm người bán tối thiểu (Chặng 3.2 + P0: mặc định 1, linh hoạt 1..50)
     let newMaxDevices = current.max_devices;
     if (body.max_devices !== undefined) {
-      newMaxDevices = Math.max(1, parseInt(body.max_devices, 10) || 3);
+      const parsedMaxDevices = parseInt(String(body.max_devices ?? ''), 10);
+      newMaxDevices = Number.isFinite(parsedMaxDevices) && parsedMaxDevices >= 1 ? Math.min(50, parsedMaxDevices) : 1;
     }
     let newMinSellerTrustScore = Math.max(0, Math.min(100, Number(current.min_seller_trust_score || 0)));
     if (body.min_seller_trust_score !== undefined) {

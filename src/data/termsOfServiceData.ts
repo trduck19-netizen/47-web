@@ -7,7 +7,7 @@
  * - Shopee-style 2-tier Vouchers (max 1 Freeship + 1 Order Discount), Daily/Cycle Billing (PREPAID_CYCLE / POSTPAID_DAILY)
  * - Zero-Fee Direct Peer Trading (Peer Direct Market — pilot-gated, 0 VND platform fee, non-custodial)
  * - Trust Score (70/75 initial, 5 tiers) & Scam Risk Screening (SHA-256 + Pepper, SAFE/CAUTION/HIGH/BLOCKED)
- * - User AI API Keys (wcg_ai_usr_*, 600 req/min, max 3 devices, wallet off by default, mandatory daily spend limit)
+ * - User AI API Keys (wcg_ai_usr_*, 600 req/min, default 1 device adjustable 1..50, wallet off by default, mandatory daily spend limit)
  * - Vietnamese legal references (Civil Code 2015, Penal Code 2015 Art. 174/175/291, Cybersecurity Law 2018, Decree 13/2023/ND-CP, Personal Data Protection Law 2025)
  */
 
@@ -473,20 +473,20 @@ const RAW_ARTICLE_SPECS: RawArticleSpec[] = [
     id: 'legal-section-13',
     titleVi: 'Khóa API AI Cá nhân & Sử dụng Tự động hóa',
     titleEn: 'User AI API Keys & Automated Integrations',
-    summaryVi: 'Giới hạn 600 req/phút, tối đa 3 thiết bị, tắt quyền ví mặc định và bắt buộc hạn mức chi ngày.',
-    summaryEn: '600 req/min rate cap, 3-device limit, wallet permissions off by default, and mandatory daily spend limits.',
+    summaryVi: 'Giới hạn 600 req/phút, mặc định 1 thiết bị (tùy chỉnh 1–50), tắt quyền ví mặc định và bắt buộc hạn mức chi ngày.',
+    summaryEn: '600 req/min rate cap, default 1-device limit (adjustable 1–50), wallet permissions off by default, and mandatory daily spend limits.',
     clausesVi: [
       '{brandName} cung cấp tính năng Khóa API AI cá nhân (tiền tố wcg_ai_usr_) cho phép Thành viên kết nối trợ lý AI hoặc công cụ tự động hóa hợp pháp trong phạm vi quyền thành viên của chính mình (xem hồ sơ, mua sắm, đánh giá đơn đã mua, quản lý gian hàng của chính mình, thông báo).',
       'Khóa thô chỉ hiển thị duy nhất một lần lúc khởi tạo; máy chủ chỉ lưu mã băm SHA-256. Người dùng chịu toàn bộ trách nhiệm bảo mật khóa và mọi yêu cầu phát sinh từ khóa do mình tạo ra.',
       'Bảo vệ tài chính mặc định: Toàn bộ nhóm quyền liên quan đến Ví {coreUnitName} (xem ví, nạp, chi tiêu, rút tiền) đều TẮT mặc định khi tạo khóa. Khi người dùng chủ động bật quyền chi tiêu trong phiên web đã đăng nhập, bắt buộc phải thiết lập hạn mức chi tiêu tối đa theo ngày (daily_spend_limit); mọi yêu cầu vượt hạn mức sẽ bị từ chối nguyên tử mà không trừ tiền.',
-      'Kiểm soát thiết bị, tốc độ & kiểm toán: Mỗi khóa giới hạn tối đa 600 yêu cầu/phút và tối đa 03 thiết bị đồng thời (xác định qua X-Device-Id và IP; vượt ngưỡng sẽ chặn HTTP 403 và phát cảnh báo an toàn). Toàn bộ lịch sử gọi API được lưu nhật ký kiểm toán tối thiểu 30 ngày.',
+      'Kiểm soát thiết bị, tốc độ & kiểm toán: Mỗi khóa giới hạn tối đa 600 yêu cầu/phút và mặc định 01 thiết bị đồng thời (chủ khóa có thể điều chỉnh linh hoạt từ 1 đến 50 thiết bị; xác định ưu tiên qua X-Device-Id và IP; vượt ngưỡng sẽ chặn HTTP 403 và phát cảnh báo an toàn). Toàn bộ lịch sử gọi API được lưu nhật ký kiểm toán tối thiểu 30 ngày.',
       'Nghiêm cấm sử dụng Khóa API hoặc bot/script để truy cập endpoint quản trị, đổi mật khẩu/email, thu thập dữ liệu trái phép (scraping vượt chuẩn), tạo đơn ảo hoặc gây quá tải hạ tầng Cloudflare Edge.',
     ],
     clausesEn: [
       '{brandName} provides User AI API Keys (prefixed wcg_ai_usr_) enabling Members to connect personal AI assistants or lawful automation tools strictly within their own member scopes (profile, shopping, verified-purchase reviews, own-store management, notifications).',
       'Raw API keys are displayed only once upon creation; the server stores only SHA-256 hashes. Users bear full responsibility for key confidentiality and all actions authenticated with their keys.',
       'Wallet Safety by Default: All {coreUnitName} Wallet scopes (view, deposit, spend, withdraw) are DISABLED by default. Enabling spending scopes requires an authenticated web session and a mandatory daily spend limit (daily_spend_limit); requests exceeding the cap fail atomically without debiting funds.',
-      'Device, Rate & Audit Controls: Each key is limited to 600 requests/minute and a maximum of 3 concurrent devices (tracked via X-Device-Id and IP; exceeding the cap triggers HTTP 403 blocking and security alerts). All API calls are retained in audit logs for at least 30 days.',
+      'Device, Rate & Audit Controls: Each key is limited to 600 requests/minute and defaults to 1 concurrent device (adjustable by the key owner from 1 to 50 devices; tracked via X-Device-Id and IP; exceeding the cap triggers HTTP 403 blocking and security alerts). All API calls are retained in audit logs for at least 30 days.',
       'Using API keys, bots, or scripts to probe admin endpoints, alter credentials, perform abusive scraping, generate fake orders, or overload Cloudflare Edge infrastructure is strictly prohibited.',
     ],
   },

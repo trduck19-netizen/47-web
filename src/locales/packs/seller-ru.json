@@ -594,5 +594,31 @@
     "reasonBuyerNote": "Требуется заметка покупателя",
     "reasonNoGateway": "Нет активного прямого шлюза",
     "reasonOther": "Оформление на сайте"
+  },
+  "sellerApiKeysExt": {
+    "colDevices": "Устройства",
+    "maxDevicesLabel": "Лимит устройств (1–50)",
+    "maxDevicesDesc": "По умолчанию 1 устройство для максимальной безопасности. Можно расширить до 50 для нескольких агентов.",
+    "manageDevicesBtn": "Устройства",
+    "devicesModalTitle": "Устройства API-ключа",
+    "devicesSlotLabel": "{used} / {max} устр.",
+    "saveLimitBtn": "Сохранить лимит",
+    "savingLimit": "Сохранение...",
+    "limitUpdated": "Лимит устройств успешно обновлён.",
+    "noDevices": "К этому ключу ещё не подключались устройства.",
+    "blockDeviceBtn": "Заблокировать",
+    "unblockDeviceBtn": "Разблокировать",
+    "removeDeviceBtn": "Освободить слот",
+    "deviceBlockedBadge": "Заблокировано",
+    "deviceActiveBadge": "Активно",
+    "mcpQuickCopyTitle": "Подключение AI-агента через Seller MCP (копия в 1 клик)",
+    "mcpQuickCopyDesc": "Вставьте этот JSON в Cursor, Claude Desktop, Windsurf или Antigravity. Замените YOUR_SELLER_API_KEY на ключ wcg_sk_* и укажите уникальный X-Device-Id для каждой машины.",
+    "mcpCopyJsonBtn": "Скопировать MCP JSON",
+    "mcpCopied": "MCP JSON скопирован!",
+    "copyMcpWithKeyBtn": "Скопировать MCP JSON с этим ключом",
+    "mcpEndpointLabel": "MCP Endpoint",
+    "copyRawKeyEmptyErr": "Нет исходного ключа для копирования.",
+    "deviceLimitNotice": "По умолчанию новый ключ ограничен 1 устройством (можно повысить до 2–50 для параллельных агентов).",
+    "scopeCodes": "Только хранилище кодов (CODES)"
   }
 }

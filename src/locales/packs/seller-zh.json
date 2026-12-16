@@ -594,5 +594,31 @@
     "reasonBuyerNote": "需要买家备注",
     "reasonNoGateway": "未启用直连收款渠道",
     "reasonOther": "网页店铺下单"
+  },
+  "sellerApiKeysExt": {
+    "colDevices": "设备",
+    "maxDevicesLabel": "最大并发设备数 (1–50)",
+    "maxDevicesDesc": "默认限制 1 台设备以保障最高安全；多机/多代理并行时可调至最多 50 台。",
+    "manageDevicesBtn": "设备",
+    "devicesModalTitle": "管理 API 密钥设备",
+    "devicesSlotLabel": "{used} / {max} 台设备",
+    "saveLimitBtn": "保存限额",
+    "savingLimit": "保存中...",
+    "limitUpdated": "设备数量上限已更新。",
+    "noDevices": "尚无设备使用此密钥连接。",
+    "blockDeviceBtn": "封禁",
+    "unblockDeviceBtn": "解封",
+    "removeDeviceBtn": "释放名额",
+    "deviceBlockedBadge": "已封禁",
+    "deviceActiveBadge": "正常",
+    "mcpQuickCopyTitle": "一键复制 Seller MCP 配置连接 AI 代理",
+    "mcpQuickCopyDesc": "将以下 JSON 粘贴到 Cursor、Claude Desktop、Windsurf 或 Antigravity，替换为您的 wcg_sk_* 密钥并为每台设备设置独立的 X-Device-Id。",
+    "mcpCopyJsonBtn": "复制 MCP JSON 配置",
+    "mcpCopied": "已复制 MCP JSON！",
+    "copyMcpWithKeyBtn": "复制含此密钥的 MCP JSON",
+    "mcpEndpointLabel": "MCP 接口地址",
+    "copyRawKeyEmptyErr": "没有可复制的原始密钥。",
+    "deviceLimitNotice": "新密钥默认仅限 1 台设备（多代理并行可调至 2–50）。",
+    "scopeCodes": "仅卡密库存 (CODES)"
   }
 }

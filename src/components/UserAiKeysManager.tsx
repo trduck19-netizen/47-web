@@ -184,7 +184,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   // Form states
   const [formName, setFormName] = useState('');
   const [formExpiresAt, setFormExpiresAt] = useState('');
-  const [formMaxDevices, setFormMaxDevices] = useState(3);
+  const [formMaxDevices, setFormMaxDevices] = useState(1);
   const [formScopes, setFormScopes] = useState<string[]>([...ALL_12_SCOPES]);
   const [formWalletPerms, setFormWalletPerms] = useState<UserWalletPermissionsState>({ ...DEFAULT_WALLET_PERMS });
   const [formDailySpendLimit, setFormDailySpendLimit] = useState(500000);
@@ -286,7 +286,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
     setEditingKey(key);
     setFormName(key.name);
     setFormExpiresAt(key.expires_at ? key.expires_at.slice(0, 10) : '');
-    setFormMaxDevices(key.max_devices || 3);
+    setFormMaxDevices(key.max_devices || 1);
     setFormScopes(Array.isArray(key.scopes) ? key.scopes : []);
     setFormWalletPerms(nextWallet);
     setFormDailySpendLimit(key.daily_spend_limit || (preEnablePayment ? 500000 : 0));
@@ -1028,7 +1028,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
                 min="1"
                 max="50"
                 value={formMaxDevices}
-                onChange={(e) => setFormMaxDevices(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                onChange={(e) => setFormMaxDevices(Math.min(50, Math.max(1, parseInt(e.target.value, 10) || 1)))}
                 className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/40 text-xs"
               />
               <p className="text-[10px] text-slate-500 mt-1">{t('aiApiKeys.maxDevicesDesc')}</p>
@@ -1482,7 +1482,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
               <span>{t('aiApiKeys.devicesTitle')}: {activeDevicesKey?.name}</span>
             </h3>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {devices.length} / {activeDevicesKey?.max_devices || 3}
+              {devices.length} / {activeDevicesKey?.max_devices || 1}
             </span>
           </div>
           <button

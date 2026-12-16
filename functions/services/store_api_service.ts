@@ -9,6 +9,7 @@ export interface SellerApiKeyRecord {
   key_hash: string;
   key_prefix: string;
   scope: string; // 'FULL' | 'READ_ONLY' | 'PRODUCTS' | 'ORDERS' | 'CODES'
+  max_devices?: number;
   is_active: number;
   call_count: number;
   last_used_at: string;
@@ -16,6 +17,17 @@ export interface SellerApiKeyRecord {
   last_used_ip: string;
   created_at: string;
   revoked_at?: string | null;
+}
+
+export interface SellerApiKeyDeviceRecord {
+  id: string;
+  key_id: string;
+  seller_id: string;
+  ip_address: string;
+  device_id: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  is_blocked: number;
 }
 
 export interface SellerThirdPartyAppRecord {
@@ -264,6 +276,115 @@ export async function verifyStoreApiAccess(
       };
     }
 
+    // Device Limit Enforcement (Đợt P0 — Migration 0107):
+    // Default max_devices = 1 (flexible 1..50). Strict X-Device-Id priority (Q1):
+    // - Blocked rows match either ip_address or device_id -> 403 DEVICE_BLOCKED.
+    // - Explicit X-Device-Id matches ONLY by device_id (office NAT with 2 different X-Device-Id = 2 devices; roaming Wi-Fi<->4G with same X-Device-Id = 1 device).
+    // - Missing X-Device-Id falls back to dev_<sha256(UA).slice(0,16)> matched with ip_address.
+    try {
+      const customDeviceId = (request.headers.get('X-Device-Id') || request.headers.get('x-device-id') || '').trim().slice(0, 128);
+      const hasExplicitDeviceId = customDeviceId.length > 0;
+      const userAgent = request.headers.get('user-agent') || 'Unknown';
+      const effectiveDeviceId = hasExplicitDeviceId
+        ? customDeviceId
+        : `dev_${(await computeSha256(userAgent)).substring(0, 16)}`;
+
+      const existingDevices = await env.DB
+        .prepare('SELECT id, key_id, seller_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked FROM seller_api_key_devices WHERE key_id = ?')
+        .bind(apiKey.id)
+        .all<SellerApiKeyDeviceRecord>();
+      const deviceList = existingDevices.results || [];
+
+      for (const dev of deviceList) {
+        if (Number(dev.is_blocked || 0) !== 1) continue;
+        const ipMatch = dev.ip_address === clientIp;
+        const deviceMatch = Boolean(effectiveDeviceId && dev.device_id && dev.device_id === effectiveDeviceId);
+        if (ipMatch || deviceMatch) {
+          await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+          await insertSecurityAuditLog(env.DB, {
+            actorName: seller.slug || apiKey.seller_id,
+            action: 'SELLER_API_KEY_DEVICE_BLOCKED',
+            targetId: apiKey.id,
+            severity: 'WARN',
+            ipAddress: clientIp,
+            details: { sellerId: apiKey.seller_id, keyPrefix: apiKey.key_prefix, deviceId: effectiveDeviceId, endpoint: pathname },
+          });
+          return {
+            authorized: false,
+            status: 403,
+            code: 'DEVICE_BLOCKED',
+            errorCode: 'DEVICE_BLOCKED',
+            error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chủ gian hàng chặn khỏi khóa API '${apiKey.name}'.`,
+          };
+        }
+      }
+
+      let matchedDevice: SellerApiKeyDeviceRecord | null = null;
+      for (const dev of deviceList) {
+        if (Number(dev.is_blocked || 0) === 1) continue;
+        const storedDeviceId = String(dev.device_id || '').trim();
+        const isSlotMatch = hasExplicitDeviceId
+          ? Boolean(storedDeviceId && storedDeviceId === effectiveDeviceId)
+          : (storedDeviceId === effectiveDeviceId && dev.ip_address === clientIp) ||
+            (!storedDeviceId && dev.ip_address === clientIp);
+        if (isSlotMatch) {
+          matchedDevice = dev;
+          break;
+        }
+      }
+
+      if (matchedDevice) {
+        await env.DB
+          .prepare("UPDATE seller_api_key_devices SET last_seen_at = datetime('now'), ip_address = ?, device_id = ? WHERE id = ?")
+          .bind(clientIp, effectiveDeviceId || matchedDevice.device_id, matchedDevice.id)
+          .run()
+          .catch(() => {});
+      } else {
+        const rawMax = Number(apiKey.max_devices);
+        const maxDevices = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(50, Math.floor(rawMax)) : 1;
+        if (deviceList.length >= maxDevices) {
+          await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+          await insertSecurityAuditLog(env.DB, {
+            actorName: seller.slug || apiKey.seller_id,
+            action: 'SELLER_API_KEY_DEVICE_LIMIT',
+            targetId: apiKey.id,
+            severity: 'WARN',
+            ipAddress: clientIp,
+            details: {
+              sellerId: apiKey.seller_id,
+              keyPrefix: apiKey.key_prefix,
+              deviceId: effectiveDeviceId,
+              currentDevices: deviceList.length,
+              maxDevices,
+              endpoint: pathname,
+            },
+          });
+          return {
+            authorized: false,
+            status: 403,
+            code: 'DEVICE_LIMIT_EXCEEDED',
+            errorCode: 'DEVICE_LIMIT_EXCEEDED',
+            error: `Kết nối bị từ chối: Số thiết bị kết nối (${deviceList.length}/${maxDevices}) đã đạt giới hạn của khóa API '${apiKey.name}'. Vui lòng tăng giới hạn hoặc xóa thiết bị cũ trong mục Khóa API Gian Hàng.`,
+          };
+        }
+
+        const newDevId = `sak_dev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        await env.DB
+          .prepare(`
+            INSERT INTO seller_api_key_devices (id, key_id, seller_id, ip_address, device_id, first_seen_at, last_seen_at, is_blocked)
+            VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), 0)
+          `)
+          .bind(newDevId, apiKey.id, apiKey.seller_id, clientIp, effectiveDeviceId)
+          .run()
+          .catch(() => {});
+      }
+    } catch (devErr: any) {
+      const msg = String(devErr?.message || devErr || '');
+      if (!msg.includes('no such table: seller_api_key_devices')) {
+        throw devErr;
+      }
+    }
+
     // Scope check: Scoped keys can never manage API keys, finance/withdraw, or staff/subaccounts
     if (
       apiKey.scope !== 'FULL' &&
@@ -280,8 +401,14 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Scope check: READ_ONLY forbids write operations
-    if (apiKey.scope === 'READ_ONLY' && (method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH')) {
+    const isSellerMcpPath = pathname === '/api/mcp/seller';
+
+    // Scope check: READ_ONLY forbids write operations (POST /api/mcp/seller enforces per-tool read-only inside mcp_seller_routes)
+    if (
+      apiKey.scope === 'READ_ONLY' &&
+      !isSellerMcpPath &&
+      (method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH')
+    ) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,
@@ -290,8 +417,16 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Scope check: PRODUCTS only allows products, media, vouchers & categories endpoints
-    if (apiKey.scope === 'PRODUCTS' && !pathname.includes('/products') && !pathname.includes('/media') && !pathname.includes('/vouchers') && !pathname.includes('/categories') && !pathname.includes('/stats')) {
+    // Scope check: PRODUCTS only allows products, media, vouchers, categories, stats & per-tool guarded Seller MCP
+    if (
+      apiKey.scope === 'PRODUCTS' &&
+      !isSellerMcpPath &&
+      !pathname.includes('/products') &&
+      !pathname.includes('/media') &&
+      !pathname.includes('/vouchers') &&
+      !pathname.includes('/categories') &&
+      !pathname.includes('/stats')
+    ) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,
@@ -300,8 +435,8 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Scope check: ORDERS only allows orders & disputes endpoints
-    if (apiKey.scope === 'ORDERS' && !pathname.includes('/orders') && !pathname.includes('/disputes')) {
+    // Scope check: ORDERS only allows orders, disputes & per-tool guarded Seller MCP
+    if (apiKey.scope === 'ORDERS' && !isSellerMcpPath && !pathname.includes('/orders') && !pathname.includes('/disputes')) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,
@@ -310,8 +445,8 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Scope check: CODES only allows codes & vault endpoints
-    if (apiKey.scope === 'CODES' && !pathname.includes('/codes') && !pathname.includes('/vault')) {
+    // Scope check: CODES only allows codes, vault & per-tool guarded Seller MCP
+    if (apiKey.scope === 'CODES' && !isSellerMcpPath && !pathname.includes('/codes') && !pathname.includes('/vault')) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,

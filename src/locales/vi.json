@@ -1716,7 +1716,7 @@
     "expiresAtDesc": "Mặc định không bao giờ hết hạn. Chọn ngày nếu bạn muốn khóa tự động vô hiệu sau một thời gian.",
     "neverExpires": "Không bao giờ hết hạn",
     "maxDevicesLabel": "Giới hạn thiết bị / Địa chỉ mạng",
-    "maxDevicesDesc": "Số lượng thiết bị hoặc IP mạng tối đa được phép gọi khóa cùng lúc (Mặc định: 3).",
+    "maxDevicesDesc": "Số lượng thiết bị hoặc IP mạng tối đa được phép gọi khóa cùng lúc (Mặc định: 1).",
     "scopesTitle": "Phạm vi quyền thành viên",
     "scopeProfile": "Hồ sơ cá nhân (Xem/sửa thông tin, avatar, SĐT, địa chỉ)",
     "scopeShopping": "Mua sắm & Đơn hàng (Tìm kiếm, giỏ hàng, đặt hàng, voucher, vận chuyển)",

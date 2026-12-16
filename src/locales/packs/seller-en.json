@@ -594,5 +594,31 @@
     "reasonBuyerNote": "Requires buyer note",
     "reasonNoGateway": "No direct gateway active",
     "reasonOther": "Web Store checkout"
+  },
+  "sellerApiKeysExt": {
+    "colDevices": "Devices",
+    "maxDevicesLabel": "Max concurrent devices (1–50)",
+    "maxDevicesDesc": "Defaults to 1 device for maximum security. Increase up to 50 when running multiple machines/agents.",
+    "manageDevicesBtn": "Devices",
+    "devicesModalTitle": "Manage API Key Devices",
+    "devicesSlotLabel": "{used} / {max} devices",
+    "saveLimitBtn": "Save limit",
+    "savingLimit": "Saving...",
+    "limitUpdated": "Device limit updated successfully.",
+    "noDevices": "No devices have connected with this key yet.",
+    "blockDeviceBtn": "Block",
+    "unblockDeviceBtn": "Unblock",
+    "removeDeviceBtn": "Remove slot",
+    "deviceBlockedBadge": "Blocked",
+    "deviceActiveBadge": "Active",
+    "mcpQuickCopyTitle": "Connect AI Agent via Seller MCP (1-Click Copy)",
+    "mcpQuickCopyDesc": "Paste this JSON into Cursor, Claude Desktop, Windsurf, or Antigravity. Replace YOUR_SELLER_API_KEY with your wcg_sk_* key and set a unique X-Device-Id per machine.",
+    "mcpCopyJsonBtn": "Copy MCP JSON config",
+    "mcpCopied": "MCP JSON copied!",
+    "copyMcpWithKeyBtn": "Copy MCP JSON with this key",
+    "mcpEndpointLabel": "MCP Endpoint",
+    "copyRawKeyEmptyErr": "No raw key available to copy.",
+    "deviceLimitNotice": "New keys default to 1 device (raise to 2–50 when running parallel agents).",
+    "scopeCodes": "Vault Codes Only (CODES)"
   }
 }
