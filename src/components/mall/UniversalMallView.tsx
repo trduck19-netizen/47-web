@@ -10,7 +10,8 @@ import {
   ShoppingBag, Package, User, Plus, 
   Layers, Clock, Send, Rocket,
   Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X
+  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
+  Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -86,6 +87,24 @@ import {
   ExternalLinkConfirmDialog,
   type ExternalLinkConfirmTarget,
 } from './ExternalLinkConfirmDialog';
+import {
+  DIGITAL_CATEGORY_BY_SLUG,
+  doesProductMatchDigitalCategory,
+  resolveCanonicalDigitalCategory,
+  type DigitalCategorySlug,
+} from '../../config/digitalCategories';
+import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import { PaymentCountryBadge } from '../common/PaymentCountryBadge';
+import {
+  computePaymentCountryBoost,
+  doesProductSupportPaymentCountry,
+  formatPaymentCountryName,
+  getSavedBuyerPaymentCountry,
+  normalizePaymentCountryCode,
+  readInjectedGeoCountry,
+  saveBuyerPaymentCountry,
+  tWithFallback,
+} from '../../utils/paymentCountryClient';
 
 const MessagesCenterView = lazyWithRetry(() => import('../chat/MessagesCenterView'));
 const PeerMarketView = lazyWithRetry(() => import('../peer-market/PeerMarketView'));
@@ -399,6 +418,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const [mallSortBy, setMallSortBy] = useState<'popular' | 'newest' | 'sales' | 'price_asc' | 'price_desc'>('popular');
   const [onlyInstantDealsFilter, setOnlyInstantDealsFilter] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>(controlledStoreCategory || 'all');
+  const geoInfo = useMemo(() => readInjectedGeoCountry(), []);
+  const [selectedPaymentCountry, setSelectedPaymentCountry] = useState<string>(() =>
+    getSavedBuyerPaymentCountry()
+  );
   const [sortOrder, setSortOrder] = useState<'latest' | 'codes' | 'licensed'>('latest');
   const [sponsoredPayload, setSponsoredPayload] = useState<ActiveSponsoredPayload>({
     enabled: false,
@@ -431,6 +454,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     const normalized = nextCategory || 'all';
     setSelectedCategory(normalized);
     onStoreCategoryChange?.(normalized);
+  };
+
+  const handleSelectPaymentCountry = (code: string) => {
+    const clean = String(code || 'ALL').trim().toUpperCase();
+    const nextCode = clean === 'ALL' ? 'ALL' : normalizePaymentCountryCode(clean) || 'ALL';
+    setSelectedPaymentCountry(nextCode);
+    saveBuyerPaymentCountry(nextCode);
+    setCurrentPage(1);
   };
 
   const handleFilterGameToStore = (slug: string) => {
@@ -933,26 +964,44 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         return hay.includes(q) || normHay.includes(normQ);
       });
     }
-    // Lọc theo danh mục đã chọn
+    // Lọc theo danh mục đã chọn (hỗ trợ chuẩn 10 danh mục số SSOT + bí danh D1 cũ)
     if (selectedCategory !== 'all') {
-      const DEFAULT_CAT_KEYWORDS: Record<string, string[]> = {
-        software_ai: ['ai', 'chatgpt', 'claude', 'canva', 'saas', 'phần mềm', 'software', 'copilot', 'midjourney', 'adobe', 'software_ai'],
-        agent_consumables: ['agent', 'mcp', 'x402', 'api credit', 'proxy', 'compute', 'sandbox', 'agent_consumables'],
-        accounts_keys: ['key', 'license', 'windows', 'office', 'vpn', 'tài khoản', 'account', 'premium', 'bản quyền', 'icloud', 'accounts_keys'],
-        evouchers: ['voucher', 'e-voucher', 'gift card', 'giftcard', 'thẻ quà', 'vé', 'ticket', 'steam', 'apple', 'cgv', 'grab', 'evouchers', 'voucher_ticket'],
-        fashion: ['áo', 'quần', 'váy', 'giày', 'túi', 'polo', 'hoodie', 'thời trang', 'phụ kiện'],
-        beauty: ['serum', 'son', 'kem', 'mỹ phẩm', 'nước hoa', 'chống nắng', 'dưỡng da', 'sắc đẹp'],
-        tech: ['sạc', 'gan', 'tai nghe', 'chuột', 'bàn phím', 'cáp', 'công nghệ', 'điện thoại', 'cloud phone', 'vs phone'],
-        services: ['khóa học', 'canva', 'office', 'chatgpt', 'vpn', 'dịch vụ', 'vip', 'tài khoản', 'digital_service'],
-        gaming: ['game', 'gói nạp', 'thẻ', 'giftcode', 'liên quân', 'muse', 'test', 'roblox', 'garena', 'gaming', 'entertainment'],
-      };
-      const targetCat = categoriesConfig.categories.find((c) => c.id === selectedCategory);
-      const keywords = (targetCat?.matchKeywords && targetCat.matchKeywords.length > 0)
-        ? targetCat.matchKeywords
-        : (DEFAULT_CAT_KEYWORDS[selectedCategory] || []);
+      const targetCanonical = resolveCanonicalDigitalCategory(selectedCategory);
+      const targetCat = categoriesConfig.categories.find(
+        (c) => c.id === selectedCategory || (targetCanonical && c.id === targetCanonical)
+      );
+      const canonicalMeta = targetCanonical ? DIGITAL_CATEGORY_BY_SLUG[targetCanonical] : null;
+      const keywords =
+        targetCat?.matchKeywords && targetCat.matchKeywords.length > 0
+          ? targetCat.matchKeywords
+          : canonicalMeta
+            ? [...canonicalMeta.matchKeywords]
+            : [];
       list = list.filter((p) => {
-        if (p.category === selectedCategory || p.game_slug === selectedCategory || (p as any).industry_id === selectedCategory) return true;
-        if (keywords.length > 0) {
+        if (
+          doesProductMatchDigitalCategory(
+            {
+              category: p.canonical_category || p.category || p.game_slug,
+              industry_id: (p as any).industry_id,
+              industry: p.industry,
+              product_type: p.product_type,
+            },
+            selectedCategory
+          )
+        ) {
+          return true;
+        }
+        if (
+          p.category === selectedCategory ||
+          p.game_slug === selectedCategory ||
+          (p as any).industry_id === selectedCategory
+        ) {
+          return true;
+        }
+        const explicitProdCanonical = resolveCanonicalDigitalCategory(
+          (p as any).industry_id || p.canonical_category || p.industry || p.category
+        );
+        if (keywords.length > 0 && !explicitProdCanonical && p.product_type !== 'physical') {
           const textToMatch = `${p.title} ${p.category || ''} ${p.category_label || ''} ${p.brand || ''} ${p.game_name || ''} ${p.description || ''}`.toLowerCase();
           return keywords.some((kw) => textToMatch.includes(kw.toLowerCase()));
         }
@@ -961,6 +1010,69 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     }
     return list;
   }, [currentStoreProducts, storeProducts, searchKeyword, selectedCategory, categoriesConfig]);
+
+  const paymentCountryFilterChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    let globalCount = 0;
+    let anyWithPaymentCountry = false;
+    for (const p of filteredStoreProducts) {
+      if (isExternalLinkProduct(p)) continue;
+      const display = normalizePaymentCountryCode(p.payment_display_country);
+      const list = Array.isArray(p.payment_countries)
+        ? p.payment_countries
+            .map((c) => normalizePaymentCountryCode(c))
+            .filter((c): c is string => Boolean(c))
+        : [];
+      const prodCodes = new Set<string>();
+      if (display) prodCodes.add(display);
+      for (const c of list) prodCodes.add(c);
+      if (prodCodes.size > 0) anyWithPaymentCountry = true;
+      if (prodCodes.has('GLOBAL')) {
+        globalCount += 1;
+      }
+      for (const c of prodCodes) {
+        if (c !== 'GLOBAL') {
+          counts.set(c, (counts.get(c) || 0) + 1);
+        }
+      }
+    }
+
+    const countryCodes = Array.from(counts.keys()).sort((a, b) => {
+      if (geoInfo.paymentCountry && a === geoInfo.paymentCountry) return -1;
+      if (geoInfo.paymentCountry && b === geoInfo.paymentCountry) return 1;
+      const diff = (counts.get(b) || 0) - (counts.get(a) || 0);
+      return diff !== 0 ? diff : a.localeCompare(b);
+    });
+
+    if (
+      geoInfo.paymentCountry &&
+      geoInfo.paymentCountry !== 'GLOBAL' &&
+      !counts.has(geoInfo.paymentCountry)
+    ) {
+      countryCodes.unshift(geoInfo.paymentCountry);
+    }
+
+    if (
+      selectedPaymentCountry !== 'ALL' &&
+      selectedPaymentCountry !== 'GLOBAL' &&
+      !countryCodes.includes(selectedPaymentCountry)
+    ) {
+      countryCodes.push(selectedPaymentCountry);
+    }
+
+    return {
+      shouldShow:
+        anyWithPaymentCountry ||
+        Boolean(geoInfo.paymentCountry) ||
+        selectedPaymentCountry !== 'ALL',
+      globalCount,
+      countries: countryCodes.map((code) => ({
+        code,
+        count: counts.get(code) || 0,
+        isDetectedGeo: code === geoInfo.paymentCountry,
+      })),
+    };
+  }, [filteredStoreProducts, geoInfo.paymentCountry, selectedPaymentCountry]);
 
   // Đếm chính xác số thẻ game hiển thị trong Cửa hàng đa ngành (đã gom nhóm theo game & đồng bộ động theo bộ lọc StoreView)
   const groupedStoreProductsCount = useMemo(() => {
@@ -1028,6 +1140,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     if (onlyInstantDealsFilter) {
       list = list.filter((p) => p.product_type !== 'physical');
     }
+    if (selectedPaymentCountry !== 'ALL') {
+      list = list.filter((p) => doesProductSupportPaymentCountry(p, selectedPaymentCountry));
+    }
     const sorted = [...list];
     if (mallSortBy === 'price_asc') {
       sorted.sort((a, b) => (Number(a.current_price) || 0) - (Number(b.current_price) || 0));
@@ -1038,14 +1153,22 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     } else if (mallSortBy === 'newest') {
       sorted.sort((a, b) => String((b as any).created_at || '').localeCompare(String((a as any).created_at || '')));
     } else if (!searchKeyword.trim()) {
+      const boostCountry = selectedPaymentCountry === 'ALL' ? geoInfo.paymentCountry : null;
       sorted.sort((a, b) => {
         const aDummy = isSyntheticDummyProductTitle(a?.title) ? 1 : 0;
         const bDummy = isSyntheticDummyProductTitle(b?.title) ? 1 : 0;
-        return aDummy - bDummy;
+        if (aDummy !== bDummy) return aDummy - bDummy;
+        if (boostCountry) {
+          return (
+            computePaymentCountryBoost(b, boostCountry) -
+            computePaymentCountryBoost(a, boostCountry)
+          );
+        }
+        return 0;
       });
     }
     return sorted;
-  }, [filteredStoreProducts, selectedProductType, selectedSourceFilter, onlyInstantDealsFilter, mallSortBy, searchKeyword]);
+  }, [filteredStoreProducts, selectedProductType, selectedSourceFilter, onlyInstantDealsFilter, selectedPaymentCountry, geoInfo.paymentCountry, mallSortBy, searchKeyword]);
 
   const mallTotalPages = Math.max(1, Math.ceil(currentMallProducts.length / pageSize));
 
@@ -2101,6 +2224,16 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
         const CATEGORY_EMOJI_FALLBACK: Record<string, string> = {
           all: '🛍️',
+          'software-keys': '🔑',
+          'ai-tools': '✨',
+          'agent-resources': '🤖',
+          'code-templates': '💻',
+          'work-templates': '📊',
+          'design-media': '🎨',
+          'ebooks-courses': '📚',
+          'vouchers-cards': '🎟️',
+          'tickets-vip': '👑',
+          'other-digital': '🧩',
           software_ai: '🤖',
           agent_consumables: '⚡',
           accounts_keys: '🔑',
@@ -2111,26 +2244,75 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           beauty: '✨',
           tech: '💻',
         };
-        const resolveCategoryEmoji = (catId: string, iconCandidate?: string): string => {
-          if (iconCandidate && !/^[a-z0-9_-]+$/i.test(iconCandidate.trim())) {
-            return iconCandidate;
+        const renderDigitalCategoryIcon = (catId: string, iconCandidate?: string): React.ReactNode => {
+          const iconClass = 'w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0';
+          switch (catId) {
+            case 'software-keys':
+              return <KeyRound className={`${iconClass} text-amber-600 dark:text-amber-400`} aria-hidden="true" />;
+            case 'ai-tools':
+              return <Sparkles className={`${iconClass} text-violet-600 dark:text-violet-400`} aria-hidden="true" />;
+            case 'agent-resources':
+              return <Bot className={`${iconClass} text-sky-600 dark:text-sky-400`} aria-hidden="true" />;
+            case 'code-templates':
+              return <Code2 className={`${iconClass} text-emerald-600 dark:text-emerald-400`} aria-hidden="true" />;
+            case 'work-templates':
+              return <FileSpreadsheet className={`${iconClass} text-teal-600 dark:text-teal-400`} aria-hidden="true" />;
+            case 'design-media':
+              return <Palette className={`${iconClass} text-pink-600 dark:text-pink-400`} aria-hidden="true" />;
+            case 'ebooks-courses':
+              return <BookOpen className={`${iconClass} text-indigo-600 dark:text-indigo-400`} aria-hidden="true" />;
+            case 'vouchers-cards':
+              return <TicketPercent className={`${iconClass} text-[#ee4d2d]`} aria-hidden="true" />;
+            case 'tickets-vip':
+              return <Crown className={`${iconClass} text-amber-500 dark:text-amber-300`} aria-hidden="true" />;
+            case 'other-digital':
+              return <Layers className={`${iconClass} text-slate-600 dark:text-slate-300`} aria-hidden="true" />;
+            default:
+              if (iconCandidate && !/^[a-z0-9_-]+$/i.test(iconCandidate.trim())) {
+                return iconCandidate;
+              }
+              return CATEGORY_EMOJI_FALLBACK[catId] || '📦';
           }
-          return CATEGORY_EMOJI_FALLBACK[catId] || '📦';
         };
 
+        const seenCategoryIds = new Set<string>();
         const visibleCategories = activeCategorySubsections
           .map((sub) => {
             const rawId = sub.id.replace(/^cat_/, '');
-            const found = categoriesConfig.categories.find((c) => c.id === rawId || `cat_${c.id}` === sub.id);
-            if (found) return found;
+            const canonicalSlug = rawId === 'all' ? null : resolveCanonicalDigitalCategory(rawId);
+            const normalizedId = rawId === 'all' ? 'all' : canonicalSlug || rawId;
+            if (seenCategoryIds.has(normalizedId)) return null;
+            seenCategoryIds.add(normalizedId);
+            const canonicalMeta = canonicalSlug ? DIGITAL_CATEGORY_BY_SLUG[canonicalSlug] : null;
+            const found = categoriesConfig.categories.find(
+              (c) => c.id === normalizedId || c.id === rawId || `cat_${c.id}` === sub.id
+            );
+            if (found) {
+              return {
+                ...found,
+                id: normalizedId,
+                canonicalMeta,
+              };
+            }
             return {
-              id: rawId,
-              label: pickBilingualRecordField(language, sub.nameVi, sub.nameEn) || rawId,
-              icon: resolveCategoryEmoji(rawId, sub.icon),
+              id: normalizedId,
+              label:
+                canonicalMeta?.defaultLabelEn ||
+                pickBilingualRecordField(language, sub.nameVi, sub.nameEn) ||
+                normalizedId,
+              icon: sub.icon || CATEGORY_EMOJI_FALLBACK[normalizedId] || '📦',
               description: pickBilingualRecordField(language, sub.descriptionVi, sub.descriptionEn),
+              canonicalMeta,
             };
           })
-          .filter(Boolean);
+          .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+        const hasAllCategoryBtn = visibleCategories.some((c) => c.id === 'all');
+        const gridCategories = visibleCategories.filter((c) => c.id !== 'all');
+        const activeCanonicalSelected =
+          selectedCategory === 'all'
+            ? 'all'
+            : resolveCanonicalDigitalCategory(selectedCategory) || selectedCategory;
 
         if (activeShortcuts.length === 0 && visibleCategories.length === 0 && !isSortBarEnabled) {
           return null;
@@ -2168,10 +2350,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* 3.3. DANH MỤC ĐA NGÀNH (Universal Multi-Industry Categories) */}
+            {/* 3.3. DANH MỤC ĐA NGÀNH (10 Digital Categories 5x2 Grid + Header All Button) */}
             {(visibleCategories.length > 0 || isSortBarEnabled) && (
               <div className={`rounded-xl shadow-sm border ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                <div className="px-2.5 py-1.5 sm:px-3 sm:py-2 border-b border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div className="px-2.5 py-1.5 sm:px-3 sm:py-2 border-b border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <Compass className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#ee4d2d] shrink-0" />
                     <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#ee4d2d] truncate">
@@ -2182,54 +2364,97 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </span>
                   </div>
 
-                  {/* Sắp xếp */}
-                  {isSortBarEnabled && (
-                    <div className="flex items-center gap-1 sm:gap-1.5 text-xs shrink-0">
-                      <span className="hidden sm:flex text-slate-400 items-center gap-1">
-                        <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
-                        <span>{t('mall.categories.sortBy')}</span>
-                      </span>
+                  {/* All Categories Button + Sắp xếp */}
+                  <div className="flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 flex-wrap">
+                    {hasAllCategoryBtn && (
                       <button
-                        onClick={() => setSortOrder('latest')}
-                        className={`px-2 py-0.5 min-h-[26px] relative after:content-[''] after:absolute after:-inset-1.5 sm:after:hidden rounded transition cursor-pointer text-[11px] font-semibold ${sortOrder === 'latest' ? 'bg-[#ee4d2d] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                        type="button"
+                        data-testid="digital-category-all-btn"
+                        aria-pressed={activeCanonicalSelected === 'all'}
+                        onClick={() => syncSelectedCategory('all')}
+                        className={`px-2.5 py-0.5 min-h-[28px] rounded-full transition cursor-pointer text-[11px] font-bold border inline-flex items-center gap-1 ${
+                          activeCanonicalSelected === 'all'
+                            ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                            : isShopeeDark
+                              ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                              : 'bg-slate-100 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60 hover:text-[#ee4d2d]'
+                        }`}
                       >
-                        {t('mall.categories.sortNewest')}
+                        <Package className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>{tWithFallback(t, 'digitalCategories.all', 'All')}</span>
                       </button>
-                      <button
-                        onClick={() => setSortOrder('codes')}
-                        className={`px-2 py-0.5 min-h-[26px] relative after:content-[''] after:absolute after:-inset-1.5 sm:after:hidden rounded transition cursor-pointer text-[11px] font-semibold ${sortOrder === 'codes' ? 'bg-[#ee4d2d] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
-                      >
-                        {t('mall.categories.sortPopular')}
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    {isSortBarEnabled && (
+                      <>
+                        <span className="hidden sm:flex text-slate-400 items-center gap-1 ml-1">
+                          <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t('mall.categories.sortBy')}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSortOrder('latest')}
+                          className={`px-2 py-0.5 min-h-[26px] relative after:content-[''] after:absolute after:-inset-1.5 sm:after:hidden rounded transition cursor-pointer text-[11px] font-semibold ${sortOrder === 'latest' ? 'bg-[#ee4d2d] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                        >
+                          {t('mall.categories.sortNewest')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSortOrder('codes')}
+                          className={`px-2 py-0.5 min-h-[26px] relative after:content-[''] after:absolute after:-inset-1.5 sm:after:hidden rounded transition cursor-pointer text-[11px] font-semibold ${sortOrder === 'codes' ? 'bg-[#ee4d2d] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}
+                        >
+                          {t('mall.categories.sortPopular')}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                {/* Dynamic Universal Category Bar (3x2 grid on Mobile, 6-col grid on md+) */}
-                {visibleCategories.length > 0 && (
-                  <div className="grid grid-cols-3 md:grid-cols-6 divide-x divide-y md:divide-y-0 divide-slate-100 dark:divide-slate-800 text-center">
-                    {visibleCategories.map((cat) => {
-                      const catDisplayLabel =
-                        (t.mall?.categories as any)?.[cat.id] ||
-                        contentTranslationService.translateField('category', cat.id, 'name', cat.label, language);
+                {/* Balanced 10 Digital Categories Grid (2x5 on Mobile, 5x2 on Desktop sm:grid-cols-5) */}
+                {gridCategories.length > 0 && (
+                  <div
+                    data-testid="digital-categories-grid"
+                    className="grid grid-cols-2 sm:grid-cols-5 divide-x divide-y divide-slate-100 dark:divide-slate-800 text-center"
+                  >
+                    {gridCategories.map((cat) => {
+                      const meta = (cat as any).canonicalMeta as
+                        | (typeof DIGITAL_CATEGORY_BY_SLUG)[DigitalCategorySlug]
+                        | null
+                        | undefined;
+                      const catShortLabel = meta
+                        ? tWithFallback(t, meta.shortI18nKey, meta.defaultShortLabelEn)
+                        : (t.mall?.categories as any)?.[cat.id] ||
+                          contentTranslationService.translateField('category', cat.id, 'name', cat.label, language);
+                      const catFullLabel = meta
+                        ? tWithFallback(t, meta.i18nKey, meta.defaultLabelEn)
+                        : catShortLabel;
+                      const isActive = activeCanonicalSelected === cat.id;
                       return (
-                      <button 
-                        key={cat.id}
-                        onClick={() => syncSelectedCategory(cat.id)}
-                        className={`w-full min-w-0 p-2 sm:p-2.5 min-h-[44px] transition cursor-pointer flex flex-col items-center justify-center ${
-                          selectedCategory === cat.id 
-                            ? `bg-orange-500/10 ${currentAccent.textColor} font-bold border-b-2 border-current` 
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
-                        }`}
-                        title={catDisplayLabel}
-                      >
-                        <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base sm:text-lg mb-0.5 sm:mb-1 shadow-inner">
-                          {resolveCategoryEmoji(cat.id, cat.icon)}
-                        </div>
-                        <div className="text-[10.5px] sm:text-[11px] leading-tight font-medium truncate w-full px-0.5">
-                          {catDisplayLabel}
-                        </div>
-                      </button>
+                        <button
+                          key={cat.id}
+                          type="button"
+                          data-testid={`digital-category-tile-${cat.id}`}
+                          aria-pressed={isActive}
+                          onClick={() => syncSelectedCategory(cat.id)}
+                          className={`w-full min-w-0 p-2 sm:p-2.5 min-h-[56px] transition cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                            isActive
+                              ? `bg-orange-500/10 ${currentAccent.textColor} font-bold border-b-2 border-current`
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
+                          }`}
+                          title={catFullLabel}
+                        >
+                          <div
+                            className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-inner shrink-0 ${
+                              isActive
+                                ? 'bg-orange-100 dark:bg-orange-500/20'
+                                : 'bg-slate-100 dark:bg-slate-800'
+                            }`}
+                          >
+                            {renderDigitalCategoryIcon(cat.id, cat.icon)}
+                          </div>
+                          <div className="text-[11px] sm:text-[11.5px] leading-tight font-medium truncate w-full px-1">
+                            {catShortLabel}
+                          </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -2637,6 +2862,111 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               )}
 
+              {/* Payment Country Filter Bar (ALL with Geo-IP soft-boost, GLOBAL, + active countries) */}
+              {paymentCountryFilterChips.shouldShow && (
+                <div
+                  data-testid="payment-country-filter-bar"
+                  className={`flex items-center gap-1.5 overflow-x-auto scrollbar-none px-2.5 py-2 rounded-lg border text-xs ${
+                    isShopeeDark
+                      ? 'bg-slate-900/90 border-slate-800'
+                      : 'bg-white border-slate-200'
+                  }`}
+                >
+                  <span className="flex-none text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap mr-0.5">
+                    {tWithFallback(t, 'paymentCountry.filterLabel', 'Payment country')}:
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="payment-country-chip-ALL"
+                    aria-pressed={selectedPaymentCountry === 'ALL'}
+                    onClick={() => handleSelectPaymentCountry('ALL')}
+                    className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1 ${
+                      selectedPaymentCountry === 'ALL'
+                        ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                        : isShopeeDark
+                          ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                    }`}
+                  >
+                    <span>{tWithFallback(t, 'paymentCountry.allCountries', 'All countries')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="payment-country-chip-GLOBAL"
+                    aria-pressed={selectedPaymentCountry === 'GLOBAL'}
+                    onClick={() => handleSelectPaymentCountry('GLOBAL')}
+                    className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 ${
+                      selectedPaymentCountry === 'GLOBAL'
+                        ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                        : isShopeeDark
+                          ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                    }`}
+                  >
+                    <CountryFlagSvg code="GLOBAL" size="xs" decorative />
+                    <span>{tWithFallback(t, 'paymentCountry.globalShort', 'Global')}</span>
+                    {paymentCountryFilterChips.globalCount > 0 && (
+                      <span
+                        className={`text-[10px] px-1 rounded-full ${
+                          selectedPaymentCountry === 'GLOBAL'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {paymentCountryFilterChips.globalCount}
+                      </span>
+                    )}
+                  </button>
+                  {paymentCountryFilterChips.countries.map((chip) => {
+                    const isSelected = selectedPaymentCountry === chip.code;
+                    const countryName = formatPaymentCountryName(chip.code, language, t);
+                    return (
+                      <button
+                        key={chip.code}
+                        type="button"
+                        data-testid={`payment-country-chip-${chip.code}`}
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectPaymentCountry(chip.code)}
+                        title={
+                          chip.isDetectedGeo
+                            ? `${countryName} (${tWithFallback(t, 'paymentCountry.autoByIp', 'Auto by IP')})`
+                            : countryName
+                        }
+                        className={`flex-none px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-[#ee4d2d] text-white border-[#ee4d2d] shadow-xs'
+                            : isShopeeDark
+                              ? 'bg-slate-800 text-slate-200 border-slate-700 hover:border-[#ee4d2d]/60'
+                              : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#ee4d2d]/60'
+                        }`}
+                      >
+                        <CountryFlagSvg code={chip.code} size="xs" decorative />
+                        <span>{countryName}</span>
+                        {chip.count > 0 && (
+                          <span
+                            className={`text-[10px] px-1 rounded-full ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {chip.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {selectedPaymentCountry === 'ALL' && geoInfo.paymentCountry && (
+                    <span className="flex-none ml-auto text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap pl-2 inline-flex items-center gap-1">
+                      <CountryFlagSvg code={geoInfo.paymentCountry} size="xs" decorative />
+                      <span>
+                        {tWithFallback(t, 'paymentCountry.softBoostHint', 'Prioritizing your region')}
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
+
               {/* THANH SẮP XẾP & LỌC NHANH PHONG CÁCH SHOPEE */}
               <div className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${isShopeeDark ? 'bg-slate-900/90 border-slate-800' : 'bg-[#ededed]/80 border-slate-200'}`}>
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -2720,7 +3050,24 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <p className="text-xs text-slate-500 max-w-md mx-auto">
                     {t('mall.products.emptyDesc')}
                   </p>
-                  <div className="mt-4 flex justify-center">
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    {selectedPaymentCountry !== 'ALL' && (
+                      <button
+                        type="button"
+                        data-testid="payment-country-reset-btn"
+                        onClick={() => handleSelectPaymentCountry('ALL')}
+                        className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:opacity-90 transition cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>
+                          {tWithFallback(
+                            t,
+                            'paymentCountry.noMatchReset',
+                            'Show all payment countries'
+                          )}
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       data-testid="bounty-zero-result-cta"
@@ -2900,6 +3247,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                                   {shelfPresented.fulfillmentBadge}
                                 </span>
                               )}
+                              <PaymentCountryBadge
+                                displayCountry={prod.payment_display_country}
+                                countries={prod.payment_countries}
+                                gateways={prod.payment_active_gateways}
+                                verified={Boolean(prod.payment_country_verified)}
+                                fulfillmentMode={prod.fulfillment_mode}
+                                compact
+                              />
                             </div>
                           </div>
                         </div>

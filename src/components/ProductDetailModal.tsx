@@ -2,6 +2,7 @@ import confetti from 'canvas-confetti';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { PHYSICAL_DEFAULT_IMAGE_URL, resolveProductCoverImage, sanitizeImageUrl } from '../utils/safeImageUrl';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
+import { PaymentCountryBadge } from './common/PaymentCountryBadge';
 import { resolveProductFulfillmentAndEscrow, pickPolicyText } from '../utils/fulfillmentAndEscrowPolicy';
 import { resolveStorefrontPromoBadge, resolveStorefrontTrustBadge } from '../utils/productCardPresenter';
 import { getLocalizedSellerIndustryLabel } from '../config/sellerIndustries';
@@ -1183,6 +1184,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       </span>
                     </span>
                   )}
+                  <PaymentCountryBadge
+                    displayCountry={(product as any).payment_display_country}
+                    countries={(product as any).payment_countries}
+                    gateways={(product as any).payment_active_gateways}
+                    verified={Boolean((product as any).payment_country_verified)}
+                    fulfillmentMode={(product as any).fulfillment_mode}
+                  />
                 </div>
               </div>
             </div>

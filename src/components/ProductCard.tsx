@@ -10,6 +10,7 @@ import {
   getExternalPlatformMeta,
   isExternalLinkProduct,
 } from '../utils/externalLinkClassifier';
+import { PaymentCountryBadge } from './common/PaymentCountryBadge';
 
 interface ProductCardProps {
   product: UniversalProduct;
@@ -157,6 +158,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 <span className="truncate">{presented.escrowShortBadge}</span>
               </span>
             ) : null}
+            <PaymentCountryBadge
+              displayCountry={(product as any).payment_display_country}
+              countries={(product as any).payment_countries}
+              gateways={(product as any).payment_active_gateways}
+              verified={Boolean((product as any).payment_country_verified)}
+              fulfillmentMode={(product as any).fulfillment_mode}
+              compact
+            />
           </div>
         </div>
 

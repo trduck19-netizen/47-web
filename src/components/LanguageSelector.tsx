@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useId, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Globe, Check, ChevronDown } from 'lucide-react';
 import { useLanguage, preloadLocale, detectExplicitLanguageFromUrl } from '../context/LanguageContext';
+import { CountryFlagSvg, LANG_TO_FLAG_CODE } from './common/CountryFlagSvg';
 
 const MULTILINGUAL_FONT_STYLE: React.CSSProperties = {
   fontFamily:
@@ -284,7 +285,11 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               }`}
               title={displayLabel}
             >
-              <span className="text-sm leading-none" aria-hidden="true">{lang.flag}</span>
+              <CountryFlagSvg
+                code={LANG_TO_FLAG_CODE[lang.code] || 'GLOBAL'}
+                size="sm"
+                decorative
+              />
               <span translate="no" lang={lang.code} style={MULTILINGUAL_FONT_STYLE}>
                 {displayLabel}
               </span>
@@ -356,9 +361,11 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
               }
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className={isAdmin ? 'text-sm leading-none shrink-0' : 'text-lg leading-none shrink-0'} aria-hidden="true">
-                  {item.flag}
-                </span>
+                <CountryFlagSvg
+                  code={LANG_TO_FLAG_CODE[item.code] || 'GLOBAL'}
+                  size="sm"
+                  decorative
+                />
                 <span
                   translate="no"
                   lang={item.code}
@@ -409,9 +416,11 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         data-testid={`language-trigger-${variant}`}
         data-active-lang={resolvedCurrentMeta.code}
       >
-        <span className={isAdmin ? 'text-sm leading-none' : 'text-base leading-none sm:text-sm'} aria-hidden="true">
-          {resolvedCurrentMeta.flag}
-        </span>
+        <CountryFlagSvg
+          code={LANG_TO_FLAG_CODE[resolvedCurrentMeta.code] || 'GLOBAL'}
+          size="sm"
+          decorative
+        />
         <span
           translate="no"
           className={
