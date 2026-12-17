@@ -230,7 +230,7 @@ async function main() {
     waitUntil: () => {},
   } as any);
   const secEtag1 = secRes1.headers.get('ETag') || '';
-  check('sections_200_with_etag', secRes1.status === 200 && secEtag1 === `W/"sections-${ep3}"`, true);
+  check('sections_200_with_etag', secRes1.status === 200 && secEtag1 === `W/"sections-v2-${ep3}"`, true);
   check('sections_cc_max_age_0', secRes1.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
 
   const secRes304 = await homepageSectionsGet({
