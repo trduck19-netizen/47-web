@@ -28,3 +28,8 @@ trigger: always_on
   - `Trạng thái: ĐÃ HOÀN THÀNH`
   - `Trạng thái: CHƯA HOÀN THÀNH — Chờ bạn phản hồi (<lý do>)`
   - `Trạng thái: CHƯA HOÀN THÀNH — Bị chặn/Lỗi (<lý do>)`
+
+### 5. Sổ Kế Hoạch Dùng Chung Trên Git (`docs/SHARED_PLANS.md`)
+- Mọi kế hoạch chờ triển khai xuyên nền tảng (Đám mây, PC, thiết bị khác) được lưu tập trung tại [`docs/SHARED_PLANS.md`](../../docs/SHARED_PLANS.md).
+- Khi người dùng hỏi về kế hoạch cũ, yêu cầu làm tiếp hoặc triển khai kế hoạch trên **bất kỳ nền tảng/thiết bị nào**: luôn đồng bộ `git pull --ff-only origin main`, đọc `docs/SHARED_PLANS.md` để nắm đủ trạng thái `[ ]`/`[x]` & ràng buộc rồi thực thi đúng lộ trình.
+- **Quy tắc riêng khi làm trên máy cá nhân (PC):** Chỉ cập nhật/chỉnh sửa `docs/SHARED_PLANS.md` và đẩy lên Git khi người dùng yêu cầu trực tiếp.
