@@ -1,0 +1,22 @@
+# PLAN-09 Live Production Endpoint Verification Log
+TIMESTAMP_UTC=2026-12-17T23:06:20.770Z
+EXPECTED_SHA=1b3c4044
+SHOP_X_BUILD_ID=1b3c4044
+ADMIN_X_BUILD_ID=1b3c4044
+PROBES_PASSED=13/13
+PROBES_FAILED=0
+LIVE_PLAN09_PROBES_EXIT=0
+
+[PASS] shop_health_x_build_id :: status=200 X-Build-Id=1b3c4044 d1_ms=200
+[PASS] admin_health_x_build_id :: status=200 X-Build-Id=1b3c4044 d1_ms=190
+[PASS] legal_terms_config_v3 :: status=200 version=v3.0 effectiveDate=2026-12-17
+[PASS] llms_txt_9_standards_22_currencies :: status=200 bytes=7547
+[PASS] ucp_declares_universal_qr :: status=200 bytes=2633
+[PASS] canonical_unprefixed_head_200 :: HEAD /features=200 HEAD /store=200
+[PASS] malformed_slug_llms_returns_400 :: status=400
+[PASS] unresolved_product_noindex_single_tag :: status=200 hasNoindex=true robotsMetaTags=1
+[PASS] live_product_reciprocal_hreflang_and_jsonld :: en=200 vi=200 reciprocal=true
+[PASS] reciprocal_features_hreflang :: en=200 vi=200 reciprocal=true
+[PASS] sitemap_canonical_and_lastmod_2026_12_17 :: status=200 bytes=15658 hasStorePkg=false
+[PASS] public_products_api_no_paused :: status=200 count=3 paused=0
+[PASS] webhook_unauth_fail_closed_no_lock_leak :: status=404

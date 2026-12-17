@@ -117,10 +117,12 @@ Following rapid consecutive releases across `PLAN-04` through `PLAN-08` (Migrati
 
 ## 5. Commit IDs
 
-1. **Baseline Sync:** `3f44f50e` (upstream `origin/main`)
+1. **Upstream Base Rebase Target:** `1ec8a2cc` (synced from `origin/main` above baseline `3f44f50e`, preserving `40fee0c6` + `5d81244b` Global Legal `v3.0`)
 2. **Commit #1 — Wave A (Security, D1, Logic & Suite `#131`):** `4e86347a` — `fix(audit): remediate PLAN-09 Wave A security, D1, and logic findings + Suite #131`
 3. **Commit #2 — Wave B (Perf, SEO, i18n, UI, Guardrails & Audit 0 Vulns):** `2c83f73d` — `fix(audit): remediate PLAN-09 Wave B perf, SEO, i18n, UI, and guardrail findings`
-4. **Commit #3 — Phase 3 Report, Ledger, Changelog & Memory Rotation:** Published immediately on `main` above `2c83f73d` (exact SHA recorded in Section 7 post-deploy appendix alongside GitHub Actions CI run ID).
+4. **Commit #3 — Phase 3 Report, Ledger, Changelog & Memory Rotation:** `3807dc74` — `docs(audit): publish PLAN-09 9-layer audit report, changelog, and memory updates`
+5. **Commit #4 — Guardrail RC-4 Nested Log Fix & Rebased TS Baseline Sync (Deployed SHA):** `1b3c4044` — `chore(guardrails): support nested visual_evidence logs in RC-4 and sync rebased tsc baselineSha`
+6. **Commit #5 — Docs-Only Post-Deploy Live Evidence Appendix:** Published immediately above `1b3c4044` (`docs/live_plan09_probes_1b3c4044.log`, `docs/report_plan09_full_9layer_audit_18_12.md`, `CHANGELOG.md`; docs-only push skips redundant Pages redeploy per `paths-ignore`).
 
 ---
 
@@ -129,12 +131,12 @@ Following rapid consecutive releases across `PLAN-04` through `PLAN-08` (Migrati
 Zero D1 schema migrations were introduced (`115/115` unchanged), so rollback is cleanly code-only via non-destructive `git revert` (never `git reset --hard` or `git push --force`):
 
 ```bash
-# Roll back Wave B only (preserves Wave A security/D1/logic fixes):
-git revert --no-edit 2c83f73d
+# Roll back Wave B + guardrail sync only (preserves Wave A security/D1/logic fixes):
+git revert --no-edit 1b3c4044 2c83f73d
 git push origin main
 
-# Roll back both Wave B and Wave A in reverse chronological order:
-git revert --no-edit 2c83f73d 4e86347a
+# Roll back full PLAN-09 code changes (Wave B + Wave A) in reverse chronological order:
+git revert --no-edit 1b3c4044 2c83f73d 4e86347a
 git push origin main
 ```
 
@@ -142,4 +144,32 @@ git push origin main
 
 ## 7. Post-Push CI Deploy & Live Production Verification Appendix
 
-*(Appended immediately upon completion of GitHub Actions `CI Test & Deploy Cloudflare Pages` and live post-deploy endpoint + `/browser` visual verification.)*
+### 7.1. GitHub Actions CI/CD Auto-Deploy (`CI Test & Deploy Cloudflare Pages`)
+- **Workflow Run:** [`#50177555045`](https://github.com/trduck19-netizen/47-web/actions/runs/50177555045) — **`completed / success` (Attempt 1)** on deployed commit **`1b3c4044`**.
+- **Job 1 (`Test & Clean Build`, `22:53:53Z -> 22:59:10Z`, `5m17s`):** Passed Rule 10 secret scan (`0`), i18n / English-first / legal-neutrality / locale-parity / UTF-8 log / RC-4 report-integrity / pre-commit guardrails, TypeScript Auto-Ratchet (`519`, `perFileDiffZeroPassed=true`), Clean Build + Lean Guard (`9/9`), and full regression suite (`132/132` PASS).
+- **Job 2 (`Deploy Cloudflare Pages & Verify X-Build-Id`, `22:59:13Z -> 23:00:23Z`, `1m10s`):** Passed D1 Schema Verify (`47webdanganh`, `115/115`), Queue Consumer Worker & D1 Billing Guard Worker deploys + `/health` check, `universal-mall-shop` & `admin-universal-mall` Cloudflare Pages deployments, and live `X-Build-Id` + HTML Security Headers + Read-Only API checks (`Auto-Rollback` skipped).
+
+### 7.2. Live Production Endpoint Probes (`13/13 PASS`)
+- **Committed UTF-8 Evidence Log:** [`docs/live_plan09_probes_1b3c4044.log`](live_plan09_probes_1b3c4044.log) (`PROBES_PASSED=13/13`, `PROBES_FAILED=0`, `LIVE_PLAN09_PROBES_EXIT=0`, `SHOP_X_BUILD_ID=1b3c4044`, `ADMIN_X_BUILD_ID=1b3c4044`):
+  - `shop_health_x_build_id` (`HTTP 200`, `X-Build-Id=1b3c4044`, `d1_ms=200`) & `admin_health_x_build_id` (`HTTP 200`, `X-Build-Id=1b3c4044`, `d1_ms=190`)
+  - `legal_terms_config_v3` (`HTTP 200`, `version=v3.0`, `effectiveDate=2026-12-17`)
+  - `llms_txt_9_standards_22_currencies` (`HTTP 200`, `7,547 B`, includes `LOCAL_LAOQR` & `22` currencies) & `ucp_declares_universal_qr` (`HTTP 200`, `2,633 B`, declares `universal_qr`)
+  - `canonical_unprefixed_head_200` (`HEAD /features=200`, `HEAD /store=200`)
+  - `malformed_slug_llms_returns_400` (`/gian-hang/%ZZ/llms.txt` -> `HTTP 400`, zero HTTP `500`)
+  - `unresolved_product_noindex_single_tag` (`/product/nonexistent_plan09_verify_sku` -> `HTTP 200`, single `<meta name="robots" content="noindex, follow">`)
+  - `live_product_reciprocal_hreflang_and_jsonld` (`/product/sprod_1795767321621_14zva` <-> `/vi/san-pham/sprod_1795767321621_14zva`, 7-tag reciprocal hreflang + `"@type": "Product"` JSON-LD)
+  - `reciprocal_features_hreflang` (`/features` <-> `/vi/tinh-nang-san`, both `HTTP 200`, reciprocal hreflang verified)
+  - `sitemap_canonical_and_lastmod_2026_12_17` (`HTTP 200`, `15,658 B`, `lastmod=2026-12-17`, zero legacy `/store?pkg=` links)
+  - `public_products_api_no_paused` (`HTTP 200`, `3` live products, `0` paused leaked)
+  - `webhook_unauth_fail_closed_no_lock_leak` (unauthenticated QR webhook `POST` returns `404`, zero `admin_lock_reason` leak)
+
+### 7.3. Live Production Multi-Viewport `/browser` Visual QA (`9/9 Route Flows PASS`)
+- **Host-Verified Origins (`BROWSER_HOST_FACTS`):** `https://universal-mall-shop.pages.dev`, `https://admin-universal-mall.pages.dev` (`blocked_origins: none`).
+- **Observed Live Results across Desktop `1366x768` & Mobile `390x844` (`0` console errors, `0` broken visible images, `0px` horizontal overflow across all 9 live flows):**
+  1. `https://universal-mall-shop.pages.dev/` (EN default) & `/vi/` (VI): `HTTP 200`, 3 live D1 products loaded cleanly, `6/6` visible images OK, `0px` overflow.
+  2. `/features` & `/vi/tinh-nang-san`: `HTTP 200`, 15 feature cards + all interactive role filters (`All (15)`, `Buyers (4)`, `Sellers (4)`, `AI & MCP (4)`, `Security & Payments (3)`) verified in both EN and VI.
+  3. `/en/dieu-khoan`: `HTTP 200`, live `/api/legal/terms-config` (`v3.0`, `2026-12-17`), 22 articles rendered cleanly with zero overlap.
+  4. `/vi/san-pham-cam-ban`: `HTTP 200`, resolved cleanly to `/vi/dieu-khoan#san-pham-cam-ban` with Article 09 Prohibited Goods expanded (zero product-detail hijack).
+  5. `/login` & `https://admin-universal-mall.pages.dev/admin`: ECHOID transparent dark navbar crisp contrast, zero mid-word breaks (`AUTHENTICATE & ACCESS / CONSOLE`), `0px` overflow on both Desktop and Mobile.
+  6. Live Product Detail Click + `F5` Reload (`sprod_1795767321621_14zva`): opened cleanly, `9/9` visible images OK, `F5` persisted route and reopened Product Detail cleanly with `0` console errors.
+
