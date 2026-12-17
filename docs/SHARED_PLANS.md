@@ -25,6 +25,10 @@
 | **`PLAN-03`** | **Phase 10C Cloudflare Paid Infrastructure Bindings (`Workers Paid`, `R2`, `Vectorize`, `AI`, `Queues`)** | `[ ] PAUSED — Pending explicit Billing approval (Rule 15)` | Requires explicit user confirmation of paid Cloudflare Billing (**Rule 15**) | Per item |
 | **`PLAN-04`** | **Storefront Button/Shortcut Deduplication & "Order History" Redesign (6 Languages)** | `[x] COMPLETED` | Shipped across `fb5c540d` -> `c18ce547` -> `8b57cfb8` -> `720630d2` + Suite `#126` (`127/127` PASS, live deployed & verified) | `25-40 mins` *(3 Waves)* |
 | **`PLAN-05`** | **Seller Portal "AI & API Connect" 4-Tier UX, 1-Tap Copy MCP & Gemini `[P1-3]` `ABA_PAYWAY` Currency Guard** | `[x] COMPLETED` | Shipped together in `fb5c540d` -> `8b57cfb8` -> `720630d2` + Suite `#127` & Suite `#116` (`127/127` PASS, live deployed & verified) | `20-30 mins` |
+| **`PLAN-06`** | **MCP `2025-03-26` Power-Ups, HITL Write Guards, Static OpenAPI 3.1 & Hardened Outbound Event Webhooks** | `[x] COMPLETED` | Shipped in `149292ab` + `d207612c` + `9ed88fb4` (Migration `0113`, live `build_id=9ed88fb4`) | `45-75 mins` *(4 Waves)* |
+| **`PLAN-07`** | **Seller Telegram Bot Traditional In-Chat Direct Checkout & 6-Language Support (`vi, en, zh, th, lo, ru`)** | `[x] COMPLETED` | Shipped in `149292ab` + `2cb324ee` + `f2a7a905` + `9ed88fb4` (Migration `0114`, live `build_id=9ed88fb4`) | `50-80 mins` *(4 Waves)* |
+| **`PLAN-08`** | **Dedicated SEO Product Sales Page (`/san-pham/:id`), Seller Content/Warranty Controls & Default `AUTO_VAULT` Codes** | `[x] COMPLETED` | Shipped in `149292ab` + `d07d5e2e` + `f2a7a905` + `27434b0b` + `9ed88fb4` (Migration `0115`, live `build_id=9ed88fb4`) | `60-90 mins` *(4 Waves)* |
+| **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution)** | `[ ] READY_TO_RUN` | Covers all 9 layers (`HEAD=9ed88fb4`, incl. `PLAN-04..08` & Migrations `0113..0115`); full spec at `docs/plans/plan_09_full_codebase_9layer_audit_and_fix.md` | `45-75 mins` *(4 Phases)* |
 
 ---
 
@@ -127,7 +131,37 @@
 
 ---
 
-## 6. Previously Completed Major Roadmaps (Quick Reference)
+## 6. Details for `PLAN-06`, `PLAN-07` & `PLAN-08`: MCP/Webhooks, Telegram Bot 6-Lang Direct Checkout & Dedicated Product Sales Page (`[x] COMPLETED`)
+
+- **Status:** `[x] COMPLETED` *(Shipped in `149292ab` -> `d207612c` -> `2cb324ee` -> `d07d5e2e` -> `f2a7a905` -> `27434b0b` -> `9ed88fb4`, Migrations `0113..0115`, live verified at `build_id=9ed88fb4`)*
+- **Summary:** Delivered `PLAN-06` (MCP `2025-03-26`, HITL write tools, static `public/openapi/*.json`, hardened Outbound Event Webhooks — Migration `0113`), `PLAN-07` (6-language Seller Telegram Bot dictionaries + traditional in-chat checkout wizard & Universal QR delivery — Migration `0114`), and `PLAN-08` (Dedicated `/san-pham/:id` SEO Product Page, Seller-controlled honest warranty/content + default `AUTO_VAULT` initial codes — Migration `0115`).
+
+---
+
+## 7. Details for `PLAN-09`: Full-Repository 9-Layer Code Audit & Remediation (`[ ] READY_TO_RUN`)
+
+- **Status:** `[ ] READY_TO_RUN` *(Full Cloud-ready technical blueprint, baseline metrics, 3-round critique & verification protocol stored at [`docs/plans/plan_09_full_codebase_9layer_audit_and_fix.md`](plans/plan_09_full_codebase_9layer_audit_and_fix.md))*
+- **Target Execution Environment:** Designed specifically for **Antigravity Cloud** (zero local Wrangler OAuth dependency; pushes green commits to `origin/main` to trigger GitHub Actions CI auto-deploy + live `X-Build-Id` verification).
+- **9 Audit Layers Covered:**
+  1. Static Types (`tsc:ratchet <= 524`), React Hooks (`check:hooks`), and silent `catch` blocks on financial/order/webhook paths.
+  2. D1 Schema parity (`schema/d1_prod_schema.sql`, Migrations `0113..0115`), atomic `db.batch()` entry/exit guards, `CHECK`/`UNIQUE` safety, and query projection/indexing.
+  3. Edge Security (`P0/P1` priority): Auth/RBAC/IDOR, payment & bot webhook signature/currency/amount/timestamp/dedup, SSRF + DNS (`ssrf_service.ts`), AI/MCP Prompt Injection + HITL, SQLi/XSS/CSP parity, `check:rule10`.
+  4. Business Logic & Edge Cases: pending order expiry, `REFUNDED` code/R2 revocation, `platformWalletEnabled=false`, Telegram 64B `callback_data` & 3500-char chunking, `AUTO_VAULT` AES-256-GCM atomicity, strict `warranty_hours = 0`.
+  5. 6-Language i18n & English-First Codebase (`check:i18n`, `check:locale-parity`, `check:no-vietnamese`, `telegram-bot-*.json`).
+  6. UI/UX, Responsive (`1366x768` & `390x844`), Light/Dark contrast, `<AccessibleModalShell>`, and honest scope reporting on headless vs PC visual checks.
+  7. Performance & Lean Budgets (`check:lean`, `dist/_worker.js`, `AdminApp.js <= 600 KB`, `public/openapi/*.json`, `ETag`/`Cache-Control`).
+  8. SEO, Routes & Policy Compliance (`/san-pham/:id` SSR/JSON-LD without colliding with `/san-pham-cam-ban`, `/sitemap.xml`, `/llms.txt`, `/.well-known/ucp`, 6 MOIT policy links).
+  9. Dependencies (`npm audit --omit=dev`, never `--force`) & CI/Guardrails (`check:guardrails`, `check:utf8-logs`, `check:report-integrity`).
+- **Execution Checklist:**
+  - [ ] **Phase 0 (Baseline):** Sync `origin/main` and capture all automated gate outputs before editing.
+  - [ ] **Phase 1 (9-Layer Read-Only Audit):** Produce evidence-backed ledger `docs/audit_9layer_findings_plan09.md` (`P0/P1/P2/P3` with `file:line` + repro).
+  - [ ] **Phase 2 — Wave A (`P0/P1` Security, D1 & Logic Fixes):** Patch all verified `P0/P1` defects + add regression Suite `#131` (`scripts/tests/test_plan09_full_audit_remediation.ts`).
+  - [ ] **Phase 2 — Wave B (`P1/P2` Static, UI, i18n, SEO & Lean Fixes):** Patch verified `P1/P2` defects while keeping `tsc <= 524` (`perFileDiffZeroPassed=true`).
+  - [ ] **Phase 3 (Gates, Report & Push):** Pass all gates, write `docs/report_plan09_full_9layer_audit_<dd_mm>.md`, update `CHANGELOG.md` / `KNOWN_ISSUES.md` / `SHARED_PLANS.md`, and `git push origin main` for CI auto-deploy.
+
+---
+
+## 8. Previously Completed Major Roadmaps (Quick Reference)
 - **Master Plan Phases `0 -> 8` (`Migrations 0093..0110`)**: `100%` completed & live.
 - **Consolidated 3-Wave `$0` Roadmap (`Phases 9, 10A, 10B`, `Migration 0111`, `Suites #115–#117`)**: `100%` completed & live.
 - **5-Wave 106-Bug Sitewide Remediation Plan `$0` (`Migration 0112`, `Suites #118–#122`, TS `686 < 700`)**: `100%` completed & live (`docs/bao_cao_sua_106_loi_5_dot_16_12.md`).
