@@ -20,50 +20,39 @@
 
 | Mã | Tên Kế Hoạch | Trạng Thái | Điều Kiện Trước Khi Chạy | Ước Lượng |
 | :--- | :--- | :---: | :--- | :---: |
-| **`PLAN-01`** | **Rà Soát & Xóa Dấu Vết Tiếng Việt Toàn Dự Án (`Zero-Vietnamese & 5-Foreign-Language Mix`)** | `WAITING_USER_CHOICE` | Chốt 2 lựa chọn: **(1) Pa A/B** cho giao diện `/vi/` & **(2) Kiểu 1/2** trộn 5 ngôn ngữ | `6–10 giờ` *(5 Waves)* hoặc `2–3 giờ` *(giữ `vi` & archive)* |
+| **`PLAN-01`** | **Chuẩn Hóa Toàn Dự Án Sang `100%` Tiếng Anh (Dự Phòng Tiếng Việt Không Dấu Cho Mục Cố Định — `English-First Codebase Standardization v2`)** | `READY_TO_RUN` | Chờ phiên xóa legacy hiện tại commit xong rồi quét lại số dòng thật *(mặc định **Pa A**: giữ gói giao diện `/vi/` cho khách; chỉ bỏ `/vi/` nếu bạn chọn **Pa B**)* | `3–5 giờ` *(5 Waves, giảm 50% so với bản trộn 5 thứ tiếng)* |
 | **`PLAN-02`** | **Cổng Đăng Nhập Điện Ảnh Toàn Màn Hình (`ECHOID Style`) Đồng Bộ Thương Hiệu Admin** | `READY_TO_RUN` | Đã chốt đủ phương án (`Storefront/Seller + Admin`, nền kính đen + điểm nhấn `themeAccent`, căn chính tâm Mobile) | `15–25 phút` |
 | **`PLAN-03`** | **Chặng 10C Hạ Tầng Trả Phí Cloudflare (`Workers Paid`, `R2`, `Vectorize`, `AI`, `Queues`)** | `ON_HOLD_BILLING` | Chờ người dùng xác nhận chi phí Billing (**Rule 15**) | Theo từng hạng mục |
 
 ---
 
-## 2. Chi Tiết `PLAN-01`: Rà Soát & Xóa Dấu Vết Tiếng Việt Toàn Dự Án (`Zero-Vietnamese & 5-Foreign-Language Mix`)
+## 2. Chi Tiết `PLAN-01`: Chuẩn Hóa Toàn Dự Án Sang `100%` Tiếng Anh (`English-First` + Tiếng Việt Không Dấu Cho Mục Cố Định — `v2`)
 
-- **Trạng thái:** `WAITING_USER_CHOICE` *(lập ngày `17/12/2026` trên nền commit `b017085c`)*
-- **Mục tiêu:** Rà soát và thay thế toàn bộ dấu vết tiếng Việt (mã nguồn, giới thiệu, chú thích, log, tài liệu) sang tiếng Anh và 5 ngôn ngữ nước ngoài hiện có trên web (`en, zh, th, lo, ru`), không để lại dấu vết tiếng Việt theo phạm vi người dùng chốt.
+- **Trạng thái:** `READY_TO_RUN` *(đã cập nhật bản `v2` ngày `17/12/2026` sau phản biện đa góc nhìn — chờ phiên xóa legacy hiện tại commit xong để quét lại danh sách tệp thực tế trước khi chạy Wave 0)*
+- **Chính sách ngôn ngữ đã chốt:**
+  1. **`100%` Tiếng Anh chuẩn (`EN`)** cho toàn bộ mã nguồn, chú thích, JSDoc, console/worker log, mã lỗi & thông báo API, luật AI (`AGENTS.md`, `GEMINI.md`, `.agents/**`), `.github/**`, `scripts/`, `tests/` và tài liệu đang hoạt động trong `docs/` *(**KHÔNG** trộn ngẫu nhiên 5 ngôn ngữ `ZH/TH/LO/RU` vào mã nguồn để tránh phình `+85%` byte UTF-8, tránh vỡ trần `22 KB` luật AI, tránh phình `dist/_worker.js` và tránh đốt `2–3×` token AI)*.
+  2. **Tiếng Việt không dấu (`ASCII`, `0` dấu tiếng Việt)** chỉ dùng ở các điểm cố định không thể đổi sang tiếng Anh mà không gãy hệ thống: tên CSDL D1 (`47webdanganh`), đường dẫn URL tương thích SEO (`/gian-hang/:slug`, `/dieu-khoan`, `/chinh-sach-bao-mat`, `/ban-hang`, `/dang-nhap`), tên tệp migration SQL đã áp D1 (`0001..0112`), và tên riêng ngân hàng Việt (`Ngan hang TMCP...` trong `0069_scam_risk_v1.sql`).
+  3. **Giao diện người dùng trên web thật (`src/locales/`):**
+     - **Mặc định Pa A (`Recommended`):** Giữ nguyên `src/locales/vi.json` & `src/locales/packs/*-vi.json` (`15.722` dòng) để khách vẫn có đủ 6 ngôn ngữ (`EN` mặc định + `ZH, TH, LO, RU, VI`) và giữ `verify-pages-release.mjs` (`/vi/`) xanh.
+     - **Tùy chọn Pa B (chỉ chạy nếu người dùng yêu cầu rõ bỏ `/vi/` trên web thật):** Xóa `vi.json` + `*-vi.json` và sửa đồng thời `scripts/verify-pages-release.mjs` + `test_storefront_6_languages.ts` trong cùng commit để tránh CI Auto-Rollback.
 
-### 2.1. Hai Quyết Định Cần Người Dùng Chốt Trước Khi Chạy (`Open Questions`)
-1. **Giao diện người dùng trên web thật (`src/locales/vi.json` & `src/locales/packs/*-vi.json` — `15.722` dòng):**
-   - **Pa A (Đề cử nếu vẫn phục vụ khách Việt):** Giữ lại ngôn ngữ `/vi/` cho khách chọn trên web thật; xóa sạch `100%` tiếng Việt khỏi toàn bộ mã nguồn, chú thích, backend, log, tài liệu, luật & git.
-   - **Pa B (Xóa `100%` — `0` dấu vết tiếng Việt cả Git lẫn Web):** Xóa/thay luôn `vi.json` & `packs/*-vi.json` (và `apps/scamer/src/locales/vi.json`) sang trộn 5 ngôn ngữ còn lại (`en, zh, th, lo, ru`), chuyển mặc định web sang `/en/`.
-2. **Cách trộn 5 ngôn ngữ (`en, zh, th, lo, ru`) trong chú thích, giới thiệu & tài liệu:**
-   - **Kiểu 1:** Phân bổ ngẫu nhiên đều cả 5 ngôn ngữ (`EN / ZH / TH / LO / RU`) vào các đoạn chú thích, giới thiệu, mô tả *(giữ tên biến/hàm/mã lỗi kỹ thuật bằng `EN` để không lỗi biên dịch TypeScript/Workers)*.
-   - **Kiểu 2:** Chuẩn hóa `100%` Tiếng Anh (`EN`) cho mã nguồn, chú thích & tài liệu; giữ 5–6 ngôn ngữ ở lớp giao diện/dữ liệu mẫu.
+### 2.1. Số Liệu Khảo Sát Trước Đợt Xóa Legacy (`b017085c` — Cần Quét Lại Ở Pre-Wave)
+- **Phạm vi đo được tại `b017085c`:** `953` tệp / `68.705` dòng có dấu tiếng Việt, `202` tên tệp tiếng Việt không dấu, `56` tệp chứa URL slug tiếng Việt, **`14` tệp Frontend dùng `.includes("...tiếng Việt...")`**, **`100` tệp test trong `scripts/tests/`** chứa chuỗi tiếng Việt, và **`27.638` dòng** nằm trong 3 tệp archive lịch sử cũ (`CHANGELOG_ARCHIVE_2026.md`, `KNOWN_ISSUES_ARCHIVE_2026.md`, `check_hardcoded_i18n_all.txt`).
 
-### 2.2. Số Liệu Khảo Sát Thực Tế Trên Git (`b017085c` — `2.578` Tệp)
-- **Tổng phạm vi còn dấu tiếng Việt:** **`953` tệp / `68.705` dòng**:
-  - `docs/` *(gồm `docs/archive/`)*: `179` tệp / `36.684` dòng (`CHANGELOG_ARCHIVE_2026.md` `14.991`, `check_hardcoded_i18n_all.txt` `6.534`, `KNOWN_ISSUES_ARCHIVE_2026.md` `6.113`, `bao_cao_*.md`).
-  - `src/locales/` (`vi.json` + `6` `packs/*-vi.json`): `7` tệp / `15.722` dòng.
-  - `src/` *(mã nguồn TS/TSX ngoài `locales/`)*: `143` tệp / `3.990` dòng.
-  - `functions/` *(ngoài `migrations/`)*: `~440` tệp / `8.490` dòng.
-  - `functions/migrations/`: `<= 10` tệp / `364` dòng *(comment + seed ngân hàng `0069_scam_risk_v1.sql`)*.
-  - `scripts/`: `124` tệp / `1.327` dòng *(CLI, guardrails, `scripts/tests/*.ts`)*.
-  - `apps/scamer/`: `19` tệp / `1.086` dòng.
-  - Thư mục gốc (`AGENTS.md`, `GEMINI.md`, `PROJECT_MEMORY.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `README.md`, `GIT_WORKFLOW.md`, `index.html`...): `10` tệp / `683` dòng.
-  - `.agents/`, `.github/`, `public/`, `schema/`, `tests/`: `24` tệp / `338` dòng.
-
-### 2.3. Ràng Buộc Bất Biến & 3 Vòng Phản Biện (Đã Khóa Rủi Ro)
+### 2.2. Ràng Buộc Bất Biến & 3 Vòng Phản Biện (Đã Khóa Đủ 5 Rủi Ro)
 - **Vùng cấm (`Non-Goals`):** Không đổi tên bảng/cột D1, không đổi enum trạng thái DB (`PAID`, `PENDING_PAYMENT`...), không đổi API/JSON keys, không đổi tiền tố bảo mật (`wcg_`, `pine_auth_token`), không chạm dự án cũ ngoài repo.
-- **Vòng 1 (CSDL & 122 Bộ Test):** Chỉ đổi comment (`-- ...`) trong `functions/migrations/*.sql` (không phá DDL/seed đã áp D1); cập nhật đồng bộ regex/assertion trong `scripts/check-release-report-integrity.mjs`, `scripts/pre-commit-guard.mjs`, `scripts/check-hardcoded-i18n.cjs` và `scripts/tests/*.ts` kèm chạy `npm run test:smart` sau mỗi đợt; giữ nguyên cấu trúc marker `### <num>.` và `### ISSUE-<num>:`.
-- **Vòng 2 (UTF-8 & Đa ngôn ngữ UI):** Mọi tệp xuất UTF-8 không BOM (`check:utf8-logs` PASS); trên UI dùng font stack `--font-multilingual-stack`, kiểm tra Desktop `1366×768` & Mobile `390×844` không vỡ glyph `▯`.
-- **Vòng 3 (Chia đợt & Hoàn tác):** Chia 5 Đợt độc lập, mỗi Đợt 1 commit xanh để `git revert <sha>` dễ dàng; tạo chốt chặn tự động `scripts/check-no-vietnamese.mjs` khóa tái nhiễm.
+- **Vòng 1 (Hợp đồng FE↔BE & `122` Bộ Test):** Bắt buộc refactor **`14` tệp `src/` `.includes(vi)`** sang kiểm tra `errorCode` chuẩn (`UPPER_SNAKE_CASE`) ở **Wave 0** trước khi đổi thông báo lỗi Backend; mọi Wave sửa code PHẢI sửa kèm test tương ứng ngay trong cùng Wave để `npm test` xanh `100%` ở từng commit; chỉ đổi comment `-- ...` / bỏ dấu nhãn hiển thị trong `functions/migrations/*.sql` (giữ nguyên DDL đã áp D1).
+- **Vòng 2 (Ngân sách Byte, Worker & i18n):** Chuyển sang Tiếng Anh chuẩn giúp giảm `35–50%` byte cho `AGENTS.md`/`GEMINI.md` và giữ nhẹ `dist/_worker.js`; mọi tệp ghi UTF-8 không BOM (`check:utf8-logs` PASS), giữ `check:i18n = 0/0` & `check:locale-parity = 0`.
+- **Vòng 3 (Chống lãng phí Token, Lịch sử Git & Hoàn tác):** **Không dịch `27.638` dòng archive lịch sử cũ** — chuyển lưu ngoài Git hoặc thay bằng tóm tắt ngắn tiếng Anh gọn nhẹ (cập nhật ~5 test đọc `bao_cao_*.md`); mỗi Wave 1 commit xanh để `git revert <sha>` dễ dàng; lưu ý lịch sử `661` commit cũ trên GitHub Public chỉ sạch hoàn toàn khi chuyển sang **Private** (kèm tối ưu `billing-sweep-cron.yml`) hoặc xuất repo mới từ bản sạch cuối cùng.
 
-### 2.4. Checklist Tiến Độ Thực Thi `PLAN-01`
-- [ ] **Wave 0 (`Vertical Slice`):** Tạo `scripts/check-no-vietnamese.mjs` + chuyển đổi mẫu 5 tệp (`index.html`, `README.md`, `src/utils/safeUrl.ts`, `functions/api/health.ts`, guard test) → verify `build` & `test` PASS.
-- [ ] **Wave 1 (Root, Rules, Skills, Workflows & `public/`):** Chuyển `AGENTS.md`, `GEMINI.md`, `PROJECT_MEMORY.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `.agents/`, `.github/`, `public/` + cập nhật `pre-commit-guard.mjs` & `check-release-report-integrity.mjs`.
-- [ ] **Wave 2 (Backend `functions/` & `schema/`):** Chuyển `8.490` dòng trong `functions/` (chú thích, log, thông báo lỗi/Bot Telegram/Discord) + chỉ đổi comment SQL trong `functions/migrations/` & `schema/d1_prod_schema.sql`.
-- [ ] **Wave 3 (Frontend `src/` ngoài `locales/`):** Chuyển `3.990` dòng (`commercePoliciesData.ts`, `marketingService.ts`, `adminDataService.ts`, comments, fallbacks) giữ `check:i18n=0/0` & `tsc:ratchet` `perFileDiffZeroPassed=true`.
-- [ ] **Wave 4 (`scripts/` & `apps/scamer/`):** Chuyển `1.327` dòng trong `scripts/` (đồng bộ assertion `122` suites) + `1.086` dòng trong `apps/scamer/`.
-- [ ] **Wave 5 (`docs/`, `src/locales/*-vi.json` theo Pa A/B & Khóa Cổng):** Chuyển/dọn `docs/` (`36.684` dòng), xử lý `vi` locale theo lựa chọn người dùng, kích hoạt cứng `scripts/check-no-vietnamese.mjs` (`0` dòng Việt còn lại), chạy đủ `npm test` (`122/122`), `npm run build -- --require-clean`, deploy & kiểm chứng live.
+### 2.3. Checklist Tiến Độ Thực Thi `PLAN-01 v2`
+- [ ] **Pre-Wave:** Kéo bản mới nhất sau khi đợt xóa legacy (`game/news/giftcode`) commit xong, chạy lại bộ quét để chốt danh sách tệp thực tế cần chuyển đổi.
+- [ ] **Wave 0 (`Vertical Slice` + Refactor `14` FE `.includes(vi)`):** Tạo `scripts/check-no-vietnamese.mjs` (hỗ trợ `--scope=...` + khóa `0` dấu tiếng Việt), chuyển `14` tệp `src/` sang so khớp `errorCode` (`ProductCheckoutModal`, `UniversalMallView`, `dataService`, `adminDataService`, `MissionsModule`, `MarketingNotificationToast`...), chạy lát cắt mẫu 5 tệp → `build` & `test` PASS.
+- [ ] **Wave 1 (Root, Rules, Skills, Workflows & Guardrails):** Chuyển `AGENTS.md`, `GEMINI.md`, `PROJECT_MEMORY.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`, `README.md`, `GIT_WORKFLOW.md`, `.agents/**`, `.github/**`, `public/**`, `index.html` sang `100%` Tiếng Anh chuẩn (không dấu cho định danh cố định) + cập nhật đồng bộ `pre-commit-guard.mjs`, `check-release-report-integrity.mjs` và test guardrails ngay trong cùng commit.
+- [ ] **Wave 2 (Backend `functions/`, `schema/` & Test Backend Liên Quan):** Chuyển chú thích, log, thông báo lỗi, mẫu Bot Telegram/Discord sang Tiếng Anh (không dấu ASCII cho tên riêng ngân hàng Việt / comment SQL cố định) + cập nhật assertion test Backend cùng Wave → `npm test` PASS `100%`.
+- [ ] **Wave 3 (Frontend `src/` ngoài `locales/` & Test UI Liên Quan):** Chuyển toàn bộ chú thích, fallback UI, dữ liệu mẫu (`commercePoliciesData.ts`, `marketingService.ts`, `adminDataService.ts`...) sang Tiếng Anh / không dấu cho tên địa danh/ngân hàng Việt + cập nhật test UI cùng Wave (`check:i18n=0/0`, `tsc:ratchet` `perFileDiffZeroPassed=true`).
+- [ ] **Wave 4 (`scripts/` & `apps/scamer/`):** Chuyển thông báo CLI, chú thích và dữ liệu test/seed trong `scripts/` và `apps/scamer/` sang Tiếng Anh / không dấu (giữ `vi.json` nếu dùng Pa A).
+- [ ] **Wave 5 (Dọn `docs/`, Đổi Tên Tệp & Khóa Cổng `check-no-vietnamese.mjs`):** Rút gọn/lưu ngoài Git phần archive tiếng Việt cũ (`27.638` dòng), chuẩn hóa tài liệu hoạt động sang Tiếng Anh (hoặc không dấu), gắn `scripts/check-no-vietnamese.mjs` vào `pre-commit-guard.mjs` + CI, chạy đủ `npm test` + `npm run build -- --require-clean` + xác minh live.
 
 ---
 
