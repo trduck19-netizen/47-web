@@ -299,9 +299,9 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
     }
   }
 
-  // 2. Check cross-document parity in docs/bao_cao_*.md and CHANGELOG.md
+  // 2. Check cross-document parity in docs/bao_cao_*.md, docs/report_*.md, and CHANGELOG.md
   const probeClaimRegex = /\b(?:Live\s+HTTP\s+Security\s+Probes?|live\s+security\s+probes?|live\s+probes?\s+PASS)\b/i;
-  const logRefRegex = /\b((?:live|probe)[a-zA-Z0-9_.-]*\.log)\b/gi;
+  const logRefRegex = /(?<![a-zA-Z0-9_.-])(?:docs\/)?((?:visual_evidence\/[a-zA-Z0-9_-]+\/)?(?:live|probe)[a-zA-Z0-9_.-]*\.log)\b/gi;
 
   const inspectScopeForLiveProbeLogs = (relFile, scopeText, firstClaimLineNo, scopeLabel) => {
     checkedProbeLines++;
@@ -327,7 +327,7 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
         validateLiveProbeLogContents({
           relFile,
           lineNo: firstClaimLineNo,
-          logFile,
+          logFile: path.basename(logFile),
           logFullPath,
           errors,
         });
