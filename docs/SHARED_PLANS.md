@@ -23,6 +23,7 @@
 | **`PLAN-01`** | **100% English-First Codebase Standardization (`PLAN-01 v2`, Option Pa A keeping 7 user-facing `/vi/` locale packs)** | `[x] COMPLETED` | Executed Waves 0–5 (`e70b64d5`, `3701ed36`, `7c877299`, `2ddf092a`, `f35b0a57`, Wave 5 final docs/gate/Suite `#125`) | `3–5 hours` *(5 Waves)* |
 | **`PLAN-02`** | **Cinematic Fullscreen Login Portal (`ECHOID Style`) Synced with Admin Brand Identity** | `[x] COMPLETED` | Shipped in Commit `#1` `16f097cc` + Suite `#124` (`124/124` PASS) across Storefront/Seller & Admin Portal | `15–25 mins` |
 | **`PLAN-03`** | **Phase 10C Cloudflare Paid Infrastructure Bindings (`Workers Paid`, `R2`, `Vectorize`, `AI`, `Queues`)** | `[ ] PAUSED — Pending explicit Billing approval (Rule 15)` | Requires explicit user confirmation of paid Cloudflare Billing (**Rule 15**) | Per item |
+| **`PLAN-04`** | **Storefront Button/Shortcut Deduplication & "Order History" Redesign (6 Languages)** | `[ ] READY_TO_RUN` | Preserves current visual theme & sensible UX links; full technical spec in `docs/plans/plan_04_storefront_dedup_and_order_history.md` | `25-40 mins` *(3 Waves)* |
 
 ---
 
@@ -106,7 +107,24 @@
 
 ---
 
-## 5. Previously Completed Major Roadmaps (Quick Reference)
+## 5. Details for `PLAN-04`: Storefront Button/Shortcut Deduplication & "Order History" Redesign (`[ ] READY_TO_RUN`)
+
+- **Status:** `[ ] READY_TO_RUN` *(Full engineering specification, 3-round critique, file-by-file blueprint & verification plan stored at [`docs/plans/plan_04_storefront_dedup_and_order_history.md`](plans/plan_04_storefront_dedup_and_order_history.md))*
+- **Core Objectives:**
+  1. **Storefront Deduplication (Preserve Current Theme & Sensible UX Links):**
+     - **Keep:** Brand Logo + `Mall Home` + `Back to Mall` (all return to Home), standard Footer navigation links (Seller Portal, Telegram, Download APK, Language Selector, Warranty), and all 6 MOIT policy links (`/ho-tro-truc-tuyen` required by `test_moit_compliance_and_policies.ts`).
+     - **Deduplicate:** Reduce default enabled shortcuts under Hero from `8 -> 4` non-duplicate items (`shortcut_protection_168h`, `shortcut_digital_deals` with icon fixed `⚡ -> ✨`, `shortcut_vouchers`, `shortcut_deal_hunter`) in an adaptive `grid-cols-2 sm:grid-cols-4` row; reconcile untouched legacy 8-shortcut D1 `homepage_sections` payloads + bump `ETag` to `W/"sections-v2-${currentEpoch}"`; remove trailing `All (N packs)` hot-link under search box; remove redundant Desktop Topbar `Messages` button (retaining floating `QuickChatWidget`, Notifications Popover, and Mobile Bottom Nav Tab 4); set `vouchers_section` `defaultEnabled: false`.
+  2. **Rename "My Code Vault" -> "Order History" Across 6 Languages (`vi, en, zh, th, lo, ru`) & Redesign `MyReceivedCodesModal.tsx`:**
+     - Sync new `"Order History"` terminology across all 6 locale bundles (`src/locales/*.json`, `src/locales/packs/storefront-*.json`) and callers while keeping `check:no-vietnamese = 0`, `check:i18n = 0/0`, and `check:locale-parity = 0`.
+     - Upgrade `MyReceivedCodesModal.tsx` (keeping component export & `onOpenReceivedCodes` prop intact) to native `<AccessibleModalShell>` centered Top Layer (removing `sm:pt-[180px]`), explicit Light/Dark contrast, **3 marketplace tabs** (`My Orders` default, `Recurring Plans`, `Mission Rewards & Perks`), Guest sign-in card, 4-tile KPI strip, search + 5 status filter pills, 3-tier e-commerce order cards (product thumbnail `cover_url`, parsed variant label, semantic status badge, revealable/copyable code box rendered only when non-empty & non-refunded, preserved `buyer-r2-download-btn`, physical shipment card opening `ShippingTrackingModal`, confirm/rate/chat/dispute actions), and working `Load More` pagination against `GET /api/my-seller-orders`.
+- **Execution Checklist:**
+  - [ ] **Wave 1 (Storefront Deduplication & D1 Reconciliation):** Update `src/config/homepageSections.ts`, `functions/api/homepage-sections.ts`, `src/components/mall/UniversalMallView.tsx`, and `scripts/tests/test_digital_subsections_en_default_geo_ip.ts` (Block 4).
+  - [ ] **Wave 2 (6-Language Rename & `Order History` Redesign):** Update 6 locale pairs + `src/i18n/storefrontMultilangText.ts` and refactor `src/components/MyReceivedCodesModal.tsx` (preserving all existing APIs, R2 download, ratings, disputes, and hook ordering).
+  - [ ] **Wave 3 (Suite `#126`, Browser QA & Deploy):** Add `scripts/tests/test_plan04_storefront_dedup_order_history.ts`, pass all release gates (`check:no-vietnamese`, `check:i18n`, `check:locale-parity`, `check:rule10`, `tsc:ratchet`, `npm test`, `npm run build`), visually verify Desktop `1366x768` & Mobile `390x844` (`/vi/` & `/en/`, Light & Dark), deploy via `node scripts/deploy-all.mjs`, mark `PLAN-04` `[x] COMPLETED`, and push to `main`.
+
+---
+
+## 6. Previously Completed Major Roadmaps (Quick Reference)
 - **Master Plan Phases `0 -> 8` (`Migrations 0093..0110`)**: `100%` completed & live.
 - **Consolidated 3-Wave `$0` Roadmap (`Phases 9, 10A, 10B`, `Migration 0111`, `Suites #115–#117`)**: `100%` completed & live.
 - **5-Wave 106-Bug Sitewide Remediation Plan `$0` (`Migration 0112`, `Suites #118–#122`, TS `686 < 700`)**: `100%` completed & live (`docs/bao_cao_sua_106_loi_5_dot_16_12.md`).
