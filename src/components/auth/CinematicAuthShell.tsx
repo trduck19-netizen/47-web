@@ -341,7 +341,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
         </span>
         <div className="cinematic-auth-footer-links">
           <a
-            href={`${langPrefix}/chinh-sach-bao-mat`}
+            href={`${langPrefix}/bao-mat`}
             target="_blank"
             rel="noopener noreferrer"
           >

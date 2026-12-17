@@ -404,12 +404,16 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
         onKeyDown={handleTriggerKeyDown}
         className={
           isAdmin
-            ? 'min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer'
+            ? onDarkSurface
+              ? 'min-h-[38px] px-2.5 py-1.5 rounded-none bg-black/45 hover:bg-white/10 border border-white/25 text-white text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer'
+              : 'min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:border-slate-800 dark:text-slate-200 text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer'
             : isCompactTopbar
               ? onDarkSurface
                 ? 'px-2 py-0.5 flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded bg-white/15 hover:bg-white/25 border border-white/25 text-white transition-colors cursor-pointer text-[11px] font-bold'
                 : 'px-2 py-1 flex items-center justify-center gap-1 whitespace-nowrap shrink-0 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-100 transition-colors cursor-pointer text-[11px] font-bold'
-              : 'p-1.5 sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer active:scale-95 shadow-sm'
+              : onDarkSurface
+                ? 'min-h-[38px] px-2.5 py-1.5 flex items-center justify-center gap-1.5 rounded-none bg-black/45 hover:bg-white/10 border border-white/25 text-white transition-colors cursor-pointer'
+                : 'p-1.5 sm:px-2.5 sm:py-1.5 flex items-center justify-center gap-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer active:scale-95 shadow-sm'
         }
         title={t('header.language')}
         aria-label={t('header.language')}
@@ -429,12 +433,16 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
           translate="no"
           className={
             isAdmin
-              ? 'uppercase font-mono text-[11px] text-indigo-600 dark:text-amber-400'
+              ? onDarkSurface
+                ? 'uppercase font-mono text-[11px] text-white'
+                : 'uppercase font-mono text-[11px] text-indigo-600 dark:text-amber-400'
               : isCompactTopbar
                 ? onDarkSurface
                   ? 'text-[11px] font-bold font-mono uppercase text-white'
                   : 'text-[11px] font-bold font-mono uppercase text-slate-800 dark:text-slate-100'
-                : 'text-xs font-bold font-mono uppercase hidden sm:inline-block'
+                : onDarkSurface
+                  ? 'text-xs font-bold font-mono uppercase text-white'
+                  : 'text-xs font-bold font-mono uppercase hidden sm:inline-block'
           }
         >
           {resolvedCurrentMeta.code}
@@ -443,14 +451,18 @@ export const LanguageSelector: React.FC<LanguageSelectorProps> = ({
           aria-hidden="true"
           className={
             isAdmin
-              ? `w-3.5 h-3.5 text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-slate-900 dark:text-white' : ''}`
+              ? onDarkSurface
+                ? `w-3.5 h-3.5 text-white/75 transition-transform ${isOpen ? 'rotate-180 text-white' : ''}`
+                : `w-3.5 h-3.5 text-slate-400 transition-transform ${isOpen ? 'rotate-180 text-slate-900 dark:text-white' : ''}`
               : isCompactTopbar
                 ? onDarkSurface
                   ? `w-3 h-3 text-white/80 transition-transform duration-200 ${isOpen ? 'rotate-180 text-white' : ''}`
                   : `w-3 h-3 text-slate-500 dark:text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-slate-900 dark:text-white' : ''}`
-                : `w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 hidden sm:block ${
-                    isOpen ? 'rotate-180 text-foreground' : ''
-                  }`
+                : onDarkSurface
+                  ? `w-3.5 h-3.5 text-white/75 transition-transform duration-200 ${isOpen ? 'rotate-180 text-white' : ''}`
+                  : `w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 hidden sm:block ${
+                      isOpen ? 'rotate-180 text-foreground' : ''
+                    }`
           }
         />
       </button>

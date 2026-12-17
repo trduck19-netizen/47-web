@@ -9,6 +9,7 @@
  *   node scripts/check-no-vietnamese.mjs --summary
  *   node scripts/check-no-vietnamese.mjs --json
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -24,10 +25,23 @@ const IGNORED_DIRS = new Set([
   'node_modules',
   'dist',
   '.wrangler',
+  '.cf',
   '.vite',
   'coverage',
   'android',
+  'scratch',
 ]);
+
+// Local secret / credential files excluded by .gitignore must never be opened or echoed to stdout (Rule 10).
+const IGNORED_SECRET_FILE_RE =
+  /(?:^|\/)(?:\.env(?:\.[^/]+)?|\.dev\.vars(?:\.[^/]+)?|\.test_vault\.[^/]+\.json|[^/]+\.(?:secret|pem|key|cert|pfx))$/i;
+const ALLOWED_EXAMPLE_FILES = new Set(['.env.example', '.test_vault.example.json']);
+
+function isIgnoredLocalSecret(rel) {
+  const norm = rel.replace(/\\/g, '/');
+  if (ALLOWED_EXAMPLE_FILES.has(norm)) return false;
+  return IGNORED_SECRET_FILE_RE.test(norm);
+}
 
 const BINARY_EXTS = new Set([
   '.png',
@@ -82,6 +96,7 @@ function collectFiles(targetPath, out) {
   if (stat.isFile()) {
     const rel = normalizeRel(targetPath);
     if (ALLOWED_VI_LOCALE_FILES.has(rel)) return;
+    if (isIgnoredLocalSecret(rel)) return;
     const ext = path.extname(rel).toLowerCase();
     if (BINARY_EXTS.has(ext)) return;
     out.push(rel);
@@ -93,6 +108,34 @@ function collectFiles(targetPath, out) {
     if (IGNORED_DIRS.has(entry.name)) continue;
     collectFiles(path.join(targetPath, entry.name), out);
   }
+}
+
+function collectGitVisibleFiles(out) {
+  const res = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    windowsHide: true,
+    maxBuffer: 25 * 1024 * 1024,
+  });
+  if (res.status !== 0 || typeof res.stdout !== 'string') return false;
+  const entries = res.stdout.split('\0').filter(Boolean);
+  for (const raw of entries) {
+    const rel = raw.replace(/\\/g, '/');
+    if (ALLOWED_VI_LOCALE_FILES.has(rel)) continue;
+    if (isIgnoredLocalSecret(rel)) continue;
+    const segments = rel.split('/');
+    if (segments.some((seg) => IGNORED_DIRS.has(seg))) continue;
+    const ext = path.extname(rel).toLowerCase();
+    if (BINARY_EXTS.has(ext)) continue;
+    const abs = path.join(REPO_ROOT, rel);
+    try {
+      if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
+    } catch {
+      continue;
+    }
+    out.push(rel);
+  }
+  return true;
 }
 
 const args = process.argv.slice(2);
@@ -112,8 +155,12 @@ const targets = scopeArg
   : [REPO_ROOT];
 
 const filesToScan = [];
-for (const target of targets) {
-  collectFiles(target, filesToScan);
+if (!scopeArg && collectGitVisibleFiles(filesToScan)) {
+  // Respect .gitignore automatically on developer workstations (skipping local secrets & scratch/)
+} else {
+  for (const target of targets) {
+    collectFiles(target, filesToScan);
+  }
 }
 filesToScan.sort();
 

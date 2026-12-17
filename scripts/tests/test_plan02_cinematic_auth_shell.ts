@@ -115,6 +115,24 @@ runCheck('T3: CinematicAuthShell & cinematicAuth.css implement ECHOID visuals, B
   assert.ok(cssSrc.includes('70ms'), 'Mobile menu items must animate with 70ms stagger');
   assert.ok(cssSrc.includes('max-height: 640px'), 'CSS must support compact short-viewport mode');
   assert.ok(cssSrc.includes('@media (prefers-reduced-motion: reduce)'), 'CSS must respect prefers-reduced-motion');
+  assert.ok(
+    cssSrc.includes('grid-template-columns: minmax(0, 1fr)'),
+    'cinematic-auth-shell must constrain grid column to minmax(0, 1fr) to prevent mobile overflow'
+  );
+  assert.ok(
+    cssSrc.includes('.cinematic-auth-shell header.cinematic-auth-nav') &&
+      cssSrc.includes('background: transparent') &&
+      cssSrc.includes('border-bottom: 0'),
+    'cinematic-auth-nav must explicitly reset global header background & border-bottom in Dark/Light modes'
+  );
+  assert.ok(
+    cssSrc.includes('.cinematic-auth-shell header.cinematic-auth-nav a.cinematic-auth-brand'),
+    'cinematic-auth-brand must beat html.light header a:first-child specificity to stay crisp white'
+  );
+  assert.ok(
+    shellSrc.includes('/bao-mat') && !shellSrc.includes('/chinh-sach-bao-mat'),
+    'CinematicAuthShell privacy footer must link to live /bao-mat route (not broken /chinh-sach-bao-mat)'
+  );
 });
 
 runCheck('T4: AuthModal & AdminLoginGuard wrap CinematicAuthShell while preserving all security & a11y contracts', () => {
@@ -136,6 +154,11 @@ runCheck('T4: AuthModal & AdminLoginGuard wrap CinematicAuthShell while preservi
   assert.ok(adminSrc.includes('aria-pressed={showPassword}'), 'AdminLoginGuard must preserve password toggle aria-pressed');
   assert.ok(adminSrc.includes('touch-target-44') && adminSrc.includes('min-w-[40px] min-h-[40px]'), 'AdminLoginGuard must preserve >= 40px touch target');
   assert.ok(adminSrc.includes('scope="admin"'), 'AdminLoginGuard must pass scope="admin" to TurnstileWidget');
+  assert.ok(adminSrc.includes('navLinks={[]}'), 'AdminLoginGuard must pass empty navLinks so backToClient CTA is not duplicated');
+  assert.ok(
+    adminSrc.includes("wordBreak: 'normal'"),
+    'AdminLoginGuard security notice must override mobile .font-mono word-break: break-all'
+  );
 });
 
 runCheck('T5: Direct /login and /dang-nhap routes are wired in routing helpers, route resolver & App.tsx', () => {

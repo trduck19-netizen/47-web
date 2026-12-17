@@ -165,11 +165,12 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
       subtitle={t('admin.login.subtitle')}
       onPrimaryNavAction={onGoToClientSite}
       primaryNavActionLabel={t('admin.login.backToClient')}
-      navLinks={[
-        { label: t('admin.login.backToClient'), onClick: onGoToClientSite },
-      ]}
+      navLinks={[]}
     >
-      <div className="flex items-center gap-2 text-xs font-mono tracking-wide text-white/80 border border-white/15 bg-white/5 px-3 py-2 mb-5">
+      <div
+        className="flex items-center gap-2 text-xs font-mono tracking-wide text-white/80 border border-white/15 bg-white/5 px-3 py-2 mb-5"
+        style={{ wordBreak: 'normal', overflowWrap: 'break-word' }}
+      >
         <KeyRound className="w-4 h-4 flex-shrink-0 text-[var(--brand-accent)]" aria-hidden="true" />
         <span>{t('admin.login.securityNotice')}</span>
       </div>

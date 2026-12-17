@@ -633,7 +633,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       labelledBy="auth-modal-title"
       backdropTone="dark"
       containerClassName="p-0 items-stretch justify-stretch animate-fade-in"
-      panelClassName="w-screen h-dvh max-w-none rounded-none border-0 bg-black overflow-y-auto shadow-none"
+      panelClassName="w-full h-dvh max-w-none rounded-none border-0 bg-black overflow-y-auto shadow-none"
     >
       <CinematicAuthShell
         mode="storefront"

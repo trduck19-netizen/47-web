@@ -77,6 +77,34 @@ runCheck('T2: check-no-vietnamese.mjs fails closed on synthetic Vietnamese diacr
   }
 });
 
+runCheck('T2b: check-no-vietnamese.mjs skips local secret files (*.secret, .env, scratch/) and never echoes secret content', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'plan01-secret-skip-'));
+  try {
+    const secretFile = path.join(tmpDir, '.admin_credentials.secret');
+    const envFile = path.join(tmpDir, '.env.local');
+    const scratchDir = path.join(tmpDir, 'scratch');
+    fs.mkdirSync(scratchDir, { recursive: true });
+    const scratchLog = path.join(scratchDir, 'temp.log');
+
+    const secretMarker = 'SUPER_SECRET_TOKEN_NEVER_ECHO_12345';
+    fs.writeFileSync(secretFile, `# Th\u00f4ng tin b\u00ed m\u1eadt: ${secretMarker}\n`, 'utf8');
+    fs.writeFileSync(envFile, `# Bi\u1ebfn m\u00f4i tr\u01b0\u1eddng: ${secretMarker}\n`, 'utf8');
+    fs.writeFileSync(scratchLog, `L\u1ed7i nh\u00e1p t\u1ea1m\n`, 'utf8');
+
+    const res = spawnSync(process.execPath, ['scripts/check-no-vietnamese.mjs', `--scope=${tmpDir}`, '--json'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0, `Expected local secret/scratch files to be skipped, got exit ${res.status}: ${res.stdout}`);
+    assert.ok(!res.stdout.includes(secretMarker), 'Guard must never echo secret file lines to stdout');
+    const report = JSON.parse(res.stdout) as { ok: boolean; violatingFiles: number };
+    assert.equal(report.ok, true);
+    assert.equal(report.violatingFiles, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 runCheck('T3: src/utils/asciiNormalize.ts strips all Vietnamese diacritics including D/d-stroke accurately', () => {
   const hcm = 'H\u1ed3 Ch\u00ed Minh';
   const daNang = '\u0110\u00e0 N\u1eb5ng';
