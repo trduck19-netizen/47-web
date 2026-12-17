@@ -183,6 +183,7 @@
   flex-shrink: 0;
 }
 
+.cinematic-auth-shell header.cinematic-auth-nav .cinematic-auth-nav-link,
 .cinematic-auth-nav-link {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-weight: 400;
@@ -194,10 +195,13 @@
   background: transparent;
   border: none;
   padding: 6px 2px;
+  min-height: 0;
   cursor: pointer;
   transition: color 0.2s ease;
 }
 
+.cinematic-auth-shell header.cinematic-auth-nav .cinematic-auth-nav-link:hover,
+.cinematic-auth-shell header.cinematic-auth-nav .cinematic-auth-nav-link:focus-visible,
 .cinematic-auth-nav-link:hover,
 .cinematic-auth-nav-link:focus-visible {
   color: var(--brand-accent);

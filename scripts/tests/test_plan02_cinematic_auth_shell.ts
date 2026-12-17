@@ -126,8 +126,9 @@ runCheck('T3: CinematicAuthShell & cinematicAuth.css implement ECHOID visuals, B
     'cinematic-auth-nav must explicitly reset global header background & border-bottom in Dark/Light modes'
   );
   assert.ok(
-    cssSrc.includes('.cinematic-auth-shell header.cinematic-auth-nav a.cinematic-auth-brand'),
-    'cinematic-auth-brand must beat html.light header a:first-child specificity to stay crisp white'
+    cssSrc.includes('.cinematic-auth-shell header.cinematic-auth-nav a.cinematic-auth-brand') &&
+      cssSrc.includes('.cinematic-auth-shell header.cinematic-auth-nav .cinematic-auth-nav-link'),
+    'cinematic-auth-brand and nav-link must beat html.light header a:first-child specificity to stay light on dark canvas'
   );
   assert.ok(
     shellSrc.includes('/bao-mat') && !shellSrc.includes('/chinh-sach-bao-mat'),
