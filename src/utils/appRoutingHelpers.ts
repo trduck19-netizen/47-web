@@ -42,6 +42,25 @@ export function extractStoreSlugFromUrl(pathnameInput: string): string {
   return '';
 }
 
+export function extractProductPageIdFromUrl(pathnameInput: string): string | null {
+  const cleanPath = stripLangPrefix(pathnameInput);
+  if (/^\/san-pham-cam-ban(?:\/|$)/i.test(cleanPath)) return null;
+  const match = cleanPath.match(/^\/(?:san-pham|product)\/([^/?#]+)\/?$/i);
+  if (!match || !match[1]) return null;
+  try {
+    return decodeURIComponent(match[1]).trim() || null;
+  } catch {
+    return match[1].trim() || null;
+  }
+}
+
+export function buildProductSalesPagePath(productId: string, language: string): string {
+  const cleanId = encodeURIComponent(String(productId || '').trim());
+  const normLang = String(language || DEFAULT_LANGUAGE).toLowerCase();
+  const seg = normLang === 'en' ? `/product/${cleanId}` : `/san-pham/${cleanId}`;
+  return withLangPrefix(seg, normLang);
+}
+
 export function extractNewsSlugFromUrl(pathnameInput: string, hashInput: string): string | null {
   const cleanPath = stripLangPrefix(pathnameInput);
   const matchPath = cleanPath.match(/^\/(?:news|tin-tuc)\/([^/?#]+)/i);
@@ -294,6 +313,11 @@ export function resolvePathForMallSubView(
       return withLangPrefix('/seller', language);
     case 'store-detail':
       return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, language);
+    case 'product-detail': {
+      const curPid =
+        typeof window !== 'undefined' ? extractProductPageIdFromUrl(window.location.pathname) : null;
+      return curPid ? buildProductSalesPagePath(curPid, language) : withLangPrefix('/store', language);
+    }
     case 'messages':
       return withLangPrefix('/messages', language);
     case 'peer-market':
@@ -384,6 +408,8 @@ export function resolveMallSeoTitle(mallSubView: MallSubView, t: (key: string) =
       return t('mall.pageTitles.store');
     case 'store-detail':
       return t('mall.pageTitles.storeDetail');
+    case 'product-detail':
+      return t('mall.pageTitles.store');
     case 'platform-solutions':
       return t('mall.pageTitles.platformSolutions');
     case 'platform-features':
@@ -562,6 +588,14 @@ export function syncDocumentTitleAndUrl(params: {
       const expectedStoreDetailPath = withLangPrefix(`/gian-hang/${currentStoreSlug}`, language);
       if (window.location.pathname !== expectedStoreDetailPath || window.location.hash) {
         window.history.replaceState(null, '', expectedStoreDetailPath);
+      }
+    }
+  } else if (mallSubView === 'product-detail') {
+    const curPid = extractProductPageIdFromUrl(window.location.pathname);
+    if (curPid) {
+      const expectedProdPath = buildProductSalesPagePath(curPid, language);
+      if (window.location.pathname !== expectedProdPath || window.location.hash) {
+        window.history.replaceState(window.history.state, '', expectedProdPath);
       }
     }
   } else if (mallSubView === 'messages') {

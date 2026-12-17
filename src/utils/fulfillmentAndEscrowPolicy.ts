@@ -84,6 +84,7 @@ export function resolveFulfillmentPolicyCode(product?: ProductPolicyInput | null
   }
   if (
     fMode === 'MANUAL_ON_DEMAND' ||
+    fMode === 'MANUAL_SERVICE' ||
     fMode === 'MANUAL' ||
     dType === 'MANUAL' ||
     dType === 'ON_DEMAND'
@@ -236,8 +237,14 @@ export function resolveProductFulfillmentAndEscrow(
     };
   }
 
-  const wHours = Number(product?.warranty_hours || 0);
+  const wHoursRaw = product?.warranty_hours;
+  const wHours = Number(wHoursRaw || 0);
   const wType = String(product?.warranty_type || '').trim();
+  const wTypeUpper = wType.toUpperCase();
+  const isExplicitNoWarranty =
+    (wHoursRaw !== undefined && wHoursRaw !== null && Number(wHoursRaw) === 0) ||
+    wTypeUpper === 'NONE' ||
+    wTypeUpper === '0H';
   const bMode = String(product?.billing_mode || '').toUpperCase();
   const bHours = Number(product?.billing_interval_hours || 0);
 
@@ -251,6 +258,13 @@ export function resolveProductFulfillmentAndEscrow(
       en: `Billing cycle every ${cycleHrs}h`,
       i18nKey: 'productPolicy.warranty.billingCycle',
       i18nParams: { hours: cycleHrs },
+    };
+  } else if (isExplicitNoWarranty) {
+    hasExplicitWarranty = false;
+    warrantyLabel = {
+      vi: 'No Warranty',
+      en: 'No Warranty',
+      i18nKey: 'sfModulesExt.psNoWarranty',
     };
   } else if (wHours > 0) {
     hasExplicitWarranty = true;
@@ -295,7 +309,10 @@ export function pickPolicyText(text: LocalizedText, language: string): string {
   const norm = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
   if (norm === 'en') return text.en;
   if (text.i18nKey) {
-    return translateForLanguage(norm, text.i18nKey, text.i18nParams);
+    const translated = translateForLanguage(norm, text.i18nKey, text.i18nParams);
+    if (translated && translated !== text.i18nKey) {
+      return translated;
+    }
   }
   if (norm === 'vi') return text.vi || text.en;
   return text.en || text.vi;

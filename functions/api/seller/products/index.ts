@@ -20,8 +20,15 @@ import { validateAndClassifyExternalUrl } from '../../../services/external_link_
 import { isValidRemoteMcpSku } from '../../../services/seller_remote_mcp_service';
 import {
   normalizeProductLicenseMetadata,
-  normalizeWarrantyHours,
 } from '../../../services/contract_sla_service';
+import {
+  INITIAL_CODES_BATCH_SIZE,
+  parseInitialCodesInput,
+  prepareEncryptedSellerCodeStatements,
+  resolveWarrantyConfigForCreate,
+  sanitizeOptionalGuideText,
+  syncSellerProductCodeStock,
+} from './_product_controls';
 import { normalizeTrialMode } from '../../../services/product_trial_service';
 import {
   resolveBackendIndustryMeta,
@@ -41,6 +48,7 @@ interface Env {
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
   PEPPER_SALT?: string;
+  MARKETPLACE_CODE_KEY?: string;
 }
 
 const CORS_HEADERS = {
@@ -313,7 +321,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     let stockQuantityParsed = 0;
-    if (fulfillmentMode === 'EXTERNAL_LINK') {
+    if (fulfillmentMode === 'EXTERNAL_LINK' || fulfillmentMode === 'AUTO_VAULT') {
       stockQuantityParsed = 0;
     } else if (body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '') {
       const numStock = Number(body.stock_quantity);
@@ -332,7 +340,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let warehouseAddressClean: string | null = null;
     let deliveryModeClean = 'INVENTORY';
     let webhookUrlClean: string | null = null;
-    const warrantyHoursParsed = normalizeWarrantyHours(body.warranty_hours, 24);
+    const warrantyCfg = resolveWarrantyConfigForCreate(body);
+    const warrantyHoursParsed = warrantyCfg.warrantyHours;
+    const warrantyTypeClean = warrantyCfg.warrantyType;
+    const warrantyPolicyTextClean = warrantyCfg.warrantyPolicyText;
+    const usageGuideTextClean = sanitizeOptionalGuideText(body.usage_guide_text);
     const contractMeta = normalizeProductLicenseMetadata(body);
 
     if (productType === 'physical') {
@@ -463,7 +475,77 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const prodId = `sprod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
-    const cleanDesc = body.description ? String(body.description).trim() : null;
+    const cleanDesc = body.description ? String(body.description).trim() || null : null;
+
+    const parsedInitialCodes = parseInitialCodesInput(body.initial_codes);
+    if (!parsedInitialCodes.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          errorCode: parsedInitialCodes.errorCode,
+          code: parsedInitialCodes.errorCode,
+          error: parsedInitialCodes.error,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    if (
+      fulfillmentMode === 'AUTO_VAULT' &&
+      !isPaused &&
+      body.require_initial_codes === true &&
+      parsedInitialCodes.codes.length === 0
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          errorCode: 'AUTO_VAULT_CODES_REQUIRED',
+          code: 'AUTO_VAULT_CODES_REQUIRED',
+          error: 'At least 1 initial code is required when publishing an AUTO_VAULT product.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    let preparedInitialCodes: {
+      batchId: string;
+      statements: D1PreparedStatement[];
+      skippedDuplicateCount: number;
+    } = { batchId: '', statements: [], skippedDuplicateCount: 0 };
+
+    if (fulfillmentMode === 'AUTO_VAULT' && parsedInitialCodes.codes.length > 0) {
+      const codeSecretKey = String(env.MARKETPLACE_CODE_KEY || '').trim();
+      if (codeSecretKey.length < 16) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errorCode: 'SERVER_MISCONFIGURED',
+            code: 'SERVER_MISCONFIGURED',
+            error: 'MARKETPLACE_CODE_KEY (>= 16 characters) is not configured on the server.',
+          }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+      preparedInitialCodes = await prepareEncryptedSellerCodeStatements({
+        db: env.DB,
+        sellerId: sellerRow.id,
+        productId: prodId,
+        codes: parsedInitialCodes.codes,
+        secretKey: codeSecretKey,
+        nowIso,
+      });
+      if (!isPaused && body.require_initial_codes === true && preparedInitialCodes.statements.length === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errorCode: 'AUTO_VAULT_CODES_REQUIRED',
+            code: 'AUTO_VAULT_CODES_REQUIRED',
+            error: 'All submitted initial codes already exist in your store vault. Please provide at least 1 new code.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
 
     const preRuleOutcome = runDeterministicProductRules({
       name: prodName,
@@ -522,20 +604,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    await env.DB
+    const initialBatchCodeCount = Math.min(INITIAL_CODES_BATCH_SIZE, preparedInitialCodes.statements.length);
+    if (fulfillmentMode === 'AUTO_VAULT' && preparedInitialCodes.statements.length > 0) {
+      stockQuantityParsed = initialBatchCodeCount;
+    }
+
+    const insertProductStmt = env.DB
       .prepare(`
         INSERT INTO seller_products (
           id, seller_id, game_slug, game_name, industry_id, category_name, shop_category, sku,
           name, cover_url, images_json, specs_json, variants_json,
           fulfillment_mode, buyer_note_prompt, is_paused, is_featured,
           description, price_core, original_price_core, warranty_type, warranty_hours,
+          warranty_policy_text, usage_guide_text,
           delivery_type, low_stock_threshold, product_type, stock_quantity,
           weight_grams, warehouse_address,
           billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
           resell_enabled, external_url, external_platform, external_domain, outbound_click_count,
           license_type, artifact_format, refund_policy_code, compatibility_tags_json,
           status, reject_reason, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `)
       .bind(
         prodId,
@@ -555,11 +643,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         buyerNotePrompt,
         isPaused,
         isFeatured,
-        body.description ? String(body.description).trim() : null,
+        cleanDesc,
         priceCore,
         body.original_price_core ? parseInt(body.original_price_core, 10) : null,
-        body.warranty_type || `${warrantyHoursParsed}H`,
+        warrantyTypeClean,
         warrantyHoursParsed,
+        warrantyPolicyTextClean,
+        usageGuideTextClean,
         fulfillmentMode === 'EXTERNAL_LINK' ? 'EXTERNAL' : fulfillmentMode === 'MANUAL_SERVICE' ? 'MANUAL' : 'AUTO',
         body.low_stock_threshold ? parseInt(body.low_stock_threshold, 10) : 2,
         productType,
@@ -584,8 +674,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         initialRejectReason,
         nowIso,
         nowIso
-      )
-      .run();
+      );
+
+    let initialCodesAdded = 0;
+    if (preparedInitialCodes.statements.length > 0) {
+      // Atomic Batch 1: 1 seller_products row + up to 100 initial seller_codes rows (strictly <= 128 D1 batch cap)
+      const firstBatch = [
+        insertProductStmt,
+        ...preparedInitialCodes.statements.slice(0, INITIAL_CODES_BATCH_SIZE),
+      ];
+      await env.DB.batch(firstBatch);
+      // Remaining codes (101..500) in subsequent <= 100-statement batches
+      for (let i = INITIAL_CODES_BATCH_SIZE; i < preparedInitialCodes.statements.length; i += INITIAL_CODES_BATCH_SIZE) {
+        const chunk = preparedInitialCodes.statements.slice(i, i + INITIAL_CODES_BATCH_SIZE);
+        await env.DB.batch(chunk);
+      }
+      initialCodesAdded = preparedInitialCodes.statements.length;
+      stockQuantityParsed = await syncSellerProductCodeStock(env.DB, prodId, nowIso);
+    } else {
+      await insertProductStmt.run();
+    }
 
     // Start the 7-day trial clock if the store is currently in DORMANT status
     if (String(sellerRow.status || '').toUpperCase().trim() === 'DORMANT') {
@@ -761,6 +869,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           product_type: productType,
           price_core: priceCore,
           stock_quantity: stockQuantityParsed,
+          description: cleanDesc,
+          warranty_hours: warrantyHoursParsed,
+          warranty_type: warrantyTypeClean,
+          warranty_policy_text: warrantyPolicyTextClean,
+          usage_guide_text: usageGuideTextClean,
+          initial_codes_added: initialCodesAdded,
           status: initialStatus,
           reject_reason: initialRejectReason,
         },

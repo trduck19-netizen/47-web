@@ -342,11 +342,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           ...(p.warranty_hours !== undefined && p.warranty_hours !== null
             ? { warranty_hours: Number(p.warranty_hours) }
             : (meta.warranty_hours !== undefined && meta.warranty_hours !== null ? { warranty_hours: Number(meta.warranty_hours) } : {})),
+          ...(p.warranty_type ? { warranty_type: p.warranty_type } : {}),
+          ...(p.warranty_policy_text !== undefined ? { warranty_policy_text: p.warranty_policy_text || null } : {}),
+          ...(p.usage_guide_text !== undefined ? { usage_guide_text: p.usage_guide_text || null } : {}),
           ...(p.seller_name || meta.seller_name ? { seller_name: p.seller_name || meta.seller_name } : {}),
           ...(p.seller_id
             ? {
                 seller_id: p.seller_id,
                 seller_slug: p.seller_slug || '',
+                ...(p.seller_avatar_url !== undefined ? { seller_avatar_url: p.seller_avatar_url || null } : {}),
+                ...(p.seller_reputation_score !== undefined && p.seller_reputation_score !== null
+                  ? { seller_reputation_score: Number(p.seller_reputation_score) }
+                  : {}),
                 ...(p.seller_status ? { seller_status: p.seller_status } : {}),
                 ...(p.seller_verified !== undefined ? { seller_verified: Boolean(p.seller_verified) } : {}),
                 ...(p.is_official !== undefined ? { is_official: Boolean(p.is_official) } : {}),

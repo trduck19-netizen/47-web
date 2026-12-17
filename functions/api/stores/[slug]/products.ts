@@ -22,10 +22,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureMarketplaceSchema(env.DB);
     const slug = (params.slug as string || '').toLowerCase().trim();
 
-    const seller = await env.DB
-      .prepare("SELECT id, name, status, is_vacation FROM sellers WHERE slug = ? AND deleted_at IS NULL LIMIT 1")
-      .bind(slug)
-      .first<any>();
+    let seller: any = null;
+    try {
+      seller = await env.DB
+        .prepare(
+          "SELECT id, name, slug, avatar_url, COALESCE(reputation_score, 100) AS reputation_score, status, is_vacation FROM sellers WHERE slug = ? AND deleted_at IS NULL LIMIT 1"
+        )
+        .bind(slug)
+        .first<any>();
+    } catch (err: any) {
+      if (!/avatar_url|reputation_score/i.test(String(err?.message || ''))) throw err;
+      seller = await env.DB
+        .prepare(
+          "SELECT id, name, slug, NULL AS avatar_url, 100 AS reputation_score, status, is_vacation FROM sellers WHERE slug = ? AND deleted_at IS NULL LIMIT 1"
+        )
+        .bind(slug)
+        .first<any>();
+    }
 
     if (!seller || (seller.status !== 'TRIAL' && seller.status !== 'ACTIVE')) {
       return new Response(
@@ -55,7 +68,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           sp.fulfillment_mode, sp.external_platform, sp.external_domain, sp.buyer_note_prompt, COALESCE(sp.is_featured, 0) as is_featured,
           sp.name, sp.cover_url,
           sp.description, sp.price_core, sp.original_price_core, sp.warranty_type,
-          sp.warranty_hours, sp.delivery_type, COALESCE(sp.product_type, 'digital') as product_type,
+          sp.warranty_hours, sp.warranty_policy_text, sp.usage_guide_text, sp.delivery_type, COALESCE(sp.product_type, 'digital') as product_type,
           COALESCE(sp.stock_quantity, 0) as stock_quantity,
           sp.weight_grams, sp.warehouse_address, sp.created_at,
           sp.billing_mode, sp.billing_interval_hours, sp.billing_unit_price_core, sp.billing_deposit_core, sp.billing_grace_minutes,
@@ -158,6 +171,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         seller_id: p.seller_id,
         seller_name: seller.name,
         seller_slug: (seller as any).slug || '',
+        seller_avatar_url: (seller as any).avatar_url || null,
+        seller_reputation_score: Number((seller as any).reputation_score ?? 100),
         seller_status: resolvedSellerStatus || undefined,
         seller_verified: isSellerVerified,
         is_official: isOfficialStore,
@@ -182,6 +197,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         original_price_core: p.original_price_core,
         warranty_type: p.warranty_type,
         warranty_hours: p.warranty_hours,
+        warranty_policy_text: p.warranty_policy_text ?? null,
+        usage_guide_text: p.usage_guide_text ?? null,
         delivery_type: p.delivery_type,
         product_type: p.product_type || 'digital',
         stock_quantity: isStockQtyMode ? Number(p.stock_quantity || 0) : undefined,

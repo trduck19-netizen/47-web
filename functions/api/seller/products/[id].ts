@@ -24,8 +24,15 @@ import {
   normalizeCompatibilityTags,
   normalizeLicenseType,
   normalizeRefundPolicyCode,
-  normalizeWarrantyHours,
 } from '../../../services/contract_sla_service';
+import {
+  INITIAL_CODES_BATCH_SIZE,
+  parseInitialCodesInput,
+  prepareEncryptedSellerCodeStatements,
+  resolveWarrantyConfigForUpdate,
+  sanitizeOptionalGuideText,
+  syncSellerProductCodeStock,
+} from './_product_controls';
 import { normalizeTrialMode } from '../../../services/product_trial_service';
 import {
   MAX_PRODUCT_IMAGES,
@@ -46,6 +53,7 @@ interface Env {
   JWT_SECRET?: string;
   ADMIN_SYNC_SECRET?: string;
   PEPPER_SALT?: string;
+  MARKETPLACE_CODE_KEY?: string;
 }
 
 const CORS_HEADERS = {
@@ -359,7 +367,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const cleanWarehouse = body.warehouse_address !== undefined ? String(body.warehouse_address).trim() : undefined;
 
     let parsedStockQty: number | undefined = resolvedFulfillmentMode === 'EXTERNAL_LINK' ? 0 : undefined;
-    if (resolvedFulfillmentMode !== 'EXTERNAL_LINK' && body.stock_quantity !== undefined && body.stock_quantity !== null && body.stock_quantity !== '') {
+    if (
+      resolvedFulfillmentMode !== 'EXTERNAL_LINK' &&
+      resolvedFulfillmentMode !== 'AUTO_VAULT' &&
+      body.stock_quantity !== undefined &&
+      body.stock_quantity !== null &&
+      body.stock_quantity !== ''
+    ) {
       const numStock = Number(body.stock_quantity);
       if (!Number.isFinite(numStock) || !Number.isInteger(numStock) || numStock < 0) {
         return new Response(
@@ -468,7 +482,100 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
 
     const effectiveName = body.name?.trim() || product.name;
-    const effectiveDescription = body.description !== undefined ? body.description?.trim() : product.description;
+    const effectiveDescription =
+      body.description !== undefined ? (String(body.description || '').trim() || null) : (product.description ?? null);
+    const warrantyCfg = resolveWarrantyConfigForUpdate(body, product);
+    const nextUsageGuideText =
+      body.usage_guide_text !== undefined
+        ? sanitizeOptionalGuideText(body.usage_guide_text)
+        : (product.usage_guide_text ?? null);
+
+    const parsedInitialCodes = parseInitialCodesInput(body.initial_codes);
+    if (!parsedInitialCodes.ok) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          errorCode: parsedInitialCodes.errorCode,
+          code: parsedInitialCodes.errorCode,
+          error: parsedInitialCodes.error,
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const prevFulfillmentUpper = String(product.fulfillment_mode || '').toUpperCase().trim();
+    const isAutoVaultCodesRequired =
+      resolvedFulfillmentMode === 'AUTO_VAULT' &&
+      !isAffiliateListing &&
+      nextPaused === 0 &&
+      body.require_initial_codes === true;
+    let existingInStockForAutoVault = 0;
+    if (isAutoVaultCodesRequired) {
+      const existingStockRow = await env.DB
+        .prepare("SELECT COUNT(*) as cnt FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
+        .bind(productId)
+        .first<{ cnt: number }>();
+      existingInStockForAutoVault = Number(existingStockRow?.cnt || 0);
+      if (existingInStockForAutoVault === 0 && parsedInitialCodes.codes.length === 0) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errorCode: 'AUTO_VAULT_CODES_REQUIRED',
+            code: 'AUTO_VAULT_CODES_REQUIRED',
+            error: 'Publishing or switching to AUTO_VAULT requires at least 1 in-stock code or initial_codes.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
+
+    let preparedInitialCodes: {
+      batchId: string;
+      statements: D1PreparedStatement[];
+      skippedDuplicateCount: number;
+    } = { batchId: '', statements: [], skippedDuplicateCount: 0 };
+
+    if (
+      resolvedFulfillmentMode === 'AUTO_VAULT' &&
+      !isAffiliateListing &&
+      parsedInitialCodes.codes.length > 0
+    ) {
+      const codeSecretKey = String(env.MARKETPLACE_CODE_KEY || '').trim();
+      if (codeSecretKey.length < 16) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errorCode: 'SERVER_MISCONFIGURED',
+            code: 'SERVER_MISCONFIGURED',
+            error: 'MARKETPLACE_CODE_KEY (>= 16 characters) is not configured on the server.',
+          }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+      preparedInitialCodes = await prepareEncryptedSellerCodeStatements({
+        db: env.DB,
+        sellerId,
+        productId,
+        codes: parsedInitialCodes.codes,
+        secretKey: codeSecretKey,
+        nowIso,
+      });
+      if (
+        isAutoVaultCodesRequired &&
+        existingInStockForAutoVault === 0 &&
+        preparedInitialCodes.statements.length === 0
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            errorCode: 'AUTO_VAULT_CODES_REQUIRED',
+            code: 'AUTO_VAULT_CODES_REQUIRED',
+            error: 'All submitted initial codes already exist in your store vault. Please provide at least 1 new code.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+    }
     const editRuleOutcome = runDeterministicProductRules({
       name: effectiveName,
       description: effectiveDescription,
@@ -521,7 +628,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
               ? 'AUTO'
               : null;
 
-    await env.DB
+    const updateProductStmt = env.DB
       .prepare(`
         UPDATE seller_products
         SET name = COALESCE(?, name),
@@ -538,11 +645,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             buyer_note_prompt = ?,
             is_paused = ?,
             is_featured = ?,
-            description = COALESCE(?, description),
+            description = ?,
             price_core = ?,
             original_price_core = ?,
-            warranty_type = COALESCE(?, warranty_type),
-            warranty_hours = COALESCE(?, warranty_hours),
+            warranty_type = ?,
+            warranty_hours = ?,
+            warranty_policy_text = ?,
+            usage_guide_text = ?,
             delivery_type = COALESCE(?, delivery_type),
             low_stock_threshold = COALESCE(?, low_stock_threshold),
             product_type = COALESCE(?, product_type),
@@ -582,17 +691,17 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         nextBuyerPrompt,
         nextPaused,
         nextFeatured,
-        body.description !== undefined ? body.description?.trim() : null,
+        effectiveDescription,
         newPrice,
         body.original_price_core !== undefined
           ? body.original_price_core
             ? parseInt(body.original_price_core, 10)
             : null
           : product.original_price_core,
-        body.warranty_type || null,
-        body.warranty_hours !== undefined && body.warranty_hours !== null && body.warranty_hours !== ''
-          ? normalizeWarrantyHours(body.warranty_hours, 24)
-          : null,
+        warrantyCfg.warrantyType,
+        warrantyCfg.warrantyHours,
+        warrantyCfg.warrantyPolicyText,
+        nextUsageGuideText,
         nextDeliveryType,
         body.low_stock_threshold !== undefined ? parseInt(body.low_stock_threshold, 10) : null,
         resolvedProductType,
@@ -623,8 +732,36 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         nextRejectReason,
         nowIso,
         productId
-      )
-      .run();
+      );
+
+    let initialCodesAdded = 0;
+    if (preparedInitialCodes.statements.length > 0) {
+      // Atomic Batch 1: 1 seller_products UPDATE + up to 100 seller_codes INSERTs (<= 128 D1 batch cap)
+      const firstBatch = [
+        updateProductStmt,
+        ...preparedInitialCodes.statements.slice(0, INITIAL_CODES_BATCH_SIZE),
+      ];
+      await env.DB.batch(firstBatch);
+      for (let i = INITIAL_CODES_BATCH_SIZE; i < preparedInitialCodes.statements.length; i += INITIAL_CODES_BATCH_SIZE) {
+        const chunk = preparedInitialCodes.statements.slice(i, i + INITIAL_CODES_BATCH_SIZE);
+        await env.DB.batch(chunk);
+      }
+      initialCodesAdded = preparedInitialCodes.statements.length;
+      parsedStockQty = await syncSellerProductCodeStock(env.DB, productId, nowIso);
+      await syncAffiliatePriceAndStock(env.DB, productId, 'STOCK_CHANGE', { newStock: parsedStockQty });
+    } else {
+      await updateProductStmt.run();
+      if (
+        resolvedFulfillmentMode === 'AUTO_VAULT' &&
+        !isAffiliateListing &&
+        (prevFulfillmentUpper !== 'AUTO_VAULT' || body.stock_quantity !== undefined)
+      ) {
+        parsedStockQty = await syncSellerProductCodeStock(env.DB, productId, nowIso);
+        if (parsedStockQty !== Number(product.stock_quantity || 0)) {
+          await syncAffiliatePriceAndStock(env.DB, productId, 'STOCK_CHANGE', { newStock: parsedStockQty });
+        }
+      }
+    }
 
     if (String(product.seller_status || '').toUpperCase().trim() === 'DORMANT') {
       await activateDormantSellerClockIfNeeded(env.DB, sellerId, 'PRODUCT_EDIT').catch(() => {});
@@ -665,10 +802,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
                     ? String(body.delivery_mode).toUpperCase()
                     : 'INVENTORY';
       const webUrl = body.webhook_url !== undefined ? String(body.webhook_url).trim() : null;
-      const wHours =
-        body.warranty_hours !== undefined && body.warranty_hours !== null && body.warranty_hours !== ''
-          ? normalizeWarrantyHours(body.warranty_hours, 24)
-          : normalizeWarrantyHours(product.warranty_hours, 24);
+      const wHours = warrantyCfg.warrantyHours;
       const trialModeNext =
         delMode === 'EXTERNAL_LINK' || delMode === 'INVENTORY'
           ? 'NONE'
@@ -835,6 +969,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         external_url: nextExternalUrl,
         external_platform: nextExternalPlatform,
         external_domain: nextExternalDomain,
+        warranty_hours: warrantyCfg.warrantyHours,
+        warranty_type: warrantyCfg.warrantyType,
+        warranty_policy_text: warrantyCfg.warrantyPolicyText,
+        usage_guide_text: nextUsageGuideText,
+        initial_codes_added: initialCodesAdded,
         ai_rule_flags: [...editRuleOutcome.flags, ...(editScamMatch?.flags || [])],
         ...(parsedStockQty !== undefined ? { stock_quantity: parsedStockQty } : {}),
       }),

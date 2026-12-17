@@ -40,12 +40,14 @@ import {
   type ReceivedCodesTab,
 } from './components/app/AppSecondaryModals';
 import {
+  buildProductSalesPagePath,
   clearProductModalHistoryUrl,
   extractGameFromUrl,
   extractGiveawayFromUrl,
   extractMissionIdFromUrl,
   extractNewsSlugFromUrl,
   extractProductFromUrl,
+  extractProductPageIdFromUrl,
   extractStoreSlugFromUrl,
   fetchPublicProductById,
   findStoreProductByQuery,
@@ -145,6 +147,7 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
     path === '/san-pham-cam-ban' || path.startsWith('/san-pham-cam-ban/') ||
     path === '/prohibited-items' || path.startsWith('/prohibited-items/')
   ) return 'terms';
+  if (extractProductPageIdFromUrl(pathnameInput)) return 'product-detail';
   if (
     path === '/quy-dinh-nguoi-ban' || path.startsWith('/quy-dinh-nguoi-ban/') ||
     path === '/rules' || path.startsWith('/rules/')
@@ -263,6 +266,10 @@ export const App: React.FC = () => {
   // Modals & Drawers
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
+  const [pageProduct, setPageProduct] = useState<StoreProduct | null>(null);
+  const [pageProductLoading, setPageProductLoading] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? Boolean(extractProductPageIdFromUrl(window.location.pathname)) : false
+  );
   const [similarSourceProduct, setSimilarSourceProduct] = useState<StoreProduct | null>(null);
   const [selectedPackageIdParam, setSelectedPackageIdParam] = useState<string | null>(null);
   const [selectedProductDescExpanded, setSelectedProductDescExpanded] = useState<boolean>(false);
@@ -504,6 +511,58 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const loadProductForPage = useCallback(
+    async (prodId: string) => {
+      const cleanId = String(prodId || '').trim();
+      if (!cleanId) return;
+      setCurrentTab('mall');
+      setMallSubView('product-detail');
+      setSelectedProduct(null);
+      setPageProductLoading(true);
+      const localMatch = findStoreProductByQuery(dataService.getStoreProducts(), cleanId);
+      if (localMatch) {
+        const sid = String((localMatch as any).seller_id || (localMatch as any).sellerId || '').trim();
+        if (sid && sid !== 'admin_store' && !getCachedShopRisk(sid)) prefetchShopRisk(sid);
+        setPageProduct(localMatch);
+        setPageProductLoading(false);
+        return;
+      }
+      prefetchShopRisk('', cleanId);
+      const remoteProd = await fetchPublicProductById(cleanId);
+      if (remoteProd) {
+        const sid = String((remoteProd as any).seller_id || (remoteProd as any).sellerId || '').trim();
+        if (sid && sid !== 'admin_store' && !getCachedShopRisk(sid)) prefetchShopRisk(sid);
+        setPageProduct(remoteProd);
+      } else {
+        setPageProduct(null);
+      }
+      setPageProductLoading(false);
+    },
+    []
+  );
+
+  const handleNavigateToProductPage = useCallback(
+    (prod: StoreProduct) => {
+      popStateSeqRef.current += 1;
+      const targetUrl = buildProductSalesPagePath(prod.id, language);
+      const sid = String((prod as any).seller_id || (prod as any).sellerId || '').trim();
+      if (sid && sid !== 'admin_store' && !getCachedShopRisk(sid)) prefetchShopRisk(sid);
+      setSelectedProduct(null);
+      setSimilarSourceProduct(null);
+      setPageProduct(prod);
+      setPageProductLoading(false);
+      setCurrentTab('mall');
+      setMallSubView('product-detail');
+      if (typeof window !== 'undefined') {
+        if (window.location.pathname !== targetUrl) {
+          window.history.pushState(null, '', targetUrl);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [language]
+  );
+
   const parseInitialRoute = useAppInitialRouteResolver({
     language,
     adminHashPrefixes: ADMIN_HASH_PREFIXES,
@@ -520,6 +579,7 @@ export const App: React.FC = () => {
     setInitialMissionId,
     setCurrentStoreSlug,
     onHandlePkgIdParam: handleInitialPkgIdParam,
+    onHandleProductPageId: loadProductForPage,
     onOpenLoginRoute: openAuthModalStandalone,
   });
 
@@ -822,6 +882,9 @@ export const App: React.FC = () => {
         if (resolvedSub === 'store-detail') {
           const sSlug = extractStoreSlugFromUrl(rawPath);
           if (sSlug) setCurrentStoreSlug(sSlug);
+        } else if (resolvedSub === 'product-detail') {
+          const pid = extractProductPageIdFromUrl(rawPath);
+          if (pid) void loadProductForPage(pid);
         }
       }
     };
@@ -832,7 +895,7 @@ export const App: React.FC = () => {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('hashchange', handlePopState);
     };
-  }, [showToast]);
+  }, [showToast, loadProductForPage]);
 
   const handleExploreOrSubmitSearch = useCallback(() => {
     handleSelectMallView('home');
@@ -1048,21 +1111,29 @@ export const App: React.FC = () => {
                 pushProductModalHistory(prod.id);
               }}
               onSelectProductById={handleSelectProductById}
-              onDirectCheckout={(prod: StoreProduct, pkg?: ProductPackageVariant | null) => {
+              pageProduct={pageProduct}
+              pageProductLoading={pageProductLoading}
+              onOpenAuthFromProduct={() => openAuthModalStandalone()}
+              onNavigateToProductPage={handleNavigateToProductPage}
+              onDirectCheckout={(prod: StoreProduct, pkg?: ProductPackageVariant | null, qty?: number) => {
                 setIsCartOpen(false);
                 if (!currentUser) {
-                  openAuthModalFromProduct({
-                    product: prod,
-                    packageId: pkg?.id || null,
-                    triggerSlot: 'desktop-buy',
-                  });
+                  if (mallSubView === 'product-detail') {
+                    openAuthModalStandalone();
+                  } else {
+                    openAuthModalFromProduct({
+                      product: prod,
+                      packageId: pkg?.id || null,
+                      triggerSlot: 'desktop-buy',
+                    });
+                  }
                   showToast(t('toast.loginRequiredTitle'), t('toast.loginRequiredCheckoutDesc'), 'info');
                 } else {
                   setSelectedProduct(null);
                   setSelectedPackageIdParam(null);
                   setCheckoutProduct(prod);
                   setCheckoutPackage(pkg || null);
-                  setCheckoutQuantity(1);
+                  setCheckoutQuantity(qty || 1);
                 }
               }}
               onOpenShareProduct={handleOpenShareProduct}
@@ -1135,6 +1206,13 @@ export const App: React.FC = () => {
             onRestoreFocusApplied={() => setProductRestoreFocusReq(null)}
             onOpenShare={handleOpenShareProduct}
             onFindSimilar={(prod: StoreProduct) => setSimilarSourceProduct(prod)}
+            onSelectRelatedProduct={(prod: StoreProduct) => {
+              setProductRestoreFocusReq(null);
+              setSelectedProductDescExpanded(false);
+              setSelectedPackageIdParam(null);
+              setSelectedProduct(prod);
+              pushProductModalHistory(prod.id, { replace: true });
+            }}
             onClose={() => {
               setProductRestoreFocusReq(null);
               setSelectedProduct(null);

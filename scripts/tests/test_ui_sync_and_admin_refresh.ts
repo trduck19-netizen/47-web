@@ -73,10 +73,10 @@ test('A2: ProductDetailModal renders Shopee 3-block grid (top gallery on mobile,
   const detailSrc = readRepo('src/components/ProductDetailModal.tsx');
   assert.ok(detailSrc.includes('AccessibleModalShell'), 'ProductDetailModal must use AccessibleModalShell');
   assert.ok(
-    detailSrc.includes('order-1 lg:col-span-7') &&
-      detailSrc.includes('order-2 lg:col-span-5 lg:row-span-2') &&
-      detailSrc.includes('order-3 lg:col-span-7'),
-    'Must render Shopee 3-block grid (Gallery order-1 -> Purchase Panel order-2 -> Details order-3)'
+    detailSrc.includes('order-1 lg:col-span-5') &&
+      detailSrc.includes('order-2 lg:col-span-7') &&
+      detailSrc.includes('order-3 lg:col-span-12'),
+    'Must render 12-col product layout (Gallery order-1 lg:col-span-5 -> Sticky Buy Box order-2 lg:col-span-7 -> Full-Width Info order-3 lg:col-span-12)'
   );
   assert.ok(detailSrc.includes('data-testid="mobile-sticky-cta-bar"'), 'Must render pinned mobile bottom CTA bar');
   assert.ok(detailSrc.includes('data-testid="product-detail-mobile-chat-btn"'), 'Must render mobile sticky Chat button');

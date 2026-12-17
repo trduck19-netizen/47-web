@@ -119,6 +119,9 @@ const UserAiKeysManager = lazyWithRetry(() =>
 const BuyerBountyModal = lazyWithRetry(() =>
   import('../bounty/BuyerBountyModal').then((m) => ({ default: m.BuyerBountyModal }))
 );
+const ProductDetailPageView = lazyWithRetry(() =>
+  import('../ProductDetailModal').then((m) => ({ default: m.ProductDetailModal }))
+);
 
 export type MallSubView =
   | 'home'
@@ -128,6 +131,7 @@ export type MallSubView =
   | 'upcoming'
   | 'store'
   | 'store-detail'
+  | 'product-detail'
   | 'messages'
   | 'peer-market'
   | 'seller'
@@ -173,7 +177,11 @@ interface UniversalMallViewProps {
   onSelectProduct?: (product: StoreProduct) => void;
   onSelectProductById?: (productId: string) => void;
   onFindSimilar?: (product: StoreProduct) => void;
-  onDirectCheckout?: (product: StoreProduct, packageVariant?: ProductPackageVariant | null) => void;
+  onDirectCheckout?: (product: StoreProduct, packageVariant?: ProductPackageVariant | null, quantity?: number) => void;
+  pageProduct?: StoreProduct | null;
+  pageProductLoading?: boolean;
+  onOpenAuthFromProduct?: (ctx?: { product: any; packageId: string | null; triggerSlot: any; descExpanded?: boolean }) => void;
+  onNavigateToProductPage?: (product: StoreProduct) => void;
   onOpenShareProduct?: (product: StoreProduct, e?: React.MouseEvent) => void;
   onOpenShareGiveaway?: (campaign: GiveawayCampaign, e?: React.MouseEvent) => void;
   onOpenShareUtility?: (utility: UtilityProduct, e?: React.MouseEvent) => void;
@@ -315,6 +323,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   onSelectProductById,
   onFindSimilar,
   onDirectCheckout,
+  pageProduct,
+  pageProductLoading = false,
+  onOpenAuthFromProduct,
+  onNavigateToProductPage,
   onOpenShareProduct,
   onOpenShareGiveaway,
   onOpenShareUtility,
@@ -4156,6 +4168,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       {/* 2.2. BACK-TO-MALL-HOME BREADCRUMB (WHEN VIEWING SUBVIEWS OTHER THAN /messages & LEGAL PAGES WITH OWN BREADCRUMB) */}
       {subView !== 'home' &&
         !isMessagesAppShell &&
+        subView !== 'product-detail' &&
         subView !== 'terms' &&
         subView !== 'seller-rules' &&
         subView !== 'privacy' &&
@@ -4246,6 +4259,59 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               onFindSimilar={onFindSimilar}
             />
           </div>
+        )}
+
+        {/* SUBVIEW 5.52: DEDICATED PRODUCT SALES PAGE (/san-pham/:id & /en/product/:id) */}
+        {subView === 'product-detail' && (
+          pageProduct ? (
+            <Suspense
+              fallback={
+                <div className="rounded-xl p-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+                  {t('common.loadingData')}
+                </div>
+              }
+            >
+              <ProductDetailPageView
+                displayMode="page"
+                product={pageProduct}
+                currentUser={currentUser}
+                onOpenAuth={onOpenAuthFromProduct}
+                onOpenShare={onOpenShareProduct}
+                onFindSimilar={onFindSimilar}
+                onSelectRelatedProduct={onNavigateToProductPage || onSelectProduct}
+                onNavigateHome={() => setSubView('home')}
+                onNavigateStore={() => setSubView('store')}
+                onClose={() => setSubView('store')}
+                onShowToast={(title: string, msg?: string, type?: 'success' | 'error' | 'info') =>
+                  onShowToast(msg ? `${title}: ${msg}` : title, type)
+                }
+                onBuyNow={(prod: StoreProduct, pkg?: ProductPackageVariant | null, qty?: number) => {
+                  onDirectCheckout?.(prod, pkg || null, qty || 1);
+                }}
+              />
+            </Suspense>
+          ) : pageProductLoading ? (
+            <div className="rounded-xl p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-3 text-xs text-slate-500">
+              <div className="w-8 h-8 rounded-full border-4 border-[#ee4d2d] border-t-transparent animate-spin" />
+              <span>{t('common.loadingData')}</span>
+            </div>
+          ) : (
+            <div className="rounded-xl p-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3">
+              <p className="font-bold text-sm text-slate-900 dark:text-white">
+                {t('messaging.productUnavailableTitle')}
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {t('messaging.productUnavailableDesc')}
+              </p>
+              <button
+                type="button"
+                onClick={() => setSubView('store')}
+                className="px-4 py-2 rounded-lg bg-[#ee4d2d] text-white text-xs font-bold hover:bg-[#d73211] cursor-pointer"
+              >
+                {t('sfModulesExt.psBreadcrumbStore')}
+              </button>
+            </div>
+          )
         )}
 
         {/* SUBVIEW 5.55: LIVE MESSAGES CENTER (/messages & /en/messages) */}

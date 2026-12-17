@@ -9,6 +9,7 @@ import {
   extractMissionIdFromUrl,
   extractNewsSlugFromUrl,
   extractProductFromUrl,
+  extractProductPageIdFromUrl,
   extractStoreSlugFromUrl,
   extractUtilityFromUrl,
   fetchPublicProductById,
@@ -202,6 +203,7 @@ export interface UseAppInitialRouteResolverParams {
   setInitialMissionId: Dispatch<SetStateAction<string | null>>;
   setCurrentStoreSlug: Dispatch<SetStateAction<string>>;
   onHandlePkgIdParam?: (pkgIdParam: string) => Promise<void>;
+  onHandleProductPageId?: (productId: string) => Promise<void>;
   onOpenLoginRoute?: () => void;
 }
 
@@ -221,6 +223,7 @@ export function useAppInitialRouteResolver({
   setInitialMissionId,
   setCurrentStoreSlug,
   onHandlePkgIdParam,
+  onHandleProductPageId,
   onOpenLoginRoute,
 }: UseAppInitialRouteResolverParams) {
   return useCallback(async () => {
@@ -359,10 +362,17 @@ export function useAppInitialRouteResolver({
     } else if (resolvedSub === 'store-detail') {
       const sSlug = extractStoreSlugFromUrl(rawPathname);
       if (sSlug) setCurrentStoreSlug(sSlug);
+    } else if (resolvedSub === 'product-detail') {
+      const pageProdId = extractProductPageIdFromUrl(rawPathname);
+      if (pageProdId && onHandleProductPageId) {
+        await onHandleProductPageId(pageProdId);
+      }
     }
   }, [
     adminHashPrefixes,
     language,
+    onHandlePkgIdParam,
+    onHandleProductPageId,
     onOpenLoginRoute,
     resolveRouteToMallSubView,
     setCurrentStoreSlug,

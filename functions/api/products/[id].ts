@@ -31,7 +31,7 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     FROM seller_products sp
     INNER JOIN sellers s ON sp.seller_id = s.id
     WHERE (sp.id = ? OR LOWER(sp.id) = LOWER(?))
-      AND UPPER(sp.status) = 'APPROVED'
+      AND UPPER(sp.status) IN ('APPROVED', 'ACTIVE')
       AND COALESCE(sp.is_paused, 0) = 0
       AND sp.deleted_at IS NULL
       AND s.deleted_at IS NULL
@@ -43,15 +43,17 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     sp = await db
       .prepare(
         `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
+                s.avatar_url AS seller_avatar_url, COALESCE(s.reputation_score, 100) AS seller_reputation_score,
                 COALESCE(s.seller_kyc_tier, 'BASIC') AS seller_kyc_tier, ${baseSelectTail}`
       )
       .bind(idOrSlug, idOrSlug)
       .first<any>();
   } catch (err: any) {
-    if (!String(err?.message || '').includes('seller_kyc_tier')) throw err;
+    if (!/seller_kyc_tier|avatar_url|reputation_score/i.test(String(err?.message || ''))) throw err;
     sp = await db
       .prepare(
         `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
+                NULL AS seller_avatar_url, 100 AS seller_reputation_score,
                 'BASIC' AS seller_kyc_tier, ${baseSelectTail}`
       )
       .bind(idOrSlug, idOrSlug)
@@ -144,6 +146,102 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
   const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
   const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
 
+  const resolvedWarrantyHours = normalizeWarrantyHours(sp.warranty_hours, 24);
+  const rawWarrantyTypeClean = String(sp.warranty_type || '').trim();
+  const resolvedWarrantyType =
+    resolvedWarrantyHours === 0
+      ? 'NONE'
+      : rawWarrantyTypeClean && rawWarrantyTypeClean.toUpperCase() !== 'NONE' && rawWarrantyTypeClean.toUpperCase() !== '0H'
+        ? rawWarrantyTypeClean
+        : `${resolvedWarrantyHours}H`;
+  const resolvedWarrantyPolicyText =
+    resolvedWarrantyHours > 0 && sp.warranty_policy_text
+      ? String(sp.warranty_policy_text).trim() || null
+      : null;
+  const resolvedUsageGuideText = sp.usage_guide_text ? String(sp.usage_guide_text).trim() || null : null;
+
+  const paymentActiveGateways: string[] = [];
+  if (spFulfillmentUpper !== 'EXTERNAL_LINK' && sp.seller_id) {
+    const [sepayRow, momoRow, cryptoRow, alipayRow, uqrRow] = await Promise.all([
+      db
+        .prepare(
+          'SELECT is_enabled, admin_locked, bank_name, account_number, webhook_key_hash FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1'
+        )
+        .bind(sp.seller_id)
+        .first<any>()
+        .catch(() => null),
+      db
+        .prepare(
+          'SELECT is_active, admin_locked, partner_code, access_key_encrypted, secret_key_encrypted FROM seller_momo_config WHERE seller_id = ? LIMIT 1'
+        )
+        .bind(sp.seller_id)
+        .first<any>()
+        .catch(() => null),
+      db
+        .prepare(
+          'SELECT is_active, admin_locked, provider, api_key_encrypted, x402_wallet_address FROM seller_crypto_config WHERE seller_id = ? LIMIT 1'
+        )
+        .bind(sp.seller_id)
+        .first<any>()
+        .catch(() => null),
+      db
+        .prepare(
+          'SELECT is_active, admin_locked, private_key_encrypted FROM seller_alipay_config WHERE seller_id = ? LIMIT 1'
+        )
+        .bind(sp.seller_id)
+        .first<any>()
+        .catch(() => null),
+      db
+        .prepare(
+          'SELECT COUNT(*) as cnt FROM seller_qr_gateways WHERE seller_id = ? AND is_enabled = 1 AND COALESCE(admin_locked, 0) = 0'
+        )
+        .bind(sp.seller_id)
+        .first<{ cnt: number }>()
+        .catch(() => null),
+    ]);
+    if (
+      sepayRow &&
+      Number(sepayRow.is_enabled) === 1 &&
+      Number(sepayRow.admin_locked) !== 1 &&
+      sepayRow.webhook_key_hash &&
+      String(sepayRow.bank_name || '').trim() &&
+      String(sepayRow.account_number || '').trim()
+    ) {
+      paymentActiveGateways.push('SEPAY');
+    }
+    if (
+      momoRow &&
+      Number(momoRow.is_active) === 1 &&
+      Number(momoRow.admin_locked) !== 1 &&
+      String(momoRow.partner_code || '').trim() &&
+      momoRow.access_key_encrypted &&
+      momoRow.secret_key_encrypted
+    ) {
+      paymentActiveGateways.push('MOMO');
+    }
+    if (
+      cryptoRow &&
+      Number(cryptoRow.is_active) === 1 &&
+      Number(cryptoRow.admin_locked) !== 1 &&
+      (cryptoRow.api_key_encrypted || cryptoRow.x402_wallet_address)
+    ) {
+      paymentActiveGateways.push(
+        String(cryptoRow.provider || '').toUpperCase() === 'X402_DIRECT' ? 'X402' : 'CRYPTO'
+      );
+    }
+    if (
+      alipayRow &&
+      Number(alipayRow.is_active) === 1 &&
+      Number(alipayRow.admin_locked) !== 1 &&
+      alipayRow.private_key_encrypted
+    ) {
+      paymentActiveGateways.push('ALIPAY');
+    }
+    if (Number(uqrRow?.cnt || 0) > 0) {
+      paymentActiveGateways.push('UNIVERSAL_QR');
+    }
+  }
+
   return {
     id: String(sp.id),
     slug: String(sp.id),
@@ -181,11 +279,13 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     game_icon_url: coverUrl,
     images,
     product_images: images,
-    description: sp.description || '',
+    description: sp.description ? String(sp.description).trim() : '',
     weight_grams: sp.weight_grams ?? null,
     warehouse_address: sp.warehouse_address || '',
-    warranty_type: sp.warranty_type || '24H',
-    warranty_hours: normalizeWarrantyHours(sp.warranty_hours, 24),
+    warranty_type: resolvedWarrantyType,
+    warranty_hours: resolvedWarrantyHours,
+    warranty_policy_text: resolvedWarrantyPolicyText,
+    usage_guide_text: resolvedUsageGuideText,
     license_type: normalizeLicenseType(sp.license_type),
     artifact_format: sp.artifact_format || null,
     refund_policy_code: normalizeRefundPolicyCode(sp.refund_policy_code),
@@ -200,9 +300,12 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     seller_id: String(sp.seller_id),
     seller_slug: String(sp.seller_slug || ''),
     seller_name: String(sp.seller_name || ''),
+    seller_avatar_url: sp.seller_avatar_url ? String(sp.seller_avatar_url) : null,
+    seller_reputation_score: Number(sp.seller_reputation_score ?? 100),
     seller_status: resolvedSellerStatus || undefined,
     seller_verified: isSellerVerified,
     is_official: isOfficialStore,
+    payment_active_gateways: paymentActiveGateways,
     brand_name: String(sp.seller_name || ''),
     brand: String(sp.seller_name || ''),
     origin: sp.warehouse_address || '',

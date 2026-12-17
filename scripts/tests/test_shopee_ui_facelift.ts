@@ -271,20 +271,20 @@ async function main(): Promise<void> {
       assert.ok(block1Idx > 0 && block2Idx > block1Idx && block3Idx > block2Idx, 'Blocks 1, 2, 3 must appear in strict 1 -> 2 -> 3 order');
 
       assert.ok(
-        pdmSrc.slice(block1Idx, block1Idx + 200).includes('order-1 lg:col-span-7'),
-        'Block 1 Gallery must have order-1 lg:col-span-7'
+        pdmSrc.slice(block1Idx, block1Idx + 200).includes('order-1 lg:col-span-5'),
+        'Block 1 Gallery must have order-1 lg:col-span-5'
       );
       assert.ok(
         pdmSrc.slice(block1Idx, block2Idx).includes('max-w-[260px] max-h-[260px]'),
         'Block 1 Gallery must cap mobile height at 260x260px so price & variant selector are visible above the fold on 390x844'
       );
       assert.ok(
-        pdmSrc.slice(block2Idx, block2Idx + 200).includes('order-2 lg:col-span-5 lg:row-span-2'),
-        'Block 2 Purchase Panel must have order-2 lg:col-span-5 lg:row-span-2'
+        pdmSrc.slice(block2Idx, block2Idx + 200).includes('order-2 lg:col-span-7'),
+        'Block 2 Purchase Panel must have order-2 lg:col-span-7'
       );
       assert.ok(
-        pdmSrc.slice(block3Idx, block3Idx + 200).includes('order-3 lg:col-span-7'),
-        'Block 3 Details & Reviews must have order-3 lg:col-span-7'
+        pdmSrc.slice(block3Idx, block3Idx + 200).includes('order-3 lg:col-span-12'),
+        'Block 3 Details & Reviews must have order-3 lg:col-span-12'
       );
 
       // Inside Block 2: Guarantee Strip -> Package Selector -> Unified Quantity Selector -> Desktop Add-to-Cart / Buy Now

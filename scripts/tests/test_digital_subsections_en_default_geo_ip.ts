@@ -537,10 +537,10 @@ async function main() {
     assert.ok(mallViewSrc.includes('data-testid="hero-ai-connect-banner"') && mallViewSrc.includes("t('sfModulesExt.heroAiGuideTitle')"), 'Uses AI quick-connect guide banner in side1 slot');
     assert.ok(mallViewSrc.includes("t('mall.hero.digitalSide2Title')"), 'Uses digitalSide2Title when wallet off');
 
-    // SellerProductEditorModal starts on digital industry & non-SHIPPING fulfillment (R2.4 / ISSUE-423)
+    // SellerProductEditorModal starts on digital industry & non-SHIPPING fulfillment (R2.4 / ISSUE-423 / PLAN-08 AUTO_VAULT default)
     assert.equal(
       resolveDefaultFulfillmentModeForIndustry(SELLER_INDUSTRY_OPTIONS[0].defaultProductType),
-      'MANUAL_SERVICE'
+      'AUTO_VAULT'
     );
     assert.equal(resolveDefaultFulfillmentModeForIndustry('physical'), 'SHIPPING');
     const editorSrc = readRepo('src/components/seller/SellerProductEditorModal.tsx');

@@ -36,12 +36,9 @@ import {
   Sparkles,
   Minus,
   Plus,
-  Lock,
-  TrendingUp,
   ShoppingCart,
   Truck,
   Tag,
-  BadgeCheck,
   Store,
   Heart,
   MapPin,
@@ -49,6 +46,9 @@ import {
   Check,
   BellRing,
   Copy,
+  CreditCard,
+  ShieldOff,
+  Home,
 } from 'lucide-react';
 import type { StoreProduct, UtilityProduct, UserProfile, ProductPackageVariant } from '../types/game';
 import { formatCore, normalizeVietnamese } from '../utils/textUtils';
@@ -93,6 +93,8 @@ import {
   ExternalLinkConfirmDialog,
   type ExternalLinkConfirmTarget,
 } from './mall/ExternalLinkConfirmDialog';
+import { ProductSellerTrustCard } from './product/ProductSellerTrustCard';
+import { ProductRelatedGrid } from './product/ProductRelatedGrid';
 
 const OfferComparePanel = React.lazy(() =>
   import('./digital/OfferComparePanel').then((m) => ({ default: m.OfferComparePanel }))
@@ -106,6 +108,7 @@ const PickBundleModal = React.lazy(() =>
 
 export interface ProductDetailModalProps {
   product: StoreProduct | UtilityProduct | null;
+  displayMode?: 'modal' | 'page';
   initialPackageId?: string;
   initialDescExpanded?: boolean;
   onClose: () => void;
@@ -116,11 +119,15 @@ export interface ProductDetailModalProps {
   onRestoreFocusApplied?: () => void;
   onOpenShare?: (product: any) => void;
   onFindSimilar?: (product: any) => void;
+  onSelectRelatedProduct?: (product: StoreProduct) => void;
+  onNavigateHome?: () => void;
+  onNavigateStore?: () => void;
   onShowToast?: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product: rawProduct,
+  displayMode = 'modal',
   initialPackageId,
   initialDescExpanded = false,
   onClose,
@@ -131,6 +138,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onRestoreFocusApplied,
   onOpenShare,
   onFindSimilar,
+  onSelectRelatedProduct,
+  onNavigateHome,
+  onNavigateStore,
   onShowToast,
 }) => {
   const { t, language, formatCurrency } = useLanguage();
@@ -190,7 +200,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     const localHit = dataService.getStoreProducts().find((p) => String(p.id) === id);
     const hasPrice = Number(localHit?.current_price ?? rawAny.current_price ?? rawAny.price_core ?? 0) > 0;
     const hasStock = typeof (localHit?.stock_quantity ?? rawAny.stock_quantity) === 'number';
-    const hasContractMeta = Boolean((localHit as any)?.license_type && (localHit as any)?.trial_mode !== undefined);
+    const hasContractMeta = Boolean(
+      (localHit as any)?.license_type &&
+        (localHit as any)?.trial_mode !== undefined &&
+        (localHit as any)?.warranty_policy_text !== undefined &&
+        (localHit as any)?.usage_guide_text !== undefined
+    );
     if (localHit && hasPrice && hasStock && hasContractMeta) return;
     let cancelled = false;
     fetch(`/api/products/${encodeURIComponent(id)}`, { method: 'GET', cache: 'no-store' })
@@ -254,12 +269,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   }, [rawProduct, storeSyncVersion, fetchedDetail]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [isZoomed, setIsZoomed] = useState(false);
+  const [activeInfoTab, setActiveInfoTab] = useState<'overview' | 'guide' | 'warranty' | 'specs'>('overview');
   const [trackedProductId, setTrackedProductId] = useState<string | undefined>(product?.id);
   const [isDescExpanded, setIsDescExpanded] = useState<boolean>(() => Boolean(initialDescExpanded));
   if (product?.id !== trackedProductId) {
     setTrackedProductId(product?.id);
     setIsDescExpanded(Boolean(initialDescExpanded));
+    setActiveInfoTab('overview');
   }
+  const relatedCatalog = useMemo(() => dataService.getStoreProducts(), [storeSyncVersion]);
   const [quantity, setQuantity] = useState(1);
   const sellerIdForRisk = String((product as any)?.seller_id || (product as any)?.sellerId || '').trim();
   const isSellerStoreProduct = Boolean(sellerIdForRisk && sellerIdForRisk !== 'admin_store');
@@ -980,7 +998,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   if (typeof document === 'undefined') return null;
 
-  const physicalShipFrom = (product as any).warehouse_address || (product as any).origin || t('shopeePhysical.warehouseDefault');
+  const physicalShipFrom = (product as any).warehouse_address || (product as any).origin || '';
   const physicalWeightGrams = Number((product as any).weight_grams || 0);
   const physicalWarrantyHours = Number((product as any).warranty_hours || 0);
   const fulfillmentBadgeText = pickPolicyText(productPolicy.fulfillment.badge, language);
@@ -990,7 +1008,80 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const escrowHeadlineText = pickPolicyText(productPolicy.escrow.headline, language);
   const escrowDetailText = pickPolicyText(productPolicy.escrow.detail, language);
   const escrowShortBadgeText = pickPolicyText(productPolicy.escrow.shortBadge, language);
-  const warrantyPolicyText = pickPolicyText(productPolicy.warranty.label, language);
+
+  // Honest warranty state: zero fabricated warranty promises
+  const rawWarrantyHours = (product as any).warranty_hours;
+  const rawWarrantyTypeUpper = String((product as any).warranty_type || '').trim().toUpperCase();
+  const hasExplicitZeroWarranty =
+    (rawWarrantyHours !== undefined && rawWarrantyHours !== null && Number(rawWarrantyHours) === 0) ||
+    rawWarrantyTypeUpper === 'NONE' ||
+    rawWarrantyTypeUpper === '0H';
+  const effectiveWarrantyHours = hasExplicitZeroWarranty
+    ? 0
+    : rawWarrantyHours !== undefined && rawWarrantyHours !== null && Number(rawWarrantyHours) > 0
+      ? Math.floor(Number(rawWarrantyHours))
+      : 0;
+  const hasWarranty = !hasExplicitZeroWarranty && effectiveWarrantyHours > 0;
+  const honestWarrantyBadgeText = hasWarranty
+    ? t('sfModulesExt.psHasWarrantyBadge', { hours: effectiveWarrantyHours })
+    : t('sfModulesExt.psNoWarranty');
+  const sellerWarrantyPolicyText = hasWarranty
+    ? String((product as any).warranty_policy_text || '').trim()
+    : '';
+  const sellerUsageGuideText = String((product as any).usage_guide_text || '').trim();
+  const cleanDescriptionText = String(currentDescription || '').trim();
+
+  const cleanSpecsList: Array<{ label: string; value: string }> = (
+    Array.isArray((product as any).specifications)
+      ? (product as any).specifications
+      : Array.isArray((product as any).specs)
+        ? (product as any).specs
+        : []
+  ).filter((sp: any) => Boolean(sp?.label && String(sp.label).trim() && sp?.value && String(sp.value).trim()));
+
+  const cleanCompatibilityTags: string[] = (
+    Array.isArray((product as any).compatibility_tags) ? (product as any).compatibility_tags : []
+  ).filter((tag: unknown): tag is string => typeof tag === 'string' && tag.trim().length > 0);
+
+  const activeGatewaysList: string[] = (
+    Array.isArray((product as any).payment_active_gateways) ? (product as any).payment_active_gateways : []
+  ).filter((gw: unknown): gw is string => typeof gw === 'string' && gw.trim().length > 0);
+
+  const formatPaymentGatewayLabel = (gw: string): string => {
+    const upper = gw.trim().toUpperCase();
+    if (upper === 'SEPAY' || upper === 'VIETQR') return 'VietQR / SePay';
+    if (upper === 'MOMO') return 'MoMo';
+    if (upper === 'CRYPTO') return 'Crypto';
+    if (upper === 'X402') return 'x402 USDC';
+    if (upper === 'ALIPAY') return 'Alipay';
+    if (upper === 'UNIVERSAL_QR' || upper === 'UQR') return 'Universal QR';
+    return gw.trim();
+  };
+
+  const hasSpecsSection = Boolean(
+    cleanSpecsList.length > 0 ||
+      cleanCompatibilityTags.length > 0 ||
+      isPhysicalProduct ||
+      (product as any).brand ||
+      (product as any).origin ||
+      (product as any).shipping_fee !== undefined
+  );
+
+  const availableInfoTabs: Array<{ id: 'overview' | 'guide' | 'warranty' | 'specs'; label: string }> = [];
+  if (cleanDescriptionText) {
+    availableInfoTabs.push({ id: 'overview', label: t('sfModulesExt.psTabOverview') });
+  }
+  if (sellerUsageGuideText) {
+    availableInfoTabs.push({ id: 'guide', label: t('sfModulesExt.psTabUsageGuide') });
+  }
+  availableInfoTabs.push({ id: 'warranty', label: t('sfModulesExt.psTabWarranty') });
+  if (hasSpecsSection) {
+    availableInfoTabs.push({ id: 'specs', label: t('sfModulesExt.psTabSpecs') });
+  }
+  const resolvedInfoTab = availableInfoTabs.some((tab) => tab.id === activeInfoTab)
+    ? activeInfoTab
+    : availableInfoTabs[0]?.id || 'warranty';
+  const isPageMode = displayMode === 'page';
 
   // P2-13: normalize snake_case + camelCase; platform-owned products (admin_store) always route to platform support
   const resolvedSellerId = String((product as any).seller_id || (product as any).sellerId || '').trim();
@@ -999,7 +1090,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     resolvedSellerId !== 'admin_store' && Boolean(resolvedSellerId || resolvedSellerSlug);
 
   const handleOpenProductChat = () => {
-    onClose();
+    if (!isPageMode) onClose();
     if (hasSellerChatTarget) {
       dispatchOpenChatIntent({
         sellerId: resolvedSellerId || undefined,
@@ -1011,6 +1102,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         supportAdmin: true,
         productId: product.id,
       });
+    }
+  };
+
+  const handleNavigateToShop = (_slug: string, storeHref: string) => {
+    if (!isPageMode) onClose();
+    if (typeof window !== 'undefined') {
+      window.history.pushState(null, '', storeHref);
+      window.dispatchEvent(new PopStateEvent('popstate'));
     }
   };
 
@@ -1090,22 +1189,43 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     );
   };
 
-  return (
-    <AccessibleModalShell
-      isOpen={Boolean(product)}
-      onClose={onClose}
-      labelledBy="product-detail-modal-title"
-      initialFocusSelectors={restoreFocusSelectors}
-      restoreFocusRingOnInitialFocus={isMatchingRestoreReq}
-      backdropTone="dark"
-      containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
-      panelClassName="w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[92dvh] sm:h-auto max-h-[92dvh] sm:max-h-[90dvh]"
-    >
+  const renderDetailContent = () => (
+    <>
+        {isPageMode && (
+          <nav
+            data-testid="product-sales-breadcrumb"
+            aria-label="Breadcrumb"
+            className="px-3 sm:px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 flex-wrap"
+          >
+            <button
+              type="button"
+              onClick={() => (onNavigateHome ? onNavigateHome() : onClose())}
+              className="inline-flex items-center gap-1 font-semibold text-[#ee4d2d] hover:underline cursor-pointer"
+            >
+              <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('mall.breadcrumb.backHome')}</span>
+            </button>
+            <span aria-hidden="true">/</span>
+            <button
+              type="button"
+              onClick={() => (onNavigateStore ? onNavigateStore() : onClose())}
+              className="font-semibold hover:text-[#ee4d2d] hover:underline cursor-pointer"
+            >
+              {gameName || t('sfModulesExt.psBreadcrumbStore')}
+            </button>
+            <span aria-hidden="true">/</span>
+            <span className="font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+              {product.title}
+            </span>
+          </nav>
+        )}
         {/* Top Bar Header */}
         <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shrink-0 z-20">
-          <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600/60 rounded-full mx-auto mb-2 sm:hidden shrink-0" />
-          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          {!isPageMode && (
+            <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600/60 rounded-full mx-auto mb-2 sm:hidden shrink-0" />
+          )}
+          <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
                 <img
                   key={defaultImg}
@@ -1132,38 +1252,43 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  {(() => {
-                    const detailTrustBadge = resolveStorefrontTrustBadge(product as any, language);
-                    const detailPromoBadge = resolveStorefrontPromoBadge((product as any).badge);
-                    return (
-                      <>
-                        {detailTrustBadge && (
-                          <span
-                            data-testid="product-detail-trust-badge"
-                            data-trust-tone={detailTrustBadge.tone}
-                            className={`px-1.5 py-0.5 rounded-xs text-white text-[10px] font-bold shrink-0 leading-none ${
-                              detailTrustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
-                            }`}
-                          >
-                            {detailTrustBadge.label}
-                          </span>
-                        )}
-                        {detailPromoBadge && (
-                          <span
-                            data-testid="product-detail-promo-badge"
-                            className="px-1.5 py-0.5 rounded-xs bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[10px] font-semibold shrink-0 leading-none"
-                          >
-                            {detailPromoBadge}
-                          </span>
-                        )}
-                      </>
-                    );
-                  })()}
-                  <h2 id="product-detail-modal-title" className="font-heading font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 truncate">
+                {(() => {
+                  const detailTrustBadge = resolveStorefrontTrustBadge(product as any, language);
+                  const detailPromoBadge = resolveStorefrontPromoBadge((product as any).badge);
+                  if (!detailTrustBadge && !detailPromoBadge) return null;
+                  return (
+                    <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                      {detailTrustBadge && (
+                        <span
+                          data-testid="product-detail-trust-badge"
+                          data-trust-tone={detailTrustBadge.tone}
+                          className={`px-1.5 py-0.5 rounded-xs text-white text-[10px] font-bold shrink-0 leading-none ${
+                            detailTrustBadge.tone === 'mall' ? 'bg-[#d0011b]' : 'bg-[#ee4d2d]'
+                          }`}
+                        >
+                          {detailTrustBadge.label}
+                        </span>
+                      )}
+                      {detailPromoBadge && (
+                        <span
+                          data-testid="product-detail-promo-badge"
+                          className="px-1.5 py-0.5 rounded-xs bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-500/40 text-[10px] font-semibold shrink-0 leading-none"
+                        >
+                          {detailPromoBadge}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+                {isPageMode ? (
+                  <h1 id="product-detail-modal-title" className="font-heading font-extrabold text-base sm:text-xl text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
+                    {product.title}
+                  </h1>
+                ) : (
+                  <h2 id="product-detail-modal-title" className="font-heading font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
                     {product.title}
                   </h2>
-                </div>
+                )}
                 <div className="flex items-center gap-2 flex-wrap mt-0.5">
                   {isPhysicalProduct ? (
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ee4d2d]">
@@ -1213,7 +1338,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenProductChat}
-                  className="relative min-w-[40px] min-h-[40px] after:content-[''] after:absolute after:-inset-1 inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] dark:text-orange-400 border border-orange-200 dark:border-orange-500/30 text-xs font-bold cursor-pointer transition-all active:scale-95"
+                  className="hidden sm:inline-flex relative min-w-[40px] min-h-[40px] after:content-[''] after:absolute after:-inset-1 items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] dark:text-orange-400 border border-orange-200 dark:border-orange-500/30 text-xs font-bold cursor-pointer transition-all active:scale-95"
                   title={t('messaging.chatWithShopBtn')}
                   aria-label={t('messaging.chatWithShopBtn')}
                 >
@@ -1236,25 +1361,33 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               >
                 <Share2 className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="min-w-[40px] min-h-[40px] touch-target-44 p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-                aria-label={t('productDetailModal.close')}
-                title={t('productDetailModal.close')}
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
+              {!isPageMode && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-w-[40px] min-h-[40px] touch-target-44 p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-white border border-slate-200 dark:border-slate-700 cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
+                  aria-label={t('productDetailModal.close')}
+                  title={t('productDetailModal.close')}
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Modal Body — Shopee 3-Block CSS Grid (Block 1: Top Gallery, Block 2: Purchase Panel, Block 3: Details & Reviews) */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-5 lg:p-6 scrollbar-thin modal-scroll-with-bottom-cta">
+        {/* Body — 2-Column Top (Gallery lg:col-span-5 + Sticky Buy Box lg:col-span-7) & Full-Width Below (lg:col-span-12) */}
+        <div
+          className={
+            isPageMode
+              ? 'p-3 sm:p-5 lg:p-6 pb-28 lg:pb-8'
+              : 'flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-5 lg:p-6 scrollbar-thin modal-scroll-with-bottom-cta'
+          }
+        >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-            {/* BLOCK 1: Main 1:1 Image Gallery + Thumbnails (Top on Mobile 390x844, Left Top on Desktop) */}
-            <div data-testid="product-detail-gallery-block" className="order-1 lg:col-span-7 space-y-2.5">
-              <div className="relative rounded-xl bg-slate-50 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-800 group select-none shadow-xs aspect-square max-w-[260px] max-h-[260px] sm:max-w-[400px] sm:max-h-[400px] lg:max-w-[420px] lg:max-h-[420px] mx-auto w-full">
+            {/* BLOCK 1: Main 1:1 Image Gallery + Thumbnails */}
+            <div data-testid="product-detail-gallery-block" className="order-1 lg:col-span-5 space-y-2.5">
+              <div className="relative rounded-xl bg-slate-50 dark:bg-slate-800 overflow-hidden border border-slate-200 dark:border-slate-800 group select-none shadow-xs aspect-square max-w-[260px] max-h-[260px] sm:max-w-[380px] sm:max-h-[380px] lg:max-w-full lg:max-h-none mx-auto w-full">
                 <img
                   key={images[activeImageIdx]}
                   src={images[activeImageIdx]}
@@ -1288,9 +1421,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     <span className="px-2 py-0.5 rounded-xs bg-[#00bfa5] text-white text-[10px] font-extrabold shadow flex items-center gap-1">
                       <Truck className="w-3 h-3" aria-hidden="true" />
                       <span>{t('shopeePhysical.nationwideShip')}</span>
-                    </span>
-                    <span className="px-2 py-0.5 rounded-xs bg-[#ee4d2d] text-white text-[10px] font-bold shadow">
-                      {t('shopeePhysical.return15Days')}
                     </span>
                   </div>
                 ) : (
@@ -1379,9 +1509,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               )}
             </div>
 
-            {/* BLOCK 2: Shopee Purchase Panel (Price -> 1-Line Guarantee -> Package Selector -> Quantity -> Risk & CTA) */}
-            <div data-testid="product-detail-purchase-panel" className="order-2 lg:col-span-5 lg:row-span-2 space-y-4">
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4 lg:sticky lg:top-4">
+            {/* BLOCK 2: Sticky Buy Box (lg:col-span-7 lg:sticky lg:top-4) */}
+            <div data-testid="product-detail-purchase-panel" className="order-2 lg:col-span-7 space-y-4 lg:sticky lg:top-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4">
                 {/* 1. Selected Package Header + Price / Discount / Flash Sale / Escalating Ladder + Rating/Sold */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1578,10 +1708,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Compact 1-Line Shopee Guarantee Strip (Fulfillment · Escrow · Warranty) */}
+                {/* 2. Honest Fulfillment & Warranty Strip (zero fabricated copy) */}
                 <div
                   data-testid="product-detail-guarantee-strip"
-                  className="px-2.5 py-2 rounded-lg bg-orange-50/70 dark:bg-slate-800/70 border border-orange-200/70 dark:border-slate-700 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-tight"
+                  className="px-2.5 py-2 rounded-lg bg-orange-50/70 dark:bg-slate-800/70 border border-orange-200/70 dark:border-slate-700 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-tight"
                 >
                   <span className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-300">
                     {isPhysicalProduct ? (
@@ -1601,9 +1731,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </>
                   )}
                   <span className="text-slate-400" aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
-                    <Clock className="w-3 h-3 text-[#ee4d2d] shrink-0" aria-hidden="true" />
-                    <span>{warrantyPolicyText}</span>
+                  <span
+                    data-testid="product-detail-warranty-badge"
+                    data-warranty-status={hasWarranty ? 'covered' : 'none'}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold text-[10px] ${
+                      hasWarranty
+                        ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    {hasWarranty ? (
+                      <ShieldCheck className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ShieldOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{honestWarrantyBadgeText}</span>
                   </span>
                 </div>
 
@@ -2005,43 +2147,86 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
                 )}
 
-                {/* 5. Compact Physical Shipping/Voucher Summary + ShopRiskBanner + Desktop Inline CTA Row + Mobile Collapsible Note */}
-                {isPhysicalProduct && (
-                  <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                        {t('shopeePhysical.shopVoucherLabel')}
-                      </span>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#ee4d2d]/10 border border-dashed border-[#ee4d2d]/50 text-[#ee4d2d] text-[10px] font-bold">
-                          <Ticket className="w-3 h-3" />
-                          <span>{t('shopeePhysical.voucherOff15k')}</span>
+                {/* 5. Buy Box Order Summary Breakdown + Real Payment Gateways + Factual Physical Shipping */}
+                {!isExternalLink && (() => {
+                  const offerDiscountAmount =
+                    !isSelectedEscalating && isSelectedOfferEligible
+                      ? Math.max(0, Number(selectedOffer?.discount_amount || 0))
+                      : 0;
+                  const buyBoxSubtotal = totalPrice + offerDiscountAmount;
+                  return (
+                  <div
+                    data-testid="product-detail-buybox-breakdown"
+                    className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs"
+                  >
+                    <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                        <span>{t('sfModulesExt.psSubtotalLabel')}</span>
+                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          {formatPriceVal(buyBoxSubtotal)}
                         </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#00bfa5]/10 border border-dashed border-[#00bfa5]/50 text-[#00897b] dark:text-[#00bfa5] text-[10px] font-bold">
-                          <Ticket className="w-3 h-3" />
-                          <span>{t('shopeePhysical.voucherPlatformDeal')}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                        <span>{t('sfModulesExt.psPlatformFeeLabel')}</span>
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                          {t('sfModulesExt.psPlatformFeeFree')}
                         </span>
+                      </div>
+                      {offerDiscountAmount > 0 && (
+                        <div className="flex items-center justify-between text-[11px] text-rose-700 dark:text-rose-300">
+                          <span className="inline-flex items-center gap-1">
+                            <Ticket className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>{t('sfModulesExt.psVoucherDiscountLabel')}</span>
+                          </span>
+                          <span className="font-mono font-bold">
+                            -{formatPriceVal(offerDiscountAmount)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between pt-1.5 border-t border-slate-200 dark:border-slate-700 text-xs font-extrabold">
+                        <span className="text-slate-900 dark:text-white">{t('sfModulesExt.psTotalLabel')}</span>
+                        <span className="font-mono text-sm text-[#ee4d2d]">{formatPriceVal(totalPrice)}</span>
                       </div>
                     </div>
 
+                    {activeGatewaysList.length > 0 && (
+                      <div
+                        data-testid="product-detail-payment-gateways"
+                        className="flex items-center gap-1.5 flex-wrap text-[10px]"
+                      >
+                        <span className="inline-flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400">
+                          <CreditCard className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>{t('sfModulesExt.psPaymentMethodsLabel')}:</span>
+                        </span>
+                        {activeGatewaysList.map((gw) => (
+                          <span
+                            key={gw}
+                            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold"
+                          >
+                            {formatPaymentGatewayLabel(gw)}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  );
+                })()}
+
+                {isPhysicalProduct && (
+                  <div className="pt-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
                     <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-1 text-[11px]">
                       <div className="flex items-center gap-1.5 text-slate-900 dark:text-slate-100 font-semibold">
                         <Truck className="w-3.5 h-3.5 text-[#00bfa5] shrink-0" />
                         <span>{t('shopeePhysical.shippingEta')}</span>
                       </div>
-                      <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
-                        <MapPin className="w-3 h-3 shrink-0" />
-                        <span>
-                          {t('shopeePhysical.shippingFrom')}: <strong className="text-slate-800 dark:text-slate-200">{physicalShipFrom}</strong> • {t('shopeePhysical.shippingCarrierList')}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
-                        {t('shopeePhysical.shippingFreeNote')}
-                      </p>
-                      <div className="flex items-start gap-1 text-[10px] text-slate-600 dark:text-slate-300 pt-0.5">
-                        <ShieldCheck className="w-3 h-3 text-[#ee4d2d] shrink-0 mt-0.5" />
-                        <span>{t('shopeePhysical.guaranteeSummary')}</span>
-                      </div>
+                      {physicalShipFrom && (
+                        <div className="flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                          <MapPin className="w-3 h-3 shrink-0" />
+                          <span>
+                            {t('shopeePhysical.shippingFrom')}: <strong className="text-slate-800 dark:text-slate-200">{physicalShipFrom}</strong> • {t('shopeePhysical.shippingCarrierList')}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2314,29 +2499,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </button>
                   )}
 
-                  {/* Compact Mobile Collapsible Package Note (Hidden on desktop to avoid duplicating Block 3 Full Description) */}
-                  <div className="lg:hidden space-y-2 pt-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
-                        <span>{t('productDetailModal.packageDetails')}</span>
-                      </h4>
-                      {currentDescription && currentDescription.length > 80 && (
-                        <button
-                          type="button"
-                          data-testid="product-desc-toggle-package"
-                          aria-expanded={isDescExpanded}
-                          onClick={() => setIsDescExpanded(!isDescExpanded)}
-                          className="relative min-h-[38px] after:content-[''] after:absolute after:-inset-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
-                          aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}
-                        >
-                          <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('common.viewMore'))}</span>
-                          {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-                      )}
-                    </div>
+                  {/* Compact Mobile Collapsible Package Note (Hidden when empty or on desktop to avoid duplicating Block 3) */}
+                  {cleanDescriptionText && (
+                    <div className="lg:hidden space-y-2 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-heading font-bold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-[#ee4d2d]" aria-hidden="true" />
+                          <span>{t('productDetailModal.packageDetails')}</span>
+                        </h4>
+                        {cleanDescriptionText.length > 80 && (
+                          <button
+                            type="button"
+                            data-testid="product-desc-toggle-package"
+                            aria-expanded={isDescExpanded}
+                            onClick={() => setIsDescExpanded(!isDescExpanded)}
+                            className="relative min-h-[38px] after:content-[''] after:absolute after:-inset-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 dark:hover:bg-orange-500/25 text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-all active:scale-95 shrink-0"
+                            aria-label={isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.expandDesc')}
+                          >
+                            <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('common.viewMore'))}</span>
+                            {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          </button>
+                        )}
+                      </div>
 
-                    {currentDescription && (
                       <div
                         className={`text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line transition-all ${
                           isDescExpanded
@@ -2344,10 +2529,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                             : 'line-clamp-2'
                         }`}
                       >
-                        {currentDescription}
+                        {cleanDescriptionText}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {(product as any).product_type !== 'physical' && digitalFlags.features.offer_compare && product?.id && (
@@ -2409,43 +2594,82 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             </div>
 
-            {/* BLOCK 3: Detailed Policy/Trust Cards, Guide Links, Product Specifications, Desktop Full Description & Reviews */}
-            <div data-testid="product-detail-info-block" className="order-3 lg:col-span-7 space-y-4 sm:space-y-5">
-              {/* 3 SSOT Trust Commitment Blocks (Escrow · Fulfillment · Warranty) */}
+            {/* BLOCK 3: Full-Width Below — Seller Trust Card, Structured Content Tabs, Always-Mounted Reviews & Related Products */}
+            <div data-testid="product-detail-info-block" className="order-3 lg:col-span-12 space-y-4 sm:space-y-5">
+              <ProductSellerTrustCard
+                sellerId={resolvedSellerId}
+                sellerSlug={resolvedSellerSlug}
+                sellerName={(product as any).seller_name || (product as any).brand || ''}
+                sellerAvatarUrl={(product as any).seller_avatar_url || null}
+                sellerVerified={Boolean((product as any).seller_verified)}
+                isOfficial={Boolean((product as any).is_official)}
+                reputationScore={
+                  typeof (product as any).seller_reputation_score === 'number'
+                    ? (product as any).seller_reputation_score
+                    : null
+                }
+                soldCount={isSoldVisible ? displaySold : undefined}
+                language={language}
+                onVisitShop={handleNavigateToShop}
+                onChatWithShop={handleOpenProductChat}
+                t={t}
+              />
+
+              {/* Honest Fulfillment / Escrow / Warranty Commitment Cards (zero fabricated copy) */}
               <div className={`grid grid-cols-1 ${platformWalletEnabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5`}>
                 {platformWalletEnabled && (
-                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center gap-2.5">
                     <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                    <div>
+                    <div className="min-w-0">
                       <h4 className="font-bold text-xs text-emerald-800 dark:text-emerald-300">{escrowHeadlineText}</h4>
-                      <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">{escrowDetailText}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{escrowDetailText}</p>
                     </div>
                   </div>
                 )}
 
-                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
+                <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/20 flex items-center gap-2.5">
                   {isPhysicalProduct ? (
                     <Truck className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
                   ) : (
                     <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <h4 className="font-bold text-xs text-amber-800 dark:text-amber-300">
                       {fulfillmentHeadlineText}
                     </h4>
-                    <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                       {fulfillmentDetailText}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-orange-50 dark:bg-orange-500/10 border border-orange-200/80 dark:border-orange-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
-                  <Sparkles className="w-5 h-5 text-[#ee4d2d] shrink-0" aria-hidden="true" />
-                  <div>
-                    <h4 className="font-bold text-xs text-[#d0011b] dark:text-orange-300">{t('productDetailModal.trustAuthentic')}</h4>
-                    <p className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">
-                      {warrantyPolicyText}
-                    </p>
+                <div
+                  className={`p-3 rounded-xl border flex items-center gap-2.5 ${
+                    hasWarranty
+                      ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/25'
+                      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {hasWarranty ? (
+                    <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ShieldOff className="w-5 h-5 text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <div className="min-w-0">
+                    <h4
+                      className={`font-bold text-xs ${
+                        hasWarranty
+                          ? 'text-emerald-800 dark:text-emerald-300'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {honestWarrantyBadgeText}
+                    </h4>
+                    {hasWarranty && sellerWarrantyPolicyText && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 line-clamp-2 whitespace-pre-line">
+                        {sellerWarrantyPolicyText}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2459,175 +2683,233 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 theme="indigo"
               />
 
-              {/* Multi-Category Specifications & Seller Commitments */}
-              {(isPhysicalProduct ||
-                (product as any).brand ||
-                (product as any).origin ||
-                (product as any).warranty_period ||
-                (product as any).shipping_fee !== undefined ||
-                (Array.isArray((product as any).specifications) && (product as any).specifications.length > 0) ||
-                (Array.isArray((product as any).specs) && (product as any).specs.length > 0)) && (
-                <div className="p-3.5 rounded-2xl bg-card border border-border space-y-2 text-xs">
-                  <div className="font-bold text-foreground flex items-center gap-1.5 pb-1.5 border-b border-border/60">
-                    <BadgeCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-500" />
-                    <span>{t('productDetailModal.productSpecs')}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-[11px]">
-                    {(product as any).brand && (
-                      <div>
-                        <span className="text-muted-foreground">{t('productDetailModal.brand')} </span>
-                        {(() => {
-                          const rawSellerSlug = String((product as any).seller_slug || '').trim();
-                          if (!rawSellerSlug) {
-                            return <span className="font-bold text-foreground">{(product as any).brand}</span>;
-                          }
-                          const storeHref = `${getStorefrontLangPrefix(language)}/gian-hang/${encodeURIComponent(rawSellerSlug)}`;
+              {/* Full-Width Tabbed Information Card (only renders tabs backed by real data) */}
+              <div
+                data-testid="product-detail-info-tabs"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
+              >
+                <div
+                  role="tablist"
+                  className="flex items-center gap-1 px-3 pt-2.5 border-b border-slate-200 dark:border-slate-800 overflow-x-auto scrollbar-thin"
+                >
+                  {availableInfoTabs.map((tab) => {
+                    const isActive = resolvedInfoTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        data-testid={`product-info-tab-${tab.id}`}
+                        onClick={() => setActiveInfoTab(tab.id)}
+                        className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                          isActive
+                            ? 'border-[#ee4d2d] text-[#ee4d2d]'
+                            : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="p-4 text-xs sm:text-sm space-y-3">
+                  {resolvedInfoTab === 'overview' && cleanDescriptionText && (
+                    <div data-testid="product-tab-panel-overview" className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-heading font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <BookOpen className="w-4 h-4 text-[#ee4d2d]" />
+                          <span>{t('productDetailModal.productDetails')}</span>
+                        </h4>
+                        {cleanDescriptionText.length > 200 && (
+                          <button
+                            type="button"
+                            data-testid="product-desc-toggle-full"
+                            aria-expanded={isDescExpanded}
+                            onClick={() => setIsDescExpanded(!isDescExpanded)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ee4d2d] hover:opacity-90 py-1 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-100 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 cursor-pointer transition-all active:scale-95 shrink-0"
+                          >
+                            <span>{isDescExpanded ? t('productDetailModal.collapseDesc') : t('productDetailModal.readAllDesc')}</span>
+                            {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className={`relative transition-all duration-300 ${
+                          !isDescExpanded && cleanDescriptionText.length > 200
+                            ? 'max-h-[180px] overflow-hidden'
+                            : ''
+                        }`}
+                      >
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                          {cleanDescriptionText}
+                        </p>
+                        {!isDescExpanded && cleanDescriptionText.length > 200 && (
+                          <div className="pointer-events-none absolute bottom-0 inset-x-0 h-12 bg-gradient-to-t from-white dark:from-slate-900 via-white/80 dark:via-slate-900/80 to-transparent" />
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {resolvedInfoTab === 'guide' && sellerUsageGuideText && (
+                    <div data-testid="product-tab-panel-guide" className="space-y-2">
+                      <h4 className="font-heading font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                        <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                        <span>{t('sfModulesExt.psTabUsageGuide')}</span>
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                        {sellerUsageGuideText}
+                      </p>
+                    </div>
+                  )}
+
+                  {resolvedInfoTab === 'warranty' && (
+                    <div data-testid="product-tab-panel-warranty" className="space-y-2.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold ${
+                            hasWarranty
+                              ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          {hasWarranty ? (
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <ShieldOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{honestWarrantyBadgeText}</span>
+                        </span>
+                      </div>
+                      {hasWarranty && sellerWarrantyPolicyText && (
+                        <p
+                          data-testid="product-detail-warranty-policy-text"
+                          className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line"
+                        >
+                          {sellerWarrantyPolicyText}
+                        </p>
+                      )}
+                      {hasWarranty && !sellerWarrantyPolicyText && (product as any).warranty_text && (
+                        <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+                          {String((product as any).warranty_text).trim()}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {resolvedInfoTab === 'specs' && hasSpecsSection && (
+                    <div data-testid="product-tab-panel-specs" className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                        {(product as any).brand && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('productDetailModal.brand')} </span>
+                            {(() => {
+                              const rawSellerSlug = String((product as any).seller_slug || '').trim();
+                              if (!rawSellerSlug) {
+                                return <span className="font-bold text-slate-900 dark:text-white">{(product as any).brand}</span>;
+                              }
+                              const storeHref = `${getStorefrontLangPrefix(language)}/gian-hang/${encodeURIComponent(rawSellerSlug)}`;
+                              return (
+                                <a
+                                  href={storeHref}
+                                  data-testid="product-detail-brand-link"
+                                  onClick={(e) => {
+                                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+                                      e.preventDefault();
+                                      handleNavigateToShop(rawSellerSlug, storeHref);
+                                    }
+                                  }}
+                                  className="font-bold text-[#ee4d2d] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                                >
+                                  <span>{(product as any).brand}</span>
+                                  <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                </a>
+                              );
+                            })()}
+                          </div>
+                        )}
+                        {(product as any).product_type && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('productDetailModal.productType')} </span>
+                            <span className="font-bold text-slate-900 dark:text-white">
+                              {isPhysicalProduct ? t('productDetailModal.productTypePhysical') : t('productDetailModal.productTypeDigital')}
+                            </span>
+                          </div>
+                        )}
+                        {(product as any).origin && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('productDetailModal.origin')} </span>
+                            <span className="font-bold text-slate-900 dark:text-white">{(product as any).origin}</span>
+                          </div>
+                        )}
+                        {cleanSpecsList.map((sp, sIdx) => {
+                          const normSpecKey = normalizeVietnamese(String(sp.label));
+                          const mappedSpecI18n = SPEC_LABEL_I18N_MAP[normSpecKey];
+                          const translatedSpec = mappedSpecI18n ? t(mappedSpecI18n) : '';
+                          const displaySpecLabel = translatedSpec && translatedSpec !== mappedSpecI18n ? translatedSpec : sp.label;
                           return (
-                            <a
-                              href={storeHref}
-                              data-testid="product-detail-brand-link"
-                              onClick={(e) => {
-                                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
-                                  e.preventDefault();
-                                  onClose();
-                                  window.history.pushState(null, '', storeHref);
-                                  window.dispatchEvent(new PopStateEvent('popstate'));
-                                }
-                              }}
-                              className="font-bold text-[#ee4d2d] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                            >
-                              <span>{(product as any).brand}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            </a>
+                            <div key={`${sp.label}-${sIdx}`}>
+                              <span className="text-slate-500 dark:text-slate-400">{displaySpecLabel}: </span>
+                              <span className="font-bold text-slate-900 dark:text-white">{sp.value}</span>
+                            </div>
                           );
-                        })()}
+                        })}
+                        {isPhysicalProduct && physicalShipFrom && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('shopeePhysical.warehouseLabel')}: </span>
+                            <span className="font-bold text-slate-900 dark:text-white">{physicalShipFrom}</span>
+                          </div>
+                        )}
+                        {isPhysicalProduct && physicalWeightGrams > 0 && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('shopeePhysical.weightLabel')}: </span>
+                            <span className="font-bold text-slate-900 dark:text-white">{physicalWeightGrams}g</span>
+                          </div>
+                        )}
+                        {isPhysicalProduct && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('shopeePhysical.deliveryMethodLabel')}: </span>
+                            <span className="font-bold text-slate-900 dark:text-white">{t('shopeePhysical.deliveryStandard')}</span>
+                          </div>
+                        )}
+                        {isPhysicalProduct && physicalWarrantyHours > 0 && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('shopeePhysical.warrantyLabel')}: </span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-500">{physicalWarrantyHours} {t('shopeePhysical.warrantyHoursUnit')}</span>
+                          </div>
+                        )}
+                        {(product as any).shipping_fee !== undefined && (
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400">{t('productDetailModal.shipping')} </span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-500">
+                              {(product as any).shipping_fee === 0 ? t('productDetailModal.zeroShipping') : formatPriceVal((product as any).shipping_fee)}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                    {(product as any).product_type && (
-                      <div>
-                        <span className="text-muted-foreground">{t('productDetailModal.productType')} </span>
-                        <span className="font-bold text-foreground">
-                          {isPhysicalProduct ? (t('productDetailModal.productTypePhysical')) : (t('productDetailModal.productTypeDigital'))}
-                        </span>
-                      </div>
-                    )}
-                    {(product as any).origin && (
-                      <div>
-                        <span className="text-muted-foreground">{t('productDetailModal.origin')} </span>
-                        <span className="font-bold text-foreground">{(product as any).origin}</span>
-                      </div>
-                    )}
-                    {(Array.isArray((product as any).specifications)
-                      ? (product as any).specifications
-                      : Array.isArray((product as any).specs)
-                        ? (product as any).specs
-                        : []
-                    ).map((sp: any, sIdx: number) => {
-                      if (!sp?.label || !sp?.value) return null;
-                      const normSpecKey = normalizeVietnamese(String(sp.label));
-                      const mappedSpecI18n = SPEC_LABEL_I18N_MAP[normSpecKey];
-                      const translatedSpec = mappedSpecI18n ? t(mappedSpecI18n) : '';
-                      const displaySpecLabel = translatedSpec && translatedSpec !== mappedSpecI18n ? translatedSpec : sp.label;
-                      return (
-                        <div key={`${sp.label}-${sIdx}`}>
-                          <span className="text-muted-foreground">{displaySpecLabel}: </span>
-                          <span className="font-bold text-foreground">{sp.value}</span>
+
+                      {cleanCompatibilityTags.length > 0 && (
+                        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            {t('sfModulesExt.psCompatibilityTagsLabel')}:
+                          </span>
+                          {cleanCompatibilityTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200"
+                            >
+                              {tag}
+                            </span>
+                          ))}
                         </div>
-                      );
-                    })}
-                    {isPhysicalProduct && (
-                      <div>
-                        <span className="text-muted-foreground">{t('shopeePhysical.warehouseLabel')}: </span>
-                        <span className="font-bold text-foreground">{physicalShipFrom}</span>
-                      </div>
-                    )}
-                    {isPhysicalProduct && physicalWeightGrams > 0 && (
-                      <div>
-                        <span className="text-muted-foreground">{t('shopeePhysical.weightLabel')}: </span>
-                        <span className="font-bold text-foreground">{physicalWeightGrams}g</span>
-                      </div>
-                    )}
-                    {isPhysicalProduct && (
-                      <div>
-                        <span className="text-muted-foreground">{t('shopeePhysical.deliveryMethodLabel')}: </span>
-                        <span className="font-bold text-foreground">{t('shopeePhysical.deliveryStandard')}</span>
-                      </div>
-                    )}
-                    {isPhysicalProduct && physicalWarrantyHours > 0 && (
-                      <div>
-                        <span className="text-muted-foreground">{t('shopeePhysical.warrantyLabel')}: </span>
-                        <span className="font-bold text-emerald-700 dark:text-emerald-500">{physicalWarrantyHours} {t('shopeePhysical.warrantyHoursUnit')}</span>
-                      </div>
-                    )}
-                    {(product as any).shipping_fee !== undefined && (
-                      <div>
-                        <span className="text-muted-foreground">{t('productDetailModal.shipping')} </span>
-                        <span className="font-bold text-emerald-700 dark:text-emerald-500">
-                          {(product as any).shipping_fee === 0 ? (t('productDetailModal.zeroShipping')) : formatPriceVal((product as any).shipping_fee)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  {((product as any).warranty_period || (product as any).warranty_text) && (
-                    <div className="pt-1.5 border-t border-border/60 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-500 shrink-0" />
-                      <span>{(product as any).warranty_period || (product as any).warranty_text}</span>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
+              </div>
 
-              {/* Warranty text */}
-              {(product as any).show_warranty && (
-                <div className="p-3 rounded-xl bg-muted/30 border border-border flex items-center gap-2 text-xs text-muted-foreground">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
-                  <span>{(product as any).warranty_text || (t('productDetailModal.warrantyDefault'))}</span>
-                </div>
-              )}
-
-              {/* Desktop Full Description */}
-              {currentDescription && (
-                <div className="space-y-2 hidden lg:block">
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-heading font-bold text-sm text-foreground flex items-center gap-1.5">
-                      <BookOpen className="w-4 h-4 text-primary" />
-                      <span>{t('productDetailModal.productDetails')}</span>
-                    </h4>
-                    {currentDescription.length > 200 && (
-                      <button
-                        type="button"
-                        data-testid="product-desc-toggle-full"
-                        aria-expanded={isDescExpanded}
-                        onClick={() => setIsDescExpanded(!isDescExpanded)}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-secondary hover:opacity-90 py-1 px-2.5 rounded-lg bg-secondary/10 hover:bg-secondary/20 border border-secondary/20 cursor-pointer transition-all active:scale-95 shrink-0"
-                      >
-                        <span>{isDescExpanded ? (t('productDetailModal.collapseDesc')) : (t('productDetailModal.readAllDesc'))}</span>
-                        {isDescExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </button>
-                    )}
-                  </div>
-                  <div
-                    className={`relative bg-card p-3.5 sm:p-4 rounded-2xl border border-border transition-all duration-300 ${
-                      !isDescExpanded && currentDescription.length > 200
-                        ? 'max-h-[140px] overflow-hidden'
-                        : 'sm:max-h-[500px] sm:overflow-y-auto scrollbar-thin'
-                    }`}
-                  >
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
-                      {currentDescription}
-                    </p>
-                    {!isDescExpanded && currentDescription.length > 200 && (
-                      <div className="pointer-events-none absolute bottom-0 inset-x-0 h-14 bg-gradient-to-t from-card via-card/80 to-transparent flex items-end justify-center pb-1">
-                        <span className="text-[10px] text-secondary font-semibold bg-card/90 px-2 py-0.5 rounded-full border border-secondary/20 shadow-sm">
-                          {t('productDetailModal.viewAllDescTip')}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Verified Product Reviews & Feedback */}
+              {/* Verified Product Reviews & Feedback (ALWAYS mounted for async focus restoration) */}
               {product?.id && (
                 <ProductReviewsSection
                   productId={product.id}
@@ -2637,6 +2919,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   onLoadStateChange={handleReviewsLoadStateChange}
                 />
               )}
+
+              {/* Related Products Grid (4-6 cards via findSimilarProducts, hidden when empty) */}
+              {isStoreProduct && onSelectRelatedProduct && (
+                <ProductRelatedGrid
+                  sourceProduct={product as StoreProduct}
+                  catalog={relatedCatalog}
+                  formatPriceVal={formatPriceVal}
+                  onSelectProduct={onSelectRelatedProduct}
+                  t={t}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -2644,7 +2937,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         {/* Pinned Mobile Bottom CTA Bar (`Chat | Wishlist | Add to Cart | Buy Now` at 390x844 with 0px overflow) */}
         <div
           data-testid="mobile-sticky-cta-bar"
-          className="lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
+          className={
+            isPageMode
+              ? 'fixed bottom-[56px] inset-x-0 z-[60] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
+              : 'lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
+          }
         >
           <div className="flex items-center justify-between gap-2 mb-1.5 text-[11px] min-w-0">
             <div className="flex items-baseline gap-1.5 min-w-0">
@@ -2848,6 +3145,32 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           target={externalConfirmTarget}
           onClose={() => setExternalConfirmTarget(null)}
         />
+    </>
+  );
+
+  if (isPageMode) {
+    return (
+      <article
+        data-testid="product-sales-page"
+        className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-visible flex flex-col"
+      >
+        {renderDetailContent()}
+      </article>
+    );
+  }
+
+  return (
+    <AccessibleModalShell
+      isOpen={Boolean(product)}
+      onClose={onClose}
+      labelledBy="product-detail-modal-title"
+      initialFocusSelectors={restoreFocusSelectors}
+      restoreFocusRingOnInitialFocus={isMatchingRestoreReq}
+      backdropTone="dark"
+      containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+      panelClassName="w-full max-w-5xl bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-800 rounded-t-[24px] sm:rounded-2xl overflow-hidden shadow-2xl animate-scale-in flex flex-col h-[92dvh] sm:h-auto max-h-[92dvh] sm:max-h-[90dvh]"
+    >
+      {renderDetailContent()}
     </AccessibleModalShell>
   );
 };

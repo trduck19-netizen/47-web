@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Plus,
@@ -13,6 +13,9 @@ import {
   AlertCircle,
   Star,
   ExternalLink,
+  ShieldCheck,
+  KeyRound,
+  BookOpen,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -49,8 +52,11 @@ interface SellerProductEditorModalProps {
 type FulfillmentModeUi = 'SHIPPING' | 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'WEBHOOK' | 'R2_FILE' | 'EXTERNAL_LINK';
 
 export function resolveDefaultFulfillmentModeForIndustry(defaultProductType?: string): FulfillmentModeUi {
-  return defaultProductType === 'physical' ? 'SHIPPING' : 'MANUAL_SERVICE';
+  return defaultProductType === 'physical' ? 'SHIPPING' : 'AUTO_VAULT';
 }
+
+const WARRANTY_PRESET_HOURS = [12, 24, 48, 72, 168, 720] as const;
+const MAX_INITIAL_CODES_UI = 500;
 
 export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> = ({
   isOpen,
@@ -78,7 +84,10 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [originalPriceCore, setOriginalPriceCore] = useState<string>('');
   const [stockQuantity, setStockQuantity] = useState<string>('20');
   const [description, setDescription] = useState<string>('');
+  const [usageGuideText, setUsageGuideText] = useState<string>('');
   const [isFeatured, setIsFeatured] = useState<boolean>(false);
+  const [saveAsPaused, setSaveAsPaused] = useState<boolean>(false);
+  const [initialCodesText, setInitialCodesText] = useState<string>('');
 
   const [fulfillmentMode, setFulfillmentMode] = useState<FulfillmentModeUi>(
     resolveDefaultFulfillmentModeForIndustry(DIGITAL_CATEGORIES_LIST[0].defaultProductType)
@@ -88,7 +97,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
   const [widthCm, setWidthCm] = useState<string>('15');
   const [heightCm, setHeightCm] = useState<string>('10');
   const [warehouseAddress, setWarehouseAddress] = useState<string>('');
+  const [warrantyEnabled, setWarrantyEnabled] = useState<boolean>(true);
   const [warrantyHours, setWarrantyHours] = useState<number>(24);
+  const [warrantyPolicyText, setWarrantyPolicyText] = useState<string>('');
   const [licenseType, setLicenseType] = useState<string>('PERSONAL');
   const [refundPolicyCode, setRefundPolicyCode] = useState<string>('REPLACE_ON_DEFECT');
   const [artifactFormat, setArtifactFormat] = useState<string>('');
@@ -168,7 +179,10 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setOriginalPriceCore(p.original_price_core ? String(p.original_price_core) : '');
       setStockQuantity(String(p.stock_quantity ?? 10));
       setDescription(p.description || '');
+      setUsageGuideText(p.usage_guide_text || '');
       setIsFeatured(Number(p.is_featured || 0) === 1);
+      setSaveAsPaused(Number(p.is_paused || 0) === 1);
+      setInitialCodesText('');
 
       const rawFMode = String(p.fulfillment_mode || '').toUpperCase();
       const rawDMode = String(p.delivery_mode || '').toUpperCase();
@@ -194,7 +208,17 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setWarehouseAddress(
         p.warehouse_address || t('sellerProductEditor.defaultWarehouse')
       );
-      setWarrantyHours(p.warranty_hours !== undefined && p.warranty_hours !== null ? Number(p.warranty_hours) : 24);
+      const rawWarrantyH =
+        p.warranty_hours !== undefined && p.warranty_hours !== null ? Number(p.warranty_hours) : 24;
+      const rawWarrantyTypeUpper = String(p.warranty_type || '').trim().toUpperCase();
+      const hasWarrantyInitial =
+        Number.isFinite(rawWarrantyH) &&
+        rawWarrantyH > 0 &&
+        rawWarrantyTypeUpper !== 'NONE' &&
+        rawWarrantyTypeUpper !== '0H';
+      setWarrantyEnabled(hasWarrantyInitial);
+      setWarrantyHours(hasWarrantyInitial ? Math.min(8760, Math.floor(rawWarrantyH)) : 24);
+      setWarrantyPolicyText(hasWarrantyInitial ? String(p.warranty_policy_text || '') : '');
       setLicenseType(String(p.license_type || 'PERSONAL'));
       setRefundPolicyCode(String(p.refund_policy_code || 'REPLACE_ON_DEFECT'));
       setArtifactFormat(String(p.artifact_format || ''));
@@ -237,14 +261,19 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       setOriginalPriceCore('');
       setStockQuantity('20');
       setDescription('');
+      setUsageGuideText('');
       setIsFeatured(false);
+      setSaveAsPaused(false);
+      setInitialCodesText('');
       setFulfillmentMode(resolveDefaultFulfillmentModeForIndustry(defDigital.defaultProductType));
       setWeightGrams('500');
       setLengthCm('20');
       setWidthCm('15');
       setHeightCm('10');
       setWarehouseAddress(t('sellerProductEditor.defaultWarehouse'));
+      setWarrantyEnabled(true);
       setWarrantyHours(24);
+      setWarrantyPolicyText('');
       setLowStockThreshold(2);
       setWebhookUrl('');
       setExternalUrl('');
@@ -351,6 +380,44 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
     setSpecs([...specs, { label: '', value: '' }]);
   };
 
+  const parsedInitialCodes = useMemo(() => {
+    const rawLines = initialCodesText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const seen = new Set<string>();
+    const uniqueCodes: string[] = [];
+    for (const code of rawLines) {
+      if (seen.has(code)) continue;
+      seen.add(code);
+      uniqueCodes.push(code);
+    }
+    return {
+      totalNonEmpty: rawLines.length,
+      uniqueCodes,
+      duplicateCount: rawLines.length - uniqueCodes.length,
+      overLimit: uniqueCodes.length > MAX_INITIAL_CODES_UI,
+    };
+  }, [initialCodesText]);
+
+  const existingVaultStockCount = useMemo(() => {
+    if (!isEditMode || !editingProduct) return 0;
+    const rawStock = editingProduct.in_stock_count ?? editingProduct.stock_quantity ?? 0;
+    return Math.max(0, Number(rawStock) || 0);
+  }, [isEditMode, editingProduct]);
+
+  const isSwitchingIntoAutoVault =
+    isEditMode &&
+    String(editingProduct?.fulfillment_mode || '').toUpperCase() !== 'AUTO_VAULT' &&
+    fulfillmentMode === 'AUTO_VAULT';
+  const isUnpausingAutoVault =
+    isEditMode &&
+    Boolean(editingProduct?.is_paused) &&
+    !saveAsPaused &&
+    fulfillmentMode === 'AUTO_VAULT';
+  const requiresInitialCodesForAutoVault =
+    !isEditMode || isSwitchingIntoAutoVault || isUnpausingAutoVault;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -364,6 +431,32 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
     if (!parsedPrice || parsedPrice <= 0) {
       setErrorMsg(t('sellerProductEditor.invalidPrice'));
       return;
+    }
+
+    if (fulfillmentMode === 'AUTO_VAULT') {
+      if (parsedInitialCodes.overLimit) {
+        setErrorMsg(
+          t('sellerProductEditor.initialCodesLimitExceeded', { max: MAX_INITIAL_CODES_UI })
+        );
+        return;
+      }
+      if (
+        requiresInitialCodesForAutoVault &&
+        !saveAsPaused &&
+        existingVaultStockCount === 0 &&
+        parsedInitialCodes.uniqueCodes.length === 0
+      ) {
+        setErrorMsg(t('sellerProductEditor.autoVaultCodesRequired'));
+        return;
+      }
+    }
+
+    if (warrantyEnabled) {
+      const parsedWH = Math.floor(Number(warrantyHours));
+      if (!Number.isFinite(parsedWH) || parsedWH < 1 || parsedWH > 8760) {
+        setErrorMsg(t('sellerProductEditor.warrantyHoursInvalidRange'));
+        return;
+      }
     }
 
     if (fulfillmentMode === 'EXTERNAL_LINK') {
@@ -403,6 +496,9 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       const cleanSpecs = specs.filter((s) => s.label.trim() && s.value.trim());
       const cleanVars = variants.filter((v) => v.name.trim());
 
+      const effectiveWarrantyHours = warrantyEnabled
+        ? Math.max(1, Math.min(8760, Math.floor(Number(warrantyHours) || 24)))
+        : 0;
       const payload: any = {
         name: name.trim(),
         industry_id: resolvedSubmitIndustryId,
@@ -413,12 +509,16 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
         cover_url: images[0],
         price_core: parsedPrice,
         original_price_core: originalPriceCore ? parseInt(originalPriceCore, 10) : null,
-        description: description.trim(),
+        description: description.trim() || null,
+        usage_guide_text: usageGuideText.trim().slice(0, 3000) || null,
         is_featured: isFeatured,
+        is_paused: saveAsPaused,
         product_type: productType,
         fulfillment_mode: fulfillmentMode,
-        warranty_hours: warrantyHours,
-        warranty_type: `${warrantyHours}H`,
+        warranty_enabled: warrantyEnabled,
+        warranty_hours: effectiveWarrantyHours,
+        warranty_type: warrantyEnabled ? `${effectiveWarrantyHours}H` : 'NONE',
+        warranty_policy_text: warrantyEnabled ? warrantyPolicyText.trim().slice(0, 2000) || null : null,
         license_type: licenseType,
         refund_policy_code: refundPolicyCode,
         artifact_format: artifactFormat.trim() || null,
@@ -468,6 +568,12 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
       } else {
         payload.delivery_type = 'AUTO';
         payload.delivery_mode = 'INVENTORY';
+        if (requiresInitialCodesForAutoVault) {
+          payload.require_initial_codes = true;
+        }
+        if (parsedInitialCodes.uniqueCodes.length > 0) {
+          payload.initial_codes = parsedInitialCodes.uniqueCodes;
+        }
       }
 
       const endpoint = isEditMode ? `/api/seller/products/${editingProduct.id}` : '/api/seller/products';
@@ -681,6 +787,33 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   placeholder={t('sellerProductEditor.descriptionPlaceholder')}
                   className="w-full px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary leading-relaxed"
                 />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {t('sellerProductEditor.emptyFieldsHiddenHelper')}
+                </p>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="font-semibold flex items-center gap-1.5">
+                    <BookOpen className="w-3.5 h-3.5 text-primary" />
+                    <span>{t('sellerProductEditor.usageGuideLabel')}</span>
+                  </label>
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    {usageGuideText.length}/3000
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  data-testid="seller-editor-usage-guide-input"
+                  value={usageGuideText}
+                  onChange={(e) => setUsageGuideText(e.target.value)}
+                  placeholder={t('sellerProductEditor.usageGuidePlaceholder')}
+                  className="w-full px-3.5 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary leading-relaxed"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {t('sellerProductEditor.usageGuideHelper')}
+                </p>
               </div>
             </div>
 
@@ -865,18 +998,18 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setFulfillmentMode('SHIPPING')}
+                  onClick={() => setFulfillmentMode('AUTO_VAULT')}
                   className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                    fulfillmentMode === 'SHIPPING'
+                    fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'R2_FILE'
                       ? 'border-primary bg-primary/10 text-foreground'
                       : 'border-border bg-background text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   <div className="flex items-center gap-1.5 font-extrabold text-xs">
-                    <Truck className="w-4 h-4 text-primary shrink-0" />
-                    <span>{t('sellerProductEditor.modeShippingTitle')}</span>
+                    <Zap className="w-4 h-4 text-primary shrink-0" />
+                    <span>{t('sellerProductEditor.modeAutoTitle')}</span>
                   </div>
-                  <p className="text-[11px] opacity-85 mt-1">{t('sellerProductEditor.modeShippingDesc')}</p>
+                  <p className="text-[11px] opacity-85 mt-1">{t('sellerProductEditor.modeAutoDesc')}</p>
                 </button>
 
                 <button
@@ -897,18 +1030,18 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
 
                 <button
                   type="button"
-                  onClick={() => setFulfillmentMode('AUTO_VAULT')}
+                  onClick={() => setFulfillmentMode('SHIPPING')}
                   className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                    fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'R2_FILE'
+                    fulfillmentMode === 'SHIPPING'
                       ? 'border-primary bg-primary/10 text-foreground'
                       : 'border-border bg-background text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   <div className="flex items-center gap-1.5 font-extrabold text-xs">
-                    <Zap className="w-4 h-4 text-primary shrink-0" />
-                    <span>{t('sellerProductEditor.modeAutoTitle')}</span>
+                    <Truck className="w-4 h-4 text-primary shrink-0" />
+                    <span>{t('sellerProductEditor.modeShippingTitle')}</span>
                   </div>
-                  <p className="text-[11px] opacity-85 mt-1">{t('sellerProductEditor.modeAutoDesc')}</p>
+                  <p className="text-[11px] opacity-85 mt-1">{t('sellerProductEditor.modeShippingDesc')}</p>
                 </button>
 
                 <button
@@ -1005,36 +1138,22 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
               )}
 
               {fulfillmentMode === 'MANUAL_SERVICE' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="block font-semibold mb-1">{t('sellerProductEditor.buyerPromptLabel')}</label>
-                    <input
-                      type="text"
-                      maxLength={180}
-                      value={buyerNotePrompt}
-                      onChange={(e) => setBuyerNotePrompt(e.target.value)}
-                      placeholder={t('sellerProductEditor.buyerPromptPlaceholder')}
-                      className="w-full px-3 py-2 rounded-xl border border-border bg-background"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">{t('sellerProductEditor.warrantyHoursLabel')}</label>
-                    <select
-                      value={warrantyHours}
-                      onChange={(e) => setWarrantyHours(parseInt(e.target.value, 10))}
-                      className="w-full px-3 py-2 rounded-xl border border-border bg-background"
-                    >
-                      <option value={24}>24h</option>
-                      <option value={72}>72h (3 {t('sellerProductEditor.daysUnit')})</option>
-                      <option value={168}>168h (7 {t('sellerProductEditor.daysUnit')})</option>
-                    </select>
-                  </div>
+                <div className="pt-1">
+                  <label className="block font-semibold mb-1">{t('sellerProductEditor.buyerPromptLabel')}</label>
+                  <input
+                    type="text"
+                    maxLength={180}
+                    value={buyerNotePrompt}
+                    onChange={(e) => setBuyerNotePrompt(e.target.value)}
+                    placeholder={t('sellerProductEditor.buyerPromptPlaceholder')}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-background"
+                  />
                 </div>
               )}
 
               {(fulfillmentMode === 'AUTO_VAULT' || fulfillmentMode === 'WEBHOOK' || fulfillmentMode === 'R2_FILE') && (
                 <div className="space-y-3 pt-1">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-semibold mb-1">{t('sellerProductEditor.autoSourceLabel')}</label>
                       <select
@@ -1048,20 +1167,6 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                       </select>
                     </div>
                     <div>
-                      <label className="block font-semibold mb-1">{t('sellerProductEditor.warrantyHoursLabel')}</label>
-                      <select
-                        value={warrantyHours}
-                        onChange={(e) => setWarrantyHours(parseInt(e.target.value, 10))}
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background"
-                      >
-                        <option value={0}>0h ({t('contractSla.noWarrantyZero')})</option>
-                        <option value={24}>24h</option>
-                        <option value={48}>48h</option>
-                        <option value={72}>72h</option>
-                        <option value={168}>168h</option>
-                      </select>
-                    </div>
-                    <div>
                       <label className="block font-semibold mb-1">{t('sellerProductEditor.lowStockAlertLabel')}</label>
                       <input
                         type="number"
@@ -1072,6 +1177,99 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                       />
                     </div>
                   </div>
+
+                  {fulfillmentMode === 'AUTO_VAULT' && (
+                    <div
+                      data-testid="seller-editor-initial-codes-box"
+                      className="p-3.5 rounded-xl border border-primary/30 bg-primary/5 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="font-bold text-foreground flex items-center gap-1.5">
+                          <KeyRound className="w-4 h-4 text-primary shrink-0" />
+                          <span>
+                            {isEditMode
+                              ? t('sellerProductEditor.quickAddCodesTitle')
+                              : t('sellerProductEditor.initialCodesTitle')}
+                            {requiresInitialCodesForAutoVault && !saveAsPaused && existingVaultStockCount === 0 ? ' *' : ''}
+                          </span>
+                        </label>
+                        {isEditMode && (
+                          <span
+                            data-testid="seller-editor-live-stock-badge"
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                              existingVaultStockCount > 0
+                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                : 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40'
+                            }`}
+                          >
+                            {t('sellerProductEditor.liveVaultStockCount', { count: existingVaultStockCount })}
+                          </span>
+                        )}
+                      </div>
+
+                      {isEditMode && existingVaultStockCount === 0 && (
+                        <div
+                          data-testid="seller-editor-zero-stock-warning"
+                          className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/35 text-amber-800 dark:text-amber-200 text-[11px] font-medium flex items-start gap-2"
+                        >
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                          <span>{t('sellerProductEditor.zeroStockEditWarning')}</span>
+                        </div>
+                      )}
+
+                      <textarea
+                        rows={4}
+                        data-testid="seller-editor-initial-codes-input"
+                        value={initialCodesText}
+                        onChange={(e) => setInitialCodesText(e.target.value)}
+                        placeholder={t('sellerProductEditor.initialCodesPlaceholder')}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono text-xs focus:outline-none focus:border-primary"
+                      />
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            data-testid="seller-editor-valid-codes-count"
+                            className={`font-bold ${
+                              parsedInitialCodes.overLimit
+                                ? 'text-destructive'
+                                : parsedInitialCodes.uniqueCodes.length > 0
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-muted-foreground'
+                            }`}
+                          >
+                            {t('sellerProductEditor.validCodesCount', {
+                              count: parsedInitialCodes.uniqueCodes.length,
+                              max: MAX_INITIAL_CODES_UI,
+                            })}
+                          </span>
+                          {parsedInitialCodes.duplicateCount > 0 && (
+                            <span
+                              data-testid="seller-editor-duplicate-codes-warning"
+                              className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold"
+                            >
+                              {t('sellerProductEditor.duplicateCodesIgnored', {
+                                count: parsedInitialCodes.duplicateCount,
+                              })}
+                            </span>
+                          )}
+                        </div>
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-muted-foreground hover:text-foreground">
+                          <input
+                            type="checkbox"
+                            data-testid="seller-editor-save-paused-checkbox"
+                            checked={saveAsPaused}
+                            onChange={(e) => setSaveAsPaused(e.target.checked)}
+                            className="rounded text-primary"
+                          />
+                          <span>{t('sellerProductEditor.saveAsPausedLabel')}</span>
+                        </label>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        {t('sellerProductEditor.initialCodesHelper')}
+                      </p>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
@@ -1283,6 +1481,127 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                   </div>
                 );
               })()}
+              {/* UNIFIED WARRANTY TOGGLE FOR ALL FULFILLMENT MODES */}
+              <div
+                data-testid="seller-editor-warranty-section"
+                className="p-3.5 rounded-xl border border-border bg-background/70 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-foreground flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>{t('sellerProductEditor.warrantyToggleTitle')}</span>
+                  </span>
+                  <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 gap-1">
+                    <button
+                      type="button"
+                      data-testid="seller-editor-warranty-yes"
+                      aria-pressed={warrantyEnabled}
+                      onClick={() => {
+                        setWarrantyEnabled(true);
+                        if (!warrantyHours || warrantyHours <= 0) setWarrantyHours(24);
+                      }}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        warrantyEnabled
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {t('sellerProductEditor.warrantyOptionYes')}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="seller-editor-warranty-no"
+                      aria-pressed={!warrantyEnabled}
+                      onClick={() => setWarrantyEnabled(false)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        !warrantyEnabled
+                          ? 'bg-slate-700 text-white shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {t('sellerProductEditor.warrantyOptionNo')}
+                    </button>
+                  </div>
+                </div>
+
+                {warrantyEnabled ? (
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <label className="block font-semibold">{t('sellerProductEditor.warrantyHoursLabel')}</label>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {WARRANTY_PRESET_HOURS.map((hrs) => {
+                          const label =
+                            hrs === 168
+                              ? `7 ${t('sellerProductEditor.daysUnit')} (168h)`
+                              : hrs === 720
+                                ? `30 ${t('sellerProductEditor.daysUnit')} (720h)`
+                                : `${hrs}h`;
+                          const active = warrantyHours === hrs;
+                          return (
+                            <button
+                              key={hrs}
+                              type="button"
+                              onClick={() => setWarrantyHours(hrs)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                active
+                                  ? 'border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                        <div className="inline-flex items-center gap-1.5 ml-auto">
+                          <span className="text-[11px] text-muted-foreground font-medium">
+                            {t('sellerProductEditor.warrantyCustomHoursLabel')}:
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={8760}
+                            data-testid="seller-editor-warranty-hours-input"
+                            value={warrantyHours}
+                            onChange={(e) => {
+                              const parsed = parseInt(e.target.value, 10);
+                              setWarrantyHours(Number.isFinite(parsed) ? Math.max(1, Math.min(8760, parsed)) : 1);
+                            }}
+                            className="w-20 px-2 py-1 rounded-lg border border-border bg-background text-center font-mono font-bold"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="font-semibold">{t('sellerProductEditor.warrantyPolicyTextLabel')}</label>
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          {warrantyPolicyText.length}/2000
+                        </span>
+                      </div>
+                      <textarea
+                        rows={3}
+                        maxLength={2000}
+                        data-testid="seller-editor-warranty-policy-input"
+                        value={warrantyPolicyText}
+                        onChange={(e) => setWarrantyPolicyText(e.target.value)}
+                        placeholder={t('sellerProductEditor.warrantyPolicyTextPlaceholder')}
+                        className="w-full px-3 py-2 rounded-xl border border-border bg-background focus:outline-none focus:border-primary leading-relaxed"
+                      />
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        {t('sellerProductEditor.warrantyPolicyTextHelper')}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p
+                    data-testid="seller-editor-no-warranty-notice"
+                    className="text-[11px] text-muted-foreground"
+                  >
+                    {t('sellerProductEditor.noWarrantyNotice')}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* 5. Daily / Cycle Billing (Direct SePay Required) */}

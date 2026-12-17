@@ -593,6 +593,9 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
     // Upgrade sellers columns (3 balance buckets: pending_balance_core, available_balance_core, withdrawn_balance_core)
     await db.prepare("ALTER TABLE sellers ADD COLUMN available_balance_core REAL NOT NULL DEFAULT 0;").run().catch(() => {});
     await db.prepare("ALTER TABLE sellers ADD COLUMN withdrawn_balance_core REAL NOT NULL DEFAULT 0;").run().catch(() => {});
+    // Upgrade seller_products columns (Migration 0115: warranty_policy_text, usage_guide_text)
+    await db.prepare("ALTER TABLE seller_products ADD COLUMN warranty_policy_text TEXT DEFAULT NULL;").run().catch(() => {});
+    await db.prepare("ALTER TABLE seller_products ADD COLUMN usage_guide_text TEXT DEFAULT NULL;").run().catch(() => {});
 
     // Upgrade seller_orders columns (parent order link, escrow hold, platform fee, SePay)
     await db.prepare("ALTER TABLE seller_orders ADD COLUMN parent_order_id TEXT;").run().catch(() => {});
@@ -5492,6 +5495,8 @@ export async function loadAllStoreProductsD1(
           sp.warehouse_address,
           sp.warranty_type,
           sp.warranty_hours,
+          sp.warranty_policy_text,
+          sp.usage_guide_text,
           sp.delivery_type,
           sp.billing_mode,
           sp.billing_interval_hours,
@@ -5503,6 +5508,8 @@ export async function loadAllStoreProductsD1(
           sp.origin_seller_id,
           s.owner_member_id AS seller_owner_member_id,
           s.status AS seller_status,
+          s.avatar_url AS seller_avatar_url,
+          COALESCE(s.reputation_score, 100) AS seller_reputation_score,
           COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
           COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
           COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
@@ -5659,12 +5666,14 @@ export async function loadAllStoreProductsD1(
             sp.description, sp.price_core, sp.price_core AS current_price,
             sp.original_price_core, sp.original_price_core AS original_price,
             COALESCE(sp.product_type, 'digital') AS product_type,
-            sp.weight_grams, sp.warehouse_address, sp.warranty_type, sp.warranty_hours, sp.delivery_type,
+            sp.weight_grams, sp.warehouse_address, sp.warranty_type, sp.warranty_hours, sp.warranty_policy_text, sp.usage_guide_text, sp.delivery_type,
             sp.billing_mode, sp.billing_interval_hours, sp.billing_unit_price_core,
             sp.billing_deposit_core, sp.billing_grace_minutes,
             COALESCE(sp.is_affiliate, 0) AS is_affiliate, sp.origin_product_id, sp.origin_seller_id,
             s.owner_member_id AS seller_owner_member_id,
             s.status AS seller_status,
+            s.avatar_url AS seller_avatar_url,
+            COALESCE(s.reputation_score, 100) AS seller_reputation_score,
             COALESCE(s.banner_preset, 'aurora_indigo') AS _s_banner_preset,
             COALESCE(s.holiday_opt_in, 0) AS _s_holiday_opt_in,
             COALESCE(s.holiday_fx_enabled, 1) AS _s_holiday_fx_enabled,
@@ -5698,7 +5707,16 @@ export async function loadAllStoreProductsD1(
           ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC
         `;
         sellerRes = await db.prepare(fallbackSql).all().catch(async () =>
-          db.prepare(fallbackSql.replace('sp.external_platform, sp.external_domain, ', '')).all().catch(() => null)
+          db
+            .prepare(
+              fallbackSql
+                .replace('sp.external_platform, sp.external_domain, ', '')
+                .replace('sp.warranty_policy_text, sp.usage_guide_text, ', '')
+                .replace('s.avatar_url AS seller_avatar_url,', '')
+                .replace('COALESCE(s.reputation_score, 100) AS seller_reputation_score,', '')
+            )
+            .all()
+            .catch(() => null)
         );
       } catch {}
     }

@@ -2395,6 +2395,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/san-gia/' ||
         pathname === '/en/san-gia' ||
         pathname === '/en/san-gia/' ||
+        (pathname.startsWith('/san-pham/') && pathname.length > '/san-pham/'.length) ||
+        (pathname.startsWith('/product/') && pathname.length > '/product/'.length) ||
         pathname.startsWith('/gian-hang/') ||
         pathname === '/en/store' ||
         pathname === '/en' ||

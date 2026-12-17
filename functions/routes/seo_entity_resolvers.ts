@@ -53,6 +53,196 @@ export interface SeoResolveParams {
   storefrontPathOverride?: StorefrontPathOverride;
 }
 
+interface SeoResolvedProduct {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  originalPrice: number;
+  stockQuantity: number;
+  categoryName: string;
+  coverImage: string;
+  sellerName: string | null;
+  sellerSlug: string | null;
+  source: 'seller_products' | 'store_products';
+}
+
+async function resolveProductEntityForSeo(
+  db: D1Database,
+  rawId: string
+): Promise<SeoResolvedProduct | null> {
+  const cleanId = String(rawId || '').trim();
+  if (!cleanId) return null;
+
+  const sp = await db
+    .prepare(
+      `SELECT sp.id, sp.name, sp.description, sp.price_core, sp.original_price_core,
+              sp.cover_url, sp.images_json, sp.category_name, sp.game_name,
+              sp.product_type, sp.fulfillment_mode, sp.stock_quantity,
+              s.name AS seller_name, s.slug AS seller_slug,
+              (SELECT COUNT(*) FROM seller_codes sc
+               WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
+                 AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL) AS code_stock_count
+       FROM seller_products sp
+       LEFT JOIN sellers s ON sp.seller_id = s.id
+       WHERE (sp.id = ? OR LOWER(sp.id) = LOWER(?))
+         AND UPPER(sp.status) IN ('APPROVED', 'ACTIVE')
+         AND COALESCE(sp.is_paused, 0) = 0
+         AND sp.deleted_at IS NULL
+         AND (s.id IS NULL OR (s.deleted_at IS NULL AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')))
+       LIMIT 1`
+    )
+    .bind(cleanId, cleanId)
+    .first<any>()
+    .catch(() => null);
+
+  if (sp) {
+    let coverImage = '';
+    try {
+      const parsedImgs = JSON.parse(sp.images_json || '[]');
+      if (Array.isArray(parsedImgs)) {
+        const firstImg = parsedImgs.find((u: unknown) => typeof u === 'string' && u.trim());
+        if (firstImg) coverImage = String(firstImg).trim();
+      }
+    } catch {}
+    if (!coverImage && sp.cover_url) {
+      coverImage = String(sp.cover_url).trim();
+    }
+    const fMode = String(sp.fulfillment_mode || '').toUpperCase();
+    const isManualOrPhysical =
+      String(sp.product_type || '').toLowerCase() === 'physical' || fMode === 'MANUAL_SERVICE';
+    const stockQuantity =
+      fMode === 'EXTERNAL_LINK'
+        ? 1
+        : isManualOrPhysical
+          ? Math.max(0, Number(sp.stock_quantity ?? 0))
+          : Math.max(0, Number(sp.code_stock_count ?? sp.stock_quantity ?? 0));
+
+    return {
+      id: String(sp.id),
+      name: String(sp.name || ''),
+      description: sp.description ? String(sp.description).trim() : '',
+      price: Math.max(0, Number(sp.price_core || 0)),
+      originalPrice: Math.max(0, Number(sp.original_price_core || sp.price_core || 0)),
+      stockQuantity,
+      categoryName: String(sp.category_name || sp.game_name || '').trim(),
+      coverImage: coverImage || '/og-image.jpg',
+      sellerName: sp.seller_name ? String(sp.seller_name).trim() : null,
+      sellerSlug: sp.seller_slug ? String(sp.seller_slug).trim() : null,
+      source: 'seller_products',
+    };
+  }
+
+  const legacy = await db
+    .prepare(
+      `SELECT id, title, game_slug, game_name, description, current_price, original_price,
+              discount_percent, stock_quantity, cover_image_url, game_icon_url
+       FROM store_products
+       WHERE id = ?
+       LIMIT 1`
+    )
+    .bind(cleanId)
+    .first<any>()
+    .catch(() => null);
+
+  if (!legacy) return null;
+
+  return {
+    id: String(legacy.id),
+    name: String(legacy.title || ''),
+    description: legacy.description ? String(legacy.description).trim() : '',
+    price: Math.max(0, Number(legacy.current_price || 0)),
+    originalPrice: Math.max(0, Number(legacy.original_price || legacy.current_price || 0)),
+    stockQuantity: Math.max(0, Number(legacy.stock_quantity || 0)),
+    categoryName: String(legacy.game_name || '').trim(),
+    coverImage: String(legacy.cover_image_url || legacy.game_icon_url || '/og-image.jpg').trim(),
+    sellerName: null,
+    sellerSlug: null,
+    source: 'store_products',
+  };
+}
+
+function buildProductSeoResult(params: {
+  prod: SeoResolvedProduct;
+  canonicalPath: string;
+  origin: string;
+  brandName: string;
+  coreUnit: string;
+  langPrefix: string;
+  isVi: boolean;
+}): SeoPageMetaResult {
+  const { prod, canonicalPath, origin, brandName, coreUnit, langPrefix, isVi } = params;
+  const priceStr =
+    prod.price > 0
+      ? `${prod.price.toLocaleString(isVi ? 'vi-VN' : 'en-US')} ${coreUnit}`
+      : brandName;
+  const title = `${prod.name} — ${priceStr} | ${brandName}`;
+  const rawDesc = prod.description
+    ? prod.description.replace(/\s+/g, ' ').slice(0, 160)
+    : `${prod.name} — ${priceStr}${prod.sellerName ? ` (${prod.sellerName})` : ''} | ${brandName}`;
+  const ogImage = prod.coverImage || '/og-image.jpg';
+  const absoluteImg = ogImage.startsWith('http')
+    ? ogImage
+    : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
+  const homeUrl = `${origin}${langPrefix ? `${langPrefix}/` : '/'}`;
+  const storeUrl = `${origin}${langPrefix}/store`;
+  const productUrl = `${origin}${canonicalPath}`;
+
+  const offerSchema: Record<string, any> = {
+    '@type': 'Offer',
+    url: productUrl,
+    priceCurrency: 'VND',
+    price: String(prod.price),
+    availability:
+      prod.stockQuantity > 0
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+  };
+  if (prod.sellerName) {
+    offerSchema.seller = {
+      '@type': 'Organization',
+      name: prod.sellerName,
+      ...(prod.sellerSlug ? { url: `${origin}${langPrefix}/gian-hang/${encodeURIComponent(prod.sellerSlug)}` } : {}),
+    };
+  }
+
+  const productSchema: Record<string, any> = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: prod.name,
+    image: [absoluteImg],
+    sku: prod.id,
+    offers: offerSchema,
+  };
+  if (prod.description) {
+    productSchema.description = prod.description.slice(0, 500);
+  }
+  if (prod.categoryName) {
+    productSchema.category = prod.categoryName;
+  }
+  if (prod.sellerName) {
+    productSchema.brand = { '@type': 'Brand', name: prod.sellerName };
+  }
+
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: homeUrl },
+      { '@type': 'ListItem', position: 2, name: 'Store', item: storeUrl },
+      { '@type': 'ListItem', position: 3, name: prod.name, item: productUrl },
+    ],
+  };
+
+  return {
+    title,
+    description: rawDesc,
+    canonicalPath,
+    ogImage,
+    extraLdJson: [productSchema, breadcrumbSchema],
+  };
+}
+
 /**
  * Resolves dynamic D1 entity metadata and Schema.org JSON-LD payloads for SSR HTML routes.
  */
@@ -189,10 +379,105 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     return { title, description, canonicalPath: '/giveaways', ogImage: '/og-image.jpg', extraLdJson: giveawayListSchema };
   }
 
-  if (pathname === '/store' || pathname.startsWith('/store/') || pathname === '/vi/store' || pathname.startsWith('/vi/store/')) {
-    const isViStoreRoute = pathname === '/vi/store' || pathname.startsWith('/vi/store/');
-    const storePrefix = isViStoreRoute ? '/vi' : '';
-    const pkgIdParam = (url.searchParams.get('pkg') || url.searchParams.get('package') || url.searchParams.get('product') || url.searchParams.get('prod') || '').trim();
+  // Dedicated Product Sales Page SSR: /{lang}/san-pham/:id, /san-pham/:id, /{lang}/product/:id, /product/:id
+  // Strictly excludes /san-pham-cam-ban (prohibited items policy route).
+  const isProhibitedRoute = /\/san-pham-cam-ban(?:\/|$)/i.test(pathname);
+  const productRouteMatch = !isProhibitedRoute
+    ? /^\/(?:(vi|en|zh|lo|th|ru)\/)?(san-pham|product)\/([^/?#]+)\/?$/i.exec(pathname)
+    : null;
+  if (productRouteMatch) {
+    const langSeg = productRouteMatch[1] ? productRouteMatch[1].toLowerCase() : '';
+    const routeSegment = productRouteMatch[2].toLowerCase();
+    let rawProductId = String(productRouteMatch[3] || '').trim();
+    try {
+      rawProductId = decodeURIComponent(rawProductId).trim();
+    } catch {
+      // Keep raw token safely without throwing URIError on malformed percent-encoding
+    }
+    const langPrefix = langSeg && langSeg !== 'en' ? `/${langSeg}` : langSeg === 'en' ? '/en' : '';
+    const fallbackCanonical = `${langPrefix}/${routeSegment}/${encodeURIComponent(rawProductId)}`;
+
+    if (env.DB && rawProductId) {
+      try {
+        const matchedProd = await resolveProductEntityForSeo(env.DB, rawProductId);
+        if (matchedProd) {
+          const canonicalPath = `${langPrefix}/${routeSegment}/${encodeURIComponent(matchedProd.id)}`;
+          return buildProductSeoResult({
+            prod: matchedProd,
+            canonicalPath,
+            origin,
+            brandName,
+            coreUnit,
+            langPrefix,
+            isVi: langSeg === 'vi',
+          });
+        }
+      } catch (e) {
+        console.warn('[Edge Worker] Error resolving product page OG meta:', e);
+      }
+    }
+
+    const fallbackTitle = `${rawProductId || 'Product'} | ${brandName}`;
+    const fallbackDesc = `${brandName} — ${brand.taglineEn}`;
+    return {
+      title: fallbackTitle,
+      description: fallbackDesc,
+      canonicalPath: fallbackCanonical,
+      ogImage: '/og-image.jpg',
+      extraLdJson: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}${langPrefix ? `${langPrefix}/` : '/'}` },
+            { '@type': 'ListItem', position: 2, name: 'Store', item: `${origin}${langPrefix}/store` },
+          ],
+        },
+      ],
+    };
+  }
+
+  // Root / lang-root ?pkg=:id SSR (when users share /?pkg=:id or /{lang}/?pkg=:id product links)
+  const rootLangMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/?)?$/i.exec(pathname);
+  const rootPkgParam = rootLangMatch
+    ? (url.searchParams.get('pkg') || url.searchParams.get('package') || url.searchParams.get('product') || url.searchParams.get('prod') || '').trim()
+    : '';
+  if (rootLangMatch && rootPkgParam && env.DB) {
+    const rootLangSeg = rootLangMatch[1] ? rootLangMatch[1].toLowerCase() : '';
+    const rootPrefix = rootLangSeg ? `/${rootLangSeg}` : '';
+    try {
+      const matchedProd = await resolveProductEntityForSeo(env.DB, rootPkgParam);
+      if (matchedProd) {
+        return buildProductSeoResult({
+          prod: matchedProd,
+          canonicalPath: `${rootPrefix}/?pkg=${encodeURIComponent(matchedProd.id)}`,
+          origin,
+          brandName,
+          coreUnit,
+          langPrefix: rootPrefix,
+          isVi: rootLangSeg === 'vi',
+        });
+      }
+    } catch (e) {
+      console.warn('[Edge Worker] Error resolving root ?pkg OG meta:', e);
+    }
+  }
+
+  const storeRouteMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?store(?:\/|$)/i.exec(pathname);
+  const storePkgParamEarly = storeRouteMatch
+    ? (url.searchParams.get('pkg') || url.searchParams.get('package') || url.searchParams.get('product') || url.searchParams.get('prod') || '').trim()
+    : '';
+  const isBaseOrViEnStoreRoute =
+    Boolean(storeRouteMatch) &&
+    (!storeRouteMatch?.[1] ||
+      storeRouteMatch[1].toLowerCase() === 'vi' ||
+      storeRouteMatch[1].toLowerCase() === 'en' ||
+      Boolean(storePkgParamEarly));
+  if (storeRouteMatch && isBaseOrViEnStoreRoute) {
+    const storeLangSeg = storeRouteMatch[1] ? storeRouteMatch[1].toLowerCase() : '';
+    const isViStoreRoute = storeLangSeg === 'vi';
+    const storePrefix = storeLangSeg ? `/${storeLangSeg}` : '';
+    const pkgIdParam = storePkgParamEarly;
 
     let title = isViStoreRoute
       ? `Digital Store & 24/7 Automated Commerce | ${brandName}`
@@ -205,22 +490,17 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
     if (env.DB && pkgIdParam) {
       try {
-        let matchedPkg: any = null;
-        if (pkgIdParam) {
-          matchedPkg = await env.DB.prepare(
-            'SELECT id, title, game_slug, game_name, current_price, original_price, discount_percent, stock_quantity, cover_image_url, game_icon_url FROM store_products WHERE id = ? LIMIT 1'
-          ).bind(pkgIdParam).first<any>().catch(() => null);
-        }
-
-        if (matchedPkg) {
-          const priceStr = matchedPkg.current_price ? `${Number(matchedPkg.current_price).toLocaleString(isViStoreRoute ? 'vi-VN' : 'en-US')} ${coreUnit}` : 'Best Price';
-          const gName = matchedPkg.game_name || '';
-          title = `${matchedPkg.title} — ${priceStr} | ${gName} | ${brandName}`;
-          description = isViStoreRoute
-            ? `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. 100% instant delivery on ${brandName}.`
-            : `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. Instant 0s delivery on ${brandName}.`;
-          canonical = `${storePrefix}/store?pkg=${encodeURIComponent(matchedPkg.id)}`;
-          ogImage = matchedPkg.cover_image_url || matchedPkg.game_icon_url || '/og-image.jpg';
+        const matchedProd = await resolveProductEntityForSeo(env.DB, pkgIdParam);
+        if (matchedProd) {
+          return buildProductSeoResult({
+            prod: matchedProd,
+            canonicalPath: `${storePrefix}/store?pkg=${encodeURIComponent(matchedProd.id)}`,
+            origin,
+            brandName,
+            coreUnit,
+            langPrefix: storePrefix,
+            isVi: isViStoreRoute,
+          });
         }
       } catch (e) {
         console.warn('[Edge Worker] Error resolving store package OG meta:', e);

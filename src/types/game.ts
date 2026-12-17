@@ -245,6 +245,12 @@ export interface StoreProduct {
   show_guide_link?: boolean;
   show_warranty?: boolean;
   warranty_text?: string;
+  warranty_hours?: number | null;
+  warranty_type?: string | null;
+  warranty_policy_text?: string | null;
+  usage_guide_text?: string | null;
+  seller_avatar_url?: string | null;
+  seller_reputation_score?: number | null;
   packages?: ProductPackageVariant[];
   use_template?: boolean;
   sale_mode?: 'normal' | 'escalating';
@@ -431,6 +437,13 @@ export interface UtilityProduct {
   show_guide_link?: boolean;
   show_warranty?: boolean;
   warranty_text?: string;
+  warranty_hours?: number | null;
+  warranty_type?: string | null;
+  warranty_policy_text?: string | null;
+  usage_guide_text?: string | null;
+  seller_avatar_url?: string | null;
+  seller_reputation_score?: number | null;
+  payment_active_gateways?: string[];
   packages?: ProductPackageVariant[];
   use_template?: boolean;
   sale_mode?: 'normal' | 'escalating';
