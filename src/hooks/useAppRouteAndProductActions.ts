@@ -470,7 +470,7 @@ export function useAppProductSelector({
 export interface UseAppProductPageNavigationParams {
   language: string;
   popStateSeqRef: MutableRefObject<number>;
-  setCurrentTab: Dispatch<SetStateAction<string>>;
+  setCurrentTab: Dispatch<SetStateAction<'mall' | 'seller' | 'admin'>>;
   setMallSubView: Dispatch<SetStateAction<MallSubView>>;
   setSelectedProduct: Dispatch<SetStateAction<StoreProduct | null>>;
   setSimilarSourceProduct: Dispatch<SetStateAction<StoreProduct | null>>;
