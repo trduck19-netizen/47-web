@@ -19,7 +19,9 @@ import { isWebAuthnSupported, loginWithPasskeyFlow } from '../utils/webauthnClie
 import { calculatePasswordStrength, isValidUsername, isValidEmail } from '../utils/cryptoUtils';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
+import { useBrand } from '../context/BrandContext';
 import { getStorefrontLangPrefix } from '../i18n/storefrontMultilangText';
+import { CinematicAuthShell } from './auth/CinematicAuthShell';
 
 const ENV_GOOGLE_CLIENT_ID = String(import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 const GOOGLE_CLIENT_ID_SUFFIX = '.apps.googleusercontent.com';
@@ -46,6 +48,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onShowToast,
 }) => {
   const { t, language } = useLanguage();
+  const { brand } = useBrand();
   const [tab, setTab] = useState<'login' | 'register' | 'forgot'>('login');
 
   // Login Form
@@ -609,561 +612,559 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (typeof document === 'undefined') return null;
 
+  const shellHeading =
+    tab === 'login'
+      ? brand.shortName || brand.brandName || t('authStrict.k29')
+      : tab === 'register'
+        ? t('authStrict.k30')
+        : t('authStrict.k31');
+
+  const shellSubtitle =
+    tab === 'login'
+      ? t('authStrict.k32')
+      : tab === 'register'
+        ? t('authStrict.k33')
+        : t('authStrict.k34');
+
   return (
     <AccessibleModalShell
       isOpen={isOpen}
       onClose={() => onClose('cancel')}
       labelledBy="auth-modal-title"
       backdropTone="dark"
-      containerClassName="items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
-      panelClassName="w-full max-w-md bg-card border-t sm:border border-border/90 rounded-t-[28px] sm:rounded-3xl overflow-hidden shadow-2xl animate-scale-in flex flex-col max-h-[90dvh]"
+      containerClassName="p-0 items-stretch justify-stretch animate-fade-in"
+      panelClassName="w-screen h-dvh max-w-none rounded-none border-0 bg-black overflow-y-auto shadow-none"
     >
-        {/* Header - Fixed at top */}
-        <div className="p-3.5 sm:p-5 pb-3 sm:pb-4 border-b border-border/70 bg-card/95 backdrop-blur-md shrink-0 sticky top-0 z-20">
-          {/* Mobile Sheet Indicator */}
-          <div className="w-12 h-1.5 bg-slate-600/60 rounded-full mx-auto mb-2 sm:hidden shrink-0" />
-
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary-light border border-primary/25 flex items-center justify-center shadow-sm shrink-0">
-                <User className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 id="auth-modal-title" className="font-heading font-extrabold text-base sm:text-lg text-foreground truncate">
-                  {tab === 'login' && t('authStrict.k29')}
-                  {tab === 'register' && t('authStrict.k30')}
-                  {tab === 'forgot' && t('authStrict.k31')}
-                </h1>
-                <p className="text-xs text-muted-foreground truncate">
-                  {tab === 'login' && t('authStrict.k32')}
-                  {tab === 'register' && t('authStrict.k33')}
-                  {tab === 'forgot' && t('authStrict.k34')}
-                </p>
-              </div>
-            </div>
-
-            {/* High-visibility Close Button */}
-            <button
-              type="button"
-              onClick={() => onClose('cancel')}
-              className="p-2 sm:p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600 shadow-md cursor-pointer transition-all active:scale-90 flex items-center justify-center shrink-0"
-              aria-label={t('authStrict.k35')}
-              title={t('authStrict.k36')}
-            >
-              <X className="w-5 h-5 text-white" />
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Tabs Switcher */}
-        <div className="px-5 sm:px-6 pt-4">
-          <div className="flex rounded-2xl bg-muted/60 p-1 border border-border">
-            <button
-              onClick={() => {
-                setTab('login');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                tab === 'login'
-                  ? 'bg-primary text-white shadow-glow-primary'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t('authStrict.k37')}
-            </button>
-            <button
-              onClick={() => {
-                setTab('register');
-                setErrorMessage(null);
-              }}
-              className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                tab === 'register'
-                  ? 'bg-primary text-white shadow-glow-primary'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t('authStrict.k38')}
-            </button>
-          </div>
+      <CinematicAuthShell
+        mode="storefront"
+        titleId="auth-modal-title"
+        badgeText={t('cinematicAuth.memberGateChip')}
+        heading={shellHeading}
+        subtitle={shellSubtitle}
+        onClose={() => onClose('cancel')}
+        closeLabel={t('authStrict.k35')}
+      >
+        {/* Sharp-edge Login / Register Tab Switcher */}
+        <div className="cinematic-auth-tabs" role="tablist" aria-label={t('authStrict.k29')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'login'}
+            data-active={tab === 'login' ? 'true' : 'false'}
+            onClick={() => {
+              setTab('login');
+              setErrorMessage(null);
+            }}
+            className="cinematic-auth-tab"
+          >
+            {t('authStrict.k37')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'register'}
+            data-active={tab === 'register' ? 'true' : 'false'}
+            onClick={() => {
+              setTab('register');
+              setErrorMessage(null);
+            }}
+            className="cinematic-auth-tab"
+          >
+            {t('authStrict.k38')}
+          </button>
         </div>
 
         {/* Error Notification Banner */}
         {errorMessage && (
-          <div className="mx-5 sm:mx-6 mt-3 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center justify-between gap-2 animate-fade-in">
+          <div className="mb-4 p-3 bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs flex items-center justify-between gap-2 animate-fade-in">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
               <span>{errorMessage}</span>
             </div>
             <button
+              type="button"
               onClick={() => setErrorMessage(null)}
-              className="text-muted-foreground hover:text-rose-400"
+              aria-label={t('authStrict.k35')}
+              className="text-white/60 hover:text-rose-300 cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        {/* Scrollable Form Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-          {/* ==================== TAB 1: LOGIN ==================== */}
-          {tab === 'login' && (
-            <form onSubmit={handleLoginSubmit} className="space-y-4 animate-fade-in">
-              {/* Identifier Input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-foreground">
-                  {t('authStrict.k39')} <span className="text-accent">*</span>
+        {/* ==================== TAB 1: LOGIN ==================== */}
+        {tab === 'login' && (
+          <form onSubmit={handleLoginSubmit} className="space-y-4 animate-fade-in">
+            {/* Identifier Input */}
+            <div>
+              <label htmlFor="storefront-login-identifier" className="cinematic-auth-label">
+                {t('authStrict.k39')} <span className="text-[var(--brand-accent)]">*</span>
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="storefront-login-identifier"
+                  type="text"
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  placeholder={t('authStrict.k40')}
+                  required
+                  autoComplete="username"
+                  className="cinematic-auth-input"
+                />
+              </div>
+            </div>
+
+            {/* Password Input */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label htmlFor="storefront-login-password" className="cinematic-auth-label mb-0">
+                  {t('authStrict.k41')} <span className="text-[var(--brand-accent)]">*</span>
                 </label>
-                <div className="relative">
-                  <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                    placeholder={t('authStrict.k40')}
-                    required
-                    autoComplete="username"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Password Input */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-foreground">
-                    {t('authStrict.k41')} <span className="text-accent">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    data-testid="auth-forgot-password-btn"
-                    onClick={() => {
-                      setTab('forgot');
-                      setForgotStep(1);
-                      setForgotIdentifier(loginIdentifier);
-                      setErrorMessage(null);
-                    }}
-                    className="text-xs font-semibold text-[#ee4d2d] hover:underline cursor-pointer"
-                  >
-                    {t('authStrict.forgotPassword')}
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                  <input
-                    type={showLoginPassword ? 'text' : 'password'}
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder={t('authStrict.k42')}
-                    required
-                    autoComplete="current-password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowLoginPassword(!showLoginPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-900 cursor-pointer"
-                  >
-                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Remember Me Checkbox */}
-              <div className="pt-1">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-border text-primary focus:ring-primary focus:ring-offset-background"
-                  />
-                  <span className="text-xs text-muted-foreground">{t('authStrict.k43')}</span>
-                </label>
-              </div>
-
-              {/* Turnstile Security Widget */}
-              {isLoginTurnstileEnabled && (turnstileSiteKey ? (
-                <div className="flex justify-center my-2 min-h-[65px]">
-                  <div id="turnstile-login-container"></div>
-                </div>
-              ) : (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs text-center">
-                  {t('auth.turnstileLoginNotConfigured')}
-                </div>
-              ))}
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isLoading || isTurnstileConfigLoading || (isLoginTurnstileEnabled ? (turnstileSiteKey ? !loginTurnstileToken : true) : false)}
-                className="w-full py-3.5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
-              >
-                {isLoading ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>{t('authStrict.k44')}</span>
-                  </>
-                ) : (
-                  <span>{t('authStrict.k45')}</span>
-                )}
-              </button>
-
-              {/* Passkey Sign-in Button (WebAuthn) */}
-              {passkeySupported && (
                 <button
                   type="button"
-                  onClick={() => void handlePasskeyLogin()}
-                  disabled={isLoading || isPasskeyLoading}
-                  className="w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  data-testid="auth-forgot-password-btn"
+                  onClick={() => {
+                    setTab('forgot');
+                    setForgotStep(1);
+                    setForgotIdentifier(loginIdentifier);
+                    setErrorMessage(null);
+                  }}
+                  className="text-xs font-mono tracking-wide text-[var(--brand-accent)] hover:underline cursor-pointer"
                 >
-                  {isPasskeyLoading ? (
-                    <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
-                  ) : (
-                    <Fingerprint className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{isPasskeyLoading ? t('passkeyUi.loginBusy') : t('passkeyUi.loginBtn')}</span>
+                  {t('authStrict.forgotPassword')}
                 </button>
-              )}
+              </div>
+              <div className="relative">
+                <Lock className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="storefront-login-password"
+                  type={showLoginPassword ? 'text' : 'password'}
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder={t('authStrict.k42')}
+                  required
+                  autoComplete="current-password"
+                  className="cinematic-auth-input pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowLoginPassword(!showLoginPassword)}
+                  aria-label={t('authStrict.k41')}
+                  aria-pressed={showLoginPassword}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                >
+                  {showLoginPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
 
-              {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
-              {IS_GOOGLE_OAUTH_ENABLED && (
+            {/* Remember Me Checkbox */}
+            <div className="pt-1">
+              <label className="flex items-center gap-2 cursor-pointer select-none text-white/75">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="w-4 h-4 border-white/40 bg-transparent accent-[var(--brand-accent)]"
+                />
+                <span className="text-xs">{t('authStrict.k43')}</span>
+              </label>
+            </div>
+
+            {/* Turnstile Security Widget */}
+            {isLoginTurnstileEnabled && (turnstileSiteKey ? (
+              <div className="flex justify-center my-2 min-h-[65px]">
+                <div id="turnstile-login-container"></div>
+              </div>
+            ) : (
+              <div className="p-3 bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs text-center">
+                {t('auth.turnstileLoginNotConfigured')}
+              </div>
+            ))}
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={isLoading || isTurnstileConfigLoading || (isLoginTurnstileEnabled ? (turnstileSiteKey ? !loginTurnstileToken : true) : false)}
+              className="cinematic-auth-primary-btn mt-2"
+            >
+              {isLoading ? (
                 <>
-                  <div className="relative my-3 flex items-center justify-center">
-                    <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border/80"></div></div>
-                    <div className="relative bg-card px-3 text-[11px] text-muted-foreground uppercase">{t('authStrict.k46')}</div>
-                  </div>
-
-                  <div ref={googleLoginBtnRef} className="w-full flex justify-center min-h-[40px]" />
-
-                  <button
-                    type="button"
-                    onClick={handleGoogleButtonClick}
-                    disabled={isLoading}
-                    className="w-full py-2 sm:py-2.5 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 active:scale-98"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                    </svg>
-                    <span>{t('authExtra.continueWithGoogle')}</span>
-                  </button>
+                  <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>{t('authStrict.k44')}</span>
                 </>
+              ) : (
+                <span>{t('authStrict.k45')}</span>
               )}
-            </form>
-          )}
+            </button>
 
-          {/* ==================== TAB 2: REGISTER ==================== */}
-          {tab === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3.5 animate-fade-in">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Username */}
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-foreground">
-                    {t('authStrict.k47')} <span className="text-accent">*</span>
+            {/* Passkey Sign-in Button (WebAuthn) */}
+            {passkeySupported && (
+              <button
+                type="button"
+                onClick={() => void handlePasskeyLogin()}
+                disabled={isLoading || isPasskeyLoading}
+                className="cinematic-auth-secondary-btn"
+              >
+                {isPasskeyLoading ? (
+                  <RefreshCw className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <Fingerprint className="w-4 h-4 shrink-0 text-[var(--brand-accent)]" aria-hidden="true" />
+                )}
+                <span>{isPasskeyLoading ? t('passkeyUi.loginBusy') : t('passkeyUi.loginBtn')}</span>
+              </button>
+            )}
+
+            {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
+            {IS_GOOGLE_OAUTH_ENABLED && (
+              <>
+                <div className="relative my-3 flex items-center justify-center">
+                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/15"></div></div>
+                  <div className="relative bg-black/80 px-3 text-[11px] font-mono tracking-widest text-white/55 uppercase">{t('authStrict.k46')}</div>
+                </div>
+
+                <div ref={googleLoginBtnRef} className="w-full flex justify-center min-h-[40px]" />
+
+                <button
+                  type="button"
+                  onClick={handleGoogleButtonClick}
+                  disabled={isLoading}
+                  className="cinematic-auth-secondary-btn"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                  </svg>
+                  <span>{t('authExtra.continueWithGoogle')}</span>
+                </button>
+              </>
+            )}
+          </form>
+        )}
+
+        {/* ==================== TAB 2: REGISTER ==================== */}
+        {tab === 'register' && (
+          <form onSubmit={handleRegisterSubmit} className="space-y-3.5 animate-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Username */}
+              <div>
+                <label htmlFor="storefront-reg-username" className="cinematic-auth-label">
+                  {t('authStrict.k47')} <span className="text-[var(--brand-accent)]">*</span>
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="storefront-reg-username"
+                    type="text"
+                    value={regUsername}
+                    onChange={(e) => setRegUsername(e.target.value)}
+                    placeholder={t('authStrict.k48')}
+                    required
+                    autoComplete="username"
+                    className="cinematic-auth-input"
+                  />
+                </div>
+              </div>
+
+              {/* Display Name */}
+              <div>
+                <label htmlFor="storefront-reg-display" className="cinematic-auth-label">
+                  {t('authStrict.k49')}
+                </label>
+                <input
+                  id="storefront-reg-display"
+                  type="text"
+                  value={regDisplayName}
+                  onChange={(e) => setRegDisplayName(e.target.value)}
+                  placeholder={t('authStrict.k50')}
+                  className="cinematic-auth-input cinematic-auth-input-plain"
+                />
+              </div>
+            </div>
+
+            {/* Email */}
+            <div>
+              <label htmlFor="storefront-reg-email" className="cinematic-auth-label">
+                {t('auth.emailLabel')} <span className="text-[var(--brand-accent)]">*</span>
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="storefront-reg-email"
+                  type="email"
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  placeholder={t('auth.emailPlaceholder')}
+                  required
+                  className="cinematic-auth-input"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label htmlFor="storefront-reg-password" className="cinematic-auth-label">
+                {t('authStrict.k51')} <span className="text-[var(--brand-accent)]">*</span>
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="storefront-reg-password"
+                  type={showRegPassword ? 'text' : 'password'}
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                  placeholder={t('authStrict.k52')}
+                  required
+                  autoComplete="new-password"
+                  className="cinematic-auth-input pr-12"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowRegPassword(!showRegPassword)}
+                  aria-label={t('authStrict.k51')}
+                  aria-pressed={showRegPassword}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                >
+                  {showRegPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
+
+              {/* Password Strength Meter */}
+              {regPassword && (
+                <div className="space-y-1 pt-1.5">
+                  <div className="flex items-center justify-between text-[10px] font-mono">
+                    <span className="text-white/60">{t('authStrict.k53')}</span>
+                    <span className={`font-bold ${passwordStrength.color.split(' ')[1] || 'text-white'}`}>
+                      {localizedStrengthLabel}
+                    </span>
+                  </div>
+                  <div className="w-full h-1 bg-white/15 overflow-hidden">
+                    <div
+                      className={`h-full ${passwordStrength.color.split(' ')[0]} transition-all duration-300`}
+                      style={{ width: passwordStrength.barWidth }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Confirm Password */}
+            <div>
+              <label htmlFor="storefront-reg-confirm" className="cinematic-auth-label">
+                {t('authStrict.k54')} <span className="text-[var(--brand-accent)]">*</span>
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <input
+                  id="storefront-reg-confirm"
+                  type={showRegPassword ? 'text' : 'password'}
+                  value={regConfirmPassword}
+                  onChange={(e) => setRegConfirmPassword(e.target.value)}
+                  placeholder={t('authStrict.k55')}
+                  required
+                  autoComplete="new-password"
+                  className="cinematic-auth-input pr-10"
+                />
+                {regConfirmPassword && (
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                    {isConfirmPasswordMatch ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-rose-400" aria-hidden="true" />
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Terms Checkbox */}
+            <label className="flex items-start gap-2 pt-1 cursor-pointer select-none text-white/75">
+              <input
+                type="checkbox"
+                checked={agreeTerms}
+                onChange={(e) => setAgreeTerms(e.target.checked)}
+                className="w-4 h-4 mt-0.5 border-white/40 bg-transparent accent-[var(--brand-accent)]"
+              />
+              <span className="text-xs leading-relaxed">
+                {t('authStrict.k56')}
+                <a
+                  href={`${getStorefrontLangPrefix(language)}/dieu-khoan`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-semibold text-[var(--brand-accent)] hover:underline"
+                >
+                  {t('authStrict.k57')}
+                </a>
+                {t('authStrict.k58')}
+              </span>
+            </label>
+
+            {/* Turnstile Security Widget */}
+            {isRegisterTurnstileEnabled && (turnstileSiteKey ? (
+              <div className="flex justify-center my-2 min-h-[65px]">
+                <div id="turnstile-register-container"></div>
+              </div>
+            ) : (
+              <div className="p-3 bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs text-center">
+                {t('auth.turnstileRegisterNotConfigured')}
+              </div>
+            ))}
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={isLoading || isTurnstileConfigLoading || !isConfirmPasswordMatch || !agreeTerms || (isRegisterTurnstileEnabled ? (turnstileSiteKey ? !regTurnstileToken : true) : false)}
+              className="cinematic-auth-primary-btn mt-2"
+            >
+              {isLoading ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>{t('authStrict.k59')}</span>
+                </>
+              ) : (
+                <span>{t('authStrict.k60')}</span>
+              )}
+            </button>
+
+            {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
+            {IS_GOOGLE_OAUTH_ENABLED && (
+              <>
+                <div className="relative my-3 flex items-center justify-center">
+                  <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/15"></div></div>
+                  <div className="relative bg-black/80 px-3 text-[11px] font-mono tracking-widest text-white/55 uppercase">{t('authStrict.k61')}</div>
+                </div>
+
+                <div ref={googleRegBtnRef} className="w-full flex justify-center min-h-[40px]" />
+
+                <button
+                  type="button"
+                  onClick={handleGoogleButtonClick}
+                  disabled={isLoading}
+                  className="cinematic-auth-secondary-btn"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                  </svg>
+                  <span>{t('authExtra.signUpWithGoogle')}</span>
+                </button>
+              </>
+            )}
+          </form>
+        )}
+
+        {/* ==================== TAB 3: FORGOT PASSWORD ==================== */}
+        {tab === 'forgot' && (
+          <div className="space-y-4 animate-fade-in">
+            {forgotStep === 1 ? (
+              <form onSubmit={handleRequestOtp} className="space-y-4">
+                <div className="p-3.5 bg-white/5 border border-white/15 text-xs text-white/75 leading-relaxed">
+                  {t('authStrict.k62')}
+                </div>
+
+                <div>
+                  <label htmlFor="storefront-forgot-identifier" className="cinematic-auth-label">
+                    {t('authStrict.k63')} <span className="text-[var(--brand-accent)]">*</span>
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                    <Mail className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
                     <input
+                      id="storefront-forgot-identifier"
                       type="text"
-                      value={regUsername}
-                      onChange={(e) => setRegUsername(e.target.value)}
-                      placeholder={t('authStrict.k48')}
+                      value={forgotIdentifier}
+                      onChange={(e) => setForgotIdentifier(e.target.value)}
+                      placeholder={t('authStrict.k64')}
                       required
-                      autoComplete="username"
-                      className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
+                      className="cinematic-auth-input"
                     />
                   </div>
                 </div>
 
-                {/* Display Name */}
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-foreground">
-                    {t('authStrict.k49')}
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="cinematic-auth-primary-btn"
+                >
+                  {isLoading ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>{t('authStrict.k65')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <KeyRound className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('authStrict.k66')}</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleConfirmReset} className="space-y-4">
+                <div>
+                  <label htmlFor="storefront-forgot-otp" className="cinematic-auth-label">
+                    {t('authStrict.k67')} <span className="text-[var(--brand-accent)]">*</span>
                   </label>
                   <input
+                    id="storefront-forgot-otp"
                     type="text"
-                    value={regDisplayName}
-                    onChange={(e) => setRegDisplayName(e.target.value)}
-                    placeholder={t('authStrict.k50')}
-                    className="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                  />
-                </div>
-              </div>
-
-              {/* Email */}
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-foreground">
-                  {t('auth.emailLabel')} <span className="text-accent">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                  <input
-                    type="email"
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder={t('auth.emailPlaceholder')}
+                    value={forgotOtp}
+                    onChange={(e) => setForgotOtp(e.target.value)}
+                    placeholder={t('authStrict.k68')}
                     required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
+                    className="cinematic-auth-input cinematic-auth-input-plain font-mono tracking-widest text-center"
                   />
                 </div>
-              </div>
 
-              {/* Password */}
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-foreground">
-                  {t('authStrict.k51')} <span className="text-accent">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                <div>
+                  <label htmlFor="storefront-forgot-newpass" className="cinematic-auth-label">
+                    {t('authStrict.k69')} <span className="text-[var(--brand-accent)]">*</span>
+                  </label>
                   <input
-                    type={showRegPassword ? 'text' : 'password'}
-                    value={regPassword}
-                    onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder={t('authStrict.k52')}
+                    id="storefront-forgot-newpass"
+                    type="password"
+                    value={forgotNewPassword}
+                    onChange={(e) => setForgotNewPassword(e.target.value)}
+                    placeholder={t('authStrict.k70')}
                     required
                     autoComplete="new-password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
+                    className="cinematic-auth-input cinematic-auth-input-plain"
                   />
+                </div>
+
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowRegPassword(!showRegPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-900 cursor-pointer"
+                    onClick={() => setForgotStep(1)}
+                    className="cinematic-auth-secondary-btn !w-auto px-4"
                   >
-                    {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    {t('authStrict.k71')}
                   </button>
-                </div>
-
-                {/* Password Strength Meter */}
-                {regPassword && (
-                  <div className="space-y-1 pt-1">
-                    <div className="flex items-center justify-between text-[10px] font-mono">
-                      <span className="text-muted-foreground">{t('authStrict.k53')}</span>
-                      <span className={`font-bold ${passwordStrength.color.split(' ')[1] || 'text-foreground'}`}>
-                        {localizedStrengthLabel}
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={`h-full ${passwordStrength.color.split(' ')[0]} transition-all duration-300 rounded-full`}
-                        style={{ width: passwordStrength.barWidth }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Confirm Password */}
-              <div className="space-y-1">
-                <label className="block text-xs font-semibold text-foreground">
-                  {t('authStrict.k54')} <span className="text-accent">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                  <input
-                    type={showRegPassword ? 'text' : 'password'}
-                    value={regConfirmPassword}
-                    onChange={(e) => setRegConfirmPassword(e.target.value)}
-                    placeholder={t('authStrict.k55')}
-                    required
-                    autoComplete="new-password"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                  />
-                  {regConfirmPassword && (
-                    <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
-                      {isConfirmPasswordMatch ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      ) : (
-                        <AlertCircle className="w-4 h-4 text-rose-600" />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Terms Checkbox */}
-              <label className="flex items-start gap-2 pt-1 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={agreeTerms}
-                  onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="w-4 h-4 mt-0.5 rounded border-border text-primary focus:ring-primary focus:ring-offset-background"
-                />
-                <span className="text-xs text-muted-foreground leading-tight">
-                  {t('authStrict.k56')}
-                  <a
-                    href={`${getStorefrontLangPrefix(language)}/dieu-khoan`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="font-bold text-primary hover:underline"
-                  >
-                    {t('authStrict.k57')}
-                  </a>
-                  {t('authStrict.k58')}
-                </span>
-              </label>
-
-              {/* Turnstile Security Widget */}
-              {isRegisterTurnstileEnabled && (turnstileSiteKey ? (
-                <div className="flex justify-center my-2 min-h-[65px]">
-                  <div id="turnstile-register-container"></div>
-                </div>
-              ) : (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs text-center">
-                  {t('auth.turnstileRegisterNotConfigured')}
-                </div>
-              ))}
-
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isLoading || isTurnstileConfigLoading || !isConfirmPasswordMatch || !agreeTerms || (isRegisterTurnstileEnabled ? (turnstileSiteKey ? !regTurnstileToken : true) : false)}
-                className="w-full py-3.5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
-              >
-                {isLoading ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>{t('authStrict.k59')}</span>
-                  </>
-                ) : (
-                  <span>{t('authStrict.k60')}</span>
-                )}
-              </button>
-
-              {/* Google Sign-in Divider & Button (auto-hidden when VITE_GOOGLE_CLIENT_ID is unset) */}
-              {IS_GOOGLE_OAUTH_ENABLED && (
-                <>
-                  <div className="relative my-3 flex items-center justify-center">
-                    <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border/80"></div></div>
-                    <div className="relative bg-card px-3 text-[11px] text-muted-foreground uppercase">{t('authStrict.k61')}</div>
-                  </div>
-
-                  <div ref={googleRegBtnRef} className="w-full flex justify-center min-h-[40px]" />
-
-                  <button
-                    type="button"
-                    onClick={handleGoogleButtonClick}
-                    disabled={isLoading}
-                    className="w-full py-2 sm:py-2.5 px-4 rounded-2xl bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 active:scale-98"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                    </svg>
-                    <span>{t('authExtra.signUpWithGoogle')}</span>
-                  </button>
-                </>
-              )}
-            </form>
-          )}
-
-          {/* ==================== TAB 3: FORGOT PASSWORD ==================== */}
-          {tab === 'forgot' && (
-            <div className="space-y-4 animate-fade-in">
-              {forgotStep === 1 ? (
-                <form onSubmit={handleRequestOtp} className="space-y-4">
-                  <div className="p-3.5 rounded-2xl bg-muted/40 border border-border text-xs text-muted-foreground leading-relaxed">
-                    {t('authStrict.k62')}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">
-                      {t('authStrict.k63')} <span className="text-accent">*</span>
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={forgotIdentifier}
-                        onChange={(e) => setForgotIdentifier(e.target.value)}
-                        placeholder={t('authStrict.k64')}
-                        required
-                        className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                      />
-                    </div>
-                  </div>
-
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-3.5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="cinematic-auth-primary-btn flex-1"
                   >
                     {isLoading ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>{t('authStrict.k65')}</span>
+                        <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>{t('authStrict.k72')}</span>
                       </>
                     ) : (
-                      <>
-                        <KeyRound className="w-4 h-4" />
-                        <span>{t('authStrict.k66')}</span>
-                      </>
+                      <span>{t('authStrict.k73')}</span>
                     )}
                   </button>
-                </form>
-              ) : (
-                <form onSubmit={handleConfirmReset} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">
-                      {t('authStrict.k67')} <span className="text-accent">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={forgotOtp}
-                      onChange={(e) => setForgotOtp(e.target.value)}
-                      placeholder={t('authStrict.k68')}
-                      required
-                      className="w-full px-4 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 font-mono text-sm tracking-widest text-center font-bold shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-foreground">
-                      {t('authStrict.k69')} <span className="text-accent">*</span>
-                    </label>
-                    <input
-                      type="password"
-                      value={forgotNewPassword}
-                      onChange={(e) => setForgotNewPassword(e.target.value)}
-                      placeholder={t('authStrict.k70')}
-                      required
-                      autoComplete="new-password"
-                      className="w-full px-4 py-2.5 rounded-2xl bg-white border border-gray-300 text-gray-900 text-xs sm:text-sm placeholder-gray-400 font-medium shadow-sm focus:ring-2 focus:ring-primary/30 focus:border-primary focus:outline-none transition-all"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setForgotStep(1)}
-                      className="px-4 py-3 rounded-2xl bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold cursor-pointer"
-                    >
-                      {t('authStrict.k71')}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="flex-1 py-3.5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary transition-all cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      {isLoading ? (
-                        <>
-                          <RefreshCw className="w-4 h-4 animate-spin" />
-                          <span>{t('authStrict.k72')}</span>
-                        </>
-                      ) : (
-                        <span>{t('authStrict.k73')}</span>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          )}
-        </div>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </CinematicAuthShell>
     </AccessibleModalShell>
   );
 };

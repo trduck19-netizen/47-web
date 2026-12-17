@@ -1687,5 +1687,18 @@
     "smSuspendReasonPlaceholder": "กรอกเหตุผลการระงับร้านค้า...",
     "smConfirmSuspendBtn": "ยืนยันระงับ",
     "smConfirmUnsuspendBtn": "ยืนยันปลดระงับ"
+  },
+  "cinematicAuth": {
+    "navAriaLabel": "การนำทางเข้าสู่ระบบ",
+    "navStore": "ตลาดสินค้า",
+    "navSeller": "ศูนย์ผู้ขาย",
+    "navTerms": "เงื่อนไข",
+    "openMenu": "เปิดเมนูนำทาง",
+    "closeMenu": "ปิดเมนูนำทาง",
+    "mobileMenuLabel": "เมนูนำทางมือถือ",
+    "adminGateChip": "[ ประตูความปลอดภัยผู้ดูแล ]",
+    "memberGateChip": "[ ประตูเข้าสู่ระบบสมาชิก ]",
+    "footerPrivacy": "นโยบายความเป็นส่วนตัว",
+    "footerTerms": "เงื่อนไขการใช้งาน"
   }
 }

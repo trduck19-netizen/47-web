@@ -20,6 +20,7 @@ export const STANDARD_HTML_CSP =
   "style-src 'self' 'unsafe-inline' https://accounts.google.com; " +
   "font-src 'self' data:; " +
   "img-src 'self' data: blob: https:; " +
+  "media-src 'self' https://d8j0ntlcm91z4.cloudfront.net; " +
   "connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; " +
   "frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://www.youtube-nocookie.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; " +
   "object-src 'none'; " +

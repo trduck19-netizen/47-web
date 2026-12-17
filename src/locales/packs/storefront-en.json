@@ -1465,5 +1465,18 @@
     "flashSale": "Flash Sale",
     "reviews": "reviews",
     "sold": "Sold"
+  },
+  "cinematicAuth": {
+    "navAriaLabel": "Authentication navigation",
+    "navStore": "Marketplace",
+    "navSeller": "Seller Center",
+    "navTerms": "Terms",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu",
+    "mobileMenuLabel": "Mobile navigation menu",
+    "adminGateChip": "[ ADMIN SECURITY GATE ]",
+    "memberGateChip": "[ MEMBER ACCESS GATE ]",
+    "footerPrivacy": "Privacy Policy",
+    "footerTerms": "Terms of Service"
   }
 }

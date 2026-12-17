@@ -29,6 +29,7 @@ import { isExtraLangAdminPathname, isSellerPortalPathname } from '../components/
 export type ShowToastFn = (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
 
 export interface UseAppAuthModalHandlersParams {
+  language?: string;
   selectedProduct: StoreProduct | null;
   selectedPackageIdParam: string | null;
   selectedProductDescExpanded: boolean;
@@ -41,6 +42,7 @@ export interface UseAppAuthModalHandlersParams {
 }
 
 export function useAppAuthModalHandlers({
+  language = 'en',
   selectedProduct,
   selectedPackageIdParam,
   selectedProductDescExpanded,
@@ -152,6 +154,12 @@ export function useAppAuthModalHandlers({
   const handleAuthModalClose = useCallback(
     (reason: 'cancel' | 'success' = 'cancel') => {
       setIsAuthModalOpen(false);
+      if (typeof window !== 'undefined') {
+        const cleanPath = stripLangPrefix(window.location.pathname).toLowerCase();
+        if (cleanPath === '/login' || cleanPath === '/dang-nhap') {
+          window.history.replaceState(null, '', withLangPrefix('/', language));
+        }
+      }
       const ctx = authReturnControllerRef.current.consumeOnClose(reason);
       if (ctx?.source === 'product_detail') {
         restoreFocusNonceRef.current += 1;
@@ -166,7 +174,7 @@ export function useAppAuthModalHandlers({
         });
       }
     },
-    [setIsAuthModalOpen, setProductRestoreFocusReq, setSelectedPackageIdParam, setSelectedProduct, setSelectedProductDescExpanded]
+    [language, setIsAuthModalOpen, setProductRestoreFocusReq, setSelectedPackageIdParam, setSelectedProduct, setSelectedProductDescExpanded]
   );
 
   return {
@@ -194,6 +202,7 @@ export interface UseAppInitialRouteResolverParams {
   setInitialMissionId: Dispatch<SetStateAction<string | null>>;
   setCurrentStoreSlug: Dispatch<SetStateAction<string>>;
   onHandlePkgIdParam?: (pkgIdParam: string) => Promise<void>;
+  onOpenLoginRoute?: () => void;
 }
 
 export function useAppInitialRouteResolver({
@@ -212,6 +221,7 @@ export function useAppInitialRouteResolver({
   setInitialMissionId,
   setCurrentStoreSlug,
   onHandlePkgIdParam,
+  onOpenLoginRoute,
 }: UseAppInitialRouteResolverParams) {
   return useCallback(async () => {
     const hash = window.location.hash;
@@ -312,6 +322,12 @@ export function useAppInitialRouteResolver({
     const rawPathname = window.location.pathname;
     const cleanPathname = stripLangPrefix(rawPathname);
     const cleanPathLower = cleanPathname.toLowerCase();
+    if (cleanPathLower === '/login' || cleanPathLower === '/dang-nhap') {
+      setCurrentTab('mall');
+      setMallSubView('home');
+      onOpenLoginRoute?.();
+      return;
+    }
     const resolvedSub = resolveRouteToMallSubView(rawPathname, hashLower);
     const isRootOrCart =
       cleanPathLower === '/' || cleanPathLower === '' || cleanPathLower === '/gio-hang' || cleanPathLower === '/cart';
@@ -347,6 +363,7 @@ export function useAppInitialRouteResolver({
   }, [
     adminHashPrefixes,
     language,
+    onOpenLoginRoute,
     resolveRouteToMallSubView,
     setCurrentStoreSlug,
     setCurrentTab,

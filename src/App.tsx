@@ -332,6 +332,7 @@ export const App: React.FC = () => {
     handleAuthModalSuccess,
     handleAuthModalClose,
   } = useAppAuthModalHandlers({
+    language,
     selectedProduct,
     selectedPackageIdParam,
     selectedProductDescExpanded,
@@ -519,6 +520,7 @@ export const App: React.FC = () => {
     setInitialMissionId,
     setCurrentStoreSlug,
     onHandlePkgIdParam: handleInitialPkgIdParam,
+    onOpenLoginRoute: openAuthModalStandalone,
   });
 
   useAppDataBootstrap({

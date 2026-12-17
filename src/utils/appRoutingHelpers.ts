@@ -674,7 +674,13 @@ export function syncDocumentTitleAndUrl(params: {
     }
     const expectedHome = withLangPrefix('/', language);
     const isCartPath = cleanCurPathLower === '/gio-hang' || cleanCurPathLower === '/cart';
-    if (mallSubView === 'home' && !isCartPath && (window.location.pathname !== expectedHome || window.location.hash)) {
+    const isLoginPath = cleanCurPathLower === '/login' || cleanCurPathLower === '/dang-nhap';
+    if (
+      mallSubView === 'home' &&
+      !isCartPath &&
+      !isLoginPath &&
+      (window.location.pathname !== expectedHome || window.location.hash)
+    ) {
       window.history.replaceState(null, '', expectedHome);
     }
   }

@@ -1687,5 +1687,18 @@
     "smSuspendReasonPlaceholder": "Nhập lý do khóa gian hàng...",
     "smConfirmSuspendBtn": "Xác Nhận Khóa",
     "smConfirmUnsuspendBtn": "Xác Nhận Mở Khóa"
+  },
+  "cinematicAuth": {
+    "navAriaLabel": "Điều hướng xác thực",
+    "navStore": "Cửa hàng",
+    "navSeller": "Kênh Người Bán",
+    "navTerms": "Điều khoản",
+    "openMenu": "Mở menu điều hướng",
+    "closeMenu": "Đóng menu điều hướng",
+    "mobileMenuLabel": "Menu điều hướng di động",
+    "adminGateChip": "[ CỔNG BẢO MẬT QUẢN TRỊ ]",
+    "memberGateChip": "[ CỔNG ĐĂNG NHẬP THÀNH VIÊN ]",
+    "footerPrivacy": "Chính sách bảo mật",
+    "footerTerms": "Điều khoản sử dụng"
   }
 }

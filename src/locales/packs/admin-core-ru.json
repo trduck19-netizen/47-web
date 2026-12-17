@@ -1687,5 +1687,18 @@
     "smSuspendReasonPlaceholder": "Введите причину блокировки...",
     "smConfirmSuspendBtn": "Подтвердить блокировку",
     "smConfirmUnsuspendBtn": "Подтвердить разблокировку"
+  },
+  "cinematicAuth": {
+    "navAriaLabel": "Навигация авторизации",
+    "navStore": "Маркетплейс",
+    "navSeller": "Кабинет продавца",
+    "navTerms": "Условия",
+    "openMenu": "Открыть меню навигации",
+    "closeMenu": "Закрыть меню навигации",
+    "mobileMenuLabel": "Мобильное меню навигации",
+    "adminGateChip": "[ ШЛЮЗ БЕЗОПАСНОСТИ АДМИНА ]",
+    "memberGateChip": "[ ВХОД В АККАУНТ ]",
+    "footerPrivacy": "Политика конфиденциальности",
+    "footerTerms": "Условия использования"
   }
 }

@@ -1465,5 +1465,18 @@
     "flashSale": "限时抢购",
     "reviews": "条评价",
     "sold": "已售"
+  },
+  "cinematicAuth": {
+    "navAriaLabel": "登录导航",
+    "navStore": "商城首页",
+    "navSeller": "卖家中心",
+    "navTerms": "服务条款",
+    "openMenu": "打开导航菜单",
+    "closeMenu": "关闭导航菜单",
+    "mobileMenuLabel": "移动端导航菜单",
+    "adminGateChip": "[ 管理员安全入口 ]",
+    "memberGateChip": "[ 会员登录入口 ]",
+    "footerPrivacy": "隐私政策",
+    "footerTerms": "服务条款"
   }
 }

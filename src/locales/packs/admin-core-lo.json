@@ -1687,5 +1687,18 @@
     "smSuspendReasonPlaceholder": "ປ້ອນເຫດຜົນການລະງັບຮ້ານຄ້າ...",
     "smConfirmSuspendBtn": "ຢືນຢັນລະງັບ",
     "smConfirmUnsuspendBtn": "ຢືນຢັນປົດລະງັບ"
+  },
+  "cinematicAuth": {
+    "navAriaLabel": "ການນຳທາງເຂົ້າສູ່ລະບົບ",
+    "navStore": "ຕະຫຼາດສິນຄ້າ",
+    "navSeller": "ສູນຜູ້ຂາຍ",
+    "navTerms": "ເງື່ອນໄຂ",
+    "openMenu": "ເປີດເມນູນຳທາງ",
+    "closeMenu": "ປິດເມນູນຳທາງ",
+    "mobileMenuLabel": "ເມນູນຳທາງມືຖື",
+    "adminGateChip": "[ ປະຕູຄວາມປອດໄພຜູ້ດູແລ ]",
+    "memberGateChip": "[ ປະຕູເຂົ້າສູ່ລະບົບສະມາຊິກ ]",
+    "footerPrivacy": "ນະໂຍບາຍຄວາມເປັນສ່ວນຕົວ",
+    "footerTerms": "ເງື່ອນໄຂການໃຊ້ງານ"
   }
 }
