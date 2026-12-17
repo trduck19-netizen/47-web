@@ -47,6 +47,151 @@ import {
 } from '../services/order_status_service';
 import { handleSyncRepairAndMaintenancePostActions } from '../services/sync_repair_and_maintenance_service';
 
+export const SENSITIVE_SYSTEM_SETTING_KEYS = new Set<string>([
+  'wcg_admin_sepay_private_v1',
+  'wcg_sepay_config_v1',
+  'wcg_telegram_config_v1',
+  'telegram_settings_v1',
+  'wcg_email_provider_config_v1',
+  'wcg_email_provider_config',
+  'wcg_email_service_config',
+  'wcg_email_settings_v1',
+  'wcg_admin_email_config_v4',
+  'wcg_active_temp_audit_token_v1',
+  'wcg_shipping_carrier_config_v1',
+  'wcg_marketplace_config_v1',
+  'wcg_d1_kill_switch_v1',
+  'd1_kill_switch_v1',
+  'd1_guard_config_v1',
+  'd1_guard_alert_state_v1',
+  'd1_health_monitor_state_v1',
+  'wcg_deal_hunter_policy_v1',
+  'deal_hunter_split_json',
+  'wcg_messaging_owner_oversight_v1',
+  'wcg_ai_automation_config_v1',
+  'wcg_peer_market_config_v1',
+  'wcg_scam_risk_config_v1',
+  'wcg_sponsored_slots_config_v1',
+  'wcg_first_purchase_config_v1',
+  'marketplace_voucher_policy',
+  'wcg_crawler_api_config_v1',
+  'wcg_marketing_auditor_api_config_v1',
+  'platform_solutions_public_enabled',
+  'wcg_site_settings_v1',
+]);
+
+const EXPLICIT_SYNC_SAFE_CMS_KEYS = new Set<string>([
+  'wcg_admin_sepay_v4', // Handled via dedicated sanitized read/write handlers (never returns raw apiKey)
+  'pine_admin_sepay_v4',
+  'wcg_brand_identity_v1',
+  'wcg_snapshots_history_v1',
+  'wcg_admin_content_v4',
+  'wcg_admin_store_products_v4',
+  'wcg_admin_utilities_v4',
+  'wcg_admin_giveaways_v4',
+  'wcg_admin_members_v4',
+  'wcg_admin_games_v5',
+  'wcg_admin_games_v4',
+  'wcg_admin_free_codes_v5',
+  'wcg_admin_free_codes_v4',
+  'wcg_admin_custom_free_codes_v1',
+  'wcg_admin_upcoming_games_v1',
+  'wcg_admin_utility_categories_v1',
+  'wcg_admin_store_categories_v1',
+  'wcg_admin_store_categories_v4',
+  'wcg_deleted_store_products',
+  'wcg_deleted_utilities',
+  'wcg_deleted_giveaways',
+  'wcg_deleted_free_codes',
+  'wcg_deleted_inventory_codes',
+  'wcg_deleted_news_articles_v1',
+  'wcg_deleted_game_events_v1',
+  'wcg_last_sync_timestamp',
+  'wcg_marketing_config_v1',
+  'wcg_growth_config_v1',
+  'wcg_universal_templates_v1',
+  'wcg_template_snapshots_v1',
+  'wcg_template_audit_logs_v1',
+  'wcg_event_schedules_v1',
+  'wcg_game_events_v1',
+  'wcg_news_articles_v1',
+  'wcg_news_auto_sources_v1',
+  'wcg_news_schedule_config_v1',
+  'wcg_crawler_sources_v1',
+  'wcg_crawler_pending_games_v1',
+  'wcg_crawler_pending_codes_v1',
+  'wcg_crawler_stats_v1',
+  'wcg_crawler_logs_v1',
+  'wcg_crawler_auto_publish_games_v1',
+  'wcg_real_events_hub',
+  'wcg_store_global_show_sold',
+  'wcg_utilities_global_show_sold',
+  'wcg_catalog_epoch_v1',
+  'homepage_sections',
+]);
+
+export function canonicalizeSystemSettingKey(rawKey: string): string {
+  let key = String(rawKey || '').trim().toLowerCase();
+  while (key.startsWith('test_')) {
+    key = key.slice(5);
+  }
+  if (key.startsWith('pine_')) {
+    key = `wcg_${key.slice(5)}`;
+  }
+  while (key.startsWith('test_')) {
+    key = key.slice(5);
+  }
+  return key;
+}
+
+export function isSensitiveSystemSettingKey(rawKey: string): boolean {
+  const normalized = String(rawKey || '').trim().toLowerCase();
+  if (!normalized) return false;
+  let withoutTest = normalized;
+  while (withoutTest.startsWith('test_')) {
+    withoutTest = withoutTest.slice(5);
+  }
+  const base = canonicalizeSystemSettingKey(normalized);
+  if (
+    SENSITIVE_SYSTEM_SETTING_KEYS.has(normalized) ||
+    SENSITIVE_SYSTEM_SETTING_KEYS.has(withoutTest) ||
+    SENSITIVE_SYSTEM_SETTING_KEYS.has(base)
+  ) {
+    return true;
+  }
+  if (
+    EXPLICIT_SYNC_SAFE_CMS_KEYS.has(normalized) ||
+    EXPLICIT_SYNC_SAFE_CMS_KEYS.has(withoutTest) ||
+    EXPLICIT_SYNC_SAFE_CMS_KEYS.has(base)
+  ) {
+    return false;
+  }
+  if (
+    base.startsWith('deal_hunter_') ||
+    base.startsWith('d1_kill_switch') ||
+    base.startsWith('d1_guard_') ||
+    base.startsWith('wcg_d1_kill_switch') ||
+    base.startsWith('wcg_email_') ||
+    base.startsWith('wcg_telegram_') ||
+    base.startsWith('wcg_shipping_carrier_') ||
+    base.startsWith('wcg_sepay_private') ||
+    base.startsWith('wcg_admin_sepay_private') ||
+    base.startsWith('wcg_order_refund_op_v1') ||
+    base.startsWith('shipping_create_op') ||
+    base.startsWith('wcg_ship_create_op') ||
+    base.startsWith('wcg_admin_ship_op') ||
+    base.startsWith('tg_ccore_once_') ||
+    base.startsWith('digital_feature.') ||
+    base.startsWith('wcg_cart_')
+  ) {
+    return true;
+  }
+  if (/(private|secret|token|credential|api_key|apikey|webhook|password|pepper|jwt|salt|kill_switch)/i.test(base)) {
+    return true;
+  }
+  return false;
+}
+
 function maskSepaySyncKey(token?: string | null): string {
   const clean = String(token || '').trim();
   if (!clean || isDummySepayApiKey(clean)) return '';
@@ -386,13 +531,29 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         );
       }
 
+      // SEC-01: Strictly block reading private/secret/credential/policy/token keys via /api/sync?key=
+      if (isSensitiveSystemSettingKey(specificKey)) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'FORBIDDEN_SENSITIVE_KEY',
+            error: 'Access to sensitive system setting keys via /api/sync is forbidden.',
+          }),
+          {
+            status: 403,
+            headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' },
+          }
+        );
+      }
+
+      const canonicalSpecificKey = canonicalizeSystemSettingKey(specificKey);
       let val: any = null;
       let specificDelGwSet = new Set<string>();
       if (env.DB) {
         try {
-          if (specificKey === 'wcg_admin_store_products_v4') val = await loadAllStoreProductsD1(env.DB);
-          else if (specificKey === 'wcg_admin_utilities_v4') val = await loadAllUtilitiesD1(env.DB);
-          else if (specificKey === 'wcg_admin_giveaways_v4') {
+          if (canonicalSpecificKey === 'wcg_admin_store_products_v4') val = await loadAllStoreProductsD1(env.DB);
+          else if (canonicalSpecificKey === 'wcg_admin_utilities_v4') val = await loadAllUtilitiesD1(env.DB);
+          else if (canonicalSpecificKey === 'wcg_admin_giveaways_v4') {
             const rawGws = await loadAllGiveawaysD1(env.DB, authorized, true);
             const delGwRaw = await getSettingD1(env.DB, 'wcg_deleted_giveaways').catch(() => []);
             specificDelGwSet = new Set(Array.isArray(delGwRaw) ? delGwRaw.map((id: any) => String(id)) : []);
@@ -423,33 +584,34 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             });
             val = Array.from(gwMap.values());
           }
-          else if (specificKey === 'wcg_admin_members_v4') val = await loadAllMembersD1(env.DB, !authorized);
+          else if (canonicalSpecificKey === 'wcg_admin_members_v4') val = await loadAllMembersD1(env.DB, !authorized);
           else {
-            const isFresh = (authorized && (url.searchParams.get('fresh') === '1' || url.searchParams.has('_t'))) || specificKey === 'wcg_news_articles_v1';
-            const effectiveKey = (isTestTenant && !specificKey.startsWith('test_')) ? ('test_' + specificKey) : specificKey;
+            const isFresh = (authorized && (url.searchParams.get('fresh') === '1' || url.searchParams.has('_t'))) || canonicalSpecificKey === 'wcg_news_articles_v1';
+            const cleanSpecificKey = specificKey.trim();
+            const effectiveKey = (isTestTenant && !cleanSpecificKey.startsWith('test_')) ? ('test_' + cleanSpecificKey) : cleanSpecificKey;
             val = await getSettingD1(env.DB, effectiveKey, null, isFresh);
           }
         } catch {}
       }
 
-      if (specificKey === 'wcg_admin_utilities_v4' && (!Array.isArray(val) || val.length === 0)) {
+      if (canonicalSpecificKey === 'wcg_admin_utilities_v4' && (!Array.isArray(val) || val.length === 0)) {
         val = fallbackUtilitiesData;
-      } else if (specificKey === 'wcg_admin_store_products_v4' && (!Array.isArray(val) || val.length === 0)) {
+      } else if (canonicalSpecificKey === 'wcg_admin_store_products_v4' && (!Array.isArray(val) || val.length === 0)) {
         val = fallbackStoreProductsData;
-      } else if (specificKey === 'wcg_admin_giveaways_v4') {
+      } else if (canonicalSpecificKey === 'wcg_admin_giveaways_v4') {
         const gwCandidate = Array.isArray(val) && val.length > 0 ? val : (fallbackGiveawaysData as any[]);
         val = projectGiveawayList(gwCandidate, {
           authorized: Boolean(authorized),
           deletedSet: specificDelGwSet,
         });
-      } else if (specificKey === 'wcg_admin_upcoming_games_v1') {
+      } else if (canonicalSpecificKey === 'wcg_admin_upcoming_games_v1') {
         val = [];
-      } else if (specificKey === 'wcg_news_articles_v1') {
+      } else if (canonicalSpecificKey === 'wcg_news_articles_v1') {
         val = [];
-      } else if (specificKey === 'wcg_admin_sepay_v4') {
+      } else if (canonicalSpecificKey === 'wcg_admin_sepay_v4') {
         const walletEnabledForKey = authorized ? true : (await readPlatformWalletEnabledStrict(env.DB)).enabled;
         val = (!authorized && !walletEnabledForKey) ? null : buildSanitizedSepayPayload(val, Boolean(authorized));
-      } else if (specificKey === 'wcg_admin_free_codes_v5' || specificKey === 'wcg_admin_free_codes_v4') {
+      } else if (canonicalSpecificKey === 'wcg_admin_free_codes_v5' || canonicalSpecificKey === 'wcg_admin_free_codes_v4') {
         return new Response(
           JSON.stringify({
             success: true,
@@ -559,7 +721,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                     'wcg_crawler_auto_publish_games_v1',
                     'wcg_crawler_sources_v1',
                     'wcg_crawler_logs_v1',
-                    'wcg_crawler_api_config_v1',
                     'wcg_crawler_api_logs_v1',
                     'wcg_admin_upcoming_games_v1',
                   ]
@@ -1004,11 +1165,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         minRating: 4.0,
       };
       responsePayload.crawlerLogs = d1Settings['wcg_crawler_logs_v1'] || masterState.crawlerLogs || [];
-      responsePayload.crawlerApiConfig = d1Settings['wcg_crawler_api_config_v1'] || masterState.crawlerApiConfig || {
-        enabled: true,
+      const rawMasterCrawlerCfg =
+        masterState.crawlerApiConfig && typeof masterState.crawlerApiConfig === 'object'
+          ? masterState.crawlerApiConfig
+          : {};
+      responsePayload.crawlerApiConfig = {
+        enabled: Boolean(rawMasterCrawlerCfg.enabled ?? true),
         apiKey: '',
-        botName: 'Muse Master Bot',
-        autoPublish: true,
+        botName: String(rawMasterCrawlerCfg.botName || 'Muse Master Bot'),
+        autoPublish: Boolean(rawMasterCrawlerCfg.autoPublish ?? true),
       };
       responsePayload.crawlerApiLogs = d1Settings['wcg_crawler_api_logs_v1'] || masterState.crawlerApiLogs || [];
       responsePayload.submissions = d1Settings['wcg_admin_submissions_v4'] || masterState.submissions || [];
@@ -1598,8 +1763,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const timestamp = new Date().toISOString();
 
     if (!authorized) {
-      // 1. Public endpoint for pushing real marketing events & master copy counter
+      // 1. Public endpoint for pushing real marketing events & master copy counter (SEC-07 hardened)
       if (body.type === 'push_real_event' && (body.event || body.copyIncrement)) {
+        // SEC-07: Reject unauthenticated BUY_PRODUCT / CLAIM_GIVEAWAY (or any non-COPY_CODE) event injections
+        // so anonymous callers cannot spoof purchase FOMO toasts or poison realProductSoldCounts/lowestProductStock.
+        if (body.event !== undefined && body.event !== null) {
+          const incomingType = String(body.event?.type || '').trim().toUpperCase();
+          if (incomingType !== 'COPY_CODE') {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'FORBIDDEN_PUBLIC_EVENT_TYPE',
+                error: 'Unauthenticated push_real_event only permits COPY_CODE events; purchase and giveaway events are emitted server-side only.',
+              }),
+              {
+                status: 401,
+                headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' },
+              }
+            );
+          }
+        }
+
         const hub = await getRealEventsHub(env);
         const vnToday = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
         if (hub.date !== vnToday) {
@@ -1611,134 +1795,78 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (!hub.realProductSoldCounts || typeof hub.realProductSoldCounts !== 'object') hub.realProductSoldCounts = {};
         if (!hub.realGiveawayClaimedCounts || typeof hub.realGiveawayClaimedCounts !== 'object') hub.realGiveawayClaimedCounts = {};
 
-        const increment = Math.max(0, Math.min(10, Number(body.copyIncrement) || 0));
+        const increment = Math.max(0, Math.min(10, Math.floor(Number(body.copyIncrement) || 0)));
         if (increment > 0) {
           hub.masterCopyClicks += increment;
           hub.peakCopyClicks = Math.max(hub.peakCopyClicks, hub.masterCopyClicks);
           (globalThis as any).__wcg_metrics_snapshot = null;
         }
 
-        // Anti-spoofing validation on incoming event
+        const sanitizePublicEventStr = (val: unknown, maxLen: number): string =>
+          String(val ?? '')
+            .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, maxLen);
+
+        let acceptedSafeEvent: Record<string, any> | undefined = undefined;
+
+        // Anti-spoofing validation + strict field allowlist on public COPY_CODE event
         if (body.event && body.event.id && body.event.type) {
-          const evt = body.event;
-          const evtTime = Number(evt.timestamp) || 0;
+          const rawEvt = body.event;
+          const evtTime = Number(rawEvt.timestamp) || 0;
           const nowMs = Date.now();
           const isTimestampValid = Math.abs(nowMs - evtTime) < 300000; // Allow up to 5 minutes clock skew between client and server
+          const safeId = sanitizePublicEventStr(rawEvt.id, 64);
 
-          let isEventAuthentic = isTimestampValid;
-
-          if (isEventAuthentic && (evt.type === 'BUY_PRODUCT' || evt.type === 'CLAIM_GIVEAWAY')) {
-            // Validate product/giveaway exists and is active in D1
-            if (evt.type === 'BUY_PRODUCT') {
-              const pId = evt.productId;
-              let isSpValid = false;
-              if (env.DB && pId) {
-                try {
-                  const row = await env.DB.prepare('SELECT id, is_active FROM store_products WHERE id = ?').bind(pId).first<any>();
-                  if (row && row.is_active !== 0 && row.is_active !== false) {
-                    isSpValid = true;
-                  } else {
-                    const uRow = await env.DB.prepare('SELECT id, is_active FROM utilities WHERE id = ?').bind(pId).first<any>();
-                    if (uRow && uRow.is_active !== 0 && uRow.is_active !== false) {
-                      isSpValid = true;
-                    }
-                  }
-                } catch {}
-              }
-              if (!isSpValid && pId && (pId.startsWith('sp_') || pId.startsWith('ut_'))) {
-                isSpValid = true;
-              }
-              isEventAuthentic = isSpValid;
-            } else if (evt.type === 'CLAIM_GIVEAWAY') {
-              const gwId = evt.giveawayId;
-              let isGwValid = false;
-              if (env.DB && gwId) {
-                try {
-                  const row = await env.DB.prepare("SELECT id, status FROM giveaways WHERE id = ?").bind(gwId).first<any>();
-                  if (row && row.status === 'ACTIVE') {
-                    isGwValid = true;
-                  }
-                } catch {}
-              }
-              if (!isGwValid && gwId && gwId.startsWith('gw_')) {
-                isGwValid = true;
-              }
-              isEventAuthentic = isGwValid;
-            }
-          }
-
-          if (isEventAuthentic) {
+          if (isTimestampValid && safeId) {
+            const safeGameSlug = sanitizePublicEventStr(rawEvt.gameSlug, 64);
+            const safeGameName = sanitizePublicEventStr(rawEvt.gameName, 80);
+            const safeCodeName = sanitizePublicEventStr(rawEvt.codeName, 40);
+            const safeUserName = sanitizePublicEventStr(rawEvt.userName, 40);
             const cdSec = Math.max(5, Math.min(120, Number(body.cooldownSec) || 20));
             const cdMs = cdSec * 1000;
 
-            // Semantic deduplication: ignore if same ID or same item within CD window
+            const safeEvt: Record<string, any> = {
+              id: safeId,
+              type: 'COPY_CODE',
+              timestamp: evtTime,
+              serverTimestamp: nowMs,
+              scheduledFireTime: nowMs,
+              isRealUser: true,
+              is_simulated: false,
+              productId: null,
+              targetId: null,
+              ...(safeGameSlug ? { gameSlug: safeGameSlug } : {}),
+              ...(safeGameName ? { gameName: safeGameName } : {}),
+              ...(safeCodeName ? { codeName: safeCodeName } : {}),
+              ...(safeUserName ? { userName: safeUserName } : {}),
+            };
+
             const exists = hub.events.some((e: any) => {
               if (!e) return false;
-              if (e.id === evt.id) return true;
-              const sameType = e.type === evt.type;
-              const sameTarget = (evt.productId && e.productId === evt.productId) ||
-                                 (evt.giveawayId && e.giveawayId === evt.giveawayId) ||
-                                 (evt.gameSlug && e.gameSlug === evt.gameSlug);
-              const timeDiff = Math.abs((Number(e.timestamp) || 0) - (Number(evt.timestamp) || 0));
+              if (e.id === safeEvt.id) return true;
+              const sameType = e.type === 'COPY_CODE';
+              const sameTarget = Boolean(safeEvt.gameSlug && e.gameSlug === safeEvt.gameSlug);
+              const timeDiff = Math.abs((Number(e.timestamp) || 0) - evtTime);
               return sameType && sameTarget && timeDiff < cdMs;
             });
 
             if (!exists) {
-              evt.serverTimestamp = nowMs;
-              evt.scheduledFireTime = nowMs; // Fire immediately
-              evt.isRealUser = true;
-              evt.is_simulated = false; // Mandatory: false for real client events
-              if (evt.type === 'CLAIM_GIVEAWAY') {
-                evt.productId = evt.productId || evt.giveawayId || null;
-                evt.targetId = evt.productId || evt.giveawayId || null;
-              } else if (evt.type === 'BUY_PRODUCT') {
-                evt.targetId = evt.productId || null;
-              } else {
-                evt.productId = evt.productId || null;
-                evt.targetId = evt.targetId || null;
-              }
-
-              // Layer 2: Server Priority Gate & Anti-Spam (Allow real user events to propagate immediately)
-              let allowEventIntoQueue = true;
-              if (evt.type === 'COPY_CODE') {
-                const targetKey = evt.gameSlug || evt.gameName || '';
-                const recentCopy = hub.events.find((e: any) => {
-                  if (!e || e.type !== 'COPY_CODE') return false;
-                  const eTarget = e.gameSlug || e.gameName || '';
-                  return (!targetKey || !eTarget || targetKey === eTarget);
-                });
-                if (recentCopy && recentCopy.timestamp && (nowMs - Number(recentCopy.timestamp) < cdMs)) {
-                  allowEventIntoQueue = false; // Prevent spamming the same game during cooldown
-                }
-              }
+              const targetKey = safeEvt.gameSlug || safeEvt.gameName || '';
+              const recentCopy = hub.events.find((e: any) => {
+                if (!e || e.type !== 'COPY_CODE') return false;
+                const eTarget = e.gameSlug || e.gameName || '';
+                return (!targetKey || !eTarget || targetKey === eTarget);
+              });
+              const allowEventIntoQueue = !(recentCopy && recentCopy.timestamp && (nowMs - Number(recentCopy.timestamp) < cdMs));
 
               if (allowEventIntoQueue) {
-                hub.events.unshift(evt);
+                hub.events.unshift(safeEvt);
                 if (hub.events.length > 20) {
                   hub.events = hub.events.slice(0, 20);
                 }
-
-                if (evt.type === 'BUY_PRODUCT' && evt.productId) {
-                  hub.realProductSoldCounts[evt.productId] = (hub.realProductSoldCounts[evt.productId] || 0) + (Number(evt.quantity) || 1);
-                  hub.peakProductSoldCounts = hub.peakProductSoldCounts || {};
-                  hub.peakProductSoldCounts[evt.productId] = Math.max(
-                    hub.peakProductSoldCounts[evt.productId] || 0,
-                    hub.realProductSoldCounts[evt.productId]
-                  );
-                  if (hub.lowestProductStock && typeof hub.lowestProductStock[evt.productId] === 'number') {
-                    hub.lowestProductStock[evt.productId] = Math.max(0, hub.lowestProductStock[evt.productId] - (Number(evt.quantity) || 1));
-                  }
-                } else if (evt.type === 'CLAIM_GIVEAWAY' && evt.giveawayId) {
-                  hub.realGiveawayClaimedCounts[evt.giveawayId] = (hub.realGiveawayClaimedCounts[evt.giveawayId] || 0) + 1;
-                  hub.peakGiveawayClaimedCounts = hub.peakGiveawayClaimedCounts || {};
-                  hub.peakGiveawayClaimedCounts[evt.giveawayId] = Math.max(
-                    hub.peakGiveawayClaimedCounts[evt.giveawayId] || 0,
-                    hub.realGiveawayClaimedCounts[evt.giveawayId]
-                  );
-                  if (hub.lowestGiveawayRemaining && typeof hub.lowestGiveawayRemaining[evt.giveawayId] === 'number') {
-                    hub.lowestGiveawayRemaining[evt.giveawayId] = Math.max(0, hub.lowestGiveawayRemaining[evt.giveawayId] - 1);
-                  }
-                }
+                acceptedSafeEvent = safeEvt;
               }
             }
           }
@@ -1760,7 +1888,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             masterCopyClicksDate: vnToday,
             realProductSoldCounts: hub.realProductSoldCounts,
             realGiveawayClaimedCounts: hub.realGiveawayClaimedCounts,
-            event: body.event || undefined,
+            event: acceptedSafeEvent,
             server_time: Date.now(),
           }),
           { headers: CORS_HEADERS }
@@ -1812,6 +1940,68 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }),
         { status: authResult.status, headers: CORS_HEADERS }
       );
+    }
+
+    // SEC-01: Validate body.key type and strictly block overwriting sensitive/private/credential/policy/token system_settings keys via POST /api/sync
+    if (body.key !== undefined && body.key !== null && typeof body.key !== 'string') {
+      const coercedKey = Array.isArray(body.key) ? body.key.map((v: any) => String(v ?? '')).join(',') : String(body.key);
+      const isSens =
+        isSensitiveSystemSettingKey(coercedKey) ||
+        (Array.isArray(body.key) && body.key.some((item: any) => isSensitiveSystemSettingKey(String(item ?? ''))));
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: isSens ? 'FORBIDDEN_SENSITIVE_KEY' : 'INVALID_SYNC_KEY',
+          error: isSens
+            ? 'Modifying sensitive system setting keys via /api/sync is forbidden.'
+            : 'Invalid sync key format: key must be a string.',
+        }),
+        {
+          status: isSens ? 403 : 400,
+          headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' },
+        }
+      );
+    }
+    if (typeof body.key === 'string') {
+      body.key = body.key.trim();
+    }
+    if (
+      (typeof body.key === 'string' && isSensitiveSystemSettingKey(body.key)) ||
+      (typeof body.original_key === 'string' && isSensitiveSystemSettingKey(body.original_key))
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'FORBIDDEN_SENSITIVE_KEY',
+          error: 'Modifying sensitive system setting keys via /api/sync is forbidden.',
+        }),
+        {
+          status: 403,
+          headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' },
+        }
+      );
+    }
+    // SEC-01: Block overwriting wcg_crawler_api_config_v1 via body.crawlerApiConfig bypass
+    // (preserve legacy Admin fullSync payloads only when apiKey is empty, and never persist crawlerApiConfig to D1)
+    if (body.crawlerApiConfig !== undefined) {
+      const hasIncomingCrawlerSecret = Boolean(
+        body.crawlerApiConfig &&
+          typeof body.crawlerApiConfig === 'object' &&
+          String(body.crawlerApiConfig.apiKey || '').trim().length > 0
+      );
+      if ((!body.fullSync && !body.isFullState) || hasIncomingCrawlerSecret) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'FORBIDDEN_SENSITIVE_KEY',
+            error: 'Modifying crawlerApiConfig via /api/sync is forbidden.',
+          }),
+          {
+            status: 403,
+            headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' },
+          }
+        );
+      }
     }
 
     const url = new URL(request.url);
@@ -1884,9 +2074,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       if (vKey === 'wcg_real_events_hub' ||
-        vKey === 'wcg_crawler_api_config_v1' ||
         vKey === 'wcg_marketing_config_v1' ||
-        vKey === 'wcg_marketing_auditor_api_config_v1' ||
         vKey === 'wcg_crawler_sources_v1' ||
         vKey === 'wcg_crawler_pending_games_v1' ||
         vKey === 'wcg_crawler_pending_codes_v1' ||
@@ -2525,7 +2713,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (body.crawlerAutoPublishGamesConfig !== undefined) currentMaster.crawlerAutoPublishGamesConfig = body.crawlerAutoPublishGamesConfig;
     if (body.crawlerSources !== undefined) currentMaster.crawlerSources = body.crawlerSources;
     if (body.crawlerLogs !== undefined) currentMaster.crawlerLogs = body.crawlerLogs;
-    if (body.crawlerApiConfig !== undefined) currentMaster.crawlerApiConfig = body.crawlerApiConfig;
+    if (currentMaster.crawlerApiConfig && typeof currentMaster.crawlerApiConfig === 'object') {
+      currentMaster.crawlerApiConfig = { ...currentMaster.crawlerApiConfig, apiKey: '' };
+    }
     if (body.crawlerApiLogs !== undefined) currentMaster.crawlerApiLogs = body.crawlerApiLogs;
     if (body.deletedNewsArticles !== undefined) currentMaster.deletedNewsArticles = body.deletedNewsArticles;
     if (body.newsArticles !== undefined) currentMaster.newsArticles = body.newsArticles;
@@ -2843,10 +3033,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         // Automatically purge any orphaned inventory codes for inactive/deleted products
         await purgeOrphanedInventoryCodesD1(env.DB);
 
-        // System Settings & Configurations in D1 system_settings (skipping deletion tombstone keys which were merged above)
+        // System Settings & Configurations in D1 system_settings (skipping deletion tombstone keys which were merged above & blocking sensitive keys)
+        const canonicalPostKey = typeof body.key === 'string' ? canonicalizeSystemSettingKey(body.key) : '';
         if (
           body.key &&
           body.data !== undefined &&
+          !isSensitiveSystemSettingKey(String(body.key)) &&
+          canonicalPostKey !== 'wcg_admin_sepay_v4' &&
           body.key !== 'wcg_deleted_store_products' &&
           body.key !== 'wcg_deleted_utilities' &&
           body.key !== 'wcg_deleted_giveaways' &&
@@ -2885,7 +3078,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const merged = await mergeContentIntoD1(env.DB, body.content);
           currentMaster.content = merged;
         }
-        if (body.sepay !== undefined || body.key === 'wcg_admin_sepay_v4' || body.key === 'pine_admin_sepay_v4') {
+        if (body.sepay !== undefined || canonicalPostKey === 'wcg_admin_sepay_v4') {
           const rawIncomingSepay = (body.sepay ?? body.data) || {};
           const existingSepay = await getSettingD1<any>(env.DB, 'wcg_admin_sepay_v4', {}, true);
           const secureSepay = await getSettingD1<any>(env.DB, 'wcg_admin_sepay_private_v1', {}, true);
@@ -3020,7 +3213,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (body.crawlerAutoPublishGamesConfig !== undefined) await setSettingD1(env.DB, 'wcg_crawler_auto_publish_games_v1', body.crawlerAutoPublishGamesConfig);
         if (body.crawlerSources !== undefined || body.key === 'wcg_crawler_sources_v1' || body.key === 'wcg_admin_crawler_sources_v5') await setSettingD1(env.DB, 'wcg_crawler_sources_v1', body.crawlerSources ?? body.data);
         if (body.crawlerLogs !== undefined) await setSettingD1(env.DB, 'wcg_crawler_logs_v1', body.crawlerLogs);
-        if (body.crawlerApiConfig !== undefined || body.key === 'wcg_crawler_api_config_v1') await setSettingD1(env.DB, 'wcg_crawler_api_config_v1', body.crawlerApiConfig ?? body.data);
         if (body.crawlerApiLogs !== undefined || body.key === 'wcg_crawler_api_logs_v1') await setSettingD1(env.DB, 'wcg_crawler_api_logs_v1', body.crawlerApiLogs ?? body.data);
         if (body.deletedNewsArticles !== undefined) await setSettingD1(env.DB, 'wcg_deleted_news_articles_v1', body.deletedNewsArticles);
         if (body.newsArticles !== undefined || body.key === 'wcg_news_articles_v1') {

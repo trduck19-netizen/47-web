@@ -1,6 +1,7 @@
 import { checkAndExpireOrdersD1, checkAndExpireSellerOrdersD1, ensureMarketplaceSchema, ensureSchemaUpgrades } from '../../services/d1_service';
 import { authenticateCaller, authenticateAdmin } from '../../services/auth_service';
 import { invalidateCatalogEdgeCache, wasEpochBumpedForRequest } from '../../services/cache_service';
+import { isRefundedOrderStatus } from '../../services/order_refund_service';
 
 interface Env {
   DB: D1Database;
@@ -115,8 +116,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               totalAmount: parentOrder.total_amount,
               expiresAt: parentOrder.expires_at,
               childOrders: childOrders.map((co: any) => {
-                const coStatusUpper = String(co.status || '').toUpperCase();
-                const hideCode = coStatusUpper === 'REFUNDED' || coStatusUpper === 'CANCELLED' || coStatusUpper === 'EXPIRED';
+                const coStatusUpper = String(co.status || '').trim().toUpperCase();
+                const hideCode =
+                  isRefundedOrderStatus(coStatusUpper) ||
+                  coStatusUpper === 'CANCELLED' ||
+                  coStatusUpper === 'CANCELED' ||
+                  coStatusUpper === 'EXPIRED';
                 return {
                   id: co.id,
                   orderCode: co.order_code,
@@ -156,7 +161,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
         const expiresAtMs = sellerOrder.expires_at ? new Date(sellerOrder.expires_at).getTime() : Date.now() + 15 * 60 * 1000;
         const secondsLeft = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
-        const isCompleted = sellerOrder.status === 'PAID' || sellerOrder.status === 'COMPLETED' || sellerOrder.status === 'DELIVERED';
+        const sellerOrderStatusUpper = String(sellerOrder.status || '').trim().toUpperCase();
+        const isRefundedSellerOrder = isRefundedOrderStatus(sellerOrderStatusUpper);
+        const hideSellerOrderCode =
+          isRefundedSellerOrder ||
+          sellerOrderStatusUpper === 'CANCELLED' ||
+          sellerOrderStatusUpper === 'CANCELED' ||
+          sellerOrderStatusUpper === 'EXPIRED';
+        const isCompleted =
+          !isRefundedSellerOrder &&
+          (sellerOrderStatusUpper === 'PAID' || sellerOrderStatusUpper === 'COMPLETED' || sellerOrderStatusUpper === 'DELIVERED');
 
         return new Response(
           JSON.stringify({
@@ -164,7 +178,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             isSellerChildOrder: true,
             status: isCompleted ? 'COMPLETED' : sellerOrder.status,
             secondsLeft,
-            message: isCompleted ? 'Marketplace order paid successfully!' : 'Awaiting QR scan and bank transfer.',
+            message: isCompleted
+              ? 'Marketplace order paid successfully!'
+              : isRefundedSellerOrder
+                ? 'Marketplace order has been refunded.'
+                : 'Awaiting QR scan and bank transfer.',
             order: {
               id: sellerOrder.id,
               orderId: sellerOrder.id,
@@ -175,16 +193,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               priceCore: sellerOrder.price_core,
               totalAmount: sellerOrder.price_core,
               status: sellerOrder.status,
-              deliveredCodes:
-                ['REFUNDED', 'CANCELLED', 'EXPIRED'].includes(String(sellerOrder.status || '').toUpperCase())
-                  ? []
-                  : sellerOrder.delivered_code
-                    ? [sellerOrder.delivered_code]
-                    : [],
-              deliveredCode:
-                ['REFUNDED', 'CANCELLED', 'EXPIRED'].includes(String(sellerOrder.status || '').toUpperCase())
-                  ? null
-                  : sellerOrder.delivered_code,
+              deliveredCodes: hideSellerOrderCode
+                ? []
+                : sellerOrder.delivered_code
+                  ? [sellerOrder.delivered_code]
+                  : [],
+              deliveredCode: hideSellerOrderCode ? null : sellerOrder.delivered_code,
               holdUntil: sellerOrder.hold_until,
               expiresAt: sellerOrder.expires_at,
             },
@@ -213,8 +227,44 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const orderStatusUpper = String(order.status || '').trim().toUpperCase();
+    const orderEscrowUpper = String(order.escrow_status || '').trim().toUpperCase();
+    const orderPaymentUpper = String(order.payment_status || '').trim().toUpperCase();
+
+    // 0. Refunded orders MUST be checked strictly BEFORE payment_status === 'PAID' so refunded orders never return COMPLETED + deliveredCodes
+    if (
+      isRefundedOrderStatus(orderStatusUpper) ||
+      isRefundedOrderStatus(orderEscrowUpper) ||
+      isRefundedOrderStatus(orderPaymentUpper)
+    ) {
+      const resolvedRefundStatus = isRefundedOrderStatus(orderStatusUpper) ? orderStatusUpper : 'REFUNDED';
+      return new Response(
+        JSON.stringify({
+          success: true,
+          status: resolvedRefundStatus,
+          message: 'Order has been refunded.',
+          order: {
+            id: order.id,
+            orderId: order.id,
+            status: resolvedRefundStatus,
+            escrowStatus: order.escrow_status || 'REFUNDED',
+            paymentStatus: order.payment_status || 'REFUNDED',
+            deliveredCodes: [],
+            totalAmount: order.total_amount,
+          },
+        }),
+        {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+          },
+        }
+      );
+    }
+
     // 1. Payment completed
-    if (order.status === 'COMPLETED' || order.payment_status === 'PAID') {
+    if (orderStatusUpper === 'COMPLETED' || orderPaymentUpper === 'PAID') {
       let deliveredCodes: string[] = [];
       try {
         deliveredCodes = typeof order.delivered_codes === 'string'

@@ -15,7 +15,12 @@ import {
 import { checkAndExpireSellerOrdersD1, ensureMarketplaceSchema } from './d1_service';
 import { dispatchSupplierFulfillmentWebhook } from './supplier_connector_service';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
-import { hasOrderGatewayPayeeColumn, resolveDirectAffiliateOrderSettlement } from './seller_gateway_shared';
+import {
+  hasOrderGatewayPayeeColumn,
+  logDailyBillingEnrollmentFailure,
+  persistRemoteMcpDeliveredCodeWithRetry,
+  resolveDirectAffiliateOrderSettlement,
+} from './seller_gateway_shared';
 import {
   ORDER_EPOCH_COALESCE_WINDOW_MS,
   bumpCatalogEpochCoalesced,
@@ -1402,15 +1407,12 @@ export async function settleDirectSepayTransfer(
         });
         if (provRes.ok) {
           const deliveredText = provRes.deliverables.map((d) => d.code_or_token).join('\n');
-          await db
-            .prepare(
-              `UPDATE seller_orders
-               SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
-               WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
-            )
-            .bind(deliveredText, new Date().toISOString(), target.orderId)
-            .run()
-            .catch(() => {});
+          await persistRemoteMcpDeliveredCodeWithRetry(db, {
+            orderId: String(target.orderId),
+            sellerId: String(target.sellerId),
+            deliveredText,
+            source: 'seller_sepay_service',
+          });
           deliveredCodes.push({
             orderId: target.orderId,
             orderCode: target.orderCode || target.orderId,
@@ -1418,7 +1420,9 @@ export async function settleDirectSepayTransfer(
             productType: 'digital',
           });
         }
-      } catch {}
+      } catch (mcpErr) {
+        console.error(`[seller_sepay_service] Remote MCP provision failed for order ${target.orderId}:`, (mcpErr as any)?.message || mcpErr);
+      }
     }
   } catch (error: any) {
     const settled = await findExistingTx();
@@ -1449,7 +1453,15 @@ export async function settleDirectSepayTransfer(
     try {
       const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('./billing_service');
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, sepayTxId);
-    } catch {}
+    } catch (billingErr) {
+      await logDailyBillingEnrollmentFailure(db, {
+        orderId: String(co.id),
+        sellerId: co.seller_id || sellerId,
+        gatewayTransId: sepayTxId,
+        source: 'seller_sepay_service',
+        error: billingErr,
+      });
+    }
 
     // 8b. Dispatch Affiliate supplier webhook (ledger HOLD or 2-way direct settlement already committed inside batch!)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);

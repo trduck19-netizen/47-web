@@ -309,6 +309,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   }
 
+  // 13. Telegram Bot Expired Checkout Sessions Sweep (DB-05)
+  let tgCheckoutSessionsSweep: Record<string, any> = { ok: true, pruned_count: 0 };
+  try {
+    const nowIso = new Date().toISOString();
+    const pruneRes = await env.DB
+      .prepare(
+        `DELETE FROM seller_telegram_checkout_sessions
+         WHERE rowid IN (
+           SELECT rowid FROM seller_telegram_checkout_sessions
+           WHERE expires_at <= ?
+           LIMIT 200
+         )`
+      )
+      .bind(nowIso)
+      .run();
+    const prunedCount = Number((pruneRes as any)?.meta?.changes ?? (pruneRes as any)?.changes ?? 0);
+    tgCheckoutSessionsSweep = {
+      ok: true,
+      pruned_count: prunedCount,
+    };
+  } catch (err: any) {
+    const msg = String(err?.message || 'Telegram checkout sessions sweep failed');
+    if (/no such (column|table)/i.test(msg)) {
+      tgCheckoutSessionsSweep = { ok: true, skipped: true, pruned_count: 0 };
+    } else {
+      tgCheckoutSessionsSweep = { ok: false, pruned_count: 0, error: msg };
+    }
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
@@ -322,6 +351,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (!universalQrSweep.ok) failedPhases.push('universal_qr_sweep');
   if (!saasProDowngrade.ok) failedPhases.push('saas_pro_downgrade');
   if (!disputeSlaSweep.ok) failedPhases.push('dispute_sla_sweep');
+  if (!tgCheckoutSessionsSweep.ok) failedPhases.push('tg_checkout_sessions_sweep');
   const allOk = failedPhases.length === 0;
 
   return new Response(
@@ -342,6 +372,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       universal_qr_sweep: universalQrSweep,
       saas_pro_downgrade: saasProDowngrade,
       dispute_sla_sweep: disputeSlaSweep,
+      tg_checkout_sessions_sweep: tgCheckoutSessionsSweep,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

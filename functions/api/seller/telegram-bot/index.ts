@@ -485,13 +485,21 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
       webhookSecretEncrypted = await encryptGatewaySecret(plainWebhookSecret, env.MARKETPLACE_CODE_KEY);
       webhookSecretHash = await hashSecretSha256(plainWebhookSecret);
 
-      // Disconnect previous webhook & clear stale owner sessions whenever token rotates
+      // Disconnect previous webhook & clear stale owner/checkout sessions whenever token rotates (DB-05)
       if (existing) {
         await disconnectBotWebhookSafe({ db: env.DB, env, bot: existing, dropPending: false }).catch(() => {});
         await env.DB.prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ?')
           .bind(seller.id)
           .run()
           .catch(() => {});
+        await env.DB.prepare('DELETE FROM seller_telegram_checkout_sessions WHERE seller_id = ?')
+          .bind(seller.id)
+          .run()
+          .catch((err: any) => {
+            if (!/no such table/i.test(String(err?.message || ''))) {
+              throw err;
+            }
+          });
       }
 
       // If approval policy is ON, a newly attached/replaced bot requires Admin approval before setWebhook!
@@ -674,11 +682,27 @@ export const onRequestDelete: PagesFunction<SellerTelegramServiceEnv> = async (c
       );
     }
 
-    // Delete D1 row & stale owner sessions FIRST (fail-closed), then invoke Telegram deleteWebhook
-    await env.DB.batch([
+    // Delete D1 row & stale owner/checkout sessions FIRST (fail-closed), then invoke Telegram deleteWebhook (DB-05)
+    const hasCheckoutSessionsTable = await env.DB
+      .prepare(
+        "SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'seller_telegram_checkout_sessions' LIMIT 1"
+      )
+      .first<{ ok?: number }>()
+      .then((row) => Boolean(row?.ok))
+      .catch((err: any) => {
+        if (/no such table/i.test(String(err?.message || ''))) return false;
+        throw err;
+      });
+    const deleteStmts = [
       env.DB.prepare('DELETE FROM seller_telegram_bots WHERE seller_id = ?').bind(storeAuth.seller.id),
       env.DB.prepare('DELETE FROM seller_telegram_owner_sessions WHERE seller_id = ?').bind(storeAuth.seller.id),
-    ]);
+    ];
+    if (hasCheckoutSessionsTable) {
+      deleteStmts.push(
+        env.DB.prepare('DELETE FROM seller_telegram_checkout_sessions WHERE seller_id = ?').bind(storeAuth.seller.id)
+      );
+    }
+    await env.DB.batch(deleteStmts);
     const delRes = await disconnectBotWebhookSafe({ db: env.DB, env, bot: existing, dropPending: false });
 
     return new Response(

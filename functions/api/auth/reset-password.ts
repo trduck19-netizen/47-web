@@ -2,6 +2,8 @@ import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { hashOtp, hashPasswordPBKDF2 } from '../../services/auth_service';
 import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_service';
 import { sendTransactionalEmail } from '../../services/email_service';
+import { extractEdgeClientIp } from '../../services/edge_rate_limit_service';
+import { hasSqliteTableStrict } from '../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -19,6 +21,9 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
+
+const GENERIC_OTP_SENT_MESSAGE =
+  'If an account matches the provided credentials, a verification OTP code has been sent to its registered email address. Please check your inbox (or spam folder).';
 
 interface SendEmailOptions {
   toEmail: string;
@@ -83,6 +88,43 @@ async function sendOtpEmail(options: SendEmailOptions): Promise<{ success: boole
   });
 }
 
+async function atomicBumpRateLimit(
+  db: D1Database,
+  key: string,
+  actionType: string,
+  nowMs: number,
+  windowMs: number,
+  lockThreshold: number
+): Promise<void> {
+  await db
+    .prepare(`
+      INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+      VALUES (?, ?, 1, 0, ?)
+      ON CONFLICT(ip_address, action_type) DO UPDATE SET
+        attempts = CASE
+          WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
+            OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
+          THEN 1
+          ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
+        END,
+        locked_until = CASE
+          WHEN (
+            CASE
+              WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
+                OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
+              THEN 1
+              ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
+            END
+          ) >= ?
+          THEN excluded.last_attempt + ?
+          ELSE 0
+        END,
+        last_attempt = excluded.last_attempt
+    `)
+    .bind(key, actionType, nowMs, windowMs, windowMs, lockThreshold, windowMs)
+    .run();
+}
+
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, {
     status: 204,
@@ -114,40 +156,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const member = await env.DB.prepare(`
-      SELECT * FROM members
-      WHERE LOWER(username) = ? OR LOWER(display_name) = ? OR LOWER(email) = ? OR id = ?
-      LIMIT 1
-    `).bind(cleanIdentifier, cleanIdentifier, cleanIdentifier, cleanIdentifier).first<any>();
-
-    if (!member) {
-      return new Response(
-        JSON.stringify({ success: false, message: 'No account matches the provided credentials.' }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
+    const clientIp = extractEdgeClientIp(request);
     const nowMs = Date.now();
 
     // Step 1: Request OTP Code
     if (action === 'request_otp') {
-      const accountKey = `acct:${member.id}`;
-      let otpRateLimit: any = null;
-      let accountOtpRateLimit: any = null;
+      const ipWindowMs = 15 * 60 * 1000;
+      const accountWindowMs = 60 * 60 * 1000;
 
+      // SEC-09: Enforce IP rate limit BEFORE member lookup (blocks unthrottled 404 enumeration)
+      let otpRateLimit: any = null;
       try {
         otpRateLimit = await env.DB.prepare(
           'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
         ).bind(clientIp, 'REQUEST_OTP').first<any>();
-
-        accountOtpRateLimit = await env.DB.prepare(
-          'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
-        ).bind(accountKey, 'REQUEST_OTP_ACCOUNT').first<any>();
       } catch (rateLimitReadErr) {
         console.error('[RateLimit Read Error]', rateLimitReadErr);
         return new Response(
-          JSON.stringify({ success: false, message: 'Rate-limiting service error. Please try again later.' }),
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
@@ -164,6 +190,49 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
+      // Atomic SQL increment on IP axis before member lookup (fail-closed 503)
+      try {
+        await atomicBumpRateLimit(env.DB, clientIp, 'REQUEST_OTP', nowMs, ipWindowMs, 3);
+      } catch (rateLimitErr) {
+        console.error('[RateLimit D1 Error]', rateLimitErr);
+        return new Response(
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+
+      const member = await env.DB.prepare(`
+        SELECT * FROM members
+        WHERE LOWER(username) = ? OR LOWER(display_name) = ? OR LOWER(email) = ? OR id = ?
+        LIMIT 1
+      `).bind(cleanIdentifier, cleanIdentifier, cleanIdentifier, cleanIdentifier).first<any>();
+
+      // SEC-09: Uniform generic 200 response when member does not exist (no 404 / maskedEmail oracle)
+      if (!member) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            emailSent: true,
+            message: GENERIC_OTP_SENT_MESSAGE,
+          }),
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+
+      const accountKey = `acct:${member.id}`;
+      let accountOtpRateLimit: any = null;
+      try {
+        accountOtpRateLimit = await env.DB.prepare(
+          'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+        ).bind(accountKey, 'REQUEST_OTP_ACCOUNT').first<any>();
+      } catch (rateLimitReadErr) {
+        console.error('[RateLimit Account Read Error]', rateLimitReadErr);
+        return new Response(
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+
       if (accountOtpRateLimit && Number(accountOtpRateLimit.locked_until) > nowMs) {
         const remainingMin = Math.max(1, Math.ceil((Number(accountOtpRateLimit.locked_until) - nowMs) / 60000));
         return new Response(
@@ -176,45 +245,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      // Reset attempt counters if window has elapsed or previous lockout has expired
-      const ipWindowMs = 15 * 60 * 1000;
-      const isIpLockExpired = otpRateLimit?.locked_until && Number(otpRateLimit.locked_until) > 0 && nowMs >= Number(otpRateLimit.locked_until);
-      const isIpWindowExpired = isIpLockExpired || !otpRateLimit?.last_attempt || (nowMs - Number(otpRateLimit.last_attempt) > ipWindowMs);
-      const currentOtpAttempts = isIpWindowExpired ? 1 : ((Number(otpRateLimit?.attempts) || 0) + 1);
-      const isLocked = currentOtpAttempts >= 3;
-      const lockedUntil = isLocked ? nowMs + ipWindowMs : 0;
-
-      const accountWindowMs = 60 * 60 * 1000;
-      const isAccountLockExpired = accountOtpRateLimit?.locked_until && Number(accountOtpRateLimit.locked_until) > 0 && nowMs >= Number(accountOtpRateLimit.locked_until);
-      const isAccountWindowExpired = isAccountLockExpired || !accountOtpRateLimit?.last_attempt || (nowMs - Number(accountOtpRateLimit.last_attempt) > accountWindowMs);
-      const currentAccountAttempts = isAccountWindowExpired ? 1 : ((Number(accountOtpRateLimit?.attempts) || 0) + 1);
-      const isAccountLocked = currentAccountAttempts >= 5;
-      const accountLockedUntil = isAccountLocked ? nowMs + accountWindowMs : 0; // 1 hour lockout
-
-      // Fail-closed on rate limit recording errors
+      // Atomic SQL increment on Account axis (fail-closed 503)
       try {
-        await env.DB.prepare(`
-          INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-          VALUES (?, 'REQUEST_OTP', ?, ?, ?)
-          ON CONFLICT(ip_address, action_type) DO UPDATE SET
-            attempts = excluded.attempts,
-            locked_until = excluded.locked_until,
-            last_attempt = excluded.last_attempt
-        `).bind(clientIp, currentOtpAttempts, lockedUntil, nowMs).run();
-
-        await env.DB.prepare(`
-          INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-          VALUES (?, 'REQUEST_OTP_ACCOUNT', ?, ?, ?)
-          ON CONFLICT(ip_address, action_type) DO UPDATE SET
-            attempts = excluded.attempts,
-            locked_until = excluded.locked_until,
-            last_attempt = excluded.last_attempt
-        `).bind(accountKey, currentAccountAttempts, accountLockedUntil, nowMs).run();
+        await atomicBumpRateLimit(env.DB, accountKey, 'REQUEST_OTP_ACCOUNT', nowMs, accountWindowMs, 5);
       } catch (rateLimitErr) {
-        console.error('[RateLimit D1 Error]', rateLimitErr);
+        console.error('[RateLimit Account D1 Error]', rateLimitErr);
         return new Response(
-          JSON.stringify({ success: false, message: 'Rate-limiting service error. Please try again later.' }),
-          { status: 500, headers: CORS_HEADERS }
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
         );
       }
 
@@ -258,17 +296,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         member.display_name || member.username,
         member.email,
         member.id,
-        request.headers.get('cf-connecting-ip') || '127.0.0.1',
+        clientIp,
         JSON.stringify({ email: member.email })
       ).run().catch(() => {});
-
-      // Mask email for user privacy
-      const emailParts = (member.email || '').split('@');
-      const namePart = emailParts[0] || '';
-      const domainPart = emailParts[1] || '';
-      const maskedEmail = namePart.length > 2
-        ? `${namePart.slice(0, 2)}****@${domainPart}`
-        : `${namePart}****@${domainPart}`;
 
       // Dispatch Email via unified email service
       const brand = await getBrandIdentity(env.DB);
@@ -287,8 +317,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: true,
             emailSent: true,
             provider: emailResult.provider,
-            message: `Verification OTP code has been sent to ${maskedEmail}. Please check your inbox (or spam folder).`,
-            maskedEmail,
+            message: GENERIC_OTP_SENT_MESSAGE,
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -302,7 +331,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               emailResult.code === 'EMAIL_SENDER_NOT_CONFIGURED'
                 ? 'No valid sender email address (EMAIL_FROM / senderEmail) is configured. Please contact an administrator.'
                 : 'Automated email delivery is under maintenance or unconfigured. Please contact an administrator for assistance.',
-            maskedEmail,
           }),
           { status: emailResult.status || 503, headers: CORS_HEADERS }
         );
@@ -319,17 +347,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const verifyAcctKey = `acct:${member.id}`;
-      const [verifyIpRow, verifyAcctRow] = await Promise.all([
-        env.DB.prepare('SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?')
-          .bind(clientIp, 'RESET_PASSWORD_VERIFY')
-          .first<any>()
-          .catch(() => null),
-        env.DB.prepare('SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?')
-          .bind(verifyAcctKey, 'RESET_PASSWORD_VERIFY_ACCOUNT')
-          .first<any>()
-          .catch(() => null),
-      ]);
+      const verifyWindowMs = 15 * 60 * 1000;
+
+      // ST-10b & SEC-09: Fail-closed IP rate-limit check & atomic increment BEFORE member lookup
+      let verifyIpRow: any = null;
+      try {
+        verifyIpRow = await env.DB.prepare(
+          'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+        ).bind(clientIp, 'RESET_PASSWORD_VERIFY').first<any>();
+      } catch (verifyIpReadErr) {
+        console.error('[ResetVerify IP RateLimit Read Error]', verifyIpReadErr);
+        return new Response(
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
 
       if (verifyIpRow && Number(verifyIpRow.locked_until) > nowMs) {
         const remainingMin = Math.max(1, Math.ceil((Number(verifyIpRow.locked_until) - nowMs) / 60000));
@@ -342,6 +374,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 429, headers: CORS_HEADERS }
         );
       }
+
+      try {
+        await atomicBumpRateLimit(env.DB, clientIp, 'RESET_PASSWORD_VERIFY', nowMs, verifyWindowMs, 10);
+      } catch (verifyIpWriteErr) {
+        console.error('[ResetVerify IP RateLimit Write Error]', verifyIpWriteErr);
+        return new Response(
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+
+      const member = await env.DB.prepare(`
+        SELECT * FROM members
+        WHERE LOWER(username) = ? OR LOWER(display_name) = ? OR LOWER(email) = ? OR id = ?
+        LIMIT 1
+      `).bind(cleanIdentifier, cleanIdentifier, cleanIdentifier, cleanIdentifier).first<any>();
+
+      if (!member) {
+        return new Response(
+          JSON.stringify({ success: false, message: 'Incorrect or expired OTP verification code.' }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+
+      const verifyAcctKey = `acct:${member.id}`;
+      let verifyAcctRow: any = null;
+      try {
+        verifyAcctRow = await env.DB.prepare(
+          'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+        ).bind(verifyAcctKey, 'RESET_PASSWORD_VERIFY_ACCOUNT').first<any>();
+      } catch (verifyAcctReadErr) {
+        console.error('[ResetVerify Account RateLimit Read Error]', verifyAcctReadErr);
+        return new Response(
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+
       if (verifyAcctRow && Number(verifyAcctRow.locked_until) > nowMs) {
         const remainingMin = Math.max(1, Math.ceil((Number(verifyAcctRow.locked_until) - nowMs) / 60000));
         return new Response(
@@ -354,37 +424,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      const verifyWindowMs = 15 * 60 * 1000;
-      const bumpVerifyLimit = async (key: string, actionType: string) => {
-        await env.DB.prepare(`
-          INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-          VALUES (?, ?, 1, 0, ?)
-          ON CONFLICT(ip_address, action_type) DO UPDATE SET
-            attempts = CASE
-              WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
-                OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
-              THEN 1
-              ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
-            END,
-            locked_until = CASE
-              WHEN (
-                CASE
-                  WHEN (ip_rate_limits.locked_until > 0 AND ip_rate_limits.locked_until <= excluded.last_attempt)
-                    OR (excluded.last_attempt - COALESCE(ip_rate_limits.last_attempt, 0) > ?)
-                  THEN 1
-                  ELSE COALESCE(ip_rate_limits.attempts, 0) + 1
-                END
-              ) >= 10
-              THEN excluded.last_attempt + ?
-              ELSE 0
-            END,
-            last_attempt = excluded.last_attempt
-        `).bind(key, actionType, nowMs, verifyWindowMs, verifyWindowMs, verifyWindowMs).run().catch(() => {});
-      };
-      await Promise.all([
-        bumpVerifyLimit(clientIp, 'RESET_PASSWORD_VERIFY'),
-        bumpVerifyLimit(verifyAcctKey, 'RESET_PASSWORD_VERIFY_ACCOUNT'),
-      ]);
+      try {
+        await atomicBumpRateLimit(env.DB, verifyAcctKey, 'RESET_PASSWORD_VERIFY_ACCOUNT', nowMs, verifyWindowMs, 10);
+      } catch (verifyAcctWriteErr) {
+        console.error('[ResetVerify Account RateLimit Write Error]', verifyAcctWriteErr);
+        return new Response(
+          JSON.stringify({ success: false, code: 'RATE_LIMIT_ERROR', message: 'Rate-limiting service error. Please try again later.' }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
 
       const attemptClaim: any = await env.DB.prepare(`
         UPDATE members
@@ -478,47 +526,68 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const finalPasswordHash = await hashPasswordPBKDF2(cleanNewPassword, finalSalt, pepper);
 
       const revokedAtMs = Date.now();
+      const revokeKeyIso = new Date(revokedAtMs).toISOString();
+
+      // ST-05: Atomically batch UPDATE members + revoke user_ai_api_keys + delete member_passkeys
+      const [hasUserAiKeysTable, hasPasskeysTable] = await Promise.all([
+        hasSqliteTableStrict(env.DB, 'user_ai_api_keys'),
+        hasSqliteTableStrict(env.DB, 'member_passkeys'),
+      ]);
+      const buildRevocationStatements = () => {
+        const stmts: D1PreparedStatement[] = [];
+        if (hasUserAiKeysTable) {
+          stmts.push(
+            env.DB.prepare(`
+              UPDATE user_ai_api_keys
+              SET is_active = 0,
+                  revoked_at = COALESCE(revoked_at, ?)
+              WHERE member_id = ? AND is_active = 1
+            `).bind(revokeKeyIso, member.id)
+          );
+        }
+        if (hasPasskeysTable) {
+          stmts.push(
+            env.DB.prepare('DELETE FROM member_passkeys WHERE member_id = ?').bind(member.id)
+          );
+        }
+        return stmts;
+      };
+
       try {
-        await env.DB.prepare(`
-          UPDATE members
-          SET password_hash = ?,
-              salt = ?,
-              session_token = NULL,
-              session_revoked_at = ?,
-              recovery_otp = NULL,
-              recovery_otp_hash = NULL,
-              otp_expires_at = NULL,
-              otp_attempts = 0
-          WHERE id = ?
-        `).bind(finalPasswordHash, finalSalt, revokedAtMs, member.id).run();
+        await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE members
+            SET password_hash = ?,
+                salt = ?,
+                session_token = NULL,
+                session_revoked_at = ?,
+                recovery_otp = NULL,
+                recovery_otp_hash = NULL,
+                otp_expires_at = NULL,
+                otp_attempts = 0
+            WHERE id = ?
+          `).bind(finalPasswordHash, finalSalt, revokedAtMs, member.id),
+          ...buildRevocationStatements(),
+        ]);
       } catch (revErr: any) {
         if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
           throw revErr;
         }
-        await env.DB.prepare(`
-          UPDATE members
-          SET password_hash = ?,
-              salt = ?,
-              session_token = NULL,
-              recovery_otp = NULL,
-              recovery_otp_hash = NULL,
-              otp_expires_at = NULL,
-              otp_attempts = 0
-          WHERE id = ?
-        `).bind(finalPasswordHash, finalSalt, member.id).run();
+        await env.DB.batch([
+          env.DB.prepare(`
+            UPDATE members
+            SET password_hash = ?,
+                salt = ?,
+                session_token = NULL,
+                recovery_otp = NULL,
+                recovery_otp_hash = NULL,
+                otp_expires_at = NULL,
+                otp_attempts = 0
+            WHERE id = ?
+          `).bind(finalPasswordHash, finalSalt, member.id),
+          ...buildRevocationStatements(),
+        ]);
       }
-
-      const revokeKeyIso = new Date(revokedAtMs).toISOString();
-      await env.DB.prepare(`
-        UPDATE user_ai_api_keys
-        SET is_active = 0,
-            revoked_at = COALESCE(revoked_at, ?)
-        WHERE member_id = ? AND is_active = 1
-      `).bind(revokeKeyIso, member.id).run().catch(() => {});
-      await env.DB.prepare('DELETE FROM member_passkeys WHERE member_id = ?')
-        .bind(member.id)
-        .run()
-        .catch(() => {});
 
       await Promise.all([
         env.DB.prepare('DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?')
@@ -542,7 +611,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         member.display_name || member.username,
         member.email,
         member.id,
-        request.headers.get('cf-connecting-ip') || '127.0.0.1',
+        clientIp,
         JSON.stringify({ email: member.email })
       ).run().catch(() => {});
 
@@ -560,8 +629,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    console.error('[Reset Password Edge Error]', err);
     return new Response(
-      JSON.stringify({ success: false, message: 'Error processing password recovery on Edge.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error processing password recovery on Edge.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

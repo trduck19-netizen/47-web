@@ -752,11 +752,25 @@ async function run() {
       );
       assert.equal(lockRes.status, 200);
 
-      const lockedWh = await workerEntry.fetch(
+      const lockedPayload = JSON.stringify({ mutation_id: 'm1', amount: 10000 });
+      // SEC-05: Unauthenticated / invalid signature must return 401 even when gateway is admin-locked (no pre-auth state oracle)
+      const lockedBadSigWh = await workerEntry.fetch(
         new Request(`${ORIGIN}/api/webhooks/qr/moota/seller/${sellerAId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', signature: 'anything' },
-          body: JSON.stringify({ mutation_id: 'm1', amount: 10000 }),
+          body: lockedPayload,
+        }),
+        env,
+        ctx
+      );
+      assert.equal(lockedBadSigWh.status, 401);
+
+      const lockedValidSig = await hmacHex('SHA-256', MOOTA_SECRET, lockedPayload);
+      const lockedWh = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/webhooks/qr/moota/seller/${sellerAId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', signature: lockedValidSig },
+          body: lockedPayload,
         }),
         env,
         ctx

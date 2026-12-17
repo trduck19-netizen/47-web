@@ -7,6 +7,7 @@
 
 import { ensureMarketplaceSchema, getSettingD1, logAdminAudit, setSettingD1 } from './d1_service';
 import { bumpCatalogEpoch } from './cache_service';
+import { normalizeWarrantyHours } from './contract_sla_service';
 import { getConversationWithParties, sendChatMessage } from './messaging_service';
 import { escapeHtml, sendTelegramMessageDetailed } from './telegram_service';
 import {
@@ -2157,7 +2158,7 @@ MANDATORY HARD RULES:
     external_platform: prod.external_platform || null,
     external_domain: prod.external_domain || null,
     price_core: Number(prod.price_core || 0),
-    warranty_hours: Number(prod.warranty_hours || 24),
+    warranty_hours: normalizeWarrantyHours(prod.warranty_hours, 24),
     description: String(prod.description || '').slice(0, 600),
     seller_status: prod.seller_status,
     seller_reputation_score: Number(prod.seller_reputation_score ?? 75),

@@ -13,6 +13,7 @@
 
 import { requireDigitalFeatureEnabled } from './digital_feature_service';
 import { loadShopRiskTierMap } from './digital_offer_service';
+import { normalizeWarrantyHours } from './contract_sla_service';
 
 export type BundleDiscountType = 'PERCENT' | 'FIXED_CORE' | 'FIXED_BUNDLE_PRICE';
 
@@ -639,7 +640,7 @@ export async function listPublicActiveBundles(
       price_core: Math.round(Number(item.price_core || 0)),
       image_url: item.image_url || '',
       max_qty_per_bundle: Number(item.max_qty_per_bundle || 1),
-      warranty_hours: Number(item.warranty_hours || 24),
+      warranty_hours: normalizeWarrantyHours(item.warranty_hours, 24),
       available_stock: Math.max(0, Number(item.available_stock || 0)),
     });
   }

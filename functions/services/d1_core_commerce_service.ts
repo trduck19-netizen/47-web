@@ -1165,7 +1165,7 @@ export async function getEscalatingPriceD1(db: D1Database, product: any): Promis
     ? Math.max(0, Number(product.escalating_max_price))
     : null;
 
-  // Count COMPLETED orders for this product since the last reset
+  // Count COMPLETED orders for this product since the last reset (fail-closed on transient D1 error)
   const countRow = await db.prepare(`
     SELECT COUNT(*) as cnt
     FROM orders
@@ -1176,9 +1176,15 @@ export async function getEscalatingPriceD1(db: D1Database, product: any): Promis
         FROM escalating_price_resets
         WHERE product_id = ?
       )
-  `).bind(prodId, prodId).first<any>().catch(() => ({ cnt: 0 }));
+  `).bind(prodId, prodId).first<any>();
 
-  const completedCount = Number(countRow?.cnt) || 0;
+  if (!countRow || countRow.cnt === undefined || countRow.cnt === null) {
+    throw new Error('ESCALATING_PRICE_COUNT_UNAVAILABLE');
+  }
+  const completedCount = Number(countRow.cnt);
+  if (!Number.isFinite(completedCount) || completedCount < 0) {
+    throw new Error('ESCALATING_PRICE_COUNT_INVALID');
+  }
   const calculatedPrice = basePrice + (completedCount * step);
   const currentPrice = (maxPrice !== null && maxPrice > 0) ? Math.min(calculatedPrice, maxPrice) : calculatedPrice;
   const nextCalcPrice = basePrice + ((completedCount + 1) * step);
@@ -1974,10 +1980,14 @@ export async function checkAndExpireSellerOrdersD1(
 
       const isPhysicalOrd = String(ord.product_type || '').toLowerCase() === 'physical';
       const effectiveFulfillment = String(ord.origin_fulfillment_mode || ord.listing_fulfillment_mode || 'AUTO_VAULT').toUpperCase();
-      const isManualServiceOrd = !isPhysicalOrd && effectiveFulfillment === 'MANUAL_SERVICE';
+      const isFiniteStockDigitalOrd =
+        !isPhysicalOrd &&
+        (effectiveFulfillment === 'MANUAL_SERVICE' ||
+          effectiveFulfillment === 'MANUAL' ||
+          effectiveFulfillment === 'REMOTE_MCP');
       const isAffiliateListing = Number(ord.listing_is_affiliate || 0) === 1 && Boolean(ord.listing_origin_product_id);
       const stockTargetProductId =
-        isPhysicalOrd || isManualServiceOrd
+        isPhysicalOrd || isFiniteStockDigitalOrd
           ? (isAffiliateListing ? String(ord.listing_origin_product_id) : String(ord.product_id || ''))
           : '';
       const sellerOwnerMemberId = ord.seller_owner_member_id ? String(ord.seller_owner_member_id).trim() : '';

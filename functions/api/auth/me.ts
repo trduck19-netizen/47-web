@@ -17,6 +17,7 @@ import {
   verifyBcryptPassword,
   hasLocalPassword,
 } from '../../services/auth_service';
+import { hasSqliteTableStrict } from '../../services/voucher_helper';
 
 interface Env {
   DB: D1Database;
@@ -573,10 +574,35 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       isPasswordChanged = true;
     }
 
-    // Execute update in D1 (revoke all sessions by setting session_token = NULL & session_revoked_at on password change)
+    // Execute update in D1 (ST-05: atomically batch password change + session/AI-key/passkey revocation)
     const revokedAtMs = Date.now();
+    const buildPasswordRevocationStatements = async (): Promise<D1PreparedStatement[]> => {
+      if (!isPasswordChanged) return [];
+      const [hasUserAiKeysTable, hasPasskeysTable] = await Promise.all([
+        hasSqliteTableStrict(env.DB, 'user_ai_api_keys'),
+        hasSqliteTableStrict(env.DB, 'member_passkeys'),
+      ]);
+      const stmts: D1PreparedStatement[] = [];
+      if (hasUserAiKeysTable) {
+        stmts.push(
+          env.DB.prepare(`
+            UPDATE user_ai_api_keys
+            SET is_active = 0, revoked_at = COALESCE(revoked_at, datetime('now'))
+            WHERE member_id = ? AND is_active = 1
+          `).bind(member.id)
+        );
+      }
+      if (hasPasskeysTable) {
+        stmts.push(
+          env.DB.prepare('DELETE FROM member_passkeys WHERE member_id = ?').bind(member.id)
+        );
+      }
+      return stmts;
+    };
+
+    const passwordRevocationStmts = await buildPasswordRevocationStatements();
     try {
-      await env.DB.prepare(`
+      const primaryMemberStmt = env.DB.prepare(`
         UPDATE members
         SET display_name = ?,
             avatar_url = ?,
@@ -597,12 +623,17 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         isPasswordChanged ? 1 : 0,
         revokedAtMs,
         member.id
-      ).run();
+      );
+      if (passwordRevocationStmts.length > 0) {
+        await env.DB.batch([primaryMemberStmt, ...passwordRevocationStmts]);
+      } else {
+        await primaryMemberStmt.run();
+      }
     } catch (revErr: any) {
       if (!String(revErr?.message || revErr || '').toLowerCase().includes('session_revoked_at')) {
         throw revErr;
       }
-      await env.DB.prepare(`
+      const fallbackMemberStmt = env.DB.prepare(`
         UPDATE members
         SET display_name = ?,
             avatar_url = ?,
@@ -620,23 +651,17 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         targetSalt,
         isPasswordChanged ? 1 : 0,
         member.id
-      ).run();
+      );
+      if (passwordRevocationStmts.length > 0) {
+        await env.DB.batch([fallbackMemberStmt, ...passwordRevocationStmts]);
+      } else {
+        await fallbackMemberStmt.run();
+      }
     }
 
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
     if (isPasswordChanged) {
-      // Synchronously revoke all Personal User AI API Keys & Passkeys on password change
-      await env.DB.prepare(`
-        UPDATE user_ai_api_keys
-        SET is_active = 0, revoked_at = COALESCE(revoked_at, datetime('now'))
-        WHERE member_id = ? AND is_active = 1
-      `).bind(member.id).run().catch(() => {});
-      await env.DB.prepare('DELETE FROM member_passkeys WHERE member_id = ?')
-        .bind(member.id)
-        .run()
-        .catch(() => {});
-
       const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)

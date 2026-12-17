@@ -219,17 +219,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (Number(providerRow.enabled) !== 1) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'PROVIDER_DISABLED',
-          error: `Postback provider ${providerId} is currently disabled in Platform Admin.`,
-        }),
-        { status: 503, headers: HEADERS }
-      );
-    }
-
     let creds: Record<string, string>;
     try {
       creds = await decryptCredentialsMap(providerRow.encrypted_credentials_json, env.MARKETPLACE_CODE_KEY);
@@ -299,6 +288,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           error: 'Invalid Postback authentication signature.',
         }),
         { status: 401, headers: HEADERS }
+      );
+    }
+
+    // SEC-05: Enforce provider enabled state strictly AFTER rate-limit + constant-time signature verification
+    if (Number(providerRow.enabled) !== 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'PROVIDER_DISABLED',
+          error: `Postback provider ${providerId} is currently disabled in Platform Admin.`,
+        }),
+        { status: 503, headers: HEADERS }
       );
     }
 
@@ -528,8 +529,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       { status: 201, headers: HEADERS }
     );
   } catch (err: any) {
+    console.error('[Deal Hunter Webhook Error]', err);
     return new Response(
-      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: err?.message || 'Error processing Deal Hunter Postback.' }),
+      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: 'Error processing Deal Hunter Postback.' }),
       { status: 500, headers: HEADERS }
     );
   }

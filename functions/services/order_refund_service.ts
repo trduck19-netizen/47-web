@@ -6,6 +6,18 @@ import {
   resolveSpecificSellerPaymentMethod,
 } from './order_status_service';
 import { reverseOrderSponsoredAttribution } from './sponsored_slots_service';
+import { hasSqliteTableStrict } from './voucher_helper';
+
+export const REFUNDED_ORDER_STATUSES = new Set([
+  'REFUNDED',
+  'RESOLVED_REFUNDED',
+  'REFUNDED_SUPPLIER_ERROR',
+]);
+
+export function isRefundedOrderStatus(status: unknown): boolean {
+  const normalized = String(status || '').trim().toUpperCase();
+  return REFUNDED_ORDER_STATUSES.has(normalized);
+}
 
 export const ORDER_REFUND_OP_PREFIX = 'wcg_order_refund_op_v1:';
 const VALID_OP_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
@@ -1513,12 +1525,7 @@ export async function executeAdminOrderRefundAuthoritative(
     }
   }
 
-  const hasDigitalFileGrantsTbl = Boolean(
-    await db
-      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='digital_file_grants' LIMIT 1")
-      .first<{ name?: string }>()
-      .catch(() => null)
-  );
+  const hasDigitalFileGrantsTbl = await hasSqliteTableStrict(db, 'digital_file_grants');
 
   const stmts: D1PreparedStatement[] = [
     // 0. Atomic Entry Guard

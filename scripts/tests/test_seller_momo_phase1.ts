@@ -1120,6 +1120,26 @@ async function run() {
   );
   check('Admin emergency lock blocks webhook with HTTP 403', lockRes.status === 200, true);
 
+  // Reset rate-limit counter from step 7e so admin-lock auth-before-state behavior is tested cleanly (SEC-05)
+  db.state.momoConfigs[0].unauth_fail_count_1h = 0;
+  db.state.momoConfigs[0].unauth_fail_window_started_at = null;
+
+  const lockedBadSigRes = await sellerMomoWebhookApi.onRequestPost({
+    params: { sellerId },
+    request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validPayload, signature: 'bad_hmac_sig_locked_0000' }),
+    }),
+    env,
+  } as any);
+  const lockedBadSigBody = await lockedBadSigRes.text();
+  check(
+    'Locked MoMo gateway rejects invalid HMAC with 401 before revealing lock state/reason',
+    lockedBadSigRes.status === 401 && !lockedBadSigBody.includes('Suspicious IPN test'),
+    true
+  );
+
   const lockedWebhookRes = await sellerMomoWebhookApi.onRequestPost({
     params: { sellerId },
     request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {
@@ -1129,7 +1149,12 @@ async function run() {
     }),
     env,
   } as any);
-  check('Locked MoMo gateway rejects webhook with 403', lockedWebhookRes.status === 403, true);
+  const lockedWebhookBody = await lockedWebhookRes.text();
+  check(
+    'Locked MoMo gateway rejects webhook with 403',
+    lockedWebhookRes.status === 403 && !lockedWebhookBody.includes('Suspicious IPN test'),
+    true
+  );
 
   // 9. Rule 8, Rule 9, Rule 12 Static Audits
   check('Rule 8: SELLER_GATEWAYS_MANAGE scope granted cleanly', hasScope('SELLER_GATEWAYS_MANAGE', 'SELLER_GATEWAYS_MANAGE'), true);

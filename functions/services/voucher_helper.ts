@@ -944,17 +944,27 @@ export async function validateSellerVoucherForItems(
     }
   }
 
-  // Check per-user redemption limit
+  // Check per-user redemption limit (fail-closed on transient D1 read error)
   const perUserLimit = Math.max(1, Number(vRow.per_user_limit || 1));
   if (input.memberId) {
-    const usedRow = await db
-      .prepare(`
-        SELECT COUNT(*) AS cnt FROM seller_voucher_redemptions
-        WHERE voucher_id = ? AND member_id = ? AND status = 'ACTIVE'
-      `)
-      .bind(vRow.id, String(input.memberId))
-      .first<{ cnt?: number }>()
-      .catch(() => null);
+    let usedRow: { cnt?: number } | null;
+    try {
+      usedRow = await db
+        .prepare(`
+          SELECT COUNT(*) AS cnt FROM seller_voucher_redemptions
+          WHERE voucher_id = ? AND member_id = ? AND status = 'ACTIVE'
+        `)
+        .bind(vRow.id, String(input.memberId))
+        .first<{ cnt?: number }>();
+    } catch {
+      return {
+        valid: false,
+        error: `Unable to verify usage eligibility for store voucher "${cleanCode}". Please try again.`,
+        discountCore: 0,
+        grossMatchingCore: 0,
+        matchedProductIds: [],
+      };
+    }
     if (Number(usedRow?.cnt || 0) >= perUserLimit) {
       return {
         valid: false,
@@ -965,19 +975,29 @@ export async function validateSellerVoucherForItems(
       };
     }
 
-    // Check first-time store buyer restriction (`first_shop_order_only = 1`)
+    // Check first-time store buyer restriction (`first_shop_order_only = 1`, fail-closed on D1 read error)
     if (Number(vRow.first_shop_order_only || 0) === 1) {
-      const prevOrder = await db
-        .prepare(`
-          SELECT id FROM seller_orders
-          WHERE seller_id = ? AND buyer_member_id = ?
-            AND status IN ('PAID', 'PROCESSING', 'DELIVERED', 'COMPLETED')
-            AND deleted_at IS NULL
-          LIMIT 1
-        `)
-        .bind(input.sellerId, String(input.memberId))
-        .first<any>()
-        .catch(() => null);
+      let prevOrder: any;
+      try {
+        prevOrder = await db
+          .prepare(`
+            SELECT id FROM seller_orders
+            WHERE seller_id = ? AND buyer_member_id = ?
+              AND status IN ('PAID', 'PROCESSING', 'DELIVERED', 'COMPLETED')
+              AND deleted_at IS NULL
+            LIMIT 1
+          `)
+          .bind(input.sellerId, String(input.memberId))
+          .first<any>();
+      } catch {
+        return {
+          valid: false,
+          error: `Unable to verify first-time buyer eligibility for store voucher "${cleanCode}". Please try again.`,
+          discountCore: 0,
+          grossMatchingCore: 0,
+          matchedProductIds: [],
+        };
+      }
       if (prevOrder) {
         return {
           valid: false,
@@ -1188,29 +1208,48 @@ export async function claimSellerVoucherSlot(
  */
 export async function releaseSellerVoucherRedemptionsByOrder(db: D1Database, orderId: string): Promise<void> {
   if (!orderId) return;
-  try {
-    const activeRows = await db
-      .prepare(`
-        SELECT id, voucher_id FROM seller_voucher_redemptions
-        WHERE (order_id = ? OR parent_order_id = ?) AND status = 'ACTIVE'
-      `)
-      .bind(orderId, orderId)
-      .all<{ id: string; voucher_id: string }>();
+  const hasRedemptionsTable = await hasSqliteTableStrict(db, 'seller_voucher_redemptions');
+  if (!hasRedemptionsTable) return;
 
-    for (const r of activeRows?.results || []) {
-      const upd: any = await db
-        .prepare("UPDATE seller_voucher_redemptions SET status = 'RELEASED' WHERE id = ? AND status = 'ACTIVE'")
-        .bind(r.id)
-        .run();
-      if (Number(upd?.meta?.changes || 0) === 1) {
-        await db
+  const activeRows = await db
+    .prepare(`
+      SELECT id, voucher_id FROM seller_voucher_redemptions
+      WHERE (order_id = ? OR parent_order_id = ?) AND status = 'ACTIVE'
+    `)
+    .bind(orderId, orderId)
+    .all<{ id: string; voucher_id: string }>();
+
+  for (const r of activeRows?.results || []) {
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `SELECT CASE
+               WHEN EXISTS (
+                 SELECT 1 FROM seller_voucher_redemptions WHERE id = ? AND status = 'ACTIVE'
+               )
+               THEN 1
+               ELSE json('{"bad_invariant')
+             END`
+          )
+          .bind(r.id),
+        db
+          .prepare("UPDATE seller_voucher_redemptions SET status = 'RELEASED' WHERE id = ? AND status = 'ACTIVE'")
+          .bind(r.id),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+        db
           .prepare('UPDATE seller_vouchers SET used_count = MAX(0, used_count - 1) WHERE id = ?')
-          .bind(r.voucher_id)
-          .run()
-          .catch(() => {});
+          .bind(r.voucher_id),
+      ]);
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      if (/bad_invariant|malformed JSON/i.test(msg)) {
+        // Another concurrent caller already released this redemption cleanly.
+        continue;
       }
+      throw err;
     }
-  } catch {}
+  }
 }
 
 /**

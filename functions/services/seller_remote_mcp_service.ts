@@ -500,22 +500,37 @@ export async function invokeSellerRemoteMcpTool(params: {
 
   const markFailure = async (code: string, message: string, httpStatus?: number) => {
     const dur = Date.now() - startedAt;
-    const nextFailures = Number(endpoint.consecutive_failures || 0) + 1;
-    const tripCircuit = !params.allowPending && nextFailures >= REMOTE_MCP_CIRCUIT_THRESHOLD;
-    const openUntil = tripCircuit ? new Date(Date.now() + REMOTE_MCP_CIRCUIT_COOLDOWN_MS).toISOString() : endpoint.circuit_open_until;
-    const nextStatus = tripCircuit ? 'CIRCUIT_OPEN' : endpoint.status;
+    const allowTrip = params.allowPending ? 0 : 1;
+    const candidateOpenUntil = new Date(Date.now() + REMOTE_MCP_CIRCUIT_COOLDOWN_MS).toISOString();
+    const nowIso = new Date().toISOString();
     await db
       .prepare(
         `UPDATE seller_mcp_endpoints
-         SET consecutive_failures = ?,
-             status = ?,
-             circuit_open_until = ?,
+         SET consecutive_failures = COALESCE(consecutive_failures, 0) + 1,
+             status = CASE
+               WHEN ? = 1 AND COALESCE(consecutive_failures, 0) + 1 >= ? THEN 'CIRCUIT_OPEN'
+               ELSE status
+             END,
+             circuit_open_until = CASE
+               WHEN ? = 1 AND COALESCE(consecutive_failures, 0) + 1 >= ? THEN ?
+               ELSE circuit_open_until
+             END,
              last_error_code = ?,
              last_error_message = ?,
              updated_at = ?
          WHERE seller_id = ?`
       )
-      .bind(nextFailures, nextStatus, openUntil, code, message.slice(0, 250), new Date().toISOString(), sellerId)
+      .bind(
+        allowTrip,
+        REMOTE_MCP_CIRCUIT_THRESHOLD,
+        allowTrip,
+        REMOTE_MCP_CIRCUIT_THRESHOLD,
+        candidateOpenUntil,
+        code,
+        message.slice(0, 250),
+        nowIso,
+        sellerId
+      )
       .run()
       .catch(() => {});
     await recordRemoteMcpCallLog(db, {

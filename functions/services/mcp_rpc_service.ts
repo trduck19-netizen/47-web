@@ -249,19 +249,31 @@ export async function evaluateAndSyncSellerMcpTrust(
   sellerId: string,
   opts?: { forceDuplicateOrEmptyTrigger?: boolean; actorIp?: string | null }
 ): Promise<SellerMcpTrustEvaluation> {
-  const seller = await db
-    .prepare(
-      `SELECT id, name, slug, status, is_vacation, deleted_at,
-              COALESCE(fraud_banned, 0) AS fraud_banned,
-              COALESCE(reputation_score, 0) AS reputation_score,
-              COALESCE(mcp_eligible, 0) AS mcp_eligible,
-              mcp_quarantined_until
-       FROM sellers
-       WHERE id = ? LIMIT 1`
-    )
-    .bind(sellerId)
-    .first<any>()
-    .catch(() => null);
+  let seller: any = null;
+  try {
+    seller = await db
+      .prepare(
+        `SELECT id, name, slug, status, is_vacation, deleted_at,
+                COALESCE(fraud_banned, 0) AS fraud_banned,
+                COALESCE(reputation_score, 0) AS reputation_score,
+                COALESCE(mcp_eligible, 0) AS mcp_eligible,
+                mcp_quarantined_until
+         FROM sellers
+         WHERE id = ? LIMIT 1`
+      )
+      .bind(sellerId)
+      .first<any>();
+  } catch {
+    return {
+      eligible: false,
+      quarantined: false,
+      quarantinedUntil: null,
+      reasonCode: 'MCP_TRUST_CHECK_UNAVAILABLE',
+      reputationScore: 0,
+      distinctQualifyingBuyers: 0,
+      recentTrustedReports24h: 0,
+    };
+  }
 
   if (!seller || seller.deleted_at) {
     return {
@@ -280,40 +292,52 @@ export async function evaluateAndSyncSellerMcpTrust(
     seller.mcp_quarantined_until && String(seller.mcp_quarantined_until) > nowIso
   );
 
-  // Count distinct trusted-buyer reports in last 24h (`trust_score >= 70`) on genuine paid/reported orders
-  const reportStats = await db
-    .prepare(
-      `SELECT COUNT(*) AS total_reports,
-              COUNT(DISTINCT so.buyer_member_id) AS distinct_trusted_buyers
-       FROM seller_orders so
-       INNER JOIN members m ON m.id = so.buyer_member_id
-       WHERE so.seller_id = ?
-         AND so.deleted_at IS NULL
-         AND so.reported_at IS NOT NULL
-         AND UPPER(COALESCE(so.status, '')) IN ('REPORTED', 'DISPUTED')
-         AND COALESCE(so.price_core, 0) > 0
-         AND datetime(so.reported_at) >= datetime('now', '-24 hours')
-         AND COALESCE(m.trust_score, 0) >= 70`
-    )
-    .bind(sellerId)
-    .first<{ total_reports?: number; distinct_trusted_buyers?: number }>()
-    .catch(() => ({ total_reports: 0, distinct_trusted_buyers: 0 }));
+  // Count distinct trusted-buyer reports in last 24h (`trust_score >= 70`) on genuine paid/reported orders (fail-closed on D1 error)
+  let reportStats: { total_reports?: number; distinct_trusted_buyers?: number } | null = null;
+  let dupLogRow: { cnt?: number } | null = null;
+  try {
+    reportStats = await db
+      .prepare(
+        `SELECT COUNT(*) AS total_reports,
+                COUNT(DISTINCT so.buyer_member_id) AS distinct_trusted_buyers
+         FROM seller_orders so
+         INNER JOIN members m ON m.id = so.buyer_member_id
+         WHERE so.seller_id = ?
+           AND so.deleted_at IS NULL
+           AND so.reported_at IS NOT NULL
+           AND UPPER(COALESCE(so.status, '')) IN ('REPORTED', 'DISPUTED')
+           AND COALESCE(so.price_core, 0) > 0
+           AND datetime(so.reported_at) >= datetime('now', '-24 hours')
+           AND COALESCE(m.trust_score, 0) >= 70`
+      )
+      .bind(sellerId)
+      .first<{ total_reports?: number; distinct_trusted_buyers?: number }>();
+
+    // Also check repeated empty/duplicate code incidents in security_logs in 24h (fail-closed on D1 error)
+    dupLogRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM security_logs
+         WHERE target_id = ?
+           AND action IN ('SELLER_MCP_DUPLICATE_EMPTY_CODE', 'SELLER_DUPLICATE_EMPTY_CODE_INCIDENT')
+           AND datetime(created_at) >= datetime('now', '-24 hours')`
+      )
+      .bind(sellerId)
+      .first<{ cnt?: number }>();
+  } catch {
+    return {
+      eligible: false,
+      quarantined: quarantineActive,
+      quarantinedUntil: quarantineActive ? String(seller.mcp_quarantined_until) : null,
+      reasonCode: 'MCP_TRUST_CHECK_UNAVAILABLE',
+      reputationScore: Number(seller.reputation_score || 0),
+      distinctQualifyingBuyers: 0,
+      recentTrustedReports24h: 0,
+    };
+  }
 
   const recentTrustedReports = Number(reportStats?.total_reports || 0);
   const distinctTrustedBuyers = Number(reportStats?.distinct_trusted_buyers || 0);
-
-  // Also check repeated empty/duplicate code incidents in security_logs in 24h
-  const dupLogRow = await db
-    .prepare(
-      `SELECT COUNT(*) AS cnt
-       FROM security_logs
-       WHERE target_id = ?
-         AND action IN ('SELLER_MCP_DUPLICATE_EMPTY_CODE', 'SELLER_DUPLICATE_EMPTY_CODE_INCIDENT')
-         AND datetime(created_at) >= datetime('now', '-24 hours')`
-    )
-    .bind(sellerId)
-    .first<{ cnt?: number }>()
-    .catch(() => ({ cnt: 0 }));
   const dupIncidents24h = Number(dupLogRow?.cnt || 0) + (opts?.forceDuplicateOrEmptyTrigger ? 1 : 0);
 
   const shouldQuarantine =
@@ -365,19 +389,31 @@ export async function evaluateAndSyncSellerMcpTrust(
     };
   }
 
-  // Count distinct qualifying buyers (PAID/COMPLETED with no report)
-  const qualRow = await db
-    .prepare(
-      `SELECT COUNT(DISTINCT buyer_member_id) AS cnt
-       FROM seller_orders
-       WHERE seller_id = ?
-         AND deleted_at IS NULL
-         AND status IN ('PAID', 'COMPLETED')
-         AND reported_at IS NULL`
-    )
-    .bind(sellerId)
-    .first<{ cnt?: number }>()
-    .catch(() => ({ cnt: 0 }));
+  // Count distinct qualifying buyers (PAID/COMPLETED with no report; fail-closed on D1 error)
+  let qualRow: { cnt?: number } | null = null;
+  try {
+    qualRow = await db
+      .prepare(
+        `SELECT COUNT(DISTINCT buyer_member_id) AS cnt
+         FROM seller_orders
+         WHERE seller_id = ?
+           AND deleted_at IS NULL
+           AND status IN ('PAID', 'COMPLETED')
+           AND reported_at IS NULL`
+      )
+      .bind(sellerId)
+      .first<{ cnt?: number }>();
+  } catch {
+    return {
+      eligible: false,
+      quarantined: quarantineActive,
+      quarantinedUntil: quarantineActive ? String(seller.mcp_quarantined_until) : null,
+      reasonCode: 'MCP_TRUST_CHECK_UNAVAILABLE',
+      reputationScore: Number(seller.reputation_score || 0),
+      distinctQualifyingBuyers: 0,
+      recentTrustedReports24h: recentTrustedReports,
+    };
+  }
   const distinctQualifyingBuyers = Number(qualRow?.cnt || 0);
   const repScore = Number(seller.reputation_score || 0);
 

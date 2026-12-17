@@ -694,9 +694,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         effectiveDescription,
         newPrice,
         body.original_price_core !== undefined
-          ? body.original_price_core
-            ? parseInt(body.original_price_core, 10)
-            : null
+          ? (() => {
+              if (body.original_price_core === null || body.original_price_core === '') return null;
+              const parsedOrig = parseInt(String(body.original_price_core), 10);
+              return Number.isFinite(parsedOrig) && parsedOrig > 0 ? parsedOrig : null;
+            })()
           : product.original_price_core,
         warrantyCfg.warrantyType,
         warrantyCfg.warrantyHours,
@@ -1019,7 +1021,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
 
     const product = await env.DB
-      .prepare('SELECT * FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1')
+      .prepare(`
+        SELECT sp.*, s.status as seller_status, s.trial_order_max
+        FROM seller_products sp
+        LEFT JOIN sellers s ON sp.seller_id = s.id
+        WHERE sp.id = ? AND sp.seller_id = ? AND sp.deleted_at IS NULL
+        LIMIT 1
+      `)
       .bind(productId, sellerId)
       .first<any>();
 
@@ -1045,6 +1053,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     if (
       isAffiliateListing &&
       (body.price_core !== undefined ||
+        body.original_price_core !== undefined ||
         body.stock_quantity !== undefined ||
         body.product_type !== undefined ||
         body.fulfillment_mode !== undefined)
@@ -1059,11 +1068,36 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const fulfillmentModeUpper = String(product.fulfillment_mode || 'AUTO_VAULT').toUpperCase().trim();
+    const isStockManagedBySystem = fulfillmentModeUpper === 'AUTO_VAULT' || fulfillmentModeUpper === 'EXTERNAL_LINK';
+    if (
+      isStockManagedBySystem &&
+      body.stock_quantity !== undefined &&
+      body.stock_quantity !== null &&
+      body.stock_quantity !== ''
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: fulfillmentModeUpper === 'AUTO_VAULT' ? 'AUTO_VAULT_STOCK_READ_ONLY' : 'EXTERNAL_LINK_STOCK_READ_ONLY',
+          error:
+            fulfillmentModeUpper === 'AUTO_VAULT'
+              ? 'Stock quantity for AUTO_VAULT products is derived strictly from the code vault and cannot be overwritten directly.'
+              : 'Stock quantity cannot be edited on EXTERNAL_LINK products.',
+        }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     let targetStatus = product.status;
     let nextPaused = Number(product.is_paused || 0);
     let nextFeatured = Number(product.is_featured || 0);
     let nextPrice = Number(product.price_core);
-    let nextStock = Number(product.stock_quantity || 0);
+    let nextOriginalPrice: number | null =
+      product.original_price_core !== undefined && product.original_price_core !== null && Number(product.original_price_core) > 0
+        ? Number(product.original_price_core)
+        : null;
+    let nextStock = fulfillmentModeUpper === 'EXTERNAL_LINK' ? 0 : Number(product.stock_quantity || 0);
 
     if (body.is_paused !== undefined) {
       nextPaused = body.is_paused ? 1 : 0;
@@ -1098,7 +1132,11 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         );
       }
       targetStatus = body.is_active ? 'APPROVED' : 'DRAFT';
-    } else if (body.price_core === undefined && body.stock_quantity === undefined) {
+    } else if (
+      body.price_core === undefined &&
+      body.original_price_core === undefined &&
+      body.stock_quantity === undefined
+    ) {
       nextPaused = nextPaused === 1 ? 0 : 1;
     }
 
@@ -1106,22 +1144,68 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       nextFeatured = body.is_featured ? 1 : 0;
     }
     if (body.price_core !== undefined) {
-      const pVal = parseInt(body.price_core, 10);
-      if (!isNaN(pVal) && pVal > 0) nextPrice = pVal;
+      const pVal = parseInt(String(body.price_core), 10);
+      if (!Number.isFinite(pVal) || pVal <= 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Invalid selling price.' }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const marketplaceConfig = await getMarketplaceConfig(env.DB);
+      const effectiveQuotas = resolveSellerEffectiveQuotas(storeAuth.seller, 0, marketplaceConfig);
+      const maxOrderPrice = effectiveQuotas.max_order_price_core;
+      const sellerStatusUpper = String(product.seller_status || storeAuth.seller.status || '').toUpperCase().trim();
+      if (
+        (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') &&
+        maxOrderPrice > 0 &&
+        pVal > maxOrderPrice
+      ) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'TRIAL_PRICE_CAP_EXCEEDED',
+            error: `Trial stores may set a maximum price of ${maxOrderPrice}.`,
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextPrice = pVal;
+      if ((sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') && nextPrice !== Number(product.price_core)) {
+        targetStatus = 'PENDING_REVIEW';
+      }
     }
-    if (body.stock_quantity !== undefined) {
-      const sVal = parseInt(body.stock_quantity, 10);
-      if (!isNaN(sVal) && sVal >= 0) nextStock = sVal;
+    if (body.original_price_core !== undefined) {
+      if (body.original_price_core === null || body.original_price_core === '') {
+        nextOriginalPrice = null;
+      } else {
+        const parsedOrig = parseInt(String(body.original_price_core), 10);
+        nextOriginalPrice = Number.isFinite(parsedOrig) && parsedOrig > 0 ? parsedOrig : null;
+      }
+    }
+    if (
+      !isStockManagedBySystem &&
+      body.stock_quantity !== undefined &&
+      body.stock_quantity !== null &&
+      body.stock_quantity !== ''
+    ) {
+      const numStock = Number(body.stock_quantity);
+      if (!Number.isFinite(numStock) || !Number.isInteger(numStock) || numStock < 0) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'Stock quantity (stock_quantity) must be an integer >= 0.' }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextStock = numStock;
     }
 
     const nowIso = new Date().toISOString();
     await env.DB
       .prepare(`
         UPDATE seller_products
-        SET status = ?, is_paused = ?, is_featured = ?, price_core = ?, stock_quantity = ?, updated_at = ?
+        SET status = ?, is_paused = ?, is_featured = ?, price_core = ?, original_price_core = ?, stock_quantity = ?, updated_at = ?
         WHERE id = ?
       `)
-      .bind(targetStatus, nextPaused, nextFeatured, nextPrice, nextStock, nowIso, productId)
+      .bind(targetStatus, nextPaused, nextFeatured, nextPrice, nextOriginalPrice, nextStock, nowIso, productId)
       .run();
 
     if (targetStatus !== 'APPROVED' || nextPaused === 1) {
@@ -1132,7 +1216,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     if (nextPrice !== Number(product.price_core)) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'PRICE_CHANGE', { newBasePrice: nextPrice });
     }
-    if (nextStock !== Number(product.stock_quantity || 0)) {
+    if (!isStockManagedBySystem && nextStock !== Number(product.stock_quantity || 0)) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'STOCK_CHANGE', { newStock: nextStock });
     }
 
@@ -1150,6 +1234,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         is_paused: nextPaused,
         is_featured: nextFeatured,
         price_core: nextPrice,
+        original_price_core: nextOriginalPrice,
         stock_quantity: nextStock,
       }),
       { status: 200, headers: CORS_HEADERS }

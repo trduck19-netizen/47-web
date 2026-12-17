@@ -24,6 +24,10 @@ import {
   prepareIssueDigitalFileGrantStatement,
 } from '../../../../services/r2_digital_delivery_service';
 import { provisionSellerRemoteMcpItem } from '../../../../services/seller_remote_mcp_service';
+import {
+  logDailyBillingEnrollmentFailure,
+  persistRemoteMcpDeliveredCodeWithRetry,
+} from '../../../../services/seller_gateway_shared';
 
 interface Env {
   DB: D1Database;
@@ -638,7 +642,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         try {
           const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('../../../../services/billing_service');
           await enrollPaidOrderIntoDailyBillingIfApplicable(env.DB, co, null);
-        } catch {}
+        } catch (billingErr) {
+          await logDailyBillingEnrollmentFailure(env.DB, {
+            orderId: String(co.id),
+            sellerId: co.seller_id || null,
+            gatewayTransId: null,
+            source: 'pay_core',
+            error: billingErr,
+          });
+        }
       }
 
       const settledIso = new Date().toISOString();
@@ -1246,17 +1258,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           });
           if (provRes.ok) {
             const deliveredText = provRes.deliverables.map((d) => d.code_or_token).join('\n');
-            await env.DB
-              .prepare(
-                `UPDATE seller_orders
-                 SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
-                 WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
-              )
-              .bind(deliveredText, new Date().toISOString(), target.orderId)
-              .run()
-              .catch(() => {});
+            await persistRemoteMcpDeliveredCodeWithRetry(env.DB, {
+              orderId: String(target.orderId),
+              sellerId: String(target.sellerId),
+              deliveredText,
+              source: 'pay_core',
+            });
           }
-        } catch {}
+        } catch (mcpErr) {
+          console.error(`[pay_core] Remote MCP provision failed for order ${target.orderId}:`, (mcpErr as any)?.message || mcpErr);
+        }
       }
 
       const settledChildren = await loadAllChildOrders();
@@ -1645,12 +1656,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
         }
         if (extraTblSet.has('seller_affiliate_listings')) {
-          const affListing = await env.DB.prepare(
-            'SELECT id, partnership_id, status, price_warning FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1'
-          )
-            .bind(co.product_id)
-            .first<any>()
-            .catch(() => null);
+          let affListing: any;
+          try {
+            affListing = await env.DB.prepare(
+              'SELECT id, partnership_id, status, price_warning FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1'
+            )
+              .bind(co.product_id)
+              .first<any>();
+          } catch {
+            return new Response(
+              JSON.stringify({
+                success: false,
+                code: 'AFFILIATE_STATUS_CHECK_UNAVAILABLE',
+                error: 'Unable to verify resale listing eligibility right now. Please try again.',
+              }),
+              { status: 503, headers: CORS_HEADERS }
+            );
+          }
           if (affListing) {
             if (affListing.status !== 'ACTIVE' || affListing.price_warning === 'ANTI_LOSS_PAUSED') {
               return new Response(
@@ -1663,10 +1685,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               );
             }
             if (affListing.partnership_id && extraTblSet.has('seller_affiliate_partnerships')) {
-              const affPart = await env.DB.prepare('SELECT status FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
-                .bind(affListing.partnership_id)
-                .first<{ status?: string }>()
-                .catch(() => null);
+              let affPart: { status?: string } | null;
+              try {
+                affPart = await env.DB.prepare('SELECT status FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
+                  .bind(affListing.partnership_id)
+                  .first<{ status?: string }>();
+              } catch {
+                return new Response(
+                  JSON.stringify({
+                    success: false,
+                    code: 'AFFILIATE_STATUS_CHECK_UNAVAILABLE',
+                    error: 'Unable to verify resale partnership status right now. Please try again.',
+                  }),
+                  { status: 503, headers: CORS_HEADERS }
+                );
+              }
               if (affPart && affPart.status !== 'APPROVED') {
                 return new Response(
                   JSON.stringify({
@@ -1727,14 +1760,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       (sum: number, co: any) => sum + Math.max(0, Number(co.platform_discount_core || 0)),
       0
     );
-    const nonPendingSiblingRow = await env.DB.prepare(`
-      SELECT COUNT(*) AS cnt
-      FROM seller_orders
-      WHERE parent_order_id = ? AND deleted_at IS NULL AND status != 'PENDING_PAYMENT'
-    `)
-      .bind(parentOrder.id)
-      .first<{ cnt?: number }>()
-      .catch(() => ({ cnt: 0 }));
+    let nonPendingSiblingRow: { cnt?: number } | null;
+    try {
+      nonPendingSiblingRow = await env.DB.prepare(`
+        SELECT COUNT(*) AS cnt
+        FROM seller_orders
+        WHERE parent_order_id = ? AND deleted_at IS NULL AND status != 'PENDING_PAYMENT'
+      `)
+        .bind(parentOrder.id)
+        .first<{ cnt?: number }>();
+    } catch {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SIBLING_ORDER_CHECK_UNAVAILABLE',
+          error: 'Unable to verify sibling order payment status right now. Please try again.',
+        }),
+        { status: 503, headers: CORS_HEADERS }
+      );
+    }
     const hasNonPendingSibling = Number(nonPendingSiblingRow?.cnt || 0) > 0;
     const rawEffectivePlatDiscount =
       childPlatDiscountSum > 0

@@ -6,6 +6,7 @@ import {
   parseOrderContractSnapshot,
   readWarrantyHoursFromOrderSnapshot,
 } from '../../../services/contract_sla_service';
+import { isRefundedOrderStatus } from '../../../services/order_refund_service';
 
 interface Env {
   DB: D1Database;
@@ -335,7 +336,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const dispute = await env.DB
       .prepare(`
-        SELECT sd.*, s.name as seller_name, so.order_code, so.product_name, so.price_core, so.delivered_code
+        SELECT sd.*, s.name as seller_name, so.order_code, so.product_name, so.price_core, so.delivered_code, so.status as order_status
         FROM seller_disputes sd
         JOIN sellers s ON sd.seller_id = s.id
         JOIN seller_orders so ON sd.order_id = so.id
@@ -353,8 +354,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const disputeStatusUpper = String(dispute.status || '').trim().toUpperCase();
+    const isRefunded =
+      isRefundedOrderStatus(dispute.order_status) ||
+      isRefundedOrderStatus(disputeStatusUpper) ||
+      disputeStatusUpper === 'RESOLVED_BUYER_REFUND' ||
+      disputeStatusUpper === 'RESOLVED_DIRECT_REFUND';
+
+    const safeDispute = isRefunded
+      ? {
+          ...dispute,
+          delivered_code: null,
+          seller_replacement_code: null,
+        }
+      : dispute;
+
     return new Response(
-      JSON.stringify({ success: true, dispute }),
+      JSON.stringify({ success: true, dispute: safeDispute }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {

@@ -9,6 +9,7 @@ import type { WorkerRouteContext } from './route_types';
 import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { getReceiptPublicKeyJwkDocument } from '../services/receipt_signing_service';
+import { normalizeWarrantyHours } from '../services/contract_sla_service';
 
 const SUPPORTED_LANG_PREFIX_RE = /^\/(vi|en|zh|th|lo|ru)(\/gian-hang\/([^/]+))$/i;
 
@@ -132,8 +133,15 @@ async function renderStoreMarkdown(
       const stock = Number(p.stock_quantity || 0);
       const pType = String(p.product_type || 'digital');
       const fulfill = String(p.fulfillment_mode || 'AUTO_VAULT');
+      const warrantyHours = normalizeWarrantyHours(p.warranty_hours, 24);
+      const warrantyLabel =
+        warrantyHours === 0
+          ? 'NONE (0H)'
+          : p.warranty_type && String(p.warranty_type).trim().toUpperCase() !== 'NONE'
+            ? String(p.warranty_type).trim()
+            : `${warrantyHours}H`;
       lines.push(`### ${safeExcerpt(p.name, 160) || p.id} (\`${p.id}\`)`);
-      lines.push(`- **Price:** ${price} VND | **Type:** ${pType} (${fulfill}) | **Stock:** ${stock} | **Warranty:** ${p.warranty_type || `${p.warranty_hours || 24}H`}`);
+      lines.push(`- **Price:** ${price} VND | **Type:** ${pType} (${fulfill}) | **Stock:** ${stock} | **Warranty:** ${warrantyLabel}`);
       const desc = safeExcerpt(p.description, 180);
       if (desc) lines.push(`- **Summary:** ${desc}`);
       lines.push(`- **Product Link:** ${origin}/store?pkg=${encodeURIComponent(p.id)}`);

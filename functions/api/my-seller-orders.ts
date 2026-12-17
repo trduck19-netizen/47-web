@@ -1,5 +1,6 @@
 import { ensureMarketplaceSchema } from '../services/d1_service';
 import { authenticateCaller } from '../services/auth_service';
+import { isRefundedOrderStatus } from '../services/order_refund_service';
 
 interface Env {
   DB: D1Database;
@@ -110,7 +111,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
     const enrichedOrders = rawOrders.map((o: any) => {
-      const isRefunded = String(o.status || '').toUpperCase() === 'REFUNDED';
+      const isRefunded = isRefundedOrderStatus(o.status);
       return {
         ...o,
         delivered_code: isRefunded ? null : o.delivered_code,

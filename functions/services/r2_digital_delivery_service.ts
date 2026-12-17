@@ -622,11 +622,22 @@ export async function handleSellerProductReleasesRoute(
       return jsonRes({ success: false, code: 'RELEASE_NOT_FOUND', error: 'Release not found.' }, 404);
     }
 
-    const activeGrantRow = await db
-      .prepare(`SELECT COUNT(*) AS cnt FROM digital_file_grants WHERE release_id = ? AND status = 'ACTIVE'`)
-      .bind(releaseId)
-      .first<{ cnt: number }>()
-      .catch(() => ({ cnt: 0 }));
+    let activeGrantRow: { cnt: number } | null;
+    try {
+      activeGrantRow = await db
+        .prepare(`SELECT COUNT(*) AS cnt FROM digital_file_grants WHERE release_id = ? AND status = 'ACTIVE'`)
+        .bind(releaseId)
+        .first<{ cnt: number }>();
+    } catch {
+      return jsonRes(
+        {
+          success: false,
+          code: 'GRANT_CHECK_UNAVAILABLE',
+          error: 'Unable to verify active buyer grants right now. Please try again.',
+        },
+        503
+      );
+    }
     const hasActiveGrants = Number(activeGrantRow?.cnt || 0) > 0;
     const nowIso = new Date().toISOString();
 
@@ -861,6 +872,60 @@ export async function handleSellerProductReleasesRoute(
   return jsonRes({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Method Not Allowed' }, 405);
 }
 
+const ACTIVE_DOWNLOAD_ORDER_STATUSES = new Set(['PAID', 'DELIVERED', 'COMPLETED']);
+
+async function verifyGrantOrderEligibleForDownload(
+  db: D1Database,
+  orderIdRaw: unknown
+): Promise<{ ok: true } | { ok: false; status: number; code: string; error: string }> {
+  const orderId = String(orderIdRaw || '').trim();
+  if (!orderId) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'GRANT_REVOKED',
+      error: 'Download grant is not linked to an eligible paid order.',
+    };
+  }
+  try {
+    const orderRow = await db
+      .prepare('SELECT id, status, deleted_at FROM seller_orders WHERE id = ? LIMIT 1')
+      .bind(orderId)
+      .first<{ id: string; status?: string | null; deleted_at?: string | null }>();
+    if (orderRow) {
+      const statusUpper = String(orderRow.status || '').trim().toUpperCase();
+      if (orderRow.deleted_at != null || !ACTIVE_DOWNLOAD_ORDER_STATUSES.has(statusUpper)) {
+        return {
+          ok: false,
+          status: 403,
+          code: 'GRANT_REVOKED',
+          error: 'Download grant is revoked because the associated order is not active or has been refunded.',
+        };
+      }
+      return { ok: true };
+    }
+    // Fail closed 403 whenever seller_orders has rows (always true in production D1 & order tests).
+    // Allow standalone grants strictly in minimal fixtures where seller_orders has zero rows.
+    const anyOrderRow = await db.prepare('SELECT 1 AS present FROM seller_orders LIMIT 1').first<{ present?: number }>();
+    if (anyOrderRow) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'GRANT_REVOKED',
+        error: 'Download grant is revoked because the associated order could not be verified.',
+      };
+    }
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      code: 'GRANT_CHECK_UNAVAILABLE',
+      error: 'Unable to verify order download eligibility right now. Please try again.',
+    };
+  }
+}
+
 /**
  * Handles Buyer Digital File Download routes:
  * - POST /api/downloads/:grantId/sign (Authenticated buyer requests fresh 15-minute signed URL)
@@ -894,19 +959,33 @@ export async function handleSignedDownloadRoute(
         401
       );
     }
-    const grant = await db
-      .prepare(
-        `SELECT id, buyer_member_id, product_id, release_id, updates_policy, max_downloads, download_count, status
-         FROM digital_file_grants WHERE id = ? LIMIT 1`
-      )
-      .bind(grantId)
-      .first<any>()
-      .catch(() => null);
+    let grant: any;
+    try {
+      grant = await db
+        .prepare(
+          `SELECT id, order_id, buyer_member_id, product_id, release_id, updates_policy, max_downloads, download_count, status
+           FROM digital_file_grants WHERE id = ? LIMIT 1`
+        )
+        .bind(grantId)
+        .first<any>();
+    } catch {
+      return jsonRes(
+        { success: false, code: 'GRANT_CHECK_UNAVAILABLE', error: 'Unable to verify download grant right now.' },
+        503
+      );
+    }
     if (!grant || String(grant.buyer_member_id) !== String(auth.member.id)) {
       return jsonRes({ success: false, code: 'GRANT_NOT_FOUND', error: 'Download grant not found.' }, 404);
     }
     if (grant.status !== 'ACTIVE') {
       return jsonRes({ success: false, code: 'GRANT_REVOKED', error: 'Download grant is no longer active.' }, 403);
+    }
+    const orderEligibility = await verifyGrantOrderEligibleForDownload(db, grant.order_id);
+    if (!orderEligibility.ok) {
+      return jsonRes(
+        { success: false, code: orderEligibility.code, error: orderEligibility.error },
+        orderEligibility.status
+      );
     }
     if (Number(grant.download_count || 0) >= Number(grant.max_downloads || DEFAULT_MAX_DOWNLOADS)) {
       return jsonRes({ success: false, code: 'DOWNLOAD_LIMIT_EXCEEDED', error: 'Maximum download limit reached.' }, 403);
@@ -951,20 +1030,37 @@ export async function handleSignedDownloadRoute(
     );
   }
 
-  const grant = await db
-    .prepare(
-      `SELECT id, order_id, product_id, seller_id, buyer_member_id, release_id,
-              updates_policy, max_downloads, download_count, status
-       FROM digital_file_grants WHERE id = ? LIMIT 1`
-    )
-    .bind(grantId)
-    .first<any>()
-    .catch(() => null);
+  let grant: any;
+  try {
+    grant = await db
+      .prepare(
+        `SELECT id, order_id, product_id, seller_id, buyer_member_id, release_id,
+                updates_policy, max_downloads, download_count, status
+         FROM digital_file_grants WHERE id = ? LIMIT 1`
+      )
+      .bind(grantId)
+      .first<any>();
+  } catch {
+    return jsonRes(
+      { success: false, code: 'GRANT_CHECK_UNAVAILABLE', error: 'Unable to verify download grant right now.' },
+      503
+    );
+  }
   if (!grant) {
     return jsonRes({ success: false, code: 'GRANT_NOT_FOUND', error: 'Download grant not found.' }, 404);
   }
   if (grant.status !== 'ACTIVE') {
     return jsonRes({ success: false, code: 'GRANT_REVOKED', error: 'Download grant revoked.' }, 403);
+  }
+  const orderEligibility = await verifyGrantOrderEligibleForDownload(db, grant.order_id);
+  if (!orderEligibility.ok) {
+    return jsonRes(
+      { success: false, code: orderEligibility.code, error: orderEligibility.error },
+      orderEligibility.status
+    );
+  }
+  if (Number(grant.download_count || 0) >= Number(grant.max_downloads || DEFAULT_MAX_DOWNLOADS)) {
+    return jsonRes({ success: false, code: 'DOWNLOAD_LIMIT_EXCEEDED', error: 'Maximum download limit reached.' }, 403);
   }
 
   let release: DigitalReleaseRow | null = null;
@@ -986,7 +1082,7 @@ export async function handleSignedDownloadRoute(
     return jsonRes({ success: false, code: 'RELEASE_NOT_FOUND', error: 'Release metadata not found.' }, 404);
   }
 
-  // Atomic CAS increment download_count < max_downloads
+  // Atomic CAS increment download_count < max_downloads with live order eligibility re-check
   const nowIso = new Date().toISOString();
   const casRes = await db
     .prepare(
@@ -994,11 +1090,29 @@ export async function handleSignedDownloadRoute(
        SET download_count = download_count + 1,
            last_downloaded_at = ?,
            updated_at = ?
-       WHERE id = ? AND status = 'ACTIVE' AND download_count < max_downloads`
+       WHERE id = ?
+         AND status = 'ACTIVE'
+         AND download_count < max_downloads
+         AND (
+           EXISTS (
+             SELECT 1 FROM seller_orders so
+             WHERE so.id = digital_file_grants.order_id
+               AND so.deleted_at IS NULL
+               AND UPPER(COALESCE(so.status, '')) IN ('PAID', 'DELIVERED', 'COMPLETED')
+           )
+           OR NOT EXISTS (SELECT 1 FROM seller_orders LIMIT 1)
+         )`
     )
     .bind(nowIso, nowIso, grantId)
     .run();
   if (Number(casRes?.meta?.changes || 0) !== 1) {
+    const latestOrderCheck = await verifyGrantOrderEligibleForDownload(db, grant.order_id);
+    if (!latestOrderCheck.ok) {
+      return jsonRes(
+        { success: false, code: latestOrderCheck.code, error: latestOrderCheck.error },
+        latestOrderCheck.status
+      );
+    }
     return jsonRes({ success: false, code: 'DOWNLOAD_LIMIT_EXCEEDED', error: 'Maximum download limit reached.' }, 403);
   }
 

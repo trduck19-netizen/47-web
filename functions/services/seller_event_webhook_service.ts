@@ -360,46 +360,48 @@ export async function upsertSellerEventWebhook(params: {
     rawSecretOnce = generated.rawSecret;
   }
 
-  if (!existing) {
-    const id = generateSecureId('sewh');
-    await params.db
-      .prepare(
-        `INSERT INTO seller_event_webhooks (
-           id, seller_id, target_url, events_json, signing_secret_enc, signing_secret_prefix,
-           is_active, consecutive_failures, circuit_open_until, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)`
-      )
-      .bind(id, params.sellerId, urlCheck.normalizedUrl, JSON.stringify(cleanEvents), secretEnc, secretPrefix, nextActive, nowIso, nowIso)
-      .run();
-  } else {
-    // Updating URL or re-enabling clears open circuit so seller can recover cleanly
-    const urlChanged = existing.target_url !== urlCheck.normalizedUrl;
-    await params.db
-      .prepare(
-        `UPDATE seller_event_webhooks
-         SET target_url = ?,
-             events_json = ?,
-             signing_secret_enc = ?,
-             signing_secret_prefix = ?,
-             is_active = ?,
-             consecutive_failures = CASE WHEN ? = 1 THEN 0 ELSE consecutive_failures END,
-             circuit_open_until = CASE WHEN ? = 1 THEN NULL ELSE circuit_open_until END,
-             updated_at = ?
-         WHERE seller_id = ?`
-      )
-      .bind(
-        urlCheck.normalizedUrl,
-        JSON.stringify(cleanEvents),
-        secretEnc,
-        secretPrefix,
-        nextActive,
-        urlChanged ? 1 : 0,
-        urlChanged ? 1 : 0,
-        nowIso,
-        params.sellerId
-      )
-      .run();
-  }
+  const id = existing?.id || generateSecureId('sewh');
+  const replaceSecretFlag = shouldGenerateSecret ? 1 : 0;
+  await params.db
+    .prepare(
+      `INSERT INTO seller_event_webhooks (
+         id, seller_id, target_url, events_json, signing_secret_enc, signing_secret_prefix,
+         is_active, consecutive_failures, circuit_open_until, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, ?, ?)
+       ON CONFLICT(seller_id) DO UPDATE SET
+         target_url = excluded.target_url,
+         events_json = excluded.events_json,
+         signing_secret_enc = CASE WHEN ? = 1 THEN excluded.signing_secret_enc ELSE seller_event_webhooks.signing_secret_enc END,
+         signing_secret_prefix = CASE WHEN ? = 1 THEN excluded.signing_secret_prefix ELSE seller_event_webhooks.signing_secret_prefix END,
+         is_active = excluded.is_active,
+         consecutive_failures = CASE
+           WHEN seller_event_webhooks.target_url != excluded.target_url
+             OR (seller_event_webhooks.is_active = 0 AND excluded.is_active = 1)
+           THEN 0
+           ELSE seller_event_webhooks.consecutive_failures
+         END,
+         circuit_open_until = CASE
+           WHEN seller_event_webhooks.target_url != excluded.target_url
+             OR (seller_event_webhooks.is_active = 0 AND excluded.is_active = 1)
+           THEN NULL
+           ELSE seller_event_webhooks.circuit_open_until
+         END,
+         updated_at = excluded.updated_at`
+    )
+    .bind(
+      id,
+      params.sellerId,
+      urlCheck.normalizedUrl,
+      JSON.stringify(cleanEvents),
+      secretEnc,
+      secretPrefix,
+      nextActive,
+      nowIso,
+      nowIso,
+      replaceSecretFlag,
+      replaceSecretFlag
+    )
+    .run();
 
   const fresh = await getSellerEventWebhookWithLogs(params.db, params.sellerId, 1);
   return {
@@ -679,26 +681,35 @@ export async function dispatchSellerEventWebhook(params: {
     };
   }
 
-  const nextFailures = Number(row.consecutive_failures || 0) + 1;
-  const openCircuit = nextFailures >= SELLER_WEBHOOK_CIRCUIT_THRESHOLD;
-  const nextCircuitUntil = openCircuit
-    ? new Date(nowMs + SELLER_WEBHOOK_CIRCUIT_OPEN_MS).toISOString()
-    : row.circuit_open_until || null;
-  const outcome = openCircuit ? 'CIRCUIT_OPENED' : timedOut ? 'TIMEOUT' : 'FAILED';
-
-  await params.db
+  const candidateCircuitUntil = new Date(nowMs + SELLER_WEBHOOK_CIRCUIT_OPEN_MS).toISOString();
+  const failRow = await params.db
     .prepare(
       `UPDATE seller_event_webhooks
-       SET consecutive_failures = ?,
-           circuit_open_until = ?,
+       SET consecutive_failures = COALESCE(consecutive_failures, 0) + 1,
+           circuit_open_until = CASE
+             WHEN COALESCE(consecutive_failures, 0) + 1 >= ? THEN ?
+             ELSE circuit_open_until
+           END,
            last_status_code = ?,
            last_error = ?,
            updated_at = ?
-       WHERE seller_id = ?`
+       WHERE seller_id = ?
+       RETURNING consecutive_failures, circuit_open_until`
     )
-    .bind(nextFailures, nextCircuitUntil, httpStatus, errorSummary, nowIso, params.sellerId)
-    .run()
-    .catch(() => {});
+    .bind(
+      SELLER_WEBHOOK_CIRCUIT_THRESHOLD,
+      candidateCircuitUntil,
+      httpStatus,
+      errorSummary,
+      nowIso,
+      params.sellerId
+    )
+    .first<{ consecutive_failures?: number; circuit_open_until?: string | null }>()
+    .catch(() => null);
+
+  const actualFailures = Number(failRow?.consecutive_failures ?? Number(row.consecutive_failures || 0) + 1);
+  const openCircuit = actualFailures >= SELLER_WEBHOOK_CIRCUIT_THRESHOLD;
+  const outcome = openCircuit ? 'CIRCUIT_OPENED' : timedOut ? 'TIMEOUT' : 'FAILED';
 
   await recordWebhookDeliveryLogAndRotate(params.db, {
     sellerId: params.sellerId,

@@ -18,6 +18,7 @@
 
 import { detectPromptInjection, redactSensitiveTraceText } from './ai_guardrails_service';
 import { retrieveKnowledgeChunks, STOREFRONT_PUBLIC_ORIGIN } from './ai_knowledge_service';
+import { normalizeWarrantyHours } from './contract_sla_service';
 
 export interface AiToolExecutionContext {
   db: D1Database;
@@ -466,7 +467,7 @@ async function execCheckProductAvailability(
       fulfillment_mode: String(r.fulfillment_mode || 'AUTO_VAULT'),
       in_stock: effectiveStock > 0,
       effective_stock: effectiveStock,
-      warranty_hours: Number(r.warranty_hours || 24),
+      warranty_hours: normalizeWarrantyHours(r.warranty_hours, 24),
       shop_name: cleanShop.text,
       store_url: safeShopSlug ? `${STOREFRONT_PUBLIC_ORIGIN}/gian-hang/${safeShopSlug}` : `${STOREFRONT_PUBLIC_ORIGIN}/store`,
     };

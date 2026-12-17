@@ -14,6 +14,12 @@ import { verifyMemberAuth } from './mission_service';
 import { verifyStoreApiAccess } from './store_api_service';
 import { extractUserAiKeyFromRequest } from './user_ai_api_service';
 import { getLatestActiveReleaseForProduct, prepareIssueDigitalFileGrantStatement } from './r2_digital_delivery_service';
+import { hasSqliteTableStrict } from './voucher_helper';
+
+function isBatchInvariantConflictError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || '');
+  return /bad_invariant|malformed JSON/i.test(msg);
+}
 
 export const VALID_LICENSE_TYPES = ['PERSONAL', 'COMMERCIAL', 'TEAM', 'EXTENDED_RESELL'] as const;
 export type ProductLicenseType = (typeof VALID_LICENSE_TYPES)[number];
@@ -323,41 +329,55 @@ export async function handleSellerDisputeQuickResolveRoute(
         note: note || 'Issued replacement R2 file grant',
         resolved_at: nowIso,
       });
-      await db.batch([
-        db
-          .prepare(
-            `SELECT CASE WHEN EXISTS (
-               SELECT 1 FROM seller_disputes WHERE id = ? AND seller_id = ? AND status IN ('OPEN', 'WAITING_SELLER', 'SLA_BREACHED')
-             ) THEN 1 ELSE json('{"bad_invariant') END`
-          )
-          .bind(disputeId, sellerId),
-        upsertGrantStmt,
-        db
-          .prepare(
-            `UPDATE seller_disputes
-             SET status = 'RESOLVED_REPLACED',
-                 resolution_action = 'REPLACE_ITEM',
-                 evidence_json = ?,
-                 resolved_by = ?,
-                 resolution_note = ?,
-                 seller_responded_at = ?,
-                 updated_at = ?
-             WHERE id = ? AND seller_id = ?`
-          )
-          .bind(evidenceJson, actorId, note || 'Replaced R2 release grant', nowIso, nowIso, disputeId, sellerId),
-        db
-          .prepare(
-            `UPDATE seller_orders
-             SET status = 'DELIVERED',
-                 replacement_code = ?,
-                 resolution_type = 'REPLACE_ITEM',
-                 resolution_note = ?,
-                 resolved_at = ?,
-                 updated_at = ?
-             WHERE id = ?`
-          )
-          .bind(`R2_GRANT:${grantPrep.grantId}`, note || 'Replaced R2 release grant', nowIso, nowIso, dispute.order_id),
-      ]);
+      try {
+        await db.batch([
+          db
+            .prepare(
+              `SELECT CASE WHEN EXISTS (
+                 SELECT 1 FROM seller_disputes WHERE id = ? AND seller_id = ? AND status IN ('OPEN', 'WAITING_SELLER', 'SLA_BREACHED')
+               ) THEN 1 ELSE json('{"bad_invariant') END`
+            )
+            .bind(disputeId, sellerId),
+          upsertGrantStmt,
+          db
+            .prepare(
+              `UPDATE seller_disputes
+               SET status = 'RESOLVED_REPLACED',
+                   resolution_action = 'REPLACE_ITEM',
+                   evidence_json = ?,
+                   resolved_by = ?,
+                   resolution_note = ?,
+                   seller_responded_at = ?,
+                   updated_at = ?
+               WHERE id = ? AND seller_id = ?`
+            )
+            .bind(evidenceJson, actorId, note || 'Replaced R2 release grant', nowIso, nowIso, disputeId, sellerId),
+          db
+            .prepare(
+              `UPDATE seller_orders
+               SET status = 'DELIVERED',
+                   replacement_code = ?,
+                   resolution_type = 'REPLACE_ITEM',
+                   resolution_note = ?,
+                   resolved_at = ?,
+                   updated_at = ?
+               WHERE id = ?`
+            )
+            .bind(`R2_GRANT:${grantPrep.grantId}`, note || 'Replaced R2 release grant', nowIso, nowIso, dispute.order_id),
+        ]);
+      } catch (err) {
+        if (isBatchInvariantConflictError(err)) {
+          return jsonRes(
+            {
+              success: false,
+              code: 'DISPUTE_ALREADY_RESOLVED',
+              error: 'Dispute was already resolved or updated concurrently.',
+            },
+            409
+          );
+        }
+        throw err;
+      }
       return jsonRes({
         success: true,
         dispute_id: disputeId,
@@ -395,48 +415,62 @@ export async function handleSellerDisputeQuickResolveRoute(
       note: note || 'Replaced defective code',
       resolved_at: nowIso,
     });
-    await db.batch([
-      db
-        .prepare(
-          `SELECT CASE WHEN EXISTS (
-             SELECT 1 FROM seller_codes WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
-           ) AND EXISTS (
-             SELECT 1 FROM seller_disputes WHERE id = ? AND seller_id = ? AND status IN ('OPEN', 'WAITING_SELLER', 'SLA_BREACHED')
-           ) THEN 1 ELSE json('{"bad_invariant') END`
-        )
-        .bind(newCode.id, disputeId, sellerId),
-      db
-        .prepare(`UPDATE seller_codes SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ? WHERE id = ? AND status = 'IN_STOCK'`)
-        .bind(dispute.order_id, nowIso, nowIso, newCode.id),
-      db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
-      db
-        .prepare(
-          `UPDATE seller_disputes
-           SET status = 'RESOLVED_REPLACED',
-               seller_replacement_code = ?,
-               resolution_action = 'REPLACE_ITEM',
-               evidence_json = ?,
-               resolved_by = ?,
-               resolution_note = ?,
-               seller_responded_at = ?,
-               updated_at = ?
-           WHERE id = ? AND seller_id = ?`
-        )
-        .bind(plainCode, evidenceJson, actorId, note || 'Replaced code', nowIso, nowIso, disputeId, sellerId),
-      db
-        .prepare(
-          `UPDATE seller_orders
-           SET status = 'DELIVERED',
-               replacement_code_id = ?,
-               replacement_code = ?,
-               resolution_type = 'REPLACE_CODE',
-               resolution_note = ?,
-               resolved_at = ?,
-               updated_at = ?
-           WHERE id = ?`
-        )
-        .bind(newCode.id, plainCode, note || 'Replaced code', nowIso, nowIso, dispute.order_id),
-    ]);
+    try {
+      await db.batch([
+        db
+          .prepare(
+            `SELECT CASE WHEN EXISTS (
+               SELECT 1 FROM seller_codes WHERE id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL
+             ) AND EXISTS (
+               SELECT 1 FROM seller_disputes WHERE id = ? AND seller_id = ? AND status IN ('OPEN', 'WAITING_SELLER', 'SLA_BREACHED')
+             ) THEN 1 ELSE json('{"bad_invariant') END`
+          )
+          .bind(newCode.id, disputeId, sellerId),
+        db
+          .prepare(`UPDATE seller_codes SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ? WHERE id = ? AND status = 'IN_STOCK'`)
+          .bind(dispute.order_id, nowIso, nowIso, newCode.id),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+        db
+          .prepare(
+            `UPDATE seller_disputes
+             SET status = 'RESOLVED_REPLACED',
+                 seller_replacement_code = ?,
+                 resolution_action = 'REPLACE_ITEM',
+                 evidence_json = ?,
+                 resolved_by = ?,
+                 resolution_note = ?,
+                 seller_responded_at = ?,
+                 updated_at = ?
+             WHERE id = ? AND seller_id = ?`
+          )
+          .bind(plainCode, evidenceJson, actorId, note || 'Replaced code', nowIso, nowIso, disputeId, sellerId),
+        db
+          .prepare(
+            `UPDATE seller_orders
+             SET status = 'DELIVERED',
+                 replacement_code_id = ?,
+                 replacement_code = ?,
+                 resolution_type = 'REPLACE_CODE',
+                 resolution_note = ?,
+                 resolved_at = ?,
+                 updated_at = ?
+             WHERE id = ?`
+          )
+          .bind(newCode.id, plainCode, note || 'Replaced code', nowIso, nowIso, dispute.order_id),
+      ]);
+    } catch (err) {
+      if (isBatchInvariantConflictError(err)) {
+        return jsonRes(
+          {
+            success: false,
+            code: 'DISPUTE_CONFLICT_OR_CODE_UNAVAILABLE',
+            error: 'Dispute was already resolved or replacement code was claimed concurrently.',
+          },
+          409
+        );
+      }
+      throw err;
+    }
     return jsonRes({
       success: true,
       dispute_id: disputeId,
@@ -471,7 +505,8 @@ export async function handleSellerDisputeQuickResolveRoute(
     confirmed_at: nowIso,
   });
 
-  await db.batch([
+  const hasDigitalFileGrantsTbl = await hasSqliteTableStrict(db, 'digital_file_grants');
+  const confirmDirectRefundBatch: D1PreparedStatement[] = [
     db
       .prepare(
         `SELECT CASE WHEN EXISTS (
@@ -483,6 +518,7 @@ export async function handleSellerDisputeQuickResolveRoute(
       .prepare(
         `UPDATE seller_disputes
          SET status = 'RESOLVED_DIRECT_REFUND',
+             seller_replacement_code = NULL,
              resolution_action = 'CONFIRM_DIRECT_REFUND',
              evidence_json = ?,
              resolved_by = ?,
@@ -496,6 +532,8 @@ export async function handleSellerDisputeQuickResolveRoute(
       .prepare(
         `UPDATE seller_orders
          SET status = 'REFUNDED',
+             delivered_code = NULL,
+             replacement_code = NULL,
              resolution_type = 'DIRECT_REFUND_CONFIRMED',
              resolution_note = ?,
              resolved_at = ?,
@@ -503,7 +541,35 @@ export async function handleSellerDisputeQuickResolveRoute(
          WHERE id = ?`
       )
       .bind(note || `Direct refund ref: ${txReference}`, nowIso, nowIso, dispute.order_id),
-  ]);
+  ];
+
+  if (hasDigitalFileGrantsTbl) {
+    confirmDirectRefundBatch.push(
+      db
+        .prepare(
+          `UPDATE digital_file_grants
+           SET status = 'REVOKED', updated_at = ?
+           WHERE order_id = ? AND status = 'ACTIVE'`
+        )
+        .bind(nowIso, dispute.order_id)
+    );
+  }
+
+  try {
+    await db.batch(confirmDirectRefundBatch);
+  } catch (err) {
+    if (isBatchInvariantConflictError(err)) {
+      return jsonRes(
+        {
+          success: false,
+          code: 'DISPUTE_ALREADY_RESOLVED',
+          error: 'Dispute was already resolved or updated concurrently.',
+        },
+        409
+      );
+    }
+    throw err;
+  }
 
   return jsonRes({
     success: true,

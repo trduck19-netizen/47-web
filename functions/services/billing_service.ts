@@ -1679,11 +1679,18 @@ export async function evaluateAndSweepBillingState(
       } catch {}
     }
     if (!isGlobalSweep) {
-      const globalHeld = await db
-        .prepare("SELECT 1 FROM billing_sweep_locks WHERE lock_key = 'global_billing_sweep' AND expires_at > ? LIMIT 1")
-        .bind(nowIso)
-        .first<any>()
-        .catch(() => null);
+      let globalHeld: any = null;
+      try {
+        globalHeld = await db
+          .prepare("SELECT 1 FROM billing_sweep_locks WHERE lock_key = 'global_billing_sweep' AND expires_at > ? LIMIT 1")
+          .bind(nowIso)
+          .first<any>();
+      } catch (lockCheckErr: any) {
+        if (!/no such table/i.test(String(lockCheckErr?.message || ''))) {
+          throw lockCheckErr;
+        }
+        globalHeld = null;
+      }
       if (globalHeld) {
         return {
           sweptSubscriptions: 0,
@@ -1700,11 +1707,18 @@ export async function evaluateAndSweepBillingState(
     const activeLockedSellers = new Set<string>();
     const activeLockedBuyers = new Set<string>();
     if (isGlobalSweep) {
-      const scopedLocksRes = await db
-        .prepare("SELECT lock_key FROM billing_sweep_locks WHERE lock_key != 'global_billing_sweep' AND expires_at > ?")
-        .bind(nowIso)
-        .all<{ lock_key: string }>()
-        .catch(() => ({ results: [] }));
+      let scopedLocksRes: { results?: Array<{ lock_key: string }> } | null = null;
+      try {
+        scopedLocksRes = await db
+          .prepare("SELECT lock_key FROM billing_sweep_locks WHERE lock_key != 'global_billing_sweep' AND expires_at > ?")
+          .bind(nowIso)
+          .all<{ lock_key: string }>();
+      } catch (scopedLockErr: any) {
+        if (!/no such table/i.test(String(scopedLockErr?.message || ''))) {
+          throw scopedLockErr;
+        }
+        scopedLocksRes = { results: [] };
+      }
       for (const row of scopedLocksRes?.results || []) {
         const lk = String(row.lock_key || '');
         if (lk.startsWith('seller_billing_sweep:')) {

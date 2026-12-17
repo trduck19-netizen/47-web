@@ -67,6 +67,7 @@ import {
   releaseSellerVoucherRedemptionsByOrder,
   validateSellerVoucherForItems,
 } from './voucher_helper';
+import { normalizeWarrantyHours } from './contract_sla_service';
 import {
   BotProductCategoryMode,
   ParsedProductVariant,
@@ -460,7 +461,7 @@ async function loadLiveProductForWizard(
     buyer_note_prompt: prod.buyer_note_prompt ? String(prod.buyer_note_prompt).trim() : null,
     stock_quantity: Math.max(0, Math.floor(Number(prod.stock_quantity || 0))),
     low_stock_threshold: Math.max(0, Number(prod.low_stock_threshold ?? 2)),
-    warranty_hours: Math.max(1, Number(prod.warranty_hours ?? 24)),
+    warranty_hours: normalizeWarrantyHours(prod.warranty_hours, 24),
     is_affiliate: Number(prod.is_affiliate || 0),
     game_slug: prod.game_slug ? String(prod.game_slug) : null,
     shop_category: prod.shop_category ? String(prod.shop_category) : null,
@@ -822,6 +823,7 @@ async function rollbackWizardPendingParentOrder(
     db
       .prepare("UPDATE seller_parent_orders SET status = 'CANCELLED', updated_at = ? WHERE id = ? AND status = 'PENDING_PAYMENT'")
       .bind(nowIso, parentOrderId),
+    db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
   ];
   for (const cid of childOrderIds) {
     stmts.push(
@@ -844,8 +846,16 @@ async function rollbackWizardPendingParentOrder(
         .bind(stockDecrementQty, nowIso, stockDecrementProductId)
     );
   }
-  await db.batch(stmts).catch(() => {});
-  await releaseSellerVoucherRedemptionsByOrder(db, parentOrderId).catch(() => {});
+  let rolledBack = false;
+  try {
+    await db.batch(stmts);
+    rolledBack = true;
+  } catch {
+    rolledBack = false;
+  }
+  if (rolledBack) {
+    await releaseSellerVoucherRedemptionsByOrder(db, parentOrderId).catch(() => {});
+  }
 }
 
 function allocateOrderUnitPrices(totalPayable: number, qty: number): number[] {
@@ -1150,8 +1160,10 @@ async function finalizeWizardOrderAndPay(params: {
       entryBinds.push(prod.id, qty);
     }
     if (validatedVoucherRow) {
-      entryConds.push("(SELECT is_active FROM seller_vouchers WHERE id = ?) = 1 AND (SELECT used_count FROM seller_vouchers WHERE id = ?) < (SELECT usage_limit FROM seller_vouchers WHERE id = ?)");
-      entryBinds.push(validatedVoucherRow.id, validatedVoucherRow.id, validatedVoucherRow.id);
+      entryConds.push(
+        "(SELECT is_active FROM seller_vouchers WHERE id = ?) = 1 AND (SELECT admin_status FROM seller_vouchers WHERE id = ?) = 'APPROVED' AND (SELECT used_count FROM seller_vouchers WHERE id = ?) < (SELECT usage_limit FROM seller_vouchers WHERE id = ?)"
+      );
+      entryBinds.push(validatedVoucherRow.id, validatedVoucherRow.id, validatedVoucherRow.id, validatedVoucherRow.id);
     }
 
     const stmts: D1PreparedStatement[] = [
@@ -1276,6 +1288,7 @@ async function finalizeWizardOrderAndPay(params: {
              WHERE id = ? AND is_active = 1 AND admin_status = 'APPROVED' AND used_count < usage_limit`
           )
           .bind(validatedVoucherRow.id),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
         db
           .prepare(
             `INSERT INTO seller_voucher_redemptions (
@@ -1414,8 +1427,10 @@ async function finalizeWizardOrderAndPay(params: {
     entryBinds.push(prod.id, qty);
   }
   if (validatedVoucherRow) {
-    entryConds.push("(SELECT is_active FROM seller_vouchers WHERE id = ?) = 1 AND (SELECT used_count FROM seller_vouchers WHERE id = ?) < (SELECT usage_limit FROM seller_vouchers WHERE id = ?)");
-    entryBinds.push(validatedVoucherRow.id, validatedVoucherRow.id, validatedVoucherRow.id);
+    entryConds.push(
+      "(SELECT is_active FROM seller_vouchers WHERE id = ?) = 1 AND (SELECT admin_status FROM seller_vouchers WHERE id = ?) = 'APPROVED' AND (SELECT used_count FROM seller_vouchers WHERE id = ?) < (SELECT usage_limit FROM seller_vouchers WHERE id = ?)"
+    );
+    entryBinds.push(validatedVoucherRow.id, validatedVoucherRow.id, validatedVoucherRow.id, validatedVoucherRow.id);
   }
 
   const batchStmts: D1PreparedStatement[] = [
@@ -1531,6 +1546,7 @@ async function finalizeWizardOrderAndPay(params: {
            WHERE id = ? AND is_active = 1 AND admin_status = 'APPROVED' AND used_count < usage_limit`
         )
         .bind(validatedVoucherRow.id),
+      db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
       db
         .prepare(
           `INSERT INTO seller_voucher_redemptions (
@@ -1976,6 +1992,16 @@ export async function handleCheckoutWizardCallback(params: {
     return { handled: true, action: 'wiz_cancelled' };
   }
 
+  // Enforce AWAIT_SLIP lock BEFORE bw:start: so tapping an old Buy button while awaiting
+  // a slip photo cannot overwrite pending_order_id (only bw:cancel above or x:<orderId> exits).
+  const activeSessionRes = await getActiveCheckoutWizardSession(db, seller.id, chatId);
+  if (activeSessionRes.session?.step === 'AWAIT_SLIP') {
+    await senders.sendMessage(chatId, tBot(lang, 'payUniversalQrSlipHint').trim() || tBot(lang, 'wizExpired'), {
+      inline_keyboard: [[{ text: tBot(lang, 'btnCancel'), callback_data: assertSafeCallbackData('bw:cancel') }]],
+    });
+    return { handled: true, action: 'wiz_await_slip_locked' };
+  }
+
   // bw:start:<idx> (or direct short productId fallback)
   if (data.startsWith('bw:start:')) {
     const token = data.slice(9).trim();
@@ -2057,7 +2083,7 @@ export async function handleCheckoutWizardCallback(params: {
   }
 
   // All subsequent bw:* callbacks require an active unexpired session
-  const { session, expired } = await getActiveCheckoutWizardSession(db, seller.id, chatId);
+  const { session, expired } = activeSessionRes;
   if (!session) {
     await senders.sendMessage(chatId, tBot(lang, expired ? 'wizExpired' : 'wizCancelDone'), {
       inline_keyboard: [[{ text: tBot(lang, 'btnHome'), callback_data: 'm:home' }]],
@@ -2070,14 +2096,6 @@ export async function handleCheckoutWizardCallback(params: {
     await clearCheckoutWizardSession(db, seller.id, chatId);
     await senders.sendMessage(chatId, tBot(lang, 'productUnavailable'));
     return { handled: true, action: 'wiz_product_missing' };
-  }
-
-  // Lock out stale wizard step/payment buttons while waiting for Thai Slip OCR upload (bw:cancel handled above)
-  if (session.step === 'AWAIT_SLIP') {
-    await senders.sendMessage(chatId, tBot(lang, 'payUniversalQrSlipHint').trim() || tBot(lang, 'wizExpired'), {
-      inline_keyboard: [[{ text: tBot(lang, 'btnCancel'), callback_data: assertSafeCallbackData('bw:cancel') }]],
-    });
-    return { handled: true, action: 'wiz_await_slip_locked' };
   }
 
   // bw:v:<vIdx>
@@ -2585,7 +2603,7 @@ export async function handleTelegramSlipPhotoUpload(params: {
     return { handled: true, action: 'photo_slip_gateway_unavailable' };
   }
 
-  // Enforce max 5 OCR verification attempts per intent (matching verify-qr-slip.ts)
+  // Enforce max 5 OCR verification attempts per intent (fail-closed, matching verify-qr-slip.ts)
   const MAX_SLIP_OCR_ATTEMPTS_PER_INTENT = 5;
   const ocrKey = `qr_ocr:${intent.id}`;
   const nowSec = Math.floor(Date.now() / 1000);
@@ -2598,14 +2616,12 @@ export async function handleTelegramSlipPhotoUpload(params: {
          last_attempt = excluded.last_attempt`
     )
     .bind(ocrKey, nowSec)
-    .run()
-    .catch(() => {});
+    .run();
   const attemptRow = await db
     .prepare("SELECT attempts FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'SLIP_OCR_INTENT' LIMIT 1")
     .bind(ocrKey)
-    .first<{ attempts?: number }>()
-    .catch(() => null);
-  if (Number(attemptRow?.attempts || 0) > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
+    .first<{ attempts?: number }>();
+  if (!attemptRow || Number(attemptRow.attempts || 0) > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
     await senders.sendMessage(chatId, tBot(lang, 'slipInvalidOrRejected', { reason: 'Too many attempts (max 5)' }));
     return { handled: true, action: 'photo_slip_rate_limited' };
   }
@@ -2713,8 +2729,7 @@ export async function handleTelegramSlipPhotoUpload(params: {
         "UPDATE seller_qr_payment_intents SET status = 'MANUAL_REVIEW', paid_minor_amount = ?, buyer_proof_ref = ?, updated_at = ? WHERE id = ? AND status = 'PENDING'"
       )
       .bind(ocrResult.amountMinorThb, ocrResult.transRef, nowIso, intent.id)
-      .run()
-      .catch(() => {});
+      .run();
     await clearCheckoutWizardSession(db, seller.id, chatId);
     await senders.sendMessage(chatId, tBot(lang, 'slipManualReview'));
     return { handled: true, action: 'photo_slip_manual_review' };
@@ -2726,8 +2741,7 @@ export async function handleTelegramSlipPhotoUpload(params: {
         "UPDATE seller_qr_payment_intents SET status = 'UNDERPAID', paid_minor_amount = ?, buyer_proof_ref = ?, updated_at = ? WHERE id = ? AND status = 'PENDING'"
       )
       .bind(ocrResult.amountMinorThb, ocrResult.transRef, nowIso, intent.id)
-      .run()
-      .catch(() => {});
+      .run();
     await senders.sendMessage(chatId, tBot(lang, 'slipUnderpaid'));
     return { handled: true, action: 'photo_slip_underpaid' };
   }

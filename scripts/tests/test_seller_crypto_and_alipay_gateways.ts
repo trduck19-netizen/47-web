@@ -1728,17 +1728,39 @@ async function main() {
       );
       assert.equal(lockRes.status, 200);
 
-      const lockedWebhook = await sellerCryptoWebhookApi.onRequestPost(
+      const lockedCryptoPayload = { payment_id: 'x' };
+      const lockedCryptoBody = JSON.stringify(lockedCryptoPayload);
+      // SEC-05: Unauthenticated / invalid signature must return 401 even when gateway is admin-locked (no pre-auth state oracle)
+      const lockedBadSigWebhook = await sellerCryptoWebhookApi.onRequestPost(
         makeCtx(
-          makeJsonReq(`${origin}/api/webhooks/crypto/seller/seller_79_main`, 'POST', JSON.stringify({ payment_id: 'x' }), undefined, {
+          makeJsonReq(`${origin}/api/webhooks/crypto/seller/seller_79_main`, 'POST', lockedCryptoBody, undefined, {
             'x-nowpayments-sig': 'sig',
           }),
           env,
           { sellerId: 'seller_79_main' }
         )
       );
+      assert.equal(lockedBadSigWebhook.status, 401);
+      const lockedBadSigBody = await lockedBadSigWebhook.text();
+      assert.equal(lockedBadSigBody.includes('Audit lock'), false, 'Locked webhook must never leak admin_lock_reason');
+
+      const lockedValidSig = await hmacSha512Hex(
+        canonicalSortJsonString(lockedCryptoPayload),
+        'synthetic_s1_np_ipn_secret_0002'
+      );
+      const lockedWebhook = await sellerCryptoWebhookApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(`${origin}/api/webhooks/crypto/seller/seller_79_main`, 'POST', lockedCryptoBody, undefined, {
+            'x-nowpayments-sig': lockedValidSig,
+          }),
+          env,
+          { sellerId: 'seller_79_main' }
+        )
+      );
       assert.equal(lockedWebhook.status, 403);
-      assert.equal((await lockedWebhook.json<any>()).code, 'GATEWAY_ADMIN_LOCKED');
+      const lockedWebhookJson = await lockedWebhook.json<any>();
+      assert.equal(lockedWebhookJson.code, 'GATEWAY_ADMIN_LOCKED');
+      assert.equal(String(lockedWebhookJson.error || '').includes('Audit lock'), false, 'Must not expose internal admin_lock_reason');
 
       const lockedAlipay = await handleAdminSellerAlipayRequest(
         makeCtx(makeJsonReq(`${origin}/api/admin/seller-alipay/seller_79_main/lock`, 'POST', { locked: true, reason: 'Audit lock' }, adminToken), env),

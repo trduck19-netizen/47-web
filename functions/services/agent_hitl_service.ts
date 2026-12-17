@@ -822,6 +822,143 @@ export async function handleUserAiApprovalsRoute(
       });
     }
 
+    if (
+      nextStatus === 'APPROVED' &&
+      row.actor_type === 'SELLER_MCP_KEY' &&
+      row.seller_id &&
+      (row.action_type === 'SELLER_DEEP_DISCOUNT' || row.action_type === 'SELLER_BULK_EDIT')
+    ) {
+      let draft: any = {};
+      try {
+        draft = JSON.parse(row.payload_json || '{}');
+      } catch {
+        return jsonRes({ success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Malformed product draft payload.' }, 400);
+      }
+      const productId = String(draft.product_id || '').trim();
+      if (!productId) {
+        return jsonRes({ success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Missing product_id in draft payload.' }, 400);
+      }
+
+      const setClauses: string[] = [];
+      const setBinds: unknown[] = [];
+      let updatesPrice = false;
+
+      if (draft.price_core !== undefined && draft.price_core !== null) {
+        const parsedPrice = Math.round(Number(draft.price_core));
+        if (!Number.isFinite(parsedPrice) || parsedPrice < 1000) {
+          return jsonRes(
+            { success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Invalid price_core (< 1000) in draft payload.' },
+            400
+          );
+        }
+        setClauses.push('price_core = ?');
+        setBinds.push(parsedPrice);
+        updatesPrice = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(draft, 'original_price_core')) {
+        if (draft.original_price_core === null || draft.original_price_core === '') {
+          setClauses.push('original_price_core = ?');
+          setBinds.push(null);
+        } else {
+          const parsedOrig = Math.round(Number(draft.original_price_core));
+          setClauses.push('original_price_core = ?');
+          setBinds.push(Number.isFinite(parsedOrig) && parsedOrig > 0 ? parsedOrig : null);
+        }
+        updatesPrice = true;
+      }
+      if (draft.name !== undefined && draft.name !== null) {
+        const cleanName = String(draft.name).trim().slice(0, 120);
+        if (cleanName) {
+          setClauses.push('name = ?');
+          setBinds.push(cleanName);
+        }
+      }
+      if (Object.prototype.hasOwnProperty.call(draft, 'description') && draft.description !== undefined) {
+        setClauses.push('description = ?');
+        setBinds.push(draft.description === null ? null : String(draft.description).trim().slice(0, 2000));
+      }
+      if (draft.is_paused !== undefined && draft.is_paused !== null) {
+        const pausedFlag = draft.is_paused === true || Number(draft.is_paused) === 1 ? 1 : 0;
+        setClauses.push('is_paused = ?');
+        setBinds.push(pausedFlag);
+      }
+      // Strictly allow transitioning to PENDING_REVIEW (for TRIAL/DORMANT re-moderation); NEVER allow self-approving to APPROVED.
+      if (String(draft.status || '').trim().toUpperCase() === 'PENDING_REVIEW') {
+        setClauses.push('status = ?');
+        setBinds.push('PENDING_REVIEW');
+      }
+
+      if (setClauses.length === 0) {
+        return jsonRes(
+          { success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Draft payload contains no applicable product fields.' },
+          400
+        );
+      }
+      setClauses.push('updated_at = ?');
+      setBinds.push(nowIso);
+
+      const affiliateGuardSql = updatesPrice ? ' AND COALESCE(is_affiliate, 0) = 0 AND origin_product_id IS NULL' : '';
+
+      try {
+        await db.batch([
+          db
+            .prepare(
+              `UPDATE agent_action_approvals
+               SET status = 'APPROVED', decided_by_member_id = ?, decided_at = ?, updated_at = ?
+               WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND expires_at > ?`
+            )
+            .bind(memberId, nowIso, nowIso, approvalId, memberId, nowIso),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_approval_conflict') END`),
+          db
+            .prepare(
+              `UPDATE seller_products
+               SET ${setClauses.join(', ')}
+               WHERE id = ? AND seller_id = ? AND deleted_at IS NULL${affiliateGuardSql}`
+            )
+            .bind(...setBinds, productId, String(row.seller_id)),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_product_update') END`),
+        ]);
+      } catch {
+        const prodExists = await db
+          .prepare(
+            'SELECT id, is_affiliate, origin_product_id FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1'
+          )
+          .bind(productId, String(row.seller_id))
+          .first<{ id: string; is_affiliate?: number | null; origin_product_id?: string | null }>()
+          .catch(() => null);
+        if (!prodExists) {
+          return jsonRes(
+            { success: false, code: 'PRODUCT_NOT_FOUND', error: 'Target product no longer exists or was deleted.' },
+            404
+          );
+        }
+        if (updatesPrice && (Number(prodExists.is_affiliate || 0) === 1 || Boolean(prodExists.origin_product_id))) {
+          return jsonRes(
+            {
+              success: false,
+              code: 'AFFILIATE_LISTING_LOCKED_FIELDS',
+              error: 'Cannot directly edit pricing on a resold affiliate product via HITL approval.',
+            },
+            403
+          );
+        }
+        return jsonRes(
+          { success: false, code: 'APPROVAL_CONFLICT', error: 'Approval or product state changed concurrently.' },
+          409
+        );
+      }
+
+      await bumpCatalogEpoch(db, 'hitl_seller_draft_approved').catch(() => {});
+      return jsonRes({
+        success: true,
+        approval_id: approvalId,
+        status: nextStatus,
+        applied_draft: true,
+        product_id: productId,
+        decided_at: nowIso,
+      });
+    }
+
     const upd = await db
       .prepare(
         `UPDATE agent_action_approvals
@@ -834,48 +971,11 @@ export async function handleUserAiApprovalsRoute(
       return jsonRes({ success: false, code: 'APPROVAL_CONFLICT', error: 'Approval state changed concurrently.' }, 409);
     }
 
-    // If approving a Seller MCP draft mutation, apply the draft price/fields to seller_products now
-    let appliedDraft = false;
-    if (
-      nextStatus === 'APPROVED' &&
-      row.actor_type === 'SELLER_MCP_KEY' &&
-      row.seller_id &&
-      (row.action_type === 'SELLER_DEEP_DISCOUNT' || row.action_type === 'SELLER_BULK_EDIT')
-    ) {
-      try {
-        const draft = JSON.parse(row.payload_json || '{}');
-        if (draft.product_id && typeof draft.price_core === 'number' && draft.price_core >= 1000) {
-          await db
-            .prepare(
-              `UPDATE seller_products
-               SET price_core = ?,
-                   name = COALESCE(?, name),
-                   description = COALESCE(?, description),
-                   updated_at = ?
-               WHERE id = ? AND seller_id = ?`
-            )
-            .bind(
-              Math.round(draft.price_core),
-              draft.name ?? null,
-              draft.description ?? null,
-              nowIso,
-              String(draft.product_id),
-              String(row.seller_id)
-            )
-            .run();
-          await bumpCatalogEpoch(db, 'hitl_seller_draft_approved').catch(() => {});
-          appliedDraft = true;
-        }
-      } catch {
-        // leave approval recorded cleanly
-      }
-    }
-
     return jsonRes({
       success: true,
       approval_id: approvalId,
       status: nextStatus,
-      applied_draft: appliedDraft,
+      applied_draft: false,
       decided_at: nowIso,
     });
   }

@@ -209,7 +209,39 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (rateLimitBlock) return rateLimitBlock;
     }
 
-    // Helper to record failed attempt atomically across both IP and Account axes in D1 (Fail-Closed 503 on D1 write error)
+    // Helper to check a secondary resolved member-ID rate-limit bucket (SEC-09: blocks username/email/phone/id alias brute-force multiplier)
+    const checkMemberIdRateLimit = async (memberId: string): Promise<Response | null> => {
+      const memberIdKey = `acct_id:${String(memberId).slice(0, 140)}`;
+      try {
+        await env.DB.prepare(
+          "DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN_ACCT' AND locked_until > 0 AND locked_until <= ?"
+        )
+          .bind(memberIdKey, nowMs)
+          .run();
+        const memberRateRow = await env.DB.prepare(
+          'SELECT attempts, locked_until, last_attempt FROM ip_rate_limits WHERE ip_address = ? AND action_type = ?'
+        )
+          .bind(memberIdKey, 'LOGIN_ACCT')
+          .first<any>();
+        if (memberRateRow && Number(memberRateRow.locked_until) > nowMs) {
+          const remainingMin = Math.max(1, Math.ceil((Number(memberRateRow.locked_until) - nowMs) / 60000));
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: `This account is temporarily locked after more than 5 consecutive failed login attempts. Please try again in ${remainingMin} minutes.`,
+              isLocked: true,
+              remainingMinutes: remainingMin,
+            }),
+            { status: 429, headers: CORS_HEADERS }
+          );
+        }
+        return null;
+      } catch (rateReadErr) {
+        return buildRateLimitErrorResponse(rateReadErr);
+      }
+    };
+
+    // Helper to record failed attempt atomically across IP, Identifier Account, and Resolved Member-ID axes in D1 (Fail-Closed 503 on D1 write error)
     const recordFailedAttempt = async (actorId?: string, actorName?: string) => {
       const upsertBucketSql = `
         INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
@@ -237,31 +269,42 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         RETURNING attempts, locked_until
       `;
 
+      const memberIdKey = actorId ? `acct_id:${String(actorId).slice(0, 140)}` : null;
       let freshIpRow: { attempts?: number; locked_until?: number } | null = null;
       let freshAcctRow: { attempts?: number; locked_until?: number } | null = null;
+      let freshMemberIdRow: { attempts?: number; locked_until?: number } | null = null;
       try {
-        [freshIpRow, freshAcctRow] = await Promise.all([
+        [freshIpRow, freshAcctRow, freshMemberIdRow] = await Promise.all([
           env.DB.prepare(upsertBucketSql)
             .bind(clientIp, 'LOGIN', nowMs, lockDurationMs, lockDurationMs, lockDurationMs)
             .first<{ attempts?: number; locked_until?: number }>(),
           env.DB.prepare(upsertBucketSql)
             .bind(accountRateKey, 'LOGIN_ACCT', nowMs, lockDurationMs, lockDurationMs, lockDurationMs)
             .first<{ attempts?: number; locked_until?: number }>(),
+          memberIdKey
+            ? env.DB.prepare(upsertBucketSql)
+                .bind(memberIdKey, 'LOGIN_ACCT', nowMs, lockDurationMs, lockDurationMs, lockDurationMs)
+                .first<{ attempts?: number; locked_until?: number }>()
+            : Promise.resolve(null),
         ]);
       } catch (rateWriteErr) {
         return buildRateLimitErrorResponse(rateWriteErr);
       }
 
-      if (!freshIpRow || !freshAcctRow) {
+      if (!freshIpRow || !freshAcctRow || (memberIdKey && !freshMemberIdRow)) {
         return buildRateLimitErrorResponse(new Error('Missing RETURNING row from ip_rate_limits upsert'));
       }
 
       const ipAttempts = Math.max(1, Number(freshIpRow.attempts) || 1);
       const acctAttempts = Math.max(1, Number(freshAcctRow.attempts) || 1);
-      const maxAttempts = Math.max(ipAttempts, acctAttempts);
+      const memberIdAttempts = freshMemberIdRow ? Math.max(1, Number(freshMemberIdRow.attempts) || 1) : 0;
+      const maxAttempts = Math.max(ipAttempts, acctAttempts, memberIdAttempts);
       const isIpLocked = Number(freshIpRow.locked_until) > nowMs || ipAttempts >= 5;
       const isAcctLocked = Number(freshAcctRow.locked_until) > nowMs || acctAttempts >= 5;
-      const isNowLocked = isIpLocked || isAcctLocked;
+      const isMemberIdLocked = Boolean(
+        freshMemberIdRow && (Number(freshMemberIdRow.locked_until) > nowMs || memberIdAttempts >= 5)
+      );
+      const isNowLocked = isIpLocked || isAcctLocked || isMemberIdLocked;
 
       const logId = `sec_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
       await env.DB.prepare(`
@@ -279,6 +322,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           reason: 'Incorrect credentials',
           ipAttempts,
           acctAttempts,
+          memberIdAttempts,
           attempts: maxAttempts,
           isLocked: isNowLocked,
           country,
@@ -343,6 +387,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       const hopRateLimitBlock = await checkLoginRateLimits();
       if (hopRateLimitBlock) return hopRateLimitBlock;
+      if (member?.id) {
+        const hopMemberBlock = await checkMemberIdRateLimit(String(member.id));
+        if (hopMemberBlock) return hopMemberBlock;
+      }
       return await recordFailedAttempt(
         member?.id,
         member?.display_name || member?.username || cleanIdentifier
@@ -351,6 +399,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return await recordFailedAttempt(undefined, cleanIdentifier);
+    }
+
+    // SEC-09: Enforce secondary account-ID rate-limit bucket once member resolves (prevents alias rotation bypass across username/email/phone/id)
+    if (!isVerifiedInternalHop) {
+      const memberIdRateBlock = await checkMemberIdRateLimit(String(member.id));
+      if (memberIdRateBlock) return memberIdRateBlock;
     }
 
     // Asymmetric Admin Turnstile Enforcement:
@@ -499,12 +553,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 5. Successful login: Clear rate limits & generate signed session token
     try {
+      const memberIdRateKey = `acct_id:${String(member.id).slice(0, 140)}`;
       await Promise.all([
         env.DB.prepare("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN'")
           .bind(clientIp)
           .run(),
         env.DB.prepare("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN_ACCT'")
           .bind(accountRateKey)
+          .run(),
+        env.DB.prepare("DELETE FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'LOGIN_ACCT'")
+          .bind(memberIdRateKey)
           .run(),
       ]);
     } catch (rateClearErr) {
@@ -588,8 +646,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 503, headers: CORS_HEADERS }
       );
     }
+    console.error('[Login Edge Error]', err);
     return new Response(
-      JSON.stringify({ success: false, message: 'Error processing sign-in on Cloudflare Edge.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error processing sign-in on Cloudflare Edge.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

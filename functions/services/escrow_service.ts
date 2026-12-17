@@ -2,6 +2,7 @@ import { getMarketplaceConfig, readPlatformWalletEnabledStrict, recordLedgerTran
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure, SELLER_INITIAL_REPUTATION } from './trust_service';
 import { reverseOrderSponsoredAttribution } from './sponsored_slots_service';
+import { hasSqliteTableStrict } from './voucher_helper';
 
 async function getEscrowTableColsSafe(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -182,9 +183,9 @@ export async function confirmReceivedAndRelease(
       return { success: false, message: `Order ${orderId} not found.` };
     }
 
-    // Verify ownership when userId is provided and caller is not an administrator
+    // Verify ownership when userId is provided and caller is not an administrator (fail-closed if orderBuyerId missing)
     const orderBuyerId = isSellerOrderTable ? (order.buyer_member_id || order.member_id) : order.member_id;
-    if (userId && !isAdmin && orderBuyerId && orderBuyerId !== userId) {
+    if (userId && !isAdmin && (!orderBuyerId || String(orderBuyerId) !== String(userId))) {
       return { success: false, message: 'You do not have permission to act on this order.' };
     }
 
@@ -477,7 +478,7 @@ export async function fileOrderDispute(
     }
 
     const orderBuyerId = isSellerOrderTable ? (order.buyer_member_id || order.member_id) : order.member_id;
-    if (orderBuyerId && orderBuyerId !== userId) {
+    if (!orderBuyerId || !userId || String(orderBuyerId) !== String(userId)) {
       return { success: false, message: 'You do not have permission to dispute another user order.' };
     }
 
@@ -812,8 +813,10 @@ export async function resolveAdminDispute(
           }
         }
 
+        const hasDigitalFileGrantsTbl = await hasSqliteTableStrict(db, 'digital_file_grants');
+
         const guardConds: string[] = [
-          `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED'))`,
+          `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'COMPLETED'))`,
         ];
         const guardBinds: any[] = [order.id];
         if (directSellerDebit > 0) {
@@ -836,9 +839,17 @@ export async function resolveAdminDispute(
             )
             .bind(...guardBinds),
           db
-            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
+            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, replacement_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'COMPLETED')`)
             .bind(note || `Buyer refund per dispute resolution (${disputePayChannel} order)`, nowIso, nowIso, order.id),
         ];
+
+        if (hasDigitalFileGrantsTbl) {
+          directBatch.push(
+            db
+              .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status = 'ACTIVE'`)
+              .bind(nowIso, order.id)
+          );
+        }
 
         if (directSellerDebit > 0 && sellerOwnerId) {
           const sellerDebitTxId = `tx_sref_${Date.now()}_${generateSecureIdSuffix(4)}`;
@@ -955,12 +966,7 @@ export async function resolveAdminDispute(
           };
         }
 
-        // Revoke R2 digital file grants & reverse sponsored ROAS attribution after atomic refund commit
-        await db
-          .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
-          .bind(nowIso, order.id)
-          .run()
-          .catch(() => {});
+        // Reverse sponsored ROAS attribution after atomic refund commit (digital_file_grants already revoked inside directBatch)
         await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
         return {
@@ -971,6 +977,7 @@ export async function resolveAdminDispute(
       }
 
       // Standard Platform Wallet / Escrow order: execute 100% atomically in 1 db.batch()
+      const hasDigitalFileGrantsTbl = await hasSqliteTableStrict(db, 'digital_file_grants');
       const isOrderAlreadyReleased = Boolean(order.released_at);
       const escrowCol = isOrderAlreadyReleased ? 'available_balance_core' : 'pending_balance_core';
       const isAffEscrow =
@@ -988,8 +995,8 @@ export async function resolveAdminDispute(
 
       const escrowGuards: string[] = [
         isSellerOrder
-          ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED'))`
-          : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND COALESCE(escrow_status, '') NOT IN ('REFUNDED', 'RELEASED') AND status != 'COMPLETED')`,
+          ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status NOT IN ('REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'COMPLETED'))`
+          : `EXISTS (SELECT 1 FROM orders WHERE id = ? AND COALESCE(escrow_status, '') NOT IN ('REFUNDED', 'RELEASED') AND status NOT IN ('COMPLETED', 'REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR'))`,
       ];
       const escrowGuardBinds: any[] = [order.id];
       if (resellerClawback > 0) {
@@ -1017,12 +1024,13 @@ export async function resolveAdminDispute(
                 UPDATE seller_orders
                 SET status = 'REFUNDED',
                     delivered_code = NULL,
+                    replacement_code = NULL,
                     resolution_type = 'REFUND',
                     resolution_note = ?,
                     resolved_at = ?,
                     updated_at = ?
                 WHERE id = ?
-                  AND status NOT IN ('REFUNDED', 'COMPLETED')
+                  AND status NOT IN ('REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'COMPLETED')
               `)
               .bind(note || 'Buyer refund per dispute resolution', nowIso, nowIso, order.id)
           : db
@@ -1034,10 +1042,18 @@ export async function resolveAdminDispute(
                     updated_at = ?
                 WHERE id = ?
                   AND COALESCE(escrow_status, '') NOT IN ('REFUNDED', 'RELEASED')
-                  AND status != 'COMPLETED'
+                  AND status NOT IN ('COMPLETED', 'REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR')
               `)
               .bind(nowIso, order.id),
       ];
+
+      if (hasDigitalFileGrantsTbl) {
+        escrowBatch.push(
+          db
+            .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status = 'ACTIVE'`)
+            .bind(nowIso, order.id)
+        );
+      }
 
       if (resellerClawback > 0) {
         const ledId = `led_admdisp_${Date.now()}_${generateSecureIdSuffix(4)}`;
@@ -1133,12 +1149,7 @@ export async function resolveAdminDispute(
         };
       }
 
-      // Revoke R2 digital file grants & reverse sponsored ROAS attribution after atomic refund commit
-      await db
-        .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
-        .bind(nowIso, order.id)
-        .run()
-        .catch(() => {});
+      // Reverse sponsored ROAS attribution after atomic refund commit (digital_file_grants already revoked inside escrowBatch)
       await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
       return {

@@ -48,6 +48,130 @@ import {
 import { completeBountyForPaidOrders, revertExpiredBountyOrders } from './buyer_bounty_service';
 import { readWarrantyHoursFromOrderSnapshot } from './contract_sla_service';
 
+function generateSettlementLogId(prefix: string): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+  return `${prefix}_${Date.now().toString(36)}_${hex}`;
+}
+
+async function logSettlementCriticalSecurityEvent(
+  db: D1Database,
+  params: {
+    action: string;
+    targetId: string;
+    source: string;
+    details: Record<string, unknown>;
+  }
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  const logId = generateSettlementLogId('seclog');
+  try {
+    await db
+      .prepare(
+        `INSERT INTO security_logs (id, actor_name, action, target_id, severity, details, created_at)
+         VALUES (?, ?, ?, ?, 'CRITICAL', ?, ?)`
+      )
+      .bind(
+        logId,
+        params.source,
+        params.action,
+        params.targetId,
+        JSON.stringify(params.details),
+        nowIso
+      )
+      .run();
+  } catch (logErr: any) {
+    console.error(
+      `[${params.source}] Failed to write CRITICAL security_logs for ${params.action} (${params.targetId}):`,
+      logErr?.message || logErr
+    );
+  }
+}
+
+export async function persistRemoteMcpDeliveredCodeWithRetry(
+  db: D1Database,
+  params: {
+    orderId: string;
+    sellerId: string;
+    deliveredText: string;
+    source: string;
+  }
+): Promise<{ persisted: boolean; error?: string }> {
+  let lastErr: unknown = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const upd = await db
+        .prepare(
+          `UPDATE seller_orders
+           SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
+           WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
+        )
+        .bind(params.deliveredText, new Date().toISOString(), params.orderId)
+        .run();
+      if (Number(upd?.meta?.changes || 0) >= 1) {
+        return { persisted: true };
+      }
+      const checkRow = await db
+        .prepare('SELECT delivered_code, pending_manual_code, status FROM seller_orders WHERE id = ? LIMIT 1')
+        .bind(params.orderId)
+        .first<{ delivered_code?: string | null; pending_manual_code?: number; status?: string }>();
+      if (checkRow?.delivered_code && Number(checkRow.pending_manual_code || 0) === 0) {
+        return { persisted: true };
+      }
+      lastErr = new Error(
+        `Zero rows updated on attempt ${attempt} (status=${checkRow?.status ?? 'MISSING'}, pending_manual_code=${checkRow?.pending_manual_code ?? 'NULL'})`
+      );
+    } catch (err: any) {
+      lastErr = err;
+    }
+  }
+  const errMsg = String((lastErr as any)?.message || lastErr || 'Unknown D1 update failure');
+  console.error(
+    `[${params.source}] CRITICAL: Remote MCP deliverable provisioned but failed to persist to seller_orders (${params.orderId}):`,
+    errMsg
+  );
+  await logSettlementCriticalSecurityEvent(db, {
+    action: 'REMOTE_MCP_DELIVERABLE_PERSIST_FAILED',
+    targetId: params.orderId,
+    source: params.source,
+    details: {
+      order_id: params.orderId,
+      seller_id: params.sellerId,
+      deliverable_length: params.deliveredText.length,
+      attempts: 2,
+      error: errMsg.slice(0, 500),
+    },
+  });
+  return { persisted: false, error: errMsg };
+}
+
+export async function logDailyBillingEnrollmentFailure(
+  db: D1Database,
+  params: {
+    orderId: string;
+    sellerId?: string | null;
+    gatewayTransId?: string | null;
+    source: string;
+    error: unknown;
+  }
+): Promise<void> {
+  const errMsg = String((params.error as any)?.message || params.error || 'Unknown daily billing enrollment error');
+  console.error(`[${params.source}] CRITICAL: Daily billing enrollment failed for order ${params.orderId}:`, errMsg);
+  await logSettlementCriticalSecurityEvent(db, {
+    action: 'DAILY_BILLING_ENROLLMENT_FAILED',
+    targetId: params.orderId,
+    source: params.source,
+    details: {
+      order_id: params.orderId,
+      seller_id: params.sellerId || null,
+      gateway_trans_id: params.gatewayTransId || null,
+      error: errMsg.slice(0, 500),
+    },
+  });
+}
+
 export async function hasOrderGatewayPayeeColumn(db: D1Database): Promise<boolean> {
   try {
     const info = await db.prepare('PRAGMA table_info(seller_orders)').all<{ name?: string }>();
@@ -1103,15 +1227,12 @@ export async function settleDirectGatewayOrders(
           });
           if (provRes.ok) {
             const deliveredText = provRes.deliverables.map((d) => d.code_or_token).join('\n');
-            await db
-              .prepare(
-                `UPDATE seller_orders
-                 SET delivered_code = ?, pending_manual_code = 0, updated_at = ?
-                 WHERE id = ? AND status = 'PAID' AND pending_manual_code = 1`
-              )
-              .bind(deliveredText, new Date().toISOString(), co.id)
-              .run()
-              .catch(() => {});
+            await persistRemoteMcpDeliveredCodeWithRetry(db, {
+              orderId: String(co.id),
+              sellerId: String(co.seller_id || sellerId),
+              deliveredText,
+              source: 'seller_gateway_shared',
+            });
             const codeSha256 = await sha256HexString(deliveredText).catch(() => null);
             const signedReceipt = await signOrderReceiptEcdsaP256(
               {
@@ -1437,7 +1558,15 @@ export async function settleDirectGatewayOrders(
     try {
       const { enrollPaidOrderIntoDailyBillingIfApplicable } = await import('./billing_service');
       await enrollPaidOrderIntoDailyBillingIfApplicable(db, co, gatewayTransId);
-    } catch {}
+    } catch (billingErr) {
+      await logDailyBillingEnrollmentFailure(db, {
+        orderId: String(co.id),
+        sellerId: co.seller_id || sellerId,
+        gatewayTransId,
+        source: 'seller_gateway_shared',
+        error: billingErr,
+      });
+    }
 
     // Affiliate supplier webhook notification (ledger HOLD or 2-way direct settlement was committed atomically above)
     const isAff = Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id);

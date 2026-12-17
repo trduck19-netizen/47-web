@@ -464,7 +464,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const cleanSpecs = sanitizeProductSpecs(body.specs ?? body.specs_json);
     const cleanVariants = sanitizeProductVariants(body.variants ?? body.variants_json, priceCore);
-    if (cleanVariants.length > 0 && (body.stock_quantity === undefined || body.stock_quantity === null || body.stock_quantity === '')) {
+    if (
+      fulfillmentMode !== 'AUTO_VAULT' &&
+      fulfillmentMode !== 'EXTERNAL_LINK' &&
+      cleanVariants.length > 0 &&
+      (body.stock_quantity === undefined || body.stock_quantity === null || body.stock_quantity === '')
+    ) {
       const sumVarStock = cleanVariants.reduce((acc, v) => acc + Number(v.stock_quantity || 0), 0);
       if (sumVarStock > 0) stockQuantityParsed = sumVarStock;
     }
@@ -645,7 +650,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         isFeatured,
         cleanDesc,
         priceCore,
-        body.original_price_core ? parseInt(body.original_price_core, 10) : null,
+        (() => {
+          if (body.original_price_core === undefined || body.original_price_core === null || body.original_price_core === '') {
+            return null;
+          }
+          const parsedOrig = parseInt(String(body.original_price_core), 10);
+          return Number.isFinite(parsedOrig) && parsedOrig > 0 ? parsedOrig : null;
+        })(),
         warrantyTypeClean,
         warrantyHoursParsed,
         warrantyPolicyTextClean,

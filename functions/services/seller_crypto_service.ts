@@ -21,6 +21,7 @@ import {
   timingSafeEqualStr,
 } from './seller_gateway_shared';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
+import { hasSqliteTableStrict } from './voucher_helper';
 
 export type CryptoGatewayProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY' | 'X402_DIRECT';
 
@@ -2154,13 +2155,9 @@ export async function verifyAndSettleX402DirectPayment(params: {
     expectedUsdCents = convertVndToMinorUnits(requiredAmountVnd, 'USD', fxRates).amountMinor;
   }
 
-  // Fast replay check before external RPC call (both order transactions & subscription billing cycles)
+  // Fast replay check before external RPC call (both order transactions & subscription billing cycles — ST-02 fail-closed)
   const billingCycleTxTagLower = `x402:${network}:${txHash}`.toLowerCase();
-  const hasBillingCyclesTableRow = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_billing_cycles' LIMIT 1")
-    .first<{ name?: string }>()
-    .catch(() => null);
-  const hasBillingCyclesTable = Boolean(hasBillingCyclesTableRow?.name);
+  const hasBillingCyclesTable = await hasSqliteTableStrict(db, 'seller_billing_cycles');
 
   const [existingTx, existingCycleTx] = await Promise.all([
     db
@@ -2168,14 +2165,12 @@ export async function verifyAndSettleX402DirectPayment(params: {
         'SELECT id, parent_order_id, status, created_at FROM seller_crypto_transactions WHERE pay_currency = ? AND tx_hash = ? LIMIT 1'
       )
       .bind(network, txHash)
-      .first<{ id: string; parent_order_id?: string | null; status?: string; created_at?: string }>()
-      .catch(() => null),
+      .first<{ id: string; parent_order_id?: string | null; status?: string; created_at?: string }>(),
     hasBillingCyclesTable
       ? db
           .prepare('SELECT id FROM seller_billing_cycles WHERE matched_sepay_tx_id = ? LIMIT 1')
           .bind(billingCycleTxTagLower)
           .first<{ id?: string }>()
-          .catch(() => null)
       : Promise.resolve(null),
   ]);
   if (existingCycleTx?.id) {

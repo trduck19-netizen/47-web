@@ -203,16 +203,30 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Rate Limit Check (Max 600 calls/minute per key)
-    const rateCheck = await env.DB
-      .prepare(`
-        SELECT COUNT(*) as recent_calls 
-        FROM seller_api_call_logs 
-        WHERE key_id = ? AND created_at >= datetime('now', '-1 minute')
-      `)
-      .bind(apiKey.id)
-      .first<{ recent_calls: number }>()
-      .catch(() => ({ recent_calls: 0 }));
+    // Rate Limit Check (Max 600 calls/minute per key — ST-01 fail-closed 503 on D1 errors)
+    let rateCheck: { recent_calls: number } | null = null;
+    try {
+      rateCheck = await env.DB
+        .prepare(`
+          SELECT COUNT(*) as recent_calls 
+          FROM seller_api_call_logs 
+          WHERE key_id = ? AND created_at >= datetime('now', '-1 minute')
+        `)
+        .bind(apiKey.id)
+        .first<{ recent_calls: number }>();
+    } catch (rateErr: any) {
+      if (!/no such table/i.test(String(rateErr?.message || ''))) {
+        console.error('[Store API Key RateLimit D1 Error]', rateErr);
+        return {
+          authorized: false,
+          status: 503,
+          code: 'RATE_LIMIT_UNAVAILABLE',
+          errorCode: 'RATE_LIMIT_UNAVAILABLE',
+          error: 'Store API rate-limit service is temporarily unavailable.',
+        };
+      }
+      rateCheck = { recent_calls: 0 };
+    }
 
     if (rateCheck && rateCheck.recent_calls >= 600) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 429, clientIp);
@@ -237,13 +251,27 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Fail-closed: Block Store API Key if store owner account is BANNED/SUSPENDED (HIGH-05)
+    // Fail-closed: Block Store API Key if store owner account is BANNED/SUSPENDED (HIGH-05 + ST-01)
     if (seller.owner_member_id) {
-      const ownerRow = await env.DB
-        .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
-        .bind(seller.owner_member_id)
-        .first<{ status?: string }>()
-        .catch(() => null);
+      let ownerRow: { status?: string } | null = null;
+      try {
+        ownerRow = await env.DB
+          .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
+          .bind(seller.owner_member_id)
+          .first<{ status?: string }>();
+      } catch (ownerErr: any) {
+        if (!/no such table/i.test(String(ownerErr?.message || ''))) {
+          console.error('[Store API Key Owner Status D1 Error]', ownerErr);
+          return {
+            authorized: false,
+            status: 503,
+            code: 'OWNER_STATUS_CHECK_UNAVAILABLE',
+            errorCode: 'OWNER_STATUS_CHECK_UNAVAILABLE',
+            error: 'Unable to verify store owner account status. Please retry later.',
+          };
+        }
+        ownerRow = null;
+      }
       const ownerStatus = String(ownerRow?.status || '').toUpperCase();
       if (ownerStatus === 'BANNED' || ownerStatus === 'SUSPENDED') {
         await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
@@ -594,16 +622,30 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Rate Limit Check (Max 600 calls/minute per token)
-    const rateCheck = await env.DB
-      .prepare(`
-        SELECT COUNT(*) as recent_calls 
-        FROM seller_api_call_logs 
-        WHERE key_id = ? AND created_at >= datetime('now', '-1 minute')
-      `)
-      .bind(appAuth.id)
-      .first<{ recent_calls: number }>()
-      .catch(() => ({ recent_calls: 0 }));
+    // Rate Limit Check (Max 600 calls/minute per token — ST-01 fail-closed 503 on D1 errors)
+    let rateCheck: { recent_calls: number } | null = null;
+    try {
+      rateCheck = await env.DB
+        .prepare(`
+          SELECT COUNT(*) as recent_calls 
+          FROM seller_api_call_logs 
+          WHERE key_id = ? AND created_at >= datetime('now', '-1 minute')
+        `)
+        .bind(appAuth.id)
+        .first<{ recent_calls: number }>();
+    } catch (rateErr: any) {
+      if (!/no such table/i.test(String(rateErr?.message || ''))) {
+        console.error('[Third-Party Token RateLimit D1 Error]', rateErr);
+        return {
+          authorized: false,
+          status: 503,
+          code: 'RATE_LIMIT_UNAVAILABLE',
+          errorCode: 'RATE_LIMIT_UNAVAILABLE',
+          error: 'Store API rate-limit service is temporarily unavailable.',
+        };
+      }
+      rateCheck = { recent_calls: 0 };
+    }
 
     if (rateCheck && rateCheck.recent_calls >= 600) {
       await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 429, clientIp);
@@ -629,11 +671,25 @@ export async function verifyStoreApiAccess(
     }
 
     if (seller.owner_member_id) {
-      const ownerRow = await env.DB
-        .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
-        .bind(seller.owner_member_id)
-        .first<{ status?: string }>()
-        .catch(() => null);
+      let ownerRow: { status?: string } | null = null;
+      try {
+        ownerRow = await env.DB
+          .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
+          .bind(seller.owner_member_id)
+          .first<{ status?: string }>();
+      } catch (ownerErr: any) {
+        if (!/no such table/i.test(String(ownerErr?.message || ''))) {
+          console.error('[Third-Party Token Owner Status D1 Error]', ownerErr);
+          return {
+            authorized: false,
+            status: 503,
+            code: 'OWNER_STATUS_CHECK_UNAVAILABLE',
+            errorCode: 'OWNER_STATUS_CHECK_UNAVAILABLE',
+            error: 'Unable to verify store owner account status. Please retry later.',
+          };
+        }
+        ownerRow = null;
+      }
       const ownerStatus = String(ownerRow?.status || '').toUpperCase();
       if (ownerStatus === 'BANNED' || ownerStatus === 'SUSPENDED') {
         await logStoreApiCall(env.DB, appAuth.seller_id, appAuth.id, 'THIRD_PARTY_TOKEN', pathname, method, 403, clientIp);

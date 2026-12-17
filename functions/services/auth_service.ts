@@ -6,6 +6,7 @@
 import bcrypt from 'bcryptjs';
 import { getSettingD1 } from './d1_service';
 import { computeSha256 } from './mission_service';
+import { timingSafeEqualStr } from './security_utils';
 
 /**
  * Checks whether a hash string uses the Bcrypt format ($2a$, $2b$, $2y$).
@@ -350,12 +351,21 @@ export async function verifyTemporaryAuditToken(
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       const expectedSig = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('').substring(0, 20);
 
-      if (sig === expectedSig) {
-        // Fail-closed verification of active/revoked status in D1 when DB is connected
+      if (timingSafeEqualStr(sig, expectedSig)) {
+        // Fail-closed verification of active/revoked status in D1 when DB is connected (SEC-01: hash comparison + legacy fallback)
         if (db) {
           try {
-            const activeData = await getSettingD1<any>(db, 'wcg_active_temp_audit_token_v1');
-            if (!activeData || activeData.token !== clean || activeData.isRevoked) {
+            const activeData = await getSettingD1<any>(db, 'wcg_active_temp_audit_token_v1', null, true);
+            const storedHash = typeof activeData?.token_hash === 'string' ? activeData.token_hash.trim().toLowerCase() : '';
+            const legacyPlain = typeof activeData?.token === 'string' ? activeData.token.trim() : '';
+            let tokenMatches = false;
+            if (storedHash) {
+              const cleanHash = (await computeSha256(clean)).toLowerCase();
+              tokenMatches = timingSafeEqualStr(cleanHash, storedHash);
+            } else if (legacyPlain) {
+              tokenMatches = timingSafeEqualStr(clean, legacyPlain);
+            }
+            if (!activeData || activeData.isRevoked || !tokenMatches) {
               return {
                 valid: false,
                 expired: false,

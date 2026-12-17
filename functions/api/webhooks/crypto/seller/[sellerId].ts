@@ -64,8 +64,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    console.error('[Seller Crypto Webhook GET error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error verifying Crypto webhook.' }),
+      JSON.stringify({ success: false, error: 'Error verifying Crypto webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -96,17 +97,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: 'Store has not configured a Crypto payment gateway.' }),
         { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    if (Number(cfg.admin_locked || 0) === 1) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'GATEWAY_ADMIN_LOCKED',
-          error: cfg.admin_lock_reason || 'Store Crypto gateway is temporarily locked by an administrator.',
-        }),
-        { status: 403, headers: CORS_HEADERS }
       );
     }
 
@@ -185,6 +175,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    // SEC-05: Enforce admin_locked strictly AFTER rate-limit + signature verification without leaking admin_lock_reason
+    if (Number(cfg.admin_locked || 0) === 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'GATEWAY_ADMIN_LOCKED',
+          error: 'Store Crypto gateway is temporarily locked by an administrator.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     if (Number(cfg.is_active || 0) !== 1) {
       return new Response(
         JSON.stringify({
@@ -244,8 +246,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: err.httpStatus || 500, headers: CORS_HEADERS }
       );
     }
+    console.error('[Seller Crypto Webhook POST error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error processing Crypto IPN.' }),
+      JSON.stringify({ success: false, error: 'Error processing Crypto IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

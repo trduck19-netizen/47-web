@@ -1878,8 +1878,8 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     if (!providedHmac || (!timingSafeEqualStr(providedHmac, expectedConcat) && !timingSafeEqualStr(providedHmac, expectedRaw))) {
       return { verified: false, reason: 'HITPAY_HMAC_MISMATCH', events: [] };
     }
-    const status = String(fields.status || '').toLowerCase();
-    if (status && status !== 'completed' && status !== 'succeeded') {
+    const status = String(fields.status || '').trim().toLowerCase();
+    if (status !== 'completed' && status !== 'succeeded') {
       return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }] };
     }
     if (!fields.amount) {
@@ -2275,11 +2275,11 @@ export async function verifyAndParseUniversalQrWebhook(params: {
 
     const events: ParsedUniversalQrWebhookEvent[] = [];
     for (const item of items) {
-      // Credit-only filtering for Indonesian bank mutation feeds (Moota CR / CekMutasi credit)
-      if (preset.code === 'MOOTA' && item?.type && String(item.type).toUpperCase() !== 'CR') {
+      // Credit-only positive allowlist for Indonesian bank mutation feeds (SEC-12a: Moota CR / CekMutasi credit)
+      if (preset.code === 'MOOTA' && String(item?.type || '').trim().toUpperCase() !== 'CR') {
         continue;
       }
-      if (preset.code === 'CEKMUTASI' && item?.type && String(item.type).toLowerCase() !== 'credit') {
+      if (preset.code === 'CEKMUTASI' && String(item?.type || '').trim().toLowerCase() !== 'credit') {
         continue;
       }
       const txId = String(safeGetByPath(item, txPath) ?? '').trim();

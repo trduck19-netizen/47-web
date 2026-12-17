@@ -46,6 +46,7 @@ import {
 } from './seller_sourcing_bot_service';
 import { signDownloadGrantUrl } from './r2_digital_delivery_service';
 import { releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
+import { normalizeWarrantyHours } from './contract_sla_service';
 import {
   BotProductCategoryMode,
   ProductInChatEligibility,
@@ -65,6 +66,7 @@ import {
   splitTelegramHtmlMessage,
   tBot,
   toLegacyBotLang,
+  utf8ByteLength,
 } from './telegram_bot_i18n';
 import {
   MAX_PENDING_WIZARD_ORDERS_PER_USER,
@@ -123,6 +125,135 @@ export const OWNER_STOCK_MAX_ITEMS_PER_MSG = 100;
 export const OWNER_STOCK_MAX_ITEM_CHARS = 2000;
 export const MAX_ACTIVE_STOCK_WATCHES_PER_USER = 10;
 export const RESTOCK_NOTIFY_BATCH_LIMIT = 25;
+
+/**
+ * Deterministic 64-bit (16-hex) immutable ID fingerprint using dual independent 32-bit FNV-1a passes.
+ * Guarantees <= 64B UTF-8 callback_data with zero positional list-shift drift when new items arrive.
+ */
+function computeStableCallbackIdTag(rawId: string): string {
+  const bytes = new TextEncoder().encode(String(rawId || ''));
+  let h1 = 0x811c9dc5;
+  let h2 = 0x050c5d1f;
+  for (let i = 0; i < bytes.length; i++) {
+    h1 ^= bytes[i];
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= bytes[i] ^ ((i * 31) & 0xff);
+    h2 = Math.imul(h2, 0x01000193) >>> 0;
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Emits a <= 64-byte UTF-8 product callback payload guarded by assertSafeCallbackData (BIZ-08).
+ * Preserves legacy `<prefix><productId>` when <= 64B and uses immutable `<prefix>~<16hex>` for long IDs.
+ */
+function buildSafeProductCallback(prefix: string, productId: string): string {
+  const direct = `${prefix}${productId}`;
+  if (utf8ByteLength(direct) <= 64) {
+    return assertSafeCallbackData(direct);
+  }
+  return assertSafeCallbackData(`${prefix}~${computeStableCallbackIdTag(productId)}`);
+}
+
+/**
+ * Emits a <= 64-byte UTF-8 Core Wallet confirmation callback guarded by assertSafeCallbackData (BIZ-08).
+ */
+function buildSafeCoreConfirmCallback(
+  productId: string,
+  priceCore: number,
+  nonce: string
+): string {
+  const direct = `c:core:${productId}:${priceCore}:${nonce}`;
+  if (utf8ByteLength(direct) <= 64) {
+    return assertSafeCallbackData(direct);
+  }
+  return assertSafeCallbackData(`c:core:~${computeStableCallbackIdTag(productId)}:${priceCore}:${nonce}`);
+}
+
+/**
+ * Emits a <= 64-byte UTF-8 order callback payload guarded by assertSafeCallbackData (BIZ-08).
+ */
+function buildSafeOrderCallback(prefix: string, orderId: string): string {
+  const direct = `${prefix}${orderId}`;
+  if (utf8ByteLength(direct) <= 64) {
+    return assertSafeCallbackData(direct);
+  }
+  return assertSafeCallbackData(`${prefix}~${computeStableCallbackIdTag(orderId)}`);
+}
+
+/**
+ * Emits a <= 64-byte UTF-8 R2 download grant callback guarded by assertSafeCallbackData (BIZ-08).
+ */
+function buildSafeDownloadGrantCallback(grantId: string): string {
+  const direct = `dl:${grantId}`;
+  if (utf8ByteLength(direct) <= 64) {
+    return assertSafeCallbackData(direct);
+  }
+  return assertSafeCallbackData(`dl:~${computeStableCallbackIdTag(grantId)}`);
+}
+
+function findProductByCallbackToken<T extends { id: string }>(items: T[], rawToken: string): T | undefined {
+  const clean = String(rawToken || '').trim();
+  if (!clean) return undefined;
+  if (/^~[a-f0-9]{10,16}$/i.test(clean)) {
+    const tag = clean.slice(1).toLowerCase();
+    const matches = items.filter((item) => computeStableCallbackIdTag(item.id) === tag);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+  return items.find((item) => item.id === clean);
+}
+
+async function resolveRecentOrderIdToken(
+  db: D1Database,
+  sellerId: string,
+  telegramUserId: string,
+  rawToken: string
+): Promise<string> {
+  const clean = String(rawToken || '').trim();
+  if (!clean) return '';
+  if (!/^~[a-f0-9]{10,16}$/i.test(clean)) return clean;
+  const tag = clean.slice(1).toLowerCase();
+  const res = await db
+    .prepare(
+      `SELECT so.id
+       FROM seller_telegram_bot_orders stbo
+       JOIN seller_orders so ON so.id = stbo.order_id
+       WHERE stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+       ORDER BY so.created_at DESC, so.id DESC
+       LIMIT 50`
+    )
+    .bind(sellerId, telegramUserId)
+    .all<{ id: string }>()
+    .catch(() => ({ results: [] as Array<{ id: string }> }));
+  const matches = (res?.results || []).filter((r) => computeStableCallbackIdTag(String(r.id)) === tag);
+  return matches.length === 1 ? String(matches[0].id) : '';
+}
+
+async function resolveDownloadGrantIdToken(
+  db: D1Database,
+  sellerId: string,
+  telegramUserId: string,
+  rawToken: string
+): Promise<string> {
+  const clean = String(rawToken || '').trim();
+  if (!clean) return '';
+  if (!/^~[a-f0-9]{10,16}$/i.test(clean)) return clean;
+  const tag = clean.slice(1).toLowerCase();
+  const res = await db
+    .prepare(
+      `SELECT dfg.id
+       FROM digital_file_grants dfg
+       JOIN seller_telegram_bot_orders stbo ON stbo.order_id = dfg.order_id
+       WHERE stbo.seller_id = ? AND stbo.telegram_user_id = ?
+       ORDER BY dfg.created_at DESC, dfg.id DESC
+       LIMIT 50`
+    )
+    .bind(sellerId, telegramUserId)
+    .all<{ id: string }>()
+    .catch(() => ({ results: [] as Array<{ id: string }> }));
+  const matches = (res?.results || []).filter((r) => computeStableCallbackIdTag(String(r.id)) === tag);
+  return matches.length === 1 ? String(matches[0].id) : '';
+}
 
 export type SellerBotApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 export type ProductTelegramChannelMode = 'BOT_CHAT_DIRECT' | 'MINI_APP_REDIRECT' | 'HIDDEN';
@@ -1113,7 +1244,7 @@ export async function listSellerProductsWithTelegramChannels(
       fulfillment_mode: fMode,
       billing_mode: String(p.billing_mode || 'ONE_TIME').toUpperCase(),
       low_stock_threshold: Math.max(0, Number(p.low_stock_threshold ?? 2)),
-      warranty_hours: Math.max(0, Number(p.warranty_hours ?? 24)),
+      warranty_hours: normalizeWarrantyHours(p.warranty_hours, 24),
       real_stock: realStock,
       bot_visible: botVisible,
       channel_mode: cls.channel_mode,
@@ -1345,7 +1476,7 @@ export async function createTelegramBotDirectOrder(params: {
     const parentOrderCode = `PO-TG-${String(Date.now()).slice(-6)}-${generateRandomHex(3).toUpperCase()}`;
     const wtId = `wt_tg_${Date.now()}_${generateRandomHex(4)}`;
     // Escrow contract (matching pay-core.ts & escrow_service.ts): HOLD records gross price_core; fee_core = 0 until release
-    const holdHours = Math.max(1, Number(product.warranty_hours || 24));
+    const holdHours = normalizeWarrantyHours(product.warranty_hours, 24);
     const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
     const balanceAfter = balanceBefore - product.price_core;
 
@@ -1519,22 +1650,36 @@ export async function createTelegramBotDirectOrder(params: {
     }
 
     // Notify seller owner & check low stock asynchronously (non-blocking)
+    const settledCoreOrders = [
+      {
+        id: orderId,
+        order_code: orderCode,
+        product_id: product.id,
+        product_name: product.name,
+        price_core: product.price_core,
+        buyer_name: buyerDisplayName,
+        delivered_code: plainCode,
+      },
+    ];
     await notifySellerTelegramBotOrderSettled(db, env, {
       sellerId: seller.id,
-      orders: [
-        {
-          id: orderId,
-          order_code: orderCode,
-          product_id: product.id,
-          product_name: product.name,
-          price_core: product.price_core,
-          buyer_name: buyerDisplayName,
-          delivered_code: plainCode,
-        },
-      ],
+      orders: settledCoreOrders,
       paymentChannel: 'CORE',
       skipBuyerDelivery: true,
     }).catch(() => {});
+    try {
+      const { enqueueSellerOrderPaidAndLowStockWebhooks } = await import('./seller_event_webhook_service');
+      enqueueSellerOrderPaidAndLowStockWebhooks({
+        db,
+        env: env as any,
+        sellerId: seller.id,
+        orders: settledCoreOrders,
+        paymentChannel: 'CORE',
+        fetchImpl: env.fetchImpl,
+      });
+    } catch {
+      // Non-blocking outbound event webhook fan-out
+    }
 
     return {
       ok: true,
@@ -1866,11 +2011,13 @@ export async function cancelTelegramBotPendingOrder(
   const row = await db
     .prepare(
       `SELECT stbo.order_id, stbo.parent_order_id, so.status, so.code_id,
+              so.product_id, so.product_type, sp.fulfillment_mode,
               COALESCE(so.pending_manual_code, 0) AS pending_manual_code,
               so.gateway_trans_id, so.sepay_transaction_id,
               spo.status AS parent_status
        FROM seller_telegram_bot_orders stbo
        JOIN seller_orders so ON so.id = stbo.order_id
+       LEFT JOIN seller_products sp ON sp.id = so.product_id
        LEFT JOIN seller_parent_orders spo ON spo.id = stbo.parent_order_id
        WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
        LIMIT 1`
@@ -1881,6 +2028,9 @@ export async function cancelTelegramBotPendingOrder(
       parent_order_id: string | null;
       status: string;
       code_id: string | null;
+      product_id: string | null;
+      product_type: string | null;
+      fulfillment_mode: string | null;
       pending_manual_code: number;
       gateway_trans_id: string | null;
       sepay_transaction_id: string | null;
@@ -1927,7 +2077,15 @@ export async function cancelTelegramBotPendingOrder(
   const targetOrders =
     siblingRowsRes?.results && siblingRowsRes.results.length > 0
       ? siblingRowsRes.results
-      : [{ order_id: row.order_id, code_id: row.code_id, product_id: null, product_type: null, fulfillment_mode: null }];
+      : [
+          {
+            order_id: row.order_id,
+            code_id: row.code_id,
+            product_id: row.product_id,
+            product_type: row.product_type,
+            fulfillment_mode: row.fulfillment_mode,
+          },
+        ];
 
   const nowIso = new Date().toISOString();
   const stmts: D1PreparedStatement[] = [
@@ -1970,7 +2128,8 @@ export async function cancelTelegramBotPendingOrder(
       t.product_id &&
       (String(t.product_type || '').toLowerCase() === 'physical' ||
         String(t.fulfillment_mode || '').toUpperCase() === 'MANUAL' ||
-        String(t.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE')
+        String(t.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE' ||
+        String(t.fulfillment_mode || '').toUpperCase() === 'REMOTE_MCP')
     ) {
       stockRestoreByProduct.set(t.product_id, (stockRestoreByProduct.get(t.product_id) || 0) + 1);
     }
@@ -2226,9 +2385,9 @@ export async function notifySellerTelegramBotOrderSettled(
         });
         const r2Markup = {
           inline_keyboard: [
-            [{ text: tBot(lang, 'deliveryR2FileBtn'), callback_data: assertSafeCallbackData(`dl:${r2Grant.id}`) }],
+            [{ text: tBot(lang, 'deliveryR2FileBtn'), callback_data: buildSafeDownloadGrantCallback(String(r2Grant.id)) }],
             [
-              { text: tBot(lang, 'btnReportIssue'), callback_data: assertSafeCallbackData(`rp:${lead.orderId}`) },
+              { text: tBot(lang, 'btnReportIssue'), callback_data: buildSafeOrderCallback('rp:', String(lead.orderId)) },
               { text: tBot(lang, 'btnMyOrders'), callback_data: 'o:list' },
             ],
           ],
@@ -2326,7 +2485,7 @@ export async function notifySellerTelegramBotOrderSettled(
           const finalMarkup = {
             inline_keyboard: [
               [
-                { text: tBot(lang, 'btnReportIssue'), callback_data: assertSafeCallbackData(`rp:${lead.orderId}`) },
+                { text: tBot(lang, 'btnReportIssue'), callback_data: buildSafeOrderCallback('rp:', String(lead.orderId)) },
                 { text: tBot(lang, 'btnMyOrders'), callback_data: 'o:list' },
               ],
             ],
@@ -2817,6 +2976,7 @@ export async function notifySellerTelegramRestockWatchers(
   const nowIso = new Date().toISOString();
   const fetchImpl = env.fetchImpl || fetch;
   const checkoutMode = normalizeCheckoutMode(bot.checkout_mode);
+  const restockItemCb = buildSafeProductCallback('i:', String(prod.id));
   let notified = 0;
 
   for (const w of watchers) {
@@ -2841,7 +3001,7 @@ export async function notifySellerTelegramRestockWatchers(
       }) + `\n💰 <b>${escapeTelegramHtml(formatVnd(Number(prod.price_core || 0)))}</b>`;
 
     const restockButtons: any[][] = [
-      [{ text: tBot(lang, 'btnStartCheckout'), callback_data: `i:${prod.id}` }],
+      [{ text: tBot(lang, 'btnStartCheckout'), callback_data: restockItemCb }],
     ];
     if (checkoutMode !== 'CHAT_ONLY') {
       restockButtons.push([{ text: tBot(lang, 'btnOpenMiniApp'), web_app: { url: miniUrl } }]);
@@ -3032,6 +3192,19 @@ export async function processSellerTelegramUpdate(params: {
         orders: settled.orders,
         paymentChannel: settled.paymentChannel,
       }).catch(() => {});
+      try {
+        const { enqueueSellerOrderPaidAndLowStockWebhooks } = await import('./seller_event_webhook_service');
+        enqueueSellerOrderPaidAndLowStockWebhooks({
+          db,
+          env: env as any,
+          sellerId: seller.id,
+          orders: settled.orders,
+          paymentChannel: settled.paymentChannel,
+          fetchImpl: env.fetchImpl,
+        });
+      } catch {
+        // Non-blocking outbound event webhook fan-out
+      }
     },
   };
 
@@ -3107,7 +3280,7 @@ export async function processSellerTelegramUpdate(params: {
       const prefix = p.in_chat_eligible ? '⚡' : '🛒';
       const stockTag = p.in_chat_eligible ? ` (${p.real_stock})` : '';
       const label = `${prefix} ${p.name.slice(0, 30)} — ${formatVnd(p.price_core)}${stockTag}`;
-      rows.push([{ text: label, callback_data: `i:${p.id}` }]);
+      rows.push([{ text: label, callback_data: buildSafeProductCallback('i:', p.id) }]);
     }
 
     if (slice.length === 0 && checkoutMode !== 'CHAT_ONLY') {
@@ -3170,14 +3343,14 @@ export async function processSellerTelegramUpdate(params: {
           rows.push([
             {
               text: tBot(lang, 'btnWatchOff'),
-              callback_data: `w:off:${prod.id}`,
+              callback_data: buildSafeProductCallback('w:off:', prod.id),
             },
           ]);
         } else {
           rows.push([
             {
               text: tBot(lang, 'btnWatchOn'),
-              callback_data: `w:on:${prod.id}`,
+              callback_data: buildSafeProductCallback('w:on:', prod.id),
             },
           ]);
         }
@@ -3217,7 +3390,7 @@ export async function processSellerTelegramUpdate(params: {
          FROM seller_telegram_bot_orders stbo
          JOIN seller_orders so ON so.id = stbo.order_id
          WHERE stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
-         ORDER BY so.created_at DESC
+         ORDER BY so.created_at DESC, so.id DESC
          LIMIT 8`
       )
       .bind(seller.id, tgUserId)
@@ -3244,15 +3417,15 @@ export async function processSellerTelegramUpdate(params: {
     for (const o of rows.slice(0, 5)) {
       if (o.status === 'PAID' || o.status === 'DELIVERED') {
         buttons.push([
-          { text: `🔑 ${o.order_code}`, callback_data: `r:${o.id}` },
-          { text: tBot(lang, 'btnReportIssue'), callback_data: `rp:${o.id}` },
+          { text: `🔑 ${o.order_code}`, callback_data: buildSafeOrderCallback('r:', String(o.id)) },
+          { text: tBot(lang, 'btnReportIssue'), callback_data: buildSafeOrderCallback('rp:', String(o.id)) },
         ]);
       } else if (o.status === 'COMPLETED' || o.status === 'REPORTED' || o.status === 'DISPUTED') {
-        buttons.push([{ text: `🔑 ${o.order_code}`, callback_data: `r:${o.id}` }]);
+        buttons.push([{ text: `🔑 ${o.order_code}`, callback_data: buildSafeOrderCallback('r:', String(o.id)) }]);
       } else if (o.status === 'PENDING_PAYMENT') {
         buttons.push([
-          { text: `🔄 ${o.order_code}`, callback_data: `r:${o.id}` },
-          { text: tBot(lang, 'btnCancel'), callback_data: `x:${o.id}` },
+          { text: `🔄 ${o.order_code}`, callback_data: buildSafeOrderCallback('r:', String(o.id)) },
+          { text: tBot(lang, 'btnCancel'), callback_data: buildSafeOrderCallback('x:', String(o.id)) },
         ]);
       }
     }
@@ -3268,7 +3441,7 @@ export async function processSellerTelegramUpdate(params: {
       (p) => p.product_type === 'digital' && p.fulfillment_mode === 'AUTO_VAULT' && !p.is_affiliate
     );
     if (explicitProductId) {
-      const target = autoVaultProducts.find((p) => p.id === explicitProductId);
+      const target = findProductByCallbackToken(autoVaultProducts, explicitProductId);
       if (!target) {
         await telegramSendMessage(
           botToken,
@@ -3327,7 +3500,7 @@ export async function processSellerTelegramUpdate(params: {
     const buttons: any[][] = autoVaultProducts.slice(0, 12).map((p) => [
       {
         text: `${mode === 'STOCK_BLOCK' ? '🧱' : '📥'} ${p.name.slice(0, 32)} (stock: ${p.real_stock})`,
-        callback_data: `st:pick:${modeCode}:${p.id}`,
+        callback_data: buildSafeProductCallback(`st:pick:${modeCode}:`, p.id),
       },
     ]);
     buttons.push([{ text: '❌ Close', callback_data: 'st:cancel' }]);
@@ -3490,9 +3663,11 @@ export async function processSellerTelegramUpdate(params: {
         .run()
         .catch(() => {});
       await sendWelcome(
-        lang === 'en'
-          ? '🔓 Core Wallet unlinked from this Bot. You can still buy anytime via VietQR / MoMo.'
-          : '🔓 Unlinked Core Wallet from this Bot. You can still pay via VietQR / MoMo.'
+        walletEnabled
+          ? lang === 'en'
+            ? '🔓 Core Wallet unlinked from this Bot. You can still buy anytime via VietQR / MoMo.'
+            : '🔓 Unlinked Core Wallet from this Bot. You can still pay via VietQR / MoMo.'
+          : '🔓 Account unlinked from this Bot. You can continue purchasing directly via the store payment methods.'
       );
       return { handled: true, action: 'unlink' };
     }
@@ -4006,9 +4181,14 @@ export async function processSellerTelegramUpdate(params: {
       });
     }
     if (data.startsWith('dl:')) {
-      const grantId = data.slice(3).trim();
-      if (!grantId) {
+      const rawGrantToken = data.slice(3).trim();
+      if (!rawGrantToken) {
         return { handled: true, action: 'cb_dl_invalid' };
+      }
+      const grantId = await resolveDownloadGrantIdToken(db, seller.id, tgUserId, rawGrantToken);
+      if (!grantId) {
+        await telegramSendMessage(botToken, tgChatId, tBot(lang, 'deliveryR2Unavailable'), undefined, fetchImpl);
+        return { handled: true, action: 'cb_dl_not_found' };
       }
       const grantRow = await db
         .prepare(
@@ -4153,7 +4333,16 @@ export async function processSellerTelegramUpdate(params: {
       return { handled: true, action: 'cb_page' };
     }
     if (data.startsWith('i:')) {
-      await sendProductDetail(data.slice(2));
+      const rawToken = data.slice(2).trim();
+      let targetProductId = rawToken;
+      if (/^~[a-f0-9]{10,16}$/i.test(rawToken)) {
+        const visibleProducts = (await listSellerProductsWithTelegramChannels(db, seller.id, checkoutMode)).filter(
+          (p) => p.effective_channel_mode !== 'HIDDEN' && p.channel_mode !== 'HIDDEN'
+        );
+        const matched = findProductByCallbackToken(visibleProducts, rawToken);
+        targetProductId = matched ? matched.id : '';
+      }
+      await sendProductDetail(targetProductId);
       return { handled: true, action: 'cb_item' };
     }
     if (data.startsWith('b:core:')) {
@@ -4170,9 +4359,12 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_core_disabled_wallet_off' };
       }
       // 2-step confirmation before debiting Core Wallet!
-      const prodId = data.slice(7);
+      const rawProdToken = data.slice(7).trim();
       const products = await listSellerProductsWithTelegramChannels(db, seller.id, checkoutMode);
-      const prod = products.find((p) => p.id === prodId && (p.in_chat_eligible || p.channel_mode === 'BOT_CHAT_DIRECT'));
+      const eligibleProducts = products.filter(
+        (p) => p.in_chat_eligible || p.channel_mode === 'BOT_CHAT_DIRECT'
+      );
+      const prod = findProductByCallbackToken(eligibleProducts, rawProdToken);
       if (!prod) {
         await telegramSendMessage(botToken, tgChatId, '❌ Product unavailable.', undefined, fetchImpl);
         return { handled: true, action: 'cb_core_missing' };
@@ -4188,8 +4380,13 @@ export async function processSellerTelegramUpdate(params: {
           : `💎 <b>Confirm Core Wallet Payment</b>\n\n📦 Product: <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Debit Amount: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b>\n\nTap Confirm to deduct from Core Wallet and receive your code instantly.`,
         {
           inline_keyboard: [
-            [{ text: `✅ Confirm (-${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}:${tapNonce}` }],
-            [{ text: '❌ Cancel', callback_data: `i:${prod.id}` }],
+            [
+              {
+                text: `✅ Confirm (-${formatCoreLabel(prod.price_core)})`,
+                callback_data: buildSafeCoreConfirmCallback(prod.id, prod.price_core, tapNonce),
+              },
+            ],
+            [{ text: '❌ Cancel', callback_data: buildSafeProductCallback('i:', prod.id) }],
           ],
         },
         fetchImpl
@@ -4263,8 +4460,8 @@ export async function processSellerTelegramUpdate(params: {
         }
       }
 
-      const products = await listSellerProductsWithTelegramChannels(db, seller.id);
-      const prod = products.find((p) => p.id === prodId);
+      const products = await listSellerProductsWithTelegramChannels(db, seller.id, checkoutMode);
+      const prod = findProductByCallbackToken(products, prodId);
       if (!prod) {
         await telegramSendMessage(botToken, tgChatId, '❌ Product unavailable.', undefined, fetchImpl);
         return { handled: true, action: 'cb_buy_missing' };
@@ -4281,8 +4478,13 @@ export async function processSellerTelegramUpdate(params: {
             : `⚠️ <b>Product Price Updated!</b>\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\nNew Price: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b> (previous: ${escapeTelegramHtml(formatCoreLabel(expectedCorePrice))}).\nPlease confirm again if you still want to buy.`,
           {
             inline_keyboard: [
-              [{ text: `✅ Confirm New Price (-${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}:${freshNonce}` }],
-              [{ text: '❌ Cancel', callback_data: `i:${prod.id}` }],
+              [
+                {
+                  text: `✅ Confirm New Price (-${formatCoreLabel(prod.price_core)})`,
+                  callback_data: buildSafeCoreConfirmCallback(prod.id, prod.price_core, freshNonce),
+                },
+              ],
+              [{ text: '❌ Cancel', callback_data: buildSafeProductCallback('i:', prod.id) }],
             ],
           },
           fetchImpl
@@ -4332,7 +4534,7 @@ export async function processSellerTelegramUpdate(params: {
               [
                 {
                   text: '🛠️ Report Issue / Support',
-                  callback_data: `rp:${orderRes.orderId}`,
+                  callback_data: buildSafeOrderCallback('rp:', orderRes.orderId),
                 },
                 { text: '📦 My Orders', callback_data: 'o:list' },
               ],
@@ -4357,8 +4559,8 @@ export async function processSellerTelegramUpdate(params: {
             inline_keyboard: [
               [{ text: '💜 Pay with MoMo Now', url: orderRes.momoPayUrl }],
               [
-                { text: '🔄 Check / Get Code', callback_data: `r:${orderRes.orderId}` },
-                { text: '❌ Cancel Order', callback_data: `x:${orderRes.orderId}` },
+                { text: '🔄 Check / Get Code', callback_data: buildSafeOrderCallback('r:', orderRes.orderId) },
+                { text: '❌ Cancel Order', callback_data: buildSafeOrderCallback('x:', orderRes.orderId) },
               ],
             ],
           },
@@ -4385,8 +4587,8 @@ export async function processSellerTelegramUpdate(params: {
         const markup = {
           inline_keyboard: [
             [
-              { text: '🔄 Check Payment / Get Code', callback_data: `r:${orderRes.orderId}` },
-              { text: '❌ Cancel Order', callback_data: `x:${orderRes.orderId}` },
+              { text: '🔄 Check Payment / Get Code', callback_data: buildSafeOrderCallback('r:', orderRes.orderId) },
+              { text: '❌ Cancel Order', callback_data: buildSafeOrderCallback('x:', orderRes.orderId) },
             ],
           ],
         };
@@ -4398,8 +4600,13 @@ export async function processSellerTelegramUpdate(params: {
       }
     }
     if (data.startsWith('x:')) {
-      const orderId = data.slice(2);
-      const cancelRes = await cancelTelegramBotPendingOrder(db, seller.id, tgUserId, orderId);
+      const orderId = await resolveRecentOrderIdToken(db, seller.id, tgUserId, data.slice(2).trim());
+      const cancelRes = orderId
+        ? await cancelTelegramBotPendingOrder(db, seller.id, tgUserId, orderId)
+        : { ok: false, cancelled: false, reason: 'ORDER_NOT_FOUND' };
+      if (cancelRes.cancelled) {
+        await clearCheckoutWizardSession(db, seller.id, tgChatId);
+      }
       await telegramSendMessage(
         botToken,
         tgChatId,
@@ -4412,79 +4619,265 @@ export async function processSellerTelegramUpdate(params: {
       return { handled: true, action: 'cb_cancel' };
     }
     if (data.startsWith('r:')) {
-      const orderId = data.slice(2);
-      await checkAndExpireSellerOrdersD1(db, orderId).catch(() => {});
-      const row = await db
-        .prepare(
-          `SELECT so.id, so.order_code, so.product_name, so.status, so.delivered_code, so.replacement_code, so.price_core
-           FROM seller_telegram_bot_orders stbo
-           JOIN seller_orders so ON so.id = stbo.order_id
-           WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
-           LIMIT 1`
-        )
-        .bind(orderId, seller.id, tgUserId)
-        .first<any>();
+      const orderId = await resolveRecentOrderIdToken(db, seller.id, tgUserId, data.slice(2).trim());
+      if (orderId) {
+        await checkAndExpireSellerOrdersD1(db, orderId).catch(() => {});
+      }
+      const row = orderId
+        ? await db
+            .prepare(
+              `SELECT so.id, so.order_code, so.parent_order_id, so.product_id, so.product_name,
+                      so.product_type, so.status, so.delivered_code, so.replacement_code, so.price_core,
+                      sp.fulfillment_mode
+               FROM seller_telegram_bot_orders stbo
+               JOIN seller_orders so ON so.id = stbo.order_id
+               LEFT JOIN seller_products sp ON sp.id = so.product_id
+               WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+               LIMIT 1`
+            )
+            .bind(orderId, seller.id, tgUserId)
+            .first<any>()
+        : null;
 
       if (!row) {
         await telegramSendMessage(botToken, tgChatId, '❌ Order not found.', undefined, fetchImpl);
         return { handled: true, action: 'cb_recheck_missing' };
       }
 
-      const displayCode = String(row.replacement_code || row.delivered_code || '').trim();
-      if ((row.status === 'PAID' || row.status === 'DELIVERED' || row.status === 'COMPLETED') && displayCode) {
-        try {
-          await db.batch([
-            db
+      const isPaidStatus = (st: unknown): boolean => {
+        const upper = String(st || '').toUpperCase();
+        return upper === 'PAID' || upper === 'DELIVERED' || upper === 'COMPLETED';
+      };
+
+      const siblingOrders: any[] = row.parent_order_id
+        ? (
+            await db
               .prepare(
-                `SELECT CASE WHEN (
-                   (SELECT delivery_notify_status FROM seller_telegram_bot_orders WHERE order_id = ?) <> 'SENT'
-                 ) THEN 1 ELSE json('{"bad_invariant') END`
+                `SELECT so.id, so.order_code, so.parent_order_id, so.product_id, so.product_name,
+                        so.product_type, so.status, so.delivered_code, so.replacement_code, so.price_core,
+                        sp.fulfillment_mode
+                 FROM seller_telegram_bot_orders stbo
+                 JOIN seller_orders so ON so.id = stbo.order_id
+                 LEFT JOIN seller_products sp ON sp.id = so.product_id
+                 WHERE so.parent_order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+                 ORDER BY so.created_at ASC, so.id ASC`
               )
-              .bind(row.id),
-            db
-              .prepare(
-                `UPDATE seller_telegram_bot_orders
-                 SET delivery_notify_status = 'SENT', delivery_notified_at = COALESCE(delivery_notified_at, ?), last_notify_error = NULL, updated_at = ?
-                 WHERE order_id = ? AND delivery_notify_status <> 'SENT'`
-              )
-              .bind(nowIso, nowIso, row.id),
-            db
-              .prepare(
-                `UPDATE seller_telegram_bots
-                 SET total_bot_orders = total_bot_orders + 1,
-                     total_bot_revenue_vnd = total_bot_revenue_vnd + ?,
-                     updated_at = ?
-                 WHERE seller_id = ?`
-              )
-              .bind(Math.max(0, Number(row.price_core || 0)), nowIso, seller.id),
-          ]);
-        } catch {
-          // Already SENT — display code again without re-incrementing stats
+              .bind(row.parent_order_id, seller.id, tgUserId)
+              .all<any>()
+              .catch(() => ({ results: [] as any[] }))
+          )?.results || []
+        : [];
+      const orderGroup = siblingOrders.length > 0 ? siblingOrders : [row];
+
+      const markOrdersDeliveredIdempotent = async (ordersToMark: any[]) => {
+        for (const ord of ordersToMark) {
+          try {
+            await db.batch([
+              db
+                .prepare(
+                  `SELECT CASE WHEN (
+                     (SELECT delivery_notify_status FROM seller_telegram_bot_orders WHERE order_id = ?) <> 'SENT'
+                   ) THEN 1 ELSE json('{"bad_invariant') END`
+                )
+                .bind(ord.id),
+              db
+                .prepare(
+                  `UPDATE seller_telegram_bot_orders
+                   SET delivery_notify_status = 'SENT', delivery_notified_at = COALESCE(delivery_notified_at, ?), last_notify_error = NULL, updated_at = ?
+                   WHERE order_id = ? AND delivery_notify_status <> 'SENT'`
+                )
+                .bind(nowIso, nowIso, ord.id),
+              db
+                .prepare(
+                  `UPDATE seller_telegram_bots
+                   SET total_bot_orders = total_bot_orders + 1,
+                       total_bot_revenue_vnd = total_bot_revenue_vnd + ?,
+                       updated_at = ?
+                   WHERE seller_id = ?`
+                )
+                .bind(Math.max(0, Number(ord.price_core || 0)), nowIso, seller.id),
+            ]);
+          } catch {
+            // Already SENT — display code/grant again without re-incrementing stats
+          }
         }
-        const recallMarkup =
-          row.status === 'PAID' || row.status === 'DELIVERED'
-            ? {
-                inline_keyboard: [
+      };
+
+      const paidGroup = isPaidStatus(row.status)
+        ? orderGroup.filter((o: any) => isPaidStatus(o.status))
+        : [];
+      const effectivePaidGroup = paidGroup.length > 0 ? paidGroup : isPaidStatus(row.status) ? [row] : [];
+
+      const recallMarkup =
+        row.status === 'PAID' || row.status === 'DELIVERED'
+          ? {
+              inline_keyboard: [
+                [
+                  {
+                    text: '🛠️ Report Issue / Support',
+                    callback_data: buildSafeOrderCallback('rp:', String(row.id)),
+                  },
+                  { text: '📦 My Orders', callback_data: 'o:list' },
+                ],
+                [{ text: '🏠 Home', callback_data: 'm:home' }],
+              ],
+            }
+          : buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled, checkoutMode);
+
+      const isR2Order =
+        effectivePaidGroup.length > 0 &&
+        (String(row.fulfillment_mode || '').toUpperCase() === 'R2_FILE' ||
+          effectivePaidGroup.some((o: any) =>
+            String(o.replacement_code || o.delivered_code || '').trim().startsWith('R2_GRANT:')
+          ));
+
+      if (isR2Order) {
+        const seenGrantIds = new Set<string>();
+        const grantRows: any[] = [];
+        for (const o of effectivePaidGroup) {
+          const g = await db
+            .prepare(
+              `SELECT dfg.id, dfg.order_id, dfg.max_downloads, dfg.download_count, dfg.status,
+                      spr.file_name, spr.version
+               FROM digital_file_grants dfg
+               LEFT JOIN seller_product_releases spr ON spr.id = dfg.release_id
+               WHERE dfg.order_id = ?
+               ORDER BY CASE WHEN dfg.status = 'ACTIVE' THEN 0 ELSE 1 END, dfg.created_at DESC
+               LIMIT 1`
+            )
+            .bind(o.id)
+            .first<any>()
+            .catch(() => null);
+          if (g?.id && !seenGrantIds.has(String(g.id))) {
+            seenGrantIds.add(String(g.id));
+            grantRows.push(g);
+          } else {
+            const rawCode = String(o.replacement_code || o.delivered_code || '').trim();
+            if (rawCode.startsWith('R2_GRANT:')) {
+              const parsedGrantId = rawCode.slice('R2_GRANT:'.length).trim();
+              if (parsedGrantId && !seenGrantIds.has(parsedGrantId)) {
+                seenGrantIds.add(parsedGrantId);
+                grantRows.push({
+                  id: parsedGrantId,
+                  order_id: o.id,
+                  max_downloads: 5,
+                  download_count: 0,
+                  status: 'ACTIVE',
+                  file_name: null,
+                  version: null,
+                });
+              }
+            }
+          }
+        }
+
+        if (grantRows.length > 0) {
+          await markOrdersDeliveredIdempotent(effectivePaidGroup);
+          const leadGrant = grantRows[0];
+          const maxDl = Math.max(1, Number(leadGrant.max_downloads || 5));
+          const usedDl = Math.max(0, Number(leadGrant.download_count || 0));
+          const remaining = Math.max(0, maxDl - usedDl);
+          const displayOrderCode =
+            effectivePaidGroup.length > 1
+              ? `${row.order_code} (×${effectivePaidGroup.length})`
+              : row.order_code;
+          const r2Html = tBot(lang, 'deliveryR2FileHeader', {
+            productName: escapeTelegramHtml(row.product_name),
+            orderCode: escapeTelegramHtml(displayOrderCode),
+            fileName: escapeTelegramHtml(leadGrant.file_name || 'digital-file'),
+            version: escapeTelegramHtml(leadGrant.version || '1.0'),
+            remaining,
+            maxDownloads: maxDl,
+          });
+          const dlButtons: any[][] = grantRows.slice(0, 10).map((g, gIdx) => [
+            {
+              text:
+                grantRows.length > 1
+                  ? `${tBot(lang, 'deliveryR2FileBtn')} (#${gIdx + 1})`
+                  : tBot(lang, 'deliveryR2FileBtn'),
+              callback_data: buildSafeDownloadGrantCallback(String(g.id)),
+            },
+          ]);
+          const footerRows =
+            row.status === 'PAID' || row.status === 'DELIVERED'
+              ? [
                   [
                     {
-                      text: '🛠️ Report Issue / Support',
-                      callback_data: `rp:${row.id}`,
+                      text: tBot(lang, 'btnReportIssue'),
+                      callback_data: buildSafeOrderCallback('rp:', String(row.id)),
                     },
-                    { text: '📦 My Orders', callback_data: 'o:list' },
+                    { text: tBot(lang, 'btnMyOrders'), callback_data: 'o:list' },
                   ],
-                  [{ text: '🏠 Home', callback_data: 'm:home' }],
-                ],
-              }
-            : buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled, checkoutMode);
-        await telegramSendMessage(
-          botToken,
-          tgChatId,
+                  [{ text: tBot(lang, 'btnHome'), callback_data: 'm:home' }],
+                ]
+              : [
+                  [
+                    { text: tBot(lang, 'btnMyOrders'), callback_data: 'o:list' },
+                    { text: tBot(lang, 'btnHome'), callback_data: 'm:home' },
+                  ],
+                ];
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            r2Html,
+            { inline_keyboard: [...dlButtons, ...footerRows] },
+            fetchImpl
+          );
+          return { handled: true, action: 'cb_recheck' };
+        }
+      }
+
+      const codeLines: string[] = [];
+      let hasReplacement = false;
+      for (const o of effectivePaidGroup) {
+        const rawCode = String(o.replacement_code || o.delivered_code || '').trim();
+        if (!rawCode || rawCode.startsWith('R2_GRANT:')) continue;
+        if (o.replacement_code) hasReplacement = true;
+        if (effectivePaidGroup.length > 1) {
+          codeLines.push(`${codeLines.length + 1}. <code>${escapeTelegramHtml(rawCode)}</code>`);
+        } else if (rawCode.length > 2600 && rawCode.includes('\n')) {
+          const subLines = rawCode.split('\n').map((s) => s.trim()).filter(Boolean);
+          for (const sub of subLines) {
+            codeLines.push(`${codeLines.length + 1}. <code>${escapeTelegramHtml(sub)}</code>`);
+          }
+        } else {
+          codeLines.push(`<code>${escapeTelegramHtml(rawCode)}</code>`);
+        }
+      }
+
+      if (effectivePaidGroup.length > 0 && codeLines.length > 0) {
+        await markOrdersDeliveredIdempotent(effectivePaidGroup);
+        const displayOrderCode =
+          effectivePaidGroup.length > 1
+            ? `${row.order_code} (×${effectivePaidGroup.length})`
+            : row.order_code;
+        const headerHtml =
           lang === 'en'
-            ? `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Replacement Code)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`
-            : `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Replacement)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`,
-          recallMarkup,
-          fetchImpl
-        );
+            ? `🔑 <b>Order ${escapeTelegramHtml(displayOrderCode)}</b>${hasReplacement ? ' (Replacement Code)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}`
+            : `🔑 <b>Order ${escapeTelegramHtml(displayOrderCode)}</b>${hasReplacement ? ' (Replacement)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}`;
+        const chunks = splitTelegramHtmlMessage({
+          header: headerHtml,
+          lines: codeLines,
+          partHeaderBuilder: (part, total) =>
+            part === 1
+              ? `${headerHtml}\n<i>(${part}/${total})</i>`
+              : tBot(lang, 'deliveryAutoVaultPart', {
+                  productName: escapeTelegramHtml(row.product_name),
+                  part,
+                  total,
+                }),
+          maxChars: 3500,
+        });
+        for (let ci = 0; ci < chunks.length; ci++) {
+          const isLast = ci === chunks.length - 1;
+          await telegramSendMessage(
+            botToken,
+            tgChatId,
+            chunks[ci],
+            isLast ? recallMarkup : undefined,
+            fetchImpl
+          );
+        }
       } else if (row.status === 'PENDING_PAYMENT') {
         await telegramSendMessage(
           botToken,
@@ -4544,12 +4937,15 @@ export async function processSellerTelegramUpdate(params: {
       return { handled: true, action: 'cb_owner_stock_picked' };
     }
 
-    // Wave 2.3: Out-of-stock Restock Watch toggle (w:on:<prodId> | w:off:<prodId>)
+    // Wave 2.3: Out-of-stock Restock Watch toggle (w:on:<prodId|~tag> | w:off:<prodId|~tag>)
     if (data.startsWith('w:on:') || data.startsWith('w:off:')) {
       const enable = data.startsWith('w:on:');
-      const prodId = data.slice(enable ? 5 : 6).trim();
+      const rawProdToken = data.slice(enable ? 5 : 6).trim();
       const products = await listSellerProductsWithTelegramChannels(db, seller.id, checkoutMode);
-      const prod = products.find((p) => p.id === prodId && (p.in_chat_eligible || p.channel_mode === 'BOT_CHAT_DIRECT'));
+      const eligibleProducts = products.filter(
+        (p) => p.in_chat_eligible || p.channel_mode === 'BOT_CHAT_DIRECT'
+      );
+      const prod = findProductByCallbackToken(eligibleProducts, rawProdToken);
       if (!prod) {
         await telegramSendMessage(
           botToken,
@@ -4576,7 +4972,11 @@ export async function processSellerTelegramUpdate(params: {
           lang === 'en'
             ? `🔕 Cancelled restock alert for <b>${escapeTelegramHtml(prod.name)}</b>.`
             : `🔕 Cancelled restock alert for <b>${escapeTelegramHtml(prod.name)}</b>.`,
-          { inline_keyboard: [[{ text: '⬅️ Back to Product', callback_data: `i:${prod.id}` }]] },
+          {
+            inline_keyboard: [
+              [{ text: '⬅️ Back to Product', callback_data: buildSafeProductCallback('i:', prod.id) }],
+            ],
+          },
           fetchImpl
         );
         return { handled: true, action: 'cb_watch_off' };
@@ -4626,7 +5026,7 @@ export async function processSellerTelegramUpdate(params: {
         tBot(lang, 'watchEnabled', { productName: escapeTelegramHtml(prod.name) }),
         {
           inline_keyboard: [
-            [{ text: tBot(lang, 'btnWatchOff'), callback_data: `w:off:${prod.id}` }],
+            [{ text: tBot(lang, 'btnWatchOff'), callback_data: buildSafeProductCallback('w:off:', prod.id) }],
             [{ text: tBot(lang, 'btnHome'), callback_data: 'm:home' }],
           ],
         },
@@ -4637,18 +5037,20 @@ export async function processSellerTelegramUpdate(params: {
 
     // Wave 2.3: Order Issue / Warranty Report — Step 1 Reason Picker (rp:<orderId>)
     if (data.startsWith('rp:')) {
-      const orderId = data.slice(3).trim();
-      const row = await db
-        .prepare(
-          `SELECT so.id, so.order_code, so.product_name, so.status, so.created_at, sp.warranty_hours
-           FROM seller_telegram_bot_orders stbo
-           JOIN seller_orders so ON so.id = stbo.order_id
-           LEFT JOIN seller_products sp ON sp.id = so.product_id
-           WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
-           LIMIT 1`
-        )
-        .bind(orderId, seller.id, tgUserId)
-        .first<any>();
+      const orderId = await resolveRecentOrderIdToken(db, seller.id, tgUserId, data.slice(3).trim());
+      const row = orderId
+        ? await db
+            .prepare(
+              `SELECT so.id, so.order_code, so.product_name, so.status, so.created_at, sp.warranty_hours
+               FROM seller_telegram_bot_orders stbo
+               JOIN seller_orders so ON so.id = stbo.order_id
+               LEFT JOIN seller_products sp ON sp.id = so.product_id
+               WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+               LIMIT 1`
+            )
+            .bind(orderId, seller.id, tgUserId)
+            .first<any>()
+        : null;
 
       if (!row) {
         await telegramSendMessage(botToken, tgChatId, '❌ Order not found.', undefined, fetchImpl);
@@ -4680,7 +5082,20 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_report_ineligible' };
       }
 
-      const warrantyHours = Math.max(1, Number(row.warranty_hours ?? 24));
+      const warrantyHours = normalizeWarrantyHours(row.warranty_hours, 24);
+      if (warrantyHours === 0) {
+        const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> is a No-Warranty (0h) item and does not support automated warranty reports.${contactHint}`
+            : `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> has no automated warranty (0h) and cannot submit an automated warranty report.${contactHint}`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_no_warranty' };
+      }
       const createdMs = Date.parse(String(row.created_at || ''));
       if (Number.isFinite(createdMs) && Date.now() - createdMs > warrantyHours * 60 * 60 * 1000) {
         const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
@@ -4707,16 +5122,16 @@ export async function processSellerTelegramUpdate(params: {
             [
               {
                 text: '❌ Code Not Working / Wrong Code',
-                callback_data: `rpr:not_working:${row.id}`,
+                callback_data: buildSafeOrderCallback('rpr:nw:', String(row.id)),
               },
             ],
             [
               {
                 text: '⌛ Code Expired / Already Used',
-                callback_data: `rpr:expired:${row.id}`,
+                callback_data: buildSafeOrderCallback('rpr:ex:', String(row.id)),
               },
             ],
-            [{ text: '⬅️ Back', callback_data: `r:${row.id}` }],
+            [{ text: '⬅️ Back', callback_data: buildSafeOrderCallback('r:', String(row.id)) }],
           ],
         },
         fetchImpl
@@ -4732,22 +5147,24 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_report_bad_payload' };
       }
       const rawReason = rest.slice(0, firstColon);
-      const orderId = rest.slice(firstColon + 1).trim();
-      const validReason = rawReason === 'expired' ? 'expired' : 'not_working';
+      const orderId = await resolveRecentOrderIdToken(db, seller.id, tgUserId, rest.slice(firstColon + 1).trim());
+      const validReason = rawReason === 'expired' || rawReason === 'ex' ? 'expired' : 'not_working';
 
-      const row = await db
-        .prepare(
-          `SELECT so.id, so.order_code, so.product_name, so.status, so.code_id, so.created_at,
-                  sc.batch_id, sp.warranty_hours
-           FROM seller_telegram_bot_orders stbo
-           JOIN seller_orders so ON so.id = stbo.order_id
-           LEFT JOIN seller_codes sc ON sc.id = so.code_id
-           LEFT JOIN seller_products sp ON sp.id = so.product_id
-           WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
-           LIMIT 1`
-        )
-        .bind(orderId, seller.id, tgUserId)
-        .first<any>();
+      const row = orderId
+        ? await db
+            .prepare(
+              `SELECT so.id, so.order_code, so.product_name, so.status, so.code_id, so.created_at,
+                      sc.batch_id, sp.warranty_hours
+               FROM seller_telegram_bot_orders stbo
+               JOIN seller_orders so ON so.id = stbo.order_id
+               LEFT JOIN seller_codes sc ON sc.id = so.code_id
+               LEFT JOIN seller_products sp ON sp.id = so.product_id
+               WHERE stbo.order_id = ? AND stbo.seller_id = ? AND stbo.telegram_user_id = ? AND so.deleted_at IS NULL
+               LIMIT 1`
+            )
+            .bind(orderId, seller.id, tgUserId)
+            .first<any>()
+        : null;
 
       if (!row) {
         await telegramSendMessage(botToken, tgChatId, '❌ Order not found.', undefined, fetchImpl);
@@ -4755,7 +5172,20 @@ export async function processSellerTelegramUpdate(params: {
       }
 
       // P1-2: Re-enforce warranty window in Step 2 (prevents clicking old inline report buttons after expiry)
-      const warrantyHours = Math.max(1, Number(row.warranty_hours ?? 24));
+      const warrantyHours = normalizeWarrantyHours(row.warranty_hours, 24);
+      if (warrantyHours === 0) {
+        const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
+        await telegramSendMessage(
+          botToken,
+          tgChatId,
+          lang === 'en'
+            ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> is a No-Warranty (0h) item and does not support automated warranty reports.${contactHint}`
+            : `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> has no automated warranty (0h) and cannot submit an automated warranty report.${contactHint}`,
+          undefined,
+          fetchImpl
+        );
+        return { handled: true, action: 'cb_report_no_warranty' };
+      }
       const createdMs = Date.parse(String(row.created_at || ''));
       if (Number.isFinite(createdMs) && Date.now() - createdMs > warrantyHours * 60 * 60 * 1000) {
         const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';

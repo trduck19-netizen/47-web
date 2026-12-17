@@ -18,6 +18,7 @@ import {
   isPrivateIpv6,
   resolveAndValidateHostDns,
 } from './ssrf_service';
+import { hasSqliteTableStrict } from './voucher_helper';
 
 export type SupplierMode = 'POSTPAID_CREDIT' | 'AFFILIATE_POSTBACK' | 'PREPAID_GUARD';
 export type SupplierAuthType = 'BEARER' | 'API_KEY_HEADER' | 'BASIC' | 'NONE';
@@ -1381,7 +1382,7 @@ export async function refundSupplierOrder(
   const txId = generateConnectorId('txref');
   const supplierLedgerId = generateConnectorId('eslref');
   const terminalExclude =
-    "('REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED', 'PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED')";
+    "('REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'RESOLVED_REFUNDED', 'COMPLETED', 'PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED')";
   const guardExistsSql = `EXISTS (SELECT 1 FROM ${tableName} WHERE id = ? AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude})`;
 
   let sellerPendingReversal: { sellerId: string; heldCore: number } | null = null;
@@ -1394,7 +1395,7 @@ export async function refundSupplierOrder(
       const soUpper = String(soRow.status || '').toUpperCase().trim();
       if (
         soRow.released_at ||
-        ['REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'COMPLETED', 'PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED'].includes(soUpper)
+        ['REFUNDED_SUPPLIER_ERROR', 'REFUNDED', 'RESOLVED_REFUNDED', 'COMPLETED', 'PENDING', 'PENDING_PAYMENT', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED'].includes(soUpper)
       ) {
         return { ok: false, alreadyRefunded: true, reason: 'ORDER_ALREADY_REFUNDED_OR_NOT_PAID' };
       }
@@ -1538,6 +1539,19 @@ export async function refundSupplierOrder(
     );
   }
 
+  const hasDigitalFileGrantsTbl = await hasSqliteTableStrict(db, 'digital_file_grants');
+  if (hasDigitalFileGrantsTbl) {
+    statements.push(
+      db
+        .prepare(`
+          UPDATE digital_file_grants
+          SET status = 'REVOKED', updated_at = ?
+          WHERE order_id = ? AND status = 'ACTIVE' AND ${guardExistsSql}
+        `)
+        .bind(nowIso, params.orderId, params.orderId)
+    );
+  }
+
   // Final batch step: transition order status to REFUNDED_SUPPLIER_ERROR (matches at most once)
   const orderUpdateIdx = statements.length;
   if (tableName === 'orders') {
@@ -1546,6 +1560,7 @@ export async function refundSupplierOrder(
         .prepare(`
           UPDATE orders SET status = 'REFUNDED_SUPPLIER_ERROR',
               escrow_status = 'REFUNDED',
+              delivered_codes = '[]',
               updated_at = ?
           WHERE id = ?
             AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude}
@@ -1558,6 +1573,8 @@ export async function refundSupplierOrder(
         .prepare(`
           UPDATE seller_orders
           SET status = 'REFUNDED_SUPPLIER_ERROR',
+              delivered_code = NULL,
+              replacement_code = NULL,
               updated_at = ?
           WHERE id = ?
             AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude}
