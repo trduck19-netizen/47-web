@@ -1,7 +1,7 @@
 /**
  * Seller Portal Theme Presets, URL Hash Mapping & RBAC Tab Policy
- * Dùng chung giữa SellerPortalApp, SellerPortalSidebar, SellerPortalTopbar,
- * SellerModerationModule (Admin) và bộ test hồi quy.
+ * Shared across SellerPortalApp, SellerPortalSidebar, SellerPortalTopbar,
+ * SellerModerationModule (Admin), and regression test suites.
  */
 
 export type SellerPortalThemePreset = 'shopee_orange' | 'enterprise_indigo' | 'emerald_fintech' | 'royal_violet';
@@ -249,8 +249,8 @@ export function isSellerPortalPathname(pathnameInput?: string | null): boolean {
 }
 
 /**
- * Admin Portal & Seller Portal hỗ trợ đầy đủ 6 ngôn ngữ (en, zh, th, vi, lo, ru):
- * `/{lang}/admin*` và `/{lang}/seller*` giữ nguyên tiền tố ngôn ngữ (không chuyển hướng ép về EN).
+ * Admin Portal & Seller Portal support all 6 languages (en, zh, th, vi, lo, ru):
+ * `/{lang}/admin*` and `/{lang}/seller*` preserve their explicit language prefix (no forced redirect to EN).
  */
 const EXTRA_LANG_ADMIN_PATH_RE = /^\/(zh|lo|th|ru)\/admin(\/.*)?$/i;
 const EXTRA_LANG_SELLER_PATH_RE = /^\/(zh|lo|th|ru)\/(seller|ban-hang|seller-center)(\/.*)?$/i;

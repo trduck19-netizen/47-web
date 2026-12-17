@@ -1,5 +1,5 @@
 /**
- * Step 2 Security Verification Service (Mã xác minh bước 2)
+ * Step 2 Security Verification Service (2FA Verification Code)
  *
  * Designed for sensitive financial operations:
  * - Resetting wallets / revenue data to 0

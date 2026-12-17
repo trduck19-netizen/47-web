@@ -437,7 +437,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setConfirmPassword('');
   }, [currentUser, isOpen]);
 
-  // Đồng bộ số dư Core thực tế từ Cloudflare D1 khi mở trang tài khoản
+  // Sync real Core balance from Cloudflare D1 when opening the account modal
   useEffect(() => {
     if (isOpen && currentUser?.id) {
       const expectedUserId = currentUser.id;
@@ -582,7 +582,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           </button>
         </div>
 
-        {/* Tab Navigation - Cuộn ngang mượt mà trên mobile nếu cần */}
+        {/* Tab Navigation - Smooth horizontal scroll on mobile when needed */}
         <div className="flex items-center border-b border-border/60 px-2 sm:px-6 bg-muted/30 shrink-0 overflow-x-auto scrollbar-none">
           <button
             type="button"
@@ -753,7 +753,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     );
                   })()}
 
-                  {/* Quick Action: Kho mã & Kênh Người Bán */}
+                  {/* Quick Action: Code Vault & Seller Center */}
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-2 border-t border-border/40">
                     {onOpenReceivedCodes && (
                       <button
@@ -773,7 +773,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       </button>
                     )}
 
-                    {/* Mục Kênh Người Bán (§1: hiển thị cho mọi thành viên đã đăng nhập) */}
+                    {/* Seller Center section (§1: visible to every signed-in member) */}
                     <button
                       type="button"
                       onClick={() => {
@@ -793,7 +793,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              {/* Lối Tắt Nhanh: Nhiệm Vụ, Kênh Người Bán & Tiện Ích */}
+              {/* Quick Shortcuts: Missions, Seller Center & Utilities */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                 <button
                   type="button"
@@ -919,7 +919,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
               {/* 3. Character & Account Details Form */}
               <div className="space-y-4">
-                {/* Tên Nhân Vật / Tên Hiển Thị */}
+                {/* Character Name / Display Name */}
                 <div className="space-y-1.5">
                   <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                     <User className="w-4 h-4 text-primary-light" />
@@ -940,7 +940,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </p>
                 </div>
 
-                {/* Read-Only: Tên Đăng Nhập & Email */}
+                {/* Read-Only: Username & Email */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <label className="font-bold text-muted-foreground text-xs flex items-center gap-1.5">
@@ -1036,7 +1036,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
                 </div>
 
-                {/* Số Điện Thoại Liên Hệ */}
+                {/* Contact Phone Number */}
                 <div className="space-y-1.5">
                   <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                     <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1052,7 +1052,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              {/* 4. Cài Đặt Giao Diện & Ngôn Ngữ Hiển Thị */}
+              {/* 4. Appearance & Display Language Settings */}
               <div className="space-y-3 p-4 rounded-2xl bg-muted/30 border border-border/80">
                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                   <div className="flex items-center gap-2">
@@ -1065,7 +1065,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  {/* Chế độ Sáng / Tối */}
+                  {/* Light / Dark Theme Mode */}
                   <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-card border border-border/60">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-primary-light shrink-0">
@@ -1091,7 +1091,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     )}
                   </div>
 
-                  {/* Ngôn Ngữ Hệ Thống */}
+                  {/* System Language */}
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-card border border-border/60">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-secondary shrink-0">
@@ -1156,9 +1156,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </form>
 
           ) : activeTab === 'missions' ? (
-            /* TAB 2: NHIỆM VỤ NHẬN QUÀ */
+            /* TAB 2: REWARD MISSIONS */
             <div className="space-y-4 animate-fade-in">
-              {/* Header Nhiệm Vụ */}
+              {/* Missions Header */}
               <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-muted/40 border border-amber-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -1340,9 +1340,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               )}
             </div>
           ) : activeTab === 'telegram' ? (
-            /* TAB 3: THÔNG BÁO TELEGRAM */
+            /* TAB 3: TELEGRAM NOTIFICATIONS */
             <div className="space-y-4 animate-fade-in">
-              {/* 1. Kênh Thông Báo Telegram Pine Universal Mall Chính Thức */}
+              {/* 1. Official Pine Universal Mall Telegram Notification Channel */}
               <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#229ED9]/20 via-[#229ED9]/10 to-card border border-[#229ED9]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-[#229ED9] text-white flex items-center justify-center shrink-0 shadow-md">
@@ -1373,7 +1373,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 )}
               </div>
 
-              {/* 2. Bot Thông Báo Cá Nhân & Quản Lý Game Theo Dõi */}
+              {/* 2. Personal Notification Bot & Followed Games Manager */}
               <div className="space-y-5">
               {isLoadingTelegram ? (
                 <div className="p-8 text-center space-y-3">
@@ -1382,10 +1382,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* Khối 1: Trạng Thái Liên Kết Telegram */}
+                  {/* Block 1: Telegram Link Status */}
                   {telegramStatus?.is_linked ? (
                     <>
-                      {/* Banner Đã Liên Kết */}
+                      {/* Linked Banner */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-[#229ED9]/10 border border-[#229ED9]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-2xl bg-[#229ED9]/20 text-[#229ED9] flex items-center justify-center border border-[#229ED9]/40 shadow-sm shrink-0">
@@ -1417,7 +1417,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         </button>
                       </div>
 
-                      {/* Tùy Chọn Nhận Thông Báo Riêng */}
+                      {/* Personal Notification Preferences */}
                       <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -1481,7 +1481,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       </div>
                     </>
                   ) : (
-                    /* Banner Chưa Liên Kết */
+                    /* Unlinked Banner */
                     <div className="space-y-4">
                       <div className="p-5 rounded-2xl bg-gradient-to-br from-[#229ED9]/15 via-accent/5 to-muted/40 border border-[#229ED9]/30 text-center space-y-3">
                         <div className="w-12 h-12 mx-auto rounded-2xl bg-[#229ED9]/20 text-[#229ED9] flex items-center justify-center border border-[#229ED9]/30 shadow-sm">
@@ -1564,7 +1564,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </div>
                   )}
 
-                  {/* Khối 2: Game Đang Theo Dõi (Hiển thị cho cả người đã liên kết và chưa liên kết) */}
+                  {/* Block 2: Followed Games (Shown for both linked and unlinked users) */}
                   <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -1622,7 +1622,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 </div>
                               </div>
 
-                              {/* 3 Công tắc thông báo riêng cho game này */}
+                              {/* 3 per-game notification toggles */}
                               <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
                                 <button
                                   type="button"
@@ -1686,7 +1686,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     )}
                   </div>
 
-                  {/* Khối 3: Mã Mới Từ Game Bạn Theo Dõi (7 Ngày Gần Nhất) */}
+                  {/* Block 3: New Codes From Your Followed Games (Last 7 Days) */}
                   <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -1807,7 +1807,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </div>
             </div>
           ) : activeTab === 'ai_keys' ? (
-            /* TAB 5: KHÓA API CHO AI CỦA TÔI + CỔNG DUYỆT HITL */
+            /* TAB 5: PERSONAL AI API KEYS + HITL APPROVAL PORTAL */
             <div className="space-y-4">
               <React.Suspense fallback={null}>
                 <LazyUserAiApprovalsCard onShowToast={onShowToast} />
@@ -1819,7 +1819,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               />
             </div>
           ) : (
-            /* TAB 4: BẢO MẬT & MẬT KHẨU */
+            /* TAB 4: SECURITY & PASSWORD */
             <div className="space-y-4">
               <WebPushToggleCard />
               <PasskeySecurityCard onShowToast={onShowToast} />
@@ -1834,7 +1834,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              {/* Mật khẩu cũ */}
+              {/* Current password */}
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                   <Lock className="w-4 h-4 text-muted-foreground" />
@@ -1859,7 +1859,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              {/* Mật khẩu mới */}
+              {/* New password */}
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                   <KeyRound className="w-4 h-4 text-primary-light" />
@@ -1884,7 +1884,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 </div>
               </div>
 
-              {/* Xác nhận mật khẩu mới */}
+              {/* Confirm new password */}
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
                   <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1933,7 +1933,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         </div>
       </AccessibleModalShell>
 
-      {/* Mission Detail Modal khi người dùng chọn làm nhiệm vụ */}
+      {/* Mission Detail Modal opened when the user starts a mission */}
       {selectedMission && (
         <MissionDetailModal
           mission={selectedMission}

@@ -75,7 +75,7 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
-    // 1. Cập nhật document.title theo ngôn ngữ & Brand SSOT (bảo toàn tiền tố số tin nhắn chưa đọc nếu có)
+    // 1. Update document.title from active language & Brand SSOT (preserving unread count prefix if present)
     const brandTaglineOverride = pickCmsLocaleOverride(language, brand.taglineVi, brand.taglineEn);
     const localizedHomeTitle = t('mall.pageTitles.home');
     const baseTitle =
@@ -89,7 +89,7 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     const cleanBaseTitle = baseTitle.replace(/^\(\d+\+?\)\s+/, '');
     document.title = unreadPrefixMatch ? `${unreadPrefixMatch[1]}${cleanBaseTitle}` : cleanBaseTitle;
 
-    // 2. Cập nhật meta description
+    // 2. Update meta description
     const localizedHomeDesc = t('mall.pageTitles.homeMetaDesc');
     const defaultDescSuffix = t('sfCoreExt.seoDefaultDescSuffix');
     const finalDesc =
@@ -108,7 +108,7 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     }
     metaDesc.setAttribute('content', finalDesc);
 
-    // 3. Quản lý thẻ hreflang và canonical cho cả 6 ngôn ngữ (en, zh, th, vi, lo, ru + x-default)
+    // 3. Manage hreflang and canonical tags for all 6 languages (en, zh, th, vi, lo, ru + x-default)
     const { canonicalHref, alternates } = buildLanguageSeoUrls({
       language,
       origin: window.location.origin,

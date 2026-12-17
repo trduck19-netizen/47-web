@@ -1,9 +1,9 @@
-/* Nút dùng chung cho codegame.shop
-   Gốc: mẫu viền cầu vồng của ShadowShahriar trên Uiverse.io
-   Đã chỉnh lại để dùng đại trà: đổi thành tên lớp riêng, chậm hiệu ứng,
-   thêm kiểu cho bàn phím, nút bị khóa, và lớp dự phòng cho trình duyệt cũ. */
+/* Shared button styles for Universal Mall (legacy codegame.shop base)
+   Origin: rainbow border template by ShadowShahriar on Uiverse.io
+   Adapted for general use: scoped class names, slower animation,
+   keyboard focus styles, disabled state, and legacy browser fallback. */
 
-/* Nút chính */
+/* Primary button */
 .cg-btn {
   --border-radius: 15px;
   --border-width: 4px;
@@ -28,10 +28,10 @@
   cursor: pointer;
 }
 
-/* Lớp viền: mặc định chỉ là khung rỗng, chưa có màu cầu vồng.
-   Màu cầu vồng chỉ được bật trong khối @supports bên dưới, nên
-   trình duyệt cũ không hỗ trợ mặt nạ sẽ thấy nút trơn bình thường,
-   chứ không bị một mảng cầu vồng che kín chữ. */
+/* Border layer: defaults to an empty frame without rainbow colors.
+   Rainbow border is enabled only inside the @supports block below so
+   legacy browsers without mask support still render a clean solid button
+   rather than a rainbow overlay covering the label text. */
 .cg-btn::after {
   content: "";
   position: absolute;
@@ -45,7 +45,7 @@
   pointer-events: none;
 }
 
-/* Chỉ trình duyệt hỗ trợ mặt nạ mới vẽ viền cầu vồng */
+/* Only draw the rainbow border on browsers supporting mask compositing */
 @supports ((mask-composite: exclude) or (-webkit-mask-composite: destination-out)) {
   .cg-btn::after {
     --m-i: linear-gradient(#000, #000);
@@ -68,13 +68,13 @@
     mask-composite: exclude;
     -webkit-mask-composite: destination-out;
     filter: hue-rotate(0);
-    /* Chậm lại so với gốc (500ms) cho đỡ rối mắt, và mặc định dừng */
+    /* Slower than the original (500ms) for visual comfort, paused by default */
     animation: cg-rotate-hue linear 2.5s infinite;
     animation-play-state: paused;
   }
 }
 
-/* Chỉ chạy hiệu ứng khi rê chuột hoặc di chuyển bằng bàn phím tới nút */
+/* Animate only on pointer hover or keyboard focus */
 .cg-btn:hover::after,
 .cg-btn:focus-visible::after {
   animation-play-state: running;
@@ -86,7 +86,7 @@
   }
 }
 
-/* Kiểu khi dùng bàn phím: viền ngoài rõ ràng, không chỉ dựa vào đổi màu */
+/* Keyboard focus style: clear outer focus ring, not color-only */
 .cg-btn:focus-visible {
   outline: 2px solid #488cfb;
   outline-offset: 3px;
@@ -96,12 +96,12 @@
   outline: none;
 }
 
-/* Lúc bấm xuống: viền dày thêm 1px, kích thước ngoài của nút không đổi */
+/* Active press state: border grows by 1px without shifting outer button size */
 .cg-btn:active {
   --border-width: calc(var(--border-width) + 1px);
 }
 
-/* Nút bị khóa: mờ đi, không bấm được, không chạy hiệu ứng */
+/* Disabled button: dimmed, non-interactive, animation paused */
 .cg-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -112,20 +112,20 @@
   animation-play-state: paused;
 }
 
-/* Người dùng bật chế độ giảm chuyển động: tắt hẳn hiệu ứng đổi màu */
+/* Reduced motion preference: disable hue rotation animation completely */
 @media (prefers-reduced-motion: reduce) {
   .cg-btn::after {
     animation: none;
   }
 }
 
-/* Biến thể nút phụ: nền nhạt hơn một chút, viền mỏng hơn */
+/* Secondary button variant: slightly lighter background, thinner border */
 .cg-btn--secondary {
   --border-width: 3px;
   background-color: #444;
 }
 
-/* Biến thể nút nhỏ: dùng cho nút sao chép mã, nút lọc, nút trong thẻ game */
+/* Small button variant: used for copy code buttons, filter controls, and card actions */
 .cg-btn--small {
   --border-radius: 10px;
   --border-width: 3px;
@@ -133,14 +133,14 @@
   font-size: 14px;
 }
 
-/* Biến thể nút lớn: dùng cho nút kêu gọi chính ở đầu trang */
+/* Large button variant: used for primary hero CTAs */
 .cg-btn--large {
   --border-radius: 18px;
   padding: 1em 2.2em;
   font-size: 20px;
 }
 
-/* Nút chiếm hết chiều ngang, tiện cho giao diện điện thoại */
+/* Full-width button for mobile layouts */
 .cg-btn--full {
   width: 100%;
 }

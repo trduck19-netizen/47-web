@@ -664,7 +664,7 @@ export const MultiLineAnalyticsChart: React.FC<MultiLineAnalyticsChartProps> = (
         </svg>
       </div>
 
-      {/* 3. Interactive Multi-Metric Legend Bar (Ghi chú từng loại dữ liệu bên dưới) */}
+      {/* 3. Interactive Multi-Metric Legend Bar (Legend for each metric series below) */}
       <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
         <div className="flex items-center justify-between mb-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">

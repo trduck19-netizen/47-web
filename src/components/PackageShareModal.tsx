@@ -32,7 +32,7 @@ const slugifyGameName = (name: string): string => {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
+    .replace(/[\u0111\u0110]/g, 'd')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 };
@@ -205,7 +205,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
               </p>
             </div>
           </div>
-          {/* Nút Đóng góc trên */}
+          {/* Top-right Close Button */}
           <button
             type="button"
             onClick={onClose}
@@ -217,7 +217,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
           </button>
         </div>
 
-        {/* Khối Tóm Tắt Gói Đang Chia Sẻ (Game, Tên gói, Giá to rõ, % giảm, Tồn kho) */}
+        {/* Shared Package Summary Card (Game, Package Name, Price, Discount %, Stock) */}
         <div className="p-3 rounded-2xl bg-muted/40 border border-border/80 flex items-center gap-3">
           <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden shrink-0 bg-background border border-primary/30 shadow-md">
             <img
@@ -270,7 +270,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
               {packageItem.name}
             </h4>
 
-            {/* Giá to rõ + % giảm + Trạng thái kho */}
+            {/* Prominent Price + Discount % + Stock Status */}
             <div className="flex items-baseline gap-2 mt-1 flex-wrap">
               <span className="font-mono font-extrabold text-base sm:text-lg text-emerald-700 dark:text-emerald-400">
                 {formatSharePrice(currentPrice)}
@@ -298,7 +298,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
           </div>
         </div>
 
-        {/* Ô Hiển Thị Deep Link & Nút Chép Link */}
+        {/* Deep Link Display Box & Copy Link Button */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
@@ -320,7 +320,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
               onClick={(e) => (e.target as HTMLInputElement).select()}
               className="bg-transparent text-xs text-foreground font-mono flex-1 outline-none truncate cursor-pointer"
             />
-            {/* Nút Chép Link: 1 chạm chép link, min-h-[44px] */}
+            {/* Copy Link Button: 1-tap copy, min-h-[44px] */}
             <button
               type="button"
               onClick={handleCopyLink}
@@ -346,7 +346,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
           </div>
         </div>
 
-        {/* Hàng Nút Hành Động Bố Cục 1 Màn Hình: Chia sẻ hệ thống, Mua ngay, Đóng (Tất cả cao tối thiểu 44px) */}
+        {/* Single-Screen Action Button Row: Native Share, Buy Now, Close (all min-h 44px) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           {hasNativeShare && (
             <button
@@ -385,7 +385,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
           )}
         </div>
 
-        {/* Nút Đóng Toàn Diện Ở Chân Modal (Nếu không có nút chia sẻ hệ thống hoặc trên màn hình nhỏ) */}
+        {/* Full-Width Footer Close Button (fallback when native share is unavailable or on small screens) */}
         <button
           type="button"
           onClick={onClose}
@@ -394,7 +394,7 @@ export const PackageShareModal: React.FC<PackageShareModalProps> = ({
           {t('packageShareModal.closeWindow')}
         </button>
 
-        {/* Nút Chia Sẻ Mạng Xã Hội Nhanh (Zalo, Messenger, Facebook, Telegram) */}
+        {/* Quick Social Share Buttons (Zalo, Messenger, Facebook, Telegram) */}
         <div className="pt-2 border-t border-border/60">
           <div className="grid grid-cols-4 gap-2 text-center">
             {/* Zalo */}

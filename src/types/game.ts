@@ -28,7 +28,7 @@ export interface GameItem {
   license_number?: string;
   license_date?: string;
   license_issued_date?: string;
-  license_status?: 'Đang hoạt động' | 'Ngừng hoạt động' | 'Bị thay thế' | string;
+  license_status?: string;
   license_source_url?: string;
   trang_thai_gp?: string;
   release_date?: string;
@@ -167,7 +167,7 @@ export interface GuideLinkItem {
   url: string;
 }
 
-// Product Package / Variant Model (Gói Sản Phẩm / Tùy Chọn)
+// Product Package / Variant Model
 export interface ProductPackageVariant {
   id: string;
   name: string;
@@ -177,7 +177,7 @@ export interface ProductPackageVariant {
   sold_count?: number;
   virtual_sold_count?: number;
   badge?: string;
-  note?: string; // e.g. "Xử lý tiêu chuẩn", "Bảo hành 30 ngày"
+  note?: string; // e.g. "Standard Processing", "30-day warranty"
   description?: string;
   is_active?: boolean;
   sale_mode?: 'normal' | 'escalating';
@@ -192,19 +192,19 @@ export interface ProductPackageVariant {
   first_purchase_max_price?: number | null;
 }
 
-// Thuộc tính đa ngành (Attributes: Màu sắc, Kích cỡ, Dung tích, Dung lượng, Gói cước...)
+// Multi-industry product attributes (Color, Size, Capacity, Storage, Duration...)
 export interface ProductAttribute {
   id: string; // e.g. 'attr_color', 'attr_size', 'attr_capacity', 'attr_plan'
-  name: string; // e.g. 'Màu Sắc', 'Kích Cỡ', 'Dung Tích', 'Dung Lượng', 'Thời Hạn'
-  values: string[]; // e.g. ['Trắng', 'Đen', 'Be'] hoặc ['S', 'M', 'L', 'XL']
+  name: string; // e.g. 'Color', 'Size', 'Capacity', 'Storage', 'Duration'
+  values: string[]; // e.g. ['White', 'Black', 'Beige'] or ['S', 'M', 'L', 'XL']
 }
 
-// Biến thể / Phân loại hàng đa ngành (SKU Variant)
+// Multi-industry SKU variant item
 export interface ProductVariantItem {
   id: string; // e.g. 'var_1', 'var_2'
   sku?: string;
-  name: string; // e.g. 'Đen / L', 'Trắng / M', '128GB / Titan Tự Nhiên'
-  attributes: Record<string, string>; // e.g. { 'Màu Sắc': 'Đen', 'Kích Cỡ': 'L' }
+  name: string; // e.g. 'Black / L', 'White / M', '128GB / Natural Titanium'
+  attributes: Record<string, string>; // e.g. { Color: 'Black', Size: 'L' }
   price: number;
   original_price?: number;
   stock_quantity: number;
@@ -258,22 +258,22 @@ export interface StoreProduct {
   first_purchase_price?: number | null;
   first_purchase_max_price?: number | null;
 
-  // --- TRƯỜNG ĐA NGÀNH (UNIVERSAL E-COMMERCE EXTENSIONS) ---
-  product_type?: 'physical' | 'digital'; // 'physical': hàng vật lý (giao hàng), 'digital': hàng số (giao mã/tài khoản)
+  // --- MULTI-INDUSTRY UNIVERSAL E-COMMERCE EXTENSIONS ---
+  product_type?: 'physical' | 'digital'; // 'physical': shipped item, 'digital': code/account delivery
   fulfillment_mode?: string;
   delivery_type?: string;
   external_platform?: string | null;
   external_domain?: string | null;
   outbound_click_count?: number;
   industry?: string; // 'gaming' | 'fashion' | 'beauty' | 'tech' | 'services' | 'other'
-  brand?: string; // Thương hiệu (Apple, Nike, Innisfree, Maybelline, Steam...)
-  warranty_period?: string; // '12 tháng chính hãng', 'Đổi mới trong 7 ngày'
-  shipping_fee?: number; // Phí vận chuyển (0đ = Miễn phí ship toàn quốc)
-  origin?: string; // Xuất xứ (Việt Nam, Hàn Quốc, Nhật Bản, Mỹ...)
-  attributes?: ProductAttribute[]; // Danh sách nhóm phân loại (Size, Màu sắc...)
-  variants?: ProductVariantItem[]; // Danh sách các SKU biến thể thực tế
+  brand?: string; // Brand name (Apple, Nike, Innisfree, Maybelline, Steam...)
+  warranty_period?: string; // e.g. '12 months official', '7-day replacement'
+  shipping_fee?: number; // Shipping fee (0 = free nationwide shipping)
+  origin?: string; // Origin country (Vietnam, South Korea, Japan, USA...)
+  attributes?: ProductAttribute[]; // Attribute groups (Size, Color...)
+  variants?: ProductVariantItem[]; // Concrete SKU variants
 
-  // --- LIÊN KẾT BÁN LẠI LIÊN SHOP (AFFILIATE RESELLER EXTENSIONS GĐ1) ---
+  // --- INTER-SHOP AFFILIATE RESELLER EXTENSIONS (PHASE 1) ---
   is_affiliate?: boolean;
   supplier_name?: string | null;
   show_supplier?: boolean;
@@ -295,7 +295,7 @@ export interface StoreProduct {
   updated_at?: string;
 }
 
-// Store Category Model (Danh Mục Gói Code / Cửa Hàng)
+// Store Category Model
 export interface StoreCategory {
   id: string;
   label: string;
@@ -303,7 +303,7 @@ export interface StoreCategory {
   isSystem?: boolean;
 }
 
-// Universal Product Category Model (Danh Mục Hàng Hóa Đa Ngành)
+// Universal Product Category Model
 export interface ProductCategoryItem {
   id: string;
   label: string;
@@ -354,38 +354,38 @@ export interface OrderRecord {
   created_at: string;
   payment_method: 'wallet' | 'vietqr';
 
-  // --- TRƯỜNG ĐA NGÀNH: GIAO NHẬN VẬN TẢI & THUỘC TÍNH SẢN PHẨM ---
-  order_type?: 'physical' | 'digital'; // 'physical': hàng vật lý cần giao, 'digital': hàng số trả mã tức thì
-  shipping_name?: string; // Họ tên người nhận hàng
-  shipping_phone?: string; // Số điện thoại nhận hàng
-  shipping_address?: string; // Địa chỉ chi tiết nhận hàng (Số nhà, đường, phường, quận, tỉnh)
-  shipping_note?: string; // Ghi chú giao hàng từ khách
-  tracking_code?: string; // Mã vận đơn từ hãng vận chuyển (GHTK, GHN, Viettel Post...)
-  carrier?: string; // Mã đơn vị vận chuyển ('GHTK' | 'GHN' | 'VTP')
-  carrier_name?: string; // Tên đầy đủ hãng vận chuyển
-  estimated_delivery?: string; // Thời gian giao hàng dự kiến
-  voucher_code?: string; // Mã giảm giá đã áp dụng
-  voucher_discount?: number; // Số tiền giảm giá từ mã sàn/shop
-  variant_id?: string; // Mã SKU biến thể
-  variant_name?: string; // Tên biến thể (ví dụ: "Size L - Trắng")
-  variant_attributes?: Record<string, string>; // Chi tiết thuộc tính đã chọn {"Màu sắc": "Trắng", "Size": "L"}
-  shipping_fee?: number; // Cước phí vận chuyển
+  // --- MULTI-INDUSTRY SHIPPING & VARIANT METADATA ---
+  order_type?: 'physical' | 'digital'; // 'physical': shipped item, 'digital': instant digital delivery
+  shipping_name?: string; // Recipient full name
+  shipping_phone?: string; // Recipient phone number
+  shipping_address?: string; // Full delivery address (street, ward, district, city/province)
+  shipping_note?: string; // Buyer delivery note
+  tracking_code?: string; // Carrier tracking number (GHTK, GHN, Viettel Post...)
+  carrier?: string; // Carrier code ('GHTK' | 'GHN' | 'VTP')
+  carrier_name?: string; // Carrier full display name
+  estimated_delivery?: string; // Estimated delivery timeframe
+  voucher_code?: string; // Applied voucher code
+  voucher_discount?: number; // Discount amount from platform/shop voucher
+  variant_id?: string; // Selected SKU variant ID
+  variant_name?: string; // Variant display name (e.g. "Size L - White")
+  variant_attributes?: Record<string, string>; // Selected variant attributes (e.g. { Color: "White", Size: "L" })
+  shipping_fee?: number; // Delivery fee
 }
 
-// Tenant Lead Record (Khách Hàng Đăng Ký Thuê / Mua Sàn E-commerce)
+// Tenant Lead Record (E-commerce platform rental / buyout leads)
 export interface TenantLeadRecord {
   id: string; // 'LEAD-1731...-XXXX'
-  full_name: string; // Tên khách hàng / người liên hệ
-  phone: string; // Số điện thoại / Zalo
-  email?: string; // Email liên hệ
-  shop_name: string; // Tên shop / thương hiệu mong muốn
-  industry: 'gaming' | 'fashion' | 'beauty' | 'tech' | 'services' | 'other' | string; // Ngành hàng kinh doanh
-  plan_type: 'rental_starter' | 'rental_business' | 'buyout_full' | 'enterprise_custom' | string; // Gói quan tâm
-  expected_domain?: string; // Tên miền dự kiến
-  budget_range?: string; // Ngân sách dự kiến
-  note?: string; // Ghi chú yêu cầu riêng
-  status: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CLOSED_WON' | 'CANCELLED' | string; // Trạng thái tư vấn
-  admin_notes?: string; // Ghi chú nội bộ của Quản trị viên
+  full_name: string; // Contact full name
+  phone: string; // Phone / Zalo contact
+  email?: string; // Contact email
+  shop_name: string; // Desired shop / brand name
+  industry: 'gaming' | 'fashion' | 'beauty' | 'tech' | 'services' | 'other' | string; // Business industry
+  plan_type: 'rental_starter' | 'rental_business' | 'buyout_full' | 'enterprise_custom' | string; // Plan of interest
+  expected_domain?: string; // Desired domain
+  budget_range?: string; // Estimated budget
+  note?: string; // Custom requirements note
+  status: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CLOSED_WON' | 'CANCELLED' | string; // Consultation status
+  admin_notes?: string; // Internal admin notes
   created_at: string;
   ip_address?: string;
 }
@@ -401,7 +401,7 @@ export interface ClaimedCodeRecord {
   claimed_at: string;
 }
 
-// Utility Product Model (Tiện Ích & Dịch Vụ Ngoài Lề)
+// Utility Product Model
 export interface UtilityProduct {
   id: string;
   sku?: string;
@@ -447,7 +447,7 @@ export interface UtilityProduct {
   updated_at?: string;
 }
 
-// Utility Category Model (Danh Mục Tiện Ích)
+// Utility Category Model
 export interface UtilityCategory {
   id: string;
   label: string;
@@ -497,7 +497,7 @@ export interface NewsArticle {
   source_url?: string;
   views?: number;
   views_count?: number;
-  virtual_views?: number; // Base views (Lượt xem ban đầu)
+  virtual_views?: number; // Base initial views
   views_growth_rate?: number; // Growth rate multiplier (1.0x, 1.5x, 2.0x...)
   read_time_minutes?: number;
   reading_time_minutes?: number;
@@ -544,7 +544,7 @@ export interface CrawlerAutoPublishConfig {
   autoAddCrawlerSource?: boolean;
 }
 
-// Crawler Source Model (Nguồn cào tự động)
+// Crawler Source Model
 export interface CrawlerSource {
   id: string;
   name: string;
@@ -555,7 +555,7 @@ export interface CrawlerSource {
   description?: string;
 }
 
-// Upcoming Game Model (Game Chuẩn Bị Ra Mắt & Đếm Ngược Giờ G)
+// Upcoming Game Model (Launch Countdown)
 export interface UpcomingGame {
   id: string;
   name: string;
@@ -581,7 +581,7 @@ export interface UpcomingGame {
   subscribersCount?: number;
   source?: string;
   status: 'UPCOMING' | 'APPROVED' | 'PENDING' | 'LAUNCHED' | 'CANCELLED';
-  displayOrder?: number; // 1..6: Top 6 hiển thị ngay trên banner web khách; 7+: Hiển thị khi bấm Xem Thêm
+  displayOrder?: number; // 1..6: Top 6 shown directly on storefront banner; 7+: shown on Show More
   orderGrowthEnabled?: boolean;
   orderGrowthRate?: number;
   orderMinRange?: number;
@@ -606,7 +606,7 @@ export interface UpcomingGame {
 export const DEFAULT_UPCOMING_GAMES: UpcomingGame[] = [];
 
 // 24-Hour Post-Launch Grace Period & Rollover Utilities
-export const UPCOMING_ROLLOVER_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 Giờ
+export const UPCOMING_ROLLOVER_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 Hours
 
 export function isUpcomingGameActiveOnBanner(game: UpcomingGame, now = Date.now()): boolean {
   if (game.status === 'CANCELLED' || game.status === 'PENDING' || game.status === 'LAUNCHED') return false;

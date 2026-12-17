@@ -444,9 +444,9 @@ html.light .shadow-cyber-card, .light .shadow-cyber-card {
   }
 
   /* Modal Close Buttons & High-Priority Dismiss Targets */
-  button[aria-label="Đóng"],
+  button[aria-label="\000110\0000f3ng"],
   button[aria-label="Close"],
-  button[title="Đóng"],
+  button[title="\000110\0000f3ng"],
   button[title="Close"],
   button:has(> svg.lucide-x) {
     min-width: 44px !important;
@@ -471,8 +471,10 @@ html.light .shadow-cyber-card, .light .shadow-cyber-card {
   }
 
   /* Common Action Buttons (Increment/Decrement, Share, Copy) */
-  button[aria-label="Giảm số lượng"],
-  button[aria-label="Tăng số lượng"] {
+  button[aria-label="Gi\001ea3m s\001ed1 l\0001b0\001ee3ng"],
+  button[aria-label="T\000103ng s\001ed1 l\0001b0\001ee3ng"],
+  button[aria-label="Decrease quantity"],
+  button[aria-label="Increase quantity"] {
     min-width: 42px !important;
     min-height: 42px !important;
   }

@@ -151,8 +151,8 @@ export function useChatNotificationSettings(): [
 }
 
 /**
- * Phát âm báo nhẹ (0 KB tải file) bằng Web Audio API khi có tin nhắn mới.
- * Chống phát dồn dập trong 1.8 giây.
+ * Plays a lightweight notification chime (0 KB asset download) via Web Audio API when new messages arrive.
+ * Throttled to prevent rapid bursts within 1.8 seconds.
  */
 export function playChatNotificationChime(forcePlay = false): void {
   if (typeof window === 'undefined') return;
@@ -214,8 +214,8 @@ export function makeClientMsgId(): string {
 }
 
 /**
- * Single shared unread-summary polling hook (dùng chung cho Topbar badge + QuickChatWidget để không bao giờ poll trùng).
- * Chỉ poll khi enabled = true và tab đang hiển thị; dừng hoàn toàn khi tab ẩn hoặc người dùng chưa đăng nhập.
+ * Single shared unread-summary polling hook (shared by Topbar badge + QuickChatWidget to prevent duplicate polling).
+ * Polls only when enabled = true and the tab is visible; stops completely when the tab is hidden or user is signed out.
  */
 export function useUnreadSummaryPolling(options: {
   enabled: boolean;
@@ -269,7 +269,7 @@ export function useUnreadSummaryPolling(options: {
         cache: 'no-store',
       });
       if (res.status === 401 || res.status === 403) {
-        // Dừng polling ngay lập tức khi token hết hạn hoặc thiếu quyền (chặn bão 401/403 trên Cloudflare)
+        // Stop polling immediately when the token expires or lacks permissions (prevents 401/403 storms on Cloudflare)
         authHaltedRef.current = true;
         setUnreadCount(0);
         return;
@@ -367,8 +367,8 @@ export function useUnreadSummaryPolling(options: {
 
 /**
  * Adaptive conversation thread hook:
- * - Active room + visible tab: poll mỗi 3.5 giây (?after_id=<max_id>), tự giãn lên 8s nếu idle > 60s
- * - Hidden tab: tạm dừng 0 request, wake và sync ngay khi quay lại tab hoặc qua CHAT_UPDATED
+ * - Active room + visible tab: poll every 3.5s (?after_id=<max_id>), backing off to 8s if idle > 60s
+ * - Hidden tab: pause completely (0 requests), wake and sync immediately on tab focus or CHAT_UPDATED
  */
 export function useConversationThread(options: {
   enabled: boolean;
@@ -825,7 +825,7 @@ export function useConversationThread(options: {
 }
 
 /**
- * Tải ngữ cảnh Đơn hàng & Sản phẩm của phòng chat (GET .../conversations/:id/context)
+ * Loads order & product context for a conversation room (GET .../conversations/:id/context)
  */
 export function useConversationContext(options: {
   enabled: boolean;
@@ -884,7 +884,7 @@ export function useConversationContext(options: {
 }
 
 /**
- * Mở trang chi tiết/mua sản phẩm công khai trong tab mới (dùng fallback cho cổng Seller/Admin).
+ * Opens the public product detail/checkout page in a new tab (fallback for Seller/Admin portals).
  */
 export function openPublicProductPage(productId: string): void {
   const cleanId = String(productId || '').trim();
@@ -898,7 +898,7 @@ export function openPublicProductPage(productId: string): void {
 }
 
 /**
- * Trả về bộ class thẻ hội thoại tách khối rõ ràng trên nền Sáng/Tối, làm nổi bật phòng đang chọn và phòng chưa đọc.
+ * Returns distinct Light/Dark conversation card classes highlighting selected and unread rooms.
  */
 export function getConversationCardClassName(opts: {
   isSelected: boolean;

@@ -52,6 +52,7 @@ import {
 } from 'lucide-react';
 import type { StoreProduct, UtilityProduct, UserProfile, ProductPackageVariant } from '../types/game';
 import { formatCore, normalizeVietnamese } from '../utils/textUtils';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 
 const SPEC_LABEL_I18N_MAP: Record<string, string> = {
   'thuong hieu': 'sfModulesExt.specBrand',
@@ -300,7 +301,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     [product, platformWalletEnabled]
   );
 
-  // Danh sách các gói tùy chọn (truyền language tường minh + phụ thuộc t để cập nhật ngay khi lazy chunk locale tải xong)
+  // Package options list (pass language explicitly + depend on t so updates apply once lazy locale chunks load)
   const packages: ProductPackageVariant[] = useMemo(() => {
     if (!product) return [];
     return getProductPackages(product, language);
@@ -356,7 +357,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   }, [product?.id, initialPackageId, initialDescExpanded]);
 
-  // Đồng bộ gói đang chọn khi `packages` hydrate sau từ D1 hoặc cập nhật tồn kho (không đè lựa chọn thủ công của người dùng)
+  // Sync selected package when `packages` hydrates from D1 or stock updates (without overriding manual user selection)
   useEffect(() => {
     if (packages.length === 0) return;
     const currentValid = packages.find((p) => p.id === selectedPackageId);
@@ -406,7 +407,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     };
   }, []);
 
-  // Fetch thông tin ưu đãi mua lần đầu (First Purchase Offer) theo tài khoản và game
+  // Fetch First Purchase Offer eligibility for the current account and game
   useEffect(() => {
     let isMounted = true;
     const fetchOffers = async () => {
@@ -435,7 +436,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     };
   }, [product?.id, (product as any)?.game_slug, currentUser?.id]);
 
-  // Lấy gói đang chọn (Hook bắt buộc chạy trước mọi early return)
+  // Resolve currently selected package (hooks must execute before any early return)
   const selectedPackage: ProductPackageVariant | undefined = useMemo(() => {
     if (!product) return undefined;
     return (
@@ -458,7 +459,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     );
   }, [packages, selectedPackageId, product, language, t, platformWalletEnabled]);
 
-  // Lấy mô tả tương ứng theo gói đang chọn (ưu tiên gói con, fallback sản phẩm gốc)
+  // Resolve description for the selected package (prefer child package, fallback to parent product)
   const currentDescription = useMemo(() => {
     if (selectedPackage?.description && selectedPackage.description.trim()) {
       return selectedPackage.description;
@@ -474,7 +475,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const [liveStock, setLiveStock] = useState<number | null>(null);
 
-  // Tải lại tồn kho thật (stock_quantity) từ máy chủ khi mở modal hoặc đổi gói
+  // Refresh live stock (stock_quantity) from server when opening modal or switching package
   useEffect(() => {
     setLiveStock(null);
     const targetId = selectedPackage?.id || product?.id;
@@ -691,7 +692,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const images: string[] = cleanProductImages.length > 0 ? cleanProductImages : [defaultImg];
   const isActiveImgPlaceholder = images[activeImageIdx]?.includes('package-placeholder.svg');
 
-  // Tồn kho & Đã bán của gói được chọn (Khi còn tồn kho thật realStock > 0, đảm bảo displayStock >= 1)
+  // Inventory & Sold count of selected package (when realStock > 0, ensure displayStock >= 1)
   const displayStock = realStock <= 0 ? 0 : Math.max(1, marketingService.getDisplayStock(selectedPackage.id || product.id, realStock));
   const displaySold = marketingService.getSoldDisplay({
     ...selectedPackage,
@@ -705,7 +706,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const extPlatformLabel = extPlatformMeta?.label || t('externalLink.otherExternalLabel');
   const isOutOfStock = isExternalLink ? false : (realStock <= 0 || displayStock <= 0);
 
-  // Quyết định hiển thị "Đã bán" dựa trên: Cấu hình toàn cục + Cấu hình sản phẩm riêng lẻ
+  // Decide whether to display "Sold" count based on global setting + per-product setting
   const isGlobalSoldEnabled = isStoreProduct
     ? (typeof window !== 'undefined' ? (localStorage.getItem('pine_store_global_show_sold') !== 'false' && localStorage.getItem('pine_admin_show_sold_store') !== 'false') : true)
     : (typeof window !== 'undefined' ? (localStorage.getItem('pine_utilities_global_show_sold') !== 'false' && localStorage.getItem('pine_admin_show_sold_util') !== 'false') : true);
@@ -720,7 +721,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     ? selectedPackage.original_price
     : currentPrice;
 
-  // Kiểm tra ưu đãi mua lần đầu & hình thức Nâng Giá cho gói đang chọn
+  // Check First Purchase Offer & Escalating Price rules for the selected package
   const selectedOffer = offerData.offers[selectedPackage.id];
   const isSelectedEscalating = selectedPackage.sale_mode === 'escalating' || Boolean(selectedOffer?.escalating?.is_escalating);
   
@@ -752,7 +753,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     next_price: escNext,
   };
 
-  // Kiểm tra cờ riêng mua lần đầu của gói đang chọn: BẮT BUỘC cờ riêng phải đang bật (true / 1)
+  // Check per-package First Purchase flag: MUST be explicitly enabled (true / 1)
   const isSelectedFpFlag = selectedPackage.first_purchase_enabled === true ||
     selectedPackage.first_purchase_enabled === 1 ||
     String(selectedPackage.first_purchase_enabled) === '1' ||
@@ -796,8 +797,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     ? displayCurrentPrice
     : (originalPrice > 0 ? originalPrice : currentPrice);
 
-  // Tính tỷ lệ giảm giá chiết khấu dựa trên giá thực trả displayCurrentPrice so với giá gốc thị trường displayOriginalPrice
-  // Đảm bảo mức giá nào thì mang đúng % giảm giá tương ứng (-90% cho 2.000 Core, -87% cho 2.600 Core)
+  // Calculate discount percentage from effective displayCurrentPrice vs original market displayOriginalPrice
+  // Ensure each price tier shows its exact corresponding discount percentage (-90% for 2,000 Core, -87% for 2,600 Core)
   const discountPercent =
     isSelectedEscalating
       ? 0
@@ -805,7 +806,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           ? Math.round(((displayOriginalPrice - displayCurrentPrice) / displayOriginalPrice) * 100)
           : 0);
 
-  // Tổng tiền: Gói Nâng Giá khóa ở 1 gói; số lượng tính tiền được kẹp đúng bằng tồn kho thật
+  // Total price: Escalating packages are locked to quantity 1; billable quantity is clamped to live stock
   const effectiveSafeQty = isExternalLink ? 1 : isSelectedEscalating ? 1 : (realStock > 0 ? Math.min(Math.max(1, quantity), realStock) : 0);
   const totalPrice = isSelectedEscalating
     ? displayCurrentPrice
@@ -991,7 +992,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const escrowShortBadgeText = pickPolicyText(productPolicy.escrow.shortBadge, language);
   const warrantyPolicyText = pickPolicyText(productPolicy.warranty.label, language);
 
-  // P2-13: chuẩn hóa snake_case + camelCase; sản phẩm của Sàn (admin_store) luôn đi CSKH Sàn
+  // P2-13: normalize snake_case + camelCase; platform-owned products (admin_store) always route to platform support
   const resolvedSellerId = String((product as any).seller_id || (product as any).sellerId || '').trim();
   const resolvedSellerSlug = String((product as any).seller_slug || (product as any).sellerSlug || '').trim();
   const hasSellerChatTarget =
@@ -1606,7 +1607,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   </span>
                 </div>
 
-                {/* 2b. Machine-Readable Contract / License / KYC / R2 Release Strip (Đợt 5.2 & 7.1) */}
+                {/* 2b. Machine-Readable Contract / License / KYC / R2 Release Strip (Wave 5.2 & 7.1) */}
                 {(() => {
                   const pAny = product as any;
                   const licRaw = String(pAny.license_type || '').toUpperCase();
@@ -1680,7 +1681,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </label>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                       {(() => {
-                        // P2-14: đếm đúng số gói (không dùng realStock — tồn kho hiển thị riêng)
+                        // P2-14: count exact number of packages (do not use realStock — stock is displayed separately)
                         const displayAvailableCount = packages.length;
                         return displayAvailableCount === 1
                           ? t('productDetailModal.availablePackages_one')
@@ -1885,7 +1886,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                               )}
                               {pkg.badge && (
                                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-500/30 shrink-0 leading-none">
-                                  {pkg.badge === 'Hàng Số' ? t('productDetailModal.digitalBadge') : pkg.badge === 'Hàng Vật Lý' ? t('productDetailModal.physicalBadge') : pkg.badge}
+                                  {normalizeAsciiLower(pkg.badge) === 'hang so' ? t('productDetailModal.digitalBadge') : normalizeAsciiLower(pkg.badge) === 'hang vat ly' ? t('productDetailModal.physicalBadge') : pkg.badge}
                                 </span>
                               )}
                             </div>
@@ -1894,7 +1895,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                                 {isPkgEscalating
                                   ? t('productDetailModal.purchaseLadderTurn', { count: Number(pkgEscData.completed_count) + 1 })
                                   : (!pkg.note ||
-                                      /^(standard processing|xử lý tiêu chuẩn)$/i.test(pkg.note.trim()) ||
+                                      /^(standard processing|xu ly tieu chuan)$/i.test(normalizeAsciiLower(pkg.note)) ||
                                       pkg.note.trim() === t('productPackage.standardProcessing').trim()
                                       ? pickPolicyText(productPolicy.fulfillment.badge, language)
                                       : pkg.note)}
@@ -2410,7 +2411,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
             {/* BLOCK 3: Detailed Policy/Trust Cards, Guide Links, Product Specifications, Desktop Full Description & Reviews */}
             <div data-testid="product-detail-info-block" className="order-3 lg:col-span-7 space-y-4 sm:space-y-5">
-              {/* 3 Khối Cam Kết Uy Tín Đồng Bộ SSOT (Escrow · Fulfillment · Warranty) */}
+              {/* 3 SSOT Trust Commitment Blocks (Escrow · Fulfillment · Warranty) */}
               <div className={`grid grid-cols-1 ${platformWalletEnabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2.5`}>
                 {platformWalletEnabled && (
                   <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/20 flex items-center sm:flex-col sm:text-center sm:justify-center gap-2.5">
@@ -2458,7 +2459,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 theme="indigo"
               />
 
-              {/* Thông Số & Cam Kết Bán Hàng Đa Ngành */}
+              {/* Multi-Category Specifications & Seller Commitments */}
               {(isPhysicalProduct ||
                 (product as any).brand ||
                 (product as any).origin ||
@@ -2626,7 +2627,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
               )}
 
-              {/* Đánh Giá & Nhận Xét Sản Phẩm Thực Tế */}
+              {/* Verified Product Reviews & Feedback */}
               {product?.id && (
                 <ProductReviewsSection
                   productId={product.id}
@@ -2640,7 +2641,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
         </div>
 
-        {/* Pinned Mobile Bottom CTA Bar (`Chat | Wishlist | Thêm Giỏ | Mua Ngay` at 390×844 with 0px overflow) */}
+        {/* Pinned Mobile Bottom CTA Bar (`Chat | Wishlist | Add to Cart | Buy Now` at 390x844 with 0px overflow) */}
         <div
           data-testid="mobile-sticky-cta-bar"
           className="lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]"
@@ -2826,7 +2827,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </AccessibleModalShell>
         )}
 
-        {/* Modal Chia Sẻ Từng Gói Riêng Biệt */}
+        {/* Individual Package Share Modal */}
         {packageToShare && (
           <PackageShareModal
             isOpen={Boolean(packageToShare)}

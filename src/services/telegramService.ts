@@ -29,7 +29,7 @@ class TelegramService {
   private configPromise: Promise<TelegramPublicConfig> | null = null;
 
   /**
-   * Lấy cấu hình công khai của Telegram Bot & Nhóm
+   * Fetches public Telegram Bot & Group configuration
    */
   async getConfig(): Promise<TelegramPublicConfig> {
     if (this.configCache) return this.configCache;
@@ -48,7 +48,7 @@ class TelegramService {
           return this.configCache;
         }
       } catch (err) {
-        console.warn('[TelegramService] Lỗi lấy config:', err);
+        console.warn('[TelegramService] Failed to fetch config:', err);
       }
       return {
         enabled: false,
@@ -61,7 +61,7 @@ class TelegramService {
   }
 
   /**
-   * Lấy trạng thái liên kết Telegram của người dùng hiện tại
+   * Fetches the Telegram link status for the current user
    */
   async getUserStatus(token: string): Promise<TelegramUserStatus> {
     if (!token) {
@@ -71,7 +71,7 @@ class TelegramService {
         telegram_linked_at: null,
         subscriptions: [],
         success: false,
-        error: 'Chưa đăng nhập',
+        error: 'Not signed in',
       };
       fallback.data = fallback;
       return fallback;
@@ -95,7 +95,7 @@ class TelegramService {
         return status;
       }
     } catch (err) {
-      console.warn('[TelegramService] Lỗi lấy user status:', err);
+      console.warn('[TelegramService] Failed to fetch user status:', err);
     }
     const errFallback: TelegramUserStatus = {
       is_linked: false,
@@ -103,14 +103,14 @@ class TelegramService {
       telegram_linked_at: null,
       subscriptions: [],
       success: false,
-      error: 'Lỗi kết nối máy chủ',
+      error: 'Server connection error',
     };
     errFallback.data = errFallback;
     return errFallback;
   }
 
   /**
-   * Sinh mã liên kết tài khoản 1 lần (hết hạn 15 phút)
+   * Generates a one-time account link token (expires in 15 minutes)
    */
   async generateLinkToken(token: string): Promise<{
     success: boolean;
@@ -150,14 +150,14 @@ class TelegramService {
           data: linkData,
         };
       }
-      return { success: false, error: data.message || data.error || 'Không thể tạo link liên kết' };
+      return { success: false, error: data.message || data.error || 'Unable to generate link URL' };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Lỗi mạng khi kết nối máy chủ' };
+      return { success: false, error: err?.message || 'Network error while connecting to server' };
     }
   }
 
   /**
-   * Hủy liên kết Telegram khỏi tài khoản
+   * Unlinks Telegram from the user account
    */
   async unlinkTelegram(token: string): Promise<{ success: boolean; error?: string }> {
     try {
@@ -177,7 +177,7 @@ class TelegramService {
   }
 
   /**
-   * Cập nhật tùy chọn nhận thông báo
+   * Updates notification preferences
    */
   async updatePreferences(
     token: string,
@@ -205,7 +205,7 @@ class TelegramService {
   }
 
   /**
-   * Bật/tắt theo dõi một game
+   * Toggles follow status for a game
    */
   async toggleFollowGame(
     token: string,
@@ -239,7 +239,7 @@ class TelegramService {
   }
 
   /**
-   * Tạo link chia sẻ qua Telegram theo chuẩn https://t.me/share/url
+   * Builds a Telegram share link using https://t.me/share/url
    */
   getShareUrl(url: string, text?: string): string {
     const fullUrl = url.startsWith('http') ? url : `https://universal-mall-shop.pages.dev${url}`;

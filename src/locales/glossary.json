@@ -2,209 +2,209 @@
   "$schema": "Glossary of Universal Mall SSOT Translation Terms",
   "terms": {
     "save": {
-      "vi": "Lưu",
+      "vi": "Luu",
       "en": "Save",
-      "context": "Lưu biểu mẫu hoặc cấu hình"
+      "context": "Save a form or configuration"
     },
     "cancel": {
-      "vi": "Hủy",
+      "vi": "Huy",
       "en": "Cancel",
-      "context": "Hủy bỏ thao tác hoặc đóng hộp thoại"
+      "context": "Cancel an action or close a dialog"
     },
     "refresh": {
-      "vi": "Làm mới",
+      "vi": "Lam moi",
       "en": "Refresh",
-      "context": "Nút làm mới dữ liệu bảng hoặc danh sách"
+      "context": "Refresh table or list data"
     },
     "exportCsv": {
-      "vi": "Xuất CSV",
+      "vi": "Xuat CSV",
       "en": "Export CSV",
-      "context": "Xuất dữ liệu bảng ra file CSV"
+      "context": "Export table data to a CSV file"
     },
     "importCsv": {
-      "vi": "Nhập CSV",
+      "vi": "Nhap CSV",
       "en": "Import CSV",
-      "context": "Nhập dữ liệu từ file CSV"
+      "context": "Import data from a CSV file"
     },
     "confirm": {
-      "vi": "Xác nhận",
+      "vi": "Xac nhan",
       "en": "Confirm",
-      "context": "Nút xác nhận hành động"
+      "context": "Confirm an action"
     },
     "close": {
-      "vi": "Đóng",
+      "vi": "Dong",
       "en": "Close",
-      "context": "Nút đóng modal/popup/thông báo"
+      "context": "Close a modal, popup, or notification"
     },
     "delete": {
-      "vi": "Xóa",
+      "vi": "Xoa",
       "en": "Delete",
-      "context": "Nút xóa bản ghi"
+      "context": "Delete a record"
     },
     "edit": {
-      "vi": "Sửa",
+      "vi": "Sua",
       "en": "Edit",
-      "context": "Nút chỉnh sửa thông tin"
+      "context": "Edit record details"
     },
     "details": {
-      "vi": "Chi tiết",
+      "vi": "Chi tiet",
       "en": "Details",
-      "context": "Xem chi tiết bản ghi"
+      "context": "View record details"
     },
     "filter": {
-      "vi": "Bộ lọc",
+      "vi": "Bo loc",
       "en": "Filter",
-      "context": "Lọc danh sách"
+      "context": "Filter a list"
     },
     "filterStatus": {
-      "vi": "Lọc trạng thái",
+      "vi": "Loc trang thai",
       "en": "Filter status",
-      "context": "Nhãn lọc theo trạng thái"
+      "context": "Status filter label"
     },
     "search": {
-      "vi": "Tìm kiếm",
+      "vi": "Tim kiem",
       "en": "Search",
-      "context": "Tìm kiếm từ khóa"
+      "context": "Search by keyword"
     },
     "searchPlaceholder": {
-      "vi": "Tìm kiếm dữ liệu...",
+      "vi": "Tim kiem du lieu...",
       "en": "Search data...",
-      "context": "Gợi ý ô tìm kiếm"
+      "context": "Search input placeholder"
     },
     "status": {
-      "vi": "Trạng thái",
+      "vi": "Trang thai",
       "en": "Status",
-      "context": "Cột hoặc trường trạng thái"
+      "context": "Status column or field"
     },
     "actions": {
-      "vi": "Thao tác",
+      "vi": "Thao tac",
       "en": "Actions",
-      "context": "Cột nút thao tác"
+      "context": "Row action buttons column"
     },
     "all": {
-      "vi": "Tất cả",
+      "vi": "Tat ca",
       "en": "All",
-      "context": "Lựa chọn tất cả danh mục/trạng thái"
+      "context": "Select all categories or statuses"
     },
     "store": {
-      "vi": "Gian hàng",
+      "vi": "Gian hang",
       "en": "Store",
-      "context": "Gian hàng người bán"
+      "context": "Seller store"
     },
     "stores": {
-      "vi": "Gian hàng",
+      "vi": "Gian hang",
       "en": "Stores",
-      "context": "Danh sách các gian hàng"
+      "context": "List of seller stores"
     },
     "orders": {
-      "vi": "Đơn hàng",
+      "vi": "Don hang",
       "en": "Orders",
-      "context": "Đơn hàng người mua / gian hàng"
+      "context": "Buyer or store orders"
     },
     "escrow": {
-      "vi": "Bảo chứng 168 giờ",
+      "vi": "Bao chung 168 gio",
       "en": "168h Escrow Guarantee",
-      "context": "Chính sách giữ tiền bảo vệ người mua"
+      "context": "Escrow fund hold policy for buyer protection"
     },
     "vouchers": {
-      "vi": "Mã giảm giá",
+      "vi": "Ma giam gia",
       "en": "Vouchers",
-      "context": "Mã ưu đãi giảm giá đơn hàng"
+      "context": "Order discount voucher codes"
     },
     "members": {
-      "vi": "Thành viên",
+      "vi": "Thanh vien",
       "en": "Members",
-      "context": "Quản lý người dùng và vai trò"
+      "context": "User and role management"
     },
     "games": {
-      "vi": "Danh mục Game",
+      "vi": "Danh muc Game",
       "en": "Game Directory",
-      "context": "Kho danh mục game sàn"
+      "context": "Platform game catalog"
     },
     "wallet": {
-      "vi": "Ví tiền",
+      "vi": "Vi tien",
       "en": "Wallet",
-      "context": "Sổ cái và quản lý ví"
+      "context": "Wallet ledger and balance management"
     },
     "withdrawals": {
-      "vi": "Rút tiền",
+      "vi": "Rut tien",
       "en": "Withdrawals",
-      "context": "Yêu cầu rút tiền người bán"
+      "context": "Seller withdrawal requests"
     },
     "reconciliation": {
-      "vi": "Đối soát",
+      "vi": "Doi soat",
       "en": "Reconciliation",
-      "context": "Đối soát 3 nguồn tài chính"
+      "context": "Three-way financial reconciliation"
     },
     "disputes": {
-      "vi": "Khiếu nại",
+      "vi": "Khieu nai",
       "en": "Disputes",
-      "context": "Giải quyết tranh chấp người mua và người bán"
+      "context": "Buyer and seller dispute resolution"
     },
     "pending": {
-      "vi": "Chờ duyệt",
+      "vi": "Cho duyet",
       "en": "Pending",
-      "context": "Trạng thái đang chờ xử lý"
+      "context": "Awaiting review or processing"
     },
     "active": {
-      "vi": "Hoạt động",
+      "vi": "Hoat dong",
       "en": "Active",
-      "context": "Trạng thái đang hoạt động"
+      "context": "Currently active status"
     },
     "suspended": {
-      "vi": "Tạm khóa",
+      "vi": "Tam khoa",
       "en": "Suspended",
-      "context": "Trạng thái bị tạm khóa"
+      "context": "Temporarily suspended status"
     },
     "rejected": {
-      "vi": "Từ chối",
+      "vi": "Tu choi",
       "en": "Rejected",
-      "context": "Trạng thái bị từ chối"
+      "context": "Rejected status"
     },
     "approved": {
-      "vi": "Đã duyệt",
+      "vi": "Da duyet",
       "en": "Approved",
-      "context": "Trạng thái đã được phê duyệt"
+      "context": "Approved status"
     },
     "viewMore": {
-      "vi": "Xem thêm",
+      "vi": "Xem them",
       "en": "View more",
-      "context": "Mở rộng danh sách"
+      "context": "Expand list view"
     },
     "viewLess": {
-      "vi": "Thu gọn",
+      "vi": "Thu gon",
       "en": "Collapse",
-      "context": "Thu gọn danh sách"
+      "context": "Collapse list view"
     },
     "back": {
-      "vi": "Quay lại",
+      "vi": "Quay lai",
       "en": "Back",
-      "context": "Quay lại trang trước"
+      "context": "Return to previous page"
     },
     "total": {
-      "vi": "Tổng số",
+      "vi": "Tong so",
       "en": "Total",
-      "context": "Tổng số bản ghi"
+      "context": "Total record count"
     },
     "loading": {
-      "vi": "Đang tải dữ liệu...",
+      "vi": "Dang tai du lieu...",
       "en": "Loading data...",
-      "context": "Trạng thái chờ tải dữ liệu"
+      "context": "Data loading state"
     },
     "success": {
-      "vi": "Thành công!",
+      "vi": "Thanh cong!",
       "en": "Success!",
-      "context": "Thông báo thao tác thành công"
+      "context": "Action succeeded notice"
     },
     "error": {
-      "vi": "Có lỗi xảy ra, vui lòng thử lại.",
+      "vi": "Co loi xay ra, vui long thu lai.",
       "en": "An error occurred, please try again.",
-      "context": "Thông báo thao tác thất bại"
+      "context": "Action failed notice"
     },
     "digitalDeals": {
-      "vi": "Ưu đãi sản phẩm số",
+      "vi": "Uu dai san pham so",
       "en": "Digital Product Deals",
-      "context": "Mã giảm giá chuyên biệt cho sản phẩm số trên sàn"
+      "context": "Dedicated discount vouchers for digital products on the marketplace"
     }
   }
 }

@@ -403,7 +403,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       {/* Full-Width Multi-Metric Growth Analytics */}
       <MultiLineAnalyticsChart onExternalRefresh={refreshFromServer} />
 
-      {/* Đợt 5.5: Marketplace & AI Ecosystem KPIs + Disputes SLA (React.lazy) */}
+      {/* Wave 5.5: Marketplace & AI Ecosystem KPIs + Disputes SLA (React.lazy) */}
       <React.Suspense fallback={null}>
         <LazyAiMarketplaceKpiCard getHeaders={getAdminAuthHeaders} />
       </React.Suspense>

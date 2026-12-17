@@ -135,10 +135,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
       setPrivateCodesList([]);
     }
 
-    // 1. Tải tức thì danh sách mã nhiệm vụ đã lưu từ bộ nhớ cache
+    // 1. Immediately load cached mission codes
     setMissionRewardsList(dataService.getMissionRewards());
 
-    // 2. Nếu đã đăng nhập, tự động đồng bộ hồ sơ nhiệm vụ mới nhất từ máy chủ
+    // 2. If signed in, automatically sync the latest mission history from server
     const u = dataService.getCurrentUser();
     if (u) {
       setIsLoadingMissions(true);
@@ -155,7 +155,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           setIsLoadingMissions(false);
         });
 
-      // Tải đơn hàng Sàn TMĐT & Thuê bao định kỳ
+      // Load marketplace orders & recurring subscriptions
       loadMarketplaceOrders();
       loadBillingSubscriptions();
     }
@@ -467,7 +467,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           </div>
         </div>
 
-        {/* Tab Switcher - 1 hàng duy nhất cho cả Desktop và Mobile 390px (§2.1) */}
+        {/* Tab Switcher - Single row on both Desktop and Mobile 390px (§2.1) */}
         <div className="p-3 sm:p-4 pb-0 flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-none shrink-0">
           <button
             onClick={() => setTab('giveaways')}
@@ -605,7 +605,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             )
           )}
 
-          {/* Tab Đã Mua (Mã giao tự động 0s) */}
+          {/* Purchased Tab (0s instant auto-delivered codes) */}
           {tab === 'orders' && (
             displayOrdersList.length === 0 ? (
               <div className="py-12 text-center text-muted-foreground space-y-3">
@@ -681,7 +681,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
             )
           )}
 
-          {/* Tab Sàn TMĐT (§6.3: Tủ mã của khách & Báo lỗi 1 chạm) */}
+          {/* Marketplace Tab (§6.3: Buyer code vault & 1-tap error reporting) */}
           {tab === 'marketplace' && (
             marketplaceOrders.length === 0 ? (
               <div className="py-12 text-center text-muted-foreground">
@@ -713,7 +713,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       <span>{formatRelativeDate(mOrder.created_at, language)}</span>
                     </div>
 
-                    {/* Hiển thị đánh giá gian hàng đã gửi (§A) */}
+                    {/* Display submitted shop review (§A) */}
                     {mOrder.rating_stars ? (
                       <div className="mt-2 flex items-center gap-2 text-xs flex-wrap">
                         <span className="flex items-center text-amber-400 font-bold bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20">
@@ -743,7 +743,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       </div>
                     ) : null}
 
-                    {/* Hiển thị mã thay thế nếu đã được shop đổi */}
+                    {/* Display replacement code if exchanged by the shop */}
                     {mOrder.replacement_code && (
                       <div className="mt-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
                         <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-wider block mb-1">
@@ -763,7 +763,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       </div>
                     )}
 
-                    {/* Trạng thái xử lý tranh chấp / khiếu nại (§B) */}
+                    {/* Dispute / claim resolution status (§B) */}
                     {mOrder.status === 'DISPUTED' && (
                       <div className="mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-1">
                         <div className="text-amber-400 font-bold flex items-center justify-between gap-1.5">
@@ -870,7 +870,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       <span>{copied === mOrder.delivered_code ? t('sfViewsExt.common_copied') : t('sfViewsExt.common_copyShort')}</span>
                     </button>
 
-                    {/* Nút Đánh Giá Gian Hàng (§A) */}
+                    {/* Rate Shop button (§A) */}
                     {(mOrder.status === 'PAID' || mOrder.status === 'COMPLETED' || mOrder.status === 'DELIVERED') && !mOrder.rating_stars && (
                       <button
                         onClick={() => {
@@ -886,7 +886,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                       </button>
                     )}
 
-                    {/* Nút Xác Nhận Nhận Hàng (Giải ngân 168h) */}
+                    {/* Confirm Delivery button (168h escrow release) */}
                     {(mOrder.status === 'PAID' || mOrder.status === 'DELIVERED') && (
                       <button
                         onClick={() => handleConfirmReceived(mOrder.id)}
@@ -915,7 +915,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                         <span>{t('messaging.chatWithShopBtn')}</span>
                       </button>
 
-                      {/* Nút Khiếu Nại Tự Động Trong Thời Gian Giữ Tiền (§B) */}
+                      {/* Auto-Dispute button during escrow hold period (§B) */}
                     {(mOrder.status === 'PAID' || mOrder.status === 'DELIVERED' || mOrder.status === 'REPORTED') && !mOrder.dispute_id && (
                       <button
                         onClick={() => {
@@ -1260,7 +1260,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           )}
         </div>
 
-        {/* Modal Báo Mã Lỗi 1 Chạm (§6.3) */}
+        {/* 1-Tap Code Error Report Modal (§6.3) */}
         {reportingOrder && (
           <div className="absolute inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
@@ -1340,7 +1340,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           </div>
         )}
 
-        {/* Modal Đánh Giá Gian Hàng (§A) */}
+        {/* Shop Rating Modal (§A) */}
         {ratingOrder && (
           <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
@@ -1429,7 +1429,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
           </div>
         )}
 
-        {/* Modal Gửi Khiếu Nại Tự Động (§B) */}
+        {/* Submit Auto-Dispute Modal (§B) */}
         {disputeOrder && (
           <div className="absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-card border border-destructive/30 rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">

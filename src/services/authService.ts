@@ -50,7 +50,7 @@ class AuthService {
       const members: any[] = membersRaw ? JSON.parse(membersRaw) : [];
       const cleanMember = {
         id: member.id,
-        displayName: member.displayName || member.username || 'Thành viên mới',
+        displayName: member.displayName || member.username || 'New Member',
         email: member.email || '',
         phone: member.phone || '',
         role: member.role || 'MEMBER',
@@ -103,18 +103,8 @@ class AuthService {
     }
   }
 
-  private authMsg(vi: string, en: string): string {
-    if (typeof window !== 'undefined') {
-      try {
-        const path = window.location?.pathname || '';
-        if (/^\/vi(?:\/|$)/i.test(path)) return vi;
-        if (/^\/(en|zh|th|lo|ru)(?:\/|$)/i.test(path)) return en;
-        const stored = localStorage.getItem('pine_language');
-        if (stored === 'vi') return vi;
-        if (stored && stored !== 'vi') return en;
-      } catch {}
-    }
-    return en;
+  private authMsg(message: string): string {
+    return message;
   }
 
   // Register New Member
@@ -128,19 +118,18 @@ class AuthService {
       if (cleanUser.length < 3) {
         return {
           success: false,
-          message: this.authMsg('Tên đăng nhập phải có ít nhất 3 ký tự.', 'Username must be at least 3 characters.'),
+          message: this.authMsg('Username must be at least 3 characters.'),
         };
       }
       if (cleanUser.length > 25) {
         return {
           success: false,
-          message: this.authMsg('Tên đăng nhập không được vượt quá 25 ký tự.', 'Username must not exceed 25 characters.'),
+          message: this.authMsg('Username must not exceed 25 characters.'),
         };
       }
       return {
         success: false,
         message: this.authMsg(
-          'Tên đăng nhập chỉ gồm chữ cái, số, dấu gạch ngang (-) và gạch dưới (_).',
           'Username may only contain letters, numbers, hyphens (-), and underscores (_).'
         ),
       };
@@ -149,14 +138,14 @@ class AuthService {
     if (!isValidEmail(email)) {
       return {
         success: false,
-        message: this.authMsg('Địa chỉ email không đúng định dạng.', 'Please enter a valid email address.'),
+        message: this.authMsg('Please enter a valid email address.'),
       };
     }
 
     if (!password || password.length < 8) {
       return {
         success: false,
-        message: this.authMsg('Mật khẩu phải có độ dài tối thiểu 8 ký tự.', 'Password must be at least 8 characters long.'),
+        message: this.authMsg('Password must be at least 8 characters long.'),
       };
     }
 
@@ -189,7 +178,6 @@ class AuthService {
         return {
           success: false,
           message: this.authMsg(
-            'Đăng ký thất bại. Máy chủ từ chối yêu cầu (mã lỗi ' + res.status + ').',
             'Registration failed. Server rejected the request (HTTP ' + res.status + ').'
           ),
         };
@@ -216,7 +204,7 @@ class AuthService {
 
         this.notifyAdminRealtime(memberRecord, data.user);
 
-        // Tự động kích hoạt ghi nhận mã giới thiệu nếu có
+        // Automatically record referral code if present
         try {
           const savedRef = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_referrer_id') : null;
           if (savedRef && data.user?.id) {
@@ -236,7 +224,6 @@ class AuthService {
       return {
         success: false,
         message: this.authMsg(
-          'Không thể kết nối đến máy chủ xác thực. Vui lòng kiểm tra kết nối mạng và thử lại.',
           'Unable to reach the authentication server. Please check your connection and try again.'
         ),
       };
@@ -245,7 +232,6 @@ class AuthService {
     return {
       success: false,
       message: this.authMsg(
-        'Không thể đăng ký tài khoản lúc này. Vui lòng thử lại sau.',
         'Unable to register an account right now. Please try again later.'
       ),
     };
@@ -258,20 +244,20 @@ class AuthService {
     if (!identifier || !identifier.trim()) {
       return {
         success: false,
-        message: this.authMsg('Vui lòng nhập tên đăng nhập hoặc email.', 'Please enter your username or email.'),
+        message: this.authMsg('Please enter your username or email.'),
       };
     }
 
     if (!password) {
       return {
         success: false,
-        message: this.authMsg('Vui lòng nhập mật khẩu.', 'Please enter your password.'),
+        message: this.authMsg('Please enter your password.'),
       };
     }
 
     const cleanIdentifier = identifier.trim().toLowerCase();
 
-    // 1. Chỉ gọi duy nhất endpoint cùng domain (/api/auth/login)
+    // 1. Call only the same-origin endpoint (/api/auth/login)
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -292,7 +278,6 @@ class AuthService {
           message:
             data?.message ||
             this.authMsg(
-              'Địa chỉ IP của bạn đã bị tạm khóa do thử sai quá nhiều lần. Vui lòng thử lại sau 15 phút.',
               'Your IP has been temporarily locked due to too many failed attempts. Please try again in 15 minutes.'
             ),
         };
@@ -304,7 +289,7 @@ class AuthService {
           success: false,
           message:
             data?.message ||
-            this.authMsg('Tên đăng nhập hoặc mật khẩu không chính xác.', 'Invalid username or password.'),
+            this.authMsg('Invalid username or password.'),
         };
       }
 
@@ -312,7 +297,7 @@ class AuthService {
         const data: any = await res.json().catch(() => ({}));
         return {
           success: false,
-          message: data?.message || this.authMsg('Dữ liệu đăng nhập không hợp lệ.', 'Invalid login credentials.'),
+          message: data?.message || this.authMsg('Invalid login credentials.'),
         };
       }
 
@@ -323,7 +308,6 @@ class AuthService {
           message:
             data?.message ||
             this.authMsg(
-              'Máy chủ chưa cấu hình JWT_SECRET, vui lòng liên hệ quản trị viên.',
               'Authentication service is temporarily unavailable. Please contact the administrator.'
             ),
           error: data?.error,
@@ -337,7 +321,6 @@ class AuthService {
           message:
             data?.message ||
             this.authMsg(
-              'Không kết nối được máy chủ quản trị, vui lòng thử lại sau.',
               'Unable to connect to the server. Please try again later.'
             ),
           error: data?.error,
@@ -364,7 +347,6 @@ class AuthService {
         message:
           errData?.message ||
           this.authMsg(
-            'Không kết nối được máy chủ quản trị, vui lòng thử lại sau.',
             'Unable to connect to the server. Please try again later.'
           ),
       };
@@ -372,7 +354,6 @@ class AuthService {
       return {
         success: false,
         message: this.authMsg(
-          'Không kết nối được máy chủ quản trị, vui lòng thử lại sau.',
           'Unable to connect to the server. Please try again later.'
         ),
       };
@@ -384,7 +365,7 @@ class AuthService {
     if (!credential || !credential.trim()) {
       return {
         success: false,
-        message: this.authMsg('Thiếu Google Credential Token.', 'Missing Google credential token.'),
+        message: this.authMsg('Missing Google credential token.'),
       };
     }
 
@@ -416,7 +397,7 @@ class AuthService {
         this.saveSession(userObj, data.token || '', true);
         this.notifyAdminRealtime(data.member, userObj);
 
-        // Kích hoạt đồng bộ wishlist sau khi đăng nhập Google
+        // Trigger wishlist sync after Google sign-in
         try {
           const { wishlistService } = await import('./wishlistService');
           wishlistService.syncWishlistToServer().catch(() => {});
@@ -424,7 +405,7 @@ class AuthService {
 
         return {
           success: true,
-          message: data.message || this.authMsg('Đăng nhập Google thành công!', 'Signed in with Google successfully!'),
+          message: data.message || this.authMsg('Signed in with Google successfully!'),
           user: userObj,
           token: data.token,
           member: data.member,
@@ -435,13 +416,12 @@ class AuthService {
         success: false,
         message:
           data.message ||
-          this.authMsg('Đăng nhập bằng Google không thành công. Vui lòng thử lại.', 'Google sign-in failed. Please try again.'),
+          this.authMsg('Google sign-in failed. Please try again.'),
       };
     } catch (err: any) {
       return {
         success: false,
         message: this.authMsg(
-          'Lỗi mạng khi kết nối tới máy chủ đăng nhập Google: ' + (err?.message || ''),
           'Network error while connecting to Google sign-in server: ' + (err?.message || '')
         ),
       };
@@ -453,7 +433,7 @@ class AuthService {
     if (!identifier || !identifier.trim()) {
       return {
         success: false,
-        message: this.authMsg('Vui lòng nhập tên tài khoản hoặc email.', 'Please enter your username or email.'),
+        message: this.authMsg('Please enter your username or email.'),
       };
     }
 
@@ -475,7 +455,6 @@ class AuthService {
     return {
       success: false,
       message: this.authMsg(
-        'Không thể kết nối đến máy chủ xác thực OTP. Vui lòng thử lại sau.',
         'Unable to reach the OTP verification server. Please try again later.'
       ),
     };
@@ -486,14 +465,14 @@ class AuthService {
     if (!otpCode || !newPass) {
       return {
         success: false,
-        message: this.authMsg('Vui lòng nhập đầy đủ mã OTP và mật khẩu mới.', 'Please enter both the OTP code and your new password.'),
+        message: this.authMsg('Please enter both the OTP code and your new password.'),
       };
     }
 
     if (newPass.length < 8) {
       return {
         success: false,
-        message: this.authMsg('Mật khẩu mới phải có ít nhất 8 ký tự.', 'New password must be at least 8 characters long.'),
+        message: this.authMsg('New password must be at least 8 characters long.'),
       };
     }
 
@@ -522,7 +501,6 @@ class AuthService {
         message:
           data.message ||
           this.authMsg(
-            'Đặt lại mật khẩu thất bại, vui lòng kiểm tra lại mã OTP hoặc thử lại sau.',
             'Password reset failed. Please verify your OTP code and try again.'
           ),
       };
@@ -530,7 +508,6 @@ class AuthService {
       return {
         success: false,
         message: this.authMsg(
-          'Không thể kết nối đến máy chủ xác thực OTP. Vui lòng thử lại sau.',
           'Unable to reach the OTP verification server. Please try again later.'
         ),
       };
@@ -609,7 +586,7 @@ class AuthService {
     const token = this.getToken();
     const currentUser = dataService.getCurrentUser();
     if (!currentUser) {
-      return { success: false, message: this.authMsg('Bạn chưa đăng nhập.', 'You are not signed in.') };
+      return { success: false, message: this.authMsg('You are not signed in.') };
     }
 
     // 1. Try server endpoint
@@ -631,7 +608,6 @@ class AuthService {
             message:
               data.message ||
               this.authMsg(
-                'Đổi mật khẩu thành công! Toàn bộ phiên đăng nhập cũ đã được thu hồi. Vui lòng đăng nhập lại bằng mật khẩu mới.',
                 'Password changed successfully! All previous sessions have been revoked. Please sign in again with your new password.'
               ),
           };
@@ -644,7 +620,7 @@ class AuthService {
           }
           return {
             success: true,
-            message: data.message || this.authMsg('Cập nhật thông tin tài khoản thành công!', 'Account profile updated successfully!'),
+            message: data.message || this.authMsg('Account profile updated successfully!'),
             user: data.user,
           };
         }
@@ -655,7 +631,6 @@ class AuthService {
           data?.message ||
           data?.error ||
           this.authMsg(
-            `Không thể cập nhật thông tin (HTTP ${res.status}).`,
             `Unable to update profile (HTTP ${res.status}).`
           ),
       };
@@ -664,7 +639,6 @@ class AuthService {
       return {
         success: false,
         message: this.authMsg(
-          'Không thể kết nối đến máy chủ để cập nhật thông tin. Vui lòng kiểm tra kết nối mạng và thử lại.',
           'Unable to reach the server to update profile. Please check your connection and try again.'
         ),
       };
@@ -682,7 +656,7 @@ class AuthService {
         document.cookie = `${this.TOKEN_KEY}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
         document.cookie = 'pine_auth_user=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
       }
-      // BẮT BUỘC phát sự kiện SAU KHI đã xóa toàn bộ token để listener kiểm tra getAuthToken() === '' và reset sạch wishlist
+      // MUST dispatch AFTER clearing all tokens so listeners see getAuthToken() === '' and cleanly reset wishlist
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('pine_auth_state_changed', { detail: { loggedIn: false } }));
         broadcastCrossTabEvent('AUTH_LOGOUT');

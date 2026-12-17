@@ -564,7 +564,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             ) : (
               filteredLeads.map((item) => (
                 <tr key={item.id} className="hover:bg-neutral-800/30 transition-colors">
-                  {/* Column 1: Khách & Shop (25%) */}
+                  {/* Column 1: Customer & Shop (25%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="font-bold text-slate-900 dark:text-white truncate" title={item.full_name}>
                       {item.full_name}
@@ -577,7 +577,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     </div>
                   </td>
 
-                  {/* Column 2: Ngành & Gói (23%) */}
+                  {/* Column 2: Industry & Plan (23%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="mb-1">{getIndustryBadge(item.industry)}</div>
                     <div className="truncate" title={item.plan_type}>
@@ -590,7 +590,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     )}
                   </td>
 
-                  {/* Column 3: Liên Hệ & Miền (20%) */}
+                  {/* Column 3: Contact & Domain (20%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono text-slate-900 dark:text-white font-semibold truncate" title={item.phone}>
@@ -622,7 +622,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     )}
                   </td>
 
-                  {/* Column 4: Trạng Thái & Thời Gian (17%) */}
+                  {/* Column 4: Status & Timestamp (17%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="mb-1">{getStatusBadge(item.status)}</div>
                     <div className="text-[10px] text-slate-600 dark:text-slate-400" title={item.created_at}>
@@ -640,7 +640,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     )}
                   </td>
 
-                  {/* Column 5: Thao Tác (15%) */}
+                  {/* Column 5: Actions (15%) */}
                   <td className="px-3 py-2.5 align-middle text-right">
                     <div className="inline-flex items-center gap-1 justify-end">
                       {/* Zalo quick chat button */}

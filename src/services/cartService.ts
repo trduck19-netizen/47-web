@@ -1,17 +1,17 @@
 /**
  * Multi-Store Marketplace Shopping Cart Service (v3 — IndexedDB ACID + FIFO Item-Op Queue)
  *
- * Kiến trúc chống mất món & chống xóa nhầm liên tab:
- * 1. Nguồn ghi bền duy nhất giữa mọi tab là IndexedDB `universal_mall_cart_v2` (`IDBTransaction('readwrite')`)
- *    qua `CartStorageBackend` (KHÔNG phụ thuộc `navigator.locks`, KHÔNG có đường ghi vòng ngoài transaction).
- * 2. Gương `localStorage` (`pine_marketplace_cart_v1`) chỉ ghi SAU khi IDB commit, kèm
- *    `pine_marketplace_cart_v1_mirror_meta` (`{ mirroredRevisionSeq, mirroredDigest }`) để phân biệt gương
- *    chậm 1 nhịp với tab bản cũ thực sự sửa `v1`.
- * 3. Đăng nhập từ giỏ khách đóng băng ĐÚNG 1 ảnh gốc + ĐÚNG 1 `mergeOpId` bất biến kèm `payloadHash` và xóa trắng
- *    `guestItems` trong CÙNG 1 transaction IDB; mọi thao tác thêm/sửa/xóa sau đó xếp vào hàng đợi FIFO bền
- *    `pendingItemOpsByOwner[ownerId]` và gửi theo thứ tự đầu hàng với `op_id` + `X-Idempotency-Key`.
- * 4. Mọi phản hồi bất đồng bộ đều kiểm 3 chốt phiên sống (`resolveLiveActiveOwnerId()` đọc cả `localStorage`
- *    lẫn `sessionStorage` + `accountSessionSeq`), tuyệt đối không dựa lại `memberId`/`token` cũ đã capture.
+ * Cross-tab anti-loss & anti-accidental-clear architecture:
+ * 1. The single durable write source across all tabs is IndexedDB `universal_mall_cart_v2` (`IDBTransaction('readwrite')`)
+ *    via `CartStorageBackend` (does NOT depend on `navigator.locks`, ZERO bypass write paths outside transactions).
+ * 2. The `localStorage` mirror (`pine_marketplace_cart_v1`) is written ONLY AFTER IDB commits, alongside
+ *    `pine_marketplace_cart_v1_mirror_meta` (`{ mirroredRevisionSeq, mirroredDigest }`) to distinguish
+ *    a slightly delayed mirror from a legacy `v1` tab modifying `v1`.
+ * 3. Signing in from a guest cart atomically freezes 1 immutable snapshot + 1 `mergeOpId` with `payloadHash`
+ *    and clears `guestItems` inside the SAME IDB transaction; all subsequent add/update/remove mutations enqueue
+ *    into the durable FIFO queue `pendingItemOpsByOwner[ownerId]` and dispatch head-first with `op_id` + `X-Idempotency-Key`.
+ * 4. Every async response verifies live session guards (`resolveLiveActiveOwnerId()` reading both `localStorage`
+ *    and `sessionStorage` + `accountSessionSeq`), never trusting stale captured `memberId`/`token` values.
  */
 
 import { broadcastCrossTabEvent, subscribeCrossTabEvents } from '../utils/crossTabSync';
@@ -1663,7 +1663,7 @@ export class CartService {
                     head,
                     'payload_mismatch',
                     'CART_OP_ID_PAYLOAD_MISMATCH',
-                    'Thao tác giỏ hàng không khớp với biên nhận trên máy chủ.'
+                    'Cart operation does not match the server receipt.'
                   );
                 }
                 const changed = snapRes.applied || hadOp || !hashMatches;
@@ -1704,7 +1704,7 @@ export class CartService {
                   head,
                   'reconcile_required',
                   'CART_OP_RECONCILE_REQUIRED',
-                  'Không đủ bằng chứng biên nhận để tự gửi lại thao tác; giỏ hàng đã được cập nhật theo máy chủ để tránh nhân đôi.'
+                  'Insufficient receipt proof to auto-retry; cart was refreshed from server to avoid duplicates.'
                 );
                 return { next, result: true, changed: true };
               });
@@ -2010,7 +2010,7 @@ export class CartService {
             opId: mergeOp.mergeOpId,
             kind: 'add',
             productId: mergeOp.items[0]?.productId || 'guest_merge',
-            productName: mergeOp.items[0]?.productName || 'Giỏ khách',
+            productName: mergeOp.items[0]?.productName || 'Guest Cart',
             reason: data?.error_code === 'CART_OP_ID_PAYLOAD_MISMATCH' ? 'payload_mismatch' : 'rejected_by_server',
             errorCode: String(data?.error_code || `HTTP_${res.status}`),
             message: String(data?.message || tStatic('cart.toasts.mergeGuestFailed')),
@@ -2147,12 +2147,12 @@ export class CartService {
   }
 
   /**
-   * Đồng bộ toàn diện với máy chủ:
-   * 1) Khởi tạo IDB + kiểm gương `v1` chống ghi lén từ tab cũ.
-   * 2) Chốt nguyên tử giỏ khách (nếu có) thành 1 ảnh gốc + 1 `mergeOpId` bất biến.
-   * 3) Xử lý `legacy_unproven` (GET thuần đọc + tách món cũ sang `unmergedLocalItemsByOwner`, 0 POST sync!).
-   * 4) Rút toàn bộ hàng đợi `pendingGuestMerge` -> `pendingItemOps` theo thứ tự FIFO nghiêm ngặt.
-   * 5) Làm mới thuần đọc `GET /api/cart` khi hàng đợi đã sạch.
+   * Full server synchronization flow:
+   * 1) Initialize IDB + reconcile `v1` mirror against legacy tab writes.
+   * 2) Atomically freeze guest cart (if any) into 1 immutable snapshot + 1 `mergeOpId`.
+   * 3) Handle `legacy_unproven` (read-only GET + isolate legacy items to `unmergedLocalItemsByOwner`, 0 POST sync).
+   * 4) Drain `pendingGuestMerge` -> `pendingItemOps` in strict FIFO order.
+   * 5) Perform read-only `GET /api/cart` once the queue is empty.
    */
   public async syncWithServer(options?: CartAuthContextOptions): Promise<CartItem[]> {
     await this.ready();
@@ -2256,7 +2256,7 @@ export class CartService {
   }
 
   /**
-   * Làm mới giỏ hàng thuần đọc từ `GET /api/cart` (không tăng phiên bản máy chủ, giữ nguyên hàng đợi cục bộ nếu có).
+   * Read-only cart refresh from `GET /api/cart` (does not bump server version; preserves any local queue).
    */
   public async refreshFromServer(options?: CartAuthContextOptions): Promise<CartItem[]> {
     await this.ready();
@@ -2409,7 +2409,7 @@ export class CartService {
   }
 
   /**
-   * Xóa sạch giỏ hàng có điều kiện (`expected_version` + `clear_op_id`) và kiểm chủ sở hữu sống tại lúc xác nhận.
+   * Conditionally clear the cart (`expected_version` + `clear_op_id`) and verify the live owner at confirmation time.
    */
   public async clearCartVerified(arg?: string | ClearCartCallOptions): Promise<ClearCartResult> {
     if (typeof window === 'undefined' && this.storage.kind !== 'memory') {
@@ -2880,8 +2880,8 @@ export class CartService {
   }
 
   /**
-   * Đối soát lệnh xóa đang chờ bằng duy nhất `GET /api/cart?check_clear_op_id=...` (`cache: 'no-store'`, `0` DELETE).
-   * Phân biệt rõ cả 3 trạng thái: `confirmed_op_cleared`, `cart_currently_empty`, `cleared_then_changed`.
+   * Reconcile a pending clear operation exclusively via `GET /api/cart?check_clear_op_id=...` (`cache: 'no-store'`, `0` DELETE).
+   * Distinguishes all 3 states: `confirmed_op_cleared`, `cart_currently_empty`, `cleared_then_changed`.
    */
   public async reconcilePendingClear(options?: CartAuthContextOptions): Promise<ReconcileClearResult> {
     if (typeof window === 'undefined' && this.storage.kind !== 'memory') {

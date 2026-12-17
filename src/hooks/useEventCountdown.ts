@@ -38,8 +38,8 @@ export function useEventCountdown(
       return;
     }
 
-    // Nếu thời gian mục tiêu đã hết hạn ngay từ khi khởi tạo effect:
-    // Đánh dấu đã hết hạn và KHÔNG gọi onExpire đồng bộ (ngăn chặn cascading re-render loop - React Error #301)
+    // If the target time has already expired when initializing the effect:
+    // Mark as expired and do NOT invoke onExpire synchronously (prevents cascading re-render loop - React Error #301)
     const initialDiff = targetMs - Date.now();
     if (initialDiff <= 0) {
       setRemainingMs(0);
@@ -56,7 +56,7 @@ export function useEventCountdown(
 
       if (diff <= 0 && !hasExpiredTriggeredRef.current) {
         hasExpiredTriggeredRef.current = true;
-        // Trì hoãn gọi onExpire sang macrotask để không can thiệp đồng bộ vào React render phase
+        // Defer onExpire to a macrotask so it does not synchronously interfere with React's render phase
         if (onExpireRef.current) {
           setTimeout(() => {
             onExpireRef.current?.();

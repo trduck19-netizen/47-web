@@ -451,7 +451,7 @@ export const TelegramModule: React.FC = () => {
         </div>
       )}
 
-      {/* 1. KHỐI CÀI ĐẶT THÔNG TIN KẾT NỐI (ĐIỀN TOKEN BOT & NHÓM CHAT TRỰC TIẾP TẠI ĐÂY) */}
+      {/* 1. CONNECTION SETTINGS BLOCK (ENTER BOT TOKEN & CHAT GROUP DIRECTLY HERE) */}
       <div className="p-5 sm:p-6 rounded-3xl bg-card border-2 border-[#229ED9]/40 shadow-xl space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border/80 gap-2">
           <div className="flex items-center gap-2.5">
@@ -978,7 +978,7 @@ export const TelegramModule: React.FC = () => {
         )}
       </div>
 
-      {/* 20 Recent Personal DMs Log (Đợt 2) */}
+      {/* 20 Recent Personal DMs Log (Wave 2) */}
       <div className="p-5 rounded-2xl bg-card border border-border space-y-4">
         <h3 className="font-heading font-bold text-sm text-foreground flex items-center justify-between">
           <span className="flex items-center gap-2">

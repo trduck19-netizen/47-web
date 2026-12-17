@@ -74,7 +74,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     return localStorage.getItem('pine_admin_show_stock_util') !== 'false';
   });
 
-  // --- VIEW MODE: GROUPED (SẢN PHẨM ĐẠI DIỆN) VS FLAT (TẤT CẢ GÓI LẺ) ---
+  // --- VIEW MODE: GROUPED (REPRESENTATIVE PRODUCT) VS FLAT (ALL INDIVIDUAL PACKAGES) ---
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>(() => {
     if (typeof window === 'undefined') return 'grouped';
     return (localStorage.getItem('pine_admin_util_view_mode') as 'grouped' | 'flat') || 'grouped';
@@ -117,7 +117,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     is_active: true,
   }));
 
-  // --- BATCH IMPORT MODAL STATE (NHẬP KHO) ---
+  // --- BATCH IMPORT MODAL STATE (STOCK IMPORT) ---
   const [isBatchOpen, setIsBatchOpen] = useState(false);
   const [selectedProductForBatch, setSelectedProductForBatch] = useState<UtilityProduct | null>(null);
   const [batchLines, setBatchLines] = useState('');
@@ -129,7 +129,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
   const [pendingAllItems, setPendingAllItems] = useState<Array<Omit<InventoryItem, 'id' | 'createdAt'>>>([]);
   const [pendingUniqueItems, setPendingUniqueItems] = useState<Array<Omit<InventoryItem, 'id' | 'createdAt'>>>([]);
 
-  // --- INVENTORY DETAILS MODAL STATE (KHO CHI TIẾT) ---
+  // --- INVENTORY DETAILS MODAL STATE (DETAILED STOCK) ---
   const [detailProduct, setDetailProduct] = useState<UtilityProduct | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedDetailIds, setSelectedDetailIds] = useState<string[]>([]);
@@ -174,7 +174,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     const currentList = adminDataService.getUtilities();
     let updatedCount = 0;
     currentList.forEach((u) => {
-      // Chỉ áp dụng cho các mục có số lượng bán thật < 10 (hoặc chưa đạt 32, ngoại trừ VIP 7D)
+      // Only apply to items with real sold count < 10 (or under 32, excluding VIP 7D)
       const currentRealSold = Number(u.sold_count) || 0;
       if (currentRealSold < 10 && u.id !== 'ut_vs_05_vip_7d') {
         const randomSold = Math.floor(Math.random() * (212 - 32 + 1)) + 32;
@@ -330,7 +330,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     const slug = cleanName.toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd').replace(/Đ/g, 'd')
+      .replace(/\u0111/g, 'd').replace(/\u0110/g, 'd')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || `cat-${Date.now()}`;
 
@@ -432,7 +432,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     loadData();
   };
 
-  // --- BATCH IMPORT (NHẬP KHO) HANDLERS ---
+  // --- BATCH IMPORT (STOCK IMPORT) HANDLERS ---
   const handleOpenBatchImport = (prod: UtilityProduct) => {
     setSelectedProductForBatch(prod);
     setBatchPrice(prod.current_price);
@@ -543,7 +543,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       return;
     }
 
-    // Nếu phát hiện có mã trùng -> Hiển thị modal cảnh báo hỏi xác nhận
+    // If duplicate codes are detected -> show warning confirmation modal
     if (detectedDuplicates.length > 0) {
       setDuplicateItems(detectedDuplicates);
       setPendingAllItems(allItems);
@@ -552,7 +552,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
       return;
     }
 
-    // Không có mã trùng -> nạp thẳng vào kho
+    // No duplicate codes -> import directly into inventory
     executeImportItems(allItems, 0);
   };
 
@@ -565,7 +565,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     executeImportItems(pendingUniqueItems, 0);
   };
 
-  // --- KHO CHI TIẾT ---
+  // --- DETAILED INVENTORY ---
   const handleOpenDetail = (prod: UtilityProduct) => {
     setDetailProduct(prod);
     setSelectedDetailIds([]);
@@ -625,7 +625,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
     loadData();
   };
 
-  // Toggle Hết Hàng / Còn Hàng
+  // Toggle Out of Stock / In Stock
   const handleToggleStock = (prod: UtilityProduct) => {
     const res = adminDataService.toggleProductStock(prod.id, 'utility');
     if (res.success) {
@@ -788,10 +788,10 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               <option value="STOCK">{t('admOpsBExt.ut_sortStock')}</option>
             </select>
 
-            {/* BỘ LỌC HIỂN THỊ CỘT TRỰC QUAN (ĐÃ BÁN, HÀNG CÒN, SỐ ẢO) */}
+            {/* VISUAL COLUMN DISPLAY FILTERS (SOLD, IN STOCK, VIRTUAL NUMBERS) */}
             <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
               <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">{t('admOpsBExt.ut_displayLabel')}</span>
-              {/* Nút 1: Đã bán */}
+              {/* Button 1: Sold */}
               <button
                 type="button"
                 onClick={async () => {
@@ -821,7 +821,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <span>{t('admOpsBExt.ut_soldBtn')}</span>
               </button>
 
-              {/* Nút 2: Hàng còn */}
+              {/* Button 2: In stock */}
               <button
                 type="button"
                 onClick={() => {
@@ -840,7 +840,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                 <span>{t('admOpsBExt.ut_stockBtn')}</span>
               </button>
 
-              {/* Nút 3: Số ảo Web (Chỉ hiện trong chế độ Dev nội bộ — ẩn ở Production theo D5) */}
+              {/* Button 3: Virtual Web Numbers (Internal Dev mode only — hidden in Production per D5) */}
               {Boolean((import.meta as any).env?.DEV) && (
                 <button
                   type="button"
@@ -862,7 +862,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               )}
             </div>
 
-            {/* VIEW MODE TOGGLE (NHÓM ĐẠI DIỆN VS TẤT CẢ GÓI LẺ) */}
+            {/* VIEW MODE TOGGLE (REPRESENTATIVE GROUP VS ALL INDIVIDUAL PACKAGES) */}
             <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
               <button
                 type="button"
@@ -898,7 +898,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
               </button>
             </div>
 
-            {/* Bổ Sung Số Ảo Ngẫu Nhiên (Chỉ hiện trong Dev nội bộ — ẩn ở Production theo D5) */}
+            {/* Add Random Virtual Numbers (Internal Dev mode only — hidden in Production per D5) */}
             {Boolean((import.meta as any).env?.DEV) && (
               <button
                 type="button"
@@ -1329,7 +1329,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                   </div>
 
                   <div className="text-right space-y-0.5">
-                    {/* Tầng 1: Kho Thật */}
+                    {/* Layer 1: Real Inventory */}
                     <div className="text-[11px] font-mono">
                       {showAdminStock && (
                         <>
@@ -1351,7 +1351,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                       )}
                     </div>
 
-                    {/* Tầng 2: Web FOMO (Chỉ hiện khi bật công tắc Hiện Số Ảo ở chế độ DEV) */}
+                    {/* Layer 2: Web FOMO (Only shown when Virtual Numbers toggle is enabled in DEV mode) */}
                     {isDevMode && showVirtualStats && (() => {
                       const webStock = marketingService.getDisplayStock(prod.id, displayStock);
                       const webSold = marketingService.getSoldDisplay(prod);
@@ -1407,7 +1407,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     <span>{t('admOpsBExt.ut_btnDetailFlat')}</span>
                   </button>
 
-                  {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
+                  {/* ADJUST VIRTUAL NUMBERS BUTTON (DEV-ONLY in Production) */}
                   {isDevMode && (
                     <button
                       type="button"
@@ -1422,7 +1422,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
                     </button>
                   )}
 
-                  {/* Nút Chọn Hết Hàng / Còn Hàng */}
+                  {/* Toggle Out of Stock / In Stock Button */}
                   <button
                     type="button"
                     onClick={() => handleToggleStock(prod)}
@@ -1809,7 +1809,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             )}
           </div>
 
-          {/* Warranty Configuration (Cam Kết Bảo Hành) */}
+          {/* Warranty Configuration (Warranty Commitment) */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1869,7 +1869,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         </form>
       </FormModal>
 
-      {/* BATCH IMPORT MODAL (NHẬP KHO HÀNG LOẠT) */}
+      {/* BATCH IMPORT MODAL (BULK STOCK IMPORT) */}
       <FormModal
         isOpen={isBatchOpen}
         onClose={() => setIsBatchOpen(false)}
@@ -1927,7 +1927,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         </form>
       </FormModal>
 
-      {/* KHO CHI TIẾT MODAL */}
+      {/* DETAILED INVENTORY MODAL */}
       <FormModal
         isOpen={isDetailOpen}
         onClose={() => {
@@ -2125,7 +2125,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         variant="danger"
       />
 
-      {/* CẢNH BÁO MÃ TRÙNG LẶP MODAL */}
+      {/* DUPLICATE CODES WARNING MODAL */}
       <DuplicateCodesModal
         isOpen={isDuplicateModalOpen}
         onClose={() => setIsDuplicateModalOpen(false)}
@@ -2137,7 +2137,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         newCount={pendingUniqueItems.length}
       />
 
-      {/* QUẢN LÝ DANH MỤC TIỆN ÍCH MODAL */}
+      {/* UTILITY CATEGORIES MANAGEMENT MODAL */}
       <FormModal
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
@@ -2146,7 +2146,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
         maxWidth="lg"
       >
         <div className="space-y-6">
-          {/* Form thêm mới */}
+          {/* Add new form */}
           <form onSubmit={handleCreateCategory} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <FolderPlus className="h-4 w-4 text-indigo-500" />
@@ -2209,7 +2209,7 @@ export const UtilitiesModule: React.FC<UtilitiesModuleProps> = ({ onShowToast })
             </div>
           </form>
 
-          {/* Danh sách danh mục hiện có */}
+          {/* Existing categories list */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">

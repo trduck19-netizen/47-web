@@ -4,8 +4,8 @@ export const PHYSICAL_DEFAULT_IMAGE_BASE = '/game_icons/physical-default.webp';
 export const PHYSICAL_DEFAULT_IMAGE_URL = '/game_icons/physical-default.webp?v=2';
 
 /**
- * Chuẩn hóa URL ảnh mặc định hàng vật lý kèm ?v=2 để vượt qua HTTP immutable disk cache cũ
- * từ trước commit 6b8c654 (khi file chưa tồn tại và trả SPA HTML).
+ * Normalizes the default physical product image URL with ?v=2 to bypass legacy immutable HTTP disk cache
+ * from before commit 6b8c654 (when the asset did not exist and fell back to SPA HTML).
  */
 export function normalizePhysicalDefaultUrl(url: string): string {
   if (url === PHYSICAL_DEFAULT_IMAGE_BASE) {
@@ -15,8 +15,8 @@ export function normalizePhysicalDefaultUrl(url: string): string {
 }
 
 /**
- * Loại bỏ các URL rỗng hoặc bị dựng sai từ giá trị undefined/null
- * (ví dụ `/game_icons/undefined.webp`).
+ * Strips empty URLs or malformed URLs built from undefined/null values
+ * (e.g. `/game_icons/undefined.webp`).
  */
 export function sanitizeImageUrl(url?: string | null): string {
   if (typeof url !== 'string') return '';
@@ -35,8 +35,8 @@ export function sanitizeImageUrl(url?: string | null): string {
 }
 
 /**
- * Chỉ dựng `/game_icons/${slug}.webp` khi slug là chuỗi hợp lệ;
- * ngược lại trả trực tiếp fallback để không bao giờ phát sinh URL chứa "undefined".
+ * Only constructs `/game_icons/${slug}.webp` when slug is a valid non-empty string;
+ * otherwise returns the fallback directly so URLs never contain "undefined".
  */
 export function safeGameIconUrl(
   slug?: string | null,
@@ -54,7 +54,7 @@ export function safeGameIconUrl(
 const EXTERNAL_APPLE_ICON_HOST_RE = /^https?:\/\/is\d+-ssl\.mzstatic\.com\//i;
 
 /**
- * Gắn ảnh dự phòng chống lặp vô hạn (idempotent) cho thẻ <img> khi ảnh nguồn lỗi mạng/404.
+ * Idempotently attaches a fallback image on <img> elements when source loading fails (404/network error).
  */
 export function applyImageFallback(
   img: HTMLImageElement,
@@ -67,9 +67,9 @@ export function applyImageFallback(
 }
 
 /**
- * Chuẩn hóa icon game:
- * - Nếu icon_url trỏ CDN ngoài Apple (mzstatic.com) mà có slug hợp lệ -> ưu tiên `/game_icons/<slug>.webp` nội bộ.
- * - Ngược lại dùng URL đã làm sạch hoặc `safeGameIconUrl(slug, fallback)`.
+ * Normalizes game icon URLs:
+ * - If icon_url points to external Apple CDN (mzstatic.com) and slug is valid -> prefer local `/game_icons/<slug>.webp`.
+ * - Otherwise return the sanitized URL or `safeGameIconUrl(slug, fallback)`.
  */
 export function resolveGameIconUrl(
   iconUrl?: string | null,
@@ -90,8 +90,8 @@ export function resolveGameIconUrl(
 }
 
 /**
- * Phân giải ảnh bìa chuẩn cho mọi object sản phẩm (từ sync-lite, /api/products, hoặc localStorage).
- * Ưu tiên ảnh thật đã làm sạch -> fallback `/game_icons/physical-default.webp?v=2` cho hàng vật lý -> safeGameIconUrl.
+ * Resolves the canonical cover image for any product object (from sync-lite, /api/products, or localStorage).
+ * Prefers sanitized real image -> `/game_icons/physical-default.webp?v=2` for physical goods -> safeGameIconUrl.
  */
 export function resolveProductCoverImage(
   product: any,

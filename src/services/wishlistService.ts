@@ -1,6 +1,6 @@
 /**
- * Wishlist Service - Quản lý Danh Sách Yêu Thích (Client-side & Server D1 Sync)
- * Hỗ trợ offline/khách vãng lai qua localStorage và tự động đồng bộ lên D1 khi đăng nhập.
+ * Wishlist Service - Manages user wishlists (Client-side & Server D1 Sync)
+ * Supports offline/guest browsing via localStorage and automatically syncs to D1 upon sign-in.
  */
 
 export interface WishlistTargetItem {
@@ -86,7 +86,7 @@ class WishlistService {
   }
 
   /**
-   * Lấy toàn bộ danh sách yêu thích
+   * Returns the complete wishlist
    */
   public async getWishlist(): Promise<WishlistRecord[]> {
     const token = this.getAuthToken();
@@ -99,14 +99,14 @@ class WishlistService {
   }
 
   /**
-   * Lấy số lượng yêu thích
+   * Returns total wishlist item count
    */
   public getCount(): number {
     return this.inMemoryWishlist.length;
   }
 
   /**
-   * Kiểm tra xem 1 sản phẩm/game có trong danh sách yêu thích hay không
+   * Checks whether a product/game is currently in the wishlist
    */
   public isInWishlist(targetId: string, targetType: 'game' | 'product' = 'product'): boolean {
     if (!targetId) return false;
@@ -116,7 +116,7 @@ class WishlistService {
   }
 
   /**
-   * Thêm hoặc bỏ thích (Toggle Wishlist)
+   * Adds or removes an item from the wishlist (Toggle Wishlist)
    */
   public async toggleWishlist(target: WishlistTargetItem): Promise<{
     inWishlist: boolean;
@@ -135,11 +135,11 @@ class WishlistService {
     let inWishlist = false;
 
     if (existingIdx >= 0) {
-      // Đã có -> Xóa bỏ
+      // Already present -> remove
       this.inMemoryWishlist.splice(existingIdx, 1);
       inWishlist = false;
     } else {
-      // Chưa có -> Thêm vào
+      // Not present -> add
       const newRecord: WishlistRecord = {
         id: `wsh_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`,
         target_type: type,
@@ -153,7 +153,7 @@ class WishlistService {
 
     this.saveToLocalStorage();
 
-    // Nếu đã đăng nhập, gọi API D1 đồng bộ
+    // If signed in, synchronize with D1 API
     const token = this.getAuthToken();
     if (token) {
       try {
@@ -183,12 +183,12 @@ class WishlistService {
     return {
       inWishlist,
       count: this.inMemoryWishlist.length,
-      message: inWishlist ? 'Đã thêm vào danh sách yêu thích' : 'Đã xóa khỏi danh sách yêu thích',
+      message: inWishlist ? 'Added to wishlist' : 'Removed from wishlist',
     };
   }
 
   /**
-   * Tải danh sách yêu thích từ Server D1
+   * Fetches the wishlist from D1 server
    */
   public async fetchFromServer(): Promise<WishlistRecord[]> {
     const token = this.getAuthToken();
@@ -216,7 +216,7 @@ class WishlistService {
   }
 
   /**
-   * Đồng bộ toàn bộ danh sách localStorage lên Server D1 khi người dùng vừa đăng nhập
+   * Syncs the full localStorage wishlist to D1 server after sign-in
    */
   public async syncWishlistToServer(): Promise<void> {
     const token = this.getAuthToken();
@@ -253,7 +253,7 @@ class WishlistService {
   }
 
   /**
-   * Xóa sạch danh sách yêu thích
+   * Clears the entire wishlist
    */
   public async clearWishlist(): Promise<void> {
     this.inMemoryWishlist = [];

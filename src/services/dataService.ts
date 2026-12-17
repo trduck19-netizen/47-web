@@ -90,14 +90,15 @@ export function normalizeAndDeduplicateCategories(categories: (string | null | u
   for (const c of categories) {
     if (!c) continue;
     const norm = normalizeCategory(c);
-    if (!norm || norm === 'Tất cả' || norm === 'all') continue;
+    const normAscii = normalizeAsciiLower(norm);
+    if (!norm || normAscii === 'tat ca' || normAscii === 'all') continue;
     if (!seen.has(norm)) {
       seen.add(norm);
       result.push(norm);
     }
   }
-  result.sort((a, b) => a.localeCompare(b, 'vi'));
-  return ['Tất cả', ...result];
+  result.sort((a, b) => a.localeCompare(b, 'en'));
+  return ['All', ...result];
 }
 
 class DataService {
@@ -222,7 +223,7 @@ class DataService {
         }
       } catch {}
 
-      // Reset wallets and revenue to 0 VNĐ
+      // Reset wallets and revenue to 0 VND
       const resetFlag = 'pine_client_wallet_and_revenue_reset_v5';
       if (!localStorage.getItem(resetFlag)) {
         try {
@@ -507,7 +508,7 @@ class DataService {
    * endpoint (max 100/page) when `/api/sync` returns `games_omitted: true`.
    */
   private async hydrateGamesFromCatalogApi(_maxPages: number = 12): Promise<any[]> {
-    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — skip /api/games calls so UI triggers zero 410s.
+    // Legacy Game/Giftcode portal retired (Phase 1 Wave 1.1) — skip /api/games calls so UI triggers zero 410s.
     return [];
   }
 
@@ -1139,7 +1140,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                 if (currentNews) existingLocalArticles = JSON.parse(currentNews);
               } catch {}
 
-              // Chống tụt giảm bài viết: Nếu kho máy chủ tạm thời có ít bài hơn kho cục bộ, bảo toàn bài viết chưa có trên máy chủ
+              // Prevent article count regression: if the server temporarily returns fewer articles than local cache, preserve unsynced local articles
               const serverIdSet = new Set(cleanArticles.map((a: any) => a.id));
               const serverSlugSet = new Set(cleanArticles.map((a: any) => a.slug));
               const localUnsynced = Array.isArray(existingLocalArticles)
@@ -1279,7 +1280,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
         const codeItem = {
           code: codeValue.trim(),
-          rewards: item.rewards || 'Quà tân thủ & vật phẩm ingame',
+          rewards: item.rewards || 'Starter gifts & in-game items',
           status: (isExp ? 'expired' : 'active') as 'expired' | 'active',
           expiry: item.expiresAt || (item as any).expires_at || (item as any).expiry || '',
           expiresAt: item.expiresAt || (item as any).expires_at || (item as any).expiry || '',
@@ -1375,25 +1376,25 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
           return {
             id: rawId,
-            name: g.name || 'Tựa Game',
+            name: g.name || 'Game Title',
             slug: slug,
-            publisher: g.publisher || 'Nhà phát hành chính thức',
+            publisher: g.publisher || 'Official Publisher',
             category: cat,
             rating: typeof g.rating === 'number' ? g.rating : 4.8,
             icon_url: iconUrl,
             banner_url: g.banner_url || g.bannerUrl || undefined,
             description:
               g.description ||
-              `Tổng hợp trọn bộ giftcode và mã quà tặng độc quyền của game ${g.name}. Cập nhật mới nhất 2026 trên Pine Universal Mall.`,
+              `Complete collection of giftcodes and exclusive reward codes for ${g.name}. Latest 2026 updates on Pine Universal Mall.`,
             instructions:
               g.instructions ||
-              'Bước 1: Mở game > Nhấn Avatar nhân vật\nBước 2: Chọn Cài đặt > Nhập Giftcode\nBước 3: Dán mã và nhấn Xác nhận.',
+              'Step 1: Open the game > Tap your character avatar\nStep 2: Go to Settings > Redeem Giftcode\nStep 3: Paste the code and tap Confirm.',
             platform: g.platform || 'Android, iOS, PC',
             so_giay_phep: g.so_giay_phep || (g as any).license_number || undefined,
             ngay_cap_phep: g.ngay_cap_phep || (g as any).license_date || undefined,
             license_number: (g as any).license_number || g.so_giay_phep || undefined,
             license_date: (g as any).license_date || g.ngay_cap_phep || undefined,
-            trang_thai_gp: (g as any).trang_thai_gp || (g.so_giay_phep ? 'Đã cấp phép (ABEI)' : undefined),
+            trang_thai_gp: (g as any).trang_thai_gp || (g.so_giay_phep ? 'Licensed (ABEI)' : undefined),
             release_date: relDate,
             download_android: g.download_android || (g as any).google_play_url || undefined,
             download_ios: g.download_ios || (g as any).app_store_url || undefined,
@@ -1486,7 +1487,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     pageSize: number = 24,
     bookmarks: string[] = []
   ): Promise<{ items: GameItem[]; total: number; totalPages: number; hasMore: boolean; categories?: string[] }> {
-    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — avoid /api/games 410 requests.
+    // Legacy Game/Giftcode portal retired (Phase 1 Wave 1.1) — avoid /api/games 410 requests.
     void filter;
     void page;
     void pageSize;
@@ -1664,8 +1665,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
               id: ug.slug,
               slug: ug.slug,
               name: ug.name,
-              publisher: ug.publisher || 'Nhà Phát Hành',
-              category: ug.category || 'Game Mới',
+              publisher: ug.publisher || 'Publisher',
+              category: ug.category || 'New Games',
               rating: 5,
               icon_url: sanitizeImageUrl(ug.iconUrl || ug.icon_url) || safeGameIconUrl(ug.slug, '/package-placeholder.svg'),
               codes_count: (ug.expectedCodes || []).length,
@@ -1811,8 +1812,9 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           const upper = cd.toUpperCase();
           if (!mergedMap.has(upper)) {
             let rew = c.rewards || (c as any).description || '';
-            if (!rew || /^(?:quà (?:tặng )?tân thủ(?: & vật phẩm ingame)?|phần thưởng từ nhà phát hành|thưởng của nph|🎁 phần thưởng từ nhà phát hành|quà mừng game ra mắt)$/i.test(rew.trim())) {
-              rew = 'Chưa rõ phần thưởng';
+            const rewAscii = normalizeAsciiLower(rew.trim().replace(/^🎁\s*/, ''));
+            if (!rew || /^(?:qua (?:tang )?tan thu(?: & vat pham ingame)?|phan thuong tu nha phat hanh|thuong cua nph|qua mung game ra mat)$/.test(rewAscii)) {
+              rew = 'Unknown rewards';
             }
             mergedMap.set(upper, { ...c, code: cd, rewards: rew, description: rew });
           }
@@ -1856,7 +1858,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       return memCached;
     }
 
-    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — skip /api/games fetch and return null.
+    // Legacy Game/Giftcode portal retired (Phase 1 Wave 1.1) — skip /api/games fetch and return null.
     return null;
   }
 
@@ -1865,7 +1867,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
    */
   async getBookmarkedGames(bookmarks: string[]): Promise<GameItem[]> {
     if (!bookmarks || bookmarks.length === 0) return [];
-    // Legacy Game/Giftcode portal retired (Chặng 1 Đợt 1.1) — skip /api/games fetch
+    // Legacy Game/Giftcode portal retired (Phase 1 Wave 1.1) — skip /api/games fetch
     await this.init();
     const bSet = new Set(bookmarks.map((s) => s.toLowerCase()));
     return this.games.filter((g) => bSet.has(g.id.toLowerCase()) || bSet.has(g.slug.toLowerCase()));
@@ -1886,7 +1888,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (!q) return { games: [], codes: [], totalMatches: 0 };
 
     try {
-      // 1. Thử gọi API Search D1 Unified mới
+      // 1. Try calling the unified D1 Search API
       const searchRes = await fetch(`/api/search?q=${encodeURIComponent(q)}&type=all&limit=${limit}`);
       if (searchRes.ok) {
         const searchJson = await searchRes.json();
@@ -1911,14 +1913,14 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         }
       }
 
-      // Legacy /api/games autocomplete retired (Chặng 1 Đợt 1.1)
+      // Legacy /api/games autocomplete retired (Phase 1 Wave 1.1)
     } catch {}
 
     return this.searchAllGamesAndCodes(query, limit);
   }
 
   /**
-   * Tìm kiếm Server D1 đa tầng (Game & Sản phẩm Store Products)
+   * Multi-tier D1 server search (Games & Store Products)
    */
   async searchUnifiedServer(params: {
     q: string;
@@ -2042,17 +2044,19 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         : (poolCount + claimed);
 
       // Admin configured title is the Single Source of Truth
-      const normalizedTitle = gw.title && gw.title.trim() !== '' && gw.title !== '1 code ngẫu nhiên bất kỳ' && gw.title !== '1 code riêng ngẫu nhiên'
+      const titleAscii = normalizeAsciiLower(gw.title || '');
+      const normalizedTitle = gw.title && gw.title.trim() !== '' && titleAscii !== '1 code ngau nhien bat ky' && titleAscii !== '1 code rieng ngau nhien'
         ? gw.title.trim()
-        : (gw.game_name ? `Code riêng ${gw.game_name.trim()}` : 'Code riêng');
+        : (gw.game_name ? `Exclusive Code ${gw.game_name.trim()}` : 'Exclusive Code');
 
+      const rewardsAscii = normalizeAsciiLower(gw.rewards || '');
       const normalizedRewards = (
-        gw.rewards === 'code riêng ngẫu nhiên' ||
-        gw.rewards === 'Code ngẫu nhiên từ NPH' ||
-        gw.rewards === 'Code ngẫu nhiên bất kỳ' ||
-        gw.rewards === '1 code ngẫu nhiên' ||
+        rewardsAscii === 'code rieng ngau nhien' ||
+        rewardsAscii === 'code ngau nhien tu nph' ||
+        rewardsAscii === 'code ngau nhien bat ky' ||
+        rewardsAscii === '1 code ngau nhien' ||
         !gw.rewards
-      ) ? 'Code ngẫu nhiên' : gw.rewards;
+      ) ? 'Random Code' : gw.rewards;
 
       return {
         ...gw,
@@ -2101,15 +2105,15 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   async claimGiveaway(campaignId: string): Promise<{ success: boolean; code?: string; message?: string }> {
     const giveaways = this.getGiveaways();
     const campaign = giveaways.find((c) => c.id === campaignId);
-    if (!campaign) return { success: false, message: 'Chiến dịch không tồn tại.' };
+    if (!campaign) return { success: false, message: 'Campaign does not exist.' };
 
     if (campaign.is_active === false || campaign.status === 'ENDED' || campaign.status === 'PAUSED' || campaign.status === 'CLOSED') {
-      return { success: false, message: 'Đợt phát code này hiện đã tạm hết mã hoặc đang tạm đóng. Vui lòng quay lại vào đợt sau!' };
+      return { success: false, message: 'This giveaway drop is currently out of codes or paused. Please check back for the next drop!' };
     }
 
     const user = this.getCurrentUser();
     if (!user) {
-      return { success: false, message: 'Vui lòng đăng nhập tài khoản để giật mã quà tặng.' };
+      return { success: false, message: 'Please sign in to claim giveaway codes.' };
     }
 
     const nowMs = Date.now();
@@ -2121,7 +2125,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       if (!isNaN(startMs) && nowMs < startMs) {
         return {
           success: false,
-          message: `Sự kiện chưa bắt đầu. Thời gian mở: ${new Date(startMs).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+          message: `Event has not started yet. Opens at: ${new Date(startMs).toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
         };
       }
     }
@@ -2131,7 +2135,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       if (!isNaN(endMs) && nowMs > endMs) {
         return {
           success: false,
-          message: `Sự kiện đã kết thúc vào ${new Date(endMs).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+          message: `Event ended on ${new Date(endMs).toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
         };
       }
     }
@@ -2147,7 +2151,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           if (ageDays < minAgeDays) {
             return {
               success: false,
-              message: `Tài khoản của bạn mới được tạo ${Math.max(0, ageDays)} ngày. Yêu cầu tham gia sự kiện này tối thiểu là ${minAgeDays} ngày tuổi.`,
+              message: `Your account is ${Math.max(0, ageDays)} days old. This event requires an account at least ${minAgeDays} days old.`,
             };
           }
         }
@@ -2174,7 +2178,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         success: false,
         code: myClaims[0]?.code_value,
         alreadyClaimed: true,
-        message: `Bạn đã nhận đủ giới hạn tối đa (${myClaims.length}/${effectiveMaxPerUser} mã) cho sự kiện này.`,
+        message: `You have reached the maximum claim limit (${myClaims.length}/${effectiveMaxPerUser} codes) for this event.`,
       };
     }
 
@@ -2193,19 +2197,19 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         if (remainingCooldownMs > 0) {
           const remHours = Math.floor(remainingCooldownMs / (1000 * 60 * 60));
           const remMins = Math.ceil((remainingCooldownMs % (1000 * 60 * 60)) / (1000 * 60));
-          const waitStr = remHours > 0 ? `${remHours} giờ ${remMins} phút` : `${remMins} phút`;
+          const waitStr = remHours > 0 ? `${remHours}h ${remMins}m` : `${remMins}m`;
           const cdDisplayStr = cooldownMinutes >= 60 && cooldownMinutes % 60 === 0
             ? `${cooldownMinutes / 60}h`
-            : `${cooldownMinutes} phút`;
+            : `${cooldownMinutes}m`;
           return {
             success: false,
-            message: `Bạn đang trong thời gian hồi chiêu (${cdDisplayStr}). Vui lòng quay lại sau ${waitStr} để giật mã tiếp theo.`,
+            message: `You are on cooldown (${cdDisplayStr}). Please come back in ${waitStr} to claim the next code.`,
           };
         }
       }
     }
 
-    // 4.1 Pre-check Global Release Interval / Global Queue Cooldown (Toàn web chờ giữa 2 lần giật)
+    // 4.1 Pre-check Global Release Interval / Global Queue Cooldown (site-wide wait between claims)
     const globalCooldownSeconds = isAdmin ? 0 : Math.max(0, Number(campaign.global_cooldown_seconds || 0));
     if (globalCooldownSeconds > 0 && campaign.last_global_claim_at) {
       const lastGlobalMs = new Date(campaign.last_global_claim_at).getTime();
@@ -2216,17 +2220,17 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           const remTotalSec = Math.ceil(remainingGlobalMs / 1000);
           const remMin = Math.floor(remTotalSec / 60);
           const remSec = remTotalSec % 60;
-          const waitStr = remMin > 0 ? `${remMin} phút ${remSec > 0 ? `${remSec} giây` : ''}`.trim() : `${remSec} giây`;
+          const waitStr = remMin > 0 ? `${remMin}m ${remSec > 0 ? `${remSec}s` : ''}`.trim() : `${remSec}s`;
 
-          const lastClaimer = String(campaign.last_claimer_name || '').trim() || 'đồng đạo trước';
+          const lastClaimer = String(campaign.last_claimer_name || '').trim() || 'a previous member';
           let cdMsg = String(campaign.custom_cooldown_msg || '').trim();
           if (!cdMsg) {
-            cdMsg = 'Đợt phát trước đạo hữu {last_user} đã nhanh tay đi trước, đạo hữu vui lòng đợi {time_left} rồi thử sức lại.';
+            cdMsg = 'In the previous drop, {last_user} claimed first. Please wait {time_left} and try again.';
           }
           cdMsg = cdMsg
             .replace(/\{last_user\}|\{claimer\}|\{last_claimer\}|\{last_claimer_name\}|\{user\}/gi, lastClaimer)
             .replace(/\{time_left\}/gi, waitStr)
-            .replace(/\{seconds\}|\{sec\}/gi, `${remTotalSec} giây`);
+            .replace(/\{seconds\}|\{sec\}/gi, `${remTotalSec}s`);
 
           return {
             success: false,
@@ -2279,7 +2283,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             }
             break;
           } else if (res.status === 401) {
-            lastErrorMessage = 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.';
+            lastErrorMessage = 'Your sign-in session is invalid or expired. Please sign in again.';
             break;
           }
         } catch (fetchErr: any) {
@@ -2301,8 +2305,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
         if (returnedCode) {
           const nowClaimIso = serverData.last_global_claim_at || new Date().toISOString();
-          // Cập nhật ngay lập tức kho thật giveaway trong local storage (-1 còn lại, +1 đã giật, cập nhật last_global_claim_at)
-          const currentClaimerName = (user as any).displayName || user.username || (user.email ? user.email.split('@')[0] : 'Đạo hữu');
+          // Immediately update real giveaway stock in local storage (-1 remaining, +1 claimed, update last_global_claim_at)
+          const currentClaimerName = (user as any).displayName || user.username || (user.email ? user.email.split('@')[0] : 'Member');
           const allGiveaways = this.getGiveaways();
           const updatedGiveaways = allGiveaways.map((g) =>
             g.id === campaignId
@@ -2327,11 +2331,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             const newRecord: ClaimedCodeRecord = {
               id: `claim_${Date.now()}`,
               campaign_id: campaignId,
-              game_name: campaign.game_name || serverData.campaign?.game_name || 'Sự Kiện',
+              game_name: campaign.game_name || serverData.campaign?.game_name || 'Event',
               game_slug: campaign.game_slug || serverData.campaign?.game_slug || '',
               game_icon_url: campaign.game_icon_url || '',
               code_value: returnedCode,
-              rewards: campaign.rewards || serverData.campaign?.rewards || 'Quà tặng sự kiện',
+              rewards: campaign.rewards || serverData.campaign?.rewards || 'Event reward',
               claimed_at: nowClaimIso,
             };
             claimedList.unshift(newRecord);
@@ -2360,7 +2364,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             userClaimsCount: serverData.userClaimsCount,
             last_global_claim_at: nowClaimIso,
             last_claimer_name: serverData.lastClaimerName || currentClaimerName,
-            message: serverData.message || (serverData.alreadyClaimed ? `Mã của bạn: ${returnedCode}` : 'Chúc mừng! Bạn đã nhận giftcode sự kiện thành công.'),
+            message: serverData.message || (serverData.alreadyClaimed ? `Your code: ${returnedCode}` : 'Congratulations! You have successfully claimed the event giftcode.'),
           };
         } else {
           // If server reported global cooldown active, sync last_global_claim_at & last_claimer_name
@@ -2388,7 +2392,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             remainingSeconds: serverData.remainingSeconds,
             alreadyClaimed: Boolean(serverData.alreadyClaimed),
             isAdminBypass: Boolean(serverData.isAdminBypass),
-            message: serverData.message || 'Không thể nhận mã lúc này. Mã quà tặng có thể đã hết hoặc sự kiện đã tạm đóng.',
+            message: serverData.message || 'Unable to claim a code right now. Codes may be depleted or the event may be paused.',
           };
         }
       }
@@ -2400,7 +2404,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
     return {
       success: false,
-      message: lastErrorMessage || 'Không thể kết nối đến máy chủ xử lý nhận quà. Vui lòng kiểm tra kết nối mạng và thử lại.',
+      message: lastErrorMessage || 'Unable to connect to the giveaway claim server. Please check your network connection and try again.',
     };
   }
 
@@ -2410,7 +2414,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
     const guestUser: UserProfile = {
       id: `usr_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-      username: 'Game Thủ Miễn Phí',
+      username: 'Free Gamer',
       email: 'guest@universal-mall-shop.pages.dev',
       role: 'user',
       wallet_balance: 0,
@@ -2507,15 +2511,15 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
   // --- STORE & PAID CODES SYSTEM ---
   /**
-   * Tải lại tồn kho thật (stock_quantity) của sản phẩm từ máy chủ thời gian thực.
-   * D1 là nguồn chân lý (SSOT), trả về đúng số hàng thực tế còn trong kho.
+   * Reload real product stock (stock_quantity) from the server in real time.
+   * D1 is the Single Source of Truth (SSOT), returning exact remaining inventory.
    */
   async refreshRealStock(productId: string): Promise<number | null> {
     if (!productId) return null;
     const cleanId = String(productId).trim();
 
     try {
-      // 1. Nếu là Tiện ích (ut_...)
+      // 1. Utility product (ut_...)
       if (cleanId.startsWith('ut_')) {
         const res = await fetch(`/api/sync?key=wcg_admin_utilities_v4&fresh=1&_t=${Date.now()}`);
         if (res.ok) {
@@ -2530,7 +2534,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           }
         }
       } else {
-        // 2. Gói cửa hàng (sp_... hoặc gói nạp game)
+        // 2. Store package (sp_... or game top-up pack)
         const res = await fetch(`/api/sync-lite?fresh=1&_t=${Date.now()}`);
         if (res.ok) {
           const json = await res.json();
@@ -2569,7 +2573,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       console.warn('[dataService] refreshRealStock error:', err);
     }
 
-    // Fallback: Tìm trong dữ liệu hiện có nếu fetch thất bại
+    // Fallback: search in local cached data if fetch fails
     try {
       const allSp = this.getStoreProducts();
       let localSp = allSp.find((p) => p.id === cleanId || (p as any).sku === cleanId);
@@ -2612,7 +2616,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
     const activePreset = customPresetId || this.getProductCategoriesConfig().activePresetId || 'universal';
 
-    // Nếu chọn preset đa ngành mẫu (Thời trang, Mỹ phẩm, Công nghệ, Dịch vụ):
+    // When a multi-industry preset is selected (Fashion, Beauty, Tech, Services):
     if (activePreset && activePreset !== 'gaming') {
       const presetProds = getIndustryPresetProducts(activePreset);
       if (presetProds && presetProds.length > 0) {
@@ -2760,7 +2764,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       }
       return {
         success: false,
-        message: `Máy chủ phản hồi lỗi HTTP ${res.status}. Vui lòng thử lại sau giây lát.`,
+        message: `Server responded with HTTP ${res.status}. Please try again shortly.`,
       };
     } catch (err: any) {
       const lastErrorMessage = err?.message || '';
@@ -2768,8 +2772,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         success: false,
         message:
           lastErrorMessage && !lastErrorMessage.toLowerCase().includes('fetch')
-            ? `Lỗi máy chủ: ${lastErrorMessage}`
-            : 'Không thể kết nối đến máy chủ xử lý đơn hàng. Vui lòng kiểm tra đường truyền và thử lại.',
+            ? `Server error: ${lastErrorMessage}`
+            : 'Unable to connect to the order server. Please check your connection and try again.',
       };
     }
   }
@@ -2817,11 +2821,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (!prod && (options as any)?.productFallback) {
       prod = (options as any).productFallback;
     }
-    if (!prod) return { success: false, message: 'Sản phẩm không tồn tại.' };
+    if (!prod) return { success: false, message: 'Product does not exist.' };
 
     const user = this.getCurrentUser();
     if (!user) {
-      return { success: false, message: 'Vui lòng đăng nhập tài khoản để thực hiện mua hàng.' };
+      return { success: false, message: 'Please sign in to place an order.' };
     }
 
     const qty = Math.max(1, Math.min(999, Math.floor(quantity || 1)));
@@ -2831,13 +2835,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (options?.expectedTotalPrice !== undefined) {
       totalPrice = Math.round(Number(options.expectedTotalPrice));
       if (!Number.isFinite(totalPrice) || totalPrice < 0 || (!hasVoucher && totalPrice === 0)) {
-        return { success: false, message: 'Giá sản phẩm không hợp lệ.' };
+        return { success: false, message: 'Invalid product price.' };
       }
       unitPrice = qty > 0 ? Math.round(totalPrice / qty) : totalPrice;
     } else {
       unitPrice = options?.expectedPrice !== undefined ? Number(options.expectedPrice) : (Number(prod.current_price) || 0);
       if (!Number.isFinite(unitPrice) || unitPrice < 0 || (!hasVoucher && unitPrice === 0)) {
-        return { success: false, message: 'Giá sản phẩm không hợp lệ.' };
+        return { success: false, message: 'Invalid product price.' };
       }
       totalPrice = unitPrice * qty;
     }
@@ -2854,19 +2858,19 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (pMethod === 'wallet' && finalAmount > 0 && currentBal <= 0) {
       return {
         success: false,
-        message: 'Số dư ví hiện tại là 0. Vui lòng nạp thêm tiền để thanh toán.',
+        message: 'Your wallet balance is 0. Please top up to complete payment.',
       };
     }
 
     if (pMethod === 'wallet' && finalAmount > 0 && currentBal < finalAmount) {
       return {
         success: false,
-        message: `Số dư ví không đủ. Cần ${finalAmount.toLocaleString('vi-VN')} Core (bao gồm phí vận chuyển), ví hiện có ${currentBal.toLocaleString('vi-VN')} Core.`,
+        message: `Insufficient wallet balance. Required ${finalAmount.toLocaleString('en-US')} Core (including shipping), available ${currentBal.toLocaleString('en-US')} Core.`,
       };
     }
 
-    // --- ĐẶT HÀNG TRÊN MÁY CHỦ CLOUDFLARE PAGES FUNCTIONS (CẢ HÀNG SỐ VÀ HÀNG VẬT LÝ) ---
-    // Tuyệt đối KHÔNG tự tạo đơn vật lý giả chỉ nằm trong localStorage trình duyệt.
+    // --- SUBMIT ORDER TO CLOUDFLARE PAGES FUNCTIONS (BOTH DIGITAL AND PHYSICAL GOODS) ---
+    // Never fabricate a localStorage-only mock physical order in the browser.
     let finalKey = idempotencyKey;
     if (!finalKey) {
       if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -2912,7 +2916,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     } catch (e: any) {
       return {
         success: false,
-        message: 'Lỗi trong quá trình gửi yêu cầu tạo đơn hàng: ' + (e?.message || 'Không xác định'),
+        message: 'Error submitting order request: ' + (e?.message || 'Unknown error'),
       };
     }
 
@@ -2965,7 +2969,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           balanceBefore: currentBal,
           balanceAfter: user.wallet_balance,
           status: 'COMPLETED',
-          description: `Thanh toán ${qty}x ${prod.title}`,
+          description: `Payment for ${qty}x ${prod.title}`,
           createdAt: serverRes.order.created_at || new Date().toISOString(),
         };
         txs.unshift(purchaseTx);
@@ -2982,7 +2986,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       return {
         success: true,
         order: serverRes.order,
-        message: serverRes.message || `Thanh toán thành công ${qty} mã! Đã giao hàng tức thì.`,
+        message: serverRes.message || `Payment successful for ${qty} code(s)! Delivered instantly.`,
         newBalance: user.wallet_balance,
         remainingBalance: user.wallet_balance,
       };
@@ -2990,7 +2994,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
     return {
       success: false,
-      message: serverRes?.message || 'Giao dịch không thành công. Máy chủ không thể xử lý đơn hàng này.',
+      message: serverRes?.message || 'Transaction failed. The server could not process this order.',
     };
   }
 
@@ -3017,7 +3021,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     }
   }
 
-  // --- UTILITIES SYSTEM (TIỆN ÍCH & DỊCH VỤ SỐ NGOÀI LỀ) ---
+  // --- UTILITIES SYSTEM (DIGITAL UTILITIES & SERVICES) ---
   getUtilityProducts(): UtilityProduct[] {
     let utilities: UtilityProduct[] | null = null;
     let deletedSet = new Set<string>(['sp_idle-cat-gunner_mw5yrnka']);
@@ -3091,10 +3095,10 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
   getUtilityCategories(): UtilityCategory[] {
     const defaultCats: UtilityCategory[] = [
-      { id: 'account', label: 'Tài khoản Premium', icon: '📺', isSystem: true },
-      { id: 'key', label: 'Key Bản Quyền', icon: '🔑', isSystem: true },
+      { id: 'account', label: 'Premium Accounts', icon: '📺', isSystem: true },
+      { id: 'key', label: 'License Keys', icon: '🔑', isSystem: true },
       { id: 'tool', label: 'Tool & Game Mod', icon: '🛠️', isSystem: true },
-      { id: 'service', label: 'Dịch vụ Số / VPS', icon: '🖥️', isSystem: true },
+      { id: 'service', label: 'Digital Services / VPS', icon: '🖥️', isSystem: true },
     ];
     let list: UtilityCategory[] = [...defaultCats];
     try {
@@ -3133,10 +3137,10 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
   getStoreCategories(): StoreCategory[] {
     const defaultCats: StoreCategory[] = [
-      { id: 'pack', label: 'Gói nạp', icon: '📦', isSystem: true },
-      { id: 'monthly', label: 'Thẻ tháng / Pass', icon: '🎫', isSystem: true },
+      { id: 'pack', label: 'Top-up Packs', icon: '📦', isSystem: true },
+      { id: 'monthly', label: 'Monthly Cards / Passes', icon: '🎫', isSystem: true },
       { id: 'gift', label: 'Code VIP', icon: '🎁', isSystem: true },
-      { id: 'account', label: 'Tài khoản', icon: '🎮', isSystem: true },
+      { id: 'account', label: 'Accounts', icon: '🎮', isSystem: true },
     ];
     let list: StoreCategory[] = [...defaultCats];
     try {
@@ -3181,17 +3185,17 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   ): Promise<{ success: boolean; order?: OrderRecord; message?: string }> {
     const utilities = this.getUtilityProducts();
     const prod = utilities.find((p) => p.id === utilityId || p.sku === utilityId || p.title === utilityId);
-    if (!prod) return { success: false, message: 'Sản phẩm tiện ích không tồn tại.' };
+    if (!prod) return { success: false, message: 'Utility product does not exist.' };
 
     const user = this.getCurrentUser();
     if (!user) {
-      return { success: false, message: 'Vui lòng đăng nhập tài khoản để thực hiện mua tiện ích.' };
+      return { success: false, message: 'Please sign in to purchase utility products.' };
     }
 
     const qty = Math.max(1, Math.min(999, Math.floor(quantity || 1)));
     const unitPrice = Number(prod.current_price) || 0;
     if (unitPrice <= 0) {
-      return { success: false, message: 'Giá sản phẩm tiện ích không hợp lệ.' };
+      return { success: false, message: 'Invalid utility product price.' };
     }
     const totalPrice = unitPrice * qty;
 
@@ -3200,7 +3204,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     if (currentBal < totalPrice) {
       return {
         success: false,
-        message: `Số dư ví không đủ. Cần ${totalPrice.toLocaleString('vi-VN')} Core nhưng ví hiện có ${currentBal.toLocaleString('vi-VN')} Core. Vui lòng nạp thêm Core để thanh toán.`,
+        message: `Insufficient wallet balance. Required ${totalPrice.toLocaleString('en-US')} Core, available ${currentBal.toLocaleString('en-US')} Core. Please top up Core to pay.`,
       };
     }
 
@@ -3236,7 +3240,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     } catch (e: any) {
       return {
         success: false,
-        message: 'Lỗi trong quá trình gửi yêu cầu tạo đơn hàng: ' + (e?.message || 'Không xác định'),
+        message: 'Error submitting order request: ' + (e?.message || 'Unknown error'),
       };
     }
 
@@ -3282,7 +3286,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           balanceBefore: currentBal,
           balanceAfter: user.wallet_balance,
           status: 'COMPLETED',
-          description: `Thanh toán ${qty}x ${prod.title}`,
+          description: `Payment for ${qty}x ${prod.title}`,
           createdAt: serverRes.order.created_at || new Date().toISOString(),
         };
         txs.unshift(purchaseTx);
@@ -3299,13 +3303,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       return {
         success: true,
         order: serverRes.order,
-        message: serverRes.message || `Thanh toán thành công ${qty} sản phẩm! Đã giao hàng tức thì.`,
+        message: serverRes.message || `Payment successful for ${qty} item(s)! Delivered instantly.`,
       };
     }
 
     return {
       success: false,
-      message: serverRes?.message || 'Không thể tạo đơn hàng tiện ích lúc này. Vui lòng thử lại sau.',
+      message: serverRes?.message || 'Unable to create utility order right now. Please try again later.',
     };
   }
 
@@ -3444,7 +3448,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         try { sessionStorage.removeItem(k); } catch {}
       });
 
-      // Xóa session_token / sessionToken khỏi bản ghi thành viên trong pine_admin_members_v4
+      // Strip session_token / sessionToken from member records in pine_admin_members_v4
       const membersRaw = localStorage.getItem('pine_admin_members_v4');
       if (membersRaw) {
         try {
@@ -3491,7 +3495,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       const user: UserProfile = JSON.parse(data);
       if (!user || !user.id) return null;
 
-      // SỬA 1: Kiểm tra còn token không — tính cả user.session_token lẫn pine_auth_token ở 3 chỗ lưu trữ
+      // FIX 1: Check whether a token still exists across user.session_token and pine_auth_token in all 3 storage tiers
       const isGuest = user.id.startsWith('guest_') || user.role === 'guest';
       if (!isGuest) {
         let storageToken = '';
@@ -3655,7 +3659,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         balanceBefore,
         balanceAfter: user.wallet_balance,
         status: 'COMPLETED',
-        note: 'Nạp tiền vào ví tài khoản',
+        note: 'Wallet top-up',
         createdAt: new Date().toISOString(),
       };
       txs.unshift(newTx);
@@ -3737,7 +3741,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   ): boolean {
     if (!gameSlug || !code) return false;
     const cleanCode = code.trim().toUpperCase();
-    const cleanRewards = rewards.trim() || 'Mã đóng góp từ cộng đồng';
+    const cleanRewards = rewards.trim() || 'Community-contributed code';
 
     // 1. Add to local custom codes for instant visual feedback
     const customCodes = this.getLocalCustomCodes();
@@ -3768,11 +3772,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         codeValue: cleanCode,
         gameSlug,
-        submitterName: submitterName || 'Game thủ Cộng đồng',
+        submitterName: submitterName || 'Community Member',
         submitterEmail: submitterEmail || 'user@universal-mall-shop.pages.dev',
         rewards: cleanRewards,
         status: 'PENDING',
-        notes: 'Đóng góp trực tuyến từ web khách',
+        notes: 'Submitted online from storefront',
         submittedAt: new Date().toISOString(),
       };
       submissions.unshift(newSub);
@@ -3794,8 +3798,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           if (banner) {
             return {
               id: banner.id || 'announcement_banner',
-              title: banner.title !== undefined ? banner.title : '🎁 Sự Kiện Tân Thủ: Đăng ký nhận ngay 50.000đ vào ví trải nghiệm!',
-              content: banner.content !== undefined ? banner.content : 'Khuyến mãi nạp đầu tặng 20% giá trị qua cổng SePay MBBank.',
+              title: banner.title !== undefined ? banner.title : '🎁 Welcome Event: Sign up and receive 50,000 VND trial wallet bonus!',
+              content: banner.content !== undefined ? banner.content : 'First deposit bonus: +20% value via SePay MBBank gateway.',
               isActive: banner.isActive !== false,
             };
           }
@@ -3804,8 +3808,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     } catch {}
     return {
       id: 'default_banner',
-      title: '🎁 Sự Kiện Tân Thủ: Đăng ký nhận ngay 50.000đ vào ví trải nghiệm!',
-      content: 'Khuyến mãi nạp đầu tặng 20% giá trị qua cổng SePay MBBank.',
+      title: '🎁 Welcome Event: Sign up and receive 50,000 VND trial wallet bonus!',
+      content: 'First deposit bonus: +20% value via SePay MBBank gateway.',
       isActive: true,
     };
   }
@@ -3909,7 +3913,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             adminPortalName: activeBrand.adminPortalName,
             aiBrandName: activeBrand.aiBrandName,
             coreUnitName: activeBrand.coreUnitName,
-            portalSubtitle: activeBrand.taglineVi || bExtra.portalSubtitle || 'Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng',
+            portalSubtitle: activeBrand.taglineVi || bExtra.portalSubtitle || 'Authentic Multi-Industry E-Commerce Marketplace',
             taglineEn: activeBrand.taglineEn,
             copyrightHolder: activeBrand.copyrightHolder,
             hotline: activeBrand.supportHotline || bExtra.hotline || footer?.extraData?.supportHotline || '0987.654.321',
@@ -3972,16 +3976,16 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     };
   }
 
-  // Universal Product Categories Configuration (Đa Ngành Hàng)
+  // Universal Product Categories Configuration (Multi-Industry)
   getProductCategoriesConfig(): ProductCategoriesConfig {
     try {
       if (typeof window !== 'undefined') {
-        // 1. Kiểm tra trực tiếp key wcg_admin_categories_config
+        // 1. Check pine_admin_categories_config key directly
         const saved = localStorage.getItem('pine_admin_categories_config');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed && Array.isArray(parsed.categories) && parsed.categories.length > 0) {
-            // Nếu là preset gaming cũ (kiếm hiệp, tiên hiệp...), tự động chuyển sang universal đa ngành
+            // Migrate legacy gaming preset automatically to the multi-industry universal preset
             if (parsed.activePresetId === 'gaming' || parsed.categories.some((c: any) => c.id === 'kiem-hiep-tien-hiep')) {
               return getDefaultCategoriesConfig('universal');
             }
@@ -3989,13 +3993,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
               activePresetId: parsed.activePresetId || 'universal',
               categories: parsed.categories,
               searchSuggestions: Array.isArray(parsed.searchSuggestions) ? parsed.searchSuggestions : [],
-              footerCategoryTitle: parsed.footerCategoryTitle || 'Chuyên Mục Hàng Đầu',
-              headerCategoryTitle: parsed.headerCategoryTitle || 'Tất Cả Danh Mục',
+              footerCategoryTitle: parsed.footerCategoryTitle || 'Top Categories',
+              headerCategoryTitle: parsed.headerCategoryTitle || 'All Categories',
             };
           }
         }
 
-        // 2. Fallback kiểm tra trong wcg_admin_content_v4 nếu được lưu dạng ContentItem
+        // 2. Fallback check in pine_admin_content_v4 if stored as a ContentItem
         const contentSaved = localStorage.getItem('pine_admin_content_v4');
         if (contentSaved) {
           const items = JSON.parse(contentSaved);
@@ -4009,8 +4013,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                 activePresetId: catItem.extraData.activePresetId || 'universal',
                 categories: catItem.extraData.categories,
                 searchSuggestions: Array.isArray(catItem.extraData.searchSuggestions) ? catItem.extraData.searchSuggestions : [],
-                footerCategoryTitle: catItem.extraData.footerCategoryTitle || 'Chuyên Mục Hàng Đầu',
-                headerCategoryTitle: catItem.extraData.headerCategoryTitle || 'Tất Cả Danh Mục',
+                footerCategoryTitle: catItem.extraData.footerCategoryTitle || 'Top Categories',
+                headerCategoryTitle: catItem.extraData.headerCategoryTitle || 'All Categories',
               };
             }
           }
@@ -4289,7 +4293,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         balancePollerGate.recordSuccess();
       }
       if (res.status === 403) {
-        // Account banned -> xóa phiên và đồng bộ đăng xuất toàn bộ các tab đang mở
+        // Account banned -> clear session and broadcast logout across all open tabs
         this.clearUserMultiTier();
         try {
           localStorage.removeItem('pine_auth_token');
@@ -4301,7 +4305,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       }
 
       if (res.status === 401) {
-        // Phiên hết hạn / token không còn hợp lệ trên D1 -> xóa ngay token cũ và đồng bộ đăng xuất đa tab
+        // Session expired / token invalidated on D1 -> clear stale token immediately and sync logout across tabs
         this.clearUserMultiTier();
         try {
           localStorage.removeItem('pine_auth_token');
@@ -4322,7 +4326,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
             (user.username && data.user.username?.toLowerCase() === user.username?.toLowerCase()));
 
         if (matchesUser) {
-          // Chống race condition: nếu người dùng đã bấm đăng xuất hoặc đổi sang tài khoản khác trong lúc /api/auth/me đang chờ -> bỏ qua!
+          // Race-condition guard: if the user signed out or switched accounts while /api/auth/me was in flight -> ignore!
           const latestUser = this.getCurrentUser();
           if (
             startEpoch !== this.logoutEpoch ||
@@ -4375,7 +4379,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                       id: oKey,
                       product_id: o.productId || o.utilityId || o.id,
                       product_title: o.productTitle || o.title,
-                      game_name: o.gameName || 'Hệ thống',
+                      game_name: o.gameName || 'System',
                       amount: o.amount,
                       quantity: o.quantity || 1,
                       unit_price: o.unitPrice || o.amount,
@@ -4447,11 +4451,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                     claimMap.set(key, {
                       id: c.id || existing?.id || `claim_${Date.now()}`,
                       campaign_id: c.campaign_id || existing?.campaign_id,
-                      game_name: c.game_name || existing?.game_name || 'Sự Kiện',
+                      game_name: c.game_name || existing?.game_name || 'Event',
                       game_slug: c.game_slug || existing?.game_slug || '',
                       game_icon_url: c.game_icon_url || existing?.game_icon_url || '',
                       code_value: c.code_value || existing?.code_value,
-                      rewards: c.rewards || existing?.rewards || 'Quà tặng sự kiện',
+                      rewards: c.rewards || existing?.rewards || 'Event reward',
                       claimed_at: c.claimed_at || existing?.claimed_at || new Date().toISOString(),
                     });
                   }
@@ -4618,7 +4622,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   async verifyEmail(code?: string, action?: string): Promise<{ success: boolean; message: string; email_verified?: boolean; maskedEmail?: string }> {
     const user = this.getCurrentUser();
     if (!user) {
-      return { success: false, message: 'Vui lòng đăng nhập trước khi xác minh email.' };
+      return { success: false, message: 'Please sign in before verifying your email.' };
     }
 
     const token =
@@ -4652,19 +4656,19 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         }
         return {
           success: true,
-          message: data.message || 'Xác minh email thành công!',
+          message: data.message || 'Email verified successfully!',
           email_verified: !!data.email_verified,
           maskedEmail: data.maskedEmail,
         };
       }
       return {
         success: false,
-        message: data.message || 'Không thể xác minh email. Vui lòng thử lại sau.',
+        message: data.message || 'Unable to verify email. Please try again later.',
       };
     } catch (e: any) {
       return {
         success: false,
-        message: 'Lỗi kết nối khi xác minh email: ' + (e?.message || 'Không xác định'),
+        message: 'Connection error while verifying email: ' + (e?.message || 'Unknown error'),
       };
     }
   }
@@ -4765,8 +4769,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           message:
             payload?.message ||
             (response.status === 403
-              ? 'Mục đăng ký Thuê / Mua Sàn hiện đang tạm ẩn.'
-              : `Không thể gửi hồ sơ (HTTP ${response.status}).`),
+              ? 'Marketplace Rent / Buy inquiry is currently unavailable.'
+              : `Unable to submit inquiry (HTTP ${response.status}).`),
         };
       }
 
@@ -4784,13 +4788,13 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         lead: newLead,
         message:
           payload?.message ||
-          'Đăng ký tư vấn thành công! Chuyên viên sẽ liên hệ với bạn trong vòng 15 phút qua Zalo/SĐT.',
+          'Consultation request submitted! A specialist will contact you within 15 minutes via Zalo/phone.',
       };
     } catch (e: any) {
       return {
         success: false,
         lead: newLead,
-        message: 'Lỗi gửi hồ sơ tới máy chủ: ' + (e?.message || 'Không xác định'),
+        message: 'Failed to submit inquiry to server: ' + (e?.message || 'Unknown error'),
       };
     }
   }

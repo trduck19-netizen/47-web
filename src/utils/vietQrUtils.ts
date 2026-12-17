@@ -85,8 +85,8 @@ export function removeVietnameseAccents(str: string): string {
   return (str || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D');
 }
 
 export function tlv(tag: string, value: string): string {

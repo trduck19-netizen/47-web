@@ -57,16 +57,16 @@ class HomepageSectionsService {
   }
 
   private initBackgroundSync(): void {
-    // Không chạy background poll /api/homepage-sections trên cổng Admin
+    // Do not run background /api/homepage-sections polling on the Admin portal
     if (this.isAdminPortalContext()) {
       this.isLoaded = true;
       return;
     }
 
-    // 1. Tải ngay lần đầu tiên
+    // 1. Fetch immediately on startup
     this.fetchSections(true);
 
-    // 2. Tự động kiểm tra cập nhật định kỳ mỗi 120s ± 15% jitter (CHỈ khi tab hiển thị + cross-tab gate + ETag/304)
+    // 2. Periodically poll every 120s +/- 15% jitter (ONLY while tab is visible + cross-tab gate + ETag/304)
     if (!this.pollTimer) {
       const scheduleNextSectionsPoll = () => {
         this.pollTimer = setTimeout(() => {
@@ -86,7 +86,7 @@ class HomepageSectionsService {
       scheduleNextSectionsPoll();
     }
 
-    // 3. Tải lại ngay khi người dùng chuyển tab hoặc quay lại cửa sổ (cooldown 25s)
+    // 3. Revalidate when user switches back to the tab or refocuses the window (25s cooldown)
     window.addEventListener('visibilitychange', () => {
       if (
         document.visibilityState === 'visible' &&
@@ -246,9 +246,9 @@ class HomepageSectionsService {
         }
         return { success: true };
       }
-      return { success: false, error: data.error || 'Không thể lưu cấu hình.' };
+      return { success: false, error: data.error || 'Unable to save configuration.' };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Lỗi kết nối máy chủ.' };
+      return { success: false, error: err?.message || 'Server connection error.' };
     }
   }
 }

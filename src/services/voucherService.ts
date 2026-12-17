@@ -1,10 +1,10 @@
 /**
- * Voucher Service — Hệ Thống Mã Giảm Giá Hai Tầng: Mã Sàn & Mã Shop (Digital-First)
- * - Tầng 1: Mã Giảm Giá Sàn (`vouchers` trên D1, ưu tiên sản phẩm số)
- * - Tầng 2: Mã Gian Hàng (`seller_vouchers` trên D1, đã được Admin phê duyệt — hoàn thiện ở Đợt 2)
+ * Voucher Service — Dual-Tier Discount System: Platform & Shop Vouchers (Digital-First)
+ * - Tier 1: Platform Vouchers (`vouchers` in D1, digital-first priority)
+ * - Tier 2: Shop Vouchers (`seller_vouchers` in D1, Admin-approved — completed in Phase 2)
  *
- * Lưu ý: Không chứa dữ liệu mẫu tĩnh (`INITIAL_VOUCHERS = []`) và không còn mã vận chuyển.
- * Mọi thao tác Admin CRUD ghi thẳng lên Cloudflare D1 qua `/api/vouchers`.
+ * Note: Contains zero static seed vouchers (`INITIAL_VOUCHERS = []`) and no shipping vouchers.
+ * All Admin CRUD operations write directly to Cloudflare D1 via `/api/vouchers`.
  */
 
 export type VoucherType = 'platform' | 'shop';
@@ -20,7 +20,7 @@ export interface VoucherItem {
   discountType: DiscountType;
   discountValue: number;
   maxDiscount?: number;
-  minOrderValue: number; // Giá trị đơn tối thiểu (luôn kiểm tra trên GIÁ GỐC TRƯỚC GIẢM)
+  minOrderValue: number; // Minimum order value (always checked against ORIGINAL PRE-DISCOUNT PRICE)
   scopeType: VoucherScope;
   targetCategory?: string;
   totalUsage: number;
@@ -31,7 +31,7 @@ export interface VoucherItem {
   isActive: boolean;
   badgeText?: string;
   highlightColor?: string;
-  // Thông tin bổ sung cho Mã Shop (Đợt 2)
+  // Additional metadata for Shop Vouchers (Phase 2)
   sellerId?: string;
   sellerName?: string;
   sellerSlug?: string;
@@ -67,11 +67,11 @@ export interface VoucherStackingResult {
   totalSavings: number;
 }
 
-// Không nạp bất kỳ mã mẫu cứng hay mã vận chuyển nào (100% đồng bộ D1)
+// Never seed hardcoded sample or shipping vouchers (100% D1-synced)
 export const INITIAL_VOUCHERS: VoucherItem[] = [];
 
 function formatCompactMoney(val: number): string {
-  return Number(val || 0).toLocaleString('vi-VN');
+  return Number(val || 0).toLocaleString('en-US');
 }
 
 export function getVoucherAuthHeaders(extraHeaders?: Record<string, string>): Record<string, string> {
@@ -129,12 +129,12 @@ class VoucherService {
 
     const defaultTitle =
       dType === 'percent'
-        ? `Giảm ${dVal}% đơn hàng`
-        : `Giảm ${formatCompactMoney(dVal)} Core`;
+        ? `${dVal}% off order`
+        : `${formatCompactMoney(dVal)} Core off`;
     const defaultDesc =
       minAmt > 0
-        ? `Áp dụng cho đơn từ ${formatCompactMoney(minAmt)} Core (giá trước giảm)`
-        : 'Áp dụng cho mọi đơn hàng đủ điều kiện trên sàn';
+        ? `Applies to orders from ${formatCompactMoney(minAmt)} Core (pre-discount subtotal)`
+        : 'Applies to all eligible orders on the platform';
 
     return {
       id: String(row.id),
@@ -154,13 +154,13 @@ class VoucherService {
       startDate: row.start_date || '',
       endDate: row.end_date || '',
       isActive: row.is_active === 1 || row.is_active === true,
-      badgeText: String(row.badge_text || '').trim() || (scopeType === 'digital_only' ? 'Mã Sàn Số' : 'Mã Sàn'),
+      badgeText: String(row.badge_text || '').trim() || (scopeType === 'digital_only' ? 'Digital Platform' : 'Platform'),
       highlightColor: '#ee4d2d',
     };
   }
 
   /**
-   * Đồng bộ danh sách Mã Giảm Giá Sàn thời gian thực từ Cloudflare D1 (/api/vouchers).
+   * Syncs Platform Vouchers in real time from Cloudflare D1 (/api/vouchers).
    */
   public async fetchVouchersFromApi(options?: { activeOnly?: boolean; includeShop?: boolean }): Promise<VoucherItem[]> {
     try {
@@ -226,7 +226,7 @@ class VoucherService {
                 startDate: sv.starts_at || '',
                 endDate: sv.expires_at || '',
                 isActive: true,
-                badgeText: sv.is_featured_on_mall ? 'Shop Hot' : 'Mã Shop',
+                badgeText: sv.is_featured_on_mall ? 'Shop Hot' : 'Shop Voucher',
                 highlightColor: '#6366f1',
                 sellerId: sv.seller_id,
                 sellerName: sv.seller_name,
@@ -252,7 +252,7 @@ class VoucherService {
   }
 
   /**
-   * Trừ lượt dùng Mã Sàn trong Cloudflare D1 khi đơn hàng thanh toán thành công
+   * Redeems a Platform Voucher usage slot in Cloudflare D1 after order payment succeeds
    */
   public async redeemVoucher(code: string, orderId?: string, discountAmount = 0): Promise<boolean> {
     if (!code || !orderId) return false;
@@ -304,9 +304,9 @@ class VoucherService {
   }
 
   /**
-   * Lọc và phân loại voucher thành 2 nhóm rạch ròi:
-   * - platformVouchers (Tab 1: Mã Sàn & Sản Phẩm Số)
-   * - shopVouchers (Tab 2: Mã Gian Hàng đã được Admin duyệt)
+   * Filters and groups vouchers into 2 distinct tiers:
+   * - platformVouchers (Tab 1: Platform & Digital Product Vouchers)
+   * - shopVouchers (Tab 2: Admin-approved Shop Vouchers)
    */
   public evaluateVouchers(params: {
     productTotal: number;
@@ -368,7 +368,7 @@ class VoucherService {
   }
 
   /**
-   * Tính toán giảm giá hai tầng: 1 Mã Sàn + 1 Mã Shop (an toàn, không âm tiền)
+   * Computes dual-tier voucher stacking: 1 Platform Voucher + 1 Shop Voucher (clamped, never negative)
    */
   public calculateStacking(params: {
     productTotal: number;
@@ -427,7 +427,7 @@ class VoucherService {
   }
 
   /**
-   * Quản trị CRUD Mã Sàn trực tiếp lên Cloudflare D1 (không còn lưu RAM tạm)
+   * Admin CRUD for Platform Vouchers persisted directly to Cloudflare D1 (no in-memory-only writes)
    */
   public async savePlatformVoucherToD1(
     item: Partial<VoucherItem> & { code: string; title: string },
@@ -461,7 +461,7 @@ class VoucherService {
     });
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || !json?.success) {
-      return { success: false, message: json?.message || 'Lỗi lưu mã giảm giá lên D1.' };
+      return { success: false, message: json?.message || 'Failed to save voucher to D1.' };
     }
     await this.fetchVouchersFromApi({ activeOnly: false });
     const createdId = json?.data?.id || item.id;
@@ -477,7 +477,7 @@ class VoucherService {
     extraHeaders?: Record<string, string>
   ): Promise<{ success: boolean; isActive: boolean; message?: string }> {
     const item = this.vouchers.get(id);
-    if (!item) return { success: false, isActive: false, message: 'Không tìm thấy mã.' };
+    if (!item) return { success: false, isActive: false, message: 'Voucher not found.' };
     const nextState = !item.isActive;
     const res = await fetch(`/api/vouchers/${encodeURIComponent(id)}`, {
       method: 'PUT',
@@ -486,7 +486,7 @@ class VoucherService {
     });
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || !json?.success) {
-      return { success: false, isActive: item.isActive, message: json?.message || 'Lỗi cập nhật trạng thái.' };
+      return { success: false, isActive: item.isActive, message: json?.message || 'Failed to update voucher status.' };
     }
     item.isActive = nextState;
     this.vouchers.set(id, item);
@@ -503,7 +503,7 @@ class VoucherService {
     });
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || !json?.success) {
-      return { success: false, message: json?.message || 'Lỗi xóa mã.' };
+      return { success: false, message: json?.message || 'Failed to delete voucher.' };
     }
     await this.fetchVouchersFromApi({ activeOnly: false });
     return { success: true, softDeleted: Boolean(json?.softDeleted), message: json?.message };

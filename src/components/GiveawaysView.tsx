@@ -62,7 +62,7 @@ interface GiveawaysViewProps {
 }
 
 /**
- * Phân tích thời gian an toàn cho sự kiện (hỗ trợ cả YYYY-MM-DD và ISO string)
+ * Safely parse event timestamps (supports both YYYY-MM-DD and ISO strings)
  */
 export const parseTimeMs = (str?: string, isEnd = false): number => {
   if (!str) return NaN;
@@ -72,8 +72,8 @@ export const parseTimeMs = (str?: string, isEnd = false): number => {
 };
 
 /**
- * Helper kiểm tra sự kiện Giveaway đang mở và cho phép săn mã.
- * Tương thích cả SQLite D1 (0/1), Boolean (false/true) và status (PAUSED/CLOSED/ENDED).
+ * Helper checking whether a Giveaway campaign is open and claimable.
+ * Compatible with SQLite D1 (0/1), Booleans (false/true), and status (PAUSED/CLOSED/ENDED).
  */
 export const isGwActive = (c: any): boolean => {
   if (!c) return false;
@@ -84,8 +84,8 @@ export const isGwActive = (c: any): boolean => {
 };
 
 /**
- * Helper chuẩn hóa Icon của Giveaway:
- * Loại bỏ URL codemoi.net hoặc URL hỏng, đảm bảo luôn trả về icon WebP/JPG chuẩn xác.
+ * Helper normalizing Giveaway icons:
+ * Filters out codemoi.net or broken URLs, ensuring a valid WebP/JPG icon is always returned.
  */
 export const getSafeGiveawayIcon = (item?: { game_slug?: string; game_icon_url?: string } | null): string => {
   const raw = (item?.game_icon_url || '').trim();
@@ -96,7 +96,7 @@ export const getSafeGiveawayIcon = (item?: { game_slug?: string; game_icon_url?:
 };
 
 /**
- * Component hiển thị Phòng chờ & Bộ đếm người đang chờ trực tiếp
+ * Component rendering the live Waiting Room & active waiter counter
  */
 const sharedWaitingRoomCounts: Record<string, number> = {};
 
@@ -165,7 +165,7 @@ const LiveWaitingRoomBadge: React.FC<{
 };
 
 /**
- * Component hiển thị đếm ngược mở mã tiếp theo trên Card
+ * Component displaying the countdown to the next code drop on the Card
  */
 const GlobalReleaseBadge: React.FC<{
   campaign: GiveawayCampaign;
@@ -436,7 +436,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 mb-0.5">
-              {/* Requirement 1: Xóa chữ Chính Thức NPH, Xóa chữ Hết code */}
+              {/* Requirement 1: Removed Official Publisher & Out-of-Codes labels */}
               {isEnded ? (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30">
                   {t('sfViewsExt.gw_statusEnded')}
@@ -531,7 +531,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             )}
           </div>
 
-          {/* Requirement 2: Người nhận thưởng lần trước: tên lên trước, giới thiệu đi sau */}
+          {/* Requirement 2: Previous winner: name first, intro second */}
           <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2.5 shadow-sm">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-xl bg-amber-500/20 border border-amber-500/35 flex items-center justify-center shrink-0">
@@ -553,13 +553,13 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             </span>
           </div>
 
-          {/* Requirement 5: Ô Tùy Chỉnh / Link Cộng Đồng (Admin Cấu Hình & Fallback Nhóm Zalo) */}
+          {/* Requirement 5: Custom Box / Community Link (Admin Config & Zalo Group Fallback) */}
           {(() => {
             const rawBannerLink = campaign.custom_banner_link && campaign.custom_banner_link.trim();
             const effectiveBannerLink = rawBannerLink || 'https://zalo.me/g/qdtlmj2tebfa0baraedg';
             const effectiveBannerText = (campaign.custom_banner_text && campaign.custom_banner_text.trim()) || t('sfViewsExt.gw_defaultCommunityBanner');
             
-            // Chỉ ẩn khi người quản trị chủ động tắt tường minh bằng false
+            // Hide only when explicitly disabled by admin with false
             if (campaign.custom_banner_enabled === false) return null;
 
             return (
@@ -715,7 +715,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Requirement 4: Thời gian sự kiện (Đã chuyển xuống dưới mục đã trao: xx mã) */}
+          {/* Requirement 4: Event schedule (moved below distributed count) */}
           <div className="p-3 rounded-2xl bg-card-hover/80 border border-border/70 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-primary-light shrink-0" />
@@ -820,7 +820,7 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
               <span>{t('sfViewsExt.gw_eventEndedBtn')}</span>
             </button>
           ) : isModalGlobalCooling ? (
-            /* Requirement 6: Thu gọn thông báo đếm ngược thành nút bấm nhỏ gọn như cũ */
+            /* Requirement 6: Compact countdown notice into a concise button */
             <div className="space-y-1.5">
               <button
                 disabled
@@ -1072,7 +1072,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const [giveaways, setGiveaways] = useState<GiveawayCampaign[]>([]);
-  // Gom nhóm các chiến dịch Giveaway cùng Tựa Game thành chiến dịch đại diện
+  // Group Giveaway campaigns sharing the same game title into representative campaigns
   const groupedCampaigns = useMemo(() => groupGiveawaysByGame(giveaways), [giveaways]);
   const [claimedList, setClaimedList] = useState<ClaimedCodeRecord[]>([]);
   const uniqueClaimedList = useMemo(() => {
@@ -1493,9 +1493,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
     onShowToast(t('sfViewsExt.gw_exportSuccessTitle'), t('sfViewsExt.gw_exportSuccessDesc'), 'success');
   };
 
-  // Filter & sort campaigns (Mặc định ưu tiên hàng còn lên trên đầu)
+  // Filter & sort campaigns (prioritize available inventory first by default)
   const getCampaignStock = (c: GiveawayCampaign) => {
-    // Khi sự kiện đóng: ngoài web báo hết mã (0), mã thật vẫn để trong kho
+    // When campaign is closed: show 0 remaining publicly while keeping real codes in vault
     if (!isGwActive(c)) return 0;
     if (Array.isArray(c.packages) && c.packages.length > 0) {
       return c.packages.reduce((sum, p) => {
@@ -1512,8 +1512,8 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
 
   const activeGiveaways = groupedCampaigns
     .filter((c) => {
-      // Giữ sự kiện hiển thị trên Web ngay cả khi đóng để báo "Hết Mã" cho khách theo yêu cầu
-      // Search query filter: Sử dụng smartVietnameseMatch hỗ trợ gõ không dấu, có dấu, viết tắt, tìm toàn diện
+      // Keep closed campaigns visible on the web so visitors see the "Ended/Out of Codes" status
+      // Search query filter: uses smartVietnameseMatch supporting unaccented, accented, and abbreviated queries
       if (searchQuery.trim()) {
         return smartVietnameseMatch(
           [c.game_name, c.title, c.game_slug, c.description, c.rewards],
@@ -1535,9 +1535,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
       if (filterCategory === 'mine') {
         return uniqueClaimedList.some((my) => my.campaign_id === c.id || (c.packages && c.packages.some((p) => p.id === my.campaign_id)));
       }
-      // Tab 'all' (Tất Cả):
-      // Khi Admin đã ĐÓNG sự kiện: ẩn khỏi danh sách mở ngoài Web Khách theo đúng yêu cầu người dùng
-      // (Khách chỉ xem các sự kiện đã đóng/hết mã khi chủ động vào tab 'Đã Hết / Đã Đóng')
+      // Tab 'all' (All):
+      // When Admin closes a campaign: hide from active storefront listing as requested
+      // (Visitors only see closed/depleted campaigns when explicitly switching to the 'Ended / Closed' tab)
       return isGwActive(c);
     })
     .sort((a, b) => {
@@ -1547,17 +1547,17 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
       const inStockA = poolCountA > 0 ? 1 : 0;
       const inStockB = poolCountB > 0 ? 1 : 0;
 
-      // 1. Mặc định ưu tiên hàng còn lên trên đầu
+      // 1. Prioritize available inventory first by default
       if (inStockA !== inStockB) {
         return inStockB - inStockA;
       }
 
-      // 2. Nếu cùng còn hàng, ưu tiên số lượng còn nhiều hơn
+      // 2. When both have stock, prioritize larger remaining quantity
       if (inStockA > 0 && poolCountA !== poolCountB) {
         return poolCountB - poolCountA;
       }
 
-      // 3. Giữ thứ tự cập nhật / tạo mới nhất
+      // 3. Preserve newest updated/created order
       const timeA = Math.max(
         a.updated_at ? new Date(a.updated_at).getTime() : 0,
         a.created_at ? new Date(a.created_at).getTime() : 0
@@ -2445,7 +2445,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
         </div>
       )}
 
-      {/* CYBER LOADER OVERLAY KHI GIẬT CODE */}
+      {/* CYBER LOADER OVERLAY DURING CODE CLAIM */}
       {claimingId && typeof document !== 'undefined' && createPortal(
         <CyberLoader
           isOverlay={true}
@@ -2718,7 +2718,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
         document.body
       )}
 
-      {/* LIMIT NOTICE MODAL (CẢNH BÁO ĐẠT GIỚI HẠN / ĐIỀU KIỆN) */}
+      {/* LIMIT NOTICE MODAL (RATE LIMIT / ELIGIBILITY WARNING) */}
       {limitNoticeModal && typeof document !== 'undefined' && createPortal(
         <div
           onClick={() => setLimitNoticeModal(null)}

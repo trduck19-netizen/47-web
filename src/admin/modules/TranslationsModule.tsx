@@ -253,7 +253,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
             ) : (
               filteredList.map((item, idx) => (
                 <tr key={`${item.object_type}_${item.object_id}_${item.field}_${idx}`} className="hover:bg-neutral-800/30 transition-colors">
-                  {/* Column 1: Đối Tượng & Trường (22%) */}
+                  {/* Column 1: Entity & Field (22%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-1.5 mb-1">
                       {getTypeBadge(item.object_type)}
@@ -266,7 +266,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     </div>
                   </td>
 
-                  {/* Column 2: Bản Dịch Tiếng Anh (28%) */}
+                  {/* Column 2: English Translation (28%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="text-slate-900 dark:text-white text-xs truncate max-w-[280px]" title={item.content}>
                       {item.content}
@@ -276,7 +276,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     </div>
                   </td>
 
-                  {/* Column 3: Người Duyệt & Thời Gian (28%) */}
+                  {/* Column 3: Reviewer & Timestamp (28%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="text-xs text-slate-700 dark:text-slate-300 truncate" title={item.reviewer || t('admGrowthExt.trmNotReviewed')}>
                       👤 {item.reviewer || t('admGrowthExt.trmSystemReviewer')}
@@ -286,7 +286,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     </div>
                   </td>
 
-                  {/* Column 4: Trạng Thái (10%) */}
+                  {/* Column 4: Status (10%) */}
                   <td className="px-3 py-2.5 align-middle">
                     {item.status === 'approved' ? (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
@@ -299,7 +299,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     )}
                   </td>
 
-                  {/* Column 5: Thao Tác (12%) */}
+                  {/* Column 5: Actions (12%) */}
                   <td className="px-3 py-2.5 align-middle text-right">
                     <div className="inline-flex items-center gap-1.5 justify-end">
                       <button

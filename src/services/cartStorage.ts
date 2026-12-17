@@ -1,16 +1,18 @@
 /**
  * Universal Mall Durable Cross-Tab Cart Storage (IndexedDB `readwrite` ACID + `v1` Mirror Guard)
  *
- * Kiến trúc nguồn ghi bền duy nhất giữa mọi tab cùng origin:
- * - Lưu bản ghi duy nhất `key = 'singleton'` trong IndexedDB `universal_mall_cart_v2` / store `cart_state`.
- * - Mọi thao tác đọc-sửa-ghi chạy trong 1 `IDBTransaction('readwrite')` duy nhất (W3C IndexedDB store-level locking),
- *   tuần tự hóa hoàn toàn giữa mọi tab kể cả khi `navigator.locks` bị tắt hoàn toàn.
- * - KHÔNG có đường ghi vòng ngoài transaction. Khi tab bị dừng hoặc đóng trước `tx.oncomplete`, IndexedDB tự hủy
- *   transaction chưa commit, không bao giờ ghi đè bản mới của tab khác.
- * - Gương `localStorage` (`pine_marketplace_cart_v1`) chỉ được cập nhật SAU `tx.oncomplete`, kèm
- *   `pine_marketplace_cart_v1_mirror_meta` (`{ mirroredRevisionSeq, mirroredDigest }`) để phân biệt rạch ròi
- *   giữa gương chậm 1 nhịp sau commit IDB và một tab bản cũ (`v1`) thực sự ghi vào `localStorage`.
+ * Single durable write-source architecture across all same-origin tabs:
+ * - Stores a single record `key = 'singleton'` inside IndexedDB `universal_mall_cart_v2` / store `cart_state`.
+ * - Every read-modify-write runs in a single `IDBTransaction('readwrite')` (W3C IndexedDB store-level locking),
+ *   fully serializing across all tabs even when `navigator.locks` is unavailable.
+ * - ZERO bypass write paths outside transactions. If a tab is suspended or closed before `tx.oncomplete`,
+ *   IndexedDB aborts the uncommitted transaction and never clobbers another tab's newer commit.
+ * - The `localStorage` mirror (`pine_marketplace_cart_v1`) updates ONLY AFTER `tx.oncomplete`, alongside
+ *   `pine_marketplace_cart_v1_mirror_meta` (`{ mirroredRevisionSeq, mirroredDigest }`) to clearly distinguish
+ *   a slightly lagging IDB mirror from a legacy (`v1`) tab writing directly to `localStorage`.
  */
+
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 
 export const CART_IDB_DB_NAME = 'universal_mall_cart_v2';
 export const CART_IDB_DB_VERSION = 1;
@@ -162,7 +164,6 @@ export interface CartStorageBackend {
 
 const DELETED_TEST_CART_PATTERNS = [
   'cartfix test product',
-  'gói test 10 ảnh muse e2e',
   'goi test 10 anh muse e2e',
   '[test] dot2fix product',
   '__test_verify__',
@@ -170,7 +171,7 @@ const DELETED_TEST_CART_PATTERNS = [
 
 export function isDeletedTestCartItem(item: any): boolean {
   if (!item || typeof item !== 'object') return true;
-  const name = String(item.productName || item.product_name || item.title || '').trim().toLowerCase();
+  const name = normalizeAsciiLower(String(item.productName || item.product_name || item.title || ''));
   const pid = String(item.productId || item.product_id || '').trim().toLowerCase();
   if (!pid) return true;
   if (pid.startsWith('test_verify_') || pid.includes('__test_verify__')) return true;
@@ -179,7 +180,7 @@ export function isDeletedTestCartItem(item: any): boolean {
 
 export function normalizeCartItemInput(raw: any): StoredCartItem {
   const productId = String(raw?.productId || raw?.product_id || '').trim();
-  const productName = String(raw?.productName || raw?.product_name || raw?.title || 'Sản phẩm').trim();
+  const productName = String(raw?.productName || raw?.product_name || raw?.title || 'Product').trim();
   const priceCore = Number(raw?.priceCore ?? raw?.price_core ?? raw?.price ?? 0);
   const sellerId = String(raw?.sellerId || raw?.seller_id || 'seller_universal_mall').trim();
   const sellerName = String(raw?.sellerName || raw?.seller_name || 'Universal Mall Official').trim();

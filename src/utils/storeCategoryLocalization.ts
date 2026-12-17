@@ -1,8 +1,8 @@
 /**
  * Stable ID-based Category Localization & Deduplication for Storefront (/store & /en/store).
  * Guarantees:
- * - Every known category ID renders cleanly in VI & EN (zero leaked Vietnamese labels on /en/store).
- * - Duplicate "Hàng Số" / "Digital Goods" chips (e.g. id="digital" + id="other") are disambiguated
+ * - Every known category ID renders cleanly across all 6 locales (zero leaked Vietnamese labels on /en/store).
+ * - Duplicate "Digital Goods" chips (e.g. id="digital" + id="other") are disambiguated
  *   or merged cleanly so two identical category labels never appear side by side.
  * - Switching language preserves the active stable category ID.
  */
@@ -25,24 +25,24 @@ export interface LocalizedStoreCategoryTab {
   mergedIds?: string[];
 }
 
-const CANONICAL_CATEGORY_LABELS: Record<string, { vi: string; en: string; defaultIcon: string }> = {
-  all: { vi: 'Tất cả gói', en: 'All Packages', defaultIcon: '📦' },
-  pack: { vi: 'Gói nạp', en: 'Top-Up Packs', defaultIcon: '📦' },
-  monthly: { vi: 'Thẻ tháng / Pass', en: 'Monthly Cards / Pass', defaultIcon: '🎫' },
-  gift: { vi: 'Code VIP', en: 'VIP Codes', defaultIcon: '🎁' },
-  account: { vi: 'Tài khoản', en: 'Accounts', defaultIcon: '🎮' },
-  digital: { vi: 'Hàng số', en: 'Digital Goods', defaultIcon: '⚡' },
-  digital_service: { vi: 'Dịch vụ số', en: 'Digital Services', defaultIcon: '🛠️' },
-  services: { vi: 'Dịch vụ số', en: 'Digital Services', defaultIcon: '🛠️' },
-  entertainment: { vi: 'Giải trí số & Thẻ nạp', en: 'Digital Entertainment & Top-Up', defaultIcon: '🎬' },
-  fashion: { vi: 'Thời trang & Phụ kiện', en: 'Fashion & Accessories', defaultIcon: '👕' },
-  beauty: { vi: 'Mỹ phẩm & Làm đẹp', en: 'Beauty & Personal Care', defaultIcon: '✨' },
-  tech: { vi: 'Thiết bị số & Phụ kiện', en: 'Electronics & Accessories', defaultIcon: '💻' },
-  gaming: { vi: 'Game & Giftcode', en: 'Gaming & Giftcodes', defaultIcon: '🕹️' },
-  software: { vi: 'Phần mềm & Bản quyền', en: 'Software & Licenses', defaultIcon: '🔑' },
-  voucher: { vi: 'Thẻ quà tặng & Voucher', en: 'Gift Cards & Vouchers', defaultIcon: '🎟️' },
-  physical: { vi: 'Hàng vật lý', en: 'Physical Goods', defaultIcon: '🚚' },
-  other: { vi: 'Danh mục khác', en: 'Other Categories', defaultIcon: '🏷️' },
+const CANONICAL_CATEGORY_LABELS: Record<string, { en: string; defaultIcon: string }> = {
+  all: { en: 'All Packages', defaultIcon: '📦' },
+  pack: { en: 'Top-Up Packs', defaultIcon: '📦' },
+  monthly: { en: 'Monthly Cards / Pass', defaultIcon: '🎫' },
+  gift: { en: 'VIP Codes', defaultIcon: '🎁' },
+  account: { en: 'Accounts', defaultIcon: '🎮' },
+  digital: { en: 'Digital Goods', defaultIcon: '⚡' },
+  digital_service: { en: 'Digital Services', defaultIcon: '🛠️' },
+  services: { en: 'Digital Services', defaultIcon: '🛠️' },
+  entertainment: { en: 'Digital Entertainment & Top-Up', defaultIcon: '🎬' },
+  fashion: { en: 'Fashion & Accessories', defaultIcon: '👕' },
+  beauty: { en: 'Beauty & Personal Care', defaultIcon: '✨' },
+  tech: { en: 'Electronics & Accessories', defaultIcon: '💻' },
+  gaming: { en: 'Gaming & Giftcodes', defaultIcon: '🕹️' },
+  software: { en: 'Software & Licenses', defaultIcon: '🔑' },
+  voucher: { en: 'Gift Cards & Vouchers', defaultIcon: '🎟️' },
+  physical: { en: 'Physical Goods', defaultIcon: '🚚' },
+  other: { en: 'Other Categories', defaultIcon: '🏷️' },
 };
 
 function normalizeKey(raw: string): string {
@@ -73,9 +73,8 @@ function inferCanonicalId(cat: RawStoreCategory): string {
   return idNorm || 'other';
 }
 
-function resolveStoreCategoryText(key: string, viFallback: string, enFallback: string, language: string): string {
+function resolveStoreCategoryText(key: string, enFallback: string, language: string): string {
   const norm = String(language || 'vi').trim().toLowerCase().split(/[-_]/)[0];
-  if (norm === 'vi') return viFallback;
   if (norm === 'en') return enFallback;
   return translateForLanguage(norm, `storeCategories.${key}`);
 }
@@ -87,15 +86,15 @@ export function getLocalizedStoreCategoryLabel(cat: RawStoreCategory, language: 
   // Distinguish id="other" explicitly when raw label was previously saved as Digital Goods
   if (idNorm === 'other') {
     if (labelAscii.includes('hang so') || labelAscii.includes('digital')) {
-      return resolveStoreCategoryText('otherDigital', 'Hàng số khác', 'Other Digital Goods', language);
+      return resolveStoreCategoryText('otherDigital', 'Other Digital Goods', language);
     }
-    return resolveStoreCategoryText('other', CANONICAL_CATEGORY_LABELS.other.vi, CANONICAL_CATEGORY_LABELS.other.en, language);
+    return resolveStoreCategoryText('other', CANONICAL_CATEGORY_LABELS.other.en, language);
   }
 
   const canonical = inferCanonicalId(cat);
   const entry = CANONICAL_CATEGORY_LABELS[canonical];
   if (entry) {
-    return resolveStoreCategoryText(canonical, entry.vi, entry.en, language);
+    return resolveStoreCategoryText(canonical, entry.en, language);
   }
   return cat.label || cat.id;
 }
@@ -113,7 +112,7 @@ export function buildLocalizedStoreCategoryTabs(
   const tabs: LocalizedStoreCategoryTab[] = [
     {
       id: 'all',
-      label: resolveStoreCategoryText('all', CANONICAL_CATEGORY_LABELS.all.vi, CANONICAL_CATEGORY_LABELS.all.en, language),
+      label: resolveStoreCategoryText('all', CANONICAL_CATEGORY_LABELS.all.en, language),
       icon: CANONICAL_CATEGORY_LABELS.all.defaultIcon,
     },
   ];
@@ -135,7 +134,7 @@ export function buildLocalizedStoreCategoryTabs(
     const idNorm = normalizeKey(cat.id);
     if (seenIds.has(idNorm)) continue;
 
-    // Fold duplicate "other" ("Hàng Số") into the canonical "digital" tab
+    // Fold duplicate "other" ("Digital Goods") into the canonical "digital" tab
     if (idNorm === 'other' && otherIsDuplicateDigital) {
       continue;
     }

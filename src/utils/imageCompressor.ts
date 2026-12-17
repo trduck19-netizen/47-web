@@ -1,10 +1,10 @@
 /**
  * Image Compressor & Optimizer Utility
- * Nén và tối ưu hóa hình ảnh phía client bằng HTML5 Canvas:
- * - Tự động giảm độ phân giải xuống kích thước tiêu chuẩn (max 1200px cho banner / 800px cho ảnh bài viết)
- * - Chuyển đổi định dạng sang WebP (hoặc JPEG chất lượng cao) với mức nén 75-80%
- * - Giảm dung lượng từ 3MB - 8MB xuống còn ~60KB - 150KB (tiết kiệm đến 95% băng thông)
- * - Tự động thêm tham số nén cho URL ảnh ngoài (Unsplash, Cloudinary...)
+ * Compresses and optimizes images client-side using HTML5 Canvas:
+ * - Automatically downscales to target dimensions (max 1200px for banners / 800px for content images)
+ * - Converts to WebP (or high-quality JPEG fallback) at 75-80% quality
+ * - Shrinks 3MB-8MB images down to ~60KB-150KB (up to 95% bandwidth savings)
+ * - Appends optimization query parameters for external CDN URLs (Unsplash, Cloudinary...)
  */
 
 export interface CompressionResult {
@@ -21,13 +21,13 @@ export interface CompressionResult {
 export interface CompressionOptions {
   maxWidth?: number;
   maxHeight?: number;
-  quality?: number; // 0.1 to 1.0 (mặc định 0.8)
+  quality?: number; // 0.1 to 1.0 (default 0.8)
   format?: 'image/webp' | 'image/jpeg';
-  maxBytes?: number; // Tự động giảm quality/kích thước nếu vượt ngưỡng byte (vd: 350KB)
+  maxBytes?: number; // Automatically lower quality/dimensions if exceeding byte budget (e.g. 350KB)
 }
 
 /**
- * Nén file ảnh được chọn từ máy tính
+ * Compresses an image File selected from the user's device
  */
 export async function compressImageFile(
   file: File,
@@ -50,7 +50,7 @@ export async function compressImageFile(
         let width = img.width;
         let height = img.height;
 
-        // Tính toán kích thước mới giữ nguyên tỷ lệ
+        // Calculate resized dimensions while preserving aspect ratio
         if (width > maxWidth || height > maxHeight) {
           const ratio = Math.min(maxWidth / width, maxHeight / height);
           width = Math.round(width * ratio);
@@ -63,15 +63,15 @@ export async function compressImageFile(
 
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('Không thể khởi tạo Canvas 2D'));
+          reject(new Error('Failed to initialize Canvas 2D context'));
           return;
         }
 
-        // Bật làm mịn ảnh chất lượng cao
+        // Enable high-quality image smoothing
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
 
-        // Vẽ nền trắng phòng trường hợp ảnh PNG trong suốt xuất sang JPEG
+        // Fill white background when exporting transparent PNGs to JPEG
         if (format === 'image/jpeg') {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, width, height);
@@ -93,7 +93,7 @@ export async function compressImageFile(
           }
 
           let outUrl = canvas.toDataURL(format, q);
-          // Fallback sang JPEG nếu trình duyệt không hỗ trợ xuất WebP
+          // Fall back to JPEG if browser lacks WebP dataURL encoding
           if (format === 'image/webp' && !outUrl.startsWith('data:image/webp')) {
             outUrl = canvas.toDataURL('image/jpeg', q);
           }
@@ -152,14 +152,14 @@ export async function compressImageFile(
       };
 
       img.onerror = () => {
-        reject(new Error('Không thể đọc dữ liệu file ảnh'));
+        reject(new Error('Unable to decode image file data'));
       };
 
       img.src = e.target?.result as string;
     };
 
     reader.onerror = () => {
-      reject(new Error('Lỗi khi đọc file'));
+      reject(new Error('Failed to read image file'));
     };
 
     reader.readAsDataURL(file);
@@ -167,13 +167,13 @@ export async function compressImageFile(
 }
 
 /**
- * Tự động tối ưu URL ảnh từ các nguồn CDN (Unsplash, Cloudinary...)
+ * Automatically optimizes external CDN image URLs (Unsplash, Cloudinary...)
  */
 export function optimizeImageUrl(url: string, targetWidth: number = 1000): string {
   if (!url || typeof url !== 'string') return url;
   const trimmed = url.trim();
 
-  // Tối ưu ảnh Unsplash
+  // Optimize Unsplash images
   if (trimmed.includes('images.unsplash.com')) {
     try {
       const u = new URL(trimmed);
@@ -191,7 +191,7 @@ export function optimizeImageUrl(url: string, targetWidth: number = 1000): strin
 }
 
 /**
- * Định dạng dung lượng byte sang KB / MB dễ đọc
+ * Formats byte size into human-readable KB / MB labels
  */
 export function formatBytes(bytes: number, decimals = 1): string {
   if (bytes === 0) return '0 B';

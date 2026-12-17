@@ -104,12 +104,12 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
       const effectivePriority = isVirtualActive ? priority : 'off';
       const nowIso = new Date().toISOString();
 
-      // Kiểm tra xem Admin có thực sự chủ động sửa số đã bán / đã nhận hay không:
-      // 1. Nếu tắt số ảo: đưa về số thật và cần forceReset.
-      // 2. Nếu bật số ảo: chỉ coi là có sửa khi giá trị nhập khác với số hiển thị hiện tại trên Web.
+      // Check whether the Admin actively modified the sold/claimed count:
+      // 1. If virtual numbers are disabled: revert to real count and trigger forceReset.
+      // 2. If virtual numbers are enabled: only treat as edited when the input differs from the current displayed web count.
       const isSoldExplicitlyEdited = !isVirtualActive || Math.abs(Number(targetSoldOrClaimed) - currentWebSold) > 0;
 
-      // 1. Cập nhật marketingService (ngay lập tức tác động lên UI và Client Maps)
+      // 1. Update marketingService (immediately updates UI and client maps)
       await marketingService.updateItemVirtualSettings(itemId, {
         targetDisplaySoldOrClaimed: sanitizedTargetSold,
         virtualStockBonus: sanitizedBonusStock,
@@ -118,7 +118,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
         fomoAnchorTime: isSoldExplicitlyEdited ? nowIso : undefined,
       });
 
-      // 2. Cập nhật đồng thời vào adminDataService để tránh bất kỳ sự phục hồi (revert bug) nào
+      // 2. Simultaneously update adminDataService to prevent any revert regression
       if (isGiveaway) {
         const gw = adminDataService.getGiveaways().find((g) => g.id === itemId);
         if (gw) {
@@ -169,7 +169,7 @@ export const QuickFomoAdjustModal: React.FC<QuickFomoAdjustModalProps> = ({
         }
       }
 
-      // 3. Đồng bộ KV lên Cloudflare Pages Functions
+      // 3. Sync KV state to Cloudflare Pages Functions
       await adminDataService.pushFullStateToKV(true);
 
       onShowToast(

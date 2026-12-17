@@ -25,6 +25,7 @@ import { wishlistService } from '../services/wishlistService';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { marketingService } from '../services/marketingService';
 import { smartVietnameseMatch } from '../utils/textUtils';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 import {
   getProductPackages,
   getProductMinPrice,
@@ -93,7 +94,7 @@ function isSyntheticDummyStoreProduct(product: StoreProduct): boolean {
 }
 
 function getCreatedTimestampMs(product: StoreProduct): number {
-  // P2-12: đọc created_at || createdAt || updated_at (helper dùng chung với groupStoreProductsByGame)
+  // P2-12: read created_at || createdAt || updated_at (shared helper with groupStoreProductsByGame)
   return getProductCreatedTimestampMs(product);
 }
 
@@ -337,7 +338,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
       return;
     }
 
-    // Gói chỉ có 1 mã/gói: đi thẳng tới thanh toán (ProductCheckoutModal)
+    // Single-package item: proceed directly to checkout (ProductCheckoutModal)
     const singlePkg = (Array.isArray(packages) && packages.length > 0) ? packages[0] : null;
     if (!currentUser && onOpenAuth) {
       onOpenAuth();
@@ -371,7 +372,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
     packageSubTabs.length > 0 &&
     PACKAGE_SUB_ROW_PARENT_IDS.has(filterType.trim().toLowerCase());
 
-  // Gom nhóm các gói nạp theo từng Tựa Game thành sản phẩm đại diện (truyền tường minh language; phụ thuộc t để cập nhật ngay khi lazy chunk locale tải xong)
+  // Group top-up packages by game title into representative products (pass language explicitly; depend on t so updates apply once lazy locale chunks load)
   const groupedProducts = useMemo(
     () => groupStoreProductsByGame(products, language),
     [products, language, t]
@@ -388,7 +389,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
     return Array.isArray(pkgs) && pkgs.length > 1 ? getProductMinPrice(p) : Number(eff || 0);
   };
 
-  // P2-12: vị trí gốc trong catalog để giữ nguyên thứ tự khi cả 2 sản phẩm thiếu mốc thời gian
+  // P2-12: original catalog index to preserve stable ordering when both products lack timestamps
   const catalogIndex = new Map<StoreProduct, number>();
   groupedProducts.forEach((p, idx) => catalogIndex.set(p, idx));
   const compareCatalogOrder = (a: StoreProduct, b: StoreProduct): number =>
@@ -486,17 +487,17 @@ export const StoreView: React.FC<StoreViewProps> = ({
           <div className="space-y-1 max-w-2xl min-w-0 w-full md:w-auto">
             {(() => {
               const legacyDefaultTitles = new Set([
-                'cửa hàng code chiết khấu',
-                'cửa hàng code chiết khấu tới 60%',
+                'cua hang code chiet khau',
+                'cua hang code chiet khau toi 60%',
               ]);
               const legacyDefaultBadges = new Set([
-                'gói nạp & giftcode chiết khấu chính hãng',
+                'goi nap & giftcode chiet khau chinh hang',
               ]);
               const cmsTitleRaw = String(cmsIntro?.title || '').trim();
               const cmsBadgeRaw = String(cmsIntro?.extraData?.badge || '').trim();
               const cmsDescRaw = String(cmsIntro?.content || '').trim();
-              const isLegacyCmsTitle = legacyDefaultTitles.has(cmsTitleRaw.toLowerCase());
-              const isLegacyCmsBadge = legacyDefaultBadges.has(cmsBadgeRaw.toLowerCase());
+              const isLegacyCmsTitle = legacyDefaultTitles.has(normalizeAsciiLower(cmsTitleRaw));
+              const isLegacyCmsBadge = legacyDefaultBadges.has(normalizeAsciiLower(cmsBadgeRaw));
               const resolvedBadge = pickCmsLocaleOverride(language, !isLegacyCmsBadge ? cmsBadgeRaw : '', '') || t('store.badge');
               const resolvedTitle = pickCmsLocaleOverride(language, !isLegacyCmsTitle ? cmsTitleRaw : '', '') || t('store.headerTitle');
               const resolvedDesc = pickCmsLocaleOverride(language, !isLegacyCmsTitle ? cmsDescRaw : '', '') || t('store.headerDesc');
@@ -597,7 +598,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
         )}
       </div>
 
-      {/* Shopee Sticky Sort Bar (Phổ biến | Mới nhất | Bán chạy | Giá ↑↓ + Còn hàng + Grid/List) */}
+      {/* Shopee Sticky Sort Bar (Popular | Latest | Best Selling | Price ↑↓ + In Stock + Grid/List) */}
       <div
         data-testid="store-shopee-sort-bar"
         className="sticky top-[104px] sm:top-[86px] z-20 bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur-xs border border-slate-200/90 dark:border-slate-800 rounded-xl px-2 sm:px-3 py-1.5 flex items-center justify-between gap-2 shadow-2xs"
@@ -1305,7 +1306,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
                   </div>
                 </div>
 
-                {/* Slim Always-Rendered Shopee Footer Bar ("Tìm sản phẩm tương tự" / "Find Similar") — mouse-clickable in CDP */}
+                {/* Slim Always-Rendered Shopee Footer Bar ("Find Similar") — mouse-clickable in CDP */}
                 <button
                   type="button"
                   data-testid="store-card-find-similar-btn"

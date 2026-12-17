@@ -1346,7 +1346,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   const [customExpiresAt, setCustomExpiresAt] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
-  // Modal Set Permissions state (Cài Đặt Phân Quyền Đa Năng)
+  // Modal Set Permissions state (Multi-Scope Permission Setup)
   const [permissionModalKey, setPermissionModalKey] = useState<ManagedApiKey | null>(null);
   const [rotatingKeyId, setRotatingKeyId] = useState<string | null>(null);
   const [recentlyRotatedKeyId, setRecentlyRotatedKeyId] = useState<string | null>(null);
@@ -1711,7 +1711,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     }
   };
 
-  // Extend validity (phân quyền theo thời gian)
+  // Extend validity (time-scoped permission)
   const handleExtendKey = async () => {
     if (!extendingKey) return;
     setIsExtending(true);
@@ -1766,7 +1766,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
     });
   };
 
-  // Rotate / Regenerate Key (Đổi Khóa Mới - Khóa cũ lập tức hết hạn)
+  // Rotate / Regenerate Key (Issue new key - previous key expires immediately)
   const handleRotateKey = (keyItem: ManagedApiKey) => {
     setConfirmActionModal({
       type: keyItem.is_master ? 'ROTATE_MASTER' : 'ROTATE_KEY',
@@ -4114,7 +4114,7 @@ await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
   }),
 });
 
-// 2. Tạm dừng / Kích hoạt lại đợt phát
+// 2. Pause / Re-enable giveaway campaign
 await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
   method: 'PUT',
   headers: {
@@ -4226,7 +4226,7 @@ await fetch('https://universal-mall-shop.pages.dev/api/event-scheduler', {
   }),
 });
 
-// Xóa sự kiện
+// Delete event
 await fetch('https://universal-mall-shop.pages.dev/api/event-scheduler?id=ev_1793290359485_abc', {
   method: 'DELETE',
   headers: {

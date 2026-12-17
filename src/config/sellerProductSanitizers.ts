@@ -13,12 +13,12 @@ export interface BackendIndustryMeta {
 }
 
 const PHYSICAL_LABELS_VI: Readonly<Record<string, string>> = {
-  fashion: 'Thời Trang & Phụ Kiện',
-  beauty: 'Mỹ Phẩm & Chăm Sóc Cá Nhân',
-  tech: 'Thiết Bị Số, Điện Tử & Phụ Kiện',
-  home_living: 'Nhà Cửa, Đời Sống & Gia Dụng',
-  food_grocery: 'Thực Phẩm, Đồ Uống & Đặc Sản',
-  other: 'Ngành Hàng Đa Dạng Khác',
+  fashion: 'Fashion & Accessories',
+  beauty: 'Beauty & Personal Care',
+  tech: 'Electronics & Tech Accessories',
+  home_living: 'Home, Living & Appliances',
+  food_grocery: 'Food, Beverage & Specialties',
+  other: 'Other Multi-Category Goods',
 };
 
 export function resolveBackendIndustryMeta(raw?: string | null): BackendIndustryMeta {
@@ -78,14 +78,14 @@ export function sanitizeProductImagesList(
       return {
         ok: false,
         images: [],
-        error: `Mỗi sản phẩm chỉ được đăng tối đa ${MAX_PRODUCT_IMAGES} ảnh (hiện gửi ${arr.length} ảnh).`,
+        error: `Each product supports up to ${MAX_PRODUCT_IMAGES} images (received ${arr.length}).`,
         code: 'MAX_10_IMAGES_EXCEEDED',
       };
     }
     return {
       ok: false,
       images: [],
-      error: `Mỗi sản phẩm hiện chỉ được đăng tối đa ${effectiveMax} ảnh theo hạn mức gian hàng (hiện gửi ${arr.length} ảnh).`,
+      error: `Each product is limited to ${effectiveMax} images under your store quota (received ${arr.length}).`,
       code: 'MAX_IMAGES_EXCEEDED',
     };
   }

@@ -112,7 +112,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     setTimeout(() => setStatusMsg(null), 5000);
   };
 
-  // 1. Tải danh sách subscribers
+  // 1. Fetch subscribers list
   const fetchSubscribers = async () => {
     setIsLoadingSubs(true);
     try {
@@ -128,7 +128,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     }
   };
 
-  // 2. Tải cấu hình email
+  // 2. Fetch email configuration
   const fetchConfig = async () => {
     try {
       const res = await fetch('/api/notifications/settings', { headers: getAdminHeaders() });
@@ -141,7 +141,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     }
   };
 
-  // 3. Tải logs
+  // 3. Fetch delivery logs
   const fetchLogs = async () => {
     setIsLoadingLogs(true);
     try {
@@ -164,7 +164,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     fetchLogs();
   }, []);
 
-  // Xóa subscriber
+  // Delete subscriber
   const handleDeleteSub = async (id: string, email: string) => {
     if (!(await appConfirm(t('admGrowthExt.emlConfirmDeleteSub', { email }), { tone: 'danger' }))) return;
     try {
@@ -184,7 +184,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     }
   };
 
-  // Lưu cấu hình
+  // Save configuration
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSavingConfig(true);
@@ -208,7 +208,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     }
   };
 
-  // Gửi test email
+  // Send test email
   const handleSendTestEmail = async () => {
     if (!testEmail || !testEmail.includes('@')) {
       showStatus(t('admGrowthExt.emlInvalidTestEmail'), 'error');
@@ -244,7 +244,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     }
   };
 
-  // Gửi broadcast
+  // Send broadcast
   const handleSendBroadcast = async () => {
     const targetDesc =
       targetGroup === 'ALL'
@@ -292,7 +292,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
     }
   };
 
-  // Lọc subscribers theo tìm kiếm
+  // Filter subscribers by search query
   const filteredSubs = subscribers.filter((s) => {
     if (!subSearch) return true;
     const q = subSearch.toLowerCase();
@@ -550,7 +550,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
       {/* TAB 2: BROADCAST */}
       {activeTab === 'broadcast' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column: Form cấu hình broadcast */}
+          {/* Left Column: Broadcast composition form */}
           <div className="lg:col-span-6 space-y-4">
             <div className="bg-card border border-border/80 rounded-2xl p-5 shadow-cyber-card space-y-4">
               <h3 className="font-heading font-black text-sm text-foreground flex items-center gap-2">
@@ -558,7 +558,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 <span>{t('admGrowthExt.emlBroadcastHeading')}</span>
               </h3>
 
-              {/* Loại thông báo */}
+              {/* Notification type */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlBroadcastTypeLabel')}</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -585,7 +585,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 </div>
               </div>
 
-              {/* Nhóm đối tượng nhận */}
+              {/* Target recipient segment */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlTargetGroupLabel')}</label>
                 <select
@@ -600,7 +600,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 </select>
               </div>
 
-              {/* Nếu chọn nhóm GAME */}
+              {/* When GAME segment is selected */}
               {targetGroup === 'GAME' && (
                 <div>
                   <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlSelectGameLabel')}</label>
@@ -619,7 +619,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 </div>
               )}
 
-              {/* Tiêu đề Email */}
+              {/* Email subject */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
                   {t('admGrowthExt.emlSubjectLabel')}
@@ -632,7 +632,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 />
               </div>
 
-              {/* Tiêu đề hiển thị trong thư */}
+              {/* In-email display heading */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
                   {t('admGrowthExt.emlH1Label')}
@@ -645,7 +645,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 />
               </div>
 
-              {/* Nội dung thư */}
+              {/* Email body content */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">
                   {t('admGrowthExt.emlBodyLabel')}
@@ -740,7 +740,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 <span>{t('admGrowthExt.emlProviderHeading')}</span>
               </h3>
 
-              {/* Bật/Tắt gửi email */}
+              {/* Enable/Disable email delivery */}
               <div className="p-3.5 rounded-xl bg-muted/30 border border-border flex items-center justify-between">
                 <div>
                   <div className="font-bold text-xs text-foreground">{t('admGrowthExt.emlEnableEmailTitle')}</div>
@@ -759,7 +759,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 </label>
               </div>
 
-              {/* Chọn Provider */}
+              {/* Select email provider */}
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1.5">{t('admGrowthExt.emlSelectProviderLabel')}</label>
                 <div className="grid grid-cols-2 gap-3">
@@ -819,7 +819,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                 </div>
               </div>
 
-              {/* Email người gửi */}
+              {/* Sender email address */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-muted-foreground mb-1.5">

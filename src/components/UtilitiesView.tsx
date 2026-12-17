@@ -180,7 +180,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   };
 
   useEffect(() => {
-    // Luôn kích hoạt đồng bộ dữ liệu mới nhất từ Cloudflare D1 khi mở trang Tiện Ích
+    // Always trigger a fresh Cloudflare D1 data sync when opening the Utilities view
     dataService.syncWithCloudflareKV();
 
     const handleUpdate = () => {
@@ -191,7 +191,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
       setCmsIntro(dataService.getContentByKey('utilities_section'));
       setSelectedUtility((curr) => {
         if (!curr) return null;
-        // Bắt buộc tìm trong danh sách ĐÃ GOM NHÓM để bảo toàn mảng packages các gói con
+        // Must search within the GROUPED list to preserve child variant packages array
         const found = groupedLatest.find(
           (u) => u.id === curr.id || (u.packages && u.packages.some((p) => p.id === curr.id))
         );
@@ -439,10 +439,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
     }
   };
 
-  // Gom nhóm các gói tiện ích cùng dòng máy ảo / chủ đề thành sản phẩm đại diện
+  // Group utility packages sharing the same VM line/topic into representative products
   const groupedUtilities = useMemo(() => groupUtilitiesByTheme(utilities), [utilities]);
 
-  // Filter & sort utilities (Mặc định ưu tiên hàng còn lên trên đầu)
+  // Filter & sort utilities (in-stock items prioritized first by default)
   const filtered = groupedUtilities
     .filter((u) => {
       if (u.is_active === false || u.is_active === 0 || (u as any).is_active === '0') return false;
@@ -462,24 +462,24 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
       const inStockA = (Number(a.stock_quantity) || 0) > 0 ? 1 : 0;
       const inStockB = (Number(b.stock_quantity) || 0) > 0 ? 1 : 0;
 
-      // 1. Mặc định ưu tiên hàng còn lên trên đầu
+      // 1. Prioritize in-stock items first by default
       if (inStockA !== inStockB) {
         return inStockB - inStockA;
       }
 
-      // 2. Nếu cùng còn hàng, ưu tiên tồn kho nhiều hơn
+      // 2. When both are in stock, prioritize higher inventory
       if (inStockA > 0) {
         const diff = (Number(b.stock_quantity) || 0) - (Number(a.stock_quantity) || 0);
         if (diff !== 0) return diff;
       }
 
-      // 3. Giữ thứ tự tạo mới nhất
+      // 3. Preserve newest creation order
       const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
       const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
       return timeB - timeA;
     });
 
-  // Chỉ hiển thị danh mục hệ thống hoặc danh mục thực tế đang có sản phẩm hoạt động
+  // Only display system categories or categories with active products
   const activeCategorySet = useMemo(() => {
     const set = new Set<string>();
     utilities.forEach((u) => {
@@ -553,7 +553,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
         </div>
       </div>
 
-      {/* Tab Switcher: Kho Tiện Ích vs Vòng Quay May Mắn */}
+      {/* Tab Switcher: Utilities Catalog vs Lucky Spin */}
       <div className="flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl bg-muted/70 border border-border shrink-0 w-fit">
         <button
           onClick={() => setActiveMainTab('catalog')}
@@ -679,7 +679,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           </p>
         </div>
       ) : viewMode === 'list' ? (
-        /* MODE 2: LIST VIEW (Danh sách hàng ngang) */
+        /* MODE 2: LIST VIEW (Horizontal list layout) */
         <div className="flex flex-col gap-2 sm:gap-2.5">
           {filtered.map((item) => {
             const flashSale = eventSchedulerService.getScheduleForProduct(item.id);
@@ -821,7 +821,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
           })}
         </div>
       ) : (
-        /* MODE 1: GRID VIEW (2 cột trên Mobile, 3-4 cột trên Desktop) */
+        /* MODE 1: GRID VIEW (2 columns on Mobile, 3-4 columns on Desktop) */
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {filtered.map((item) => {
             const flashSale = eventSchedulerService.getScheduleForProduct(item.id);
@@ -984,7 +984,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
       </>
       )}
 
-      {/* PRODUCT DETAIL MODAL 2 CỘT HIỂN THỊ CÁC GÓI CON / VARIANTS */}
+      {/* 2-COLUMN PRODUCT DETAIL MODAL DISPLAYING CHILD PACKAGES / VARIANTS */}
       {selectedUtility && (
         <ProductDetailModal
           product={selectedUtility}

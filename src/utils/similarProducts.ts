@@ -21,7 +21,7 @@ function normalizeToken(val: unknown): string {
 }
 
 /**
- * Pure ranking helper for "Tìm sản phẩm tương tự" / "Find Similar".
+ * Pure ranking helper for "Find Similar" product recommendations.
  * Excludes the source product itself, prioritizes same game / same category / same product type,
  * and falls back gracefully to related in-stock catalog items when category inventory is small.
  */

@@ -4,7 +4,7 @@ export interface ProductVariant {
   id: string;
   sku: string;
   variant_name: string;
-  attributes: Record<string, string>; // e.g. { color: 'Đen', size: 'L' }
+  attributes: Record<string, string>; // e.g. { color: 'Black', size: 'L' }
   price: number;
   original_price?: number;
   stock_quantity: number;
@@ -33,7 +33,7 @@ export interface UniversalProduct {
   sold_count: number;
   badge?: string;
   variants?: ProductVariant[];
-  delivered_codes?: string[]; // Dành cho hàng số
+  delivered_codes?: string[]; // For digital products
   is_active: boolean;
 }
 

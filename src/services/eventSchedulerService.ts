@@ -7,7 +7,7 @@ class EventSchedulerService {
   private cachedSchedules: ScheduledEventRecord[] | null = null;
 
   /**
-   * Lấy toàn bộ danh sách lịch sự kiện từ Storage
+   * Loads the full list of scheduled events from storage
    */
   public getSchedules(): ScheduledEventRecord[] {
     if (this.cachedSchedules) {
@@ -36,7 +36,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Tính toán trạng thái thời gian thực của sự kiện
+   * Computes the real-time status of an event
    */
   public calculateEventStatus(event: ScheduledEventRecord, nowMs: number = Date.now()): ScheduledEventStatus {
     if (!event.is_active) {
@@ -50,33 +50,33 @@ class EventSchedulerService {
       return 'ENDED';
     }
 
-    // Đã qua thời gian kết thúc
+    // Past the end time
     if (nowMs >= endMs) {
       return 'ENDED';
     }
 
-    // Đang trong khung giờ diễn ra sự kiện
+    // Within the active event window
     if (nowMs >= startMs && nowMs < endMs) {
       return 'LIVE';
     }
 
-    // Thời gian trước Giờ G
+    // Before the scheduled start time
     if (nowMs < startMs) {
-      const leadHours = typeof event.countdown_lead_hours === 'number' ? event.countdown_lead_hours : 72; // mặc định 3 ngày
+      const leadHours = typeof event.countdown_lead_hours === 'number' ? event.countdown_lead_hours : 72; // default 3 days
       if (leadHours > 0) {
         const leadMs = leadHours * 3600 * 1000;
         if (nowMs < startMs - leadMs) {
-          return 'HIDDEN'; // Chưa tới thời điểm bắt đầu hiện đếm ngược
+          return 'HIDDEN'; // Before countdown lead window starts
         }
       }
-      return 'UPCOMING'; // Đang trong giai đoạn đếm ngược
+      return 'UPCOMING'; // Inside countdown lead window
     }
 
     return 'ENDED';
   }
 
   /**
-   * Tính toán thời gian còn lại (Countdown math)
+   * Computes remaining countdown breakdown
    */
   public calculateCountdown(event: ScheduledEventRecord, nowMs: number = Date.now()): CountdownTimeLeft {
     const status = this.calculateEventStatus(event, nowMs);
@@ -85,7 +85,7 @@ class EventSchedulerService {
 
     let targetMs = startMs;
     if (status === 'LIVE') {
-      // Nếu đang LIVE thì đếm ngược đến lúc kết thúc
+      // When LIVE, count down until event end
       targetMs = endMs;
     }
 
@@ -109,7 +109,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lấy sự kiện hiển thị trên Top Sticky Banner (Ưu tiên sự kiện LIVE, sau đó đến UPCOMING)
+   * Returns the featured event for the top sticky banner (prioritizing LIVE, then nearest UPCOMING)
    */
   public getTopBannerSchedule(): { event: ScheduledEventRecord; status: ScheduledEventStatus; countdown: CountdownTimeLeft } | null {
     const all = this.getSchedules().filter((s) => s.is_active && s.show_top_banner);
@@ -125,7 +125,7 @@ class EventSchedulerService {
 
     if (evaluated.length === 0) return null;
 
-    // Ưu tiên sự kiện LIVE trước, sau đó sự kiện UPCOMING gần nhất
+    // Prioritize LIVE events first, then the earliest UPCOMING event
     evaluated.sort((a, b) => {
       if (a.status === 'LIVE' && b.status !== 'LIVE') return -1;
       if (b.status === 'LIVE' && a.status !== 'LIVE') return 1;
@@ -138,7 +138,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lấy lịch sự kiện cho 1 Giveaway cụ thể
+   * Returns the active schedule for a specific Giveaway
    */
   public getScheduleForGiveaway(giveawayId: string): ScheduledEventRecord | null {
     const all = this.getSchedules().filter((s) => s.is_active && s.type === 'GIVEAWAY');
@@ -152,7 +152,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lấy lịch sự kiện Flash Sale cho 1 sản phẩm / Tiện ích
+   * Returns the active Flash Sale schedule for a product or utility
    */
   public getScheduleForProduct(productId: string): { event: ScheduledEventRecord; status: ScheduledEventStatus } | null {
     const all = this.getSchedules().filter((s) => s.is_active && s.type === 'FLASH_SALE_PRODUCT');
@@ -166,7 +166,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lấy lịch sự kiện theo Game Slug
+   * Returns active schedules matching a game slug
    */
   public getSchedulesForGame(gameSlug: string): ScheduledEventRecord[] {
     if (!gameSlug) return [];
@@ -180,7 +180,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lưu hoặc cập nhật một sự kiện (Dành cho Admin)
+   * Saves or updates a scheduled event (Admin)
    */
   public saveSchedule(record: ScheduledEventRecord): void {
     const list = [...this.getSchedules()];
@@ -205,7 +205,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Xóa một sự kiện
+   * Deletes a scheduled event
    */
   public deleteSchedule(id: string): void {
     const list = this.getSchedules().filter((s) => s.id !== id);
@@ -213,7 +213,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Bật / Tắt nhanh sự kiện
+   * Quick-toggles event active state
    */
   public toggleScheduleActive(id: string): void {
     const list = this.getSchedules().map((s) => {
@@ -226,7 +226,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lưu toàn bộ danh sách vào localStorage và broadcast sự kiện, đồng thời đồng bộ đám mây Cloudflare
+   * Saves the full schedule list to localStorage, broadcasts the update event, and syncs to Cloudflare
    */
   public saveAllSchedules(schedules: ScheduledEventRecord[], syncRemote: boolean = true): void {
     this.cachedSchedules = schedules;
@@ -248,7 +248,7 @@ class EventSchedulerService {
   }
 
   /**
-   * Lắng nghe sự thay đổi của danh sách lịch sự kiện
+   * Subscribes to event schedule list changes
    */
   public onUpdate(callback: (schedules: ScheduledEventRecord[]) => void): () => void {
     const handler = (e: any) => {

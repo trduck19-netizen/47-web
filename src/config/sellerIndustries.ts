@@ -16,15 +16,15 @@ export interface SellerIndustryOption {
 export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   {
     id: 'software-keys',
-    labelVi: 'Phần Mềm & Key Bản Quyền',
+    labelVi: 'Software & License Keys',
     labelEn: 'Software & License Keys',
     icon: '🔑',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Hình thức giao', placeholder: 'VD: Mã key / Tài khoản giao tự động 0s' },
-      { label: 'Phạm vi sử dụng', placeholder: 'VD: Chính chủ 1 thiết bị / Toàn cầu' },
-      { label: 'Nền tảng hỗ trợ', placeholder: 'VD: Windows, macOS, iOS, Android' },
-      { label: 'Bảo hành mã số', placeholder: 'VD: Đổi mới 1-1 nếu lỗi kích hoạt' },
+      { label: 'Delivery Format', placeholder: 'e.g. Instant 0s License Key / Account' },
+      { label: 'License Scope', placeholder: 'e.g. Single Device / Personal Upgrade' },
+      { label: 'Supported Platforms', placeholder: 'e.g. Windows, macOS, iOS, Android' },
+      { label: 'Code Warranty', placeholder: 'e.g. 1-for-1 replacement on invalid key' },
     ],
     suggestedSpecsEn: [
       { label: 'Delivery Format', placeholder: 'e.g. Instant 0s License Key / Account' },
@@ -35,15 +35,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'ai-tools',
-    labelVi: 'Tài Khoản AI & Công Cụ Pro',
+    labelVi: 'AI Accounts & Pro Tools',
     labelEn: 'AI Accounts & Pro Tools',
     icon: '✨',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Hình thức kích hoạt', placeholder: 'VD: Nâng cấp qua Email / Tài khoản / Seat' },
-      { label: 'Thời hạn gói', placeholder: 'VD: 1 tháng / 12 tháng / Vĩnh viễn' },
-      { label: 'Nền tảng hỗ trợ', placeholder: 'VD: Web, Windows, macOS, iOS, Android' },
-      { label: 'Chế độ bảo hành', placeholder: 'VD: Bảo hành trọn thời gian sử dụng' },
+      { label: 'Activation Method', placeholder: 'e.g. Email upgrade / Seat invite / Account' },
+      { label: 'Subscription Term', placeholder: 'e.g. 1 Month / 12 Months / Lifetime' },
+      { label: 'Supported Platforms', placeholder: 'e.g. Web, Windows, macOS, iOS, Android' },
+      { label: 'Warranty', placeholder: 'e.g. Full subscription period warranty' },
     ],
     suggestedSpecsEn: [
       { label: 'Activation Method', placeholder: 'e.g. Email upgrade / Seat invite / Account' },
@@ -54,15 +54,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'agent-resources',
-    labelVi: 'API, Proxy & Tài Nguyên Agent',
+    labelVi: 'API, Proxy & Agent Resources',
     labelEn: 'API, Proxy & Agent Resources',
     icon: '🤖',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Loại tài nguyên', placeholder: 'VD: API Credit / Proxy / Compute / Sandbox Token' },
-      { label: 'Chuẩn kết nối', placeholder: 'VD: HTTP API / MCP / Bearer Token' },
-      { label: 'Thời hạn / Hạn mức', placeholder: 'VD: Theo giờ / Theo lượt gọi / 1M tokens' },
-      { label: 'Chế độ cấp phát', placeholder: 'VD: Tự động 0s qua Kho mã / Webhook / Remote MCP' },
+      { label: 'Resource Type', placeholder: 'e.g. API Credits / Proxy / Compute / Sandbox Token' },
+      { label: 'Protocol', placeholder: 'e.g. HTTP API / MCP / Bearer Token' },
+      { label: 'Quota / TTL', placeholder: 'e.g. Hourly Lease / Per-call / 1M tokens' },
+      { label: 'Provisioning', placeholder: 'e.g. Instant Auto Vault / Webhook / Remote MCP' },
     ],
     suggestedSpecsEn: [
       { label: 'Resource Type', placeholder: 'e.g. API Credits / Proxy / Compute / Sandbox Token' },
@@ -73,15 +73,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'code-templates',
-    labelVi: 'Mã Nguồn, Bot & Script',
+    labelVi: 'Source Code, Bots & Scripts',
     labelEn: 'Source Code, Bots & Scripts',
     icon: '💻',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Ngôn ngữ / Stack', placeholder: 'VD: TypeScript, Python, Next.js, Cloudflare Workers' },
-      { label: 'Định dạng bàn giao', placeholder: 'VD: File ZIP / Repo quyền truy cập / Tài liệu setup' },
-      { label: 'Giấy phép sử dụng', placeholder: 'VD: Thương mại 1 dự án / Không giới hạn' },
-      { label: 'Hỗ trợ cài đặt', placeholder: 'VD: Kèm README + hỗ trợ kỹ thuật 7 ngày' },
+      { label: 'Tech Stack', placeholder: 'e.g. TypeScript, Python, Next.js, Workers' },
+      { label: 'Delivery Package', placeholder: 'e.g. ZIP bundle / Repo access / Setup docs' },
+      { label: 'License Scope', placeholder: 'e.g. Single Commercial / Unlimited' },
+      { label: 'Setup Support', placeholder: 'e.g. Includes README + 7-day support' },
     ],
     suggestedSpecsEn: [
       { label: 'Tech Stack', placeholder: 'e.g. TypeScript, Python, Next.js, Workers' },
@@ -92,14 +92,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'work-templates',
-    labelVi: 'Mẫu Notion, Excel & Công Việc',
+    labelVi: 'Notion, Excel & Work Templates',
     labelEn: 'Notion, Excel & Work Templates',
     icon: '📊',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Nền tảng tương thích', placeholder: 'VD: Notion, Excel, Google Sheets, PowerPoint' },
-      { label: 'Định dạng tệp', placeholder: 'VD: Link Duplicate Notion / .xlsx / .pptx' },
-      { label: 'Cập nhật phiên bản', placeholder: 'VD: Miễn phí cập nhật trọn đời' },
+      { label: 'Compatible Tools', placeholder: 'e.g. Notion, Excel, Google Sheets, PowerPoint' },
+      { label: 'File Format', placeholder: 'e.g. Notion Duplicate Link / .xlsx / .pptx' },
+      { label: 'Updates', placeholder: 'e.g. Free lifetime updates' },
     ],
     suggestedSpecsEn: [
       { label: 'Compatible Tools', placeholder: 'e.g. Notion, Excel, Google Sheets, PowerPoint' },
@@ -109,14 +109,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'design-media',
-    labelVi: 'Thiết Kế, Đồ Họa & Media',
+    labelVi: 'Design, Graphics & Media',
     labelEn: 'Design, Graphics & Media',
     icon: '🎨',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Định dạng tài nguyên', placeholder: 'VD: Figma, PSD, AI, LUT, Font OTF/TTF, MP3/WAV' },
-      { label: 'Độ phân giải / Chất lượng', placeholder: 'VD: Vector / 4K / Lossless' },
-      { label: 'Quyền sử dụng thương mại', placeholder: 'VD: Thương mại cá nhân & khách hàng' },
+      { label: 'Asset Format', placeholder: 'e.g. Figma, PSD, AI, LUT, OTF/TTF, MP3/WAV' },
+      { label: 'Quality', placeholder: 'e.g. Vector / 4K / Lossless' },
+      { label: 'Commercial Rights', placeholder: 'e.g. Personal & client commercial use' },
     ],
     suggestedSpecsEn: [
       { label: 'Asset Format', placeholder: 'e.g. Figma, PSD, AI, LUT, OTF/TTF, MP3/WAV' },
@@ -126,14 +126,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'ebooks-courses',
-    labelVi: 'Khóa Học, Ebook & Tài Liệu',
+    labelVi: 'Courses, Ebooks & Guides',
     labelEn: 'Courses, Ebooks & Guides',
     icon: '📚',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Hình thức học / đọc', placeholder: 'VD: Video HD + PDF / Ebook EPUB + Bài tập' },
-      { label: 'Ngôn ngữ nội dung', placeholder: 'VD: Tiếng Việt / Tiếng Anh / Song ngữ' },
-      { label: 'Quyền truy cập', placeholder: 'VD: Truy cập vĩnh viễn + cập nhật mới' },
+      { label: 'Format', placeholder: 'e.g. HD Video + PDF / EPUB Ebook + Workbook' },
+      { label: 'Content Language', placeholder: 'e.g. English / Vietnamese / Bilingual' },
+      { label: 'Access Duration', placeholder: 'e.g. Lifetime access + updates' },
     ],
     suggestedSpecsEn: [
       { label: 'Format', placeholder: 'e.g. HD Video + PDF / EPUB Ebook + Workbook' },
@@ -143,14 +143,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'vouchers-cards',
-    labelVi: 'Voucher, Thẻ Nạp & Giftcode',
+    labelVi: 'Vouchers, Top-Up & Giftcodes',
     labelEn: 'Vouchers, Top-Up & Giftcodes',
     icon: '🎟️',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Đơn vị phát hành', placeholder: 'VD: Steam / Apple / Grab / Garena / ShopeePay' },
-      { label: 'Khu vực áp dụng', placeholder: 'VD: Toàn cầu / Việt Nam / Quốc tế' },
-      { label: 'Hạn sử dụng mã', placeholder: 'VD: 6 tháng kể từ ngày nhận' },
+      { label: 'Issuer', placeholder: 'e.g. Steam / Apple / Grab / Garena' },
+      { label: 'Redemption Region', placeholder: 'e.g. Global / Vietnam / Regional' },
+      { label: 'Validity', placeholder: 'e.g. 6 months from delivery' },
     ],
     suggestedSpecsEn: [
       { label: 'Issuer', placeholder: 'e.g. Steam / Apple / Grab / Garena' },
@@ -160,14 +160,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'tickets-vip',
-    labelVi: 'Vé Sự Kiện, VIP & Giải Trí',
+    labelVi: 'Event Tickets, VIP & Entertainment',
     labelEn: 'Event Tickets, VIP & Entertainment',
     icon: '👑',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Loại gói / Vé', placeholder: 'VD: Streaming VIP / Nhạc / Vé sự kiện QR' },
-      { label: 'Khu vực hỗ trợ', placeholder: 'VD: Toàn cầu / Việt Nam' },
-      { label: 'Tốc độ giao', placeholder: 'VD: Tự động 0 giây 24/7' },
+      { label: 'Pass / Tier Type', placeholder: 'e.g. Streaming VIP / Music / QR Event Ticket' },
+      { label: 'Region', placeholder: 'e.g. Global / Vietnam' },
+      { label: 'Delivery Speed', placeholder: 'e.g. Instant 0s 24/7' },
     ],
     suggestedSpecsEn: [
       { label: 'Pass / Tier Type', placeholder: 'e.g. Streaming VIP / Music / QR Event Ticket' },
@@ -177,14 +177,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'other-digital',
-    labelVi: 'Sản Phẩm Số Khác',
+    labelVi: 'Other Digital Goods',
     labelEn: 'Other Digital Goods',
     icon: '🧩',
     defaultProductType: 'digital',
     suggestedSpecsVi: [
-      { label: 'Hình thức bàn giao', placeholder: 'VD: Mã số tự động / Xử lý theo yêu cầu' },
-      { label: 'Thời gian hoàn thành', placeholder: 'VD: Tức thì 0s / Trong 15–60 phút' },
-      { label: 'Chính sách bảo hành', placeholder: 'VD: Hỗ trợ & bảo hành minh bạch' },
+      { label: 'Delivery Method', placeholder: 'e.g. Instant Code / Custom Digital Service' },
+      { label: 'Turnaround Time', placeholder: 'e.g. Instant 0s / Within 15–60 mins' },
+      { label: 'Support Policy', placeholder: 'e.g. Transparent replacement & support' },
     ],
     suggestedSpecsEn: [
       { label: 'Delivery Method', placeholder: 'e.g. Instant Code / Custom Digital Service' },
@@ -194,15 +194,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'fashion',
-    labelVi: 'Thời Trang & Phụ Kiện',
+    labelVi: 'Fashion & Accessories',
     labelEn: 'Fashion & Accessories',
     icon: '👕',
     defaultProductType: 'physical',
     suggestedSpecsVi: [
-      { label: 'Thương hiệu', placeholder: 'VD: Local Brand / Uniqlo' },
-      { label: 'Chất liệu', placeholder: 'VD: Cotton 100% co giãn 4 chiều' },
-      { label: 'Xuất xứ', placeholder: 'VD: Việt Nam' },
-      { label: 'Hướng dẫn bảo quản', placeholder: 'VD: Giặt lạnh, lộn trái khi phơi' },
+      { label: 'Brand', placeholder: 'e.g. Local Brand / Uniqlo' },
+      { label: 'Material', placeholder: 'e.g. 100% Combed Cotton' },
+      { label: 'Origin', placeholder: 'e.g. Vietnam' },
+      { label: 'Care Instructions', placeholder: 'e.g. Machine wash cold' },
     ],
     suggestedSpecsEn: [
       { label: 'Brand', placeholder: 'e.g. Local Brand / Uniqlo' },
@@ -213,15 +213,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'beauty',
-    labelVi: 'Mỹ Phẩm & Chăm Sóc Cá Nhân',
+    labelVi: 'Beauty & Personal Care',
     labelEn: 'Beauty & Personal Care',
     icon: '💄',
     defaultProductType: 'physical',
     suggestedSpecsVi: [
-      { label: 'Thương hiệu', placeholder: 'VD: La Roche-Posay' },
-      { label: 'Dung tích / Trọng lượng', placeholder: 'VD: 50ml' },
-      { label: 'Loại da phù hợp', placeholder: 'VD: Mọi loại da, da nhạy cảm' },
-      { label: 'Hạn sử dụng', placeholder: 'VD: 36 tháng từ NSX' },
+      { label: 'Brand', placeholder: 'e.g. La Roche-Posay' },
+      { label: 'Volume / Weight', placeholder: 'e.g. 50ml' },
+      { label: 'Skin Type', placeholder: 'e.g. All skin types' },
+      { label: 'Shelf Life', placeholder: 'e.g. 36 months' },
     ],
     suggestedSpecsEn: [
       { label: 'Brand', placeholder: 'e.g. La Roche-Posay' },
@@ -232,15 +232,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'tech',
-    labelVi: 'Thiết Bị Số, Điện Tử & Phụ Kiện',
+    labelVi: 'Electronics & Tech Accessories',
     labelEn: 'Electronics & Tech Accessories',
     icon: '🎧',
     defaultProductType: 'physical',
     suggestedSpecsVi: [
-      { label: 'Thương hiệu', placeholder: 'VD: Anker / Baseus / Sony' },
-      { label: 'Model', placeholder: 'VD: GaN Prime 65W' },
-      { label: 'Kết nối / Chuẩn cắm', placeholder: 'VD: USB-C PD 3.0 / Bluetooth 5.3' },
-      { label: 'Bảo hành', placeholder: 'VD: 12 tháng chính hãng 1 đổi 1' },
+      { label: 'Brand', placeholder: 'e.g. Anker / Baseus / Sony' },
+      { label: 'Model', placeholder: 'e.g. GaN Prime 65W' },
+      { label: 'Connectivity', placeholder: 'e.g. USB-C PD 3.0 / Bluetooth 5.3' },
+      { label: 'Warranty', placeholder: 'e.g. 12 months official warranty' },
     ],
     suggestedSpecsEn: [
       { label: 'Brand', placeholder: 'e.g. Anker / Baseus / Sony' },
@@ -251,15 +251,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'home_living',
-    labelVi: 'Nhà Cửa, Đời Sống & Gia Dụng',
+    labelVi: 'Home, Living & Appliances',
     labelEn: 'Home, Living & Appliances',
     icon: '🏠',
     defaultProductType: 'physical',
     suggestedSpecsVi: [
-      { label: 'Chất liệu', placeholder: 'VD: Inox 304 / Gỗ sồi tự nhiên' },
-      { label: 'Kích thước', placeholder: 'VD: 40 x 30 x 15 cm' },
-      { label: 'Công suất / Điện áp', placeholder: 'VD: 220V - 1200W' },
-      { label: 'Xuất xứ', placeholder: 'VD: Nhật Bản / Việt Nam' },
+      { label: 'Material', placeholder: 'e.g. 304 Stainless Steel / Oak' },
+      { label: 'Dimensions', placeholder: 'e.g. 40 x 30 x 15 cm' },
+      { label: 'Power / Voltage', placeholder: 'e.g. 220V - 1200W' },
+      { label: 'Origin', placeholder: 'e.g. Japan / Vietnam' },
     ],
     suggestedSpecsEn: [
       { label: 'Material', placeholder: 'e.g. 304 Stainless Steel / Oak' },
@@ -270,15 +270,15 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'food_grocery',
-    labelVi: 'Thực Phẩm, Đồ Uống & Đặc Sản',
+    labelVi: 'Food, Beverage & Specialties',
     labelEn: 'Food, Beverage & Specialties',
     icon: '🍵',
     defaultProductType: 'physical',
     suggestedSpecsVi: [
-      { label: 'Khối lượng tịnh', placeholder: 'VD: 500g' },
-      { label: 'Thành phần chính', placeholder: 'VD: 100% hạt điều rang củi' },
-      { label: 'Xuất xứ / Vùng nguyên liệu', placeholder: 'VD: Bình Phước / Đà Lạt' },
-      { label: 'Hạn sử dụng', placeholder: 'VD: 12 tháng' },
+      { label: 'Net Weight', placeholder: 'e.g. 500g' },
+      { label: 'Ingredients', placeholder: 'e.g. 100% Wood-roasted Cashews' },
+      { label: 'Origin', placeholder: 'e.g. Da Lat, Vietnam' },
+      { label: 'Expiry', placeholder: 'e.g. 12 months' },
     ],
     suggestedSpecsEn: [
       { label: 'Net Weight', placeholder: 'e.g. 500g' },
@@ -289,14 +289,14 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
   },
   {
     id: 'other',
-    labelVi: 'Ngành Hàng Đa Dạng Khác',
+    labelVi: 'Other Multi-Category Goods',
     labelEn: 'Other Multi-Category Goods',
     icon: '📦',
     defaultProductType: 'physical',
     suggestedSpecsVi: [
-      { label: 'Thương hiệu / Nguồn gốc', placeholder: 'VD: Chính hãng' },
-      { label: 'Tình trạng', placeholder: 'VD: Mới 100%' },
-      { label: 'Bảo hành / Đổi trả', placeholder: 'VD: Đổi trả trong 7 ngày' },
+      { label: 'Brand / Origin', placeholder: 'e.g. Official' },
+      { label: 'Condition', placeholder: 'e.g. 100% Brand New' },
+      { label: 'Return Policy', placeholder: 'e.g. 7-day return' },
     ],
     suggestedSpecsEn: [
       { label: 'Brand / Origin', placeholder: 'e.g. Official' },
@@ -333,24 +333,43 @@ export function getSellerIndustryById(id?: string | null): SellerIndustryOption 
 
 function normalizeIndustryText(raw: unknown): string {
   return String(raw ?? '')
-    .normalize('NFC')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0110/g, 'D')
+    .replace(/\u0111/g, 'd')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
 }
 
 const LEGACY_STORED_INDUSTRY_LABELS: Readonly<Record<string, string>> = {
-  'phần mềm, ai & công cụ saas': 'ai-tools',
+  'phan mem & key ban quyen': 'software-keys',
+  'tai khoan ai & cong cu pro': 'ai-tools',
+  'api, proxy & tai nguyen agent': 'agent-resources',
+  'ma nguon, bot & script': 'code-templates',
+  'mau notion, excel & cong viec': 'work-templates',
+  'thiet ke, do hoa & media': 'design-media',
+  'khoa hoc, ebook & tai lieu': 'ebooks-courses',
+  'voucher, the nap & giftcode': 'vouchers-cards',
+  've su kien, vip & giai tri': 'tickets-vip',
+  'san pham so khac': 'other-digital',
+  'thoi trang & phu kien': 'fashion',
+  'my pham & cham soc ca nhan': 'beauty',
+  'thiet bi so, dien tu & phu kien': 'tech',
+  'nha cua, doi song & gia dung': 'home_living',
+  'thuc pham, do uong & dac san': 'food_grocery',
+  'nganh hang da dang khac': 'other',
+  'phan mem, ai & cong cu saas': 'ai-tools',
   'software, ai & saas tools': 'ai-tools',
-  'tài nguyên & tiện ích cho ai agent': 'agent-resources',
+  'tai nguyen & tien ich cho ai agent': 'agent-resources',
   'ai agent consumables & credits': 'agent-resources',
-  'tài khoản premium & key bản quyền': 'software-keys',
+  'tai khoan premium & key ban quyen': 'software-keys',
   'premium accounts & license keys': 'software-keys',
-  'e-voucher, vé sự kiện & thẻ quà tặng': 'vouchers-cards',
+  'e-voucher, ve su kien & the qua tang': 'vouchers-cards',
   'e-vouchers, tickets & gift cards': 'vouchers-cards',
-  'phần mềm, khóa học & dịch vụ online': 'other-digital',
+  'phan mem, khoa hoc & dich vu online': 'other-digital',
   'software, courses & online services': 'other-digital',
-  'giải trí số & thẻ nạp đa năng': 'tickets-vip',
+  'giai tri so & the nap da nang': 'tickets-vip',
   'digital entertainment & top-up cards': 'tickets-vip',
 };
 
@@ -393,7 +412,6 @@ export function getLocalizedSellerIndustryLabel(
   const option = resolveSellerIndustryOption(original);
   if (!option) return original;
   const lang = String(language || 'en').trim().toLowerCase().split(/[-_]/)[0];
-  if (lang === 'vi') return option.labelVi;
   if (lang === 'en') return option.labelEn;
   const canonicalMeta = (DIGITAL_CATEGORY_BY_SLUG as Record<string, { i18nKey: string } | undefined>)[option.id];
   if (canonicalMeta && typeof translate === 'function') {
@@ -407,5 +425,8 @@ export function getLocalizedSellerIndustryLabel(
   const key = `sellerIndustries.${option.id}`;
   const leaf = key.split('.').pop() || key;
   const translated = typeof translate === 'function' ? String(translate(key) ?? '') : '';
-  return translated && translated !== key && translated !== leaf ? translated : option.labelEn;
+  if (translated && translated !== key && translated !== leaf) {
+    return translated;
+  }
+  return lang === 'vi' ? option.labelVi : option.labelEn;
 }

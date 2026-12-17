@@ -131,14 +131,14 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     categories_grid: true,
   });
 
-  // Kéo-thả trạng thái (Nhóm 2)
+  // Drag-and-drop state (Group 2)
   const [draggedSectionIndex, setDraggedSectionIndex] = useState<number | null>(null);
   const [draggedSubInfo, setDraggedSubInfo] = useState<{ parentId: string; subId: string } | null>(null);
 
-  // Modal Sửa
+  // Edit Modal
   const [editingItem, setEditingItem] = useState<EditFormState | null>(null);
 
-  // Modal Thêm mục con
+  // Add Sub-Item Modal
   const [isAddingSub, setIsAddingSub] = useState<boolean>(false);
   const [newSubForm, setNewSubForm] = useState<AddSubsectionFormState>({
     parentId: 'categories_grid',
@@ -157,13 +157,13 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     link_target: '_self',
   });
 
-  // Modal Xác nhận xóa
+  // Delete Confirmation Modal
   const [deletingSub, setDeletingSub] = useState<{ parentId: string; sub: HomepageSubsectionConfig } | null>(null);
   useModalEscape(Boolean(editingItem), () => setEditingItem(null));
   useModalEscape(isAddingSub, () => setIsAddingSub(false));
   useModalEscape(Boolean(deletingSub), () => setDeletingSub(null));
 
-  // Trạng thái xử lý ảnh (Đợt 2/3 - Nhóm 1, 2, 3)
+  // Image processing state (Wave 2/3 - Groups 1, 2, 3)
   const [imageUploading, setImageUploading] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [imageMirroring, setImageMirroring] = useState<boolean>(false);
@@ -172,7 +172,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [showUncompressedList, setShowUncompressedList] = useState<boolean>(true);
 
-  // Trạng thái AI gợi ý nội dung (Đợt 3/3 - Nhóm 1)
+  // AI copy suggestion state (Wave 3/3 - Group 1)
   const [aiSuggestOpen, setAiSuggestOpen] = useState<boolean>(false);
   const [aiPrompt, setAiPrompt] = useState<string>('');
   const [aiLoading, setAiLoading] = useState<boolean>(false);
@@ -187,7 +187,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
   const [aiUnconfigured, setAiUnconfigured] = useState<boolean>(false);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
 
-  // Trạng thái AI tạo ảnh (Đợt 3/3 - Nhóm 2)
+  // AI image generation state (Wave 3/3 - Group 2)
   const [aiImagePrompt, setAiImagePrompt] = useState<string>('');
   const [aiImageRatio, setAiImageRatio] = useState<'16:9' | '1:1'>('16:9');
   const [aiImageCount, setAiImageCount] = useState<number>(2);
@@ -197,7 +197,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
   >([]);
   const [aiImageUnconfigured, setAiImageUnconfigured] = useState<boolean>(true);
 
-  // Danh sách các mục/mục con có ảnh chưa đạt chuẩn nén WebP (Nhóm 1)
+  // List of sections/sub-items with images not yet meeting WebP compression standards (Group 1)
   const uncompressedItems = useMemo(() => {
     const list: Array<{
       id: string;
@@ -254,7 +254,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     return list;
   }, [sections, language]);
 
-  // Nén lại ảnh chưa đạt chuẩn (Nhóm 1)
+  // Recompress non-compliant images (Group 1)
   const handleRetryCompress = async (item: { id: string; parentId?: string; isParent: boolean; imageUrl: string }) => {
     const imageId = item.imageUrl.replace(/^\/api\/homepage-images\//, '');
     setRetryingId(item.id);
@@ -362,7 +362,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
       setInitialSnapshot(JSON.stringify(local));
     } finally {
       setLoading(false);
-      // Kiểm tra trạng thái AI qua probe endpoint (hiển thị thông báo trạng thái khóa AI chính xác)
+      // Check AI readiness via probe endpoint (displays accurate AI key status notice)
       fetch('/api/homepage-images/probe')
         .then((r) => r.json())
         .then((d) => {
@@ -386,7 +386,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     return JSON.stringify(sections) !== initialSnapshot;
   }, [sections, initialSnapshot]);
 
-  // Cảnh báo người dùng khi có thay đổi chưa lưu
+  // Warn user when there are unsaved changes
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       if (hasChanges) {
@@ -493,7 +493,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     );
   };
 
-  // Xử lý kéo-thả thứ tự mục chính (Nhóm 2)
+  // Handle drag-and-drop reordering for primary sections (Group 2)
   const handleDragStartSection = (index: number) => {
     setDraggedSectionIndex(index);
   };
@@ -518,7 +518,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setDraggedSectionIndex(null);
   };
 
-  // Xử lý kéo-thả thứ tự mục con (Nhóm 2)
+  // Handle drag-and-drop reordering for sub-items (Group 2)
   const handleDragStartSub = (parentId: string, subId: string) => {
     setDraggedSubInfo({ parentId, subId });
   };
@@ -667,7 +667,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Mở modal sửa mục lớn hoặc mục con
+  // Open edit modal for section or sub-item
   const handleOpenEdit = (isParent: boolean, item: HomepageSectionConfig | HomepageSubsectionConfig, parentId?: string) => {
     setEditingItem({
       isParent,
@@ -698,7 +698,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setAiPrompt('');
     setAiImagePrompt('');
     setAiImageCandidates([]);
-    // Duy trì cảnh báo chưa cấu hình khóa AI nếu probe đã phát hiện (mặc định cảnh báo mở thường trực)
+    // Preserve missing AI key warning if detected by probe (visible by default)
     if (aiConfigured === true) {
       setAiUnconfigured(false);
       setAiImageUnconfigured(false);
@@ -708,7 +708,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Lưu thông tin từ modal sửa
+  // Save edits from edit modal
   const handleSaveEdit = () => {
     if (!editingItem) return;
 
@@ -777,7 +777,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     showAdminToast('info', t('homepageSectionsModule.itemUpdated'));
   };
 
-  // Xử lý nén ảnh phía client & tải lên (Nhóm 1 & 2)
+  // Handle client-side image compression & upload (Groups 1 & 2)
   const handleFileSelect = async (file: File) => {
     const val = validateImageFile(file);
     if (!val.valid) {
@@ -789,10 +789,10 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     try {
       const targetType = editingItem?.isParent ? 'banner' : 'icon';
 
-      // 1. Thử nén phía client bằng HTML5 Canvas (chuyển WebP, giảm quality nếu vượt dung lượng)
+      // 1. Attempt client-side HTML5 Canvas compression (convert to WebP, lower quality if oversized)
       const clientRes = await compressImageOnClient(file, { targetType });
 
-      // 2. Gửi bản nén (hoặc bản gốc nếu nén client không khả dụng) lên máy chủ
+      // 2. Upload compressed output (or original if client compression unavailable) to server
       const uploadBase64 = clientRes.success && (clientRes.base64 || clientRes.dataUrl) ? (clientRes.base64 || clientRes.dataUrl) : await new Promise<string>((resolve) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result as string);
@@ -836,7 +836,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Xử lý dán link ngoài và tải bản sao về (Nhóm 3 - Zero Hotlink)
+  // Handle external URL paste & mirror download (Group 3 - Zero Hotlink)
   const handleMirrorUrl = async () => {
     if (!mirrorUrlInput.trim()) return;
     const urlVal = validateImageUrl(mirrorUrlInput);
@@ -885,7 +885,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Xử lý gọi AI gợi ý tiêu đề/mô tả/huy hiệu (Đợt 3/3 - Nhóm 1)
+  // Handle AI suggestion call for title/description/badge (Wave 3/3 - Group 1)
   const handleFetchAiSuggest = async () => {
     if (!editingItem) return;
     setAiLoading(true);
@@ -920,7 +920,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Áp dụng kết quả AI gợi ý vào form (Nhóm 1)
+  // Apply AI suggestion output to form (Group 1)
   const handleApplyAiSuggest = () => {
     if (!aiResult || !editingItem) return;
     setEditingItem({
@@ -937,7 +937,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     showAdminToast('success', t('homepageSectionsModule.aiSuccess'));
   };
 
-  // Xử lý tạo ảnh AI từ câu lệnh (Đợt 3/3 - Nhóm 2)
+  // Handle AI image generation from prompt (Wave 3/3 - Group 2)
   const handleGenerateAiImage = async () => {
     if (!editingItem || !aiImagePrompt.trim()) return;
     setAiImageLoading(true);
@@ -972,14 +972,14 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Chọn ảnh AI và tự động nén WebP trước khi lưu (Nhóm 2)
+  // Select AI image and auto-compress to WebP before saving (Group 2)
   const handleSelectAiImage = async (candidate: { id: string; data_url: string; alt_vi: string; alt_en: string }) => {
     if (!editingItem) return;
     setImageUploading(true);
     try {
       const targetType = editingItem.parentId ? 'icon' : 'banner';
 
-      // 1. Nén thử phía client bằng HTML5 Canvas
+      // 1. Attempt client-side compression via HTML5 Canvas
       let clientBase64 = candidate.data_url;
       try {
         const clientRes = await compressImageOnClient(candidate.data_url, { targetType });
@@ -987,10 +987,10 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
           clientBase64 = clientRes.dataUrl;
         }
       } catch {
-        // Fallback gửi nguyên bản lên server nén
+        // Fallback: send raw image to server for compression
       }
 
-      // 2. Tải lên máy chủ (máy chủ luôn nén lại WebP qua TinyPNG + ImageScript)
+      // 2. Upload to server (server always re-encodes WebP via TinyPNG + ImageScript)
       const res = await fetch('/api/admin/homepage-sections/upload-image', {
         method: 'POST',
         headers: getAdminAuthHeaders(true),
@@ -1031,7 +1031,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     }
   };
 
-  // Mở modal thêm mục con
+  // Open add sub-item modal
   const handleOpenAddSubsection = (defaultParentId?: string) => {
     const parentId = defaultParentId || 'categories_grid';
     let group = 'shortcuts';
@@ -1066,7 +1066,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
     setIsAddingSub(true);
   };
 
-  // Tạo mục con mới
+  // Create new sub-item
   const handleCreateSubsection = () => {
     const title = newSubForm.title_vi.trim() || newSubForm.internal_name.trim();
     if (!title) {
@@ -1113,13 +1113,13 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
       })
     );
 
-    // Tự động mở rộng mục cha
+    // Auto-expand parent section
     setExpandedSections((prev) => ({ ...prev, [newSubForm.parentId]: true }));
     setIsAddingSub(false);
     showAdminToast('success', t('homepageSectionsModule.subAdded'));
   };
 
-  // Xác nhận xóa mục con
+  // Confirm sub-item deletion
   const handleConfirmDelete = () => {
     if (!deletingSub) return;
     const { parentId, sub } = deletingSub;
@@ -1264,7 +1264,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         </span>
       </div>
 
-      {/* Uncompressed images alert banner (Nhóm 1) */}
+      {/* Uncompressed images alert banner (Group 1) */}
       {uncompressedItems.length > 0 && (
         <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-xl p-3 text-xs text-amber-900 dark:text-amber-200 space-y-2 shadow-2xs">
           <div className="flex items-center justify-between font-bold">
@@ -1388,7 +1388,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                             : 'bg-neutral-50/60 dark:bg-neutral-900/40 opacity-70 hover:opacity-100'
                         }`}
                       >
-                        {/* Cột 1: Thứ tự & Tay kéo (14%) */}
+                        {/* Column 1: Order & Drag Handle (14%) */}
                         <td className="py-2.5 px-3 text-center">
                           <div className="inline-flex items-center gap-1">
                             <span
@@ -1423,7 +1423,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           </div>
                         </td>
 
-                        {/* Cột 2: Tên mục, icon, ID & Nút mở rộng mục con (28%) */}
+                        {/* Column 2: Section Name, Icon, ID & Sub-items Expand Button (28%) */}
                         <td className="py-2.5 px-3">
                           <div className="flex items-start gap-2 min-w-0">
                             <div
@@ -1467,7 +1467,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                 </div>
                               )}
 
-                              {/* Nút mở rộng mục con */}
+                              {/* Expand sub-items button */}
                               {hasSubsections && (
                                 <button
                                   type="button"
@@ -1495,7 +1495,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           </div>
                         </td>
 
-                        {/* Cột 3: Link rút gọn (26%) */}
+                        {/* Column 3: Shortened Link (26%) */}
                         <td className="py-2.5 px-3">
                           {section.link_url ? (
                             <div className="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300 min-w-0">
@@ -1519,7 +1519,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           )}
                         </td>
 
-                        {/* Cột 4: Trạng thái badge (12%) */}
+                        {/* Column 4: Status Badge (12%) */}
                         <td className="py-2.5 px-3 text-center">
                           {section.enabled ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -1534,7 +1534,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                           )}
                         </td>
 
-                        {/* Cột 5: Bút chì Sửa + Toggle Switch (20%) */}
+                        {/* Column 5: Edit Pencil + Toggle Switch (20%) */}
                         <td className="py-2.5 px-3 text-center">
                           <div className="inline-flex items-center justify-center gap-2">
                             <button
@@ -1566,12 +1566,12 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                         </td>
                       </tr>
 
-                      {/* Accordion Row hiển thị danh sách mục con */}
+                      {/* Accordion Row displaying sub-items list */}
                       {hasSubsections && isExpanded && (
                         <tr className="bg-neutral-50/80 dark:bg-neutral-900/80 border-b border-neutral-200 dark:border-neutral-800">
                           <td colSpan={5} className="py-3 px-4">
                             <div className="pl-3 sm:pl-5 border-l-2 border-primary-500/50 space-y-3">
-                              {/* Cảnh báo khi mục lớn đang bị tắt */}
+                              {/* Warning when parent section is disabled */}
                               {!section.enabled && (
                                 <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
                                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -1581,7 +1581,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                 </div>
                               )}
 
-                              {/* Nhóm các mục con theo group */}
+                              {/* Group sub-items by group key */}
                               {(() => {
                                 const groups = Array.from(
                                   new Set(section.subsections!.map((s) => s.group))
@@ -1602,7 +1602,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                       key={grpKey}
                                       className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden shadow-2xs"
                                     >
-                                      {/* Header nhóm con rõ ràng theo Nhóm 4 */}
+                                      {/* Clear sub-group header per Group 4 */}
                                       <div className="bg-neutral-100 dark:bg-neutral-800/80 px-3 py-1.5 text-[11px] font-bold text-neutral-700 dark:text-neutral-300 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800">
                                         <span className="flex items-center gap-1.5">
                                           <CornerDownRight className="w-3.5 h-3.5 text-primary-500" />
@@ -1670,7 +1670,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                     : 'bg-neutral-50/50 dark:bg-neutral-900/30 opacity-60'
                                                 }`}
                                               >
-                                                {/* Cột 1 (14%): Thứ tự phân cấp 1.1, 1.2... */}
+                                                {/* Column 1 (14%): Hierarchical index 1.1, 1.2... */}
                                                 <td className="w-[14%] py-2 px-3 text-center">
                                                   <div className="inline-flex items-center gap-1">
                                                     <span
@@ -1717,7 +1717,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                   </div>
                                                 </td>
 
-                                                {/* Cột 2 (28%): Tên mục con, ID & Badge */}
+                                                {/* Column 2 (28%): Sub-item Name, ID & Badge */}
                                                 <td className="w-[28%] py-2 px-3">
                                                   <div className="min-w-0">
                                                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -1766,7 +1766,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                   </div>
                                                 </td>
 
-                                                {/* Cột 3 (26%): Link rút gọn */}
+                                                {/* Column 3 (26%): Shortened Link */}
                                                 <td className="w-[26%] py-2 px-3">
                                                   {sub.link_url ? (
                                                     <div className="flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-300 min-w-0">
@@ -1790,7 +1790,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                   )}
                                                 </td>
 
-                                                {/* Cột 4 (12%): Trạng thái badge */}
+                                                {/* Column 4 (12%): Status Badge */}
                                                 <td className="w-[12%] py-2 px-3 text-center">
                                                   {isEffectivelyEnabled ? (
                                                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -1805,7 +1805,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                   )}
                                                 </td>
 
-                                                {/* Cột 5 (20%): Thao tác Sửa, Xóa, Toggle */}
+                                                {/* Column 5 (20%): Edit, Delete, Toggle Actions */}
                                                 <td className="w-[20%] py-2 px-3 text-center">
                                                   <div className="inline-flex items-center justify-center gap-1.5">
                                                     <button
@@ -1817,7 +1817,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                                                       <Pencil className="w-3 h-3" />
                                                     </button>
 
-                                                    {/* Nút xóa (cho phép xóa mục con) */}
+                                                    {/* Delete button (allows removing sub-item) */}
                                                     <button
                                                       type="button"
                                                       onClick={() => setDeletingSub({ parentId: section.id, sub })}
@@ -1866,7 +1866,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
           </div>
         </div>
 
-        {/* Mini Storefront Preview (Nhóm 5) */}
+        {/* Mini Storefront Preview (Group 5) */}
         {showPreview && (
           <div className="lg:col-span-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden shadow-sm flex flex-col max-h-[calc(100vh-270px)] sticky top-4">
             {/* Header Preview */}
@@ -1883,7 +1883,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Ngôn ngữ preview */}
+              {/* Preview language selector */}
               <div className="flex items-center gap-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg p-0.5">
                 <button
                   type="button"
@@ -1906,7 +1906,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
               </div>
             </div>
 
-            {/* Thân Preview Container */}
+            {/* Preview Container Body */}
             <div className="p-3 overflow-y-auto space-y-2.5 bg-neutral-50 dark:bg-neutral-950 flex-1 text-xs">
               <div className="text-[10px] text-neutral-400 italic">
                 {t('homepageSectionsModule.previewClickNotice')}
@@ -1936,7 +1936,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                     key={sec.id}
                     className="p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 shadow-2xs space-y-1.5"
                   >
-                    {/* Header mục */}
+                    {/* Section header */}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 font-bold text-neutral-900 dark:text-white text-[11px]">
                         {sec.image_url && (
@@ -1982,14 +1982,14 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                       )}
                     </div>
 
-                    {/* Mô tả mục lớn nếu có */}
+                    {/* Parent section description if present */}
                     {sDesc && (
                       <p className="text-[10px] text-neutral-500 dark:text-neutral-400 line-clamp-1 italic">
                         {sDesc}
                       </p>
                     )}
 
-                    {/* Danh sách mục con trong preview */}
+                    {/* Sub-items list inside preview */}
                     {sec.subsections && sec.subsections.length > 0 && (
                       <div className="flex flex-wrap gap-1 pt-1 border-t border-neutral-100 dark:border-neutral-800">
                         {sec.subsections.map((sub) => {
@@ -2047,7 +2047,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         )}
       </div>
 
-      {/* Modal Chỉnh Sửa Thông Tin Mục (Nhóm 2) */}
+      {/* Edit Section/Item Modal (Group 2) */}
       {editingItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -2075,7 +2075,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
 
             {/* Body Form */}
             <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
-              {/* Tên nội bộ */}
+              {/* Internal name */}
               <div>
                 <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
                   {t('homepageSectionsModule.internalName')}
@@ -2089,7 +2089,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 />
               </div>
 
-              {/* Thanh AI Gợi Ý Nội Dung (Đợt 3/3 - Nhóm 1) */}
+              {/* AI Content Suggestion Bar (Wave 3/3 - Group 1) */}
               <div className="rounded-xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/50 dark:bg-primary-950/20 p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 font-bold text-[11px] text-primary-700 dark:text-primary-300">
@@ -2129,7 +2129,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                       </button>
                     </div>
 
-                    {/* Cảnh báo chưa cấu hình API Key */}
+                    {/* Missing API Key warning */}
                     {aiUnconfigured && (
                       <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[10px] text-amber-800 dark:text-amber-200 flex items-start gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
@@ -2140,7 +2140,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                       </div>
                     )}
 
-                    {/* Kết quả AI gợi ý (chỉ xem trước, không ghi thẳng) */}
+                    {/* AI suggestion preview (preview-only, never auto-overwrites) */}
                     {aiResult && (
                       <div className="p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-primary-200 dark:border-primary-800 space-y-2">
                         <div className="text-[11px] font-bold text-neutral-800 dark:text-neutral-200 border-b border-neutral-100 dark:border-neutral-800 pb-1">
@@ -2188,7 +2188,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 )}
               </div>
 
-              {/* Tiêu đề VI / EN */}
+              {/* Title VI / EN */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -2216,7 +2216,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Mô tả VI / EN */}
+              {/* Description VI / EN */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -2244,7 +2244,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Huy hiệu Badge VI / EN */}
+              {/* Badge VI / EN */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -2272,14 +2272,14 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Cấu hình Liên Kết (Link) */}
+              {/* Link Configuration */}
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3">
                 <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5 text-xs">
                   <LinkIcon className="w-3.5 h-3.5 text-primary-500" />
                   <span>{t('homepageSectionsModule.linkType')}</span>
                 </div>
 
-                {/* Chọn loại link */}
+                {/* Select link type */}
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
@@ -2316,7 +2316,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                   </button>
                 </div>
 
-                {/* Trường nhập link tương ứng */}
+                {/* Corresponding link input field */}
                 {editingItem.link_type === 'system' ? (
                   <div>
                     <label className="block text-[11px] font-medium text-neutral-600 dark:text-neutral-400 mb-1">
@@ -2364,7 +2364,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                   </div>
                 )}
 
-                {/* Cách mở liên kết Target */}
+                {/* Link target open mode */}
                 <div className="flex items-center justify-between pt-1 text-xs">
                   <span className="text-neutral-600 dark:text-neutral-400 font-medium">
                     {t('homepageSectionsModule.linkTarget')}
@@ -2394,7 +2394,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Cấu hình Ảnh (Đợt 2/3 & Đợt 3/3: Upload, Mirror URL, AI Tạo Ảnh, Nén WebP) */}
+              {/* Image Configuration (Wave 2/3 & Wave 3/3: Upload, Mirror URL, AI Generate, WebP Compress) */}
               <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3">
                 <div className="font-bold text-neutral-900 dark:text-white flex items-center justify-between text-xs">
                   <div className="flex items-center gap-1.5">
@@ -2421,7 +2421,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                   )}
                 </div>
 
-                {/* Preview ảnh hiện tại nếu có */}
+                {/* Current image preview if present */}
                 {editingItem.image_url ? (
                   <div className="flex items-center gap-3 p-2.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700">
                     <img
@@ -2490,9 +2490,9 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                   </div>
                 </div>
 
-                {/* Nguồn Ảnh Tabs */}
+                {/* Image Source Tabs */}
                 <div className="pt-2 border-t border-neutral-200 dark:border-neutral-700 space-y-2.5">
-                  {/* Cảnh báo chưa cấu hình API Key: Hiển thị thường trực ngay khi mở modal sửa */}
+                  {/* Missing API Key warning: shown persistently whenever the edit modal opens */}
                   {(aiImageUnconfigured || aiConfigured !== true) && (
                     <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-[10px] text-amber-800 dark:text-amber-200 flex items-start gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
@@ -2620,7 +2620,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                     </div>
                   )}
 
-                  {/* Tab 3: AI Tạo Ảnh (Đợt 3/3 - Nhóm 2) */}
+                  {/* Tab 3: AI Image Generation (Wave 3/3 - Group 2) */}
                   {imageTab === 'ai_image' && (
                     <div className="space-y-2.5">
                       <div>
@@ -2675,7 +2675,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                       </div>
 
 
-                      {/* Danh sách ảnh ứng viên để admin chọn */}
+                      {/* Candidate generated images for admin selection */}
                       {aiImageCandidates.length > 0 && (
                         <div className="space-y-1.5 pt-1">
                           <div className="text-[10px] font-bold text-neutral-600 dark:text-neutral-400">
@@ -2731,7 +2731,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal Thêm Mục Con Mới (Nhóm 2) */}
+      {/* Add New Sub-Item Modal (Group 2) */}
       {isAddingSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -2759,7 +2759,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
 
             {/* Body Form */}
             <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
-              {/* Chọn mục cha */}
+              {/* Select parent section */}
               <div>
                 <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
                   {t('homepageSectionsModule.parentSection')}
@@ -2771,7 +2771,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                     let grp = newSubForm.group;
                     if (p === 'top_announcement') grp = 'navigation';
                     else if (p === 'categories_grid') {
-                      // Giữ nguyên nhóm hiện tại nếu đã là shortcuts/categories/sorting; chỉ mặc định shortcuts khi nhóm cũ không thuộc 3 nhóm này
+                      // Preserve current group if already shortcuts/categories/sorting; otherwise default to shortcuts
                       if (grp !== 'shortcuts' && grp !== 'categories' && grp !== 'sorting') grp = 'shortcuts';
                     } else grp = 'custom';
 
@@ -2796,7 +2796,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </select>
               </div>
 
-              {/* Tên nội bộ */}
+              {/* Internal name */}
               <div>
                 <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
                   {t('homepageSectionsModule.internalName')}
@@ -2810,7 +2810,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 />
               </div>
 
-              {/* Tiêu đề VI / EN */}
+              {/* Title VI / EN */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -2838,7 +2838,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Huy hiệu Badge VI / EN */}
+              {/* Badge VI / EN */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-neutral-700 dark:text-neutral-300 mb-1">
@@ -2866,7 +2866,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
                 </div>
               </div>
 
-              {/* Cấu hình Liên Kết (Link) */}
+              {/* Link Configuration */}
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 space-y-3">
                 <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-1.5 text-xs">
                   <LinkIcon className="w-3.5 h-3.5 text-primary-500" />
@@ -2985,7 +2985,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal Xác Nhận Xóa Mục Con (Nhóm 2) */}
+      {/* Confirm Delete Sub-Item Modal (Group 2) */}
       {deletingSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4">

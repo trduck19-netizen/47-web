@@ -154,7 +154,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavInventory')}</span>
         </button>
 
-        {/* 3. Đơn Hàng (with pending badge) */}
+        {/* 3. Orders (with pending badge) */}
         <button
           onClick={() => onSelectTab('orders')}
           className={`flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-95 ${
@@ -174,7 +174,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavOrders')}</span>
         </button>
 
-        {/* 4. Ví & Sổ Cái */}
+        {/* 4. Wallet & Ledger */}
         <button
           onClick={() => onSelectTab('wallet')}
           className={`flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-95 ${
@@ -189,7 +189,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <span className="text-[10px] mt-0.5">{t('admShellExt.mobileNavWallet')}</span>
         </button>
 
-        {/* 5. Menu Khác (opens full drawer) */}
+        {/* 5. More Menu (opens full drawer) */}
         <button
           onClick={() => setIsMobileSidebarOpen(true)}
           className={`flex flex-1 flex-col items-center justify-center py-1 transition-all active:scale-95 ${

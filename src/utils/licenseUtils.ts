@@ -1,9 +1,10 @@
 /**
  * Utility functions for game license verification & badges.
  * Rules:
- * - Only games with genuine Vietnamese G1 licenses (ABEI - G1, QĐ-BTTTT, QĐ-PTTH&TTĐT, QĐ-BVHTTDL) are verified ('✓ Đã xác minh').
- * - All other games (international, global, G234, or unverified) are categorized as International ('Quốc Tế').
+ * - Only games with genuine Vietnamese G1 licenses (ABEI - G1, QD-BTTTT, QD-PTTH&TTDT, QD-BVHTTDL) are verified.
+ * - All other games (international, global, G234, or unverified) are categorized as International.
  */
+import { normalizeAsciiLower } from './asciiNormalize';
 
 export interface GameLicenseLike {
   so_giay_phep?: string | null;
@@ -18,26 +19,26 @@ export interface GameLicenseLike {
 export function isG1Licensed(game?: GameLicenseLike | null): boolean {
   if (!game) return false;
 
-  const status = (game.trang_thai_gp || '').trim();
-  const license = (game.so_giay_phep || game.license_number || '').trim();
+  const statusAscii = normalizeAsciiLower(game.trang_thai_gp || '');
+  const licenseAscii = normalizeAsciiLower(game.so_giay_phep || game.license_number || '');
 
   // If explicitly flagged as international or global, it is NOT a VN G1 license
-  if (/quốc tế|toàn cầu|global|ch play/i.test(license)) {
+  if (/quoc te|toan cau|global|ch play/i.test(licenseAscii)) {
     return false;
   }
 
   // If status explicitly confirms G1 license and is not negated
-  if (/G1\b/i.test(status) && !/không|chưa/i.test(status)) {
+  if (/\bg1\b/i.test(statusAscii) && !/khong|chua/i.test(statusAscii)) {
     return true;
   }
 
   // G234 (GXN) is NOT G1
-  if (/G234/i.test(status) || /GXN/i.test(license)) {
+  if (/g234/i.test(statusAscii) || /gxn/i.test(licenseAscii)) {
     return false;
   }
 
-  // Check official G1 decision format: QĐ-BTTTT, QĐ-PTTH&TTĐT, QĐ-BVHTTDL, QD-BTTTT
-  if (/(QĐ|QD)-(BTTTT|PTTH&TTĐT|BVHTTDL)/i.test(license)) {
+  // Check official G1 decision format: QD-BTTTT, QD-PTTH&TTDT, QD-BVHTTDL
+  if (/qd-(btttt|ptth&ttdt|bvhttdl)/i.test(licenseAscii)) {
     return true;
   }
 

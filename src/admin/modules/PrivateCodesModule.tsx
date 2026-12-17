@@ -65,8 +65,8 @@ interface PrivateCodesModuleProps {
 }
 
 /**
- * Helper xác định trạng thái ĐANG MỞ (ACTIVE) của chiến dịch Giveaway.
- * Tương thích 100% với kiểu số nguyên SQLite D1 (1/0), boolean (true/false) và enum status (ACTIVE/PAUSED/ENDED).
+ * Helper determining whether a Giveaway campaign is currently ACTIVE.
+ * Fully compatible with SQLite D1 integers (1/0), booleans (true/false), and status enums (ACTIVE/PAUSED/ENDED).
  */
 export const isGwActive = (g: any): boolean => {
   if (!g) return false;
@@ -81,8 +81,8 @@ export const isGwActive = (g: any): boolean => {
 };
 
 /**
- * Helper chuẩn hóa Icon của Tựa Game / Đợt phát Giveaway:
- * Tự động loại bỏ link chết từ các domain cũ (như codemoi.net) và fallback về icon chuẩn WebP/JPG nội bộ.
+ * Helper normalizing the Icon URL of a Game / Giveaway campaign:
+ * Automatically strips dead links from legacy domains (such as codemoi.net) and falls back to local WebP/JPG icons.
  */
 export const resolveGameIcon = (gw?: { game_slug?: string; game_icon_url?: string; cover_image_url?: string } | null): string => {
   const raw = (gw?.game_icon_url || gw?.cover_image_url || '').trim();
@@ -103,7 +103,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
   const [subTab, setSubTab] = useState<'campaigns' | 'wheel' | 'api'>('campaigns');
   const [selectedCampaignIds, setSelectedCampaignIds] = useState<Set<string>>(new Set());
 
-  // --- TÍNH NĂNG CHỌN NHANH GAME: Danh sách các game có sự kiện giveaway ---
+  // --- QUICK GAME PICKER: List of games with giveaway campaigns ---
   const uniqueGamesWithGiveaways = React.useMemo(() => {
     const map = new Map<string, { slug: string; name: string; icon: string; count: number; activeCount: number }>();
     giveaways.forEach((gw) => {
@@ -215,14 +215,14 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
     packages: [] as any[],
   });
 
-  // --- BATCH CODE POOL MODAL STATE (KHO MÃ) ---
+  // --- BATCH CODE POOL MODAL STATE (CODE POOL) ---
   const [isPoolModalOpen, setIsPoolModalOpen] = useState(false);
   const [currentCampaignForPool, setCurrentCampaignForPool] = useState<GiveawayCampaign | null>(null);
   const [batchPoolLines, setBatchPoolLines] = useState('');
   const [selectedPoolCodes, setSelectedPoolCodes] = useState<string[]>([]);
   const [poolTab, setPoolTab] = useState<'ADD' | 'LIST'>('ADD');
 
-  // --- CLAIM HISTORY MODAL STATE (LỊCH SỬ) ---
+  // --- CLAIM HISTORY MODAL STATE (HISTORY) ---
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
   const [currentCampaignForHistory, setCurrentCampaignForHistory] = useState<GiveawayCampaign | null>(null);
   const [historyFilterTab, setHistoryFilterTab] = useState<'ALL' | 'REAL' | 'SIMULATED'>('ALL');
@@ -1220,43 +1220,43 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
   const activeCount = giveaways.filter(isGwActive).length;
   const inactiveCount = giveaways.filter((g) => !isGwActive(g)).length;
 
-  // Filter & Search: Ưu tiên tìm kiếm toàn diện khi có searchQuery
+  // Filter & Search: Prioritize global search whenever searchQuery is present
   const filteredGiveaways = giveaways.filter((g) => {
-    // 1. Khi Quản trị viên nhập từ khóa tìm kiếm: Tìm trên 100% các đợt phát, không bị giới hạn bởi chip game hay tab trạng thái
+    // 1. When Admin enters a search query: search across 100% of campaigns without game chip or status tab restrictions
     if (searchQuery.trim()) {
       return smartVietnameseMatch(
         [g.title, g.game_name, g.game_slug, g.description, g.rewards],
         searchQuery
       );
     }
-    // 2. Khi không tìm kiếm: Áp dụng bộ lọc chip tựa game và tab trạng thái
+    // 2. When not searching: apply game chip filter and status tab
     if (selectedGameFilter !== 'ALL' && g.game_slug !== selectedGameFilter) return false;
     if (statusFilter === 'ACTIVE' && !isGwActive(g)) return false;
     if (statusFilter === 'INACTIVE' && isGwActive(g)) return false;
     return true;
   });
 
-  // Sort: Ưu tiên sự kiện đang bật (ACTIVE) và cập nhật gần nhất lên đầu bảng
+  // Sort: Prioritize ACTIVE campaigns and most recently updated entries at the top
   const displayedGiveaways = React.useMemo(() => {
     return [...filteredGiveaways].sort((a, b) => {
-      // 1. Ưu tiên trạng thái Đang Mở (ACTIVE)
+      // 1. Prioritize ACTIVE status
       const actA = isGwActive(a) ? 1 : 0;
       const actB = isGwActive(b) ? 1 : 0;
       if (actA !== actB) return actB - actA;
 
-      // 2. Ưu tiên sự kiện còn mã trong kho (In-stock first)
+      // 2. Prioritize campaigns with remaining codes (In-stock first)
       const poolA = Array.isArray(a.codes_pool) && a.codes_pool.length > 0 ? a.codes_pool.length : Math.max(0, Number(a.remaining_codes || 0));
       const poolB = Array.isArray(b.codes_pool) && b.codes_pool.length > 0 ? b.codes_pool.length : Math.max(0, Number(b.remaining_codes || 0));
       const inStockA = poolA > 0 ? 1 : 0;
       const inStockB = poolB > 0 ? 1 : 0;
       if (inStockA !== inStockB) return inStockB - inStockA;
 
-      // 3. Nếu cùng còn mã, ưu tiên sự kiện còn nhiều mã hơn
+      // 3. Among in-stock campaigns, prioritize those with more remaining codes
       if (inStockA > 0 && poolA !== poolB) {
         return poolB - poolA;
       }
 
-      // 4. Ưu tiên thời gian cập nhật / tạo mới nhất
+      // 4. Prioritize most recently updated / created timestamp
       const timeA = Math.max(
         a.updated_at ? new Date(a.updated_at).getTime() : 0,
         a.created_at ? new Date(a.created_at).getTime() : 0

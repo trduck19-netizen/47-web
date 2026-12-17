@@ -64,7 +64,7 @@ export const BRAND_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'aurora_indigo',
     category: 'brand',
-    labelVi: 'Aurora Indigo (Chuyên Nghiệp)',
+    labelVi: 'Aurora Indigo (Flagship)',
     labelEn: 'Aurora Indigo (Flagship)',
     tagText: 'MALL',
     gradientClass: 'from-slate-900 via-indigo-900 to-blue-800',
@@ -80,7 +80,7 @@ export const BRAND_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'shopee_flame',
     category: 'brand',
-    labelVi: 'Shopee Mall Cam Rực',
+    labelVi: 'Mall Flame Orange',
     labelEn: 'Mall Flame Orange',
     tagText: 'MALL',
     gradientClass: 'from-[#d73211] via-[#ee4d2d] to-amber-500',
@@ -96,7 +96,7 @@ export const BRAND_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'cyber_emerald',
     category: 'brand',
-    labelVi: 'Fintech Ngọc Lục Bảo',
+    labelVi: 'Cyber Emerald Fintech',
     labelEn: 'Cyber Emerald Fintech',
     tagText: 'FINTECH',
     gradientClass: 'from-emerald-950 via-teal-900 to-emerald-700',
@@ -112,7 +112,7 @@ export const BRAND_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'royal_violet',
     category: 'brand',
-    labelVi: 'Hoàng Gia Tím Sapphire',
+    labelVi: 'Royal Violet',
     labelEn: 'Royal Violet',
     tagText: 'ROYAL',
     gradientClass: 'from-[#2e1065] via-purple-900 to-fuchsia-800',
@@ -128,7 +128,7 @@ export const BRAND_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'crimson_gaming',
     category: 'brand',
-    labelVi: 'Esports Đỏ Đen',
+    labelVi: 'Esports Crimson',
     labelEn: 'Esports Crimson',
     tagText: 'ESPORTS',
     gradientClass: 'from-zinc-950 via-rose-950 to-red-800',
@@ -144,7 +144,7 @@ export const BRAND_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'gold_luxury',
     category: 'brand',
-    labelVi: 'VIP Vàng Ánh Kim',
+    labelVi: 'Luxury Gold VIP',
     labelEn: 'Luxury Gold VIP',
     tagText: 'LUXURY',
     gradientClass: 'from-stone-950 via-amber-950 to-yellow-800',
@@ -163,11 +163,11 @@ export const HOLIDAY_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'lunar_tet',
     category: 'holiday',
-    labelVi: 'Tết Nguyên Đán Vàng Đỏ',
+    labelVi: 'Lunar New Year Gold & Crimson',
     labelEn: 'Lunar New Year Gold & Crimson',
     seasonVi: '14/01 – 20/02',
     seasonEn: 'Jan 14 – Feb 20',
-    tagText: 'TẾT VIP',
+    tagText: 'LUNAR VIP',
     gradientClass: 'from-[#450a0a] via-[#991b1b] to-[#92400e]',
     meshOverlay:
       'radial-gradient(circle at 15% 20%, rgba(251,191,36,0.45), transparent 52%), radial-gradient(circle at 85% 78%, rgba(239,68,68,0.4), transparent 50%)',
@@ -184,7 +184,7 @@ export const HOLIDAY_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'christmas_winter',
     category: 'holiday',
-    labelVi: 'Giáng Sinh Tuyết Rơi Pha Lê',
+    labelVi: 'Christmas Snowfall & Crystal',
     labelEn: 'Christmas Snowfall & Crystal',
     seasonVi: '03/12 – 26/12',
     seasonEn: 'Dec 03 – Dec 26',
@@ -205,7 +205,7 @@ export const HOLIDAY_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'black_friday',
     category: 'holiday',
-    labelVi: 'Black Friday Tia Chớp Neon',
+    labelVi: 'Black Friday Lightning Surge',
     labelEn: 'Black Friday Lightning Surge',
     seasonVi: '20/11 – 02/12',
     seasonEn: 'Nov 20 – Dec 02',
@@ -227,7 +227,7 @@ export const HOLIDAY_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'halloween_night',
     category: 'holiday',
-    labelVi: 'Halloween Bí Ngô & Phù Thủy',
+    labelVi: 'Halloween Pumpkin & Arcane',
     labelEn: 'Halloween Pumpkin & Arcane',
     seasonVi: '20/10 – 02/11',
     seasonEn: 'Oct 20 – Nov 02',
@@ -249,7 +249,7 @@ export const HOLIDAY_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'valentine_love',
     category: 'holiday',
-    labelVi: 'Valentine Trái Tim Ruby',
+    labelVi: 'Valentine Ruby Romance',
     labelEn: 'Valentine Ruby Romance',
     seasonVi: '12/02 – 15/02',
     seasonEn: 'Feb 12 – Feb 15',
@@ -270,7 +270,7 @@ export const HOLIDAY_BANNER_PRESETS: StorefrontBannerPreset[] = [
   {
     id: 'new_year_gala',
     category: 'holiday',
-    labelVi: 'Giao Thừa Pháo Hoa Champagne',
+    labelVi: 'New Year Fireworks Gala',
     labelEn: 'New Year Fireworks Gala',
     seasonVi: '27/12 – 05/01',
     seasonEn: 'Dec 27 – Jan 05',

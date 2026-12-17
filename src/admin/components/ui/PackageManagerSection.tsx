@@ -202,7 +202,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
         </div>
       </div>
 
-      {/* Danh sách các gói hiện có */}
+      {/* Existing packages list */}
       {packages.length === 0 ? (
         <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
           {t('admShellExt.pkgEmptyNote')}
@@ -257,7 +257,7 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
         </div>
       )}
 
-      {/* Form thêm gói mới nhanh */}
+      {/* Quick add package form */}
       <div className="pt-3 border-t border-border/60 grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
         <div className="sm:col-span-4">
           <input

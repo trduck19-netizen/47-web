@@ -1,8 +1,8 @@
 /**
  * Content Translation Service
- * Quản lý các bản dịch nội dung động trong D1 (Sản phẩm, Danh mục, Ngành hàng, Hướng dẫn nhập code, Tin tức)
- * Nguyên tắc: 1 bản ghi gốc (Tiếng Việt), các ngôn ngữ khác chỉ là bản dịch gắn vào.
- * Thiếu bản dịch -> Tự động fallback về Tiếng Việt gốc.
+ * Manages dynamic content translations in D1 (Products, Categories, Industries, Redemption Guides, News).
+ * Principle: 1 canonical base record, with additional locales attached as translations.
+ * Missing translation -> automatically falls back to the base record text.
  */
 
 export interface ContentTranslationRecord {
@@ -19,9 +19,9 @@ export interface ContentTranslationRecord {
 
 const STORAGE_KEY = 'pine_content_translations_v1';
 
-// Bộ bản dịch mẫu Tiếng Anh ban đầu cho 5 ngành hàng, sản phẩm tiêu biểu và hướng dẫn nhập code
+// Initial English seed translations for the 5 industries, featured products, and redemption instructions
 const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
-  // 0. Danh mục ngành hàng Universal Mall (Categories)
+  // 0. Universal Mall Categories
   {
     object_type: 'category',
     object_id: 'all',
@@ -83,7 +83,7 @@ const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
     updated_at: '2026-11-18T12:00:00Z',
   },
 
-  // 1. Ngành hàng (Industries)
+  // 1. Industries
   {
     object_type: 'industry',
     object_id: 'gaming',
@@ -185,7 +185,7 @@ const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
     updated_at: '2026-11-16T12:00:00Z',
   },
 
-  // 2. Hướng dẫn nhập code chuẩn tiếng Anh (Human-reviewed by admin)
+  // 2. Standard English redemption guide (Human-reviewed by admin)
   {
     object_type: 'instruction',
     object_id: 'general_redemption',
@@ -197,7 +197,7 @@ const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
     updated_at: '2026-11-16T14:00:00Z',
   },
 
-  // 3. Sản phẩm tiêu biểu (Preset Products)
+  // 3. Featured Preset Products
   {
     object_type: 'product',
     object_id: 'prod_fash_01',
@@ -255,7 +255,7 @@ class ContentTranslationService {
         if (raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            // Đảm bảo các bản dịch mẫu mới (danh mục, ngành hàng) được bổ sung nếu chưa có
+            // Ensure newly added default translations (categories, industries) are merged if missing
             const existingKeys = new Set(parsed.map((t: any) => `${t.object_type}:${t.object_id}:${t.field}:${t.language}`));
             const merged = [...parsed];
             for (const initT of INITIAL_CONTENT_TRANSLATIONS) {
@@ -271,7 +271,7 @@ class ContentTranslationService {
       }
     } catch {}
 
-    // Khởi tạo từ bộ bản dịch mẫu
+    // Initialize from seed translations
     this.translations = [...INITIAL_CONTENT_TRANSLATIONS];
     this.saveLocal();
     this.isLoaded = true;
@@ -287,16 +287,16 @@ class ContentTranslationService {
   }
 
   /**
-   * Lấy toàn bộ bản dịch (dành cho Admin)
+   * Returns all content translation records (for Admin)
    */
   public getAllTranslations(): ContentTranslationRecord[] {
     return [...this.translations];
   }
 
   /**
-   * Hàm dịch nội dung động quan trọng nhất:
-   * Nếu language === 'vi' -> trả về bản gốc tiếng Việt.
-   * Nếu language !== 'vi' -> tìm bản dịch đã duyệt (approved). Nếu thiếu -> fallback về bản gốc tiếng Việt.
+   * Primary dynamic content translator:
+   * If language === 'vi' -> returns original base text.
+   * If language !== 'vi' -> looks up approved translation; falls back to original text if missing.
    */
   public translateField(
     objectType: string,
@@ -334,12 +334,12 @@ class ContentTranslationService {
       return initFound.content;
     }
 
-    // Fallback an toàn về bản gốc tiếng Việt (không rỗng, không crash)
+    // Safe fallback to original text (non-empty, crash-free)
     return originalVietnamese;
   }
 
   /**
-   * Kiểm tra xem một đối tượng đã có bản dịch tiếng Anh được duyệt chưa
+   * Checks whether an object field has an approved translation in the requested language
    */
   public isFieldTranslated(
     objectType: string,
@@ -359,7 +359,7 @@ class ContentTranslationService {
   }
 
   /**
-   * Cập nhật hoặc lưu bản dịch mới (Admin)
+   * Creates or updates a translation record (Admin)
    */
   public async saveTranslation(record: Omit<ContentTranslationRecord, 'updated_at'>): Promise<boolean> {
     const updatedRecord: ContentTranslationRecord = {
@@ -383,7 +383,7 @@ class ContentTranslationService {
 
     this.saveLocal();
 
-    // Đồng bộ lên Cloudflare D1 (kèm Admin Auth headers theo phân quyền TRANSLATIONS_MANAGE)
+    // Sync to Cloudflare D1 (with Admin Auth headers for TRANSLATIONS_MANAGE permission)
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (typeof window !== 'undefined') {
@@ -416,7 +416,7 @@ class ContentTranslationService {
   }
 
   /**
-   * Xóa bản dịch (Admin)
+   * Deletes a translation record (Admin)
    */
   public deleteTranslation(objectType: string, objectId: string, field: string, language: string): boolean {
     this.translations = this.translations.filter(

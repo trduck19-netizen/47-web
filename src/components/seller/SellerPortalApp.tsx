@@ -220,8 +220,8 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     };
   }, []);
 
-  // Single-Source Bootstrap: Gọi duy nhất 1 lần GET /api/seller theo currentUserId
-  // Triệt tiêu 100% vòng lặp Mount-Unmount giữa SellerOnboardingLanding và Workspace!
+  // Single-Source Bootstrap: invoke GET /api/seller once per currentUserId
+  // Eliminates Mount-Unmount loops between SellerOnboardingLanding and Workspace
   const fetchPortalBootstrap = useCallback(async (silent = false) => {
     if (!currentUserId) {
       setSellerSnapshot({
@@ -340,7 +340,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           });
         }
       } else if (res.status === 404) {
-        // Thành viên đã đăng nhập nhưng chưa mở gian hàng -> hiển thị trang đăng ký mở gian hàng
+        // Signed-in member without a store yet -> show store registration onboarding
         setSellerSnapshot({
           loading: false,
           hasSeller: false,
@@ -505,7 +505,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     window.location.href = prefix ? `${prefix}/` : '/';
   }, [language]);
 
-  // Chỉ nhận cập nhật hợp lệ từ SellerCenterView, TUYỆT ĐỐI không cho phép xóa hasSeller khi đang loading
+  // Only accept valid updates from SellerCenterView; NEVER clear hasSeller while loading
   const handleSellerContextLoaded = useCallback((snapshot: SellerPortalContextSnapshot) => {
     setSellerSnapshot((prev) => {
       if (snapshot.loading && !snapshot.hasSeller && prev.hasSeller) {
@@ -596,7 +596,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     activeEffectiveSellerId,
   ]);
 
-  // 1. Chưa đăng nhập -> Hiển thị Landing Mở Gian Hàng sạch đẹp ngay trong /seller
+  // 1. Not signed in -> render clean Seller Onboarding Landing directly on /seller
   if (!currentUser) {
     return (
       <SellerOnboardingLanding
@@ -614,7 +614,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     );
   }
 
-  // 2. Đang khởi tạo trạng thái gian hàng (Single-Source Bootstrap) -> Skeleton Bàn Làm Việc gọn nhẹ, KHÔNG mount trùng SellerCenterView
+  // 2. Initializing store state (Single-Source Bootstrap) -> lightweight Workspace skeleton without duplicate SellerCenterView mount
   if (sellerSnapshot.loading) {
     return (
       <div
@@ -662,7 +662,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     );
   }
 
-  // 2.5. Lỗi kết nối hoặc hết phiên khi tải /api/seller -> Hiển thị nút Thử lại / Đăng nhập lại rõ ràng
+  // 2.5. Connection error or expired session loading /api/seller -> show explicit Retry / Sign In actions
   if (bootstrapError && !sellerSnapshot.hasSeller) {
     return (
       <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-6">
@@ -694,7 +694,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     );
   }
 
-  // 3. Đã đăng nhập nhưng chưa mở gian hàng (hoặc chờ duyệt / bị từ chối)
+  // 3. Signed in without an active store yet (or pending review / rejected)
   if (!isApprovedWorkspace) {
     return (
       <SellerOnboardingLanding
@@ -726,7 +726,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
     );
   }
 
-  // 4. Đã có gian hàng ACTIVE / TRIAL -> Bàn Làm Việc Toàn Màn Hình (Mount 1 lần duy nhất, 0 remount)
+  // 4. Active / Trial store -> Full-Screen Seller Workspace (single mount, zero remounts)
   const subRole = normalizeSellerSubRole(sellerSnapshot.subRole);
   const sepaySummary: SellerSepayTopbarSummary | null = sellerSnapshot.sepaySummary || null;
   const hasLegacyBalance =

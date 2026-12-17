@@ -39,7 +39,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
   const [config, setConfig] = useState<GrowthConfig>(() => growthService.getConfig());
   const [isSaving, setIsSaving] = useState(false);
 
-  // Modal quản lý danh sách mã cho từng ô GIFTCODE
+  // Modal managing the code pool for each GIFTCODE slice
   const [editingSliceCodesIdx, setEditingSliceCodesIdx] = useState<number | null>(null);
   useModalEscape(editingSliceCodesIdx !== null, () => setEditingSliceCodesIdx(null));
   const [bulkCodesInput, setBulkCodesInput] = useState('');
@@ -62,23 +62,23 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
     setConfig({ ...config, slices: nextSlices });
   };
 
-  // Tính tổng tỷ lệ phần trăm
+  // Calculate total probability percentage
   const totalProbability = slices.reduce((sum, s) => sum + (Number(s.probability) || 0), 0);
 
-  // Tự động cân bằng tỷ lệ về 100%
+  // Auto-balance probabilities to total 100%
   const handleAutoBalance = () => {
     const nextSlices = slices.map((s) => ({
       ...s,
       probability: 12.5, // 100 / 8 = 12.5%
     }));
-    // Làm tròn cho đẹp: 6 ô 12%, 2 ô 14%
+    // Round cleanly to integer weights summing to 100%
     const rounded = [15, 15, 15, 15, 10, 10, 10, 10];
     const balanced = nextSlices.map((s, i) => ({ ...s, probability: rounded[i] }));
     setConfig({ ...config, slices: balanced });
     onShowToast(t('admGrowthExt.lwBalancedTitle'), t('admGrowthExt.lwBalancedDesc'), 'info');
   };
 
-  // Lưu toàn bộ cấu hình Vòng Quay
+  // Save entire Lucky Wheel configuration
   const handleSaveConfig = () => {
     setIsSaving(true);
     try {
@@ -97,13 +97,13 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
     }
   };
 
-  // Mở modal quản lý mã cho ô GIFTCODE
+  // Open code pool modal for a GIFTCODE slice
   const handleOpenCodesModal = (idx: number) => {
     setEditingSliceCodesIdx(idx);
     setBulkCodesInput('');
   };
 
-  // Nạp thêm danh sách mã vào ô GIFTCODE
+  // Bulk import codes into a GIFTCODE slice
   const handleAddBulkCodes = () => {
     if (editingSliceCodesIdx === null) return;
     const lines = bulkCodesInput
@@ -132,7 +132,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
     onShowToast(t('admGrowthExt.lwImportedTitle'), t('admGrowthExt.lwImportedDesc', { count: lines.length, label: currentSlice.label }), 'success');
   };
 
-  // Xóa 1 mã khỏi kho
+  // Remove a single code from the pool
   const handleDeleteCodeFromSlice = (codeIndex: number) => {
     if (editingSliceCodesIdx === null) return;
     const nextSlices = [...slices];
@@ -146,7 +146,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
     growthService.saveConfig({ slices: nextSlices });
   };
 
-  // Xóa toàn bộ mã trong ô
+  // Clear all codes in the slice
   const handleClearAllCodesFromSlice = async () => {
     if (editingSliceCodesIdx === null) return;
     if (!(await appConfirm(t('admGrowthExt.lwConfirmClearCodes'), { tone: 'danger' }))) return;
@@ -415,7 +415,7 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
         </div>
       </div>
 
-      {/* 3. Modal Quản Lý Danh Sách Mã Cho Ô GIFTCODE */}
+      {/* 3. Modal: Manage Code Pool for GIFTCODE Slice */}
       {editingSliceCodesIdx !== null && activeSliceForModal && (
         <div
           className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in"

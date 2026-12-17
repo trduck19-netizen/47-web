@@ -762,7 +762,7 @@ export const SellerDiscordBotManager: React.FC<SellerDiscordBotManagerProps> = (
                 onChange={(e) => setDefaultLang(e.target.value as DiscordLang)}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white"
               >
-                <option value="vi">Tiếng Việt (vi)</option>
+                <option value="vi">{'Ti\u1ebfng Vi\u1ec7t (vi)'}</option>
                 <option value="en">English (en)</option>
                 <option value="zh">中文 (zh)</option>
                 <option value="th">ไทย · Thai (th)</option>

@@ -303,7 +303,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     try {
       setIsSaving(true);
       await adminDataService.saveFloatingNotificationConfig(config);
-      // Đồng bộ song song qua endpoint D1 chuẩn hóa có phân quyền FLOATING_NOTIFICATIONS_MANAGE
+      // Sync in parallel via standardized D1 endpoint gated by FLOATING_NOTIFICATIONS_MANAGE
       let d1SyncWarning = '';
       try {
         const token =
@@ -804,7 +804,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             </div>
           </div>
 
-          {/* Card: Gắn Sự Kiện Đang Diễn Ra (Event Spotlight) */}
+          {/* Card: Attach Live Event (Event Spotlight) */}
           <div className="bg-zinc-900/80 rounded-2xl border border-zinc-800 p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
               <div className="flex items-center gap-2.5">
@@ -838,7 +838,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
 
             {config.eventSpotlight?.enabled && (
               <div className="space-y-4 animate-in fade-in duration-200">
-                {/* Tabs chọn nguồn sự kiện */}
+                {/* Event source selection tabs */}
                 <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
                   {[
                     { id: 'giveaway', label: t('admGrowthExt.fnTabGiveaway'), count: giveaways.length },
@@ -861,7 +861,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   ))}
                 </div>
 
-                {/* Dropdown danh sách sự kiện thật */}
+                {/* Live events dropdown selector */}
                 {spotlightTab === 'giveaway' && (
                   <div className="space-y-2">
                     <label className="block text-xs font-semibold text-zinc-300">
@@ -932,7 +932,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   </div>
                 )}
 
-                {/* Thẻ Xem Nhanh & Nút Điền Nhanh Toàn Bộ Thông Báo */}
+                {/* Quick Preview Card & Auto-Fill Notification Button */}
                 {config.eventSpotlight?.title && (
                   <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -973,7 +973,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                   </div>
                 )}
 
-                {/* Tinh chỉnh các trường thông tin sự kiện */}
+                {/* Customize event detail fields */}
                 <div className="pt-3 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-semibold text-zinc-300 mb-1">
@@ -1044,7 +1044,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             )}
           </div>
 
-          {/* Card 2: Vị trí hiển thị (Position) */}
+          {/* Card 2: Display Position */}
           <div className="bg-zinc-900/80 rounded-2xl border border-zinc-800 p-5 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-zinc-800">
               <div className="p-2 rounded-lg bg-purple-500/10 text-purple-400">
@@ -1121,7 +1121,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             </div>
           </div>
 
-          {/* Card 3: Thời điểm xuất hiện trong ngày (Time Scheduling) */}
+          {/* Card 3: Daily Time Scheduling */}
           <div className="bg-zinc-900/80 rounded-2xl border border-zinc-800 p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
               <div className="flex items-center gap-2.5">
@@ -1215,7 +1215,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             )}
           </div>
 
-          {/* Card 4: Nút kêu gọi hành động (CTA Button) */}
+          {/* Card 4: Call-to-Action (CTA) Button */}
           <div className="bg-zinc-900/80 rounded-2xl border border-zinc-800 p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
               <div className="flex items-center gap-2.5">
@@ -1342,7 +1342,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             </div>
           </div>
 
-          {/* Card 5: Tần suất & Trải nghiệm (Nâng cao) */}
+          {/* Card 5: Frequency & Experience (Advanced) */}
           <div className="bg-zinc-900/80 rounded-2xl border border-zinc-800 p-5 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-zinc-800">
               <div className="p-2 rounded-lg bg-pink-500/10 text-pink-400">

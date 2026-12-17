@@ -187,7 +187,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [disputeReplacementCode, setDisputeReplacementCode] = useState<string>('');
   const [isSubmittingDisputeResp, setIsSubmittingDisputeResp] = useState<boolean>(false);
 
-  // Store Scam Risk Status, 1/24h Self-Refresh & Appeal (§6 Đợt 2)
+  // Store Scam Risk Status, 1/24h Self-Refresh & Appeal (§6 Wave 2)
   const [sellerRiskSummary, setSellerRiskSummary] = useState<any>(null);
   const [loadingSellerRisk, setLoadingSellerRisk] = useState<boolean>(false);
   const [sellerRiskLoadError, setSellerRiskLoadError] = useState<string>('');
@@ -196,7 +196,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [appealEvidenceUrl, setAppealEvidenceUrl] = useState<string>('');
   const [submittingAppeal, setSubmittingAppeal] = useState<boolean>(false);
 
-  // Finance & Withdraw State (Giai đoạn 2)
+  // Finance & Withdraw State (Phase 2)
   const [financeData, setFinanceData] = useState<any>(null);
   const [loadingFinance, setLoadingFinance] = useState<boolean>(false);
   const [sellerWithdrawals, setSellerWithdrawals] = useState<any[]>([]);
@@ -539,7 +539,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     };
   }, [currentUserId, sellerData?.id, subRole, activeTab, getHeaders]);
 
-  // Đồng bộ snapshot trạng thái gian hàng lên SellerPortalApp (CHỈ phát khi đã xong loading để tuyệt đối không gây vòng lặp remount!)
+  // Sync shop status snapshot up to SellerPortalApp (emit ONLY after loading finishes to prevent remount loops!)
   useEffect(() => {
     if (!portalMode || !onPortalContextChange) return;
     if (loading && !sellerData) return;
@@ -565,7 +565,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     portalConfigState,
   ]);
 
-  // Nạp dữ liệu theo tab khi chuyển qua Sidebar trong SellerPortalApp
+  // Fetch tab data when switching via the SellerPortalApp sidebar
   useEffect(() => {
     if (!portalMode || !sellerData) return;
     if (activeTab === 'disputes') fetchDisputes();
@@ -757,7 +757,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     }
   };
 
-  // Fetch Finance & Sổ Cái & Lịch Sử Rút Tiền (Giai đoạn 2)
+  // Fetch Finance, Ledger & Withdrawal History (Phase 2)
   const fetchSellerFinance = async () => {
     setLoadingFinance(true);
     try {
@@ -776,7 +776,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     }
   };
 
-  // Gửi Yêu Cầu Rút Tiền (§8)
+  // Submit Withdrawal Request (§8)
   const handleRequestWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseInt(withdrawAmount, 10);
@@ -1457,7 +1457,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     }
   };
 
-  // 1. Chưa đăng nhập
+  // 1. Not signed in
   if (!currentUser) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
@@ -1478,7 +1478,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     );
   }
 
-  // 2. Đang tải - Skeleton Loader Dashboard mượt mà thay vì spinner trơ trọi
+  // 2. Loading - Smooth dashboard skeleton loader instead of a bare spinner
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto py-6 px-4 space-y-6 animate-pulse">
@@ -1513,7 +1513,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     );
   }
 
-  // 3. Chưa có gian hàng -> Form Đăng Ký (§3.1)
+  // 3. No shop yet -> Registration Form (§3.1)
   if (!sellerData) {
     return (
       <div className="max-w-3xl mx-auto py-10 px-4">
@@ -1684,7 +1684,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     );
   }
 
-  // 4. Gian hàng đang chờ duyệt hoặc bị từ chối
+  // 4. Shop pending approval or rejected
   if (sellerData.status === 'PENDING') {
     return (
       <div className="max-w-xl mx-auto py-16 px-4 text-center">
@@ -1734,7 +1734,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     );
   }
 
-  // 5. Bảng điều khiển người bán chính (TRIAL / ACTIVE)
+  // 5. Main seller dashboard (TRIAL / ACTIVE)
   return (
     <div
       className={
@@ -1745,7 +1745,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           : 'max-w-[1600px] 2xl:max-w-[1900px] mx-auto px-3 sm:px-4 py-6'
       }
     >
-      {/* Header Profile Bar (Ẩn trong portalMode vì SellerPortalTopbar đã hiển thị gọn chuẩn Rule 9) */}
+      {/* Header Profile Bar (Hidden in portalMode since SellerPortalTopbar renders compactly per Rule 9) */}
       {!portalMode && (
       <div className="bg-card border border-border rounded-2xl p-4 sm:p-6 mb-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1864,7 +1864,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </div>
       )}
 
-      {/* Navigation Tabs (Ẩn khi chạy bên trong SellerPortalApp có Sidebar dọc) */}
+      {/* Navigation Tabs (Hidden when running inside SellerPortalApp with vertical sidebar) */}
       {!portalMode && (
       <div className="flex items-center gap-1 sm:gap-1.5 2xl:gap-2 overflow-x-auto 2xl:overflow-x-visible pb-2 mb-6 border-b border-border/80">
         <button
@@ -3186,7 +3186,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </div>
       )}
 
-      {/* Tab 4c: Trung Tâm Tin Nhắn Gian Hàng (/seller#/messages) */}
+      {/* Tab 4c: Shop Messages Center (/seller#/messages) */}
       {activeTab === 'messages' && sellerData && (
         <Suspense
           fallback={
@@ -3203,7 +3203,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </Suspense>
       )}
 
-      {/* Tab 4b: Quản Lý Khiếu Nại Sàn TMĐT (§B) */}
+      {/* Tab 4b: Marketplace Disputes Management (§B) */}
       {activeTab === 'disputes' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3362,7 +3362,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </div>
       )}
 
-      {/* Tab 5: Tài Chính & Rút Tiền (Giai đoạn 2) */}
+      {/* Tab 5: Finance & Withdrawals (Phase 2) */}
       {activeTab === 'finance' && (
         <div className="space-y-6">
           {!platformWalletEnabled && (
@@ -3381,7 +3381,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </div>
           )}
 
-          {/* 3 Ngăn số dư */}
+          {/* 3 balance buckets */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-2xl bg-card border border-border">
               <div className="text-xs text-muted-foreground font-medium mb-1">{t('sellerCenterExt.escrowHeldLabel')}</div>
@@ -3417,7 +3417,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </div>
           </div>
 
-          {/* Hộp hành động rút tiền & Tài khoản ngân hàng */}
+          {/* Withdrawal action panel & bank account details */}
           <div className="p-5 rounded-2xl bg-card border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -3445,7 +3445,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </div>
           </div>
 
-          {/* Lịch sử yêu cầu rút tiền */}
+          {/* Withdrawal request history */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
               <span>{t('sellerCenterExt.withdrawalHistoryTitle')}</span>
@@ -3500,7 +3500,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </table>
           </div>
 
-          {/* Sổ cái gian hàng */}
+          {/* Shop financial ledger */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-4 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
               <span>{t('sellerCenterExt.ledgerTitle')}</span>
@@ -3562,7 +3562,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </div>
       )}
 
-      {/* Modal: Yêu Cầu Rút Tiền (§8) */}
+      {/* Modal: Withdrawal Request (§8) */}
       {showWithdrawModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
@@ -3857,7 +3857,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </p>
           </div>
 
-          {/* Table: Danh Sách Khóa API */}
+          {/* Table: API Keys List */}
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4">
             <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Key className="w-4 h-4 text-primary" />
@@ -3983,7 +3983,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             )}
           </div>
 
-          {/* Section: Ứng Dụng Bên Thứ Ba Đang Có Quyền */}
+          {/* Section: Authorized Third-Party Applications */}
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4">
             <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Shield className="w-4 h-4 text-primary" />
@@ -4034,7 +4034,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             )}
           </div>
 
-          {/* Section: Hướng Dẫn & Tài Liệu API */}
+          {/* Section: API Guides & Documentation */}
           <div className="p-6 rounded-2xl bg-card border border-border space-y-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -4173,7 +4173,7 @@ const data = await res.json();`}
         />
       )}
 
-      {/* Modal: Thêm / Chỉnh Sửa Sản Phẩm Đa Ngành (Tối đa 10 Ảnh, Phân loại, Thông số) */}
+      {/* Modal: Add / Edit Multi-Category Product (Up to 10 Images, Variants, Specs) */}
       <SellerProductEditorModal
         isOpen={showAddProductModal}
         editingProduct={editingProduct}
@@ -4199,7 +4199,7 @@ const data = await res.json();`}
         }}
       />
 
-      {/* Modal: Xác Nhận Xóa Sản Phẩm (In-app Dialog thay cho window.confirm) */}
+      {/* Modal: Confirm Product Deletion (In-app dialog replacing window.confirm) */}
       {pendingDeleteProduct && (
         <div
           role="dialog"
@@ -4255,7 +4255,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Cập Nhật Mã Vận Đơn / Bàn Giao Dịch Vụ Thủ Công */}
+      {/* Modal: Update Tracking Number / Manual Service Handover */}
       {fulfillingOrder && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
@@ -4356,7 +4356,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Nạp Mã Vào Kho */}
+      {/* Modal: Import Codes Into Inventory */}
       {showAddCodesModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4">
@@ -4436,7 +4436,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Giải Quyết Báo Lỗi Đơn Hàng (§6.3) */}
+      {/* Modal: Resolve Order Error Report (§6.3) */}
       {resolvingOrder && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
@@ -4539,7 +4539,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Phản Hồi Khiếu Nại Sàn TMĐT (§B) */}
+      {/* Modal: Respond to Marketplace Dispute (§B) */}
       {respondingDispute && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4 animate-scale-in">
@@ -4619,7 +4619,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Tạo Khóa API Mới */}
+      {/* Modal: Create New API Key */}
       {showCreateKeyModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
@@ -4703,7 +4703,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Hiển Thị Khóa API Thô Duy Nhất 1 Lần */}
+      {/* Modal: Show Raw API Key Once */}
       {generatedRawKeyData && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-primary/40 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
@@ -4784,7 +4784,7 @@ const data = await res.json();`}
         </div>
       )}
 
-      {/* Modal: Quản Lý Thiết Bị & Giới Hạn max_devices Cho Khóa API Gian Hàng */}
+      {/* Modal: Manage Devices & max_devices Limit for Shop API Key */}
       <AccessibleModalShell
         isOpen={Boolean(devicesModalKey)}
         onClose={() => setDevicesModalKey(null)}
@@ -4899,7 +4899,7 @@ const data = await res.json();`}
         </div>
       </AccessibleModalShell>
 
-      {/* Modal: Cài Đặt Mở Bán Lại Cho Sản Phẩm (Dành cho NCC) */}
+      {/* Modal: Product Resell Settings (For Suppliers) */}
       <ResellSettingsModal
         product={resellModalProduct}
         isOpen={Boolean(resellModalProduct)}

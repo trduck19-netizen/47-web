@@ -43,7 +43,7 @@ class NotificationService {
   }
 
   /**
-   * Lấy subscription hiện tại từ cache / LocalStorage
+   * Returns the current subscription from cache / localStorage
    */
   public getSubscription(): EmailSubscription | null {
     if (!this.cachedSub && typeof window !== 'undefined') {
@@ -53,7 +53,7 @@ class NotificationService {
   }
 
   /**
-   * Kiểm tra game có đang được người dùng theo dõi hay không
+   * Checks whether a game is currently followed by the user
    */
   public isGameFollowed(slug: string): boolean {
     if (!slug) return false;
@@ -63,7 +63,7 @@ class NotificationService {
   }
 
   /**
-   * Lưu subscription cục bộ và đẩy lên server đồng bộ
+   * Saves subscription locally and synchronizes it to the server
    */
   public async saveSubscription(sub: EmailSubscription): Promise<{ success: boolean; message?: string }> {
     this.cachedSub = sub;
@@ -74,7 +74,7 @@ class NotificationService {
     }
     this.notify();
 
-    // Đồng bộ lên Cloudflare D1
+    // Sync to Cloudflare D1
     try {
       const authToken =
         typeof window !== 'undefined'
@@ -104,16 +104,16 @@ class NotificationService {
           }
           this.notify();
         }
-        return { success: true, message: data?.message || 'Cập nhật thành công!' };
+        return { success: true, message: data?.message || 'Updated successfully!' };
       }
-      return { success: false, message: data?.message || 'Không thể đồng bộ lên máy chủ.' };
+      return { success: false, message: data?.message || 'Unable to sync with server.' };
     } catch (err: any) {
-      return { success: true, message: 'Đã lưu cài đặt trên thiết bị của bạn.' };
+      return { success: true, message: 'Preferences saved on your device.' };
     }
   }
 
   /**
-   * Thêm 1 game vào danh sách theo dõi
+   * Adds a game to the followed list
    */
   public async followGame(slug: string, emailFallback?: string): Promise<{ success: boolean; requiresEmail?: boolean }> {
     const cleanSlug = slug.trim();
@@ -146,7 +146,7 @@ class NotificationService {
   }
 
   /**
-   * Bỏ theo dõi 1 game
+   * Unfollows a game
    */
   public async unfollowGame(slug: string): Promise<boolean> {
     const cleanSlug = slug.trim();
@@ -162,7 +162,7 @@ class NotificationService {
   }
 
   /**
-   * Hủy toàn bộ đăng ký nhận email
+   * Unsubscribes from all email notifications
    */
   public async unsubscribeAll(): Promise<boolean> {
     const current = this.getSubscription();
@@ -199,7 +199,7 @@ class NotificationService {
   }
 
   /**
-   * Lắng nghe cập nhật
+   * Subscribes to subscription updates
    */
   public subscribe(callback: (sub: EmailSubscription | null) => void): () => void {
     this.listeners.add(callback);

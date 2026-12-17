@@ -1,6 +1,6 @@
 /**
- * Utilities định dạng Tiền tệ, Ngày giờ và Số lượng chuẩn hóa theo Ngôn ngữ
- * Tuân thủ yêu cầu: Tiền tệ luôn là VND (không đổi USD), giữ múi giờ gốc GMT+7 của Việt Nam
+ * Locale-aware Currency, Date/Time, and Number formatting utilities.
+ * Always keeps VND as the base currency (no USD conversion) and preserves Vietnam GMT+7 timezone.
  */
 
 const BCP47_LOCALE_MAP: Record<string, string> = {
@@ -22,9 +22,9 @@ export function resolveBcp47Locale(language: string = 'en'): string {
 }
 
 /**
- * Định dạng tiền tệ VND theo ngôn ngữ:
- * - Tiếng Việt: "20.000đ"
- * - Các ngôn ngữ quốc tế (en, zh, lo, th, ru): "VND 20,000" (theo dấu phân cách chuẩn BCP-47)
+ * Formats VND currency amounts per locale:
+ * - Vietnamese (vi): "20.000\u0111"
+ * - International locales (en, zh, lo, th, ru): "VND 20,000" (using BCP-47 grouping)
  */
 export function formatCurrency(amount: number | undefined | null, language: string = 'en'): string {
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
@@ -38,17 +38,17 @@ export function formatCurrency(amount: number | undefined | null, language: stri
     return `VND ${formatted}`;
   }
 
-  // Mặc định Tiếng Việt
+  // Vietnamese format
   const formatted = new Intl.NumberFormat('vi-VN', {
     maximumFractionDigits: 0,
   }).format(val);
-  return `${formatted}đ`;
+  return `${formatted}\u0111`;
 }
 
 /**
- * Định dạng ngày giờ:
- * Múi giờ gốc luôn là giờ Việt Nam (Asia/Ho_Chi_Minh - GMT+7) cho hạn dùng mã code và thời gian sự kiện.
- * Khi ở giao diện quốc tế (en, zh, lo, th, ru): ghi rõ "(GMT+7)"
+ * Formats date and time strings:
+ * Base timezone is always Vietnam time (Asia/Ho_Chi_Minh - GMT+7) for code expiry and event schedules.
+ * International locales (en, zh, lo, th, ru) explicitly append "(GMT+7)".
  */
 export function formatDateTime(
   dateInput: string | number | Date | null | undefined,
@@ -91,7 +91,7 @@ export function formatDateTime(
       return showTz ? `${datePart}, ${timePart} (GMT+7)` : `${datePart}, ${timePart}`;
     }
 
-    // Mặc định Tiếng Việt
+    // Vietnamese format
     const datePart = new Intl.DateTimeFormat('vi-VN', {
       timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit',
@@ -117,7 +117,7 @@ export function formatDateTime(
 }
 
 /**
- * Định dạng số nguyên có dấu phân cách theo chuẩn BCP-47
+ * Formats integer numbers with locale-specific BCP-47 grouping separators
  */
 export function formatNumber(num: number | undefined | null, language: string = 'en'): string {
   const val = typeof num === 'number' && !isNaN(num) ? num : 0;

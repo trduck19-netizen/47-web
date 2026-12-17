@@ -33,7 +33,7 @@ interface EmailSubscriptionModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentUser?: UserProfile | null;
-  targetGameSlug?: string; // Nếu mở từ nút chuông của game cụ thể
+  targetGameSlug?: string; // Set when opened from a specific game bell button
   targetGameName?: string;
   bookmarks?: string[];
   bookmarkedGames?: GameItem[];
@@ -74,10 +74,10 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   onShowToast,
 }) => {
   const { t } = useLanguage();
-  // Tab state: 'notifications' (Bảng 1 - Mặc định khi ấn vào) | 'subscription' (Bảng 2 - Bảng đăng ký hiện tại)
+  // Tab state: 'notifications' (Panel 1 - Default on open) | 'subscription' (Panel 2 - Current email subscription form)
   const [activeTab, setActiveTab] = useState<'notifications' | 'subscription'>('notifications');
 
-  // Form State (Bảng 2)
+  // Form State (Panel 2)
   const [email, setEmail] = useState('');
   const [notifyFollowedCodes, setNotifyFollowedCodes] = useState(true);
   const [notifyGiveaways, setNotifyGiveaways] = useState(true);
@@ -88,7 +88,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   const [isUnsubscribing, setIsUnsubscribing] = useState(false);
   const [hasExistingSub, setHasExistingSub] = useState(false);
 
-  // Notifications State (Bảng 1)
+  // Notifications State (Panel 1)
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [sharedCodeId, setSharedCodeId] = useState<string | null>(null);
@@ -96,14 +96,14 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
 
-    // Tải danh sách tất cả game để hiển thị thông tin
+    // Load full game catalog for metadata display
     const games = dataService.getGames();
     setAllGames(games);
 
-    // Mặc định luôn mở ở Bảng 1 (Thông báo code mới)
+    // Always open on Panel 1 (New code notifications) by default
     setActiveTab('notifications');
 
-    // Tải subscription hiện tại
+    // Load existing subscription
     const current = notificationService.getSubscription();
     if (current && current.email) {
       setEmail(current.email);
@@ -131,12 +131,12 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Lấy danh sách bookmark hiệu lực (Game đang theo dõi)
+  // Get active bookmarked (followed) games
   const effectiveBookmarks = bookmarks || (typeof window !== 'undefined' ? dataService.getBookmarks() : []);
   const bookmarkedSet = new Set(effectiveBookmarks.map((s) => s.toLowerCase()));
 
   // ==============================================================
-  // BẢNG 1: THU THẬP THÔNG BÁO CODE MỚI CỦA CÁC GAME ĐANG THEO DÕI
+  // PANEL 1: COLLECT NEW CODE NOTIFICATIONS FOR FOLLOWED GAMES
   // ==============================================================
   const followedCodeList: CodeNotificationEntry[] = [];
   const fallbackHotList: CodeNotificationEntry[] = [];
@@ -172,7 +172,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
     });
   });
 
-  // Bổ sung các giftcode dự kiến của Game Sắp Ra Mắt nếu người dùng đã theo dõi / Báo code
+  // Include upcoming game giftcodes if user is following / subscribed to alerts
   (upcomingGames || []).forEach((ug) => {
     const isBookmarked =
       bookmarkedSet.has((ug.slug || '').toLowerCase()) ||
@@ -203,8 +203,8 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
     });
   });
 
-  // Nếu người dùng đã theo dõi game: hiển thị danh sách code của game theo dõi
-  // Nếu chưa theo dõi: hiển thị các giftcode HOT mới nhất toàn sàn (khử trùng lặp: mỗi game tối đa 1 thông báo tiêu biểu nhất)
+  // If user follows games: show codes from followed games
+  // If none followed: show latest HOT platform giftcodes (deduplicated: max 1 representative alert per game)
   const isDisplayingFollowed = followedCodeList.length > 0;
   const deduplicatedFallbackHotList: CodeNotificationEntry[] = [];
   const seenGameSlugs = new Set<string>();
@@ -217,7 +217,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   }
   const rawList = isDisplayingFollowed ? followedCodeList : deduplicatedFallbackHotList.slice(0, 20);
 
-  // Lọc theo tìm kiếm nhanh
+  // Filter by quick search
   const displayCodes = rawList.filter((item) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase().trim();
@@ -230,7 +230,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   });
 
   // ==============================================================
-  // ACTIONS: SAO CHÉP & CHIA SẺ MÃ KÈM NGUỒN TỪ WEB
+  // ACTIONS: COPY & SHARE CODE WITH WEB SOURCE ATTRIBUTION
   // ==============================================================
   const handleCopyCode = async (code: string, gameName: string) => {
     try {
@@ -262,7 +262,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
       url: gameUrl,
     });
 
-    // 1. Nếu thiết bị hỗ trợ Web Share API (chia sẻ trực tiếp qua Zalo, Messenger, Facebook trên điện thoại)
+    // 1. If device supports Web Share API (direct share to Zalo, Messenger, Facebook on mobile)
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
@@ -279,11 +279,11 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         );
         return;
       } catch (err: any) {
-        if (err.name === 'AbortError') return; // Người dùng ấn hủy hộp thoại chia sẻ
+        if (err.name === 'AbortError') return; // User canceled the share dialog
       }
     }
 
-    // 2. Fallback: Tự động sao chép toàn bộ nội dung chia sẻ kèm nguồn vào Clipboard
+    // 2. Fallback: Automatically copy full share text with source attribution to clipboard
     try {
       await navigator.clipboard.writeText(shareText);
       setSharedCodeId(item.id);
@@ -304,14 +304,14 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
     } else {
       dataService.toggleBookmark(gameSlug);
     }
-    // Cập nhật lại danh mục theo dõi
+    // Refresh followed game list
     setSubscribedGames((prev) =>
       prev.includes(gameSlug) ? prev.filter((s) => s !== gameSlug) : [...prev, gameSlug]
     );
   };
 
   // ==============================================================
-  // ACTIONS: BẢNG 2 (ĐĂNG KÝ EMAIL HIỆN TẠI)
+  // ACTIONS: PANEL 2 (CURRENT EMAIL SUBSCRIPTION)
   // ==============================================================
   const handleRemoveSubscribedGame = (slugToRemove: string) => {
     setSubscribedGames((prev) => prev.filter((s) => s !== slugToRemove));
@@ -412,10 +412,10 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         </div>
 
         {/* ============================================================== */}
-        {/* 2 TAB RIÊNG BIỆT: MẶC ĐỊNH HIỆN BẢNG BÊN TRÁI (CODE MỚI)       */}
+        {/* 2 SEPARATE TABS: DEFAULT SHOWS LEFT PANEL (NEW CODES)         */}
         {/* ============================================================== */}
         <div className="px-3 sm:px-5 py-2.5 bg-slate-900/60 border-b border-border/70 flex items-center gap-2 shrink-0">
-          {/* TAB 1 (BÊN TRÁI): THÔNG BÁO GIFTCODE MỚI */}
+          {/* TAB 1 (LEFT): NEW GIFTCODE NOTIFICATIONS */}
           <button
             type="button"
             onClick={() => setActiveTab('notifications')}
@@ -434,7 +434,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
             </span>
           </button>
 
-          {/* TAB 2 (BÊN PHẢI): BẢNG ĐĂNG KÝ EMAIL */}
+          {/* TAB 2 (RIGHT): EMAIL SUBSCRIPTION FORM */}
           <button
             type="button"
             onClick={() => setActiveTab('subscription')}
@@ -457,11 +457,11 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         </div>
 
         {/* ============================================================== */}
-        {/* NỘI DUNG TỪNG TAB: KHI ẤN VÀO CÁI NÀO THÌ HIỆN RA CÁI ĐÓ       */}
+        {/* TAB CONTENT: DISPLAYS ONLY THE CURRENTLY SELECTED PANEL       */}
         {/* ============================================================== */}
         <div className="flex-1 overflow-hidden flex flex-col min-h-0">
           {/* ============================================================ */}
-          {/* BẢNG 1: THÔNG BÁO CODE MỚI & CHIA SẺ KÈM NGUỒN (MẶC ĐỊNH)    */}
+          {/* PANEL 1: NEW CODE ALERTS & SHARE WITH SOURCE (DEFAULT)        */}
           {/* ============================================================ */}
           {activeTab === 'notifications' && (
             <div className="flex-1 flex flex-col overflow-hidden bg-background/50">
@@ -593,7 +593,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                         </button>
                       </div>
 
-                      {/* Middle: Mã Code Box (To, rõ ràng) */}
+                      {/* Middle: Code Box (Large, legible) */}
                       <div className="p-2 sm:p-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/25 flex items-center justify-between gap-2 shadow-inner">
                         <div className="min-w-0 flex items-center gap-2">
                           <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 hidden sm:inline">
@@ -605,7 +605,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {/* Nút Sao Chép */}
+                          {/* Copy Button */}
                           <button
                             type="button"
                             onClick={() => handleCopyCode(item.code, item.gameName)}
@@ -625,7 +625,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                             )}
                           </button>
 
-                          {/* Nút Chia Sẻ Kèm Nguồn */}
+                          {/* Share With Source Button */}
                           <button
                             type="button"
                             onClick={() => handleShareCode(item)}
@@ -647,7 +647,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Bottom Info: Quà tặng & Link nguồn */}
+                      {/* Bottom Info: Rewards & Source Link */}
                       <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
                         <div className="flex items-center gap-1 text-slate-300 truncate max-w-[280px] sm:max-w-md">
                           <Gift className="w-3 h-3 text-amber-400 shrink-0" />
@@ -664,7 +664,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
               )}
             </div>
 
-            {/* Bảng 1 Footer Action Bar */}
+            {/* Panel 1 Footer Action Bar */}
             <div className="p-3 sm:p-3.5 border-t border-border/60 bg-slate-900/40 flex items-center justify-between gap-2 shrink-0">
               <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 truncate">
                 <Sparkles className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -682,7 +682,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         )}
 
         {/* ============================================================ */}
-        {/* BẢNG 2: BẢNG ĐĂNG KÝ HIỆN TẠI (FORM EMAIL & CHECKBOX)        */}
+        {/* PANEL 2: CURRENT SUBSCRIPTION PANEL (EMAIL FORM & CHECKBOXES) */}
         {/* ============================================================ */}
         {activeTab === 'subscription' && (
           <div className="flex-1 flex flex-col overflow-hidden bg-card">
@@ -703,7 +703,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
 
             {/* Form Body */}
             <form onSubmit={handleSaveSubscription} className="p-3.5 sm:p-4 overflow-y-auto space-y-4 flex-1">
-              {/* Target Game Banner nếu mở từ game cụ thể */}
+              {/* Target Game Banner when opened from a specific game */}
               {targetGameSlug && (
                 <div className="p-2.5 rounded-xl bg-secondary/10 border border-secondary/30 flex items-center gap-2.5">
                   <Gamepad2 className="w-4 h-4 text-secondary shrink-0" />
@@ -742,7 +742,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   {t('sfViewsExt.emailSub_chooseTypesLabel')}
                 </label>
 
-                {/* Option 1: Code mới theo game */}
+                {/* Option 1: New codes by followed game */}
                 <div
                   onClick={() => setNotifyFollowedCodes(!notifyFollowedCodes)}
                   className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 ${
@@ -770,7 +770,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                   </div>
                 </div>
 
-                {/* Subscribed Games Tags (nếu bật option 1) */}
+                {/* Subscribed Games Tags (when option 1 is enabled) */}
                 {notifyFollowedCodes && (
                   <div className="pl-3 pr-1 py-1">
                     <div className="text-[11px] font-bold text-slate-400 mb-1.5">

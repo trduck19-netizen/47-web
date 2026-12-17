@@ -95,7 +95,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     return localStorage.getItem('pine_admin_show_stock_store') !== 'false';
   });
 
-  // --- VIEW MODE: GROUPED (THEO GAME) VS FLAT (TẤT CẢ GÓI LẺ) ---
+  // --- VIEW MODE: GROUPED (BY PRODUCT GROUP) VS FLAT (ALL INDIVIDUAL PACKAGES) ---
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>(() => {
     if (typeof window === 'undefined') return 'grouped';
     return (localStorage.getItem('pine_admin_store_view_mode') as 'grouped' | 'flat') || 'grouped';
@@ -168,7 +168,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   } | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
-  // --- BATCH IMPORT MODAL STATE (NHẬP KHO) ---
+  // --- BATCH IMPORT MODAL STATE (STOCK IMPORT) ---
   const [isBatchOpen, setIsBatchOpen] = useState(false);
   const [selectedProductForBatch, setSelectedProductForBatch] = useState<StoreProduct | null>(null);
   const [batchLines, setBatchLines] = useState('');
@@ -180,7 +180,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
   const [pendingAllItems, setPendingAllItems] = useState<Array<Omit<InventoryItem, 'id' | 'createdAt'>>>([]);
   const [pendingUniqueItems, setPendingUniqueItems] = useState<Array<Omit<InventoryItem, 'id' | 'createdAt'>>>([]);
 
-  // --- INVENTORY DETAILS MODAL STATE (KHO CHI TIẾT) ---
+  // --- INVENTORY DETAILS MODAL STATE (DETAILED STOCK) ---
   const [detailProduct, setDetailProduct] = useState<StoreProduct | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [selectedDetailIds, setSelectedDetailIds] = useState<string[]>([]);
@@ -600,7 +600,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     loadData();
   };
 
-  // --- BATCH IMPORT (NHẬP KHO) HANDLERS ---
+  // --- BATCH IMPORT (STOCK IMPORT) HANDLERS ---
   const handleOpenBatchImport = (prod: StoreProduct) => {
     setSelectedProductForBatch(prod);
     setBatchPrice(prod.current_price);
@@ -710,7 +710,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       return;
     }
 
-    // Nếu phát hiện có mã trùng -> Hiển thị modal cảnh báo hỏi xác nhận
+    // If duplicate codes are detected -> show warning confirmation modal
     if (detectedDuplicates.length > 0) {
       setDuplicateItems(detectedDuplicates);
       setPendingAllItems(allItems);
@@ -719,7 +719,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       return;
     }
 
-    // Không có mã trùng -> nạp thẳng vào kho
+    // No duplicate codes -> import directly into inventory
     executeImportItems(allItems, 0);
   };
 
@@ -732,7 +732,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     executeImportItems(pendingUniqueItems, 0);
   };
 
-  // --- KHO CHI TIẾT ---
+  // --- DETAILED INVENTORY ---
   const handleOpenDetail = (prod: StoreProduct) => {
     setDetailProduct(prod);
     setSelectedDetailIds([]);
@@ -780,7 +780,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
     loadData();
   };
 
-  // Toggle Hết Hàng / Còn Hàng
+  // Toggle Out of Stock / In Stock
   const handleToggleStock = (prod: StoreProduct) => {
     const res = adminDataService.toggleProductStock(prod.id, 'store');
     if (res.success) {
@@ -930,10 +930,10 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               <option value="STOCK">{t('admCommExt.invSortStock')}</option>
             </select>
 
-            {/* BỘ LỌC HIỂN THỊ CỘT TRỰC QUAN (ĐÃ BÁN, HÀNG CÒN, SỐ ẢO) */}
+            {/* VISUAL COLUMN DISPLAY FILTERS (SOLD, IN STOCK, VIRTUAL NUMBERS) */}
             <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
               <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">{t('admCommExt.invDisplayLabel')}</span>
-              {/* Nút 1: Đã bán */}
+              {/* Button 1: Sold */}
               <button
                 type="button"
                 onClick={async () => {
@@ -963,7 +963,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <span>{t('admCommExt.invToggleSold')}</span>
               </button>
 
-              {/* Nút 2: Hàng còn */}
+              {/* Button 2: In stock */}
               <button
                 type="button"
                 onClick={() => {
@@ -982,7 +982,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 <span>{t('admCommExt.invToggleStock')}</span>
               </button>
 
-              {/* Nút 3: Số ảo Web (Chỉ hiện trong chế độ Dev nội bộ — ẩn ở Production theo D5) */}
+              {/* Button 3: Virtual Web Numbers (Internal Dev mode only — hidden in Production per D5) */}
               {Boolean((import.meta as any).env?.DEV) && (
                 <button
                   type="button"
@@ -1004,7 +1004,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
               )}
             </div>
 
-            {/* VIEW MODE TOGGLE (NHÓM THEO GAME VS TẤT CẢ GÓI LẺ) */}
+            {/* VIEW MODE TOGGLE (GROUPED VS ALL INDIVIDUAL PACKAGES) */}
             <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
               <button
                 type="button"
@@ -1491,7 +1491,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   </div>
 
                   <div className="text-right space-y-0.5">
-                    {/* Tầng 1: Kho Thật */}
+                    {/* Layer 1: Real Inventory */}
                     <div className="text-[11px] font-mono">
                       {showAdminStock && (
                         <>
@@ -1513,7 +1513,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                       )}
                     </div>
 
-                    {/* Tầng 2: Web FOMO (Chỉ hiện khi bật công tắc Hiện Số Ảo ở chế độ DEV) */}
+                    {/* Layer 2: Web FOMO (Only shown when Virtual Numbers toggle is enabled in DEV mode) */}
                     {isDevMode && showVirtualStats && (() => {
                       const webStock = marketingService.getDisplayStock(prod.id, displayStock);
                       const webSold = marketingService.getSoldDisplay(prod);
@@ -1568,7 +1568,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     <span>{t('admCommExt.invDetailBtn')}</span>
                   </button>
 
-                  {/* NÚT CHỈNH SỐ ẢO (DEV-ONLY in Production) */}
+                  {/* ADJUST VIRTUAL NUMBERS BUTTON (DEV-ONLY in Production) */}
                   {isDevMode && (
                     <button
                       type="button"
@@ -1581,7 +1581,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     </button>
                   )}
 
-                  {/* Nút Chọn Hết Hàng / Còn Hàng */}
+                  {/* Toggle Out of Stock / In Stock Button */}
                   <button
                     type="button"
                     onClick={() => handleToggleStock(prod)}
@@ -1605,7 +1605,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                     )}
                   </button>
 
-                  {/* Nút Nâng Giá: Lịch sử & Đặt lại */}
+                  {/* Escalating Price Button: History & Reset */}
                   {prod.sale_mode === 'escalating' && (
                     <>
                       <button
@@ -1697,7 +1697,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             </div>
           </div>
 
-          {/* Cấu Hình Đa Ngành & Loại Hàng (Universal Product Schema) */}
+          {/* Multi-Industry & Fulfillment Type Configuration (Universal Product Schema) */}
           <div className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-slate-800/60 space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-1.5">
@@ -1803,7 +1803,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             </div>
           </div>
 
-          {/* 1. Thiết Lập Giá Bán Tiêu Chuẩn */}
+          {/* 1. Standard Pricing Configuration */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -1864,7 +1864,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             </span>
           </div>
 
-          {/* 2. Mục Cấu Hình Riêng: Ưu Đãi Mua Lần Đầu (First Purchase Offer) */}
+          {/* 2. Dedicated Section: First Purchase Offer */}
           <div className="p-3.5 rounded-2xl bg-purple-500/5 dark:bg-purple-950/20 border border-purple-500/30 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1881,7 +1881,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
               </div>
 
-              {/* Công tắc Bật/Tắt Ưu Đãi Lần Đầu */}
+              {/* Toggle First Purchase Offer */}
               <button
                 type="button"
                 onClick={() => {
@@ -1889,7 +1889,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   setProductForm((p) => ({
                     ...p,
                     first_purchase_enabled: nextVal,
-                    // Nếu bật Ưu đãi lần đầu thì tự động tắt Nâng Giá
+                    // Enabling First Purchase Offer automatically disables Escalating Price
                     sale_mode: nextVal ? 'normal' : p.sale_mode,
                   }));
                 }}
@@ -1971,7 +1971,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             )}
           </div>
 
-          {/* 3. Mục Cấu Hình Riêng: Hình Thức Nâng Giá (Escalating Price) */}
+          {/* 3. Dedicated Section: Escalating Price */}
           <div className="p-3.5 rounded-2xl bg-amber-500/5 dark:bg-amber-950/20 border border-amber-500/30 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1988,7 +1988,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
               </div>
 
-              {/* Công tắc Bật/Tắt Nâng Giá */}
+              {/* Toggle Escalating Price */}
               <button
                 type="button"
                 onClick={() => {
@@ -1996,7 +1996,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   setProductForm((p) => ({
                     ...p,
                     sale_mode: isNowEsc ? 'escalating' : 'normal',
-                    // Bật Nâng Giá thì tự động tắt Ưu đãi mua lần đầu (không cộng dồn)
+                    // Enabling Escalating Price automatically disables First Purchase Offer (non-stackable)
                     first_purchase_enabled: isNowEsc ? false : p.first_purchase_enabled,
                   }));
                 }}
@@ -2087,7 +2087,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                   </div>
                 </div>
 
-                {/* Box Thống Kê & Nút Thao Tác Nâng Giá */}
+                {/* Escalating Price Stats & Actions Box */}
                 <div className="p-3 rounded-xl bg-white dark:bg-slate-900/90 border border-amber-500/30 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-600 dark:text-slate-400">{t('admCommExt.invEscCompletedLabel')}</span>
@@ -2314,7 +2314,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             )}
           </div>
 
-          {/* Warranty Configuration (Cam Kết Bảo Hành) */}
+          {/* Warranty Configuration (Warranty Commitment) */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2374,7 +2374,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         </form>
       </FormModal>
 
-      {/* BATCH IMPORT MODAL (NHẬP KHO HÀNG LOẠT) */}
+      {/* BATCH IMPORT MODAL (BULK STOCK IMPORT) */}
       <FormModal
         isOpen={isBatchOpen}
         onClose={() => setIsBatchOpen(false)}
@@ -2432,7 +2432,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         </form>
       </FormModal>
 
-      {/* KHO CHI TIẾT MODAL */}
+      {/* DETAILED INVENTORY MODAL */}
       <FormModal
         isOpen={isDetailOpen}
         onClose={() => {
@@ -2630,7 +2630,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         variant="danger"
       />
 
-      {/* CẢNH BÁO MÃ TRÙNG LẶP MODAL */}
+      {/* DUPLICATE CODES WARNING MODAL */}
       <DuplicateCodesModal
         isOpen={isDuplicateModalOpen}
         onClose={() => setIsDuplicateModalOpen(false)}
@@ -2642,7 +2642,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         newCount={pendingUniqueItems.length}
       />
 
-      {/* QUẢN LÝ DANH MỤC GÓI CODE MODAL */}
+      {/* CODE PACKAGE CATEGORIES MANAGEMENT MODAL */}
       <FormModal
         isOpen={isCategoryModalOpen}
         onClose={() => setIsCategoryModalOpen(false)}
@@ -2651,7 +2651,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         maxWidth="lg"
       >
         <div className="space-y-6">
-          {/* Form thêm mới */}
+          {/* Add new form */}
           <form onSubmit={handleCreateCategory} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60 space-y-3">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <FolderPlus className="h-4 w-4 text-indigo-500" />
@@ -2714,7 +2714,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             </div>
           </form>
 
-          {/* Danh sách danh mục hiện có */}
+          {/* Existing categories list */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -2820,7 +2820,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         />
       )}
 
-      {/* MODAL: ĐẶT LẠI THANG GIÁ NÂNG GIÁ (RESET ESCALATING PRICE) */}
+      {/* MODAL: RESET ESCALATING PRICE TIER */}
       <FormModal
         isOpen={!!resetModalProduct}
         onClose={() => !isResetting && setResetModalProduct(null)}
@@ -2877,7 +2877,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
         </div>
       </FormModal>
 
-      {/* MODAL: LỊCH SỬ LƯỢT MUA & CẢNH BÁO GOM HÀNG */}
+      {/* MODAL: PURCHASE HISTORY & HOARDING ALERTS */}
       <FormModal
         isOpen={!!historyModalProduct}
         onClose={() => setHistoryModalProduct(null)}
@@ -2895,7 +2895,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
             </div>
           ) : (
             <>
-              {/* Cảnh báo gom hàng / dồn đơn */}
+              {/* Hoarding / bulk-buying alert */}
               {historyData.abuse_warning && (
                 <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-bold">
@@ -2908,7 +2908,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
               )}
 
-              {/* Thông tin thang giá hiện tại */}
+              {/* Current price tier information */}
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                 <div>
                   <span className="text-slate-500 dark:text-slate-400 block text-[10px]">{t('admCommExt.invHistBaseLabel')}</span>
@@ -2928,7 +2928,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
               </div>
 
-              {/* Danh sách đơn hàng đã mua */}
+              {/* Purchased orders list */}
               <div>
                 <h5 className="font-bold text-xs text-foreground mb-2 flex items-center justify-between">
                   <span>{t('admCommExt.invHistOrdersHeading', { count: historyData.orders?.length || 0 })}</span>
@@ -2969,7 +2969,7 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
                 </div>
               </div>
 
-              {/* Nhật ký kiểm toán các lần Đặt Lại (Resets Audit) */}
+              {/* Reset audit log */}
               <div>
                 <h5 className="font-bold text-xs text-foreground mb-2 flex items-center justify-between">
                   <span>{t('admCommExt.invHistResetsHeading', { count: historyData.resets?.length || 0 })}</span>

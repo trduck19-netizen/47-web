@@ -1,5 +1,6 @@
 import type viLocale from '../locales/vi.json';
 import { translateForLanguage } from '../context/LanguageContext';
+import { normalizeAsciiLower } from './asciiNormalize';
 import type {
   StoreProduct,
   UtilityProduct,
@@ -53,17 +54,17 @@ const KNOWN_DEFAULT_NOTE_KEYS: Array<{
   key: ProductPackageLocaleKey;
   aliases: string[];
 }> = [
-  { key: 'standardProcessing', aliases: ['xử lý tiêu chuẩn', 'standard processing'] },
-  { key: 'official', aliases: ['chính hãng', 'official'] },
-  { key: 'forAllMembers', aliases: ['dành cho tất cả thành viên', 'for all members'] },
-  { key: 'gameTopupPack', aliases: ['gói nạp game', 'game top-up pack', 'pack'] },
-  { key: 'instantAccountDelivery', aliases: ['giao tài khoản tự động trong 0 giây', 'instant 0s account delivery'] },
-  { key: 'forMembers', aliases: ['dành cho thành viên', 'for members'] },
+  { key: 'standardProcessing', aliases: ['xu ly tieu chuan', 'standard processing'] },
+  { key: 'official', aliases: ['chinh hang', 'official'] },
+  { key: 'forAllMembers', aliases: ['danh cho tat ca thanh vien', 'for all members'] },
+  { key: 'gameTopupPack', aliases: ['goi nap game', 'game top-up pack', 'pack'] },
+  { key: 'instantAccountDelivery', aliases: ['giao tai khoan tu dong trong 0 giay', 'instant 0s account delivery'] },
+  { key: 'forMembers', aliases: ['danh cho thanh vien', 'for members'] },
 ];
 
 export function localizePackageNote(note?: string, langOverride?: string): string | undefined {
   if (!note) return note;
-  const norm = note.trim().toLowerCase();
+  const norm = normalizeAsciiLower(note);
   for (const entry of KNOWN_DEFAULT_NOTE_KEYS) {
     if (entry.aliases.includes(norm)) {
       return pkgText(entry.key, undefined, langOverride);
@@ -73,8 +74,8 @@ export function localizePackageNote(note?: string, langOverride?: string): strin
 }
 
 /**
- * Lấy danh sách các gói con của một sản phẩm (StoreProduct hoặc UtilityProduct).
- * Nếu sản phẩm chưa có mảng `packages`, tự động tạo một gói mặc định tương thích ngược 100%.
+ * Returns the sub-package list for a product (StoreProduct or UtilityProduct).
+ * If the product has no `packages` array yet, synthesizes a 100% backward-compatible default package.
  */
 export function getProductPackages(
   product: StoreProduct | UtilityProduct,
@@ -92,7 +93,7 @@ export function getProductPackages(
     }));
   }
 
-  // Tương thích đa ngành: Chuyển đổi các biến thể (variants: Size, Màu sắc, Dung lượng...) thành packages
+  // Multi-industry compatibility: convert SKU variants (Size, Color, Capacity...) into package options
   if (Array.isArray((product as any).variants) && (product as any).variants.length > 0) {
     return (product as any).variants.map((v: any, idx: number) => {
       const resolvedPrice = Number(v.price ?? v.price_core ?? product.current_price ?? 0);
@@ -115,7 +116,7 @@ export function getProductPackages(
     });
   }
 
-  // Fallback 100% cho sản phẩm cũ đơn gói
+  // 100% fallback for legacy single-package products
   return [
     {
       id: product.id,
@@ -143,7 +144,7 @@ export function getProductPackages(
 }
 
 /**
- * Lấy mức giá thấp nhất của sản phẩm từ các gói con
+ * Returns the minimum price across all sub-packages of a product
  */
 export function getProductMinPrice(product: StoreProduct | UtilityProduct): number {
   if (!product) return 0;
@@ -159,7 +160,7 @@ export function getProductMinPrice(product: StoreProduct | UtilityProduct): numb
 }
 
 /**
- * Lấy mức giá cao nhất của sản phẩm từ các gói con
+ * Returns the maximum price across all sub-packages of a product
  */
 export function getProductMaxPrice(product: StoreProduct | UtilityProduct): number {
   if (!product) return 0;
@@ -169,7 +170,7 @@ export function getProductMaxPrice(product: StoreProduct | UtilityProduct): numb
 }
 
 /**
- * Lấy tổng tồn kho thực tế từ tất cả các gói con
+ * Returns the real total stock summed across all sub-packages
  */
 export function getProductTotalStock(product: StoreProduct | UtilityProduct): number {
   if (!product) return 0;
@@ -193,8 +194,8 @@ function readRawCreatedValue(product: unknown): string | number | null {
 }
 
 /**
- * Mốc thời gian tạo (ms) của sản phẩm: đọc `created_at || createdAt || updated_at`.
- * Trả về 0 khi thiếu hoặc không parse được (để caller giữ nguyên thứ tự catalog gốc).
+ * Product creation timestamp (ms): reads `created_at || createdAt || updated_at`.
+ * Returns 0 when missing or unparseable so callers preserve original catalog order.
  */
 export function getProductCreatedTimestampMs(product: unknown): number {
   const raw = readRawCreatedValue(product);
@@ -204,7 +205,7 @@ export function getProductCreatedTimestampMs(product: unknown): number {
 }
 
 /**
- * Lấy tổng số lượng đã bán từ tất cả các gói con
+ * Returns total sold count summed across all sub-packages
  */
 export function getProductTotalSold(product: StoreProduct | UtilityProduct): number {
   if (!product) return 0;
@@ -216,8 +217,8 @@ export function getProductTotalSold(product: StoreProduct | UtilityProduct): num
 }
 
 /**
- * Lấy danh sách các gói quà tặng của một chiến dịch Giveaway.
- * Nếu chưa có packages, fallback gói chính từ campaign.
+ * Returns reward packages for a Giveaway campaign.
+ * Falls back to a default single package from the campaign if `packages` is absent.
  */
 export function getGiveawayPackages(
   campaign: GiveawayCampaign,
@@ -232,7 +233,7 @@ export function getGiveawayPackages(
     }));
   }
 
-  // Fallback gói mặc định
+  // Default package fallback
   const poolCount =
     Array.isArray(campaign.codes_pool)
       ? campaign.codes_pool.length
@@ -254,9 +255,8 @@ export function getGiveawayPackages(
 }
 
 /**
- * Gom nhóm sản phẩm Store theo cùng Tựa Game (game_slug)
- * Giúp mỗi game chỉ hiển thị 1 thẻ đại diện ngoài sàn,
- * khi ấn vào mở modal chọn các gói nạp tương ứng.
+ * Groups Store products sharing the same game slug (`game_slug`) into one representative card,
+ * opening a package selection modal when clicked.
  */
 export function groupStoreProductsByGame(
   products: StoreProduct[],
@@ -268,7 +268,7 @@ export function groupStoreProductsByGame(
   const results: StoreProduct[] = [];
 
   for (const prod of products) {
-    // Nếu sản phẩm đã có mảng packages riêng (đã là sản phẩm cha), chỉ chuẩn hóa note theo ngôn ngữ hiện hành
+    // If product already has multiple packages (already a parent product), localize notes and sync parent stock
     if (Array.isArray(prod.packages) && prod.packages.length > 1) {
       const normalizedProd: StoreProduct = {
         ...prod,
@@ -277,7 +277,7 @@ export function groupStoreProductsByGame(
           note: localizePackageNote(pkg.note, langOverride),
         })),
       };
-      // P1-11: tồn kho cấp cha phải bằng tổng tồn kho gói con (không tin số cũ lưu ở cha)
+      // P1-11: parent stock must equal sum of sub-package stocks (never trust stale parent stock)
       results.push({
         ...normalizedProd,
         stock_quantity: getProductTotalStock(normalizedProd),
@@ -296,7 +296,7 @@ export function groupStoreProductsByGame(
     if (list.length === 1) {
       results.push(list[0]);
     } else {
-      // Gộp nhiều sản phẩm cùng game thành 1 sản phẩm cha
+      // Merge multiple products of the same game into one parent product
       const lead = list[0];
       const packages: ProductPackageVariant[] = list.map((item) => ({
         id: item.id,
@@ -333,7 +333,7 @@ export function groupStoreProductsByGame(
         )
       );
 
-      // P2-12: sản phẩm gộp mang mốc created_at mới nhất của mọi gói con (sort "Mới nhất")
+      // P2-12: grouped product inherits the newest created_at among its child packages (for "Newest" sorting)
       let newestCreatedMs = 0;
       let newestCreatedRaw: string | number | null = null;
       for (const item of list) {
@@ -366,14 +366,14 @@ export function groupStoreProductsByGame(
 }
 
 /**
- * Gom nhóm sản phẩm Tiện Ích theo cùng Chủ Đề / Dịch Vụ
- * Ví dụ: gom các gói Basic (1D, 7D, 30D), VIP (1D, 7D, 30D)... của VS Phone
- * thành các sản phẩm đại diện có danh sách gói tùy chọn.
+ * Groups Utility products by shared theme/service family.
+ * Example: groups VS Phone Basic (1D, 7D, 30D) and VIP (1D, 7D, 30D) plans
+ * into representative products with selectable duration options.
  */
 export function groupUtilitiesByTheme(utilities: UtilityProduct[]): UtilityProduct[] {
   if (!Array.isArray(utilities) || utilities.length === 0) return [];
 
-  // Map theo prefix định danh của gói
+  // Map by package ID prefix
   const vsPrefixMap: Record<string, string> = {
     'ut_vs_01_basic': 'vs_basic',
     'ut_vs_02_basic': 'vs_basic',
@@ -435,13 +435,13 @@ export function groupUtilitiesByTheme(utilities: UtilityProduct[]): UtilityProdu
   const independentItems: UtilityProduct[] = [];
 
   for (const item of utilities) {
-    // Nếu sản phẩm đã có mảng packages riêng (như Dịch vụ Facebook...), giữ nguyên
+    // Keep products that already define their own multi-package array intact
     if (Array.isArray(item.packages) && item.packages.length > 1) {
       independentItems.push(item);
       continue;
     }
 
-    // Kiểm tra tiền tố VS Phone
+    // Check VS Phone prefix
     let matchedGroup: string | null = null;
     for (const [prefix, groupKey] of Object.entries(vsPrefixMap)) {
       if (item.id.startsWith(prefix)) {
@@ -462,7 +462,7 @@ export function groupUtilitiesByTheme(utilities: UtilityProduct[]): UtilityProdu
 
   const results: UtilityProduct[] = [...independentItems];
 
-  // Tạo sản phẩm đại diện cho từng nhóm VS Phone
+  // Create representative parent utility product for each VS Phone tier
   for (const [groupKey, list] of themeGroups.entries()) {
     const lead = list[0];
     const meta = groupThemeMeta[groupKey] || {
@@ -472,7 +472,7 @@ export function groupUtilitiesByTheme(utilities: UtilityProduct[]): UtilityProdu
     };
 
     const packages: ProductPackageVariant[] = list.map((subItem) => {
-      // Trích xuất tên gói thời hạn (1 Ngày, 7 Ngày, 30 Ngày)
+      // Extract duration plan label (1 Day, 7 Days, 30 Days)
       let durationName = subItem.title;
       if (subItem.title.includes('1 Day')) durationName = pkgText('plan1Day');
       else if (subItem.title.includes('7 Days')) durationName = pkgText('plan7Days');
@@ -522,9 +522,8 @@ export function groupUtilitiesByTheme(utilities: UtilityProduct[]): UtilityProdu
 }
 
 /**
- * Gom nhóm các chiến dịch Giveaway cùng 1 tựa game
- * Giúp mỗi game chỉ hiện 1 sự kiện quà tặng đại diện,
- * bên trong chứa các gói quà tặng khác nhau (Tân thủ, Tuần, Tri ân...).
+ * Groups Giveaway campaigns belonging to the same game into a single representative event card
+ * containing distinct reward tiers (Starter, Weekly, Loyalty...).
  */
 export function groupGiveawaysByGame(campaigns: GiveawayCampaign[]): GiveawayCampaign[] {
   if (!Array.isArray(campaigns) || campaigns.length === 0) return [];

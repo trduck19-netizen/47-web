@@ -1217,7 +1217,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
         ]}
       />
 
-      {/* Modal Cập Nhật Vận Đơn & Trạng Thái Giao Hàng */}
+      {/* Modal: Update Tracking Number & Shipping Status */}
       <FormModal
         isOpen={Boolean(shippingOrder)}
         onClose={handleCloseShippingModal}
@@ -1424,7 +1424,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
               </div>
             </div>
 
-            {/* Delivered Codes (Nếu là hàng số) */}
+            {/* Delivered Codes (for digital items) */}
             {viewingOrder.orderType !== 'PHYSICAL' && (!viewingOrder.shippingAddress || (viewingOrder.deliveredCodes && viewingOrder.deliveredCodes.length > 0)) && (
               <div>
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
@@ -1679,7 +1679,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
             </div>
           </div>
 
-          {/* Hãng mặc định */}
+          {/* Default shipping carrier */}
           <div>
             <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('admCommExt.ordCarrierDefaultLabel')}</label>
             <select

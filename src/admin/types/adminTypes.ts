@@ -75,7 +75,7 @@ export interface GameAdminRecord {
   ngay_cap_phep?: string;
   license_number?: string;
   license_issued_date?: string;
-  license_status?: 'Đang hoạt động' | 'Ngừng hoạt động' | 'Bị thay thế' | string;
+  license_status?: 'Active' | 'Inactive' | 'Replaced' | string;
   license_source_url?: string;
   release_date: string;
   status: 'ACTIVE' | 'HOT' | 'INACTIVE' | 'PENDING' | 'HIDDEN' | 'UNPUBLISHED' | 'DELETED' | string;
@@ -226,7 +226,7 @@ export interface AdminOrderRecord {
   status: 'PROCESSING' | 'COMPLETED' | 'CANCELLED' | 'REFUNDED' | 'SHIPPING' | 'DELIVERED' | string;
   createdAt: string;
 
-  // --- TRƯỜNG ĐA NGÀNH: GIAO NHẬN VẬN TẢI & THUỘC TÍNH SẢN PHẨM ---
+  // --- MULTI-INDUSTRY FIELDS: LOGISTICS SHIPPING & PRODUCT ATTRIBUTES ---
   orderType?: 'PHYSICAL' | 'DIGITAL' | string;
   shippingName?: string;
   shippingPhone?: string;
@@ -389,9 +389,9 @@ export interface UpcomingGameAdminRecord {
   preRegUrl?: string;
   expectedCodes: string[];
   subscribersCount?: number;
-  source?: string; // 'Trợ lý Pine' | 'Muse Bot' | 'Admin Console'
+  source?: string; // 'Pine Assistant' | 'Muse Bot' | 'Admin Console'
   status: 'UPCOMING' | 'APPROVED' | 'PENDING' | 'LAUNCHED' | 'CANCELLED';
-  displayOrder?: number; // 1..6: Top 6 hiển thị ngay trên Web Khách; 7+: Hiển thị khi bấm Xem Thêm
+  displayOrder?: number; // 1..6: Top 6 shown directly on Storefront; 7+: Shown on Load More
   orderGrowthEnabled?: boolean;
   orderGrowthRate?: number;
   orderMinRange?: number;

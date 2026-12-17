@@ -106,7 +106,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [announcementSubtext, setAnnouncementSubtext] = useState(() => t('admOpsBExt.cms_defAnnSubtext'));
 
   // ==========================================
-  // 2. HERO BANNER (TRANG CHỦ & KHO CODE)
+  // 2. HERO BANNER (HOMEPAGE & CODE VAULT)
   // ==========================================
   const [heroTitle, setHeroTitle] = useState(() => t('admOpsBExt.cms_defHeroTitle'));
   const [heroTitleHighlight, setHeroTitleHighlight] = useState(() => t('admOpsBExt.cms_defHeroHighlight'));
@@ -114,14 +114,14 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [heroSubtitle, setHeroSubtitle] = useState(() => t('admOpsBExt.cms_defHeroSubtitle'));
 
   // ==========================================
-  // 3. GIVEAWAYS / SỰ KIỆN GIẬT CODE
+  // 3. GIVEAWAYS / CODE DROP CAMPAIGNS
   // ==========================================
   const [giveawayTitle, setGiveawayTitle] = useState(() => t('admOpsBExt.cms_defGiveawayTitle'));
   const [giveawayBadge, setGiveawayBadge] = useState(() => t('admOpsBExt.cms_defGiveawayBadge'));
   const [giveawaySubtitle, setGiveawaySubtitle] = useState(() => t('admOpsBExt.cms_defGiveawaySubtitle'));
 
   // ==========================================
-  // 4. STORE SECTION (CỬA HÀNG VIP)
+  // 4. STORE SECTION (VIP STORE)
   // ==========================================
   const [storeTitle, setStoreTitle] = useState(() => t('admOpsBExt.cms_defStoreTitle'));
   const [storeBadge, setStoreBadge] = useState(() => t('admOpsBExt.cms_defStoreBadge'));
@@ -130,7 +130,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [storeWarrantyDesc, setStoreWarrantyDesc] = useState(() => t('admOpsBExt.cms_defStoreWarrantyDesc'));
 
   // ==========================================
-  // 5. UTILITIES SECTION (TIỆN ÍCH & DỊCH VỤ SỐ)
+  // 5. UTILITIES SECTION (DIGITAL UTILITIES & SERVICES)
   // ==========================================
   const [utilitiesTitle, setUtilitiesTitle] = useState(() => t('admOpsBExt.cms_defUtilTitle'));
   const [utilitiesBadge, setUtilitiesBadge] = useState(() => t('admOpsBExt.cms_defUtilBadge'));
@@ -154,13 +154,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [supportEmail, setSupportEmail] = useState('');
 
   // ==========================================
-  // 7. LEGAL & POLICIES (ĐIỀU KHOẢN & BẢO MẬT)
+  // 7. LEGAL & POLICIES (TERMS & PRIVACY)
   // ==========================================
   const [termsTitle, setTermsTitle] = useState(() => t('admOpsBExt.cms_defTermsTitle'));
   const [termsContent, setTermsContent] = useState(() => t('admOpsBExt.cms_defTermsContent'));
   const [termsVersion, setTermsVersion] = useState('v2.0');
   const [termsEffectiveDate, setTermsEffectiveDate] = useState('2026-12-05');
-  const [termsLastUpdatedVi, setTermsLastUpdatedVi] = useState('Tháng 12, 2026');
+  const [termsLastUpdatedVi, setTermsLastUpdatedVi] = useState('December 2026');
   const [termsLastUpdatedEn, setTermsLastUpdatedEn] = useState('December 2026');
   const [termsEntityNameVi, setTermsEntityNameVi] = useState('');
   const [termsEntityNameEn, setTermsEntityNameEn] = useState('');
@@ -391,7 +391,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       if (terms.extraData) {
         if (terms.extraData.version !== undefined) setTermsVersion(String(terms.extraData.version || 'v2.0'));
         if (terms.extraData.effectiveDate !== undefined) setTermsEffectiveDate(String(terms.extraData.effectiveDate || '2026-12-05'));
-        if (terms.extraData.lastUpdatedLabelVi !== undefined) setTermsLastUpdatedVi(String(terms.extraData.lastUpdatedLabelVi || 'Tháng 12, 2026'));
+        if (terms.extraData.lastUpdatedLabelVi !== undefined) setTermsLastUpdatedVi(String(terms.extraData.lastUpdatedLabelVi || 'December 2026'));
         if (terms.extraData.lastUpdatedLabelEn !== undefined) setTermsLastUpdatedEn(String(terms.extraData.lastUpdatedLabelEn || 'December 2026'));
         if (terms.extraData.legalEntityNameVi !== undefined) setTermsEntityNameVi(String(terms.extraData.legalEntityNameVi || ''));
         if (terms.extraData.legalEntityNameEn !== undefined) setTermsEntityNameEn(String(terms.extraData.legalEntityNameEn || ''));
@@ -463,7 +463,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     setFooterCatTitle(preset.footerCategoryTitle);
     setSearchKeywordsText(preset.searchSuggestions.join(', '));
 
-    // Tùy chọn đồng bộ gợi ý sang Branding để chuyển đổi nhanh trọn gói
+    // Optional shortcut to sync suggested defaults to Branding for one-click conversion
     if (preset.defaultSlogan) setPortalSubtitle(preset.defaultSlogan);
     if (preset.defaultHotline) setSupportHotline(preset.defaultHotline);
     if (preset.defaultCurrency) setCurrencyMode(preset.defaultCurrency);
@@ -592,7 +592,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             currencyMode,
             themeAccent,
           });
-          // Tự động đồng bộ chân trang nếu chân trang chưa có hoặc đang khớp với tên cũ
+          // Auto-sync footer title if unset or still matching the previous brand name
           if (!footerBrandTitle || footerBrandTitle === 'WEB CODE GAME' || footerBrandTitle === siteTitle) {
             setFooterBrandTitle(currentSiteTitle);
             if (currentLogoUrl && (!footerLogoUrl || footerLogoUrl === '/logo.png')) {
@@ -709,7 +709,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               email: supportEmail.trim(),
             },
           });
-          // Nếu người dùng đổi tên ở Footer mà Branding trên Header chưa đổi, tự động đồng bộ lên Header
+          // If the user updates the Footer brand name while Header Branding is unchanged, auto-sync to Header
           if (!isLegacyOrEmpty(currentFooterTitle) && isLegacyOrEmpty(siteTitle)) {
             setSiteTitle(currentFooterTitle);
             adminDataService.saveContentItem({
@@ -741,7 +741,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             extraData: {
               version: termsVersion.trim() || 'v2.0',
               effectiveDate: termsEffectiveDate.trim() || '2026-12-05',
-              lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'Tháng 12, 2026',
+              lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'December 2026',
               lastUpdatedLabelEn: termsLastUpdatedEn.trim() || 'December 2026',
               legalEntityNameVi: termsEntityNameVi.trim(),
               legalEntityNameEn: termsEntityNameEn.trim(),
@@ -962,7 +962,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         extraData: {
           version: termsVersion.trim() || 'v2.0',
           effectiveDate: termsEffectiveDate.trim() || '2026-12-05',
-          lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'Tháng 12, 2026',
+          lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'December 2026',
           lastUpdatedLabelEn: termsLastUpdatedEn.trim() || 'December 2026',
           legalEntityNameVi: termsEntityNameVi.trim(),
           legalEntityNameEn: termsEntityNameEn.trim(),
@@ -1123,7 +1123,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       ) : (
         <form onSubmit={handleSaveAllCMS} className="space-y-6">
         {/* ========================================================================= */}
-        {/* 0. CẤU HÌNH PHÂN TRANG & SỐ LƯỢNG GAME HIỂN THỊ (PAGINATION SETTINGS)      */}
+        {/* 0. PAGINATION & CATALOG DISPLAY SETTINGS                                  */}
         {/* ========================================================================= */}
         {(activeTab === 'all' || activeTab === 'pagination' || activeTab === 'hero') && (
           <div className="rounded-2xl border border-indigo-200/80 bg-white p-6 dark:border-indigo-950/60 dark:bg-slate-900 shadow-sm space-y-5">
@@ -1262,7 +1262,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 2. HERO BANNER & INTRO TRANG CHỦ                                          */}
+        {/* 2. HOMEPAGE HERO BANNER & INTRO                                           */}
         {/* ========================================================================= */}
         {(activeTab === 'all' || activeTab === 'hero') && (
           <div className="rounded-2xl border border-indigo-200/80 bg-white p-6 dark:border-indigo-950/60 dark:bg-slate-900 shadow-sm space-y-4">
@@ -1360,7 +1360,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 2. SỰ KIỆN GIẬT CODE (GIVEAWAYS SECTION)                                  */}
+        {/* 2. GIVEAWAYS SECTION                                                      */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'giveaways') && (
           <div className="rounded-2xl border border-rose-200/80 bg-white p-6 dark:border-rose-950/60 dark:bg-slate-900 shadow-sm space-y-4">
@@ -1442,7 +1442,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 3. CỬA HÀNG GIFTCODE VIP (STORE SECTION)                                  */}
+        {/* 3. VIP STORE SECTION                                                      */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'store') && (
           <div className="rounded-2xl border border-purple-200/80 bg-white p-6 dark:border-purple-950/60 dark:bg-slate-900 shadow-sm space-y-4">
@@ -1559,7 +1559,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 4. TIỆN ÍCH & DỊCH VỤ SỐ (UTILITIES SECTION)                               */}
+        {/* 4. DIGITAL UTILITIES & SERVICES SECTION                                   */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'utilities') && (
           <div className="rounded-2xl border border-teal-200/80 bg-white p-6 dark:border-teal-950/60 dark:bg-slate-900 shadow-sm space-y-4">
@@ -1676,7 +1676,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 5. ANNOUNCEMENT BAR (THANH THÔNG BÁO ĐẦU TRANG)                           */}
+        {/* 5. ANNOUNCEMENT BAR (TOP SITE BANNER)                                     */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'announcement') && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 shadow-sm space-y-4">
@@ -1795,10 +1795,10 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 6. CHÂN TRANG & HỖ TRỢ (FOOTER & SUPPORT)                                */}
+        {/* 6. FOOTER & SUPPORT                                                       */}
         {/* ========================================== */}
         {/* ========================================================================= */}
-        {/* 6. CHÂN TRANG & HỖ TRỢ (FOOTER & SUPPORT)                                */}
+        {/* 6. FOOTER & SUPPORT                                                       */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'footer') && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 shadow-sm space-y-5">
@@ -1818,7 +1818,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </button>
             </div>
 
-            {/* A. KHỐI THƯƠNG HIỆU & GIỚI THIỆU CHÂN TRANG */}
+            {/* A. FOOTER BRANDING & ABOUT BLOCK */}
             <div className="p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -1884,7 +1884,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 />
               </div>
 
-              {/* B. HUY HIỆU CÔNG NGHỆ (TECHNOLOGY BADGES) */}
+              {/* B. TECHNOLOGY BADGES */}
               <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 space-y-3">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                   <Server className="w-4 h-4 text-emerald-500" />
@@ -1994,7 +1994,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </div>
             </div>
 
-            {/* D. KÊNH HỖ TRỢ KHÁCH HÀNG */}
+            {/* D. CUSTOMER SUPPORT CHANNELS */}
             <div className="space-y-3 pt-1">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 {t('admOpsBExt.cms_supportChannelsTitle')}
@@ -2061,7 +2061,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 7. ĐIỀU KHOẢN & CHÍNH SÁCH BẢO MẬT (TERMS & PRIVACY)                       */}
+        {/* 7. TERMS OF SERVICE & PRIVACY POLICY                                      */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'legal') && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 shadow-sm space-y-6">
@@ -2464,7 +2464,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 8. WEBSITE BRANDING, LOGO & NỀN WEB (BRANDING & MEDIA ASSETS)             */}
+        {/* 8. WEBSITE BRANDING, LOGO & MEDIA ASSETS                                  */}
         {/* ========================================== */}
         {(activeTab === 'all' || activeTab === 'branding') && (
           <div className="rounded-2xl border border-indigo-200/80 bg-white p-6 dark:border-indigo-900/50 dark:bg-slate-900 shadow-sm space-y-6">
@@ -2489,7 +2489,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </div>
             </div>
 
-            {/* LỐI TẮT CHUYỂN SANG MỤC ĐỔI TÊN SÀN & THƯƠNG HIỆU CHUYÊN BIỆT */}
+            {/* SHORTCUT TO DEDICATED BRAND IDENTITY & PLATFORM RENAMING MODULE */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-fuchsia-600 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center shrink-0">
@@ -2521,7 +2521,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </button>
             </div>
 
-            {/* 0. TÊN WEBSITE / TIÊU ĐỀ THƯƠNG HIỆU CHÍNH */}
+            {/* 0. WEBSITE NAME / PRIMARY BRAND TITLE */}
             <div className="space-y-3 p-4 rounded-2xl bg-gradient-to-r from-indigo-50/90 via-white to-purple-50/90 dark:from-indigo-950/40 dark:via-slate-900 dark:to-purple-950/30 border border-indigo-200/90 dark:border-indigo-800/70 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2563,7 +2563,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 {t('admOpsBExt.cms_hintSiteTitle')}
               </p>
 
-              {/* KHẨU HIỆU / PHỤ ĐỀ HEADER (PORTAL SUBTITLE) */}
+              {/* HEADER TAGLINE / PORTAL SUBTITLE */}
               <div className="pt-3 border-t border-indigo-100 dark:border-indigo-900/50 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2600,7 +2600,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </p>
               </div>
 
-              {/* HOTLINE / ZALO HỖ TRỢ KHÁCH HÀNG */}
+              {/* CUSTOMER SUPPORT HOTLINE / ZALO */}
               <div className="pt-3 border-t border-indigo-100 dark:border-indigo-900/50 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2632,9 +2632,9 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
               </div>
 
-              {/* ĐƠN VỊ TIỀN TỆ & BẢNG MÀU CHỦ ĐẠO ĐA NGÀNH */}
+              {/* MULTI-INDUSTRY CURRENCY UNIT & PRIMARY COLOR PALETTE */}
               <div className="pt-3 border-t border-indigo-100 dark:border-indigo-900/50 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Đơn vị tiền tệ */}
+                {/* Currency unit */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2684,7 +2684,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   </div>
                 </div>
 
-                {/* Bảng màu nhận diện */}
+                {/* Brand color palette */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2722,7 +2722,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
               </div>
 
-              {/* KẾT NỐI CỔNG THANH TOÁN TỰ ĐỘNG VIETQR / SEPAY */}
+              {/* VIETQR / SEPAY AUTOMATED PAYMENT GATEWAY LINK */}
               <div className="pt-3 border-t border-indigo-100 dark:border-indigo-900/50">
                 <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800/80 border border-indigo-100 dark:border-indigo-900/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -2761,7 +2761,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
               </div>
 
-              {/* LIÊN KẾT NHANH SANG TAB 10 DANH MỤC NGÀNH HÀNG */}
+              {/* QUICK LINK TO TAB 10 PRODUCT CATEGORIES */}
               <div className="pt-3 border-t border-indigo-100 dark:border-indigo-900/50">
                 <div className="p-3.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/30 dark:to-indigo-950/30 border border-purple-200/70 dark:border-purple-900/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -2833,7 +2833,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                 </div>
               </div>
 
-              {/* B. HÌNH ẢNH ĐẠI DIỆN / FAVICON WEB */}
+              {/* B. SITE AVATAR / FAVICON */}
               <div className="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2876,7 +2876,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </div>
             </div>
 
-            {/* C. NỀN WEB (WEBSITE BACKGROUND WALLPAPER) */}
+            {/* C. WEBSITE BACKGROUND WALLPAPER */}
             <div className="space-y-4 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -2995,7 +2995,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         )}
 
         {/* ========================================================================= */}
-        {/* 10. DANH MỤC HÀNG HÓA & NGÀNH HÀNG (PRODUCT CATEGORIES & INDUSTRY PRESETS) */}
+        {/* 10. PRODUCT CATEGORIES & INDUSTRY PRESETS                                  */}
         {/* ========================================================================= */}
         {(activeTab === 'all' || activeTab === 'categories') && (
           <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-b from-indigo-50/40 to-white p-5 sm:p-6 dark:border-indigo-900/60 dark:from-indigo-950/20 dark:to-slate-900 shadow-sm space-y-5">
@@ -3039,7 +3039,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </div>
             </div>
 
-            {/* BLOCK 1: BỘ 5 MẪU NGÀNH HÀNG SẴN CÓ (1-CLICK INDUSTRY PRESETS) */}
+            {/* BLOCK 1: 5 BUILT-IN 1-CLICK INDUSTRY PRESETS */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -3093,7 +3093,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </div>
             </div>
 
-            {/* BLOCK 2: TIÊU ĐỀ & TỪ KHÓA TÌM KIẾM GỢI Ý */}
+            {/* BLOCK 2: HEADINGS & SUGGESTED SEARCH KEYWORDS */}
             <div className="p-4 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -3137,7 +3137,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               </div>
             </div>
 
-            {/* BLOCK 3: BẢNG QUẢN LÝ DANH MỤC (SINGLE-SCREEN FIRST, RULE 9) */}
+            {/* BLOCK 3: CATEGORY MANAGEMENT TABLE (SINGLE-SCREEN FIRST, RULE 9) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -3238,7 +3238,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       </form>
       )}
 
-      {/* MODAL THÊM / SỬA DANH MỤC HÀNG HÓA */}
+      {/* MODAL: ADD / EDIT PRODUCT CATEGORY */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">

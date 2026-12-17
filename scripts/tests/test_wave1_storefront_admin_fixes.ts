@@ -281,7 +281,7 @@ async function run() {
     assert.ok(footerSrc.includes('pb-24 sm:pb-10'), 'MallFooter must reserve bottom clearance for Mobile Bottom Nav');
 
     const policySrc = readRepo('src/data/commercePoliciesData.ts');
-    assert.ok(policySrc.includes('Đang mở lộ trình') && policySrc.includes('Coming soon'), 'Payment policy must honestly mark COD as roadmap');
+    assert.ok(policySrc.includes('upcoming roadmap') && policySrc.includes('Coming soon'), 'Payment policy must honestly mark COD as roadmap');
   });
 
   // -------------------------------------------------------------------------

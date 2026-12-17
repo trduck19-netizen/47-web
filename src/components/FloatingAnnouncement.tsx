@@ -29,8 +29,8 @@ import { useBrand } from '../context/BrandContext';
 function sanitizeWalletOffAnnouncement(rawMessage: string, walletEnabled: boolean): string {
   if (!rawMessage || walletEnabled) return rawMessage;
   return rawMessage
-    .replace(/và\s+bảo\s+chứng\s+Ví\s+Core(?:\s+minh\s+bạch)?/gi, 'và thanh toán trực tiếp SePay, MoMo, Crypto & Alipay')
-    .replace(/bảo\s+chứng\s+Ví\s+Core(?:\s+minh\s+bạch)?/gi, 'thanh toán trực tiếp SePay, MoMo, Crypto & Alipay')
+    .replace(/v\u00e0\s+b\u1ea3o\s+ch\u1ee9ng\s+V\u00ed\s+Core(?:\s+minh\s+b\u1ea1ch)?/gi, 'v\u00e0 thanh to\u00e1n tr\u1ef1c ti\u1ebfp SePay, MoMo, Crypto & Alipay')
+    .replace(/b\u1ea3o\s+ch\u1ee9ng\s+V\u00ed\s+Core(?:\s+minh\s+b\u1ea1ch)?/gi, 'thanh to\u00e1n tr\u1ef1c ti\u1ebfp SePay, MoMo, Crypto & Alipay')
     .replace(/(?:and\s+)?transparent\s+Core\s+Wallet\s+escrow/gi, 'and direct SePay, MoMo, Crypto & Alipay checkout')
     .replace(/Core\s+Wallet\s+escrow(?:\s+protection)?/gi, 'direct SePay, MoMo, Crypto & Alipay checkout');
 }
@@ -625,7 +625,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        {/* Banner tùy chỉnh từ cấu hình mục floating_notification */}
+        {/* Custom banner from floating_notification homepage section config */}
         {sectionImageUrl && (
           <div className={`hidden sm:block w-full h-24 rounded-xl overflow-hidden mb-3 border shadow-inner ${themeStyles.divider}`}>
             <img
@@ -657,7 +657,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
           <RichTextRenderer content={localized.message} />
         </div>
 
-        {/* Thẻ Sự Kiện Đang Diễn Ra (Event Spotlight) */}
+        {/* Live Event Spotlight Card */}
         <div className="hidden sm:block">{renderEventSpotlightCard(localizedSpotlight, true)}</div>
 
         {/* CTA & Actions */}

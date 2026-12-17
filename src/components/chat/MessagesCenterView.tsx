@@ -85,7 +85,7 @@ export const MessagesCenterView: React.FC<MessagesCenterViewProps> = ({
     fetchConversations();
   }, [fetchConversations]);
 
-  // Xử lý deep-link query params (?shop=, ?sellerId=, ?productId=, ?orderId=, ?support=admin, ?conv=)
+  // Handle deep-link query params (?shop=, ?sellerId=, ?productId=, ?orderId=, ?support=admin, ?conv=)
   useEffect(() => {
     if (!currentUser) return;
     let urlIntent: QuickChatIntent | null = initialIntent || null;

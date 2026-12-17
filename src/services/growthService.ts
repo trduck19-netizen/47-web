@@ -15,7 +15,7 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   {
     id: 'slice_1',
     label: '+5,000 Core',
-    sublabel: 'Phần thưởng tiền mặt',
+    sublabel: 'Cash reward',
     type: 'CORE',
     value: 5000,
     color: '#3B82F6',
@@ -25,7 +25,7 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   {
     id: 'slice_2',
     label: '+10,000 Core',
-    sublabel: 'Thưởng ví số dư',
+    sublabel: 'Wallet balance bonus',
     type: 'CORE',
     value: 10000,
     color: '#8B5CF6',
@@ -34,8 +34,8 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   },
   {
     id: 'slice_3',
-    label: '+1 Lượt Quay',
-    sublabel: 'Quay tiếp may mắn',
+    label: '+1 Free Spin',
+    sublabel: 'Keep spinning for luck',
     type: 'SPIN',
     value: 1,
     color: '#EC4899',
@@ -45,7 +45,7 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   {
     id: 'slice_4',
     label: 'Voucher -20%',
-    sublabel: 'Giảm giá mua code shop',
+    sublabel: 'Shop discount voucher',
     type: 'VOUCHER',
     value: 'WCG-VOUCHER-20PCT',
     color: '#F59E0B',
@@ -55,7 +55,7 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   {
     id: 'slice_5',
     label: '+20,000 Core',
-    sublabel: 'Cực giá trị',
+    sublabel: 'High-value reward',
     type: 'CORE',
     value: 20000,
     color: '#10B981',
@@ -64,8 +64,8 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   },
   {
     id: 'slice_6',
-    label: 'Mã VIP Độc Quyền',
-    sublabel: 'Kích hoạt rương quà',
+    label: 'Exclusive VIP Code',
+    sublabel: 'Unlock reward chest',
     type: 'GIFTCODE',
     value: 'VIP-LUCKY-WHEEL-2026',
     codeContent: 'WCG-VIP-LUCKY-998877',
@@ -75,8 +75,8 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   },
   {
     id: 'slice_7',
-    label: 'Chúc May Mắn',
-    sublabel: 'Thử lại lần sau',
+    label: 'Good Luck',
+    sublabel: 'Better luck next time',
     type: 'EMPTY',
     value: 0,
     color: '#64748B',
@@ -86,7 +86,7 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
   {
     id: 'slice_8',
     label: '+50,000 Core',
-    sublabel: 'Đại Độc Đắc Jackpot',
+    sublabel: 'Grand Jackpot',
     type: 'CORE',
     value: 50000,
     color: '#EF4444',
@@ -98,86 +98,86 @@ export const DEFAULT_WHEEL_SLICES: WheelSlice[] = [
 export const DEFAULT_GROWTH_CONFIG: GrowthConfig = {
   isEnabled: true,
 
-  // 1. Gói Quà Tân Thủ
+  // 1. Welcome Bonus Pack
   welcomeBonusEnabled: false,
   welcomeBonusCore: 10000,
   welcomeBonusSpins: 2,
 
-  // 2. Ưu Đãi Nạp Đầu
+  // 2. First Deposit Bonus
   firstDepositBonusEnabled: false,
   firstDepositBonusPercent: 20, // +20%
   firstDepositVipCode: 'WCG-TANTHU-VIP20',
 
-  // 3. Cơ Chế Mời Bạn & Hoa Hồng
+  // 3. Referral & Commission Program
   referralEnabled: false,
-  referralCommissionPercent: 10, // 10% hoa hồng vĩnh viễn mỗi khi bạn nạp
-  refereeBonusCore: 5000, // Tặng bạn được mời
-  referrerBonusCore: 5000, // Tặng người mời
-  referrerBonusSpins: 1, // Tặng lượt quay
+  referralCommissionPercent: 10, // 10% lifetime commission on friend deposits
+  refereeBonusCore: 5000, // Bonus for invited user
+  referrerBonusCore: 5000, // Bonus for referrer
+  referrerBonusSpins: 1, // Bonus spins for referrer
 
-  // 4. Vòng Quay May Mắn
+  // 4. Lucky Wheel
   wheelEnabled: true,
   dailyFreeSpins: 1,
   costPerSpinCore: 10000,
   slices: DEFAULT_WHEEL_SLICES,
 
-  // 5. Điểm Danh 7 Ngày
+  // 5. 7-Day Daily Check-In
   checkInEnabled: true,
   dailyRewards: [
     { day: 1, core: 1000, spins: 0 },
     { day: 2, core: 2000, spins: 0 },
-    { day: 3, core: 3000, spins: 1, badge: '+1 Lượt Quay' },
+    { day: 3, core: 3000, spins: 1, badge: '+1 Free Spin' },
     { day: 4, core: 5000, spins: 0 },
     { day: 5, core: 7000, spins: 0 },
-    { day: 6, core: 10000, spins: 1, badge: 'Thưởng Lớn' },
-    { day: 7, core: 20000, spins: 2, badge: 'Đỉnh Điểm', highlight: true },
+    { day: 6, core: 10000, spins: 1, badge: 'Big Reward' },
+    { day: 7, core: 20000, spins: 2, badge: 'Grand Milestone', highlight: true },
   ],
 
-  // 6. Mốc Giới Thiệu
+  // 6. Referral Milestones
   milestones: [
     {
       id: 'ms_1',
       requiredInvites: 1,
-      title: 'Khởi Động Tân Binh',
+      title: 'Rookie Starter',
       rewardType: 'CORE',
       rewardValue: 5000,
-      description: 'Mời thành công 1 người bạn tham gia web',
+      description: 'Successfully invite 1 friend to join the platform',
     },
     {
       id: 'ms_3',
       requiredInvites: 3,
-      title: 'Mở Khóa Code VIP Độc Quyền',
+      title: 'Unlock Exclusive VIP Code',
       rewardType: 'VIP_CODE',
       rewardValue: 'VIP-TRI-AN-3-FRIENDS-99',
-      description: 'Mời thành công 3 bạn bè',
+      description: 'Successfully invite 3 friends',
     },
     {
       id: 'ms_5',
       requiredInvites: 5,
-      title: 'Gói Đại Sứ +30,000 Core',
+      title: 'Ambassador Pack +30,000 Core',
       rewardType: 'CORE',
       rewardValue: 30000,
-      description: 'Mời thành công 5 bạn bè',
+      description: 'Successfully invite 5 friends',
     },
     {
       id: 'ms_10',
       requiredInvites: 10,
-      title: 'Rương Huyền Thoại +100,000 Core',
+      title: 'Legendary Chest +100,000 Core',
       rewardType: 'CHEST',
       rewardValue: 100000,
-      description: 'Mời thành công 10 bạn bè trở thành Đại Sứ Danh Dự',
+      description: 'Successfully invite 10 friends to become an Honorary Ambassador',
     },
   ],
 
-  // 7. Bảng Xếp Hạng Đua Top
+  // 7. Referral Leaderboard
   leaderboardEnabled: false,
-  leaderboardTitle: 'Bảng Xếp Hạng Đua Top Mời Bạn',
-  leaderboardSubtitle: 'Cơ hội nhận thưởng hàng trăm ngàn Core và tài khoản VIP dành cho Top Đại Sứ Lan Truyền',
+  leaderboardTitle: 'Top Referral Leaderboard',
+  leaderboardSubtitle: 'Win hundreds of thousands of Core and VIP accounts as a Top Viral Ambassador',
   leaderboardPeriod: 'monthly',
   leaderboardPrizes: [
-    { rank: 1, title: 'Quán Quân Đua Top', prize: '500,000 Core + Tài khoản VIP Vĩnh Viễn', coreReward: 500000 },
-    { rank: 2, title: 'Á Quân Đua Top', prize: '300,000 Core + 10 Lượt Quay May Mắn', coreReward: 300000 },
-    { rank: 3, title: 'Hạng Ba', prize: '150,000 Core + Code VIP Độc Quyền', coreReward: 150000 },
+    { rank: 1, title: '1st Place Champion', prize: '500,000 Core + Lifetime VIP Account', coreReward: 500000 },
+    { rank: 2, title: '2nd Place Runner-Up', prize: '300,000 Core + 10 Lucky Spins', coreReward: 300000 },
+    { rank: 3, title: '3rd Place', prize: '150,000 Core + Exclusive VIP Code', coreReward: 150000 },
   ],
 };
 
@@ -325,7 +325,7 @@ class GrowthService {
         const parsed = JSON.parse(raw);
         const data: UserGrowthData = { ...defaultData, ...parsed };
 
-        // Kiểm tra và cấp lượt quay miễn phí mới mỗi ngày
+        // Grant daily free spins each new day
         const today = this.getTodayString();
         if (data.lastFreeSpinDate !== today && this.getConfig().wheelEnabled) {
           data.freeSpinsAvailable = Math.max(data.freeSpinsAvailable, this.getConfig().dailyFreeSpins);
@@ -346,16 +346,16 @@ class GrowthService {
     } catch {}
   }
 
-  // --- FEATURE 1: NHẬN GÓI QUÀ TÂN THỦ ---
+  // --- FEATURE 1: CLAIM WELCOME BONUS PACK ---
   public claimWelcomeBonus(userId: string): { success: boolean; core: number; spins: number; message: string } {
     const cfg = this.getConfig();
     if (!cfg.isEnabled || !cfg.welcomeBonusEnabled) {
-      return { success: false, core: 0, spins: 0, message: 'Chương trình Quà Tân Thủ hiện đang tạm đóng.' };
+      return { success: false, core: 0, spins: 0, message: 'The Welcome Bonus program is currently paused.' };
     }
 
     const data = this.getUserGrowthData(userId);
     if (data.claimedWelcomeBonus) {
-      return { success: false, core: 0, spins: 0, message: 'Bạn đã nhận Gói Quà Tân Thủ trước đó rồi.' };
+      return { success: false, core: 0, spins: 0, message: 'You have already claimed the Welcome Bonus pack.' };
     }
 
     data.claimedWelcomeBonus = true;
@@ -363,13 +363,13 @@ class GrowthService {
     data.claimedGifts.unshift({
       id: `gift_${Date.now()}`,
       timestamp: new Date().toISOString(),
-      title: 'Gói Quà Chào Mừng Tân Thủ',
-      reward: `+${cfg.welcomeBonusCore.toLocaleString('vi-VN')} Core & +${cfg.welcomeBonusSpins} Lượt Quay`,
+      title: 'Welcome Bonus Pack',
+      reward: `+${cfg.welcomeBonusCore.toLocaleString('en-US')} Core & +${cfg.welcomeBonusSpins} Spins`,
     });
 
     this.saveUserGrowthData(userId, data);
 
-    // Nạp Core vào ví người dùng ngay
+    // Credit Core directly into the user's wallet
     if (cfg.welcomeBonusCore > 0) {
       dataService.topupWallet(cfg.welcomeBonusCore);
     }
@@ -378,37 +378,37 @@ class GrowthService {
       success: true,
       core: cfg.welcomeBonusCore,
       spins: cfg.welcomeBonusSpins,
-      message: `Chúc mừng bạn đã nhận thành công Gói Tân Thủ: +${cfg.welcomeBonusCore.toLocaleString('vi-VN')} Core và +${cfg.welcomeBonusSpins} Lượt Quay May Mắn!`,
+      message: `Congratulations! You claimed the Welcome Bonus: +${cfg.welcomeBonusCore.toLocaleString('en-US')} Core and +${cfg.welcomeBonusSpins} Lucky Spins!`,
     };
   }
 
-  // --- FEATURE 2: ĐIỂM DANH CHUỖI 7 NGÀY ---
+  // --- FEATURE 2: 7-DAY CHECK-IN STREAK ---
   public dailyCheckIn(userId: string): { success: boolean; day: number; core: number; spins: number; message: string } {
     const cfg = this.getConfig();
     if (!cfg.isEnabled || !cfg.checkInEnabled) {
-      return { success: false, day: 0, core: 0, spins: 0, message: 'Tính năng Điểm Danh hiện đang tạm đóng.' };
+      return { success: false, day: 0, core: 0, spins: 0, message: 'Daily Check-In is currently paused.' };
     }
 
     const data = this.getUserGrowthData(userId);
     const today = this.getTodayString();
 
     if (data.lastCheckInDate === today) {
-      return { success: false, day: data.checkInStreak, core: 0, spins: 0, message: 'Hôm nay bạn đã điểm danh rồi, hãy quay lại vào ngày mai!' };
+      return { success: false, day: data.checkInStreak, core: 0, spins: 0, message: 'You have already checked in today. Come back tomorrow!' };
     }
 
-    // Kiểm tra xem có bị ngắt chuỗi không (quá 1 ngày không điểm danh thì reset về ngày 1)
+    // Check if streak broke (more than 1 day missed resets back to day 1)
     let newStreak = data.checkInStreak + 1;
     if (data.lastCheckInDate) {
       const lastDate = new Date(data.lastCheckInDate);
       const currDate = new Date(today);
       const diffDays = Math.round((currDate.getTime() - lastDate.getTime()) / (1000 * 3600 * 24));
       if (diffDays > 1) {
-        newStreak = 1; // Đứt chuỗi
+        newStreak = 1; // Streak broken
       }
     }
 
     if (newStreak > 7) {
-      newStreak = 1; // Hoàn thành 1 chu kỳ 7 ngày, bắt đầu chu kỳ mới
+      newStreak = 1; // Completed 7-day cycle, start a new cycle
     }
 
     const reward = cfg.dailyRewards.find((r) => r.day === newStreak) || cfg.dailyRewards[0];
@@ -421,8 +421,8 @@ class GrowthService {
     data.claimedGifts.unshift({
       id: `checkin_${Date.now()}`,
       timestamp: new Date().toISOString(),
-      title: `Điểm Danh Ngày ${newStreak}`,
-      reward: `+${coreWon.toLocaleString('vi-VN')} Core${spinsWon > 0 ? ` & +${spinsWon} Lượt Quay` : ''}`,
+      title: `Day ${newStreak} Check-In`,
+      reward: `+${coreWon.toLocaleString('en-US')} Core${spinsWon > 0 ? ` & +${spinsWon} Spins` : ''}`,
     });
 
     this.saveUserGrowthData(userId, data);
@@ -436,18 +436,18 @@ class GrowthService {
       day: newStreak,
       core: coreWon,
       spins: spinsWon,
-      message: `Điểm danh Ngày ${newStreak} thành công! Bạn nhận được +${coreWon.toLocaleString('vi-VN')} Core${spinsWon > 0 ? ` và +${spinsWon} Lượt Quay` : ''}.`,
+      message: `Day ${newStreak} check-in complete! You earned +${coreWon.toLocaleString('en-US')} Core${spinsWon > 0 ? ` and +${spinsWon} Spins` : ''}.`,
     };
   }
 
-  // --- FEATURE 3: QUAY VÒNG QUAY MAY MẮN ---
+  // --- FEATURE 3: LUCKY WHEEL SPIN ---
   public spinWheel(
     userId: string,
     useCore: boolean = false
   ): { success: boolean; sliceIndex: number; slice: WheelSlice | null; awardedCode?: string; message: string } {
     const cfg = this.getConfig();
     if (!cfg.wheelEnabled) {
-      return { success: false, sliceIndex: -1, slice: null, message: 'Vòng Quay May Mắn hiện đang tạm đóng hoặc bảo trì.' };
+      return { success: false, sliceIndex: -1, slice: null, message: 'Lucky Wheel is currently paused or under maintenance.' };
     }
 
     const data = this.getUserGrowthData(userId);
@@ -455,23 +455,23 @@ class GrowthService {
 
     if (!useCore) {
       if (data.freeSpinsAvailable <= 0) {
-        return { success: false, sliceIndex: -1, slice: null, message: 'Bạn đã hết lượt quay miễn phí hôm nay. Hãy dùng Core để quay tiếp!' };
+        return { success: false, sliceIndex: -1, slice: null, message: 'You are out of free spins today. Use Core to keep spinning!' };
       }
       data.freeSpinsAvailable -= 1;
       data.lastFreeSpinDate = today;
     } else {
-      // Dùng Core để quay
+      // Spend Core to spin
       const currentUser = dataService.getCurrentUser();
       const cost = cfg.costPerSpinCore || 10000;
       if (!currentUser || (currentUser.wallet_balance || 0) < cost) {
-        return { success: false, sliceIndex: -1, slice: null, message: `Số dư ví không đủ ${cost.toLocaleString('vi-VN')}đ để mua thêm lượt quay.` };
+        return { success: false, sliceIndex: -1, slice: null, message: `Insufficient wallet balance (${cost.toLocaleString('en-US')} Core required for an extra spin).` };
       }
-      // Trừ Core
+      // Deduct Core
       currentUser.wallet_balance -= cost;
       dataService.saveCurrentUser(currentUser);
     }
 
-    // Tính toán trúng thưởng dựa trên trọng số (Probability Weight)
+    // Select winning slice based on configured probability weights
     const slices = cfg.slices || DEFAULT_WHEEL_SLICES;
     const totalWeight = slices.reduce((sum, s) => sum + (Number(s.probability) || 1), 0);
     let randomNum = Math.random() * totalWeight;
@@ -490,7 +490,7 @@ class GrowthService {
 
     let awardedCode: string | undefined = undefined;
 
-    // Xử lý trao thưởng cụ thể theo từng loại phần thưởng
+    // Grant prize according to slice reward type
     if (wonSlice.type === 'GIFTCODE') {
       if (Array.isArray(wonSlice.codesList) && wonSlice.codesList.length > 0) {
         awardedCode = wonSlice.codesList.shift();
@@ -502,7 +502,7 @@ class GrowthService {
         awardedCode = wonSlice.value.trim();
       } else {
         if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
-          throw new Error('WebCrypto không khả dụng để sinh mã thưởng ngẫu nhiên an toàn.');
+          throw new Error('WebCrypto API is unavailable to generate a secure reward code.');
         }
         const randBytes = new Uint8Array(4);
         crypto.getRandomValues(randBytes);
@@ -510,12 +510,12 @@ class GrowthService {
         awardedCode = `WCG-VIP-LUCKY-${suffix}`;
       }
 
-      // Tự động lưu vào danh sách "Mã đã nhận" của người dùng
+      // Automatically save to the user's "Claimed Codes" inventory
       try {
         dataService.saveClaimedCode({
           campaignId: `wheel_${wonSlice.id}`,
-          campaignTitle: `Vòng Quay May Mắn - ${wonSlice.label}`,
-          gameName: 'Vòng Quay May Mắn',
+          campaignTitle: `Lucky Wheel - ${wonSlice.label}`,
+          gameName: 'Lucky Wheel',
           gameSlug: 'vong-quay-may-man',
           code: awardedCode,
           rewards: wonSlice.sublabel || wonSlice.label,
@@ -532,7 +532,7 @@ class GrowthService {
       try {
         dataService.saveClaimedCode({
           campaignId: `wheel_voucher_${wonSlice.id}`,
-          campaignTitle: `Voucher Giảm Giá - ${wonSlice.label}`,
+          campaignTitle: `Discount Voucher - ${wonSlice.label}`,
           gameName: getActiveBrandIdentity().brandName,
           gameSlug: 'universal-mall',
           code: awardedCode,
@@ -558,21 +558,21 @@ class GrowthService {
       sliceIndex: selectedIndex,
       slice: wonSlice,
       awardedCode,
-      message: `Chúc mừng bạn đã quay trúng: ${wonSlice.label}!`,
+      message: `Congratulations! You won: ${wonSlice.label}!`,
     };
   }
 
-  // --- FEATURE 4: GHI NHẬN LƯỢT GIỚI THIỆU (REFERRAL) ---
+  // --- FEATURE 4: RECORD REFERRAL ---
   public recordReferral(
     referralCode: string,
     newUserId: string
   ): { success: boolean; referrerId?: string; message: string } {
     const cfg = this.getConfig();
     if (!cfg.isEnabled || !cfg.referralEnabled || !referralCode) {
-      return { success: false, message: 'Mã giới thiệu không hợp lệ hoặc tính năng đang tắt.' };
+      return { success: false, message: 'Invalid referral code or referral program is disabled.' };
     }
 
-    // Tìm kiếm referrer theo mã giới thiệu trong danh sách thành viên
+    // Look up referrer by referral code in the members directory
     const membersRaw = typeof localStorage !== 'undefined' ? localStorage.getItem('pine_admin_members_v4') : null;
     let members: any[] = [];
     try {
@@ -590,22 +590,22 @@ class GrowthService {
     );
 
     if (!referrer || referrer.id === newUserId) {
-      return { success: false, message: 'Mã giới thiệu không tồn tại hoặc bạn không thể tự giới thiệu chính mình.' };
+      return { success: false, message: 'Referral code not found or self-referral is not allowed.' };
     }
 
-    // Cập nhật người mời
+    // Update referrer stats
     const refData = this.getUserGrowthData(referrer.id);
     refData.totalInvitedCount += 1;
     refData.freeSpinsAvailable += cfg.referrerBonusSpins;
     refData.claimedGifts.unshift({
       id: `ref_${Date.now()}`,
       timestamp: new Date().toISOString(),
-      title: 'Mời Bạn Mới Thành Công',
-      reward: `+${cfg.referrerBonusCore.toLocaleString('vi-VN')} Core & +${cfg.referrerBonusSpins} Lượt Quay`,
+      title: 'Friend Invited Successfully',
+      reward: `+${cfg.referrerBonusCore.toLocaleString('en-US')} Core & +${cfg.referrerBonusSpins} Spins`,
     });
     this.saveUserGrowthData(referrer.id, refData);
 
-    // Thưởng cho người mời
+    // Credit referrer bonus
     if (cfg.referrerBonusCore > 0) {
       referrer.balance = (Number(referrer.balance) || 0) + cfg.referrerBonusCore;
       try {
@@ -613,12 +613,12 @@ class GrowthService {
       } catch {}
     }
 
-    // Ghi nhận vào tài khoản người mới
+    // Record referrer on the newly invited user
     const newUserData = this.getUserGrowthData(newUserId);
     newUserData.referredBy = referrer.id;
     this.saveUserGrowthData(newUserId, newUserData);
 
-    // Thưởng cho bạn mới được mời
+    // Credit referee welcome bonus
     if (cfg.refereeBonusCore > 0) {
       dataService.topupWallet(cfg.refereeBonusCore);
     }
@@ -626,11 +626,11 @@ class GrowthService {
     return {
       success: true,
       referrerId: referrer.id,
-      message: `Áp dụng mã giới thiệu thành công! Bạn nhận được +${cfg.refereeBonusCore.toLocaleString('vi-VN')} Core chào mừng.`,
+      message: `Referral code applied! You received a +${cfg.refereeBonusCore.toLocaleString('en-US')} Core welcome bonus.`,
     };
   }
 
-  // --- FEATURE 5: TÍNH HOA HỒNG NẠP TIỀN (COMMISSION ON DEPOSIT) ---
+  // --- FEATURE 5: DEPOSIT COMMISSION ---
   public handleDepositCommission(userId: string, depositAmount: number): { commissionCore: number; referrerId?: string } {
     const cfg = this.getConfig();
     if (!cfg.isEnabled || !cfg.referralEnabled || cfg.referralCommissionPercent <= 0) {
@@ -644,18 +644,18 @@ class GrowthService {
     const commissionCore = Math.floor((depositAmount * cfg.referralCommissionPercent) / 100);
     if (commissionCore <= 0) return { commissionCore: 0 };
 
-    // Thưởng hoa hồng vào tài khoản người mời
+    // Credit deposit commission to referrer
     const refData = this.getUserGrowthData(referrerId);
     refData.totalCommissionEarned += commissionCore;
     refData.claimedGifts.unshift({
       id: `comm_${Date.now()}`,
       timestamp: new Date().toISOString(),
-      title: 'Hoa Hồng Nạp Tiền Từ Bạn Bè',
-      reward: `+${commissionCore.toLocaleString('vi-VN')} Core (${cfg.referralCommissionPercent}% giá trị nạp)`,
+      title: 'Friend Deposit Commission',
+      reward: `+${commissionCore.toLocaleString('en-US')} Core (${cfg.referralCommissionPercent}% of deposit)`,
     });
     this.saveUserGrowthData(referrerId, refData);
 
-    // Đồng bộ số dư người mời trong admin members list
+    // Sync referrer balance in admin members list
     try {
       const membersRaw = localStorage.getItem('pine_admin_members_v4');
       if (membersRaw) {
@@ -671,25 +671,25 @@ class GrowthService {
     return { commissionCore, referrerId };
   }
 
-  // --- FEATURE 6: NHẬN THƯỞNG MỐC GIỚI THIỆU (MILESTONES) ---
+  // --- FEATURE 6: CLAIM REFERRAL MILESTONES ---
   public claimMilestone(
     userId: string,
     milestoneId: string
   ): { success: boolean; reward: string; message: string } {
     const cfg = this.getConfig();
     const milestone = cfg.milestones.find((m) => m.id === milestoneId);
-    if (!milestone) return { success: false, reward: '', message: 'Mốc thưởng không tồn tại.' };
+    if (!milestone) return { success: false, reward: '', message: 'Milestone reward not found.' };
 
     const data = this.getUserGrowthData(userId);
     if (data.claimedMilestoneIds.includes(milestoneId)) {
-      return { success: false, reward: '', message: 'Bạn đã nhận phần thưởng mốc này rồi.' };
+      return { success: false, reward: '', message: 'You have already claimed this milestone reward.' };
     }
 
     if (data.totalInvitedCount < milestone.requiredInvites) {
       return {
         success: false,
         reward: '',
-        message: `Bạn cần mời thêm ${milestone.requiredInvites - data.totalInvitedCount} người bạn nữa để mở khóa mốc này.`,
+        message: `Invite ${milestone.requiredInvites - data.totalInvitedCount} more friend(s) to unlock this milestone.`,
       };
     }
 
@@ -713,17 +713,17 @@ class GrowthService {
     return {
       success: true,
       reward: String(milestone.rewardValue),
-      message: `Chúc mừng bạn đã mở khóa thành công: ${milestone.title}!`,
+      message: `Congratulations! You unlocked: ${milestone.title}!`,
     };
   }
 
-  // --- FEATURE 7: BẢNG XẾP HẠNG ĐUA TOP (LEADERBOARD) ---
+  // --- FEATURE 7: REFERRAL LEADERBOARD ---
   public getLeaderboard(currentUserId?: string): LeaderboardEntry[] {
     const mockTop: LeaderboardEntry[] = [
       {
         rank: 1,
         userId: 'usr_top1',
-        displayName: 'Hoàng Long Gaming 👑',
+        displayName: 'Hoang Long Gaming 👑',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=HoangLong&backgroundColor=0b0d19,16192e',
         invitedCount: 84,
         commissionEarned: 1680000,
@@ -731,7 +731,7 @@ class GrowthService {
       {
         rank: 2,
         userId: 'usr_top2',
-        displayName: 'Thế Giới Roblox ⚡',
+        displayName: 'Roblox World ⚡',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=RobloxVN&backgroundColor=0b0d19,16192e',
         invitedCount: 62,
         commissionEarned: 1240000,
@@ -739,7 +739,7 @@ class GrowthService {
       {
         rank: 3,
         userId: 'usr_top3',
-        displayName: 'Minh Anh Code Thủ 🌟',
+        displayName: 'Minh Anh Code Master 🌟',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=MinhAnh&backgroundColor=0b0d19,16192e',
         invitedCount: 45,
         commissionEarned: 900000,
@@ -747,7 +747,7 @@ class GrowthService {
       {
         rank: 4,
         userId: 'usr_top4',
-        displayName: 'Trần Đăng Pro',
+        displayName: 'Tran Dang Pro',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=TranDang&backgroundColor=0b0d19,16192e',
         invitedCount: 31,
         commissionEarned: 620000,
@@ -755,7 +755,7 @@ class GrowthService {
       {
         rank: 5,
         userId: 'usr_top5',
-        displayName: 'Gia Bảo FreeFire',
+        displayName: 'Gia Bao FreeFire',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=GiaBao&backgroundColor=0b0d19,16192e',
         invitedCount: 26,
         commissionEarned: 520000,
@@ -763,7 +763,7 @@ class GrowthService {
       {
         rank: 6,
         userId: 'usr_top6',
-        displayName: 'Vũ Nam Genshin',
+        displayName: 'Vu Nam Genshin',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=VuNam&backgroundColor=0b0d19,16192e',
         invitedCount: 19,
         commissionEarned: 380000,
@@ -771,7 +771,7 @@ class GrowthService {
       {
         rank: 7,
         userId: 'usr_top7',
-        displayName: 'Phạm Huy Liên Quân',
+        displayName: 'Pham Huy Arena',
         avatarUrl: 'https://api.dicebear.com/7.x/bottts/svg?seed=PhamHuy&backgroundColor=0b0d19,16192e',
         invitedCount: 14,
         commissionEarned: 280000,
@@ -785,7 +785,7 @@ class GrowthService {
     const myEntry: LeaderboardEntry = {
       rank: 8,
       userId: currentUserId,
-      displayName: (currentUser?.displayName || currentUser?.username || 'Bạn') + ' (Tôi)',
+      displayName: (currentUser?.displayName || currentUser?.username || 'You') + ' (Me)',
       avatarUrl: currentUser?.avatar_url,
       invitedCount: myData.totalInvitedCount,
       commissionEarned: myData.totalCommissionEarned,

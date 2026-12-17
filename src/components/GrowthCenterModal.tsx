@@ -443,7 +443,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
           </button>
         </div>
 
-        {/* Tab 1: Vòng Quay May Mắn (Lucky Wheel) */}
+        {/* Tab 1: Lucky Wheel */}
         {activeTab === 'wheel' && (
           <div className="mt-4 space-y-4 animate-fade-in">
             <div className="flex flex-col items-center justify-center">
@@ -549,7 +549,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
           </div>
         )}
 
-        {/* Tab 2: Quà Tân Thủ & Ưu Đãi Nạp Đầu (Welcome & Deposit Bonus) */}
+        {/* Tab 2: Welcome & Deposit Bonus */}
         {activeTab === 'welcome' && (
           <div className="mt-4 space-y-4 animate-fade-in">
             {/* Welcome Package Card */}
@@ -627,7 +627,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
           </div>
         )}
 
-        {/* Tab 3: Mời Bạn & Hoa Hồng (Referral & Milestones) */}
+        {/* Tab 3: Referral & Milestones */}
         {activeTab === 'referral' && (
           <div className="mt-4 space-y-4 animate-fade-in text-xs">
             {/* Referral Stats Banner */}
@@ -675,7 +675,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
                 </div>
               </div>
 
-              {/* Mã mời & Chia sẻ mạng xã hội */}
+              {/* Referral Code & Social Share */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t border-border/40">
                 <div className="flex items-center gap-2">
                   <span className="text-muted-foreground">{t('sfViewsExt.growth_refCodeLabel')}</span>
@@ -772,7 +772,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
               </div>
             </div>
 
-            {/* Input Form: Nhập mã người giới thiệu */}
+            {/* Input Form: Enter Referrer Code */}
             {!growthData.referredBy && (
               <form
                 onSubmit={handleApplyReferralCode}
@@ -804,7 +804,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
           </div>
         )}
 
-        {/* Tab 4: Điểm Danh 7 Ngày (Daily Check-in Streak) */}
+        {/* Tab 4: 7-Day Daily Check-in Streak */}
         {activeTab === 'checkin' && (
           <div className="mt-4 space-y-4 animate-fade-in text-xs">
             <div className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-indigo-500/15 to-purple-500/15 border border-indigo-500/30">
@@ -890,7 +890,7 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
           </div>
         )}
 
-        {/* Tab 5: Bảng Xếp Hạng Đua Top (Leaderboard Contests) */}
+        {/* Tab 5: Leaderboard Contests */}
         {activeTab === 'leaderboard' && (
           <div className="mt-4 space-y-4 animate-fade-in text-xs">
             <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-purple-500/15 to-rose-500/15 border border-amber-500/30 text-center space-y-1">

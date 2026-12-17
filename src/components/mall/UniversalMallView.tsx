@@ -204,7 +204,7 @@ interface UniversalMallViewProps {
   onOpenChatConversation?: (conversationId: string) => void;
 }
 
-// Tạo danh sách biến thể độ phân giải responsive srcSet cho ảnh tối ưu hóa (480w cho mobile, 800w cho tablet, 1200w cho desktop)
+// Generate responsive image srcSet variants for optimized delivery (480w mobile, 800w tablet, 1200w desktop)
 const getResponsiveSrcSet = (url?: string, widths: number[] = [480, 800, 1200]): string => {
   if (!url) return '';
   const cleanUrl = url.trim();
@@ -227,7 +227,7 @@ const resolveSafeCardImage = (prod: StoreProduct): string => {
 const cleanCmsDebugSuffix = (text?: string): string | undefined => {
   if (!text) return text;
   return text
-    .replace(/\s*\([^)]*(?:Đợt\s*\d+|Batch\s*\d+|Admin\s*Verified|xác minh Admin)[^)]*\)/gi, '')
+    .replace(/\s*\([^)]*(?:\u0110\u1ee3t\s*\d+|Batch\s*\d+|Admin\s*Verified|x\u00e1c minh Admin)[^)]*\)/gi, '')
     .trim();
 };
 
@@ -657,7 +657,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       }, 120);
     }
   };
-  // Bookmarked games sync from dataService (chống trùng lặp theo ID/Slug)
+  // Bookmarked games sync from dataService (deduplicated by ID/Slug)
   const [bookmarkedGamesList, setBookmarkedGamesList] = useState<GameItem[]>([]);
   const syncBookmarks = () => {
     const bmarks = dataService.getBookmarks();
@@ -752,8 +752,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     window.addEventListener('pine_store_products_updated', handleProductsSync);
     window.addEventListener('pine_store_settings_updated', handleProductsSync);
 
-    // Đồng bộ sản phẩm thật từ nguồn chuẩn duy nhất /api/sync-lite qua dataService
-    // (không gọi /api/products ghi đè currentStoreProducts/localStorage vì thiếu field vật lý & cover_image_url)
+    // Sync live products from the single canonical source /api/sync-lite via dataService
+    // (do not call /api/products to overwrite currentStoreProducts/localStorage because it omits physical fields & cover_image_url)
     dataService.syncWithCloudflareKV().catch(() => {});
 
     return () => {
@@ -769,7 +769,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     setCurrentStoreProducts(dataService.getStoreProducts(categoriesConfig.activePresetId));
   }, [categoriesConfig.activePresetId]);
 
-  // Hero carousel slide state (3 slide thật sự có nút prev/next và tự chuyển slide)
+  // Hero carousel slide state (3 real slides with prev/next buttons and auto-advance)
   const [heroSlide, setHeroSlide] = useState<number>(0);
   useEffect(() => {
     const timer = setInterval(() => {
@@ -778,7 +778,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return () => clearInterval(timer);
   }, []);
 
-  // Đồng bộ theme với thẻ html toàn cục và đồng bộ 2 chiều giữa mọi tab/locale mà không ghi đè localStorage thụ động lúc mount
+  // Sync theme with the global html element and bidirectionally across tabs/locales without passively overwriting localStorage on mount
   useEffect(() => {
     applyStorefrontThemeToDocument(isShopeeDark ? 'dark' : 'light');
   }, [isShopeeDark]);
@@ -789,7 +789,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     });
   }, []);
 
-  // Tự động reset danh mục khi người dùng gõ từ khóa tìm kiếm mới
+  // Automatically reset category filter when the user types a new search keyword
   useEffect(() => {
     if (searchKeyword.trim() !== '') {
       syncSelectedCategory('all');
@@ -797,7 +797,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     }
   }, [searchKeyword]);
 
-  // Reset trang về 1 khi đổi tab sản phẩm
+  // Reset pagination to page 1 when switching product tabs
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedProductType, selectedSourceFilter]);
@@ -903,7 +903,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     };
   }, []);
 
-  // Countdown timer for Flash Sale (Khung giờ kết thúc cố định: cuối ngày 23:59:59 của ngày hiện tại - đếm xuống đơn điệu)
+  // Countdown timer for Flash Sale (fixed end window: 23:59:59 of current day - monotonic countdown)
   const calculateFlashSaleTimeLeft = () => {
     const now = new Date();
     const endOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59).getTime();
@@ -928,7 +928,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     setCurrentPage(1);
   }, [selectedCategory, searchKeyword, sortOrder]);
 
-  // 2. Filter store products (Sản phẩm cửa hàng đa ngành / gói game, hỗ trợ tiếng Việt không dấu & khử trùng lặp theo id)
+  // 2. Filter store products (multi-category store items / game packs, supporting accent-insensitive Vietnamese search & ID deduplication)
   const filteredStoreProducts = useMemo(() => {
     const rawList = currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []);
     const seenIds = new Set<string>();
@@ -939,14 +939,14 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     });
     if (searchKeyword.trim()) {
       const q = searchKeyword.trim().toLowerCase();
-      const normQ = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+      const normQ = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
       list = list.filter((p) => {
         const hay = `${p.title || ''} ${p.brand || ''} ${p.game_name || ''} ${p.game_slug || ''} ${p.category_label || ''}`.toLowerCase();
-        const normHay = hay.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+        const normHay = hay.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
         return hay.includes(q) || normHay.includes(normQ);
       });
     }
-    // Lọc theo danh mục đã chọn (hỗ trợ chuẩn 10 danh mục số SSOT + bí danh D1 cũ)
+    // Filter by selected category (supports canonical 10 SSOT digital categories + legacy D1 aliases)
     if (selectedCategory !== 'all') {
       const targetCanonical = resolveCanonicalDigitalCategory(selectedCategory);
       const targetCat = categoriesConfig.categories.find(
@@ -1056,7 +1056,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     };
   }, [filteredStoreProducts, geoInfo.paymentCountry, selectedPaymentCountry]);
 
-  // Đếm chính xác số thẻ game hiển thị trong Cửa hàng đa ngành (đã gom nhóm theo game & đồng bộ động theo bộ lọc StoreView)
+  // Count exact number of game cards shown in Multi-Category Store (grouped by game & dynamically synced with StoreView filters)
   const groupedStoreProductsCount = useMemo(() => {
     return groupStoreProductsByGame(
       currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []),
@@ -1102,7 +1102,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return { chips, hasExternal: Array.from(platformCounts.values()).some((c) => c > 0) };
   }, [filteredStoreProducts, t]);
 
-  // Bộ phân loại, sắp xếp Shopee và phân trang riêng cho Sàn Đa Ngành Universal Mall
+  // Dedicated Shopee-style categorization, sorting, and pagination for Universal Mall
   const currentMallProducts = useMemo(() => {
     let list = filteredStoreProducts;
     if (selectedProductType === 'physical') {
@@ -1159,8 +1159,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return currentMallProducts.slice(start, start + pageSize);
   }, [currentMallProducts, currentPage, pageSize]);
 
-  // Prefetch trạng thái rủi ro của toàn bộ gian hàng hiển thị trên kệ vào cache per-seller (`s:<id>|p:`)
-  // để cú click "Thêm vào giỏ" lần 1 & lần 2 cập nhật badge tức thì (~0ms) mà vẫn giữ nguyên chốt chặn BLOCKED/HIGH.
+  // Prefetch risk status for all shops visible on the shelf into per-seller cache (`s:<id>|p:`)
+  // so 1st & 2nd "Add to Cart" clicks update the badge instantly (~0ms) while preserving the BLOCKED/HIGH guardrail.
   const prefetchedShopRiskSellerKey = useMemo(() => {
     const rawList = currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []);
     const ids = new Set<string>();
@@ -1284,7 +1284,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return [...filtered].sort((a, b) => a.order - b.order);
   };
 
-  // Helper điều hướng liên kết an toàn cho mọi mục trang chủ (Nhóm 3)
+  // Safe link navigation helper for all homepage sections (Group 3)
   const handleNavigation = (linkUrl?: string, linkTarget: '_self' | '_blank' = '_self', linkType: string = 'internal') => {
     if (!linkUrl || !linkUrl.trim()) return;
     const url = linkUrl.trim();
@@ -1359,7 +1359,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     }
   };
 
-  // Helper render các nút lối tắt dịch vụ theo mã con (Hỗ trợ tiêu đề tùy chỉnh & link hoạt động - Nhóm 3)
+  // Helper rendering service shortcut buttons by subsection code (supports custom titles & active links - Group 3)
   const renderShortcutItem = (subInput: any) => {
     const sub = typeof subInput === 'object' && subInput ? subInput : (getOrderedSubsections('categories_grid', 'shortcuts').find((s) => s.id === subInput) || { id: String(subInput) });
     if (sub.id === 'nav_game_zone' || sub.id === 'shortcut_game_zone') return null;
@@ -1368,7 +1368,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     const customBadge = pickCmsLocaleOverride(language, sub.badge_vi, sub.badge_en);
     const viInternalName = pickCmsLocaleOverride(language, sub.internal_name, undefined);
 
-    // Nếu có link_url được cấu hình, ưu tiên xử lý link_url
+    // If link_url is configured, prioritize handling link_url
     const handleShortcutClick = (defaultAction?: () => void) => {
       if (sub.link_url) {
         handleNavigation(sub.link_url, sub.link_target, sub.link_type);
@@ -1449,12 +1449,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       case 'shortcut_protection_168h': {
         const rawProtectionLabel = String(customTitle || viInternalName || '').trim();
-        const isLegacy168Only = /^(bảo\s*hộ\s*168h|168h\s*protection|bảo\s*hộ\s*48h\s*\/\s*168h|48h\s*\/\s*168h\s*protection)$/i.test(rawProtectionLabel);
+        const normProtectionLabel = normalizeAsciiLower(rawProtectionLabel);
+        const isLegacy168Only = /^(bao\s*ho\s*168h|168h\s*protection|bao\s*ho\s*48h\s*\/\s*168h|48h\s*\/\s*168h\s*protection)$/i.test(normProtectionLabel);
         const resolvedProtectionLabel = !platformWalletEnabled
           ? (rawProtectionLabel && !isLegacy168Only
               ? rawProtectionLabel
               : t('mall.services.digitalWarranty'))
-          : (rawProtectionLabel && !/^(bảo\s*hộ\s*168h|168h\s*protection)$/i.test(rawProtectionLabel)
+          : (rawProtectionLabel && !/^(bao\s*ho\s*168h|168h\s*protection)$/i.test(normProtectionLabel)
               ? rawProtectionLabel
               : t('mall.services.protection168h'));
         return (
@@ -1627,7 +1628,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     }
   };
 
-  // Helper render các nút thanh điều hướng theo mã con (Hỗ trợ tiêu đề tùy chỉnh & link hoạt động - Nhóm 3)
+  // Helper rendering navigation bar buttons by subsection code (supports custom titles & active links - Group 3)
   const renderNavButton = (navInput: any) => {
     const sub = typeof navInput === 'object' && navInput ? navInput : (getOrderedSubsections('top_announcement', 'navigation').find((s) => s.id === navInput) || { id: String(navInput) });
     if (sub.id === 'nav_game_zone' || sub.id === 'shortcut_game_zone') return null;
@@ -1789,11 +1790,11 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           <>
             {/* 3.1. HERO BANNER GRID (2/3 + 1/3) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-stretch">
-              {/* Banner Chính Lớn - Dynamic Carousel 3 Slides */}
+              {/* Main Hero Banner - Dynamic 3-Slide Carousel */}
               <div 
                 className="md:col-span-2 rounded-xl bg-gradient-to-r from-[#ee4d2d] via-[#f53d2d] to-[#ff7337] text-white p-3 sm:p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] sm:min-h-[184px] shadow-sm group"
               >
-                {/* Ảnh Banner tùy chỉnh từ cấu hình (WebP, Eager Loading, Chống CLS, srcset đa biến thể 480w/800w/1200w) */}
+                {/* Custom configured banner image (WebP, eager loading, anti-CLS, multi-width srcset 480w/800w/1200w) */}
                 {heroSection?.image_url && (
                   <>
                     <img
@@ -1823,7 +1824,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </>
                 )}
 
-                {/* Nút lùi slide */}
+                {/* Previous slide button */}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1836,7 +1837,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <ChevronLeft className="w-5 h-5" />
                 </button>
 
-                {/* Nút tiến slide */}
+                {/* Next slide button */}
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -1849,7 +1850,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <ChevronRight className="w-5 h-5" />
                 </button>
 
-                {/* Nội dung Slide theo heroSlide */}
+                {/* Slide content keyed by heroSlide */}
                 <div className="z-10 min-w-0">
                   {heroSlide === 0 && (
                     <>
@@ -1868,21 +1869,21 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                           let nextDesc = rawDesc;
                           if (/168-hour verified escrow/i.test(nextDesc)) {
                             nextDesc = nextDesc.replace(/168-hour verified escrow protection/i, escrowReplacement);
-                          } else if (/bảo chứng giao dịch 168 giờ/i.test(nextDesc)) {
-                            nextDesc = nextDesc.replace(/bảo chứng giao dịch 168 giờ/i, escrowReplacement);
+                          } else if (/b\u1ea3o ch\u1ee9ng giao d\u1ecbch 168 gi\u1edd/i.test(nextDesc)) {
+                            nextDesc = nextDesc.replace(/b\u1ea3o ch\u1ee9ng giao d\u1ecbch 168 gi\u1edd/i, escrowReplacement);
                           } else if (
                             (!platformWalletEnabled || !/48/.test(nextDesc)) &&
-                            /168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)/i.test(nextDesc) &&
-                            /(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант|депонир)/i.test(nextDesc)
+                            /168\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)/i.test(nextDesc) &&
+                            /(?:escrow|b\u1ea3o ch\u1ee9ng|b\u1ea3o h\u1ed9|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант|депонир)/i.test(nextDesc)
                           ) {
                             nextDesc = nextDesc.replace(
-                              /(?:48\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?)?(?:168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?(?:escrow(?:\s+protection)?|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)|(?:escrow|bảo chứng|bảo hộ|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)[^•\n]*?168\s*(?:h|giờ|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b))/i,
+                              /(?:48\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?)?(?:168\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?(?:escrow(?:\s+protection)?|b\u1ea3o ch\u1ee9ng|b\u1ea3o h\u1ed9|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)|(?:escrow|b\u1ea3o ch\u1ee9ng|b\u1ea3o h\u1ed9|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)[^•\n]*?168\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b))/i,
                               escrowReplacement
                             );
                           }
                           if (!platformWalletEnabled) {
                             nextDesc = nextDesc.replace(
-                              /(?:48h[^.\n]*?)?(?:Core\s*(?:Wallet|-кошелька|\s*钱包)|Ví Core|ກະເປົາ\s*Core|กระเป๋า\s*Core)[^.,•\n]*/gi,
+                              /(?:48h[^.\n]*?)?(?:Core\s*(?:Wallet|-кошелька|\s*钱包)|V\u00ed Core|ກະເປົາ\s*Core|กระเป๋า\s*Core)[^.,•\n]*/gi,
                               escrowReplacement
                             );
                           }
@@ -1989,7 +1990,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
               </div>
 
-              {/* 2 Banner Phụ Cột Phải (Compact 2-col on Mobile, 2 stacked cards on md+) */}
+              {/* 2 Secondary Right-Column Banners (Compact 2-col on Mobile, 2 stacked cards on md+) */}
               <div className="grid grid-cols-2 md:grid-cols-1 md:grid-rows-2 gap-2 h-full">
                 <div
                   data-testid="hero-ai-connect-banner"
@@ -2221,7 +2222,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
         return (
           <div className="space-y-2 sm:space-y-2.5">
-            {/* Banner Danh Mục / Lối Tắt tùy chỉnh nếu admin cấu hình */}
+            {/* Custom Category / Shortcuts banner when configured by admin */}
             {categoriesSection?.image_url && (
               <div
                 onClick={() => categoriesLinkUrl && handleNavigation(categoriesLinkUrl, categoriesLinkTarget, categoriesLinkType)}
@@ -2242,7 +2243,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* 3.2. DỊCH VỤ NHANH SHOPEE (8 Icon Dịch Vụ — 4x2 grid on Mobile, 8-col grid on md+) */}
+            {/* 3.2. SHOPEE QUICK SERVICES (8 Service Icons — 4x2 grid on Mobile, 8-col grid on md+) */}
             {activeShortcuts.length > 0 && (
               <div className={`rounded-xl p-2.5 sm:p-3 shadow-sm border ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                 <div className="grid grid-cols-4 md:grid-cols-8 gap-2 sm:gap-3 text-center">
@@ -2251,7 +2252,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* 3.3. DANH MỤC ĐA NGÀNH (10 Digital Categories 5x2 Grid + Header All Button) */}
+            {/* 3.3. MULTI-CATEGORY CATALOG (10 Digital Categories 5x2 Grid + Header All Button) */}
             {(visibleCategories.length > 0 || isSortBarEnabled) && (
               <div className={`rounded-xl shadow-sm border ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
                 <div className="px-2.5 py-1.5 sm:px-3 sm:py-2 border-b border-slate-200/60 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
@@ -2265,7 +2266,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     </span>
                   </div>
 
-                  {/* All Categories Button + Sắp xếp */}
+                  {/* All Categories Button + Sort */}
                   <div className="flex items-center gap-1 sm:gap-1.5 text-xs shrink-0 flex-wrap">
                     {hasAllCategoryBtn && (
                       <button
@@ -2477,7 +2478,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
         return (
           <div className="space-y-2 sm:space-y-2.5">
-            {/* Banner Flash Sale tùy chỉnh nếu admin cấu hình */}
+            {/* Custom Flash Sale banner when configured by admin */}
             {flashSection?.image_url && (
               <div
                 onClick={() => flashLinkUrl && handleNavigation(flashLinkUrl, flashLinkTarget, flashLinkType)}
@@ -2787,7 +2788,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
         return (
           <div className="space-y-4">
-            {/* Banner Kệ Hàng Hóa tùy chỉnh nếu admin cấu hình */}
+            {/* Custom Product Shelf banner when configured by admin */}
             {gamesSection?.image_url && (
               <div
                 onClick={() => gamesLinkUrl && handleNavigation(gamesLinkUrl, gamesLinkTarget, gamesLinkType)}
@@ -2807,7 +2808,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 />
               </div>
             )}
-            {/* 3.5. KỆ HÀNG HÓA SÀN ĐA NGÀNH: GỢI Ý HÔM NAY (DAILY DISCOVER) */}
+            {/* 3.5. UNIVERSAL MALL PRODUCT SHELF: DAILY DISCOVER */}
             <div id="shopee-products-grid" className="space-y-3 scroll-mt-28">
               {/* Shopee Daily Discover Centered Header */}
               <div className={`rounded-t-lg border border-b-4 border-b-[#ee4d2d] py-3 px-4 text-center shadow-2xs ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
@@ -2816,7 +2817,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </h3>
               </div>
 
-              {/* TAB CHUYỂN ĐỔI KỆ HÀNG */}
+              {/* PRODUCT SHELF SWITCHER TABS */}
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 flex-wrap gap-2">
                 <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none min-w-0 max-w-full">
                   {[
@@ -2856,7 +2857,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               </div>
 
-              {/* Dải Chip lọc nhanh theo Nguồn / Sàn ngoài (tự ẩn sàn có 0 sản phẩm) */}
+              {/* Quick filter chips by Source / External Marketplace (auto-hides sources with 0 items) */}
               {mallSourceFilterChips.hasExternal && (
                 <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
                   {mallSourceFilterChips.chips.map((chip) => (
@@ -2986,7 +2987,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               )}
 
-              {/* THANH SẮP XẾP & LỌC NHANH PHONG CÁCH SHOPEE */}
+              {/* SHOPEE-STYLE SORT & QUICK FILTER BAR */}
               <div className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs ${isShopeeDark ? 'bg-slate-900/90 border-slate-800' : 'bg-[#ededed]/80 border-slate-200'}`}>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
@@ -3057,7 +3058,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </button>
               </div>
 
-              {/* LƯỚI SẢN PHẨM SÀN ĐA NGÀNH HOẶC EMPTY STATE */}
+              {/* UNIVERSAL MALL PRODUCT GRID OR EMPTY STATE */}
               {currentMallProducts.length === 0 && sponsoredPayload.zones.CATEGORY_SEARCH_TOP.length === 0 ? (
                 <div className="py-16 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-800 p-8 my-4">
                   <div className="w-16 h-16 rounded-2xl bg-orange-500/10 text-[#ee4d2d] border border-[#ee4d2d]/20 flex items-center justify-center mx-auto mb-3 text-2xl">
@@ -3400,7 +3401,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               )}
 
-              {/* BỘ PHÂN TRANG SẢN PHẨM SÀN */}
+              {/* MARKETPLACE PRODUCT PAGINATION */}
               {mallTotalPages > 1 && (
                 <div className="pt-6 pb-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                   <div className="text-slate-500 font-medium">
@@ -3498,7 +3499,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       {/* 1. UNIVERSAL MALL TOPBAR (Harmonized with currentAccent palette — zero red-on-teal 3-band clash) */}
       <div className={`${currentAccent.subNavBg} bg-gradient-to-r ${currentAccent.headerGradient} text-white text-[11px] sm:text-xs py-0.5 sm:py-0 px-2.5 sm:px-4 border-b border-white/15 shrink-0 transition-colors duration-300`}>
         <div className="max-w-6xl mx-auto flex justify-between items-center sm:min-h-[26px] gap-1.5 sm:gap-2 min-w-0">
-          {/* Left Topbar Links: Về Sàn (ở App-Shell /messages) + Kênh Người Bán */}
+          {/* Left Topbar Links: Back to Mall (in App-Shell /messages) + Seller Center */}
           <div className="flex items-center gap-3 sm:gap-2.5 min-w-0 shrink-0">
             {isMessagesAppShell && (
               <>
@@ -3541,7 +3542,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
           {/* Right Topbar Links (Mobile hides duplicate items already in 5-tab bottom nav; remaining controls have >= 44x44px hit areas) */}
           <div className="flex items-center gap-3 sm:gap-2.5 shrink-0">
-            {/* Tủ Mã / Đơn Mua Shopee (Desktop sm+; on Mobile accessible via Account tab in 5-tab bar) */}
+            {/* Code Vault / Orders (Desktop sm+; on Mobile accessible via Account tab in 5-tab bar) */}
             <button 
               type="button"
               onClick={() => onOpenReceivedCodes ? onOpenReceivedCodes('marketplace') : onShowToast(t('mall.topNav.myVault'), 'info')}
@@ -3554,7 +3555,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               {!isMessagesAppShell && <span className="hidden min-[420px]:inline sm:hidden">{t('mall.topNav.myVault')}</span>}
             </button>
 
-            {/* Mua bán trực tiếp 0 ₫ (/peer-market) — chỉ hiện khi bật pilot hoặc tài khoản đã có giao dịch/tin */}
+            {/* Direct 0-fee Peer Market (/peer-market) — visible only when pilot is enabled or user has listings/deals */}
             {(showPeerMarketNav || subView === 'peer-market') && (
               <button
                 type="button"
@@ -3570,7 +3571,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </button>
             )}
 
-            {/* Trung tâm Nhắn tin (/messages — Desktop sm+; Mobile uses bottom nav button[3]) */}
+            {/* Messages Center (/messages — Desktop sm+; Mobile uses bottom nav button[3]) */}
             <button
               type="button"
               onClick={() => setSubView('messages')}
@@ -3589,7 +3590,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               )}
             </button>
 
-            {/* Thông Báo (Native Popover API anchored panel) */}
+            {/* Notifications (Native Popover API anchored panel) */}
             <button
               type="button"
               {...({ popovertarget: 'mall-notif-popover' } as any)}
@@ -3692,7 +3693,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             </div>
 
-            {/* Hỗ Trợ 24/7 (>= 44x44px non-overlapping touch hit area on Mobile: 32px + 2*6px = 44px across gap-3 12px) */}
+            {/* 24/7 Support (>= 44x44px non-overlapping touch hit area on Mobile: 32px + 2*6px = 44px across gap-3 12px) */}
             <button 
               onClick={() => setIsSupportOpen(true)}
               className="min-w-[32px] min-h-[32px] sm:min-w-0 sm:min-h-0 justify-center relative after:content-[''] after:absolute after:-inset-1.5 sm:after:hidden hover:opacity-80 transition cursor-pointer flex items-center gap-1 whitespace-nowrap"
@@ -3703,7 +3704,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               <span className="hidden sm:inline">{t('nav.support')}</span>
             </button>
 
-            {/* Bộ chuyển đổi ngôn ngữ VI / EN & Sáng / Tối */}
+            {/* Language selector & Light / Dark theme toggle */}
             <div className="hidden sm:block">
               <LanguageSelector variant="compact" onDarkSurface />
             </div>
@@ -3721,7 +3722,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               {isShopeeDark ? <Sun className="w-3.5 h-3.5 text-amber-200" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5 text-white" aria-hidden="true" />}
             </button>
 
-            {/* Người dùng & Số Dư Ví Thực (Guest login hidden on Mobile < sm since Bottom Nav Account tab opens Auth) */}
+            {/* User & Live Wallet Balance (Guest login hidden on Mobile < sm since Bottom Nav Account tab opens Auth) */}
             {currentUser ? (
               <div className="flex items-center gap-1.5 sm:gap-2 pl-3 sm:pl-2 border-l border-white/20 shrink-0">
                 <button 
@@ -3773,7 +3774,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         </div>
       </div>
 
-      {/* 2. STICKY HEADER CONTAINER (Ẩn trong chế độ App-Shell 1 khung /messages) */}
+      {/* 2. STICKY HEADER CONTAINER (Hidden in single-frame App-Shell /messages mode) */}
       {!isMessagesAppShell && (
       <div className="sticky top-0 z-[70] shopee-sticky-header">
         <div className="shopee-sticky-inner shadow-md">
@@ -3781,7 +3782,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         <div className={`bg-gradient-to-b ${currentAccent.headerGradient} text-white py-1.5 sm:py-1 px-2.5 sm:px-4 transition-colors duration-300`}>
         <div className="max-w-6xl mx-auto flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-1 gap-x-2 sm:gap-x-5 min-w-0">
           
-          {/* Logo Sàn Đa Ngành (Row 1 Left on Mobile, Left on Desktop) */}
+          {/* Universal Mall Logo (Row 1 Left on Mobile, Left on Desktop) */}
           <div onClick={() => setSubView('home')} className="order-1 flex items-center gap-2 min-w-0 flex-1 sm:flex-initial shrink-0 cursor-pointer min-h-[40px] sm:min-h-0">
             <div className={`w-8 h-8 sm:w-9 sm:h-9 bg-white rounded-xl shadow-md flex items-center justify-center ${currentAccent.textColor} font-black text-base sm:text-xl tracking-tighter overflow-hidden shrink-0`}>
               {(() => {
@@ -3817,7 +3818,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             </div>
           </div>
 
-          {/* Khung Tìm Kiếm Phong Cách Shopee (Row 2 Full-Width on Mobile < sm, Center Flex-1 on Desktop) */}
+          {/* Shopee-Style Search Box (Row 2 Full-Width on Mobile < sm, Center Flex-1 on Desktop) */}
           <div ref={searchDropdownRef} className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-2xl relative min-w-0">
             <div className="bg-white rounded-md p-0.5 flex items-center shadow-sm">
               <input 
@@ -3975,7 +3976,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* Từ khóa gợi ý sống lấy từ sản phẩm thực tế trong kho (B2: 0 tag chết trả về 0 kết quả & ẩn tiêu đề nháp Test/Demo/Sample) */}
+            {/* Live suggested keywords sourced from real active inventory (B2: 0 dead tags returning 0 results & hides Test/Demo/Sample placeholders) */}
             <div className="hidden sm:flex items-center flex-nowrap overflow-hidden gap-x-3 text-[11px] leading-tight text-white/90 mt-0.5 whitespace-nowrap">
               {(() => {
                 const liveCatalog = (currentStoreProducts && currentStoreProducts.length > 0)
@@ -4047,7 +4048,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   const rawTitle = String(prod?.title || '').trim();
                   if (!rawTitle || isSyntheticDummyProductTitle(rawTitle)) continue;
                   const shortChip = rawTitle
-                    .replace(/^Bộ\s+Giftcode\s+/i, '')
+                    .replace(/^B\u1ed9\s+Giftcode\s+/i, '')
                     .replace(/\s+VIP$/i, '')
                     .split(/\s+[-–|]\s+/)[0]
                     .trim();
@@ -4076,7 +4077,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             </div>
           </div>
 
-          {/* Wishlist + Giỏ Hàng Shopee (Row 1 Right on Mobile, Right on Desktop — >= 44×44 touch targets) */}
+          {/* Wishlist + Cart (Row 1 Right on Mobile, Right on Desktop — >= 44x44 touch targets) */}
           <div className="order-2 sm:order-3 flex items-center gap-1 sm:gap-1.5 shrink-0">
             {onOpenWishlist && (
               <button
@@ -4126,7 +4127,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         return (
           <div className={`hidden sm:block ${currentAccent.subNavBg} text-white text-[11px] font-semibold px-2 sm:px-4 shadow-inner border-t border-white/15 transition-colors duration-300`}>
             <div className="max-w-6xl xl:max-w-7xl mx-auto flex items-center gap-1 sm:gap-1.5 py-0.5">
-              {/* Mũi tên cuộn trái */}
+              {/* Scroll left arrow */}
               {canScrollLeft && (
                 <button
                   type="button"
@@ -4139,7 +4140,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </button>
               )}
 
-              {/* Dải mục cuộn mượt (hidden native scrollbar + scrollability affordance fade) */}
+              {/* Smooth scrollable strip (hidden native scrollbar + scrollability affordance fade) */}
               <div
                 ref={navScrollRef}
                 onScroll={checkNavScroll}
@@ -4148,7 +4149,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 {activeNavSubsections.map((sub) => renderNavButton(sub))}
               </div>
 
-              {/* Mũi tên cuộn phải */}
+              {/* Scroll right arrow */}
               {canScrollRight && (
                 <button
                   type="button"
@@ -4168,7 +4169,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       </div>
       )}
 
-      {/* 2.2. BREADCRUMB QUAY LẠI TRANG CHỦ SÀN (KHI ĐANG XEM SUBVIEW KHÁC NGOÀI /messages & CÁC TRANG PHÁP LÝ CÓ BREADCRUMB RIÊNG) */}
+      {/* 2.2. BACK-TO-MALL-HOME BREADCRUMB (WHEN VIEWING SUBVIEWS OTHER THAN /messages & LEGAL PAGES WITH OWN BREADCRUMB) */}
       {subView !== 'home' &&
         !isMessagesAppShell &&
         subView !== 'terms' &&
@@ -4222,7 +4223,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         }
       >
         
-        {/* SUBVIEW 5: CỬA HÀNG ĐA NGÀNH (Unwrapped on Mobile < sm for wide ~180px 2-column Shopee cards; overflow-visible preserves sticky sort bar) */}
+        {/* SUBVIEW 5: MULTI-CATEGORY STORE (Unwrapped on Mobile < sm for wide ~180px 2-column Shopee cards; overflow-visible preserves sticky sort bar) */}
         {subView === 'store' && (
           <div className="rounded-none sm:rounded-xl overflow-visible shadow-none sm:shadow-sm p-0 sm:p-3 bg-transparent sm:bg-white dark:bg-transparent sm:dark:bg-slate-900 border-0 sm:border sm:border-slate-200 sm:dark:border-slate-800">
             <StoreView
@@ -4248,7 +4249,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 5.5: CHI TIẾT GIAN HÀNG ĐỐI TÁC (/gian-hang/:slug) */}
+        {/* SUBVIEW 5.5: PARTNER SHOP DETAIL (/gian-hang/:slug) */}
         {subView === 'store-detail' && (
           <div className="rounded-xl overflow-hidden shadow-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <PublicStoreView
@@ -4263,7 +4264,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 5.55: TRUNG TÂM NHẮN TIN ĐỘNG (/messages & /en/messages) */}
+        {/* SUBVIEW 5.55: LIVE MESSAGES CENTER (/messages & /en/messages) */}
         {subView === 'messages' && (
           <Suspense
             fallback={
@@ -4284,7 +4285,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 5.56: MUA BÁN TRỰC TIẾP 0 ₫ (/peer-market & /en/peer-market) */}
+        {/* SUBVIEW 5.56: DIRECT 0-FEE PEER MARKET (/peer-market & /en/peer-market) */}
         {subView === 'peer-market' && (
           <Suspense
             fallback={
@@ -4304,7 +4305,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 5.6: SỰ KIỆN GIVEAWAY */}
+        {/* SUBVIEW 5.6: GIVEAWAY EVENTS */}
         {subView === 'giveaways' && (
           <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <GiveawaysView
@@ -4319,7 +4320,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 5.7: KHO TIỆN ÍCH SỐ & NẠP GAME */}
+        {/* SUBVIEW 5.7: DIGITAL UTILITIES & GAME TOP-UP */}
         {subView === 'utilities' && (
           <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <UtilitiesView
@@ -4335,7 +4336,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 5.8: GIẢI PHÁP SÀN & MỞ WEB */}
+        {/* SUBVIEW 5.8: PLATFORM SOLUTIONS & STOREFRONT LAUNCH */}
         {subView === 'platform-solutions' && (
           <div className="rounded-xl overflow-hidden shadow-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             {platformSolutionsVis === 'loading' ? (
@@ -4381,7 +4382,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 5.8B: TRANG GIỚI THIỆU TOÀN BỘ TÍNH NĂNG SÀN & KẾT NỐI AI (/features, /tinh-nang-san) */}
+        {/* SUBVIEW 5.8B: FULL PLATFORM FEATURES & AI CONNECTIVITY SHOWCASE (/features, /tinh-nang-san) */}
         {subView === 'platform-features' && (
           <Suspense
             fallback={
@@ -4417,7 +4418,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 5.9: SĂN GIÁ RẺ SHOPEE & TIKTOK ĐA TẦNG (/san-gia) */}
+        {/* SUBVIEW 5.9: MULTI-TIER SHOPEE & TIKTOK DEAL HUNTER (/san-gia) */}
         {subView === 'deal-hunter' && (
           <div data-testid="deal-hunter-shell" className="pb-20">
             <style>{'@media (max-width: 639px) { div.fixed.z-40[class*="bottom-[76px]"]:has(> button.rounded-full) { display: none !important; } }'}</style>
@@ -4466,12 +4467,12 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 6: KÊNH NGƯỜI BÁN ĐÃ TÁCH THÀNH CỔNG ĐỘC LẬP /seller (React.lazy trong App.tsx) */}
+        {/* SUBVIEW 6: SELLER CENTER EXTRACTED TO STANDALONE /seller PORTAL (React.lazy in App.tsx) */}
 
-        {/* SUBVIEW 6.5: TRANG TÀI KHOẢN & VÍ CORE */}
+        {/* SUBVIEW 6.5: ACCOUNT & CORE WALLET PAGE */}
         {subView === 'account' && (
           <div className="rounded-xl overflow-hidden shadow-sm p-4 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-6">
-            {/* Header hồ sơ */}
+            {/* Profile header */}
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#ee4d2d] to-amber-500 text-white font-bold text-2xl flex items-center justify-center shadow-md overflow-hidden shrink-0">
@@ -4524,9 +4525,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             </div>
 
-            {/* Lưới 4 Thẻ Chức Năng Quản Lý */}
+            {/* 4-Card Account Management Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Thẻ 1: Ví Core & Nạp Tiền */}
+              {/* Card 1: Core Wallet & Top-up */}
               {platformWalletEnabled && (
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -4568,7 +4569,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
               )}
 
-              {/* Thẻ 2: Kho Mã & Đơn Hàng */}
+              {/* Card 2: Code Vault & Orders */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -4579,7 +4580,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider break-words">
                         {st(language, 'accountVaultOrdersTitle')}
                       </h4>
-                      {/* 48h/168h escrow: Bảo hộ 48h hàng số / 168h vật lý | 48h digital / 168h physical escrow */}
+                      {/* 48h/168h escrow: 48h digital / 168h physical escrow */}
                       <p className="text-[10px] text-slate-400 break-words">{st(language, 'accountVaultOrdersDesc')}</p>
                     </div>
                   </div>
@@ -4606,7 +4607,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </div>
               </div>
 
-              {/* Thẻ 3: Game Đang Theo Dõi */}
+              {/* Card 3: Followed Games */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -4634,7 +4635,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 </button>
               </div>
 
-              {/* Thẻ 4: Bảo Mật & Pháp Lý Sàn */}
+              {/* Card 4: Account Security & Platform Policies */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
@@ -4672,7 +4673,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             </div>
 
-            {/* Mục 5 (Full-Width): API Tài Khoản Cá Nhân (Toàn quyền 12 nhóm — Trừ Thanh toán cần công tắc bật thủ công) */}
+            {/* Section 5 (Full-Width): Personal Account API (Full 12 scope groups — Payment requires manual opt-in toggle) */}
             <div
               id="account-personal-api-section"
               className="p-4 sm:p-5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 dark:from-indigo-950/25 dark:via-slate-900 dark:to-slate-950 space-y-4"
@@ -4729,7 +4730,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 7: NHIỆM VỤ GAME */}
+        {/* SUBVIEW 7: GAME MISSIONS */}
         {subView === 'missions' && (
           <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
             <MissionsView
@@ -4753,7 +4754,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         )}
 
-        {/* SUBVIEW 10: ĐIỀU KHOẢN DỊCH VỤ (LAZY-LOADED 22-ARTICLE BILINGUAL TERMS) */}
+        {/* SUBVIEW 10: TERMS OF SERVICE (LAZY-LOADED 22-ARTICLE BILINGUAL TERMS) */}
         {subView === 'terms' && (
           <Suspense
             fallback={
@@ -4791,7 +4792,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 10.5: QUY ĐỊNH NGƯỜI BÁN (LAZY-LOADED 8-SECTION BILINGUAL SELLER RULES) */}
+        {/* SUBVIEW 10.5: SELLER RULES (LAZY-LOADED 8-SECTION BILINGUAL SELLER RULES) */}
         {subView === 'seller-rules' && (
           <Suspense
             fallback={
@@ -4828,7 +4829,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 11: CHÍNH SÁCH BẢO MẬT (LAZY-LOADED 9-SECTION BILINGUAL PRIVACY POLICY) */}
+        {/* SUBVIEW 11: PRIVACY POLICY (LAZY-LOADED 9-SECTION BILINGUAL PRIVACY POLICY) */}
         {subView === 'privacy' && (
           <Suspense
             fallback={
@@ -4865,7 +4866,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 12: TRUNG TÂM HỖ TRỢ & CÂU HỎI THƯỜNG GẶP (LAZY-LOADED BILINGUAL SUPPORT CENTER) */}
+        {/* SUBVIEW 12: SUPPORT CENTER & FAQ (LAZY-LOADED BILINGUAL SUPPORT CENTER) */}
         {subView === 'support' && (
           <Suspense
             fallback={
@@ -4906,7 +4907,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 13: 5 TRANG CHÍNH SÁCH GIAO DỊCH ĐỘC LẬP CHUẨN BCT (LAZY-LOADED) */}
+        {/* SUBVIEW 13: 5 STANDALONE MOIT-COMPLIANT TRANSACTION POLICY PAGES (LAZY-LOADED) */}
         {(subView === 'policy-pricing' ||
           subView === 'policy-payment' ||
           subView === 'policy-delivery-refund' ||
@@ -4962,7 +4963,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </Suspense>
         )}
 
-        {/* SUBVIEW 14: CỔNG QUẢNG CÁO ĐỐI TÁC WEB NGOÀI (/quang-cao & /en/ads — LAZY-LOADED) */}
+        {/* SUBVIEW 14: EXTERNAL PARTNER AD PORTAL (/quang-cao & /en/ads — LAZY-LOADED) */}
         {subView === 'sponsored-ads' && (
           <Suspense
             fallback={
@@ -4991,7 +4992,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         )}
 
         {/* ========================================================================= */}
-        {/* SUBVIEW CHÍNH: HOME STOREFRONT SHOPEE MALL (DYNAMIC ORDERED SECTIONS)     */}
+        {/* MAIN SUBVIEW: HOME STOREFRONT SHOPEE MALL (DYNAMIC ORDERED SECTIONS)       */}
         {/* ========================================================================= */}
         {subView === 'home' && (
           <>
@@ -5026,7 +5027,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
       </div>
 
-      {/* 3.5. DẢI "MUA SẮM AN TOÀN TRONG 3 BƯỚC" NGAY PHÍA TRÊN CHÂN TRANG (TRANG CHỦ) */}
+      {/* 3.5. "SAFE SHOPPING IN 3 STEPS" STRIP RIGHT ABOVE THE FOOTER (HOME PAGE) */}
       {!isMessagesAppShell && subView === 'home' && isSectionEnabled('footer') && (
         <SafeShoppingStepsStrip
           coreUnitName={shopBrand.coreUnitName || 'Core'}
@@ -5035,7 +5036,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         />
       )}
 
-      {/* 3.6. CHÂN TRANG 2 TẦNG CHUẨN HÓA (4 CỘT VAI TRÒ + DẢI THANH TOÁN/VẬN CHUYỂN + TRÁCH NHIỆM PHÁP LÝ) */}
+      {/* 3.6. STANDARDIZED 2-TIER FOOTER (4 ROLE COLUMNS + PAYMENT/SHIPPING STRIP + LEGAL DISCLOSURE) */}
       {!isMessagesAppShell && isSectionEnabled('footer') && (() => {
         const footerSection = orderedSections.find((s) => s.id === 'footer');
         const customFooterTitle = pickCmsLocaleOverride(language, footerSection?.title_vi, footerSection?.title_en);
@@ -5137,7 +5138,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         );
       })()}
 
-      {/* 6. MODALS TÍCH HỢP */}
+      {/* 6. INTEGRATED MODALS */}
       <ExternalSponsoredLeaveDialog
         target={externalLeaveTarget}
         onClose={() => setExternalLeaveTarget(null)}

@@ -116,7 +116,7 @@ export function pickBilingualRecordField(
 export const STOREFRONT_TEXT = {
   // CyberLoader
   loaderClaimingCode: {
-    vi: 'ĐANG GIẬT CODE...',
+    vi: 'CLAIMING CODE...',
     en: 'CLAIMING CODE...',
     zh: '正在领取兑换码...',
     lo: 'ກຳລັງຮັບລະຫັດ...',
@@ -124,7 +124,7 @@ export const STOREFRONT_TEXT = {
     ru: 'ПОЛУЧЕНИЕ КОДА...',
   },
   loaderProcessingOrder: {
-    vi: 'ĐANG XỬ LÝ ĐƠN...',
+    vi: 'PROCESSING ORDER...',
     en: 'PROCESSING ORDER...',
     zh: '正在处理订单...',
     lo: 'ກຳລັງດຳເນີນການສັ່ງຊື້...',
@@ -132,7 +132,7 @@ export const STOREFRONT_TEXT = {
     ru: 'ОБРАБОТКА ЗАКАЗА...',
   },
   loaderCreatingQr: {
-    vi: 'ĐANG TẠO MÃ QR...',
+    vi: 'CREATING QR CODE...',
     en: 'CREATING QR CODE...',
     zh: '正在生成二维码...',
     lo: 'ກຳລັງສ້າງລະຫັດ QR...',
@@ -140,7 +140,7 @@ export const STOREFRONT_TEXT = {
     ru: 'СОЗДАНИЕ QR-КОДА...',
   },
   loaderProcessingUtility: {
-    vi: 'ĐANG XỬ LÝ TIỆN ÍCH...',
+    vi: 'PROCESSING UTILITY...',
     en: 'PROCESSING UTILITY...',
     zh: '正在处理数字服务...',
     lo: 'ກຳລັງດຳເນີນການບໍລິການ...',
@@ -148,7 +148,7 @@ export const STOREFRONT_TEXT = {
     ru: 'ОБРАБОТКА СЕРВИСА...',
   },
   loaderLoadingInterface: {
-    vi: 'ĐANG TẢI GIAO DIỆN...',
+    vi: 'LOADING INTERFACE...',
     en: 'LOADING INTERFACE...',
     zh: '正在加载界面...',
     lo: 'ກຳລັງໂຫຼດໜ້າຈໍ...',
@@ -156,7 +156,7 @@ export const STOREFRONT_TEXT = {
     ru: 'ЗАГРУЗКА...',
   },
   loaderSubVaultConnect: {
-    vi: 'Đang kết nối kho giftcode Cloudflare D1 để phát thưởng...',
+    vi: 'Connecting to Cloudflare D1 vault to distribute giftcode reward...',
     en: 'Connecting to Cloudflare D1 vault to distribute giftcode reward...',
     zh: '正在连接 Cloudflare D1 安全库发放兑换码奖励...',
     lo: 'ກຳລັງເຊື່ອມຕໍ່ສາງ Cloudflare D1 ເພື່ອແຈກລະຫັດຂອງຂວັນ...',
@@ -164,7 +164,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Подключение к хранилищу Cloudflare D1 для выдачи промокода...',
   },
   loaderSubWalletCheck: {
-    vi: 'Đang kiểm tra số dư ví & xuất mã quà tặng từ kho bảo mật Cloudflare D1...',
+    vi: 'Verifying wallet balance & exporting voucher from Cloudflare D1 secure vault...',
     en: 'Verifying wallet balance & exporting voucher from Cloudflare D1 secure vault...',
     zh: '正在核验钱包余额并从 Cloudflare D1 安全库导出卡密...',
     lo: 'ກຳລັງກວດຍອດເງິນກະເປົາ ແລະ ສົ່ງອອກລະຫັດຈາກສາງ Cloudflare D1...',
@@ -172,7 +172,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Проверка баланса и выдача кода из защищённого хранилища Cloudflare D1...',
   },
   loaderSubReserveCode: {
-    vi: 'Đang tạm giữ mã quà tặng trong kho bảo mật cho đơn hàng của bạn...',
+    vi: 'Temporarily reserving giftcode in secure vault for your order...',
     en: 'Temporarily reserving giftcode in secure vault for your order...',
     zh: '正在安全库中为您的订单临时锁定兑换码...',
     lo: 'ກຳລັງຈອງລະຫັດຊົ່ວຄາວໃນສາງຄວາມປອດໄພສຳລັບຄຳສັ່ງຊື້ຂອງທ່ານ...',
@@ -180,7 +180,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Резервирование кода в защищённом хранилище для вашего заказа...',
   },
   loaderSubUtilityCheck: {
-    vi: 'Đang kiểm tra ví & xuất mã tiện ích từ kho bảo mật Cloudflare D1...',
+    vi: 'Verifying balance & exporting utility code from Cloudflare D1 secure vault...',
     en: 'Verifying balance & exporting utility code from Cloudflare D1 secure vault...',
     zh: '正在核验余额并从 Cloudflare D1 安全库导出服务码...',
     lo: 'ກຳລັງກວດຍອດເງິນ ແລະ ສົ່ງອອກລະຫັດບໍລິການຈາກ Cloudflare D1...',
@@ -188,7 +188,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Проверка баланса и выдача кода сервиса из хранилища Cloudflare D1...',
   },
   loaderSubLoadingData: {
-    vi: 'Đang nạp dữ liệu...',
+    vi: 'Loading data...',
     en: 'Loading data...',
     zh: '正在加载数据...',
     lo: 'ກຳລັງໂຫຼດຂໍ້ມູນ...',
@@ -198,7 +198,7 @@ export const STOREFRONT_TEXT = {
 
   // UserWalletModal
   walletNotConfigured: {
-    vi: 'Chưa cấu hình',
+    vi: 'Not configured yet',
     en: 'Not configured yet',
     zh: '尚未配置',
     lo: 'ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ',
@@ -206,7 +206,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Не настроено',
   },
   walletBankAwaitingSetup: {
-    vi: 'Cổng ngân hàng đang chờ cấu hình',
+    vi: 'Bank gateway awaiting setup',
     en: 'Bank gateway awaiting setup',
     zh: '银行通道等待配置',
     lo: 'ຊ່ອງທາງທະນາຄານກຳລັງລໍຖ້າການຕັ້ງຄ່າ',
@@ -214,7 +214,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Банковский шлюз ожидает настройки',
   },
   walletMemberDefault: {
-    vi: 'Thành viên',
+    vi: 'Member',
     en: 'Member',
     zh: '会员',
     lo: 'ສະມາຊິກ',
@@ -222,7 +222,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Участник',
   },
   walletGuestDefault: {
-    vi: 'Khách',
+    vi: 'Guest',
     en: 'Guest',
     zh: '访客',
     lo: 'ແຂກ',
@@ -230,7 +230,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Гость',
   },
   walletHeaderTitle: {
-    vi: 'Nạp Core & Lịch Sử',
+    vi: 'Top Up Core & History',
     en: 'Top Up Core & History',
     zh: '充值 Core 与记录',
     lo: 'ເຕີມ Core ແລະ ປະຫວັດ',
@@ -238,7 +238,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Пополнение Core и история',
   },
   walletAuto247: {
-    vi: 'Tự Động 24/7',
+    vi: 'Auto 24/7',
     en: 'Auto 24/7',
     zh: '24/7 自动到账',
     lo: 'ອັດຕະໂນມັດ 24/7',
@@ -246,7 +246,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Авто 24/7',
   },
   walletAccountLabel: {
-    vi: 'Tài khoản:',
+    vi: 'Account:',
     en: 'Account:',
     zh: '账户：',
     lo: 'ບັນຊີ:',
@@ -254,7 +254,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Аккаунт:',
   },
   walletTabTopup: {
-    vi: 'Nạp Core (VietQR)',
+    vi: 'Top Up (VietQR)',
     en: 'Top Up (VietQR)',
     zh: '充值 Core (VietQR)',
     lo: 'ເຕີມ Core (VietQR)',
@@ -262,7 +262,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Пополнить (VietQR)',
   },
   walletTabHistory: {
-    vi: 'Lịch Sử Nạp',
+    vi: 'History',
     en: 'History',
     zh: '充值记录',
     lo: 'ປະຫວັດການເຕີມ',
@@ -270,7 +270,7 @@ export const STOREFRONT_TEXT = {
     ru: 'История',
   },
   walletAvailableBalance: {
-    vi: 'Số Dư Khả Dụng',
+    vi: 'Available Balance',
     en: 'Available Balance',
     zh: '可用余额',
     lo: 'ຍອດເງິນທີ່ໃຊ້ໄດ້',
@@ -278,7 +278,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Доступный баланс',
   },
   walletSampleAmounts: {
-    vi: 'Số tiền mẫu tham khảo:',
+    vi: 'Quick amount presets:',
     en: 'Quick amount presets:',
     zh: '快捷充值金额：',
     lo: 'ຈຳນວນເງິນແນະນຳ:',
@@ -286,7 +286,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Быстрый выбор суммы:',
   },
   walletMinLabel: {
-    vi: 'Tối thiểu:',
+    vi: 'Min:',
     en: 'Min:',
     zh: '最低：',
     lo: 'ຂັ້ນຕ່ຳ:',
@@ -294,7 +294,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Мин.:',
   },
   walletBelowMinWarn: {
-    vi: 'Mức nạp tối thiểu là {min} đ',
+    vi: 'Minimum top-up amount is {min} VND',
     en: 'Minimum top-up amount is {min} VND',
     zh: '最低充值金额为 {min} VND',
     lo: 'ຍອດເຕີມຂັ້ນຕ່ຳແມ່ນ {min} VND',
@@ -302,7 +302,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Минимальная сумма пополнения: {min} VND',
   },
   walletMinShort: {
-    vi: 'Tối thiểu {min} đ',
+    vi: 'Min {min} VND',
     en: 'Min {min} VND',
     zh: '最低 {min} VND',
     lo: 'ຂັ້ນຕ່ຳ {min} VND',
@@ -310,7 +310,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Мин. {min} VND',
   },
   walletScanOrTransfer: {
-    vi: 'Quét mã VietQR hoặc chuyển khoản:',
+    vi: 'Scan VietQR or bank transfer:',
     en: 'Scan VietQR or bank transfer:',
     zh: '扫描 VietQR 或银行转账：',
     lo: 'ສະແກນ VietQR ຫຼື ໂອນຜ່ານທະນາຄານ:',
@@ -318,7 +318,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Сканируйте VietQR или переведите:',
   },
   walletFreeAmount: {
-    vi: 'Tự do số tiền',
+    vi: 'Flexible amount',
     en: 'Flexible amount',
     zh: '任意金额',
     lo: 'ຈຳນວນເງິນຕາມໃຈ',
@@ -326,7 +326,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Любая сумма',
   },
   walletQrAlt: {
-    vi: 'Mã QR Chuyển Khoản Nạp Core',
+    vi: 'VietQR Core Top-Up Code',
     en: 'VietQR Core Top-Up Code',
     zh: 'VietQR Core 充值二维码',
     lo: 'ລະຫັດ QR ເຕີມເງິນ Core',
@@ -334,7 +334,7 @@ export const STOREFRONT_TEXT = {
     ru: 'QR-код пополнения Core',
   },
   walletEnterAmountLabel: {
-    vi: 'Nhập số tiền:',
+    vi: 'Amount:',
     en: 'Amount:',
     zh: '输入金额：',
     lo: 'ປ້ອນຈຳນວນເງິນ:',
@@ -342,7 +342,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Сумма:',
   },
   walletEnterAmountPlaceholder: {
-    vi: 'Nhập số tiền',
+    vi: 'Enter amount',
     en: 'Enter amount',
     zh: '输入金额',
     lo: 'ປ້ອນຈຳນວນເງິນ',
@@ -350,7 +350,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Введите сумму',
   },
   walletEnterAmountTitle: {
-    vi: 'Bấm để nhập số tiền',
+    vi: 'Click to enter amount',
     en: 'Click to enter amount',
     zh: '点击输入金额',
     lo: 'ກົດເພື່ອປ້ອນຈຳນວນເງິນ',
@@ -358,7 +358,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Нажмите для ввода суммы',
   },
   walletClearAmountTitle: {
-    vi: 'Xóa số tiền để nhập lại',
+    vi: 'Clear amount',
     en: 'Clear amount',
     zh: '清空金额',
     lo: 'ລຶບຈຳນວນເງິນ',
@@ -366,7 +366,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Очистить сумму',
   },
   walletCopyAmountTitle: {
-    vi: 'Sao chép số tiền',
+    vi: 'Copy amount',
     en: 'Copy amount',
     zh: '复制金额',
     lo: 'ສຳເນົາຈຳນວນເງິນ',
@@ -374,7 +374,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Копировать сумму',
   },
   walletTransferNoteLabel: {
-    vi: 'Nội dung CK:',
+    vi: 'Memo / Note:',
     en: 'Memo / Note:',
     zh: '转账备注：',
     lo: 'ເນື້ອໃນການໂອນ:',
@@ -382,7 +382,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Назначение:',
   },
   walletCopyNoteTitle: {
-    vi: 'Sao chép nội dung chuyển khoản',
+    vi: 'Copy transfer memo',
     en: 'Copy transfer memo',
     zh: '复制转账备注',
     lo: 'ສຳເນົາເນື້ອໃນການໂອນ',
@@ -390,7 +390,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Копировать назначение платежа',
   },
   walletCopiedShort: {
-    vi: 'Đã chép',
+    vi: 'Copied',
     en: 'Copied',
     zh: '已复制',
     lo: 'ສຳເນົາແລ້ວ',
@@ -398,7 +398,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Скопировано',
   },
   walletCopyBtn: {
-    vi: 'Sao chép',
+    vi: 'Copy',
     en: 'Copy',
     zh: '复制',
     lo: 'ສຳເນົາ',
@@ -406,7 +406,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Копировать',
   },
   walletAccountNumberLabel: {
-    vi: 'Số tài khoản:',
+    vi: 'Account No.:',
     en: 'Account No.:',
     zh: '银行账号：',
     lo: 'ເລກບັນຊີ:',
@@ -414,7 +414,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Счёт:',
   },
   walletCopyAccTitle: {
-    vi: 'Sao chép STK',
+    vi: 'Copy account number',
     en: 'Copy account number',
     zh: '复制银行账号',
     lo: 'ສຳເນົາເລກບັນຊີ',
@@ -422,7 +422,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Копировать номер счёта',
   },
   walletBankLabel: {
-    vi: 'Ngân hàng:',
+    vi: 'Bank:',
     en: 'Bank:',
     zh: '银行：',
     lo: 'ທະນາຄານ:',
@@ -430,7 +430,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Банк:',
   },
   walletExactMemoHint: {
-    vi: 'Giữ đúng nội dung chuyển khoản để hệ thống tự động nhận tiền và cộng Core sau 15s - 2 phút.',
+    vi: 'Keep the exact transfer memo so the system automatically credits Core within 15s – 2 mins.',
     en: 'Keep the exact transfer memo so the system automatically credits Core within 15s – 2 mins.',
     zh: '请保持转账备注完全一致，系统将在 15 秒至 2 分钟内自动入账 Core。',
     lo: 'ກະລຸນາໃສ່ເນື້ອໃນການໂອນໃຫ້ຖືກຕ້ອງ ເພື່ອລະບົບຈະເພີ່ມ Core ອັດຕະໂນມັດພາຍໃນ 15 ວິ - 2 ນາທີ.',
@@ -438,7 +438,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Укажите точное назначение платежа — Core зачислятся автоматически за 15 сек – 2 мин.',
   },
   walletCloseAndWaitBtn: {
-    vi: 'Đóng và chờ hệ thống xác minh (15s - 2 phút)',
+    vi: 'Close & wait for auto-verification (15s – 2m)',
     en: 'Close & wait for auto-verification (15s – 2m)',
     zh: '关闭并等待系统自动确认（15秒 - 2分钟）',
     lo: 'ປິດ ແລະ ລໍຖ້າລະບົບຢືນຢັນ (15 ວິ - 2 ນາທີ)',
@@ -446,7 +446,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Закрыть и ждать подтверждения (15 с – 2 мин)',
   },
   walletVerifyingToastTitle: {
-    vi: 'Hệ thống đang xác minh giao dịch',
+    vi: 'Verifying your transaction',
     en: 'Verifying your transaction',
     zh: '系统正在核验交易',
     lo: 'ລະບົບກຳລັງກວດສອບທຸລະກຳ',
@@ -454,7 +454,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Проверка транзакции',
   },
   walletVerifyingToastDesc: {
-    vi: 'Hệ thống SePay sẽ tự động kiểm tra và cộng Core vào ví trong 30s - 2 phút. Bạn có thể mở lại mục Lịch Sử Nạp Core để kiểm tra.',
+    vi: 'SePay will automatically verify and credit Core within 30s – 2 mins. Check Top-Up History anytime.',
     en: 'SePay will automatically verify and credit Core within 30s – 2 mins. Check Top-Up History anytime.',
     zh: 'SePay 将在 30 秒至 2 分钟内自动核验并入账 Core，您可随时在充值记录中查看。',
     lo: 'SePay ຈະກວດສອບ ແລະ ເພີ່ມ Core ອັດຕະໂນມັດພາຍໃນ 30 ວິ - 2 ນາທີ. ທ່ານສາມາດກວດເບິ່ງໃນປະຫວັດການເຕີມ.',
@@ -462,7 +462,7 @@ export const STOREFRONT_TEXT = {
     ru: 'SePay автоматически проверит платёж и зачислит Core за 30 сек – 2 мин. Проверьте вкладку «История».',
   },
   walletCopiedToastTitle: {
-    vi: 'Đã sao chép!',
+    vi: 'Copied!',
     en: 'Copied!',
     zh: '已复制！',
     lo: 'ສຳເນົາແລ້ວ!',
@@ -470,7 +470,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Скопировано!',
   },
   walletSuccessToastTitle: {
-    vi: 'Nạp Core Thành Công!',
+    vi: 'Core Top-Up Successful!',
     en: 'Core Top-Up Successful!',
     zh: 'Core 充值成功！',
     lo: 'ເຕີມ Core ສຳເລັດແລ້ວ!',
@@ -478,7 +478,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Кошелёк Core пополнен!',
   },
   walletSuccessToastDesc: {
-    vi: 'Hệ thống đã tự động ghi nhận +{amount} vào ví của bạn.',
+    vi: 'Automatically credited +{amount} to your wallet.',
     en: 'Automatically credited +{amount} to your wallet.',
     zh: '系统已自动为您的钱包充值 +{amount}。',
     lo: 'ລະບົບໄດ້ເພີ່ມ +{amount} ເຂົ້າກະເປົາຂອງທ່ານແລ້ວ.',
@@ -486,7 +486,7 @@ export const STOREFRONT_TEXT = {
     ru: 'На ваш кошелёк автоматически зачислено +{amount}.',
   },
   walletSuccessHeading: {
-    vi: 'NẠP CORE THÀNH CÔNG!',
+    vi: 'TOP-UP SUCCESSFUL!',
     en: 'TOP-UP SUCCESSFUL!',
     zh: 'CORE 充值成功！',
     lo: 'ເຕີມ CORE ສຳເລັດແລ້ວ!',
@@ -494,7 +494,7 @@ export const STOREFRONT_TEXT = {
     ru: 'ПОПОЛНЕНИЕ УСПЕШНО!',
   },
   walletSuccessDesc: {
-    vi: 'Hệ thống SePay đã tự động nhận diện giao dịch và cộng tiền vào tài khoản của bạn.',
+    vi: 'SePay automatically verified your transfer and credited your wallet.',
     en: 'SePay automatically verified your transfer and credited your wallet.',
     zh: 'SePay 已自动识别您的转账并计入账户余额。',
     lo: 'SePay ໄດ້ຢືນຢັນທຸລະກຳອັດຕະໂນມັດ ແລະ ເພີ່ມຍອດເງິນເຂົ້າບັນຊີແລ້ວ.',
@@ -502,7 +502,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Система SePay автоматически подтвердила перевод и зачислила средства.',
   },
   walletReceivedCoreLabel: {
-    vi: 'Số Core đã nhận:',
+    vi: 'Credited amount:',
     en: 'Credited amount:',
     zh: '到账 Core：',
     lo: 'ຈຳນວນ Core ທີ່ໄດ້ຮັບ:',
@@ -510,7 +510,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Зачислено Core:',
   },
   walletNewBalanceLabel: {
-    vi: 'Số dư khả dụng mới:',
+    vi: 'New available balance:',
     en: 'New available balance:',
     zh: '最新可用余额：',
     lo: 'ຍອດເງິນໃໝ່ທີ່ໃຊ້ໄດ້:',
@@ -518,7 +518,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Новый баланс:',
   },
   walletRecipientLabel: {
-    vi: 'Tài khoản nhận:',
+    vi: 'Recipient account:',
     en: 'Recipient account:',
     zh: '收款账户：',
     lo: 'ບັນຊີຜູ້ຮັບ:',
@@ -526,7 +526,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Аккаунт:',
   },
   walletRecordedTimeLabel: {
-    vi: 'Thời gian ghi nhận:',
+    vi: 'Recorded at:',
     en: 'Recorded at:',
     zh: '入账时间：',
     lo: 'ເວລາບັນທຶກ:',
@@ -534,7 +534,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Время:',
   },
   walletConfirmContinueBtn: {
-    vi: 'Xác Nhận & Tiếp Tục Mua Sắm',
+    vi: 'Confirm & Continue Shopping',
     en: 'Confirm & Continue Shopping',
     zh: '确认并继续购物',
     lo: 'ຢືນຢັນ ແລະ ຊື້ເຄື່ອງຕໍ່',
@@ -542,7 +542,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Готово — продолжить покупки',
   },
   walletTotalTopupsLabel: {
-    vi: 'Tổng số lần nạp',
+    vi: 'Completed top-ups',
     en: 'Completed top-ups',
     zh: '累计充值次数',
     lo: 'ຈຳນວນຄັ້ງທີ່ເຕີມ',
@@ -550,7 +550,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Всего пополнений',
   },
   walletTimesUnit: {
-    vi: 'lần',
+    vi: 'times',
     en: 'times',
     zh: '次',
     lo: 'ຄັ້ງ',
@@ -558,7 +558,7 @@ export const STOREFRONT_TEXT = {
     ru: '',
   },
   walletTotalCoreLabel: {
-    vi: 'Tổng Core đã nạp',
+    vi: 'Total Core credited',
     en: 'Total Core credited',
     zh: '累计充值 Core',
     lo: 'ລວມ Core ທີ່ເຕີມແລ້ວ',
@@ -566,7 +566,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Всего пополнено',
   },
   walletEmptyHistoryTitle: {
-    vi: 'Chưa có lịch sử nạp Core',
+    vi: 'No top-up history yet',
     en: 'No top-up history yet',
     zh: '暂无充值记录',
     lo: 'ຍັງບໍ່ມີປະຫວັດການເຕີມ Core',
@@ -574,7 +574,7 @@ export const STOREFRONT_TEXT = {
     ru: 'История пополнений пуста',
   },
   walletEmptyHistoryDesc: {
-    vi: 'Các giao dịch nạp tiền qua cổng VietQR SePay sẽ được tự động lưu và hiển thị chi tiết tại đây.',
+    vi: 'Deposits via VietQR SePay are automatically recorded and displayed here.',
     en: 'Deposits via VietQR SePay are automatically recorded and displayed here.',
     zh: '通过 VietQR SePay 充值的交易将自动保存并在此展示详情。',
     lo: 'ທຸລະກຳການເຕີມເງິນຜ່ານ VietQR SePay ຈະຖືກບັນທຶກ ແລະ ສະແດງຢູ່ທີ່ນີ້.',
@@ -582,7 +582,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Пополнения через VietQR SePay автоматически сохраняются и отображаются здесь.',
   },
   walletTopupNowBtn: {
-    vi: 'Nạp Core Ngay',
+    vi: 'Top Up Now',
     en: 'Top Up Now',
     zh: '立即充值',
     lo: 'ເຕີມ Core ດຽວນີ້',
@@ -590,7 +590,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Пополнить сейчас',
   },
   walletTxListHeading: {
-    vi: 'Danh sách giao dịch ({count})',
+    vi: 'Transactions ({count})',
     en: 'Transactions ({count})',
     zh: '交易记录 ({count})',
     lo: 'ລາຍການທຸລະກຳ ({count})',
@@ -598,7 +598,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Транзакции ({count})',
   },
   walletRefreshBtn: {
-    vi: 'Làm mới',
+    vi: 'Refresh',
     en: 'Refresh',
     zh: '刷新',
     lo: 'ໂຫຼດໃໝ່',
@@ -606,7 +606,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Обновить',
   },
   walletSepayTxTitle: {
-    vi: 'Nạp Core qua SePay (VietQR)',
+    vi: 'Core Top-Up via SePay (VietQR)',
     en: 'Core Top-Up via SePay (VietQR)',
     zh: 'SePay (VietQR) 充值 Core',
     lo: 'ເຕີມ Core ຜ່ານ SePay (VietQR)',
@@ -614,7 +614,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Пополнение Core через SePay (VietQR)',
   },
   walletTxCodePrefix: {
-    vi: 'Mã GD:',
+    vi: 'Ref:',
     en: 'Ref:',
     zh: '交易号：',
     lo: 'ລະຫັດທຸລະກຳ:',
@@ -622,7 +622,7 @@ export const STOREFRONT_TEXT = {
     ru: 'ID:',
   },
   walletStatusSuccess: {
-    vi: 'Thành công',
+    vi: 'Completed',
     en: 'Completed',
     zh: '已完成',
     lo: 'ສຳເລັດ',
@@ -630,7 +630,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Успешно',
   },
   walletStatusProcessing: {
-    vi: 'Đang xử lý',
+    vi: 'Processing',
     en: 'Processing',
     zh: '处理中',
     lo: 'ກຳລັງດຳເນີນການ',
@@ -638,7 +638,7 @@ export const STOREFRONT_TEXT = {
     ru: 'В обработке',
   },
   walletBalanceAfterLabel: {
-    vi: 'Số dư sau nạp:',
+    vi: 'Balance after:',
     en: 'Balance after:',
     zh: '充值后余额：',
     lo: 'ຍອດເງິນຫຼັງເຕີມ:',
@@ -648,7 +648,7 @@ export const STOREFRONT_TEXT = {
 
   // UniversalMallView
   toastOpenVaultOrders: {
-    vi: 'Mở Tủ Mã để xem đơn hàng',
+    vi: 'Open Vault to view orders',
     en: 'Open Vault to view orders',
     zh: '打开卡密库查看订单',
     lo: 'ເປີດຕູ້ລະຫັດເພື່ອເບິ່ງຄຳສັ່ງຊື້',
@@ -656,7 +656,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Откройте хранилище для просмотра заказов',
   },
   toastOpenProfile: {
-    vi: 'Mở Hồ Sơ Cá Nhân',
+    vi: 'Open Profile',
     en: 'Open Profile',
     zh: '打开个人资料',
     lo: 'ເປີດໂປຣໄຟລ໌ສ່ວນຕົວ',
@@ -664,7 +664,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Открыть профиль',
   },
   toastOpenLuckyWheel: {
-    vi: 'Mở Vòng Quay Xu',
+    vi: 'Open Lucky Wheel',
     en: 'Open Lucky Wheel',
     zh: '打开幸运转盘',
     lo: 'ເປີດວົງລໍ້ໂຊກດີ',
@@ -672,7 +672,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Открыть колесо удачи',
   },
   shortcutAltFallback: {
-    vi: 'Lối tắt',
+    vi: 'Shortcut',
     en: 'Shortcut',
     zh: '快捷入口',
     lo: 'ທາງລັດ',
@@ -680,7 +680,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Быстрый доступ',
   },
   newItemFallback: {
-    vi: 'Mục mới',
+    vi: 'New Item',
     en: 'New Item',
     zh: '新项目',
     lo: 'ລາຍການໃໝ່',
@@ -688,7 +688,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Раздел',
   },
   clearSearchAria: {
-    vi: 'Xóa từ khóa tìm kiếm',
+    vi: 'Clear search',
     en: 'Clear search',
     zh: '清除搜索词',
     lo: 'ລຶບຄຳຄົ້ນຫາ',
@@ -696,7 +696,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Очистить поиск',
   },
   savedWishlistAria: {
-    vi: 'Danh sách yêu thích',
+    vi: 'Saved Wishlist',
     en: 'Saved Wishlist',
     zh: '收藏夹',
     lo: 'ລາຍການທີ່ມັກ',
@@ -704,7 +704,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Избранное',
   },
   newsSectionDefaultTitle: {
-    vi: 'TIN TỨC GAME & CẨM NANG MUA SẮM',
+    vi: 'GAMING & TECH NEWS',
     en: 'GAMING & TECH NEWS',
     zh: '游戏资讯与购物指南',
     lo: 'ຂ່າວເກມ ແລະ ຄູ່ມືການຊື້ເຄື່ອງ',
@@ -712,7 +712,7 @@ export const STOREFRONT_TEXT = {
     ru: 'НОВОСТИ ИГР И ГИД ПОКУПАТЕЛЯ',
   },
   newsViewAllFallback: {
-    vi: 'Xem tất cả tin',
+    vi: 'View all news',
     en: 'View all news',
     zh: '查看全部资讯',
     lo: 'ເບິ່ງຂ່າວທັງໝົດ',
@@ -720,7 +720,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Все новости',
   },
   newsReadsUnit: {
-    vi: 'lượt xem',
+    vi: 'reads',
     en: 'reads',
     zh: '次阅读',
     lo: 'ຄັ້ງອ່ານ',
@@ -728,7 +728,7 @@ export const STOREFRONT_TEXT = {
     ru: 'просм.',
   },
   newsCatGaming: {
-    vi: 'Game',
+    vi: 'Gaming',
     en: 'Gaming',
     zh: '游戏',
     lo: 'ເກມ',
@@ -736,7 +736,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Игры',
   },
   newsCatNews: {
-    vi: 'Tin tức',
+    vi: 'News',
     en: 'News',
     zh: '资讯',
     lo: 'ຂ່າວສານ',
@@ -744,7 +744,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Новости',
   },
   newsCatGamingNews: {
-    vi: 'Tin tức Game',
+    vi: 'Gaming News',
     en: 'Gaming News',
     zh: '游戏资讯',
     lo: 'ຂ່າວເກມ',
@@ -752,7 +752,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Игровые новости',
   },
   newsCatEvents: {
-    vi: 'Sự kiện',
+    vi: 'Events',
     en: 'Events',
     zh: '活动',
     lo: 'ກິດຈະກຳ',
@@ -760,7 +760,7 @@ export const STOREFRONT_TEXT = {
     ru: 'События',
   },
   newsCatGuides: {
-    vi: 'Hướng dẫn',
+    vi: 'Guides',
     en: 'Guides',
     zh: '攻略指南',
     lo: 'ຄູ່ມື',
@@ -768,7 +768,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Гайды',
   },
   newsCatPromotions: {
-    vi: 'Khuyến mãi',
+    vi: 'Promotions',
     en: 'Promotions',
     zh: '优惠活动',
     lo: 'ໂປຣໂມຊັນ',
@@ -776,7 +776,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Акции',
   },
   emptyHomepageSections: {
-    vi: 'Hiện chưa có mục nào được bật hiển thị trên trang chủ.',
+    vi: 'No homepage sections are currently displayed.',
     en: 'No homepage sections are currently displayed.',
     zh: '首页当前暂无启用的展示模块。',
     lo: 'ປະຈຸບັນຍັງບໍ່ມີໝວດໃດເປີດສະແດງໃນໜ້າຫຼັກ.',
@@ -784,7 +784,7 @@ export const STOREFRONT_TEXT = {
     ru: 'На главной странице пока нет активных разделов.',
   },
   upcomingPublisherFallback: {
-    vi: 'NPH Game',
+    vi: 'Publisher',
     en: 'Publisher',
     zh: '发行商',
     lo: 'ຜູ້ພັດທະນາ',
@@ -792,7 +792,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Издатель',
   },
   upcomingUnknownDate: {
-    vi: 'Chưa rõ ngày ra mắt',
+    vi: 'Release date TBA',
     en: 'Release date TBA',
     zh: '上线日期待定',
     lo: 'ຍັງບໍ່ກຳນົດວັນເປີດໂຕ',
@@ -800,7 +800,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Дата выхода уточняется',
   },
   upcomingStatusLaunched: {
-    vi: 'Đã Ra Mắt',
+    vi: 'Launched',
     en: 'Launched',
     zh: '已上线',
     lo: 'ເປີດໂຕແລ້ວ',
@@ -808,7 +808,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Вышла',
   },
   upcomingStatusPending: {
-    vi: 'Chờ Duyệt',
+    vi: 'Pending',
     en: 'Pending',
     zh: '待审核',
     lo: 'ລໍຖ້າອະນຸມັດ',
@@ -816,7 +816,7 @@ export const STOREFRONT_TEXT = {
     ru: 'На проверке',
   },
   upcomingStatusSoon: {
-    vi: 'Sắp Mở Server',
+    vi: 'Coming Soon',
     en: 'Coming Soon',
     zh: '即将开服',
     lo: 'ໃກ້ຈະເປີດເຊີບເວີ',
@@ -824,7 +824,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Скоро запуск',
   },
   upcomingExpectedGifts: {
-    vi: 'Quà dự kiến:',
+    vi: 'Expected Gifts:',
     en: 'Expected Gifts:',
     zh: '预计礼包：',
     lo: 'ຂອງຂວັນຄາດຄະເນ:',
@@ -832,7 +832,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Ожидаемые бонусы:',
   },
   upcomingNoGiftsYet: {
-    vi: 'Chưa có quà dự kiến (Đang cập nhật từ NPH)',
+    vi: 'No expected gifts yet (Updating from publisher)',
     en: 'No expected gifts yet (Updating from publisher)',
     zh: '暂无预计礼包（正在同步发行商信息）',
     lo: 'ຍັງບໍ່ມີຂອງຂວັນຄາດຄະເນ (ກຳລັງອັບເດດ)',
@@ -840,7 +840,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Бонусы уточняются у издателя',
   },
   upcomingSubscribersCount: {
-    vi: '{count} người canh',
+    vi: '{count} watching',
     en: '{count} watching',
     zh: '{count} 人关注',
     lo: 'ຕິດຕາມ {count} ຄົນ',
@@ -848,7 +848,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Следят: {count}',
   },
   upcomingAlertBtn: {
-    vi: 'Báo Code',
+    vi: 'Notify Me',
     en: 'Notify Me',
     zh: '开服提醒',
     lo: 'ແຈ້ງເຕືອນລະຫັດ',
@@ -856,7 +856,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Уведомить',
   },
   accountMemberTitle: {
-    vi: 'Thành Viên {brand}',
+    vi: '{brand} Member',
     en: '{brand} Member',
     zh: '{brand} 会员',
     lo: 'ສະມາຊິກ {brand}',
@@ -864,7 +864,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Участник {brand}',
   },
   accountAdminBadge: {
-    vi: 'Quản Trị Viên',
+    vi: 'Administrator',
     en: 'Administrator',
     zh: '管理员',
     lo: 'ຜູ້ດູແລລະບົບ',
@@ -872,7 +872,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Администратор',
   },
   accountEmailFallback: {
-    vi: 'Tài khoản mua sắm tại sàn {brand}',
+    vi: '{brand} Account',
     en: '{brand} Account',
     zh: '{brand} 购物账户',
     lo: 'ບັນຊີຊື້ເຄື່ອງ {brand}',
@@ -880,7 +880,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Аккаунт {brand}',
   },
   accountProfileSecurityBtn: {
-    vi: 'Hồ Sơ & Bảo Mật',
+    vi: 'Profile & Security',
     en: 'Profile & Security',
     zh: '个人资料与安全',
     lo: 'ໂປຣໄຟລ໌ ແລະ ຄວາມປອດໄພ',
@@ -888,7 +888,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Профиль и защита',
   },
   accountLoginRegisterBtn: {
-    vi: 'Đăng Nhập / Đăng Ký',
+    vi: 'Log In / Register',
     en: 'Log In / Register',
     zh: '登录 / 注册',
     lo: 'ເຂົ້າສູ່ລະບົບ / ລົງທະບຽນ',
@@ -896,7 +896,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Войти / Регистрация',
   },
   accountWalletTitle: {
-    vi: 'Ví Core Sàn',
+    vi: 'Mall Core Wallet',
     en: 'Mall Core Wallet',
     zh: '平台 Core 钱包',
     lo: 'ກະເປົາ Core ແພລດຟອມ',
@@ -904,7 +904,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Кошелёк Core',
   },
   accountActualBalance: {
-    vi: 'Khớp số dư thực',
+    vi: 'Actual balance',
     en: 'Actual balance',
     zh: '实时真实余额',
     lo: 'ຍອດເງິນຕົວຈິງ',
@@ -912,7 +912,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Актуальный баланс',
   },
   accountDeposit247Btn: {
-    vi: 'Nạp VietQR 24/7',
+    vi: 'Deposit 24/7',
     en: 'Deposit 24/7',
     zh: '24/7 扫码充值',
     lo: 'ເຕີມເງິນ 24/7',
@@ -920,7 +920,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Пополнить 24/7',
   },
   accountHistoryBtn: {
-    vi: 'Lịch Sử',
+    vi: 'History',
     en: 'History',
     zh: '记录',
     lo: 'ປະຫວັດ',
@@ -928,7 +928,7 @@ export const STOREFRONT_TEXT = {
     ru: 'История',
   },
   accountVaultOrdersTitle: {
-    vi: 'Kho Mã & Đơn Hàng',
+    vi: 'Code Vault & Orders',
     en: 'Code Vault & Orders',
     zh: '卡密库与订单',
     lo: 'ສາງລະຫັດ ແລະ ຄຳສັ່ງຊື້',
@@ -936,7 +936,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Коды и заказы',
   },
   accountVaultOrdersDesc: {
-    vi: 'Giao mã tự động • Bảo hộ 48h hàng số / 168h vật lý',
+    vi: 'Auto code delivery • 48h digital / 168h physical escrow',
     en: 'Auto code delivery • 48h digital / 168h physical escrow',
     zh: '自动发码 • 数字商品 48 小时 / 实物 168 小时担保',
     lo: 'ສົ່ງລະຫັດອັດຕະໂນມັດ • ຄ້ຳປະກັນ 48 ຊມ ດິຈິຕອນ / 168 ຊມ ສິນຄ້າຈິງ',
@@ -944,7 +944,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Автовыдача • Эскроу 48ч цифровые / 168ч доставка',
   },
   accountReadyBadge: {
-    vi: 'Sẵn Sàng',
+    vi: 'Ready',
     en: 'Ready',
     zh: '就绪',
     lo: 'ພ້ອມໃຊ້',
@@ -952,7 +952,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Готово',
   },
   accountMallOrdersBtn: {
-    vi: 'Đơn Hàng Sàn',
+    vi: 'Mall Orders',
     en: 'Mall Orders',
     zh: '商城订单',
     lo: 'ຄຳສັ່ງຊື້ແພລດຟອມ',
@@ -960,7 +960,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Мои заказы',
   },
   accountEventCodesBtn: {
-    vi: 'Mã Sự Kiện',
+    vi: 'Event Codes',
     en: 'Event Codes',
     zh: '活动礼包码',
     lo: 'ລະຫັດກິດຈະກຳ',
@@ -968,7 +968,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Промокоды',
   },
   accountTrackedGamesTitle: {
-    vi: 'Tủ Game Theo Dõi',
+    vi: 'Tracked Games',
     en: 'Tracked Games',
     zh: '关注的游戏',
     lo: 'ເກມທີ່ຕິດຕາມ',
@@ -976,7 +976,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Избранные игры',
   },
   accountTrackedGamesDesc: {
-    vi: 'Chống trùng lặp • Nhận thông báo mã mới',
+    vi: 'Anti-duplicate • New code alerts',
     en: 'Anti-duplicate • New code alerts',
     zh: '防重复 • 新兑换码提醒',
     lo: 'ກັນຊ້ຳ • ແຈ້ງເຕືອນລະຫັດໃໝ່',
@@ -984,7 +984,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Без дублей • Уведомления о новых кодах',
   },
   accountGamesUnit: {
-    vi: 'game',
+    vi: 'games',
     en: 'games',
     zh: '款游戏',
     lo: 'ເກມ',
@@ -992,7 +992,7 @@ export const STOREFRONT_TEXT = {
     ru: 'игр',
   },
   accountOpenTrackedBtn: {
-    vi: 'Mở Tủ Game Đang Lưu ({count})',
+    vi: 'Open Tracked Games ({count})',
     en: 'Open Tracked Games ({count})',
     zh: '查看已关注游戏 ({count})',
     lo: 'ເປີດເກມທີ່ບັນທຶກໄວ້ ({count})',
@@ -1000,7 +1000,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Открыть избранные игры ({count})',
   },
   accountSecurityTitle: {
-    vi: 'Bảo Mật & Pháp Lý',
+    vi: 'Security & Compliance',
     en: 'Security & Compliance',
     zh: '安全与合规保障',
     lo: 'ຄວາມປອດໄພ ແລະ ກົດໝາຍ',
@@ -1008,7 +1008,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Безопасность и правила',
   },
   accountSecurityDesc: {
-    vi: 'Bảo chứng sàn 48h/168h • Tuân thủ G1/G234',
+    vi: '48h/168h Escrow Guarantee • G1/G234 Compliant',
     en: '48h/168h Escrow Guarantee • G1/G234 Compliant',
     zh: '48h/168h 交易担保 • 符合 G1/G234 规范',
     lo: 'ຄ້ຳປະກັນ 48/168 ຊມ • ມາດຕະຖານ G1/G234',
@@ -1016,7 +1016,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Эскроу-защита 48ч/168ч • Стандарт G1/G234',
   },
   accountProtectedBadge: {
-    vi: 'Bảo Hộ',
+    vi: 'Protected',
     en: 'Protected',
     zh: '受保护',
     lo: 'ຄຸ້ມຄອງ',
@@ -1024,7 +1024,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Защищено',
   },
   accountTermsBtn: {
-    vi: 'Điều Khoản',
+    vi: 'Terms',
     en: 'Terms',
     zh: '服务条款',
     lo: 'ເງື່ອນໄຂ',
@@ -1032,7 +1032,7 @@ export const STOREFRONT_TEXT = {
     ru: 'Условия',
   },
   accountPrivacyBtn: {
-    vi: 'Bảo Mật',
+    vi: 'Privacy',
     en: 'Privacy',
     zh: '隐私政策',
     lo: 'ຄວາມເປັນສ່ວນຕົວ',

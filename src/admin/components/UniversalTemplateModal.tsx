@@ -335,7 +335,7 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
                 </div>
               </div>
 
-              {/* NHÓM 1: CHÍNH SÁCH VÀ HIỂN THỊ CHUNG */}
+              {/* GROUP 1: GENERAL POLICIES & DISPLAY */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/60 pb-2.5">
                   <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
@@ -638,7 +638,7 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
                 </div>
               </div>
 
-              {/* NHÓM 2: NỘI DUNG MẪU CHUNG (CÚ PHÁP CHỖ TRỐNG) */}
+              {/* GROUP 2: SHARED TEMPLATE CONTENT (PLACEHOLDER SYNTAX) */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/60 pb-2.5">
                   <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
@@ -697,7 +697,7 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
                 </div>
               </div>
 
-              {/* BẢO TỒN RIÊNG TỪNG ĐỢT BANNER */}
+              {/* PRESERVE INDIVIDUAL BANNER CAMPAIGNS */}
               <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs space-y-1">
                 <span className="font-bold flex items-center gap-1">
                   {t('admGrowthExt.utmProtectedBannerTitle')}
@@ -1037,7 +1037,7 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {/* Nút Áp Đặt Toàn Bộ */}
+            {/* Apply to All Button */}
             {activeTab !== 'snapshots' && activeTab !== 'audit' && (
               <button
                 type="button"
@@ -1050,7 +1050,7 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
               </button>
             )}
 
-            {/* Nút Lưu Mẫu Chung */}
+            {/* Save Shared Template Button */}
             <button
               type="button"
               disabled={isSaving}

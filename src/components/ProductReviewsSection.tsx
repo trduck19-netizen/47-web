@@ -221,7 +221,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
       data-reviews-state={currentSectionState}
       className="mt-6 pt-5 border-t border-border/80 space-y-4"
     >
-      {/* Header khu vực Đánh giá */}
+      {/* Reviews Section Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-secondary" aria-hidden="true" />
@@ -266,7 +266,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Khối Điểm số và Phân bổ */}
+          {/* Rating Score & Distribution Summary */}
           {totalReviews === 0 || averageRating === null ? (
             <div className="p-4 rounded-xl bg-muted/40 border border-border/60 text-center space-y-1">
               <div className="flex justify-center gap-1 text-slate-500 mb-1">
@@ -281,7 +281,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             </div>
           ) : (
             <div className="p-4 rounded-xl bg-muted/30 border border-border/70 flex flex-col sm:flex-row items-center gap-4">
-              {/* Điểm TB */}
+              {/* Average Score */}
               <div className="text-center sm:border-r border-border/60 sm:pr-4 min-w-[110px]">
                 <div className="text-3xl font-extrabold text-amber-400 font-mono flex items-center justify-center gap-1">
                   <span>{averageRating.toFixed(1)}</span>
@@ -304,7 +304,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                 </p>
               </div>
 
-              {/* Phân bổ sao */}
+              {/* Star Distribution */}
               <div className="flex-1 w-full space-y-1">
                 {([5, 4, 3, 2, 1] as const).map((s) => {
                   const count = data?.starDistribution[s] || 0;
@@ -330,7 +330,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             </div>
           )}
 
-          {/* Form Gửi Đánh Giá (Kiểm tra quyền sở hữu) */}
+          {/* Submit Review Form (Verified purchase check) */}
           <div className="p-3.5 rounded-xl bg-card border border-border/70 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground">
@@ -369,9 +369,9 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                 </span>
               </div>
             ) : (
-              /* Đã đăng nhập và đã mua -> Cho phép đánh giá */
+              /* Signed in with verified purchase -> Allow review submission */
               <form onSubmit={handleSubmitReview} className="space-y-3">
-                {/* Chọn số sao */}
+                {/* Star rating selector */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-muted-foreground">{t('productReviews.ratingScore')}</span>
                   <div className="flex items-center gap-1">
@@ -400,7 +400,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                   </span>
                 </div>
 
-                {/* Nhập nhận xét */}
+                {/* Review comment input */}
                 <textarea
                   data-auth-trigger="reviews-input"
                   rows={2}
@@ -428,7 +428,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             )}
           </div>
 
-          {/* Danh sách các đánh giá đã duyệt */}
+          {/* Approved reviews list */}
           {data?.reviews && data.reviews.length > 0 && (
             <div className="space-y-2.5 pt-2">
               <h5 className="text-xs font-bold text-foreground">

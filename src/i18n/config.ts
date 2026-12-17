@@ -29,8 +29,8 @@ export const NON_DEFAULT_ACTIVE_CODES = ['zh', 'th', 'vi', 'lo', 'ru'] as const;
 export const LANG_PREFIX_REGEX = /^\/(en|zh|th|vi|lo|ru)(?=\/|$)/i;
 
 /**
- * Danh sách ngôn ngữ hệ thống.
- * Toàn bộ nền tảng (Storefront, Public Storefront, Seller Center, Admin Portal) hỗ trợ đồng nhất 6 ngôn ngữ: en, zh, th, vi, lo, ru.
+ * Platform language registry.
+ * All surfaces (Storefront, Public Storefront, Seller Center, Admin Portal) support 6 unified languages: en, zh, th, vi, lo, ru.
  */
 export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
   {
@@ -57,7 +57,7 @@ export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
   {
     code: 'vi',
     name: 'Vietnamese',
-    nativeName: 'Tiếng Việt',
+    nativeName: 'Ti\u1ebfng Vi\u1ec7t',
     flag: '🇻🇳',
     status: 'active',
   },
@@ -75,7 +75,7 @@ export const AVAILABLE_LANGUAGES: LanguageMeta[] = [
     flag: '🇷🇺',
     status: 'active',
   },
-  // Các ngôn ngữ mở rộng đợt sau
+  // Upcoming expansion languages
   {
     code: 'ja',
     name: 'Japanese',

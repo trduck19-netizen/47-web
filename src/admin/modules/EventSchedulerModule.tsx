@@ -279,7 +279,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
           target_id: ut.id,
           target_name: ut.title,
           original_price: origPrice,
-          sale_price: Math.round(origPrice * 0.7), // Gợi ý sale -30%
+          sale_price: Math.round(origPrice * 0.7), // Suggested -30% sale price
           discount_percent: 30,
           title: prev.title || `Flash Sale: ${ut.title}`,
           cta_link: `/utilities`,
@@ -704,7 +704,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         </button>
       </div>
 
-      {/* NAVIGATION SUB-TABS: LỊCH SỰ KIỆN VS KẾT NỐI API */}
+      {/* NAVIGATION SUB-TABS: EVENT SCHEDULE VS API INTEGRATION */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-neutral-800 pb-3">
         <button
           type="button"
@@ -743,7 +743,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
 
       {subTab === 'api' ? (
         <div className="space-y-6 animate-in fade-in duration-200">
-          {/* HEADER CARD: TỔNG QUAN API LỊCH SỰ KIỆN */}
+          {/* HEADER CARD: EVENT SCHEDULER API OVERVIEW */}
           <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm">
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 dark:border-neutral-800 pb-5">
               <div className="flex items-center gap-3">
@@ -798,7 +798,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             </div>
           </div>
 
-          {/* CARD 1: TẠO KHÓA API MỚI */}
+          {/* CARD 1: CREATE NEW API KEY */}
           <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
@@ -868,7 +868,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               </div>
             </form>
 
-            {/* THÔNG BÁO KHÓA MỚI TẠO (HIỂN THỊ 1 LẦN DUY NHẤT) */}
+            {/* NEWLY CREATED KEY NOTICE (DISPLAYED ONCE ONLY) */}
             {generatedKeyResult && (
               <div className="p-4 rounded-xl bg-amber-950/30 border border-amber-800/60 space-y-2.5 animate-in fade-in duration-200">
                 <div className="flex items-center justify-between">
@@ -911,7 +911,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             )}
           </div>
 
-          {/* CARD 2: DANH SÁCH KHÓA API ĐANG HOẠT ĐỘNG */}
+          {/* CARD 2: ACTIVE API KEYS LIST */}
           <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
@@ -1030,7 +1030,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             )}
           </div>
 
-          {/* CARD 3: TRÌNH THỬ NGHIỆM GỌI API TRỰC TIẾP (QUICK TESTER) */}
+          {/* CARD 3: INTERACTIVE API QUICK TESTER */}
           <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
@@ -1266,7 +1266,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             )}
           </div>
 
-          {/* CARD 4: BẢNG TRA CỨU ENDPOINTS */}
+          {/* CARD 4: ENDPOINTS REFERENCE TABLE */}
           <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-6 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
@@ -1556,7 +1556,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       </div>
 
       
-        {/* BANNER KẾT NỐI API Ở CHÂN TRANG */}
+        {/* FOOTER API INTEGRATION BANNER */}
         <div className="rounded-2xl border border-slate-200 dark:border-neutral-800 bg-gradient-to-r from-neutral-900 via-neutral-900 to-amber-950/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">

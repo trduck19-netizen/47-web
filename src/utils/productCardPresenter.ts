@@ -5,7 +5,7 @@
  * Trust Badge Evidence Contract (Muse #6 / 06-12):
  * - NEVER infer "Mall" from `seller_slug`, `product_type === 'physical'`, or missing `seller_id`.
  * - "Mall" requires explicit server-backed `is_official === true` (from real product -> official seller owner).
- * - "Verified" / "Đã xác minh" requires explicit server-backed `seller_verified === true` or `seller_status === 'ACTIVE'`
+ * - "Verified" requires explicit server-backed `seller_verified === true` or `seller_status === 'ACTIVE'`
  *   (strictly excluding `seller_verified === false` and non-ACTIVE statuses such as `TRIAL`, `PENDING`, `SUSPENDED`, `REJECTED`).
  * - Missing or unverified owner metadata hides the certification badge (`null`).
  * - Custom seller promotional labels are separated into `promoBadge` with distinct styling so they never impersonate platform certification.
@@ -15,6 +15,7 @@ import { resolveProductFulfillmentAndEscrow, pickPolicyText } from './fulfillmen
 import { formatCore } from './textUtils';
 import { resolveBcp47Locale } from './formatUtils';
 import { translateForLanguage } from '../context/LanguageContext';
+import { normalizeAsciiLower } from './asciiNormalize';
 
 export interface TrustBadgeEvidenceLike {
   seller_id?: string | null;
@@ -82,19 +83,19 @@ export interface PresentProductCardOptions {
 }
 
 const GENERIC_OR_CERT_BADGES = new Set([
-  'hàng số',
-  'hàng vật lý',
+  'hang so',
+  'hang vat ly',
   'digital goods',
   'physical goods',
   'other',
   'pack',
   'mall',
   'verified',
-  'đã xác minh',
-  'đã xác thực',
-  'uy tín',
+  'da xac minh',
+  'da xac thuc',
+  'uy tin',
   'official',
-  'chính hãng',
+  'chinh hang',
 ]);
 
 const NON_VERIFIED_SELLER_STATUSES = new Set([
@@ -147,7 +148,7 @@ export function resolveStorefrontTrustBadge(
 export function resolveStorefrontPromoBadge(rawBadgeInput: string | null | undefined): string | null {
   const rawBadge = String(rawBadgeInput || '').trim();
   if (!rawBadge) return null;
-  if (GENERIC_OR_CERT_BADGES.has(rawBadge.toLowerCase())) return null;
+  if (GENERIC_OR_CERT_BADGES.has(normalizeAsciiLower(rawBadge))) return null;
   return rawBadge;
 }
 

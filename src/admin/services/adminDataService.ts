@@ -229,7 +229,7 @@ class AdminDataService {
   private securityLogs: SecurityLog[] = [];
   private currentAdmin: AdminUser = {
     id: 'adm_1',
-    displayName: 'Admin Quản Trị Viên',
+    displayName: 'System Administrator',
     email: 'admin@codegame.store',
     role: 'SUPER_ADMIN',
     avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=AdminWCG',
@@ -311,7 +311,7 @@ class AdminDataService {
         localStorage.removeItem('pine_admin_games_v5');
         localStorage.removeItem('pine_admin_utilities_v4');
         localStorage.removeItem('pine_utilities');
-        // TUYỆT ĐỐI BẢO TỒN KHO MÃ GIVEAWAYS (Đặc quyền Admin): Không bao giờ xóa kho mã code riêng của Quản trị viên
+        // STRICTLY PRESERVE GIVEAWAY CODE INVENTORY (Admin privilege): Never wipe the Admin private code vault
         localStorage.setItem('pine_dataset_version', this.DATASET_VERSION);
       }
 
@@ -488,12 +488,12 @@ class AdminDataService {
           id: 'fc_1791694326824_ioo',
           codeValue: 'CHANBOMAYDI',
           gameSlug: 'huyen-thoai-hai-tac',
-          rewards: '100 Kim Cương, 50k Vàng, Rương Trang Bị SSR',
+          rewards: '100 Diamonds, 50k Gold, SSR Equipment Chest',
           status: 'ACTIVE',
           expiresAt: '',
           isVerified: true,
           copyCount: 0,
-          notes: 'Code quà tặng',
+          notes: 'Gift code',
           createdAt: '2026-10-11T04:52:06.856Z',
         };
         this.customFreeCodes.unshift(chanboRecord);
@@ -557,10 +557,10 @@ class AdminDataService {
           {
             id: 'priv_1',
             codeValue: 'PRIV-VIP-8888',
-            title: 'Quà Tri Ân Khách Hàng VIP Tháng 9',
+            title: 'September VIP Customer Appreciation Gift',
             memberId: 'usr-2',
             memberEmail: 'an.nguyen@gmail.com',
-            rewards: '1.000 Kim Cương Free Fire + 10 Vé Quay SSR',
+            rewards: '1,000 Free Fire Diamonds + 10 SSR Summon Tickets',
             expiresAt: '2026-10-31',
             isClaimed: false,
             createdAt: '2026-09-27T10:00:00Z',
@@ -653,7 +653,7 @@ class AdminDataService {
             id: 'cnt_branding',
             key: 'website_branding',
             title: 'Pine Universal Mall',
-            content: 'Thiết lập nhận diện thương hiệu, logo, avatar và hình nền website.',
+            content: 'Configure brand identity, logo, avatar, and website background wallpaper.',
             isActive: true,
             type: 'BRANDING',
             extraData: {
@@ -668,8 +668,8 @@ class AdminDataService {
           {
             id: 'cnt_announcement',
             key: 'announcement_banner',
-            title: '🎁 Sự Kiện Tân Thủ: Đăng ký nhận ngay 50.000đ vào ví trải nghiệm!',
-            content: 'Khuyến mãi nạp đầu tặng 20% giá trị qua cổng SePay MBBank.',
+            title: '🎁 Welcome Event: Sign up and get 50,000 VND trial credit in your wallet!',
+            content: 'First deposit bonus: +20% value via SePay MBBank gateway.',
             isActive: true,
             type: 'ANNOUNCEMENT',
             updatedAt: '2026-09-28T00:00:00Z',
@@ -677,61 +677,61 @@ class AdminDataService {
           {
             id: 'cnt_hero',
             key: 'hero_banner',
-            title: 'Kho Giftcode & Mã Quà Tặng Game',
-            content: 'Tra cứu tức thì hàng nghìn mã code quà tặng mới nhất của hơn 450+ tựa game mobile & PC. Sao chép 1-chạm, kiểm tra trạng thái hoạt động thực tế từ cộng đồng.',
+            title: 'Game Giftcode & Reward Vault',
+            content: 'Instantly browse thousands of the latest giftcodes across 450+ mobile and PC titles. One-tap copy with real-time community status verification.',
             isActive: true,
             type: 'HERO',
             extraData: {
-              badge: '🔥 CẬP NHẬT TỰ ĐỘNG 24/7',
-              titleHighlight: 'Độc Quyền 2026',
+              badge: '🔥 AUTO-UPDATED 24/7',
+              titleHighlight: 'Exclusive 2026',
             },
             updatedAt: '2026-09-28T00:00:00Z',
           },
           {
             id: 'cnt_giveaway',
             key: 'giveaway_section',
-            title: 'Săn Giftcode Độc Quyền Miễn Phí',
-            content: 'Các chiến dịch phát code độc quyền số lượng có hạn tài trợ từ NPH và sự kiện cộng đồng CH Play. Mỗi người nhận được 1 mã duy nhất, kích hoạt ngay trong game.',
+            title: 'Claim Free Exclusive Giftcodes',
+            content: 'Limited-supply exclusive code drop campaigns sponsored by publishers and community events. Each user receives one unique code for immediate in-game redemption.',
             isActive: true,
             type: 'GIVEAWAY',
             extraData: {
-              badge: 'Sự Kiện Giật Code Giới Hạn',
+              badge: 'Limited Code Drop Campaign',
             },
             updatedAt: '2026-09-28T00:00:00Z',
           },
           {
             id: 'cnt_store',
             key: 'store_section',
-            title: 'Cửa Hàng Code Chiết Khấu Tới 60%',
-            content: 'Mã nạp game, thẻ tháng và giftcode sự kiện độc quyền. Nhận mã tự động 100% qua VietQR / Ví số dư.',
+            title: 'Discounted Code Store Up To 60% Off',
+            content: 'Game top-up codes, monthly passes, and exclusive event giftcodes. 100% automated delivery via VietQR or Wallet balance.',
             isActive: true,
             type: 'STORE',
             extraData: {
-              badge: 'Gói Nạp & Giftcode Chiết Khấu Chính Hãng',
-              warrantyTitle: 'Bảo Hành 100%',
-              warrantyDesc: 'Đổi trả tức thì nếu mã lỗi',
+              badge: 'Official Discounted Top-Up Packs & Giftcodes',
+              warrantyTitle: '100% Warranty',
+              warrantyDesc: 'Instant replacement for invalid codes',
             },
             updatedAt: '2026-09-28T00:00:00Z',
           },
           {
             id: 'cnt_utilities',
             key: 'utilities_section',
-            title: 'Tiện Ích & Dịch Vụ Chính Hãng',
-            content: 'Tài khoản Premium giải trí, key bản quyền phần mềm, Cloud VPS treo game và các công cụ tiện ích số độc quyền. Giao hàng tự động 100%.',
+            title: 'Official Utilities & Digital Services',
+            content: 'Premium entertainment accounts, software license keys, Cloud VPS, and exclusive digital utilities. 100% automated delivery.',
             isActive: true,
             type: 'UTILITIES',
             extraData: {
-              badge: 'Dịch Vụ Số & Sản Phẩm Ngoài Lề',
-              warrantyTitle: 'Bảo Hành 1 Đổi 1',
-              warrantyDesc: 'Hỗ trợ kỹ thuật 24/7 tức thì',
+              badge: 'Digital Services & Utility Products',
+              warrantyTitle: '1-for-1 Replacement Warranty',
+              warrantyDesc: 'Instant 24/7 technical support',
             },
             updatedAt: '2026-09-28T00:00:00Z',
           },
           {
             id: 'cnt_footer',
             key: 'footer_support',
-            title: 'Chân Trang & Hỗ Trợ',
-            content: 'Pine Universal Mall — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu Việt Nam. Cập nhật mã quà tặng mới nhất mỗi ngày từ NPH chính thức.',
+            title: 'Footer & Support',
+            content: 'Pine Universal Mall — Multi-industry digital commerce and verified marketplace platform with automated daily updates.',
             isActive: true,
             type: 'FOOTER',
             extraData: {
@@ -751,8 +751,8 @@ class AdminDataService {
           {
             id: 'cnt_terms',
             key: 'terms_of_service',
-            title: 'Điều Khoản Sử Dụng Dịch Vụ Pine Mall Store',
-            content: '1. Quy định chung: Toàn bộ giftcode và mã quà tặng trên website được chia sẻ hoàn toàn miễn phí hoặc từ các đối tác phân phối chính thức.\n2. Người dùng cam kết không sử dụng công cụ tự động spam, phá hoại hoặc lạm dụng tài nguyên hệ thống.\n3. Ban Quản Trị có quyền cập nhật, hiệu chỉnh các điều khoản sử dụng nhằm đảm bảo quyền lợi chung cho cộng đồng game thủ.',
+            title: 'Pine Mall Store Terms of Service',
+            content: '1. General Terms: All digital goods and promotional codes on the platform are sourced from official partners or verified sellers.\n2. Users agree not to use automated spam tools, abuse system resources, or disrupt platform operations.\n3. Administrators reserve the right to update these terms to safeguard the community.',
             isActive: true,
             type: 'TERMS',
             updatedAt: '2026-09-28T00:00:00Z',
@@ -760,8 +760,8 @@ class AdminDataService {
           {
             id: 'cnt_privacy',
             key: 'privacy_policy',
-            title: 'Chính Sách Bảo Mật Quyền Riêng Tư',
-            content: '1. Chúng tôi tôn trọng và cam kết bảo vệ thông tin tài khoản và dữ liệu cá nhân của người dùng.\n2. Thông tin số dư và mã giao dịch ví được bảo vệ và lưu trữ mã hóa trên hạ tầng bảo mật Cloudflare Edge Network.\n3. Chúng tôi tuyệt đối không bán hoặc cung cấp thông tin của bạn cho bên thứ ba vì bất kỳ mục đích thương mại nào.',
+            title: 'Privacy Policy',
+            content: '1. We respect and protect your account details and personal data.\n2. Wallet balances and transaction records are secured on the Cloudflare Edge Network infrastructure.\n3. We never sell or share your personal information with third parties for commercial purposes.',
             isActive: true,
             type: 'PRIVACY',
             updatedAt: '2026-09-28T00:00:00Z',
@@ -782,7 +782,7 @@ class AdminDataService {
         this.securityLogs = [
           {
             id: 'sec_1',
-            actorName: 'Admin Quản Trị',
+            actorName: 'Platform Admin',
             actorEmail: 'admin@codegame.store',
             action: 'ADMIN_LOGIN',
             targetId: 'SYSTEM',
@@ -811,28 +811,30 @@ class AdminDataService {
         localStorage.setItem(this.KEYS.GIVEAWAYS, JSON.stringify(this.giveaways));
       }
 
-      // Auto-normalize legacy giveaways to formula: title = "Code riêng " + game_name, rewards = "Code ngẫu nhiên"
+      // Auto-normalize legacy giveaways to formula: title = "Exclusive Code " + game_name, rewards = "Random Code"
       let hasLegacyGwUpdated = false;
       this.giveaways.forEach((g) => {
         if (g && g.game_name) {
-          const expectedTitle = `Code riêng ${g.game_name.trim()}`;
+          const expectedTitle = `Exclusive Code ${g.game_name.trim()}`;
+          const titleAscii = normalizeAsciiLower(g.title || '');
+          const rewardsAscii = normalizeAsciiLower(g.rewards || '');
           if (
-            g.title === '1 code ngẫu nhiên bất kỳ' ||
-            g.title === '1 code riêng ngẫu nhiên' ||
+            titleAscii === '1 code ngau nhien bat ky' ||
+            titleAscii === '1 code rieng ngau nhien' ||
             g.title === g.game_name ||
-            (g.title && !g.title.startsWith('Code riêng'))
+            (g.title && !titleAscii.startsWith('exclusive code') && !titleAscii.startsWith('code rieng'))
           ) {
             g.title = expectedTitle;
             hasLegacyGwUpdated = true;
           }
           if (
-            g.rewards === 'code riêng ngẫu nhiên' ||
-            g.rewards === 'Code ngẫu nhiên từ NPH' ||
-            g.rewards === 'Code ngẫu nhiên bất kỳ' ||
-            g.rewards === '1 code ngẫu nhiên' ||
+            rewardsAscii === 'code rieng ngau nhien' ||
+            rewardsAscii === 'code ngau nhien tu nph' ||
+            rewardsAscii === 'code ngau nhien bat ky' ||
+            rewardsAscii === '1 code ngau nhien' ||
             !g.rewards
           ) {
-            g.rewards = 'Code ngẫu nhiên';
+            g.rewards = 'Random Code';
             hasLegacyGwUpdated = true;
           }
         }
@@ -1130,7 +1132,7 @@ class AdminDataService {
                     balanceBefore: Math.max(0, Number(tx.balanceBefore ?? tx.balance_before) || 0),
                     balanceAfter: Math.max(0, Number(tx.balanceAfter ?? tx.balance_after) || 0),
                     status: tx.status || 'COMPLETED',
-                    note: tx.note || tx.description || 'Giao dịch ví',
+                    note: tx.note || tx.description || 'Wallet transaction',
                     createdAt: tx.createdAt || tx.created_at || new Date().toISOString(),
                   };
                   mergedMap.set(key, normalizedTx);
@@ -1468,7 +1470,7 @@ class AdminDataService {
                     : (serverGw.cooldown_minutes !== undefined ? serverGw.cooldown_minutes : local.cooldown_minutes),
                   updated_at: localIsNewer ? local.updated_at : (serverGw.updated_at || local.updated_at || new Date().toISOString()),
                   custom_banner_enabled: bannerEnabled,
-                  custom_banner_text: base.custom_banner_text || 'Tham gia nhóm zalo của web tại đây',
+                  custom_banner_text: base.custom_banner_text || 'Join our official community group here',
                   custom_banner_link: base.custom_banner_link || '',
                 };
               });
@@ -1541,7 +1543,7 @@ class AdminDataService {
               hasUpdates = true;
             }
 
-            // 13.5 News Articles Sync from Cloudflare D1/KV (Hiển thị đầy đủ bài viết trên mọi trình duyệt Admin)
+            // 13.5 News Articles Sync from Cloudflare D1/KV (Display full articles across all Admin browsers)
             if (json.newsArticles && Array.isArray(json.newsArticles)) {
               let deletedNewsSet = new Set<string>();
               if (Array.isArray(json.deletedNewsArticles)) {
@@ -1565,7 +1567,7 @@ class AdminDataService {
                 if (currentNewsRaw) existingLocalArticles = JSON.parse(currentNewsRaw);
               } catch {}
 
-              // Smart merge: bảo toàn các bài viết mới tạo cục bộ trong Admin chưa kịp sync lên máy chủ
+              // Smart merge: preserve locally created Admin articles not yet synced to the server
               const serverIdSet = new Set(cleanArticles.map((a: any) => a.id));
               const serverSlugSet = new Set(cleanArticles.map((a: any) => a.slug));
               const localUnsynced = Array.isArray(existingLocalArticles)
@@ -2762,7 +2764,7 @@ class AdminDataService {
           id: `fc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           gameSlug,
           codeValue: upper,
-          rewards: item.rewards || 'Phần quà tân thủ',
+          rewards: item.rewards || 'Starter welcome reward',
           status: 'ACTIVE',
           expiresAt: item.expiresAt || '',
           isVerified: true,
@@ -2810,7 +2812,7 @@ class AdminDataService {
       expiresAt: (sub as any).expiresAt || '',
       isVerified: true,
       copyCount: 0,
-      notes: `Đóng góp bởi ${sub.submitterName} (${sub.submitterEmail})`,
+      notes: `Submitted by ${sub.submitterName} (${sub.submitterEmail})`,
     });
 
     this.logAction('APPROVE_GIFTCODE_SUBMISSION', id, 'INFO', {
@@ -2841,7 +2843,7 @@ class AdminDataService {
     if (!Array.isArray(this.members)) this.members = [];
     let list: MemberRecord[] = this.members.filter(Boolean).map((m: any, idx: number) => {
       const id = String(m.id || `usr_${idx + 1}`);
-      const displayName = String(m.displayName || m.display_name || m.username || `Thành viên #${idx + 1}`);
+      const displayName = String(m.displayName || m.display_name || m.username || `Member #${idx + 1}`);
       const username = String(m.username || displayName);
       const email = String(m.email || '');
       const phone = String(m.phone || '');
@@ -2957,7 +2959,7 @@ class AdminDataService {
       const res = await fetch(`/api/admin/members/${encodeURIComponent(id)}/ban`, {
         method: 'POST',
         headers: { ...this.getAuthHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: reason || 'Vi phạm quy định hệ thống' }),
+        body: JSON.stringify({ reason: reason || 'Violation of platform terms' }),
         cache: 'no-store',
       });
       const json: any = await res.json().catch(() => null);
@@ -3063,7 +3065,7 @@ class AdminDataService {
       balanceBefore,
       balanceAfter,
       status: 'COMPLETED',
-      note: note || 'Admin điều chỉnh số dư ví',
+      note: note || 'Admin wallet balance adjustment',
       createdAt: new Date().toISOString(),
     };
     this.walletTransactions.unshift(tx);
@@ -3082,8 +3084,8 @@ class AdminDataService {
   }
 
   /**
-   * Điều chỉnh số dư ví thành viên trực tiếp vào Cloudflare D1 SQL (Server-Authoritative).
-   * Ghi nhận đồng thời vào sổ cái wallet_transactions và security_logs.
+   * Adjust member wallet balance directly in Cloudflare D1 SQL (Server-Authoritative).
+   * Records entries atomically in wallet_transactions ledger and security_logs.
    */
   public async adjustMemberBalanceRemote(
     memberId: string,
@@ -3117,7 +3119,7 @@ class AdminDataService {
 
       if (!res.ok || !resData || !resData.success) {
         const errorMsg =
-          resData?.error || resData?.message || `Lỗi máy chủ (${res.status}): Không thể điều chỉnh số dư ví`;
+          resData?.error || resData?.message || `Server error (${res.status}): Unable to adjust wallet balance`;
         return { success: false, error: errorMsg };
       }
 
@@ -3164,11 +3166,11 @@ class AdminDataService {
         transaction: resData.transaction,
       };
     } catch (e: any) {
-      return { success: false, error: `Lỗi kết nối mạng: ${e.message || 'Không thể gửi yêu cầu'}` };
+      return { success: false, error: `Network error: ${e.message || 'Unable to send request'}` };
     }
   }
 
-  public resetAllMembersBalanceToZero(note: string = 'Admin điều chỉnh toàn bộ ví về 0 đồng'): void {
+  public resetAllMembersBalanceToZero(note: string = 'Admin reset all member wallets to 0'): void {
     const now = new Date().toISOString();
     let resetCount = 0;
 
@@ -3206,7 +3208,7 @@ class AdminDataService {
     });
   }
 
-  public async resetAllWalletsAndRevenueToZero(note: string = 'Admin điều chỉnh toàn bộ ví và tổng doanh thu về 0 đồng'): Promise<void> {
+  public async resetAllWalletsAndRevenueToZero(note: string = 'Admin reset all wallets and total revenue to 0'): Promise<void> {
     const now = new Date().toISOString();
 
     // 1. Reset all members balance and totalSpent to 0
@@ -3797,12 +3799,12 @@ class AdminDataService {
   public async testSePayApiKey(apiKey: string): Promise<{ success: boolean; message: string; data?: any }> {
     const trimmedKey = String(apiKey || '').trim();
     if (!trimmedKey || trimmedKey.length < 6) {
-      return { success: false, message: 'Vui lòng nhập API Key SePay hợp lệ (từ my.sepay.vn).' };
+      return { success: false, message: 'Please enter a valid SePay API Key (from my.sepay.vn).' };
     }
     if (!trimmedKey.includes('••••') && this.isDummySePayKey(trimmedKey)) {
       return {
         success: false,
-        message: 'SePay API Key không hợp lệ hoặc là khóa mẫu (dummy/placeholder). Vui lòng nhập khóa thật từ my.sepay.vn.',
+        message: 'Invalid or dummy/placeholder SePay API Key. Please enter a real key from my.sepay.vn.',
       };
     }
 
@@ -3832,7 +3834,7 @@ class AdminDataService {
       if (res.status === 200 && json?.success === true) {
         return {
           success: true,
-          message: json.message || 'Kết nối SePay API thành công! API Key chính xác và tài khoản đang hoạt động.',
+          message: json.message || 'SePay API connection succeeded! API Key is valid and account is active.',
           data: json,
         };
       }
@@ -3842,15 +3844,15 @@ class AdminDataService {
         message:
           json?.message ||
           json?.error ||
-          `Lỗi xác thực SePay (HTTP ${res.status}): API Key không đúng hoặc chưa được cấp quyền truy cập.`,
+          `SePay authentication error (HTTP ${res.status}): API Key is invalid or lacks access permissions.`,
       };
     } catch (err: any) {
       return {
         success: false,
         message:
           err?.name === 'TimeoutError' || err?.name === 'AbortError'
-            ? 'Hết thời gian chờ (Timeout 10s) khi kiểm tra kết nối SePay qua máy chủ.'
-            : 'Không thể kết nối đến máy chủ kiểm tra SePay. Vui lòng thử lại.',
+            ? 'Request timed out (10s) while verifying SePay connection via server.'
+            : 'Unable to reach the SePay verification server. Please try again.',
       };
     }
   }
@@ -3873,7 +3875,7 @@ class AdminDataService {
         gateway: payload.gateway,
         accountNumber: payload.accountNumber,
         status: 'FAILED',
-        errorMessage: 'Trùng lặp transaction ID (Đã xử lý trước đó)',
+        errorMessage: 'Duplicate transaction ID (already processed)',
         processedAt: new Date().toISOString(),
       };
       this.sepayLogs.unshift(failedLog);
@@ -3881,7 +3883,7 @@ class AdminDataService {
       return failedLog;
     }
 
-    // Auto credit ratio (mặc định 1: 1 VND = 1 Core)
+    // Auto credit ratio (default 1: 1 VND = 1 Core)
     const ratio = Number(this.sepayConfig?.autoCreditCoreRatio) || 1;
     const creditedCore = Math.round(payload.amount * ratio);
 
@@ -3920,7 +3922,7 @@ class AdminDataService {
         balanceBefore,
         balanceAfter,
         status: 'COMPLETED',
-        note: `Nạp tự động SePay: +${creditedCore.toLocaleString('vi-VN')} Core (Quy đổi 1:1 từ ${payload.amount.toLocaleString('vi-VN')}đ) - ${payload.content}`,
+        note: `SePay auto deposit: +${creditedCore.toLocaleString('vi-VN')} Core (1:1 from ${payload.amount.toLocaleString('vi-VN')} VND) - ${payload.content}`,
         createdAt: new Date().toISOString(),
       };
       this.walletTransactions.unshift(tx);
@@ -3954,17 +3956,17 @@ class AdminDataService {
     const cleanMemberId = String(payload.memberId ?? '').trim();
     const cleanAmount = Math.round(Number(payload.amount));
     const txId = String(payload.transactionId ?? '').trim() || `MANUAL_${Date.now()}`;
-    const note = String(payload.note ?? '').trim() || `Duyệt nạp / Bù Core SePay thủ công (GD: ${txId})`;
+    const note = String(payload.note ?? '').trim() || `Manual SePay deposit credit (TX: ${txId})`;
     const gateway = String(payload.gateway ?? '').trim() || this.sepayConfig?.bankName || 'SePay-Manual';
 
     if (!cleanMemberId) {
-      return { success: false, message: 'Vui lòng chọn hoặc nhập mã thành viên cần nạp.' };
+      return { success: false, message: 'Please select or enter a member ID to credit.' };
     }
     if (isNaN(cleanAmount) || cleanAmount <= 0) {
-      return { success: false, message: 'Số tiền nạp phải lớn hơn 0.' };
+      return { success: false, message: 'Deposit amount must be greater than 0.' };
     }
 
-    // Chỉ gọi đúng 1 endpoint same-origin `/api/admin/sepay-credit` (tuyệt đối không retry cross-origin hay chuyển hướng preview/localhost lên production)
+    // Call only the single same-origin `/api/admin/sepay-credit` endpoint (never retry cross-origin or redirect preview/localhost to production)
     let serverResponse: any = null;
     try {
       const res = await fetch('/api/admin/sepay-credit', {
@@ -3984,25 +3986,25 @@ class AdminDataService {
       if (res.status === 401 || res.status === 403) {
         return {
           success: false,
-          message: json?.error || 'Bạn không có quyền quản trị để thực hiện nạp tiền.',
+          message: json?.error || 'You do not have admin permissions to credit deposits.',
         };
       }
       if (res.status === 409) {
         return {
           success: false,
-          message: json?.error || `Giao dịch #${txId} đã được duyệt trước đó. Không thể duyệt lại!`,
+          message: json?.error || `Transaction #${txId} was already credited and cannot be approved again!`,
         };
       }
       if (!res.ok) {
         return {
           success: false,
-          message: json?.error || `Máy chủ duyệt nạp SePay trả về lỗi HTTP ${res.status}.`,
+          message: json?.error || `SePay credit server returned HTTP ${res.status}.`,
         };
       }
       if (!json || json.success !== true) {
         return {
           success: false,
-          message: json?.error || 'Phản hồi duyệt nạp SePay từ máy chủ không hợp lệ.',
+          message: json?.error || 'Invalid SePay manual credit response from server.',
         };
       }
 
@@ -4010,20 +4012,20 @@ class AdminDataService {
     } catch (err: any) {
       return {
         success: false,
-        message: err?.message || 'Không thể kết nối đến máy chủ duyệt nạp SePay. Vui lòng thử lại.',
+        message: err?.message || 'Unable to connect to the SePay credit server. Please try again.',
       };
     }
 
-    // Fail-closed: tuyệt đối không cập nhật UI / localStorage hay sinh bản ghi giả khi Backend chưa commit D1 thành công
+    // Fail-closed: never update UI/localStorage or synthesize local records unless the Backend commits to D1
     if (!serverResponse || serverResponse.success !== true) {
       return {
         success: false,
-        message: 'Không thể xác nhận giao dịch duyệt nạp SePay từ máy chủ.',
+        message: 'Unable to confirm SePay manual credit transaction from server.',
       };
     }
 
-    // Chỉ cập nhật cache giao diện nội bộ bằng đúng mã giao dịch chuẩn Backend (`TX-MANUAL-${txId}`).
-    // KHÔNG gọi saveMembers()/saveTransactions()/saveSePayLogs() để tránh đẩy ngược dòng bóng ma lên /api/sync.
+    // Update local UI cache strictly with the canonical Backend transaction ID (`TX-MANUAL-${txId}`).
+    // Do NOT call saveMembers()/saveTransactions()/saveSePayLogs() to avoid pushing ghost records back to /api/sync.
     const canonicalBackendTxId = String(serverResponse.transactionId || txId).trim();
     const canonicalWalletTxId = String(
       serverResponse.walletTransactionId || `TX-MANUAL-${canonicalBackendTxId}`
@@ -4084,7 +4086,7 @@ class AdminDataService {
       this.broadcastSync('TRANSACTIONS_UPDATED');
     } catch {}
 
-    // Cập nhật SePay logs cục bộ (chỉ local cache/UI, Backend đã ghi trực tiếp bảng sepay_transactions trong D1)
+    // Update local SePay logs (local UI cache only; Backend already persisted to D1 sepay_transactions)
     const existingLogIdx = this.sepayLogs.findIndex((l) => String(l.transactionId) === String(canonicalBackendTxId));
     if (existingLogIdx !== -1) {
       this.sepayLogs[existingLogIdx] = {
@@ -4120,7 +4122,7 @@ class AdminDataService {
 
     return {
       success: true,
-      message: serverResponse?.message || `Đã duyệt nạp và cộng +${cleanAmount.toLocaleString('vi-VN')} Core cho thành viên thành công!`,
+      message: serverResponse?.message || `Approved deposit and credited +${cleanAmount.toLocaleString('vi-VN')} Core to member successfully!`,
       data: serverResponse,
     };
   }
@@ -4233,7 +4235,7 @@ class AdminDataService {
         backgroundStyle: item.extraData.backgroundStyle || 'ambient',
         backgroundOpacity: item.extraData.backgroundOpacity ?? 0.35,
         siteTitle: effectiveTitle,
-        portalSubtitle: item.extraData.portalSubtitle || 'Cổng Tra Cứu Giftcode #1',
+        portalSubtitle: item.extraData.portalSubtitle || 'Universal Commerce Portal #1',
         hotline: item.extraData.hotline || footer?.extraData?.supportHotline || '0987.654.321',
         currencyMode: item.extraData.currencyMode || 'VND',
         themeAccent: item.extraData.themeAccent || 'orange',
@@ -4247,7 +4249,7 @@ class AdminDataService {
       backgroundStyle: 'ambient',
       backgroundOpacity: 0.35,
       siteTitle: effectiveTitle,
-      portalSubtitle: 'Cổng Tra Cứu Giftcode #1',
+      portalSubtitle: 'Universal Commerce Portal #1',
       hotline: '0987.654.321',
       currencyMode: 'VND',
       themeAccent: 'orange',
@@ -4272,8 +4274,8 @@ class AdminDataService {
   public savePaginationConfig(config: { mode: 'classic' | 'infinite'; pageSize: number }): void {
     this.saveContentItem({
       key: 'catalog_pagination',
-      title: 'Cấu Hình Phân Trang & Hiển Thị Game',
-      content: config.mode === 'infinite' ? 'Cuộn vô tận tự động tải thêm' : 'Đánh số trang truyền thống',
+      title: 'Catalog Pagination & Display Settings',
+      content: config.mode === 'infinite' ? 'Infinite scroll auto-load' : 'Classic numbered pagination',
       isActive: true,
       type: 'PAGINATION' as any,
       extraData: {
@@ -4284,15 +4286,15 @@ class AdminDataService {
   }
 
   public getProductCategoriesConfig(): ProductCategoriesConfig {
-    // 1. Tìm trong contentItems
+    // 1. Look up in contentItems
     const item = this.contentItems.find((c) => c.key === 'product_categories_config');
     if (item && item.extraData && Array.isArray(item.extraData.categories)) {
       return {
         activePresetId: item.extraData.activePresetId || 'gaming',
         categories: item.extraData.categories,
         searchSuggestions: Array.isArray(item.extraData.searchSuggestions) ? item.extraData.searchSuggestions : [],
-        footerCategoryTitle: item.extraData.footerCategoryTitle || 'Chuyên Mục Hàng Đầu',
-        headerCategoryTitle: item.extraData.headerCategoryTitle || 'Tất Cả Danh Mục',
+        footerCategoryTitle: item.extraData.footerCategoryTitle || 'Top Categories',
+        headerCategoryTitle: item.extraData.headerCategoryTitle || 'All Categories',
       };
     }
 
@@ -4307,8 +4309,8 @@ class AdminDataService {
               activePresetId: parsed.activePresetId || 'gaming',
               categories: parsed.categories,
               searchSuggestions: Array.isArray(parsed.searchSuggestions) ? parsed.searchSuggestions : [],
-              footerCategoryTitle: parsed.footerCategoryTitle || 'Chuyên Mục Hàng Đầu',
-              headerCategoryTitle: parsed.headerCategoryTitle || 'Tất Cả Danh Mục',
+              footerCategoryTitle: parsed.footerCategoryTitle || 'Top Categories',
+              headerCategoryTitle: parsed.headerCategoryTitle || 'All Categories',
             };
           }
         }
@@ -4319,11 +4321,11 @@ class AdminDataService {
   }
 
   public saveProductCategoriesConfig(config: ProductCategoriesConfig): void {
-    // 1. Lưu dưới dạng ContentItem để tự động đồng bộ qua API Sync / D1
+    // 1. Save as ContentItem for automatic API Sync / D1 synchronization
     this.saveContentItem({
       key: 'product_categories_config',
-      title: config.headerCategoryTitle || 'Danh Mục Hàng Hóa Đa Ngành',
-      content: `Cấu hình danh mục ngành hàng (${config.categories.length} danh mục, preset: ${config.activePresetId})`,
+      title: config.headerCategoryTitle || 'Multi-Industry Product Categories',
+      content: `Industry category configuration (${config.categories.length} categories, preset: ${config.activePresetId})`,
       isActive: true,
       type: 'CATEGORIES' as any,
       extraData: {
@@ -4335,7 +4337,7 @@ class AdminDataService {
       },
     });
 
-    // 2. Cập nhật localStorage và phát tín hiệu realtime
+    // 2. Update localStorage and emit realtime sync event
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('pine_admin_categories_config', JSON.stringify(config));
@@ -4956,10 +4958,10 @@ class AdminDataService {
   // --- UTILITY CATEGORIES MANAGEMENT ---
   public getUtilityCategories(): UtilityCategory[] {
     const defaultCats: UtilityCategory[] = [
-      { id: 'account', label: 'Tài khoản Premium', icon: '📺', isSystem: true },
-      { id: 'key', label: 'Key Bản Quyền', icon: '🔑', isSystem: true },
+      { id: 'account', label: 'Premium Accounts', icon: '📺', isSystem: true },
+      { id: 'key', label: 'License Keys', icon: '🔑', isSystem: true },
       { id: 'tool', label: 'Tool & Game Mod', icon: '🛠️', isSystem: true },
-      { id: 'service', label: 'Dịch vụ Số / VPS', icon: '🖥️', isSystem: true },
+      { id: 'service', label: 'Digital Services / VPS', icon: '🖥️', isSystem: true },
     ];
     let list: UtilityCategory[] = [...defaultCats];
     try {
@@ -5046,13 +5048,13 @@ class AdminDataService {
     return list;
   }
 
-  // --- STORE CATEGORIES MANAGEMENT (CỬA HÀNG CODE) ---
+  // --- STORE CATEGORIES MANAGEMENT (CODE STORE) ---
   public getStoreCategories(): StoreCategory[] {
     const defaultCats: StoreCategory[] = [
-      { id: 'pack', label: 'Gói nạp', icon: '📦', isSystem: true },
-      { id: 'monthly', label: 'Thẻ tháng / Pass', icon: '🎫', isSystem: true },
+      { id: 'pack', label: 'Top-Up Packs', icon: '📦', isSystem: true },
+      { id: 'monthly', label: 'Monthly Cards / Pass', icon: '🎫', isSystem: true },
       { id: 'gift', label: 'Code VIP', icon: '🎁', isSystem: true },
-      { id: 'account', label: 'Tài khoản', icon: '🎮', isSystem: true },
+      { id: 'account', label: 'Accounts', icon: '🎮', isSystem: true },
     ];
     let list: StoreCategory[] = [...defaultCats];
     try {
@@ -5141,8 +5143,8 @@ class AdminDataService {
   }
 
   /**
-   * Đánh dấu hết hàng hoặc khôi phục còn hàng cho một sản phẩm (Store hoặc Tiện ích)
-   * Tự động chuyển các mã tương ứng giữa 'AVAILABLE' và 'HOLD', đồng thời đồng bộ tức thì lên Cloudflare KV.
+   * Mark a product (Store or Utility) as out-of-stock or restore it to in-stock
+   * Automatically transitions matching inventory codes between 'AVAILABLE' and 'HOLD' and syncs immediately to Cloudflare KV.
    */
   public toggleProductStock(productId: string, type: 'store' | 'utility' = 'store'): { success: boolean; isNowInStock: boolean; count: number } {
     const isStore = type === 'store';
@@ -5163,7 +5165,7 @@ class AdminDataService {
     let count = 0;
 
     if (availableCodes.length > 0 || (matchingCodes.length === 0 && Number(product.stock_quantity ?? 0) > 0)) {
-      // Đang còn hàng -> Chuyển thành HẾT HÀNG
+      // Currently in stock -> mark OUT OF STOCK
       if (matchingCodes.length > 0) {
         availableCodes.forEach((c) => {
           c.status = 'HOLD';
@@ -5173,7 +5175,7 @@ class AdminDataService {
       isNowInStock = false;
       count = 0;
     } else {
-      // Đang hết hàng -> Khôi phục CÒN HÀNG
+      // Currently out of stock -> restore IN STOCK
       if (holdCodes.length > 0) {
         holdCodes.forEach((c) => {
           c.status = 'AVAILABLE';
@@ -5311,9 +5313,9 @@ class AdminDataService {
         }
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.error || 'Duyệt game thất bại' };
+      return { success: false, message: data.error || 'Failed to approve game' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi duyệt game' };
+      return { success: false, message: e?.message || 'Connection error while approving game' };
     }
   }
 
@@ -5335,9 +5337,9 @@ class AdminDataService {
         }
         return { success: true, message: data.message, game: data.game };
       }
-      return { success: false, message: data.error || 'Thêm game chờ thất bại' };
+      return { success: false, message: data.error || 'Failed to add pending game' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi thêm game chờ' };
+      return { success: false, message: e?.message || 'Connection error while adding pending game' };
     }
   }
 
@@ -5357,9 +5359,9 @@ class AdminDataService {
         this.setPendingGames(this.pendingGames);
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.error || 'Từ chối game thất bại' };
+      return { success: false, message: data.error || 'Failed to reject game' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi loại bỏ game' };
+      return { success: false, message: e?.message || 'Connection error while rejecting game' };
     }
   }
 
@@ -5385,9 +5387,9 @@ class AdminDataService {
         }
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.error || 'Cập nhật logo thất bại' };
+      return { success: false, message: data.error || 'Failed to update logo' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi cập nhật logo' };
+      return { success: false, message: e?.message || 'Connection error while updating logo' };
     }
   }
 
@@ -5425,9 +5427,9 @@ class AdminDataService {
         }
         return { success: true, message: data.message, approvedCount: data.approvedCount };
       }
-      return { success: false, message: data.error || 'Duyệt hàng loạt thất bại' };
+      return { success: false, message: data.error || 'Batch approval failed' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi duyệt hàng loạt' };
+      return { success: false, message: e?.message || 'Connection error during batch approval' };
     }
   }
 
@@ -5448,9 +5450,9 @@ class AdminDataService {
         this.setPendingGames(this.pendingGames);
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.error || 'Xóa hàng loạt thất bại' };
+      return { success: false, message: data.error || 'Batch deletion failed' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi xóa hàng loạt' };
+      return { success: false, message: e?.message || 'Connection error during batch deletion' };
     }
   }
 
@@ -5481,9 +5483,9 @@ class AdminDataService {
           pendingAddedCount: data.pendingAddedCount || 0,
         };
       }
-      return { success: false, message: data?.error || 'Quét CodeMoi thất bại' };
+      return { success: false, message: data?.error || 'CodeMoi scan failed' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi quét CodeMoi' };
+      return { success: false, message: e?.message || 'Connection error while scanning CodeMoi' };
     }
   }
 
@@ -5514,9 +5516,9 @@ class AdminDataService {
           pendingAddedCount: data.pendingAddedCount || 0,
         };
       }
-      return { success: false, message: data?.error || 'Quét Google Play thất bại' };
+      return { success: false, message: data?.error || 'Google Play scan failed' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi quét Google Play' };
+      return { success: false, message: e?.message || 'Connection error while scanning Google Play' };
     }
   }
 
@@ -5553,9 +5555,9 @@ class AdminDataService {
           remainingPendingCount: data.remainingPendingCount || 0,
         };
       }
-      return { success: false, message: data?.error || 'Tự động đăng game có code thất bại' };
+      return { success: false, message: data?.error || 'Auto-publishing games with codes failed' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi tự động đăng game' };
+      return { success: false, message: e?.message || 'Connection error while auto-publishing games' };
     }
   }
 
@@ -5600,11 +5602,11 @@ class AdminDataService {
   private pendingSyncPromise: Promise<boolean> | null = null;
 
   /**
-   * Tối ưu hóa gửi đồng bộ lên Cloudflare KV:
-   * 1. Single Primary Endpoint: Chỉ gửi 1 request tới endpoint chính (ưu tiên '/api/sync').
-   *    Nếu thành công thì DỪNG NGAY LẬP TỨC (tiết kiệm 67% số request ghi so với việc bắn đồng thời 3 URL).
-   * 2. Debounce tự động: Nếu gọi liên tục trong 1.2s, gom lại thành 1 lần gửi duy nhất.
-   *    Nếu force = true (như khi import kho hoàn tất hoặc đóng trang), thực hiện ngay tức thì.
+   * Optimize sync pushes to Cloudflare KV:
+   * 1. Single Primary Endpoint: Send 1 request to the primary endpoint (preferring '/api/sync').
+   *    Stop immediately upon success (saves 67% of write requests compared to fanning out to 3 URLs).
+   * 2. Automatic Debounce: Coalesce rapid calls within 1.2s into a single push.
+   *    When force = true (e.g. after bulk import or page unload), execute immediately.
    */
   public async pushFullStateToKV(force: boolean = false): Promise<boolean> {
     if (!force) {
@@ -5638,8 +5640,8 @@ class AdminDataService {
       snapshot.forceResetSold = true;
       snapshot.forceResetClaimed = true;
 
-      // Danh sách endpoints ưu tiên tuần tự (Sequential Fallback)
-      // Ưu tiên relative endpoint '/api/sync' -> nếu thành công thì DỪNG NGAY, không gọi endpoint tiếp theo!
+      // Ordered endpoints list (Sequential Fallback)
+      // Prefer relative '/api/sync' -> stop immediately on success without calling fallback endpoints!
       const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
       const isLocalhost = currentHost === 'localhost' || currentHost === '127.0.0.1';
 
@@ -5660,10 +5662,10 @@ class AdminDataService {
           });
           if (res.ok) {
             success = true;
-            break; // THÀNH CÔNG -> DỪNG NGAY LẬP TỨC, KHÔNG GỬI TIẾP VÀO CÁC DOMAIN KHÁC!
+            break; // SUCCESS -> STOP IMMEDIATELY, DO NOT SEND TO FALLBACK DOMAINS!
           }
         } catch {
-          // Chỉ fallback sang URL tiếp theo nếu URL trước bị lỗi mạng
+          // Only fall back to the next URL if the previous one failed with a network error
         }
       }
 
@@ -5701,7 +5703,7 @@ class AdminDataService {
       await this.syncToCloudflareKV('pine_crawler_sources_v1', sources);
       return true;
     } catch (e) {
-      console.warn('[AdminDataService] Lỗi lưu crawler sources:', e);
+      console.warn('[AdminDataService] Failed to save crawler sources:', e);
       return false;
     }
   }
@@ -5750,7 +5752,7 @@ class AdminDataService {
       await this.syncToCloudflareKV(this.KEYS.CRAWLER_API_CONFIG, this.crawlerApiConfig);
       return true;
     } catch (e) {
-      console.warn('[AdminDataService] Lỗi lưu crawler api config:', e);
+      console.warn('[AdminDataService] Failed to save crawler API config:', e);
       return false;
     }
   }
@@ -5775,29 +5777,29 @@ class AdminDataService {
         }
       }
     } catch (e) {
-      console.warn('[AdminDataService] Lỗi fetch live crawler api logs:', e);
+      console.warn('[AdminDataService] Failed to fetch live crawler API logs:', e);
     }
     return this.crawlerApiLogs;
   }
 
   // ==========================================
-  // 🚀 QUẢN LÝ GAME CHUẨN BỊ RA MẮT & API MUSE
+  // 🚀 UPCOMING GAMES MANAGEMENT & MUSE API
   // ==========================================
 
   public getDefaultUpcomingGames(): UpcomingGameAdminRecord[] {
     return [
       {
             "id": "ug_tien_gioi",
-            "name": "Tiên Giới",
+            "name": "Immortal Realm",
             "slug": "tien-gioi",
             "publisher": "VGP",
             "releaseDate": "2026-10-28T10:00:00+07:00",
-            "category": "Nhập Vai Tiên Hiệp",
+            "category": "Xianxia RPG",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/tien-gioi.webp",
             "icon_url": "/game_icons/tien-gioi.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=1200&q=80",
-            "description": "Tuyệt phẩm kiếm hiệp tu tiên chân thực với đồ họa Unreal Engine tiên tiến.",
+            "description": "Immersive martial arts cultivation RPG powered by next-gen Unreal Engine graphics.",
             "preRegUrl": "https://tiengioi.vgp.vn",
             "expectedCodes": [
                   "TIENGIOI2026",
@@ -5806,7 +5808,7 @@ class AdminDataService {
                   "TANTHU"
             ],
             "subscribersCount": 2840,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 1,
             "createdAt": "2026-10-20T08:00:00Z",
@@ -5818,19 +5820,19 @@ class AdminDataService {
             "slug": "monster-hunter-outlanders",
             "publisher": "Garena",
             "releaseDate": "2026-10-29T10:00:00+07:00",
-            "category": "Săn Quái Thế Giới Mở",
+            "category": "Open-World Monster Hunting",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/monster-hunter-outlanders.webp",
             "icon_url": "/game_icons/monster-hunter-outlanders.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80",
-            "description": "Siêu phẩm săn quái vật co-op thế giới mở đỉnh cao giữa Capcom và TiMi Studio Group do Garena đồng phát hành trên di động.",
+            "description": "Co-op open-world monster hunting blockbuster from Capcom and TiMi Studio Group, co-published on mobile by Garena.",
             "expectedCodes": [
                   "MHO2026",
                   "HUNTBEGINS",
                   "VIP888"
             ],
             "subscribersCount": 3200,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 2,
             "createdAt": "2026-10-22T10:00:00Z",
@@ -5838,22 +5840,22 @@ class AdminDataService {
       },
       {
             "id": "ug_dau_nho_noi_gian",
-            "name": "Đậu Nhỏ Nổi Giận",
+            "name": "Angry Little Bean",
             "slug": "dau-nho-noi-gian",
             "publisher": "CMN Online",
             "releaseDate": "2026-10-30T10:00:00+07:00",
-            "category": "Chiến Thuật Tháp Thủ",
+            "category": "Tower Defense Strategy",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/dau-nho-noi-gian.webp",
             "icon_url": "/game_icons/dau-nho-noi-gian.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1200&q=80",
-            "description": "Game thủ thành chiến thuật hài hước phong cách Plants vs Zombies độc đáo đã được App Store xác nhận.",
+            "description": "Quirky humor tower defense strategy inspired by Plants vs Zombies, confirmed for App Store.",
             "expectedCodes": [
                   "DAUNHO666",
                   "NOIGIAN888"
             ],
             "subscribersCount": 1850,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 3,
             "createdAt": "2026-10-23T14:00:00Z",
@@ -5861,16 +5863,16 @@ class AdminDataService {
       },
       {
             "id": "ug_hiep_khach_hanh",
-            "name": "Hiệp Khách Hành",
+            "name": "Ode to Gallantry",
             "slug": "hiep-khach-hanh",
             "publisher": "Joy Game",
             "releaseDate": "2026-11-01T10:00:00+07:00",
-            "category": "Võ Lâm MMORPG",
+            "category": "Wuxia MMORPG",
             "platform": "Android, iOS, PC",
             "iconUrl": "/game_icons/hiep-khach-hanh.webp",
             "icon_url": "/game_icons/hiep-khach-hanh.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
-            "description": "Game kiếm hiệp chuyển thể từ danh tác Kim Dung với hệ thống môn phái kinh điển do Joy Game phát hành.",
+            "description": "Wuxia MMORPG adapted from Jin Yong classic novels featuring iconic martial sects, published by Joy Game.",
             "preRegUrl": "https://hiepkhachhanh.joygame.vn",
             "expectedCodes": [
                   "HKHJOY",
@@ -5878,7 +5880,7 @@ class AdminDataService {
                   "GIFTCODE2026"
             ],
             "subscribersCount": 4120,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 4,
             "createdAt": "2026-10-21T09:00:00Z",
@@ -5890,18 +5892,18 @@ class AdminDataService {
             "slug": "sword-x-staff",
             "publisher": "Funtap",
             "releaseDate": "2026-11-04T10:00:00+07:00",
-            "category": "Hành Động Chặt Chém",
+            "category": "Hack-and-Slash Action",
             "platform": "Android, iOS, PC",
             "iconUrl": "/game_icons/sword-x-staff.webp",
             "icon_url": "/game_icons/sword-x-staff.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80",
-            "description": "Trò chơi ARPG kết hợp phép thuật và đao kiếm nhịp độ cao do Funtap phân phối.",
+            "description": "Fast-paced ARPG blending arcane magic and swordplay, published by Funtap.",
             "expectedCodes": [
                   "SWORDSTAFF",
                   "FUNTAP2026"
             ],
             "subscribersCount": 1420,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 5,
             "createdAt": "2026-10-23T15:00:00Z",
@@ -5913,18 +5915,18 @@ class AdminDataService {
             "slug": "azur-promilia",
             "publisher": "Manjuu Network Entertainment",
             "releaseDate": "2026-11-26T10:00:00+07:00",
-            "category": "Thế Giới Mở Kỳ Ảo",
+            "category": "Fantasy Open-World",
             "platform": "PC, Android, iOS, PS5",
             "iconUrl": "/game_icons/azur-promilia.webp",
             "icon_url": "/game_icons/azur-promilia.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
-            "description": "Siêu phẩm RPG sinh vật kỳ ảo thế giới mở từ nhà phát triển Azur Lane.",
+            "description": "Fantasy creature-collecting open-world RPG from the creators of Azur Lane.",
             "expectedCodes": [
                   "AZURPROMILIA",
                   "MANJUU2026"
             ],
             "subscribersCount": 6500,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 6,
             "createdAt": "2026-10-23T16:00:00Z",
@@ -5936,18 +5938,18 @@ class AdminDataService {
             "slug": "elancia-mobile",
             "publisher": "GAMEDUO",
             "releaseDate": "2026-12-01T09:00:00+07:00",
-            "category": "MMORPG Cổ Điển",
+            "category": "Classic MMORPG",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/elancia-mobile.webp",
             "icon_url": "/game_icons/elancia-mobile.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1200&q=80",
-            "description": "Huyền thoại MMORPG cổ điển tái xuất trên nền tảng di động.",
+            "description": "A classic MMORPG legend reborn for mobile platforms.",
             "expectedCodes": [
                   "ELANCIA2026",
                   "GAMEDUO"
             ],
             "subscribersCount": 2100,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 7,
             "createdAt": "2026-10-23T16:30:00Z",
@@ -5959,18 +5961,18 @@ class AdminDataService {
             "slug": "ananta",
             "publisher": "VNGGames",
             "releaseDate": "2027-01-15T10:00:00+07:00",
-            "category": "Thế Giới Mở Anime",
+            "category": "Anime Open-World",
             "platform": "PC, Android, iOS",
             "iconUrl": "/game_icons/ananta.webp",
             "icon_url": "/game_icons/ananta.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
-            "description": "Dự án thế giới mở tương lai với cơ chế parkour đô thị và combat tự do do VNGGames phát hành tại VN.",
+            "description": "Futuristic open-world urban parkour and free-flow combat title published by VNGGames.",
             "expectedCodes": [
                   "ANANTA2026",
                   "FUTUREOPEN"
             ],
             "subscribersCount": 5200,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 8,
             "createdAt": "2026-10-23T17:00:00Z",
@@ -5978,22 +5980,22 @@ class AdminDataService {
       },
       {
             "id": "ug_mong_canh_tam_quoc",
-            "name": "Mộng Cảnh Tam Quốc",
+            "name": "Three Kingdoms Dreamland",
             "slug": "mong-canh-tam-quoc",
             "publisher": "SohaGame",
             "releaseDate": null,
-            "category": "Chiến Thuật Thẻ Tướng",
+            "category": "Tactical Card Strategy",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/mong-canh-tam-quoc.webp",
             "icon_url": "/game_icons/mong-canh-tam-quoc.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1200&q=80",
-            "description": "Thế giới Tam Quốc huyễn tưởng kết hợp đồ họa anime tuyệt mỹ.",
+            "description": "Fantasy Three Kingdoms world paired with stylized anime artwork.",
             "expectedCodes": [
                   "MONGCANH3Q",
                   "TAMQUOCAFK"
             ],
             "subscribersCount": 2150,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 9,
             "createdAt": "2026-10-23T17:30:00Z",
@@ -6005,18 +6007,18 @@ class AdminDataService {
             "slug": "bleach",
             "publisher": "Bandai Namco Entertainment",
             "releaseDate": null,
-            "category": "Hành Động Anime",
+            "category": "Anime Action",
             "platform": "Android, iOS, PC",
             "iconUrl": "/game_icons/bleach.webp",
             "icon_url": "/game_icons/bleach.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80",
-            "description": "Tác phẩm nhập vai hành động chuẩn nguyên tác anime Bleach chính thức.",
+            "description": "Official action RPG faithful to the original Bleach anime series.",
             "expectedCodes": [
                   "BLEACH2026",
                   "BANKAI"
             ],
             "subscribersCount": 3800,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 10,
             "createdAt": "2026-10-23T18:00:00Z",
@@ -6028,18 +6030,18 @@ class AdminDataService {
             "slug": "petit-planet",
             "publisher": "HoYoverse",
             "releaseDate": null,
-            "category": "Mô Phỏng Cuộc Sống",
+            "category": "Life Simulation",
             "platform": "PC, Mobile",
             "iconUrl": "/game_icons/petit-planet.webp",
             "icon_url": "/game_icons/petit-planet.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80",
-            "description": "Dự án game mô phỏng cuộc sống ấm áp từ HoYoverse.",
+            "description": "Cozy life simulation adventure from HoYoverse.",
             "expectedCodes": [
                   "PETIT2026",
                   "HOYOVERSE"
             ],
             "subscribersCount": 4200,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 11,
             "createdAt": "2026-10-23T18:30:00Z",
@@ -6051,18 +6053,18 @@ class AdminDataService {
             "slug": "palworld",
             "publisher": "Garena",
             "releaseDate": null,
-            "category": "Sinh Tồn Thế Giới Mở",
+            "category": "Open-World Survival",
             "platform": "PC, Android, iOS",
             "iconUrl": "/game_icons/palworld.webp",
             "icon_url": "/game_icons/palworld.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
-            "description": "Siêu phẩm sinh tồn thu phục sinh vật thế giới mở phiên bản di động.",
+            "description": "Open-world survival and creature-taming hit adapted for mobile.",
             "expectedCodes": [
                   "PALWORLDVN",
                   "GARENA2026"
             ],
             "subscribersCount": 9100,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 12,
             "createdAt": "2026-10-23T19:00:00Z",
@@ -6074,18 +6076,18 @@ class AdminDataService {
             "slug": "tougen-anki",
             "publisher": "Com2uS",
             "releaseDate": null,
-            "category": "Nhập Vai Hành Động",
+            "category": "Action RPG",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/tougen-anki.webp",
             "icon_url": "/game_icons/tougen-anki.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80",
-            "description": "Game nhập vai chuyển thể từ manga đình đám Tougen Anki Dark Demon.",
+            "description": "Action RPG adapted from the hit manga Tougen Anki Dark Demon.",
             "expectedCodes": [
                   "TOUGENANKI",
                   "COM2US"
             ],
             "subscribersCount": 1600,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 13,
             "createdAt": "2026-10-23T19:30:00Z",
@@ -6097,18 +6099,18 @@ class AdminDataService {
             "slug": "temppal",
             "publisher": "Nexon",
             "releaseDate": null,
-            "category": "MMORPG Hành Động",
+            "category": "Action MMORPG",
             "platform": "PC, Mobile",
             "iconUrl": "/game_icons/temppal.webp",
             "icon_url": "/game_icons/temppal.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80",
-            "description": "MMORPG hành động đỉnh cao dựa trên bộ tiểu thuyết Overgeared đình đám.",
+            "description": "High-octane action MMORPG based on the acclaimed Overgeared novel.",
             "expectedCodes": [
                   "TEMPPAL2026",
                   "NEXON"
             ],
             "subscribersCount": 2400,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 14,
             "createdAt": "2026-10-23T20:00:00Z",
@@ -6120,18 +6122,18 @@ class AdminDataService {
             "slug": "crownstone",
             "publisher": "Level Infinite",
             "releaseDate": null,
-            "category": "Chiến Thuật Giả Tưởng",
+            "category": "Fantasy Strategy",
             "platform": "Android, iOS, PC",
             "iconUrl": "/game_icons/crownstone.webp",
             "icon_url": "/game_icons/crownstone.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1200&q=80",
-            "description": "Game chiến thuật giả tưởng hoành tráng đến từ Level Infinite.",
+            "description": "Epic fantasy strategy experience from Level Infinite.",
             "expectedCodes": [
                   "CROWNSTONE",
                   "LEVELINFINITE"
             ],
             "subscribersCount": 3100,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 15,
             "createdAt": "2026-10-23T20:30:00Z",
@@ -6143,18 +6145,18 @@ class AdminDataService {
             "slug": "overwatch-rush",
             "publisher": "Blizzard",
             "releaseDate": null,
-            "category": "Bắn Súng Anh Hùng",
+            "category": "Hero Shooter",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/overwatch-rush.webp",
             "icon_url": "/game_icons/overwatch-rush.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80",
-            "description": "Trải nghiệm bắn súng góc nhìn thứ nhất nhịp độ cao vũ trụ Overwatch trên mobile.",
+            "description": "Fast-paced Overwatch universe hero shooter built for mobile.",
             "expectedCodes": [
                   "OVERWATCHRUSH",
                   "BLIZZARD"
             ],
             "subscribersCount": 4700,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 16,
             "createdAt": "2026-10-23T21:00:00Z",
@@ -6166,18 +6168,18 @@ class AdminDataService {
             "slug": "plants-vs-zombies-3",
             "publisher": "EA",
             "releaseDate": null,
-            "category": "Chiến Thuật Tháp Thủ",
+            "category": "Tower Defense Strategy",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/plants-vs-zombies-3.webp",
             "icon_url": "/game_icons/plants-vs-zombies-3.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1200&q=80",
-            "description": "Phần ba chính thức của loạt game thủ thành hoa quả đại chiến kinh điển từ Electronic Arts.",
+            "description": "The official third installment of the classic tower defense series from Electronic Arts.",
             "expectedCodes": [
                   "PVZ32026",
                   "EAGAMES"
             ],
             "subscribersCount": 5300,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 17,
             "createdAt": "2026-10-23T21:30:00Z",
@@ -6189,18 +6191,18 @@ class AdminDataService {
             "slug": "garena-free-city",
             "publisher": "Garena",
             "releaseDate": null,
-            "category": "Thế Giới Mở Đô Thị",
+            "category": "Urban Open-World",
             "platform": "Android, iOS, PC",
             "iconUrl": "/game_icons/garena-free-city.webp",
             "icon_url": "/game_icons/garena-free-city.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1200&q=80",
-            "description": "Thế giới mở mô phỏng đời sống đô thị tự do rộng lớn từ Garena.",
+            "description": "Expansive free-roam urban life sandbox open world from Garena.",
             "expectedCodes": [
                   "FREECITY",
                   "GARENA"
             ],
             "subscribersCount": 6800,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 18,
             "createdAt": "2026-10-23T22:00:00Z",
@@ -6212,18 +6214,18 @@ class AdminDataService {
             "slug": "arad-idle-rpg",
             "publisher": "Nexon",
             "releaseDate": null,
-            "category": "Nhập Vai Rảnh Tay",
+            "category": "Idle RPG",
             "platform": "Android, iOS",
             "iconUrl": "/game_icons/arad-idle-rpg.webp",
             "icon_url": "/game_icons/arad-idle-rpg.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1200&q=80",
-            "description": "Game nhập vai rảnh tay Dungeon & Fighter thế hệ mới từ Nexon.",
+            "description": "Next-generation Dungeon & Fighter idle RPG from Nexon.",
             "expectedCodes": [
                   "ARADIDLE",
                   "NEXON2026"
             ],
             "subscribersCount": 2900,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "UPCOMING",
             "displayOrder": 19,
             "createdAt": "2026-10-23T22:30:00Z",
@@ -6235,12 +6237,12 @@ class AdminDataService {
             "slug": "strinova-vn",
             "publisher": "Gzone",
             "releaseDate": "2026-10-23T09:00:00+07:00",
-            "category": "Bắn Súng Anime 3D",
+            "category": "3D Anime Shooter",
             "platform": "PC, Android, iOS",
             "iconUrl": "/game_icons/strinova-vn.webp",
             "icon_url": "/game_icons/strinova-vn.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80",
-            "description": "Game bắn súng chiến thuật biến hình Anime 3D góc nhìn thứ ba đỉnh cao 2026 từ iDreamSky.",
+            "description": "Tactical 3D anime third-person hero shooter with stringification mechanics by iDreamSky.",
             "preRegUrl": "https://strinova.vplay.vn",
             "expectedCodes": [
                   "STRINOVAOB",
@@ -6249,7 +6251,7 @@ class AdminDataService {
                   "OPENBETA2026"
             ],
             "subscribersCount": 2840,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "LAUNCHED",
             "displayOrder": 901,
             "createdAt": "2026-10-20T08:00:00Z",
@@ -6261,19 +6263,19 @@ class AdminDataService {
             "slug": "where-winds-meet",
             "publisher": "NetEase Games",
             "releaseDate": "2026-09-10T10:00:00+07:00",
-            "category": "Hành Động Thế Giới Mở",
+            "category": "Open-World Action",
             "platform": "PC, Mobile",
             "iconUrl": "/game_icons/where-winds-meet.webp",
             "icon_url": "/game_icons/where-winds-meet.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=1200&q=80",
-            "description": "Bom tấn võ hiệp thế giới mở thời Ngũ Đại Thập Quốc với đồ họa ray-tracing đỉnh cao.",
+            "description": "Open-world wuxia action blockbuster set in the Five Dynasties era with ray-traced visuals.",
             "expectedCodes": [
                   "WHEREWINDSMEET",
                   "WWMOPENBETA",
                   "VIP888"
             ],
             "subscribersCount": 5630,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "LAUNCHED",
             "displayOrder": 902,
             "createdAt": "2026-10-18T10:00:00Z",
@@ -6285,18 +6287,18 @@ class AdminDataService {
             "slug": "honkai-star-rail",
             "publisher": "HoYoverse",
             "releaseDate": "2026-04-26T10:00:00+07:00",
-            "category": "Chiến Thuật Theo Lượt",
+            "category": "Turn-Based Strategy",
             "platform": "PC, Android, iOS",
             "iconUrl": "/game_icons/honkai-star-rail.webp",
             "icon_url": "/game_icons/honkai-star-rail.webp",
             "bannerUrl": "https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=1200&q=80",
-            "description": "Phiên bản đại cập nhật mở ra thế giới mới và dàn nhân vật 5 sao giới hạn mới.",
+            "description": "Major expansion unlocking a new world and limited 5-star characters.",
             "expectedCodes": [
                   "HSRVER30",
                   "STARRAIL30"
             ],
             "subscribersCount": 8900,
-            "source": "Trợ lý Pine & Muse Bot",
+            "source": "Pine Assistant & Muse Bot",
             "status": "LAUNCHED",
             "displayOrder": 903,
             "createdAt": "2026-10-19T14:00:00Z",
@@ -6356,8 +6358,8 @@ class AdminDataService {
   }
 
   /**
-   * Tùy chỉnh sắp xếp thứ tự các game hiển thị trên Web Khách
-   * (Top 6 game đầu tiên hiển thị ngay trên Banner, còn lại hiển thị khi bấm Xem Thêm)
+   * Customize display ordering of upcoming games on the Storefront
+   * (Top 6 appear directly in the banner; remaining entries appear on Load More)
    */
   public async reorderUpcomingGames(orderedIds: string[]): Promise<void> {
     const orderMap = new Map<string, number>();
@@ -6387,14 +6389,14 @@ class AdminDataService {
   }
 
   /**
-   * Duyệt game từ hàng chờ đưa lên Web Khách
+   * Approve a pending game to publish onto the Storefront
    */
   public async approveUpcomingGame(id: string, pinToTop = false, adminOverride = false): Promise<{ success: boolean; error?: string }> {
     const ug = this.upcomingGames.find((g) => g.id === id || g.slug === id);
-    if (!ug) return { success: false, error: 'Không tìm thấy game' };
+    if (!ug) return { success: false, error: 'Game not found' };
 
     if (!ug.icon_verified && !adminOverride) {
-      return { success: false, error: `Game "${ug.name}" chưa có icon_verified = true. Vui lòng xác minh logo trước hoặc xác nhận duyệt tay.` };
+      return { success: false, error: `Game "${ug.name}" does not have icon_verified = true. Please verify the logo first or confirm manual override.` };
     }
 
     const now = new Date().toISOString();
@@ -6406,7 +6408,7 @@ class AdminDataService {
 
     ug.status = 'UPCOMING';
     ug.approvedAt = now;
-    ug.approvedBy = 'Admin Quản Trị';
+    ug.approvedBy = 'Platform Admin';
     ug.updatedAt = now;
 
     if (pinToTop) {
@@ -6433,7 +6435,7 @@ class AdminDataService {
   }
 
   /**
-   * Duyệt toàn bộ game trong hàng chờ (chỉ duyệt các game đã xác minh logo trừ khi adminOverride = true)
+   * Approve all pending games (only verified icons unless adminOverride = true)
    */
   public async approveAllUpcomingGames(adminOverride = false): Promise<{ approvedCount: number; unverifiedCount: number }> {
     const now = new Date().toISOString();
@@ -6451,7 +6453,7 @@ class AdminDataService {
           }
           ug.status = 'UPCOMING';
           ug.approvedAt = now;
-          ug.approvedBy = 'Admin Quản Trị';
+          ug.approvedBy = 'Platform Admin';
           ug.updatedAt = now;
           ug.displayOrder = ++maxOrder;
           count++;
@@ -6472,7 +6474,7 @@ class AdminDataService {
   }
 
   /**
-   * Chuyển game về hàng chờ duyệt
+   * Move upcoming game back to pending review queue
    */
   public async moveUpcomingGameToPending(id: string): Promise<void> {
     const ug = this.upcomingGames.find((g) => g.id === id || g.slug === id);
@@ -6490,7 +6492,7 @@ class AdminDataService {
   }
 
   /**
-   * Đổi trạng thái game sắp ra mắt bất kỳ (UPCOMING, PENDING, LAUNCHED, CANCELLED)
+   * Update status of any upcoming game (UPCOMING, PENDING, LAUNCHED, CANCELLED)
    */
   public async updateUpcomingGameStatus(id: string, status: 'UPCOMING' | 'PENDING' | 'APPROVED' | 'LAUNCHED' | 'CANCELLED', pinToTop = false): Promise<void> {
     const ug = this.upcomingGames.find((g) => g.id === id || g.slug === id);
@@ -6500,7 +6502,7 @@ class AdminDataService {
     ug.updatedAt = now;
     if (status === 'UPCOMING' || status === 'APPROVED') {
       ug.approvedAt = now;
-      ug.approvedBy = 'Admin Quản Trị';
+      ug.approvedBy = 'Platform Admin';
       if (pinToTop) {
         let orderIndex = 2;
         this.upcomingGames.forEach((item) => {
@@ -6522,7 +6524,7 @@ class AdminDataService {
   }
 
   /**
-   * Xóa sạch mã code dự kiến (reset danh sách mã đoán)
+   * Clear expected giftcodes list
    */
   public async clearUpcomingGameExpectedCodes(id: string): Promise<void> {
     const ug = this.upcomingGames.find((g) => g.id === id || g.slug === id);
@@ -6540,7 +6542,7 @@ class AdminDataService {
   }
 
   /**
-   * Phát hành game sắp ra mắt thành Game Chính Thức trên sàn khi mở server
+   * Promote an upcoming game to an official storefront game upon server launch
    */
   public async launchUpcomingGame(id: string): Promise<{ success: boolean; gameName: string; codesAdded: number }> {
     const ug = this.upcomingGames.find((g) => g.id === id || g.slug === id);
@@ -6548,12 +6550,12 @@ class AdminDataService {
       return { success: false, gameName: '', codesAdded: 0 };
     }
 
-    // 1. Chuyển trạng thái UpcomingGame sang LAUNCHED
+    // 1. Transition UpcomingGame status to LAUNCHED
     ug.status = 'LAUNCHED';
     ug.updatedAt = new Date().toISOString();
     await this.saveUpcomingGame(ug);
 
-    // 2. Thêm vào danh sách game chính thức nếu chưa có
+    // 2. Add to official games list if not already present
     const existingGame = this.games.find((g) => g.slug === ug.slug);
     if (!existingGame) {
       const newGame: GameAdminRecord = {
@@ -6565,9 +6567,9 @@ class AdminDataService {
         rating: 5.0,
         icon_url: ug.iconUrl || '/package-placeholder.svg',
         banner_url: ug.bannerUrl,
-        description: ug.description || `Tổng hợp trọn bộ giftcode ${ug.name} mới nhất 2026.`,
-        short_description: `Giftcode ${ug.name} tân thủ mừng mở server.`,
-        instructions: 'Bước 1: Mở game > Nhấn Avatar nhân vật\nBước 2: Chọn Cài đặt > Nhập Giftcode\nBước 3: Dán mã và nhấn Xác nhận.',
+        description: ug.description || `Complete collection of the latest ${ug.name} giftcodes for 2026.`,
+        short_description: `Launch starter giftcodes for ${ug.name}.`,
+        instructions: 'Step 1: Open the game > Tap Character Avatar\nStep 2: Go to Settings > Redeem Giftcode\nStep 3: Paste the code and confirm.',
         platform: ug.platform || 'Android, iOS, PC',
         release_date: ug.releaseDate?.split('T')[0] || new Date().toISOString().split('T')[0],
         status: 'HOT',
@@ -6579,7 +6581,7 @@ class AdminDataService {
       this.logAction('CREATE_GAME', newGame.id, 'INFO', { name: newGame.name, source: 'UPCOMING_LAUNCH' });
     }
 
-    // 3. Kích hoạt toàn bộ giftcode dự kiến vào kho custom code
+    // 3. Activate all expected giftcodes into the custom free codes pool
     let codesAdded = 0;
     if (Array.isArray(ug.expectedCodes) && ug.expectedCodes.length > 0) {
       for (const codeStr of ug.expectedCodes) {
@@ -6594,12 +6596,12 @@ class AdminDataService {
             codeValue: cleanCode,
             code: cleanCode,
             gameSlug: ug.slug,
-            rewards: 'Quà tân thủ mừng mở server',
+            rewards: 'Server launch starter gift',
             status: 'ACTIVE',
             expiresAt: '',
             isVerified: true,
             copyCount: 0,
-            notes: `Giftcode tân thủ do Muse/Hệ thống nạp từ lịch ra mắt game ${ug.name}`,
+            notes: `Launch starter giftcode imported by Muse/System from ${ug.name} release schedule`,
             createdAt: new Date().toISOString(),
           };
           this.customFreeCodes.unshift(newCode);
@@ -6613,7 +6615,7 @@ class AdminDataService {
   }
 
   /**
-   * Đồng bộ trực tiếp danh sách upcoming games của Admin lên Cloudflare D1
+   * Sync Admin upcoming games list directly to Cloudflare D1
    */
   public async syncUpcomingGamesToServer(): Promise<boolean> {
     const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
@@ -6625,7 +6627,7 @@ class AdminDataService {
     const payload = {
       action: 'set_display_list',
       apiKey: this.crawlerApiConfig.apiKey || 'WCG_PROD_SYNC_SECURE_KEY_2026_988776',
-      botName: 'Admin Quản Trị',
+      botName: 'Platform Admin',
       games: this.upcomingGames,
     };
 
@@ -6650,7 +6652,7 @@ class AdminDataService {
   }
 
   /**
-   * Tải danh sách upcoming games (cổng game cũ đã ngừng phục vụ API crawler -> trả cache cục bộ, 0 request 410)
+   * Fetch upcoming games list (legacy crawler API retired -> returns local cache with 0 HTTP 410 requests)
    */
   public async fetchUpcomingGamesFromServer(): Promise<UpcomingGameAdminRecord[]> {
     return [...this.upcomingGames];
@@ -6696,9 +6698,9 @@ class AdminDataService {
         return await res.json();
       }
       const err = await res.json().catch(() => ({}));
-      return { success: false, error: err?.error || 'Lỗi tạo token' };
+      return { success: false, error: err?.error || 'Failed to generate token' };
     } catch (e: any) {
-      return { success: false, error: e?.message || 'Lỗi mạng khi tạo token' };
+      return { success: false, error: e?.message || 'Network error while generating token' };
     }
   }
 
@@ -6716,9 +6718,9 @@ class AdminDataService {
         return await res.json();
       }
       const err = await res.json().catch(() => ({}));
-      return { success: false, error: err?.error || 'Lỗi thu hồi token' };
+      return { success: false, error: err?.error || 'Failed to revoke token' };
     } catch (e: any) {
-      return { success: false, error: e?.message || 'Lỗi mạng khi thu hồi token' };
+      return { success: false, error: e?.message || 'Network error while revoking token' };
     }
   }
 

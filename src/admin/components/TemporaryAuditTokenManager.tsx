@@ -312,7 +312,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
           </div>
         )}
 
-        {/* Form: Chọn thời hạn & Tạo / Đổi mã mới */}
+        {/* Form: Select expiration duration & Generate / Rotate token */}
         <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-border/80 space-y-3">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -409,7 +409,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
         )}
       </div>
 
-      {/* Step 2 Security Verification Modal (Mã xác minh bước 2) */}
+      {/* Step 2 Security Verification Modal (2FA Verification Code) */}
       {step2Action && (
         <Step2VerificationModal
           isOpen={Boolean(step2Action)}

@@ -270,7 +270,7 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
     },
   ];
 
-  // Lọc các nhóm và mục theo RBAC thực tế của sub_role và trạng thái Ví Sàn
+  // Filter groups and items based on effective sub_role RBAC and Platform Wallet status
   const visibleGroups = groups
     .map((group) => ({
       ...group,

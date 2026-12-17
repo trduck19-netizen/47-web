@@ -43,9 +43,9 @@ class MissionService {
         return { success: true, missions: data.missions || [] };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, missions: [], message: errData.message || 'Không thể tải danh sách nhiệm vụ.' };
+      return { success: false, missions: [], message: errData.message || 'Unable to load missions list.' };
     } catch (e: any) {
-      return { success: false, missions: [], message: e?.message || 'Lỗi mạng khi tải nhiệm vụ.' };
+      return { success: false, missions: [], message: e?.message || 'Network error while loading missions.' };
     }
   }
 
@@ -61,9 +61,9 @@ class MissionService {
         return { success: true, mission: data.mission };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, message: errData.message || 'Không thể tải chi tiết nhiệm vụ.' };
+      return { success: false, message: errData.message || 'Unable to load mission details.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối máy chủ.' };
+      return { success: false, message: e?.message || 'Server connection error.' };
     }
   }
 
@@ -83,9 +83,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message, submission_id: data.submission_id };
       }
-      return { success: false, message: data.message || 'Không thể gửi bằng chứng bài nộp.' };
+      return { success: false, message: data.message || 'Unable to submit mission proof.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi kết nối khi gửi bài.' };
+      return { success: false, message: e?.message || 'Connection error while submitting proof.' };
     }
   }
 
@@ -101,9 +101,9 @@ class MissionService {
         return { success: true, submissions: data.submissions || [] };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, submissions: [], message: errData.message || 'Không thể tải danh sách bài đã nộp.' };
+      return { success: false, submissions: [], message: errData.message || 'Unable to load your submissions.' };
     } catch (e: any) {
-      return { success: false, submissions: [], message: e?.message || 'Lỗi kết nối.' };
+      return { success: false, submissions: [], message: e?.message || 'Connection error.' };
     }
   }
 
@@ -121,9 +121,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message, missionId: data.missionId };
       }
-      return { success: false, message: data.message || 'Không thể tạo nhiệm vụ.' };
+      return { success: false, message: data.message || 'Unable to create mission.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi tạo nhiệm vụ.' };
+      return { success: false, message: e?.message || 'Network error while creating mission.' };
     }
   }
 
@@ -139,9 +139,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể cập nhật nhiệm vụ.' };
+      return { success: false, message: data.message || 'Unable to update mission.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi cập nhật.' };
+      return { success: false, message: e?.message || 'Network error while updating mission.' };
     }
   }
 
@@ -184,9 +184,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể cập nhật trạng thái hàng loạt.' };
+      return { success: false, message: data.message || 'Unable to batch update mission status.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi cập nhật trạng thái hàng loạt.' };
+      return { success: false, message: e?.message || 'Network error while batch updating status.' };
     }
   }
 
@@ -214,9 +214,9 @@ class MissionService {
           skippedCount: data.skippedCount,
         };
       }
-      return { success: false, message: data.message || 'Không thể xóa hàng loạt.' };
+      return { success: false, message: data.message || 'Unable to batch delete missions.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi xóa hàng loạt.' };
+      return { success: false, message: e?.message || 'Network error while batch deleting missions.' };
     }
   }
 
@@ -239,9 +239,9 @@ class MissionService {
         return { success: true, submissions: data.submissions || [] };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, submissions: [], message: errData.message || 'Không thể tải hàng chờ duyệt.' };
+      return { success: false, submissions: [], message: errData.message || 'Unable to load review queue.' };
     } catch (e: any) {
-      return { success: false, submissions: [], message: e?.message || 'Lỗi mạng.' };
+      return { success: false, submissions: [], message: e?.message || 'Network error.' };
     }
   }
 
@@ -269,9 +269,9 @@ class MissionService {
           rewardDelivered: data.rewardDelivered,
         };
       }
-      return { success: false, message: data.message || 'Không thể thực thi xét duyệt.' };
+      return { success: false, message: data.message || 'Unable to process submission review.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi duyệt hồ sơ.' };
+      return { success: false, message: e?.message || 'Network error while reviewing submission.' };
     }
   }
 
@@ -298,9 +298,9 @@ class MissionService {
           successCount: data.successCount,
         };
       }
-      return { success: false, message: data.message || 'Không thể duyệt hàng loạt hồ sơ.' };
+      return { success: false, message: data.message || 'Unable to batch approve submissions.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -324,9 +324,9 @@ class MissionService {
         return { success: true, codes: data.codes || [], stats: data.stats };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, codes: [], message: errData.message || 'Không thể tải kho mã.' };
+      return { success: false, codes: [], message: errData.message || 'Unable to load reward code pool.' };
     } catch (e: any) {
-      return { success: false, codes: [], message: e?.message || 'Lỗi mạng.' };
+      return { success: false, codes: [], message: e?.message || 'Network error.' };
     }
   }
 
@@ -348,9 +348,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message, count: data.count };
       }
-      return { success: false, message: data.message || 'Không thể nhập mã vào kho.' };
+      return { success: false, message: data.message || 'Unable to import reward codes.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi nhập mã.' };
+      return { success: false, message: e?.message || 'Network error while importing reward codes.' };
     }
   }
 
@@ -365,9 +365,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể xóa mã.' };
+      return { success: false, message: data.message || 'Unable to delete reward code.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -385,9 +385,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể xóa kho mã.' };
+      return { success: false, message: data.message || 'Unable to clear reward code pool.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -403,9 +403,9 @@ class MissionService {
         return { success: true, keys: data.keys || [] };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, keys: [], message: errData.message || 'Không thể tải khóa API.' };
+      return { success: false, keys: [], message: errData.message || 'Unable to load API keys.' };
     } catch (e: any) {
-      return { success: false, keys: [], message: e?.message || 'Lỗi mạng.' };
+      return { success: false, keys: [], message: e?.message || 'Network error.' };
     }
   }
 
@@ -431,9 +431,9 @@ class MissionService {
           total: data.total,
         };
       }
-      return { success: false, message: data.message || 'Không thể duyệt hàng loạt hồ sơ.' };
+      return { success: false, message: data.message || 'Unable to batch approve submissions.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -461,9 +461,9 @@ class MissionService {
           total: data.total,
         };
       }
-      return { success: false, message: data.message || 'Không thể từ chối hàng loạt hồ sơ.' };
+      return { success: false, message: data.message || 'Unable to batch reject submissions.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -487,9 +487,9 @@ class MissionService {
           key: data.key,
         };
       }
-      return { success: false, message: data.message || 'Không thể tạo khóa API.' };
+      return { success: false, message: data.message || 'Unable to create API key.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -505,9 +505,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể cập nhật khóa API.' };
+      return { success: false, message: data.message || 'Unable to update API key.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -522,9 +522,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể xóa khóa API.' };
+      return { success: false, message: data.message || 'Unable to delete API key.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng.' };
+      return { success: false, message: e?.message || 'Network error.' };
     }
   }
 
@@ -546,9 +546,9 @@ class MissionService {
         return { success: true, logs: data.logs || [] };
       }
       const errData = await res.json().catch(() => ({}));
-      return { success: false, logs: [], message: errData.message || 'Không thể tải nhật ký kiểm toán.' };
+      return { success: false, logs: [], message: errData.message || 'Unable to load audit logs.' };
     } catch (e: any) {
-      return { success: false, logs: [], message: e?.message || 'Lỗi mạng.' };
+      return { success: false, logs: [], message: e?.message || 'Network error.' };
     }
   }
 }

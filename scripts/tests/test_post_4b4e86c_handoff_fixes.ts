@@ -480,9 +480,8 @@ async function main() {
     assert(umv.includes('isLegacy168Only') && umv.includes('resolvedProtectionLabel'), 'UniversalMallView normalizes legacy exact 168H override while preserving custom Admin titles');
     assert(
       umv.includes('48h digital / 168h physical escrow') &&
-        umv.includes('Bảo hộ 48h hàng số / 168h vật lý') &&
         umv.includes('48h/168h'),
-      'UniversalMallView vault/guarantee cards mention 48h/168h in both VI and EN'
+      'UniversalMallView vault/guarantee cards mention 48h/168h escrow'
     );
   });
 

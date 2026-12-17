@@ -282,7 +282,7 @@ export const MissionsModule: React.FC = () => {
     }
   };
 
-  // --- Handlers: Toggle Status (Mở / Đóng - Hiện / Ẩn trên web) ---
+  // --- Handlers: Toggle Status (Open / Closed - Show / Hide on storefront) ---
   const handleToggleMissionStatus = async (m: Mission) => {
     const isCurrentlyActive = m.status === 'ACTIVE';
     const newStatus = isCurrentlyActive ? 'CLOSED' : 'ACTIVE';
@@ -651,7 +651,7 @@ export const MissionsModule: React.FC = () => {
       </div>
 
       {/* ========================================================= */}
-      {/* TAB 1: DANH SÁCH NHIỆM VỤ (CRUD & BATCH ACTIONS)         */}
+      {/* TAB 1: MISSIONS LIST (CRUD & BATCH ACTIONS)              */}
       {/* ========================================================= */}
       {activeTab === 'missions' && (
         <div className="space-y-3">
@@ -836,7 +836,7 @@ export const MissionsModule: React.FC = () => {
                             />
                           </td>
 
-                          {/* 2. Nhiệm Vụ & Kênh Đích */}
+                          {/* 2. Mission & Target Channel */}
                           <td className="w-[36%] py-2.5 px-3 overflow-hidden">
                             <div className="space-y-1">
                               <span
@@ -872,7 +872,7 @@ export const MissionsModule: React.FC = () => {
                             </div>
                           </td>
 
-                          {/* 3. Phần Thưởng */}
+                          {/* 3. Rewards */}
                           <td className="w-[14%] py-2.5 px-3 whitespace-nowrap overflow-hidden">
                             {m.reward_type === 'CODE' ? (
                               <div>
@@ -895,7 +895,7 @@ export const MissionsModule: React.FC = () => {
                             )}
                           </td>
 
-                          {/* 4. Tiến Độ & Quota */}
+                          {/* 4. Progress & Quota */}
                           <td className="w-[22%] py-2.5 px-3 overflow-hidden">
                             <div className="space-y-1 text-[11px]">
                               <div className="flex items-center gap-1.5 text-[10px] text-slate-300 font-medium flex-wrap">
@@ -933,7 +933,7 @@ export const MissionsModule: React.FC = () => {
                             </div>
                           </td>
 
-                          {/* 5. Trạng Thái: Đóng / Mở (Hiển thị web) Toggle */}
+                          {/* 5. Status: Closed / Open (Storefront visibility) Toggle */}
                           <td className="w-[18%] py-2.5 px-3 text-center whitespace-nowrap">
                             <div className="flex flex-col items-center justify-center">
                               <button
@@ -972,7 +972,7 @@ export const MissionsModule: React.FC = () => {
                             </div>
                           </td>
 
-                          {/* 6. Thao Tác */}
+                          {/* 6. Actions */}
                           <td className="w-[10%] py-2.5 pr-3 pl-1 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1">
                               <button
@@ -1006,7 +1006,7 @@ export const MissionsModule: React.FC = () => {
       )}
 
       {/* ========================================================= */}
-      {/* TAB 2: HÀNG CHỜ DUYỆT (SUBMISSIONS QUEUE)                 */}
+      {/* TAB 2: SUBMISSIONS REVIEW QUEUE                           */}
       {/* ========================================================= */}
       {activeTab === 'submissions' && (
         <div className="space-y-4">
@@ -1200,7 +1200,7 @@ export const MissionsModule: React.FC = () => {
       )}
 
       {/* ========================================================= */}
-      {/* TAB 3: KHO MÃ THƯỞNG (CODE POOLS)                         */}
+      {/* TAB 3: REWARD CODE POOLS                                  */}
       {/* ========================================================= */}
       {activeTab === 'pools' && (
         <div className="space-y-6">
@@ -1333,7 +1333,7 @@ export const MissionsModule: React.FC = () => {
       )}
 
       {/* ========================================================= */}
-      {/* TAB 4: KHÓA AI & NHẬT KÝ KIỂM TOÁN                        */}
+      {/* TAB 4: AI KEYS & AUDIT LOGS                               */}
       {/* ========================================================= */}
       {activeTab === 'ai_keys' && (
         <div className="space-y-6">
@@ -1556,7 +1556,7 @@ export const MissionsModule: React.FC = () => {
       )}
 
       {/* ========================================================= */}
-      {/* MODAL: TẠO / SỬA NHIỆM VỤ                                 */}
+      {/* MODAL: CREATE / EDIT MISSION                              */}
       {/* ========================================================= */}
       {isMissionModalOpen && editingMission && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
@@ -1669,7 +1669,7 @@ export const MissionsModule: React.FC = () => {
                 )}
               </div>
 
-              {/* Lên lịch giờ bắt đầu & kết thúc */}
+              {/* Schedule start & end time */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-muted/30 border border-border/60">
                 <div>
                   <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldStartTime')}</label>
@@ -1834,7 +1834,7 @@ export const MissionsModule: React.FC = () => {
       )}
 
       {/* ========================================================= */}
-      {/* MODAL: TỪ CHỐI BÀI NỘP                                   */}
+      {/* MODAL: REJECT SUBMISSION                                  */}
       {/* ========================================================= */}
       {rejectingSubId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">

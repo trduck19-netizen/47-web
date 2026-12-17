@@ -214,7 +214,7 @@ export async function fetchShopRiskBatches(params: {
 
 /**
  * Prefetch shop risk in background (e.g., when cart items exist before opening CartDrawerModal)
- * Eliminates B12 "Đang kiểm tra trạng thái an toàn..." lag on drawer open while keeping fail-closed behavior.
+ * Eliminates B12 "Checking safety status..." lag on drawer open while keeping fail-closed behavior.
  */
 export function prefetchShopRisk(sellerKey: string, productKey = ''): void {
   if (!sellerKey && !productKey) return;

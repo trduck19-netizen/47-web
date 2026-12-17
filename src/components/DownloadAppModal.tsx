@@ -38,7 +38,7 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Mở tính năng tải APK chạy theo cơ chế Live WebView đồng bộ 100% thời gian thực
+  // Enable APK download running Live WebView with 100% real-time sync
   const SHOW_APK_DOWNLOAD = true;
 
   useEffect(() => {
@@ -306,7 +306,7 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: Direct APK Download (Tạm thời ẩn, kích hoạt lại khi bật SHOW_APK_DOWNLOAD) */}
+          {/* TAB 2: Direct APK Download (hidden when SHOW_APK_DOWNLOAD is false) */}
           {SHOW_APK_DOWNLOAD && activeTab === 'apk' && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-card border border-border text-center space-y-3">

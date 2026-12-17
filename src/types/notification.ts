@@ -5,7 +5,7 @@ export interface EmailSubscription {
   notifyFollowedCodes: boolean;
   notifyGiveaways: boolean;
   notifySales: boolean;
-  subscribedGames: string[]; // Danh sách game slugs đang theo dõi
+  subscribedGames: string[]; // Followed game slugs
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;

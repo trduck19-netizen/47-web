@@ -1,7 +1,7 @@
 /**
  * Cross-tab Session, Wallet & Theme Synchronizer
- * Đồng bộ tức thì giữa Tab Sàn Mua Sắm (/) và Tab Cổng Người Bán (/seller)
- * trên cùng origin qua BroadcastChannel + fallback window storage event.
+ * Instantly syncs Storefront (/) and Seller Portal (/seller) tabs
+ * on the same origin via BroadcastChannel with window storage event fallback.
  */
 
 export type CrossTabEventType =

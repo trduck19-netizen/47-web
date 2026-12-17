@@ -6,11 +6,11 @@ export interface WheelSlice {
   value: number | string;
   color: string;
   textColor: string;
-  probability: number; // Tỷ lệ xuất hiện (trọng số)
+  probability: number; // Selection probability weight
   codeContent?: string;
-  codesList?: string[]; // Danh sách mã code dự trữ để phát dần
-  totalCodesCount?: number; // Tổng số mã đã nạp
-  remainingCodesCount?: number; // Số mã còn lại trong kho
+  codesList?: string[]; // Reserve code pool for sequential dispensing
+  totalCodesCount?: number; // Total codes loaded
+  remainingCodesCount?: number; // Remaining codes in stock
 }
 
 export interface DailyReward {
@@ -44,37 +44,37 @@ export interface GrowthConfig {
   isEnabled: boolean;
   lastUpdated?: string;
 
-  // 1. Gói Quà Tân Thủ (Welcome Bonus Package)
+  // 1. Welcome Bonus Package
   welcomeBonusEnabled: boolean;
   welcomeBonusCore: number;
   welcomeBonusSpins: number;
 
-  // 2. Ưu Đãi Nạp Đầu (First Deposit Bonus)
+  // 2. First Deposit Bonus
   firstDepositBonusEnabled: boolean;
-  firstDepositBonusPercent: number; // vd: 20 (%)
+  firstDepositBonusPercent: number; // e.g. 20 (%)
   firstDepositVipCode?: string;
 
-  // 3. Cơ Chế Mời Bạn & Hoa Hồng (Referral & Commissions)
+  // 3. Referral & Commissions
   referralEnabled: boolean;
-  referralCommissionPercent: number; // vd: 10 (%) hoa hồng nạp
-  refereeBonusCore: number; // Tặng bạn mới khi nhập mã mời: vd: 5,000 Core
-  referrerBonusCore: number; // Thưởng người mời mỗi lượt bạn đăng ký: vd: 5,000 Core
-  referrerBonusSpins: number; // Thưởng lượt quay: vd: 1 lượt quay
+  referralCommissionPercent: number; // e.g. 10 (%) deposit commission
+  refereeBonusCore: number; // Bonus for new user entering invite code (e.g. 5,000 Core)
+  referrerBonusCore: number; // Bonus for referrer per successful signup (e.g. 5,000 Core)
+  referrerBonusSpins: number; // Bonus spins awarded (e.g. 1 spin)
 
-  // 4. Vòng Quay May Mắn (Gamified Lucky Wheel)
+  // 4. Gamified Lucky Wheel
   wheelEnabled: boolean;
-  dailyFreeSpins: number; // Số lượt quay miễn phí mỗi ngày (vd: 1)
-  costPerSpinCore: number; // Giá mua thêm lượt quay bằng Core (vd: 10,000 Core, 0 = không cho mua)
+  dailyFreeSpins: number; // Free daily spins (e.g. 1)
+  costPerSpinCore: number; // Cost per extra spin in Core (e.g. 10,000 Core; 0 = disabled)
   slices: WheelSlice[];
 
-  // 5. Điểm Danh Chuỗi Ngày (Daily Check-in Streak)
+  // 5. Daily Check-in Streak
   checkInEnabled: boolean;
   dailyRewards: DailyReward[];
 
-  // 6. Mở Khóa Mốc Giới Thiệu (Milestones)
+  // 6. Referral Milestones
   milestones: MilestoneTier[];
 
-  // 7. Bảng Xếp Hạng Đua Top (Leaderboard Contests)
+  // 7. Leaderboard Contests
   leaderboardEnabled: boolean;
   leaderboardTitle: string;
   leaderboardSubtitle: string;
@@ -89,18 +89,18 @@ export interface UserGrowthData {
   lastFreeSpinDate?: string; // YYYY-MM-DD
   totalSpinsCount: number;
 
-  // Điểm danh
+  // Check-in streak
   checkInStreak: number;
   lastCheckInDate?: string; // YYYY-MM-DD
 
-  // Giới thiệu
+  // Referral stats
   referralCode: string;
   referredBy?: string;
   totalInvitedCount: number;
   totalCommissionEarned: number;
   claimedMilestoneIds: string[];
 
-  // Lịch sử quà
+  // Reward history
   spinHistory: { id: string; timestamp: string; sliceLabel: string; reward: string }[];
   claimedGifts: { id: string; timestamp: string; title: string; reward: string }[];
 }

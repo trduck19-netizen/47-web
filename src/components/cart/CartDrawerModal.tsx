@@ -501,7 +501,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
     };
   }, [isOpen, currentUser?.id, currentUser?.session_token, syncCartState]);
 
-  // Gợi ý mua kèm hàng số cùng gian hàng khi giỏ có hàng vật lý (§4)
+  // Cross-sell digital items from the same shop when cart contains physical goods (§4)
   const [crossSellMap, setCrossSellMap] = useState<Record<string, any[]>>({});
 
   useEffect(() => {
@@ -3073,7 +3073,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                               </div>
                             )
                           ) : (
-                              /* Đơn con đã hoàn tất */
+                              /* Sub-order completed */
                               co.product_type === 'physical' ? (
                                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 space-y-1">
                                   <div className="text-[10px] font-semibold text-amber-800 dark:text-amber-400 uppercase flex items-center gap-1.5">
@@ -3453,7 +3453,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
                         })}
                       </div>
 
-                      {/* Gợi Ý Mua Kèm Hàng Số Cùng Gian Hàng (Cross-sell) */}
+                      {/* Same-Shop Digital Add-On Suggestions (Cross-sell) */}
                       {!isStoreBlocked && crossSellMap[store.sellerId] && crossSellMap[store.sellerId].length > 0 && (
                         <div className="p-3 bg-orange-50/50 dark:bg-slate-800/40 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
                           <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -3791,7 +3791,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
-            {/* Thông báo phân loại thanh toán COD theo loại hàng */}
+            {/* COD payment eligibility notice by product type */}
             {cartItems.every((i) => (i.productType || 'digital') === 'digital') ? (
               <div className="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400 text-[11px] flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -3804,7 +3804,7 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
               </div>
             )}
 
-            {/* Kênh thanh toán & Mã Sàn (Core: Gộp Sàn + Shop | Direct: QR / Crypto / Alipay) */}
+            {/* Payment channels & platform vouchers (Core: Platform + Shop stack | Direct: QR / Crypto / Alipay) */}
             {(() => {
               const anyStoreCrypto = eligibleStores.some((s) => storeGatewayMeta[s.sellerId]?.crypto);
               const anyStoreAlipay = eligibleStores.some((s) => storeGatewayMeta[s.sellerId]?.alipay);

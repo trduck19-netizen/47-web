@@ -1,9 +1,9 @@
 import type { StoreProduct } from '../types/game';
 
 /**
- * Danh sách sản phẩm mẫu đa ngành chuẩn E-Commerce
- * Đã làm sạch 100% dữ liệu mẫu demo theo lệnh Chủ sở hữu.
- * Hệ thống chỉ hiển thị sản phẩm thật được lưu trữ từ CSDL D1.
+ * Multi-industry e-commerce preset product catalog.
+ * Demo preset records have been cleared per owner policy.
+ * The platform renders only real products stored in the D1 database.
  */
 
 export const INDUSTRY_PRESET_PRODUCTS: Record<string, StoreProduct[]> = {
@@ -15,7 +15,7 @@ export const INDUSTRY_PRESET_PRODUCTS: Record<string, StoreProduct[]> = {
 };
 
 /**
- * Lấy danh sách sản phẩm mẫu theo ngành hàng (luôn trả về mảng rỗng để ưu tiên hàng thật từ D1)
+ * Return preset products by industry ID (always returns an empty array so live D1 catalog takes priority).
  */
 export function getIndustryPresetProducts(industryId: string): StoreProduct[] {
   if (INDUSTRY_PRESET_PRODUCTS[industryId]) {

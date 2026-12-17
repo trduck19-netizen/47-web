@@ -1,6 +1,6 @@
 /**
  * Client Address Service
- * Giao tiếp với API /api/user/addresses để quản lý sổ địa chỉ nhận hàng trên D1.
+ * Communicates with /api/user/addresses to manage the delivery address book in D1.
  */
 
 export interface UserAddress {
@@ -40,7 +40,7 @@ class AddressService {
   }
 
   /**
-   * Lấy danh sách địa chỉ của người dùng
+   * Fetches the user's saved delivery addresses
    */
   public async getAddresses(): Promise<UserAddress[]> {
     if (typeof window === 'undefined') return [];
@@ -61,7 +61,7 @@ class AddressService {
   }
 
   /**
-   * Thêm địa chỉ nhận hàng mới
+   * Adds a new delivery address
    */
   public async createAddress(payload: CreateAddressPayload): Promise<{ success: boolean; message: string; address?: UserAddress }> {
     try {
@@ -73,12 +73,12 @@ class AddressService {
       const data = await res.json();
       return data;
     } catch (err: any) {
-      return { success: false, message: err?.message || 'Lỗi kết nối khi thêm địa chỉ.' };
+      return { success: false, message: err?.message || 'Connection error while adding address.' };
     }
   }
 
   /**
-   * Cập nhật địa chỉ nhận hàng
+   * Updates an existing delivery address
    */
   public async updateAddress(id: string, payload: Partial<CreateAddressPayload>): Promise<{ success: boolean; message: string; address?: UserAddress }> {
     try {
@@ -90,12 +90,12 @@ class AddressService {
       const data = await res.json();
       return data;
     } catch (err: any) {
-      return { success: false, message: err?.message || 'Lỗi kết nối khi cập nhật địa chỉ.' };
+      return { success: false, message: err?.message || 'Connection error while updating address.' };
     }
   }
 
   /**
-   * Xóa địa chỉ nhận hàng
+   * Deletes a delivery address
    */
   public async deleteAddress(id: string): Promise<{ success: boolean; message: string }> {
     try {
@@ -106,12 +106,12 @@ class AddressService {
       const data = await res.json();
       return data;
     } catch (err: any) {
-      return { success: false, message: err?.message || 'Lỗi kết nối khi xóa địa chỉ.' };
+      return { success: false, message: err?.message || 'Connection error while deleting address.' };
     }
   }
 
   /**
-   * Đặt địa chỉ làm mặc định
+   * Sets a delivery address as default
    */
   public async setDefaultAddress(id: string): Promise<{ success: boolean; message: string }> {
     try {
@@ -122,7 +122,7 @@ class AddressService {
       const data = await res.json();
       return data;
     } catch (err: any) {
-      return { success: false, message: err?.message || 'Lỗi kết nối khi đặt địa chỉ mặc định.' };
+      return { success: false, message: err?.message || 'Connection error while setting default address.' };
     }
   }
 }

@@ -237,10 +237,10 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
         </button>
       </div>
 
-      {/* Tab 1: Quà Tân Thủ & Ưu Đãi Nạp Đầu */}
+      {/* Tab 1: Welcome Pack & First Deposit Bonus */}
       {activeTab === 'welcome' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Section 1: Gói Quà Tân Thủ */}
+          {/* Section 1: Welcome Gift Pack */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -292,7 +292,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             </div>
           </div>
 
-          {/* Section 2: Ưu Đãi Nạp Đầu (First Deposit Bonus) */}
+          {/* Section 2: First Deposit Bonus */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
@@ -354,7 +354,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
         </div>
       )}
 
-      {/* Tab 2: Mời Bạn & Hoa Hồng (Referral & Commissions) */}
+      {/* Tab 2: Referral & Commissions */}
       {activeTab === 'referral' && (
         <div className="space-y-4">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
@@ -445,7 +445,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             </div>
           </div>
 
-          {/* Mốc Giới Thiệu (Milestones) */}
+          {/* Referral Milestones */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3 shadow-sm">
             <span className="font-bold text-slate-900 dark:text-white text-sm block">
               {t('admGrowthExt.grwMilestonesHeading')}
@@ -505,7 +505,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
         </div>
       )}
 
-      {/* Tab 3: Vòng Quay May Mắn (Lucky Wheel Gamification) */}
+      {/* Tab 3: Lucky Wheel Gamification */}
       {activeTab === 'wheel' && (
         <div className="space-y-4">
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
@@ -637,7 +637,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
         </div>
       )}
 
-      {/* Tab 4: Điểm Danh 7 Ngày (Daily Check-in Streak) */}
+      {/* Tab 4: 7-Day Daily Check-in Streak */}
       {activeTab === 'checkin' && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -708,7 +708,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
         </div>
       )}
 
-      {/* Tab 5: Bảng Xếp Hạng Đua Top (Leaderboard Contests) */}
+      {/* Tab 5: Leaderboard Contests */}
       {activeTab === 'leaderboard' && (
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -755,7 +755,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             </div>
           </div>
 
-          {/* Cơ cấu giải thưởng */}
+          {/* Prize tier structure */}
           <div className="space-y-2 pt-2">
             <span className="font-bold text-slate-900 dark:text-white text-xs block">
               {t('admGrowthExt.grwPrizesHeading')}

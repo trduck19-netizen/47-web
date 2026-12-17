@@ -101,7 +101,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
           if (until > Date.now()) {
             return true;
           } else {
-            // Tự động xóa cờ snooze đã hết hạn
+            // Automatically clear expired snooze flag
             localStorage.removeItem(MARKETING_SNOOZE_KEY);
           }
         }
@@ -121,14 +121,14 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     }
     if (dismissTimerRef.current) clearTimeout(dismissTimerRef.current);
     dismissTimerRef.current = setTimeout(() => {
-      // Chỉ ẩn khi ID thông báo đang đóng vẫn là ID hiện tại (tránh ghi đè khi thông báo thật mới vừa hiển thị)
+      // Only hide when the closing toast ID still matches the active ID (avoids hiding a newly shown real event)
       if (currentNotificationIdRef.current === dismissingId) {
         setIsVisible(false);
         setIsExiting(false);
         setNotification(null);
         currentNotificationIdRef.current = null;
       }
-      // Sau khi thông báo hiện tại đóng, chỉ duy trì vòng lặp nếu marketing FOMO vẫn đang BẬT
+      // After closing the current toast, only keep the loop running if FOMO marketing is still enabled
       const activeCfg = marketingService.getConfig();
       if (activeCfg.isEnabled) {
         const nextDelay = marketingService.hasPendingRealEvent() ? 1200 : 1500;
@@ -159,16 +159,16 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     const isTest = Boolean(notif.id && notif.id.startsWith('test_'));
     if (!isTest && !marketingService.isTypeEnabled(notif.type, notif.itemType)) return;
 
-    // Yêu cầu 2: Bỏ qua tuyệt đối nếu ID sự kiện này đã từng hiển thị trên trình duyệt này
+    // Requirement 2: Strictly skip if this event ID was already shown in this browser
     if (notif.id && marketingService.isNotificationProcessed(notif.id)) {
       return;
     }
 
-    // Yêu cầu 1: Chống spam sao chép 20 giây tối đa 1 thông báo cho mỗi người dùng (khóa = tên đã che + loại thao tác)
+    // Requirement 1: Anti-spam copy cooldown of 20s max 1 toast per user (key = masked name + action type)
     if (notif.type === 'COPY_CODE') {
       const userKey = notif.userName || 'guest';
       if (!marketingService.canDisplayActionNotification(userKey, 'COPY_CODE', 20000)) {
-        return; // Chặn hiển thị thông báo do đang trong cooldown 20s
+        return; // Suppress toast while inside the 20s cooldown
       }
       marketingService.recordActionNotificationDisplayed(userKey, 'COPY_CODE');
     }
@@ -207,7 +207,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       if (deletedStoreSet.has(notif.productId) || deletedUtilSet.has(notif.productId) || deletedGwSet.has(notif.productId)) {
         return;
       }
-      // QUY TẮC BẮT BUỘC TỪ NGƯỜI DÙNG: Chỉ thông báo những mục còn hàng đang bán trên web
+      // MANDATORY RULE: Only announce items that are currently in stock and active on the site
       const realStock = marketingService.getRealStockFor(notif.productId);
       if (realStock <= 0) {
         return;
@@ -232,7 +232,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       marketingService.removeSlotEvent(finalNotif.id);
     }
 
-    // Luôn ưu tiên tăng giảm số lượng của web theo thông báo nổ (bảo toàn 1 - 1 tuyệt đối cho cả thật và ảo):
+    // Always synchronize site counters with fired toasts (strict 1-to-1 parity for both real and virtual events):
     marketingService.recordToastFiredTime();
     if (notif.productId) {
       marketingService.notifyStockChanged(notif.productId, marketingService.getDisplayStock(notif.productId));
@@ -293,12 +293,12 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         return;
       }
 
-      // Thời lượng hiển thị phải nhỏ hơn nhịp khe 10s: tối đa 4 giây để chống chồng chéo
+      // Display duration must be shorter than the 10s slot cadence: max 4s to prevent overlap
       const maxDisplayDurationMs = 4000;
       const displayDurationMs = Math.min(maxDisplayDurationMs, Math.max(2500, Number(config.displayDuration) * 1000 || 4000));
 
       // =========================================================================
-      // 1. LOCAL REAL USER EVENTS (Local click feedback - Top Priority, vượt khe)
+      // 1. LOCAL REAL USER EVENTS (Local click feedback - Top Priority, bypasses slot schedule)
       // =========================================================================
       const calibratedNow = marketingService.getCalibratedNow();
       const { dayStartMs, currentSlotIndex } = marketingService.getVnDayAnchor(calibratedNow);
@@ -307,20 +307,20 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         const nextRealEvent = marketingService.peekRealEvent();
         if (nextRealEvent) {
           marketingService.popRealEvent();
-          // Kiểm tra chống lặp: Không hiển thị nếu ID sự kiện thật đã từng hiển thị
+          // Deduplication check: Do not show if this real event ID has already been displayed
           if (nextRealEvent.id && marketingService.isNotificationProcessed(nextRealEvent.id)) {
             if (timerRef.current) clearTimeout(timerRef.current);
             timerRef.current = setTimeout(() => scheduleRef.current(), 100);
             return;
           }
-          // Kiểm tra chống spam sao chép 20s theo người dùng
+          // Enforce per-user 20s anti-spam copy cooldown
           if (nextRealEvent.type === 'COPY_CODE' && !marketingService.canDisplayActionNotification(nextRealEvent.userName || '', 'COPY_CODE', 20000)) {
             if (timerRef.current) clearTimeout(timerRef.current);
             timerRef.current = setTimeout(() => scheduleRef.current(), 100);
             return;
           }
 
-          // Yêu cầu 2: Đánh dấu khe hiện tại đã được phục vụ bởi sự kiện thật & loại khỏi bảng khe để không hiện lần 2 qua đường khe
+          // Requirement 2: Mark the current slot as served by a real event and drop it from the slot table to avoid duplicate display
           lastDisplayedSlotRef.current = currentSlotIndex;
           if (nextRealEvent.id) {
             marketingService.removeSlotEvent(nextRealEvent.id);
@@ -335,27 +335,27 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
       // =========================================================================
       // 2. AUTHORITATIVE SERVER LEDGER EVENTS (Slot Clock Synchronized Engine)
-      // Mọi trình duyệt hiển thị sự kiện của KHE HIỆN TẠI theo đồng hồ đã hiệu chuẩn.
-      // Cùng một khe thì cùng một thông báo trên mọi máy. Không phát lại ngẫu nhiên.
-      // Trình duyệt mới mở và tab ẩn quay lại đều bắt đầu từ khe hiện tại.
+      // Every browser displays the CURRENT SLOT event using the calibrated clock.
+      // The same slot yields the same notification across all clients. No random replay.
+      // Newly opened browsers and resumed background tabs both start from the current slot.
       // =========================================================================
-      const slotDurationMs = 10000; // Chu kỳ khe 10s cố định toàn hệ thống
+      const slotDurationMs = 10000; // Fixed system-wide 10s slot interval
       const slotStartMs = dayStartMs + currentSlotIndex * slotDurationMs;
       const slotEndMs = slotStartMs + slotDurationMs;
-      const slotFireTimeMs = slotStartMs + 1500; // Giây 1.5 của khe
-      const slotHideTimeMs = slotFireTimeMs + displayDurationMs; // Giây 5.5 (thời lượng 4s)
+      const slotFireTimeMs = slotStartMs + 1500; // 1.5s mark within the slot
+      const slotHideTimeMs = slotFireTimeMs + displayDurationMs; // 5.5s mark (4s duration)
 
-      // Trường hợp A: Khe này ĐÃ ĐƯỢC HIỂN THỊ trên trình duyệt này
+      // Case A: This slot was ALREADY DISPLAYED on this browser
       if (lastDisplayedSlotRef.current === currentSlotIndex) {
-        // Đã hiển thị trong khe này -> Chờ tới giây 1.5 của khe kế tiếp
+        // Already displayed in this slot -> Wait until the 1.5s mark of the next slot
         const msToNextSlot = Math.max(300, slotEndMs - calibratedNow + 1500);
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(() => scheduleRef.current(), msToNextSlot);
         return;
       }
 
-      // Trường hợp B: Khe này CHƯA HIỂN THỊ trên trình duyệt này
-      // B.1: Chưa đến giờ nổ của khe hiện tại
+      // Case B: This slot has NOT YET BEEN DISPLAYED on this browser
+      // B.1: Current slot fire time has not arrived yet
       if (calibratedNow < slotFireTimeMs) {
         const msWait = Math.max(50, slotFireTimeMs - calibratedNow);
         if (timerRef.current) clearTimeout(timerRef.current);
@@ -363,10 +363,10 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         return;
       }
 
-      // B.2: Đang nằm trong cửa sổ hiển thị hợp lệ của khe hiện tại (từ 1.5s đến 8.0s của khe 10s)
+      // B.2: Inside the valid display window of the current slot (1.5s to 8.0s of the 10s slot)
       if (calibratedNow >= slotFireTimeMs && calibratedNow < slotEndMs - 2000) {
         let currentSlotEvt = marketingService.getCurrentSlotEvent(currentSlotIndex);
-        // Fallback: Nếu chưa khớp slotIndex, lấy sự kiện kế tiếp trong hàng đợi sổ máy chủ để đảm bảo không bị rỗng khe
+        // Fallback: If no exact slotIndex match, pick the next event from the server ledger queue so the slot is not empty
         if (!currentSlotEvt) {
           currentSlotEvt = marketingService.getNextLedgerEvent() || marketingService.getLatestLedgerEvent();
         }
@@ -375,12 +375,12 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
           const datasets = getDatasets();
           let isValid = true;
 
-          // Yêu cầu 2: Bỏ qua tuyệt đối nếu sự kiện này đã hiển thị trên trình duyệt này
+          // Requirement 2: Strictly skip if this event was already displayed on this browser
           if (currentSlotEvt.id && marketingService.isNotificationProcessed(currentSlotEvt.id)) {
             isValid = false;
           }
 
-          // Yêu cầu 1: Bỏ qua nếu là sự kiện sao chép đang trong cooldown 20s của người dùng đó
+          // Requirement 1: Skip if this copy event is within the 20s cooldown for that user
           if (currentSlotEvt.type === 'COPY_CODE' && !marketingService.canDisplayActionNotification(currentSlotEvt.userName || '', 'COPY_CODE', 20000)) {
             isValid = false;
           }
@@ -423,7 +423,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
           if (isValid) {
             lastDisplayedSlotRef.current = currentSlotIndex;
-            // Bù hiển thị ngay trong cửa sổ còn lại của khe (tối thiểu 2s, tối đa 4s)
+            // Catch-up display within the remaining slot window (min 2s, max 4s)
             const remainingDurationMs = Math.min(displayDurationMs, Math.max(2000, slotEndMs - calibratedNow - 500));
             displayNotification(currentSlotEvt, remainingDurationMs);
             const msToNextSlot = Math.max(1000, slotEndMs - calibratedNow + 1500);
@@ -432,8 +432,8 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
             return;
           }
         } else {
-          // Chưa có sự kiện cho khe hiện tại từ sổ máy chủ:
-          // Thử lại nhanh sau 500ms nếu vẫn còn trong cửa sổ khe để chờ poller tải về bù
+          // No event yet for the current slot from the server ledger:
+          // Retry quickly after 500ms while still inside the slot window to wait for poller backfill
           if (calibratedNow < slotEndMs - 2500) {
             if (timerRef.current) clearTimeout(timerRef.current);
             timerRef.current = setTimeout(() => scheduleRef.current(), 500);
@@ -442,8 +442,8 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         }
       }
 
-      // B.3: Đã thực sự quá cửa sổ hiển thị của khe hiện tại (sau giây 8.0 của khe)
-      // Nếu là lần đầu mở web (chưa có thông báo nào hiển thị), lập tức phát sự kiện mới nhất để đảm bảo thông báo đầu tiên <= 20s (thực tế ~3-4s)
+      // B.3: Past the valid display window of the current slot (after 8.0s)
+      // On initial visit (no toast shown yet), fire the latest event immediately so first toast arrives within <= 20s (~3-4s typical)
       if (lastDisplayedSlotRef.current === -1) {
         const welcomeEvt = marketingService.getLatestLedgerEvent() || marketingService.getCurrentSlotEvent(currentSlotIndex);
         if (welcomeEvt && !marketingService.isNotificationProcessed(welcomeEvt.id || '')) {
@@ -456,7 +456,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         }
       }
 
-      // Đánh dấu bỏ qua khe này để TUYỆT ĐỐI KHÔNG PHÁT LẠI (chống trùng theo khe, không replay ngẫu nhiên)
+      // Mark this slot as skipped to STRICTLY PREVENT REPLAY (slot deduplication, no random replay)
       lastDisplayedSlotRef.current = currentSlotIndex;
       const msToNextSlot = Math.max(500, slotEndMs - calibratedNow + 1500);
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -503,7 +503,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     return () => window.removeEventListener('pine_clear_marketing_snooze', handleClearSnooze);
   }, []);
 
-  // Đồng bộ đa tab: Lắng nghe sự kiện đã hiển thị từ các tab khác trong cùng trình duyệt
+  // Cross-tab sync: Listen for events already shown in other tabs of the same browser
   useEffect(() => {
     const handleNotifProcessed = (e: any) => {
       const detail = e.detail;
@@ -550,7 +550,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       if (isTabHiddenRef.current || isSnoozed()) return;
       if (!currentNotificationIdRef.current) {
         if (timerRef.current) clearTimeout(timerRef.current);
-        // Bù hiển thị ngay lập tức trong cửa sổ khe khi sự kiện sổ máy chủ vừa về
+        // Immediately catch up inside the slot window once server ledger events arrive
         scheduleRef.current();
       }
     };
@@ -570,7 +570,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
     let isMounted = true;
 
-    // 1. Initial Welcome Toast: Kích hoạt ngay sau initialDelay từ sự kiện sổ server (đảm bảo <= 20s, mặc định 3s)
+    // 1. Initial Welcome Toast: Trigger right after initialDelay from server ledger events (ensures <= 20s, default 3s)
     const initDelaySec = Math.max(1, Math.min(10, Number(config.initialDelay) || 3));
     initialWelcomeTimerRef.current = setTimeout(() => {
       if (!isMounted || isTabHiddenRef.current || isSnoozed()) return;
@@ -820,14 +820,15 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     if (!trimmed) return t('mall.socialToast.customer');
     if (!shouldTranslateFromVi) return trimmed;
 
-    const guestMatch = trimmed.match(/^Khách\s*#(.*)$/i);
+    const guestMatch = trimmed.match(/^Kh[a\u00e1]ch\s*#(.*)$/i);
     if (guestMatch) {
       return t('mall.socialToast.guestPrefix', { code: guestMatch[1].trim() });
     }
-    if (/^Khách hàng$/i.test(trimmed)) return t('mall.socialToast.customer');
-    if (/^Khách$/i.test(trimmed)) return t('mall.socialToast.guest');
-    if (/^Thành viên$/i.test(trimmed)) return t('mall.socialToast.member');
-    if (/^Hệ thống$/i.test(trimmed)) return t('mall.socialToast.system');
+    const actorAscii = normalizeAsciiLower(trimmed);
+    if (actorAscii === 'khach hang') return t('mall.socialToast.customer');
+    if (actorAscii === 'khach') return t('mall.socialToast.guest');
+    if (actorAscii === 'thanh vien') return t('mall.socialToast.member');
+    if (actorAscii === 'he thong') return t('mall.socialToast.system');
     return trimmed;
   };
 
@@ -835,10 +836,10 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     const trimmed = (rawAmount || '').trim();
     if (!shouldTranslateFromVi || !trimmed) return trimmed;
     return trimmed
-      .replace(/(\d{1,3}(?:\.\d{3})+)\s*[đ₫]/gi, (_m, digits: string) =>
+      .replace(/(\d{1,3}(?:\.\d{3})+)\s*[\u0111\u20ab]/gi, (_m, digits: string) =>
         formatCurrency(Number(digits.replace(/\./g, '')))
       )
-      .replace(/(\d+)\s*[đ₫]/gi, (_m, digits: string) => formatCurrency(Number(digits)));
+      .replace(/(\d+)\s*[\u0111\u20ab]/gi, (_m, digits: string) => formatCurrency(Number(digits)));
   };
 
   const localizeToastItemTitle = (rawTitle?: string): string => {
@@ -867,13 +868,13 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
     }
 
     return resolved
-      .replace(/\s*-\s*Nạp Game\s*&\s*Gói Quà Tặng/gi, ` - ${t('sfCoreExt.toastTopupGiftSuffix')}`)
-      .replace(/^Code riêng\s+/i, `${t('sfCoreExt.toastExclusiveCodePrefix')} `)
-      .replace(/^Sự kiện\s+/i, `${t('sfCoreExt.toastEventPrefix')} `)
-      .replace(/^Gói Quà Tặng\s*#(\d+)/i, (_m, num: string) => t('sfCoreExt.toastGiftPackageNum', { num }))
-      .replace(/^Mã Quà Tặng Mặc Định$/i, t('sfCoreExt.toastDefaultGiftcode'))
-      .replace(/^Gói nạp\s+/i, `${t('sfCoreExt.toastTopupPackPrefix')} `)
-      .replace(/^Thẻ nạp\s+/i, `${t('sfCoreExt.toastTopupCardPrefix')} `);
+      .replace(/\s*-\s*N\u1ea1p Game\s*&\s*G\u00f3i Qu\u00e0 T\u1eb7ng/gi, ` - ${t('sfCoreExt.toastTopupGiftSuffix')}`)
+      .replace(/^Code ri\u00eang\s+/i, `${t('sfCoreExt.toastExclusiveCodePrefix')} `)
+      .replace(/^S\u1ef1 ki\u1ec7n\s+/i, `${t('sfCoreExt.toastEventPrefix')} `)
+      .replace(/^G\u00f3i Qu\u00e0 T\u1eb7ng\s*#(\d+)/i, (_m, num: string) => t('sfCoreExt.toastGiftPackageNum', { num }))
+      .replace(/^M\u00e3 Qu\u00e0 T\u1eb7ng M\u1eb7c \u0110\u1ecbnh$/i, t('sfCoreExt.toastDefaultGiftcode'))
+      .replace(/^G\u00f3i n\u1ea1p\s+/i, `${t('sfCoreExt.toastTopupPackPrefix')} `)
+      .replace(/^Th\u1ebb n\u1ea1p\s+/i, `${t('sfCoreExt.toastTopupCardPrefix')} `);
   };
 
   // Dynamic message localization (6-language storefront) - Pure computation, zero hooks
@@ -1062,20 +1063,20 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   const getDisplayTimeAgo = () => {
     if (!notification?.timeAgo) return '';
     const raw = notification.timeAgo.trim();
-    const lower = raw.toLowerCase();
+    const lower = normalizeAsciiLower(raw);
 
-    if (lower === 'vừa xong' || lower === 'vừa nãy' || lower === 'just now') {
+    if (lower === 'vua xong' || lower === 'vua nay' || lower === 'just now') {
       return t('mall.socialToast.justNow');
     }
-    const minMatch = raw.match(/(\d+)\s*(?:phút trước|m ago)/i);
+    const minMatch = lower.match(/(\d+)\s*(?:phut truoc|m ago)/i);
     if (minMatch) {
       return t('mall.socialToast.minutesAgo', { count: minMatch[1] });
     }
-    const hourMatch = raw.match(/(\d+)\s*(?:giờ trước|h ago)/i);
+    const hourMatch = lower.match(/(\d+)\s*(?:gio truoc|h ago)/i);
     if (hourMatch) {
       return t('mall.socialToast.hoursAgo', { count: hourMatch[1] });
     }
-    const secMatch = raw.match(/(\d+)\s*(?:giây trước|s trước|s ago)/i);
+    const secMatch = lower.match(/(\d+)\s*(?:giay truoc|s truoc|s ago)/i);
     if (secMatch) {
       return t('mall.socialToast.secondsAgo', { count: secMatch[1] });
     }

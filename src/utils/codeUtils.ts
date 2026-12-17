@@ -5,11 +5,11 @@
 import { normalizeAsciiLower } from './asciiNormalize';
 
 /**
- * Định nghĩa chuẩn duy nhất cho chuỗi mã rác (Junk Giftcode Single Source of Truth)
- * 1. Dạng ảnh WordPress responsive: IN-<GAME>-<WxH> (ví dụ IN-DA-HOOD-781X439, IN-ANIME-VANGUARDS-1024X576)
- * 2. Dạng ảnh REDEMPTION: REDEMPTION-<WxH> hoặc REDEMPTION-SCREEN-<WxH> (ví dụ REDEMPTION-1024X576, REDEMPTION-SCREEN-550X309)
- * 3. Chuỗi đúng bằng REDEMPTION (so khớp toàn chuỗi, không phân biệt hoa/thường — nhãn nút/tiêu đề bị cào nhầm thành mã)
- * LƯU Ý: Tuyệt đối KHÔNG chặn các mã chỉ chứa từ REDEMPTION (ví dụ REDEMPTION2026, MYREDEMPTION).
+ * Single Source of Truth for Junk Giftcode strings:
+ * 1. WordPress responsive image slugs: IN-<GAME>-<WxH> (e.g. IN-DA-HOOD-781X439, IN-ANIME-VANGUARDS-1024X576)
+ * 2. REDEMPTION image slugs: REDEMPTION-<WxH> or REDEMPTION-SCREEN-<WxH> (e.g. REDEMPTION-1024X576)
+ * 3. Exact match "REDEMPTION" (case-insensitive — mis-scraped button/heading label)
+ * NOTE: NEVER block real codes merely containing REDEMPTION (e.g. REDEMPTION2026, MYREDEMPTION).
  */
 export const JUNK_CODE_REGEX = /^(?:IN-.*-\d+X\d+|REDEMPTION(?:-SCREEN)?-\d+X\d+|REDEMPTION)$/i;
 
@@ -19,7 +19,7 @@ export function isJunkCode(code: any): boolean {
 }
 
 /**
- * Điều kiện SQL chuẩn dùng để loại bỏ các dòng mã rác khỏi bộ đếm SQLite D1
+ * Standard SQL predicate excluding junk code rows from SQLite D1 counts
  */
 export const SQL_JUNK_CODE_CONDITION = `UPPER(TRIM(codes.code)) != 'REDEMPTION' AND UPPER(codes.code) NOT GLOB 'IN-*-*[0-9]X[0-9]*' AND UPPER(codes.code) NOT GLOB 'REDEMPTION*[0-9]X[0-9]*'`;
 
@@ -30,7 +30,7 @@ export interface ParsedExpiration {
 }
 
 /**
- * Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7)
+ * Returns YYYY-MM-DD date string in Vietnam timezone (Asia/Ho_Chi_Minh, UTC+7)
  */
 export function getVnDateString(timestamp: number = Date.now()): string {
   const d = new Date(timestamp + 7 * 60 * 60 * 1000);
@@ -41,8 +41,8 @@ export function getVnDateString(timestamp: number = Date.now()): string {
 }
 
 /**
- * Làm sạch và decode toàn bộ HTML entities trong chuỗi văn bản (phần thưởng, mô tả...)
- * Chuyển &nbsp; thành khoảng trắng thường, xóa trailing entities / spaces, gộp khoảng trắng thừa.
+ * Cleans and decodes HTML entities in text strings (rewards, descriptions, titles).
+ * Replaces &nbsp; with normal spaces, strips replacement characters, and collapses whitespace.
  */
 export function decodeHtmlEntities(raw: any): string {
   if (!raw || typeof raw !== 'string') return '';
@@ -62,27 +62,18 @@ export function decodeHtmlEntities(raw: any): string {
     .replace(/&gt;/gi, '>')
     .replace(/https:\/\/codegame\.store\/?/g, 'https://universal-mall-shop.pages.dev/');
 
-  // Chữa lành tự động các mẫu phần thưởng tiếng Việt bị hỏng font (mojibake / uFFFD / ?)
+  // Auto-heal legacy corrupted reward text (mojibake / U+FFFD / ?)
   if (/qu[^\s]*.*t[^\s]*n\s+th[^\s]*.*v[^\s]*t\s+ph[^\s]*m|qu[^\s]*.*ingame/i.test(str)) {
-    return 'Quà tặng tân thủ & vật phẩm ingame';
+    return 'Starter rewards & in-game items';
   }
   if (/ph[^\s]*n\s+th[^\s]*ng.*ph[^\s]*t\s+h[^\s]*nh/i.test(str)) {
-    return '🎁 Phần thưởng từ nhà phát hành';
+    return '🎁 Official publisher reward';
   }
   if (/qu[^\s]*\s+t[^\s]*ng.*t[^\s]*n\s+th[^\s]*/i.test(str)) {
-    return 'Quà tặng tân thủ';
+    return 'Starter gift reward';
   }
 
   return str
-    .replace(/v[\uFFFD\?]+t/gi, 'vật')
-    .replace(/ph[\uFFFD\?]+m/gi, 'phẩm')
-    .replace(/t[\uFFFD\?]+ng/gi, 'tặng')
-    .replace(/th[\uFFFD\?]+ng/gi, 'thưởng')
-    .replace(/ph[\uFFFD\?]+n/gi, 'phần')
-    .replace(/t[\uFFFD\?]+\s+nhà/gi, 'từ nhà')
-    .replace(/ph[\uFFFD\?]*t\s+h[\uFFFD\?]*nh/gi, 'phát hành')
-    .replace(/Qu[\uFFFD\?]+\s+tặng/gi, 'Quà tặng')
-    .replace(/tân\s+th[\uFFFD\?]+/gi, 'tân thủ')
     .replace(/[\uFFFD]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -92,9 +83,9 @@ export function decodeHtmlEntities(raw: any): string {
  * Parses and validates raw expiration date string or timestamp.
  * Supports:
  * - ISO date formats: 'YYYY-MM-DD', 'YYYY-MM-DDTHH:mm:ssZ'
- * - Vietnamese date formats: 'DD/MM/YYYY', 'D/M/YYYY', 'DD-MM-YYYY'
+ * - DD/MM/YYYY date formats: 'DD/MM/YYYY', 'D/M/YYYY', 'DD-MM-YYYY'
  * - Timestamps (number or string)
- * - Keywords: 'Hết hạn', 'Đã hết hạn', 'Expired', 'Vĩnh viễn', 'Vô thời hạn', 'Còn hạn'
+ * - Keywords: 'Expired', 'Permanent', 'Unlimited', plus legacy ASCII-normalized tokens
  * 
  * An expiration date of '2026-10-22' means valid until the end of that day (23:59:59.999).
  */
@@ -170,23 +161,21 @@ export function parseExpirationDate(rawInput: any, nowMs?: number): ParsedExpira
     clean === 'permanent' ||
     clean === 'unlimited'
   ) {
-    return { formatted: 'Vĩnh viễn', isExpired: false, dateObj: null };
+    return { formatted: 'Permanent', isExpired: false, dateObj: null };
   }
 
-  // Keyword check: Unknown / Chưa rõ hạn
+  // Keyword check: Unknown / Unspecified expiration
   if (
     clean === 'null' ||
     clean === 'undefined' ||
-    clean === 'chưa rõ hạn' ||
     clean === 'chua ro han' ||
-    clean === 'chưa rõ hạn dùng' ||
     clean === 'chua ro han dung' ||
     clean === 'unknown'
   ) {
     return { formatted: '', isExpired: false, dateObj: null };
   }
 
-  // Pattern 1: Vietnamese format: DD/MM/YYYY or DD-MM-YYYY (e.g. 20/10/2026, 5/4/2026)
+  // Pattern 1: DD/MM/YYYY or DD-MM-YYYY format (e.g. 20/10/2026, 5/4/2026)
   const vnMatch = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/);
   if (vnMatch) {
     const day = parseInt(vnMatch[1], 10);
@@ -197,7 +186,7 @@ export function parseExpirationDate(rawInput: any, nowMs?: number): ParsedExpira
     const minutes = vnMatch[5] !== undefined ? parseInt(vnMatch[5], 10) : 59;
     const seconds = vnMatch[6] !== undefined ? parseInt(vnMatch[6], 10) : 59;
 
-    // Giờ Việt Nam là UTC+7
+    // Vietnam timezone is UTC+7
     const utcTimestamp = Date.UTC(year, month - 1, day, hours - 7, minutes, seconds, 999);
     const d = new Date(utcTimestamp);
     if (!isNaN(d.getTime())) {
@@ -222,7 +211,7 @@ export function parseExpirationDate(rawInput: any, nowMs?: number): ParsedExpira
     const minutes = isoMatch[5] !== undefined ? parseInt(isoMatch[5], 10) : 59;
     const seconds = isoMatch[6] !== undefined ? parseInt(isoMatch[6], 10) : 59;
 
-    // Giờ Việt Nam là UTC+7
+    // Vietnam timezone is UTC+7
     const utcTimestamp = Date.UTC(year, month - 1, day, hours - 7, minutes, seconds, 999);
     const d = new Date(utcTimestamp);
     if (!isNaN(d.getTime())) {
@@ -242,7 +231,7 @@ export function parseExpirationDate(rawInput: any, nowMs?: number): ParsedExpira
     const hasTime = str.includes(':') || str.includes('T');
     let effectiveTime = parsed.getTime();
     if (!hasTime) {
-      // Coi như kết thúc ngày theo múi giờ VN (UTC+7)
+      // Treat date-only inputs as end-of-day in Vietnam timezone (UTC+7)
       const vnD = new Date(parsed.getTime() + 7 * 60 * 60 * 1000);
       const y = vnD.getUTCFullYear();
       const m = vnD.getUTCMonth();
@@ -271,7 +260,7 @@ export function parseExpirationDate(rawInput: any, nowMs?: number): ParsedExpira
  * Checks whether a giftcode is expired.
  * Evaluates:
  * 1. Code value (mock codes like 'ATNGAY1', 'ATNGAY2' are marked expired)
- * 2. Explicit status ('expired', 'EXPIRED', 'Hết hạn', 'inactive')
+ * 2. Explicit status ('expired', 'EXPIRED', 'inactive', or normalized legacy status)
  * 3. Expiration date fields (expiresAt, expires_at, expiry, expire_date, etc.) compared to current time
  */
 export function isCodeExpired(codeObj: any, nowMs?: number): boolean {
@@ -291,11 +280,10 @@ export function isCodeExpired(codeObj: any, nowMs?: number): boolean {
     return true;
   }
 
-  // 2. Check explicit expired status from D1/NPH (NPH closed early -> expired regardless)
-  const statusStr = String(codeObj.status || codeObj.statusValue || '').trim().toLowerCase();
+  // 2. Check explicit expired status from D1/Publisher (closed early -> expired regardless)
+  const statusStr = normalizeAsciiLower(codeObj.status || codeObj.statusValue || '');
   if (
     statusStr === 'expired' ||
-    statusStr === 'hết hạn' ||
     statusStr === 'het han' ||
     statusStr === 'inactive' ||
     statusStr === 'disabled' ||
@@ -304,7 +292,7 @@ export function isCodeExpired(codeObj: any, nowMs?: number): boolean {
     return true;
   }
 
-  // 3. Check expiration date: NGÀY HẾT HẠN THẮNG TRẠNG THÁI D1
+  // 3. Check expiration date: EXPLICIT EXPIRY DATE TAKES PRECEDENCE OVER D1 STATUS
   const rawExp =
     codeObj.expiresAt ||
     codeObj.expires_at ||
@@ -318,20 +306,18 @@ export function isCodeExpired(codeObj: any, nowMs?: number): boolean {
 
   if (rawExp) {
     const parsed = parseExpirationDate(rawExp, nowMs);
-    // Nếu có ngày hết hạn đọc được:
-    // Ngày đã qua (< now) -> BẮT BUỘC trả true (hết hạn), BẤT KỂ status D1 ghi gì (kể cả status='active', is_active=1)
+    // If a parseable expiration date has passed (< now), MUST return true regardless of D1 status/is_active
     if (parsed.isExpired) {
       return true;
     }
-    // Nếu ngày hết hạn chưa qua (>= now, bao gồm hôm nay) -> trả false (còn hạn)
+    // If expiration date is in the future (>= now, including today), return false (still active)
     if (parsed.dateObj) {
       return false;
     }
   }
 
-  // 4. Khi mã KHÔNG CÓ ngày hết hạn (vô thời hạn / null / rỗng):
-  // Mới dùng status D1 để quyết định
-  if (statusStr === 'active' || statusStr === 'còn hạn' || statusStr === 'con han' || codeObj.is_active === 1) {
+  // 4. When no expiration date is present (unlimited / null / empty), fall back to D1 status
+  if (statusStr === 'active' || statusStr === 'con han' || codeObj.is_active === 1) {
     return false;
   }
 
@@ -339,12 +325,12 @@ export function isCodeExpired(codeObj: any, nowMs?: number): boolean {
 }
 
 /**
- * So sánh 2 mã giftcode theo hạn sử dụng phục vụ các chế độ xem "sắp hết hạn":
- * 1. Mã đã hết hạn: luôn xếp sau mã còn hạn.
- * 2. Giữa các mã còn hạn:
- *    - Mã có hạn cụ thể còn hiệu lực: xếp TRƯỚC mã chưa rõ hạn.
- *    - Giữa các mã có hạn cụ thể: mã nào hết hạn sớm hơn (gần hiện tại hơn) xếp trước (tăng dần theo ngày).
- *    - Mã chưa rõ hạn (NULL / rỗng): xếp sau các mã có ngày cụ thể, không bị đẩy lên đầu và không coi là 31/12/2026.
+ * Compares two giftcodes by expiration date for "expiring soon" views:
+ * 1. Expired codes always sort after active codes.
+ * 2. Among active codes:
+ *    - Codes with a concrete valid expiration date sort BEFORE codes with unknown expiry.
+ *    - Among codes with concrete dates, earlier expiration sorts first (ascending).
+ *    - Codes with unknown expiry (NULL / empty) sort after concrete-date codes and are never treated as 2026-12-31.
  */
 export function compareCodesByExpiry(a: any, b: any, nowMs?: number): number {
   const isExpA = isCodeExpired(a, nowMs);
@@ -360,8 +346,8 @@ export function compareCodesByExpiry(a: any, b: any, nowMs?: number): number {
   if (hasDateA && hasDateB) {
     return parsedA.dateObj!.getTime() - parsedB.dateObj!.getTime();
   }
-  if (hasDateA && !hasDateB) return -1; // Có ngày cụ thể xếp trước Chưa rõ hạn
-  if (!hasDateA && hasDateB) return 1;  // Chưa rõ hạn xếp sau
+  if (hasDateA && !hasDateB) return -1; // Concrete date sorts before unknown expiry
+  if (!hasDateA && hasDateB) return 1;  // Unknown expiry sorts after
 
   return 0;
 }

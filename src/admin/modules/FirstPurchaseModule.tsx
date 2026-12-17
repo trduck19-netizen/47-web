@@ -78,7 +78,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
     enabled: true,
     offer_price: 2000,
     max_original_price: 30000,
-    excluded_products: ['sp_1793943215070_fxm', 'BỘ CODE'],
+    excluded_products: ['sp_1793943215070_fxm', 'BO CODE'],
     require_verified_email: false,
   });
 
@@ -339,7 +339,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         </div>
       </div>
 
-      {/* Thống kê Metrics */}
+      {/* Summary Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title={t('admGrowthExt.fpKpiUsedTitle')}
@@ -371,9 +371,9 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         />
       </div>
 
-      {/* Grid: Khối Cấu Hình & Cảnh Báo IP */}
+      {/* Grid: Campaign Configuration & IP Alerts */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* CỘT TRÁI (8 cols): Form Cài Đặt Chiến Dịch */}
+        {/* LEFT COLUMN (8 cols): Campaign Settings Form */}
         <div className="lg:col-span-8 rounded-2xl border border-border bg-card p-5 space-y-5 shadow-sm">
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2">
@@ -387,7 +387,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             )}
           </div>
 
-          {/* Công tắc Bật/Tắt */}
+          {/* Enable/Disable Switch */}
           <div className="p-4 rounded-xl bg-muted/40 border border-border/80 flex items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2">
@@ -419,7 +419,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Giá Ưu Đãi Mặc Định */}
+            {/* Default Promo Price */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Tag className="w-3.5 h-3.5 text-secondary" />
@@ -438,7 +438,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
               </p>
             </div>
 
-            {/* Trần Giá Gốc */}
+            {/* Original Price Cap */}
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <DollarSign className="w-3.5 h-3.5 text-amber-400" />
@@ -461,7 +461,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             </div>
           </div>
 
-          {/* Công tắc Xác minh Email */}
+          {/* Require Verified Email Toggle */}
           <div className="p-3.5 rounded-xl bg-muted/20 border border-border/60 flex items-center justify-between gap-4">
             <div>
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -484,7 +484,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             </label>
           </div>
 
-          {/* Danh Sách Gói Loại Trừ */}
+          {/* Excluded Products List */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
@@ -508,9 +508,9 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           </div>
         </div>
 
-        {/* CỘT PHẢI (4 cols): Đặt Lại Thủ Công & Cảnh Báo IP */}
+        {/* RIGHT COLUMN (4 cols): Manual Reset & IP Alerts */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Card Đặt lại ưu đãi nhanh */}
+          {/* Quick Offer Reset Card */}
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-sm">
             <div className="flex items-center gap-2 pb-2 border-b border-border">
               <RotateCcw className="w-4 h-4 text-secondary" />
@@ -534,7 +534,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
             </button>
           </div>
 
-          {/* Card Cảnh Báo IP */}
+          {/* IP Alerts Card */}
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-sm">
             <div className="flex items-center gap-2 pb-2 border-b border-border">
               <ShieldAlert className="w-4 h-4 text-amber-400" />
@@ -571,7 +571,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         </div>
       </div>
 
-      {/* Bảng Danh Sách Đơn Hàng Đã Hưởng Ưu Đãi Lần Đầu */}
+      {/* First Purchase Offer Orders Table */}
       <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
           <div className="flex items-center gap-2">
@@ -656,7 +656,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         )}
       </div>
 
-      {/* Bảng Nhật Ký Đặt Lại Ưu Đãi (Audit Logs) */}
+      {/* Offer Reset Audit Logs Table */}
       {resetLogs.length > 0 && (
         <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-sm">
           <div className="flex items-center gap-2 pb-3 border-b border-border">
@@ -703,7 +703,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         </div>
       )}
 
-      {/* Modal Đặt Lại Ưu Đãi */}
+      {/* Reset Offer Modal */}
       {isResetModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">

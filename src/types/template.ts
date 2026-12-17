@@ -5,56 +5,56 @@
  */
 
 export interface GiveawayTemplateConfig {
-  // Nhóm 1: Chính sách và hiển thị chung
-  min_account_age_days: number;       // Mặc định: 0
-  max_per_user: number;               // Mặc định: 1
-  max_per_ip: number;                 // Mặc định: 2
-  cooldown_hours: number;             // Mặc định: 1
-  cooldown_minutes?: number;          // Hồi chiêu theo phút (mặc định: 60)
+  // Group 1: Global policies and display settings
+  min_account_age_days: number;       // Default: 0
+  max_per_user: number;               // Default: 1
+  max_per_ip: number;                 // Default: 2
+  cooldown_hours: number;             // Default: 1
+  cooldown_minutes?: number;          // Cooldown in minutes (default: 60)
 
-  custom_banner_enabled: boolean;     // Mặc định: true
-  custom_banner_text: string;         // "Tham gia nhóm zalo của web tại đây"
-  custom_banner_link: string;         // "https://zalo.me/g/qdtlmj2tebfa0baraedg"
+  custom_banner_enabled: boolean;     // Default: true
+  custom_banner_text: string;         // e.g. "Join our official community group here"
+  custom_banner_link: string;         // e.g. "https://zalo.me/g/qdtlmj2tebfa0baraedg"
 
-  custom_success_msg: string;         // Thông báo nhận mã thành công
-  custom_cooldown_msg: string;        // Thông báo đang hồi chiêu / chờ đợt mã
-  custom_out_of_stock_msg: string;    // Thông báo hết sạch mã trong kho
+  custom_success_msg: string;         // Code claim success message
+  custom_cooldown_msg: string;        // Cooldown / waiting message
+  custom_out_of_stock_msg: string;    // Out-of-stock message
 
-  enable_waiting_room: boolean;       // Mặc định: true
-  waiting_users_min: number;          // Mặc định: 0
-  waiting_users_max: number;          // Mặc định: 0
+  enable_waiting_room: boolean;       // Default: true
+  waiting_users_min: number;          // Default: 0
+  waiting_users_max: number;          // Default: 0
 
-  show_claimed_count: boolean;        // Chỉ trạng thái bật/tắt (số ảo virtual_claimed_offset giữ riêng)
-  global_cooldown_seconds: number;    // Phát code giãn cách toàn sàn (toàn web): 0, 30s, 60s, 120s, 180s, 300s, 600s, 900s, 1800s, 2700s, 3600s
+  show_claimed_count: boolean;        // Toggle visibility only (virtual_claimed_offset kept separately)
+  global_cooldown_seconds: number;    // Sitewide dispensing interval: 0, 30s, 60s, 120s, 180s, 300s, 600s, 900s, 1800s, 2700s, 3600s
 
-  // Nhóm 2: Nội dung mẫu chung (có chỗ trống)
-  title_pattern: string;              // "Code riêng + {game_name}"
-  rewards: string;                    // "Code ngẫu nhiên"
-  description: string;                // "Code dùng cho 1 tài khoản, 1 loại dùng 1 lần."
+  // Group 2: Shared template content with placeholders
+  title_pattern: string;              // e.g. "Exclusive code + {game_name}"
+  rewards: string;                    // e.g. "Random code"
+  description: string;                // e.g. "Valid for 1 account, 1 redemption per type."
 }
 
 export interface CatalogTemplateConfig {
-  instruction_template: string;       // "Đăng nhập vào game {game_name} -> Bấm vào Avatar nhân vật -> Chọn Cài Đặt -> Chọn Đổi Giftcode -> Nhập mã và xác nhận để nhận quà qua Thư."
-  copy_button_label: string;          // "Sao Chép"
-  active_status_label: string;        // "Còn Hoạt Động"
-  expired_status_label: string;       // "Hết Hạn"
-  default_badge: string;              // "Chính Thức"
+  instruction_template: string;       // e.g. "Sign in to {game_name} -> Open Avatar -> Settings -> Redeem Giftcode -> Enter code to receive rewards via Mail."
+  copy_button_label: string;          // e.g. "Copy"
+  active_status_label: string;        // e.g. "Active"
+  expired_status_label: string;       // e.g. "Expired"
+  default_badge: string;              // e.g. "Official"
 }
 
 export interface UtilityTemplateConfig {
   title_pattern: string;              // "{title}"
-  description_template: string;       // "Sản phẩm số giao tức thì 100%. Bảo hành 1 đổi 1 trong suốt thời gian sử dụng gói. Hỗ trợ kích hoạt 24/7 qua Zalo/Telegram."
-  action_button_label: string;        // "Nhận Tiện Ích"
-  default_badge: string;              // "Chính Hãng"
+  description_template: string;       // e.g. "100% instant digital delivery. 1-for-1 warranty throughout package duration. 24/7 activation support."
+  action_button_label: string;        // e.g. "Get Utility"
+  default_badge: string;              // e.g. "Authentic"
 }
 
 export interface StoreTemplateConfig {
   title_pattern: string;              // "{title}"
-  description_template: string;       // "Mã quà tặng bản quyền phát trực tiếp từ kho Cloudflare D1. Nhận mã tức thì ngay sau khi xác nhận thanh toán."
-  action_button_label: string;        // "Mua Code Ngay"
-  in_stock_label: string;             // "Còn Hàng"
-  out_of_stock_label: string;         // "Tạm Hết Hàng"
-  default_badge: string;              // "Bản Quyền"
+  description_template: string;       // e.g. "Licensed giftcode delivered directly from Cloudflare D1 vault immediately after payment confirmation."
+  action_button_label: string;        // e.g. "Buy Code Now"
+  in_stock_label: string;             // e.g. "In Stock"
+  out_of_stock_label: string;         // e.g. "Out of Stock"
+  default_badge: string;              // e.g. "Licensed"
 }
 
 export interface UniversalTemplatesConfig {

@@ -420,7 +420,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Fetch Finance & Sổ Cái
+  // Fetch Finance & Ledger
   const fetchFinance = async () => {
     setLoading(true);
     try {
@@ -444,7 +444,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Fetch Đối Soát
+  // Fetch Reconciliation
   const fetchReconciliation = async () => {
     setLoading(true);
     try {
@@ -465,7 +465,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Fetch Rút Tiền
+  // Fetch Withdrawals
   const fetchWithdrawals = async () => {
     setLoading(true);
     try {
@@ -1040,7 +1040,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Actions Finance: Giải ngân thủ công
+  // Finance Actions: Manual payout release
   const handleReleaseHeldOrders = async () => {
     setReleasingHeld(true);
     try {
@@ -1062,7 +1062,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Actions Finance: Chạy đối soát thủ công
+  // Finance Actions: Run manual reconciliation
   const handleRunReconciliation = async () => {
     setRunningRec(true);
     try {
@@ -1084,7 +1084,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Actions Finance: Giải quyết ngoại lệ đối soát
+  // Finance Actions: Resolve reconciliation exception
   const handleResolveException = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resolvingEx) return;
@@ -1111,7 +1111,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Actions Withdrawals: Duyệt
+  // Withdrawal Actions: Approve
   const handleApproveWithdrawal = async (id: string) => {
     if (!(await appConfirm(t('admCommExt.smConfirmApproveWithdraw')))) return;
     try {
@@ -1131,7 +1131,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Actions Withdrawals: Từ chối
+  // Withdrawal Actions: Reject
   const handleRejectWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectingWithdrawal || !withdrawRejectReason.trim()) return;
@@ -1155,7 +1155,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     }
   };
 
-  // Actions Withdrawals: Xác nhận đã chuyển tiền (mark-paid)
+  // Withdrawal Actions: Confirm bank transfer (mark-paid)
   const handleMarkPaidWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payingWithdrawal) return;
@@ -1559,7 +1559,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       </div>
 
-      {/* Cảnh báo khóa SePay (§5 Trường hợp 7) */}
+      {/* SePay Lock Warning (§5 Case 7) */}
       {sepayAlert?.active && (
         <div className="p-3.5 bg-destructive/10 border border-destructive/30 rounded-xl flex items-center justify-between gap-3 text-xs text-destructive">
           <div className="flex items-center gap-2">
@@ -1570,7 +1570,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 1: Gian Hàng (Quy tắc 9: 100% table-fixed w-full) */}
+      {/* Tab 1: Seller Shops (Rule 9: 100% table-fixed w-full) */}
       {activeTab === 'sellers' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
@@ -1886,10 +1886,10 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 2: Sản Phẩm (Quy tắc 9: 100% table-fixed w-full) */}
+      {/* Tab 2: Products (Rule 9: 100% table-fixed w-full) */}
       {activeTab === 'products' && (
         <div className="space-y-3">
-          {/* AI Tự Duyệt Sản Phẩm Control Card */}
+          {/* AI Auto-Approve Products Control Card */}
           <div className="p-3 rounded-2xl bg-violet-50/70 dark:bg-violet-950/25 border border-violet-200 dark:border-violet-800/50 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -2153,7 +2153,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 2b: Kiểm Duyệt Đánh Giá Gian Hàng (§A) */}
+      {/* Tab 2b: Shop Reviews Moderation (§A) */}
       {activeTab === 'ratings' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2330,7 +2330,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 2c: Xử Lý Khiếu Nại Sàn TMĐT (§B) */}
+      {/* Tab 2c: Marketplace Disputes Resolution (§B) */}
       {activeTab === 'disputes' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2573,7 +2573,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 3: Sổ Cái 3 Ngăn (Ledger) */}
+      {/* Tab 3: 3-Bucket Financial Ledger */}
       {activeTab === 'ledger' && (
         <div className="space-y-3">
           {/* Summary Cards */}
@@ -2658,7 +2658,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             </div>
           </div>
 
-          {/* Table Sổ Cái (Rule 9: table-fixed w-full) */}
+          {/* Ledger Table (Rule 9: table-fixed w-full) */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <table className="table-fixed w-full text-xs text-left">
               <thead className="bg-muted/40 border-b border-border text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
@@ -2730,7 +2730,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 4: Đối Soát 3 Nguồn (Reconciliation) */}
+      {/* Tab 4: 3-Source Reconciliation */}
       {activeTab === 'reconciliation' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2 px-1">
@@ -2750,7 +2750,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             </div>
           </div>
 
-          {/* Lịch sử phiên đối soát */}
+          {/* Reconciliation run history */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-3 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
               <span>{t('admCommExt.smRecRunsTitle')}</span>
@@ -2800,7 +2800,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             </table>
           </div>
 
-          {/* Danh sách ngoại lệ */}
+          {/* Exceptions list */}
           <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
             <div className="p-3 border-b border-border bg-muted/20 font-bold text-xs flex items-center justify-between">
               <span>{t('admCommExt.smRecExListTitle', { openCount: recExceptions.filter((e) => e.status === 'OPEN').length })}</span>
@@ -2871,7 +2871,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 5: Duyệt Rút Tiền (Withdrawals) */}
+      {/* Tab 5: Withdrawals Approval */}
       {activeTab === 'withdrawals' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-1">
@@ -2990,7 +2990,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Tab 6: Ngoại Lệ Webhook */}
+      {/* Tab 6: Webhook Exceptions */}
       {activeTab === 'webhook_exceptions' && (
         <div className="space-y-3">
           <div className="p-3 bg-muted/20 border border-border rounded-xl text-xs">
@@ -3077,7 +3077,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </Suspense>
       )}
 
-      {/* Tab 7: Cấu Hình Hạn Mức & Giai Đoạn 2 (Lazy-split 4-group panel with dirty tracking & sticky save bar) */}
+      {/* Tab 7: Quota Limits & Phase 2 Config (Lazy-split 4-group panel with dirty tracking & sticky save bar) */}
       {activeTab === 'config' && (
         <Suspense
           fallback={
@@ -3101,7 +3101,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </Suspense>
       )}
 
-      {/* Modal: Từ Chối Gian Hàng */}
+      {/* Modal: Reject Seller Shop */}
       {rejectingSeller && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
@@ -3141,7 +3141,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Yêu Cầu Bổ Sung Thông Tin */}
+      {/* Modal: Request Additional Information */}
       {requestingInfoSeller && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
@@ -3181,7 +3181,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Từ Chối Sản Phẩm */}
+      {/* Modal: Reject Product */}
       {rejectingProduct && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
@@ -3221,7 +3221,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Giải Quyết Ngoại Lệ Đối Soát */}
+      {/* Modal: Resolve Reconciliation Exception */}
       {resolvingEx && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
@@ -3264,7 +3264,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Từ Chối Rút Tiền */}
+      {/* Modal: Reject Withdrawal */}
       {rejectingWithdrawal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
@@ -3304,7 +3304,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Xác Nhận Đã Chuyển Khoản Rút Tiền */}
+      {/* Modal: Confirm Withdrawal Transfer Paid */}
       {payingWithdrawal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4">
@@ -3349,7 +3349,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Từ Chối Đánh Giá (§A) */}
+      {/* Modal: Reject Review (§A) */}
       {rejectingRating && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 animate-scale-in">
@@ -3408,7 +3408,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         </div>
       )}
 
-      {/* Modal: Giải Quyết Khiếu Nại Sàn TMĐT (§B) */}
+      {/* Modal: Resolve Marketplace Dispute (§B) */}
       {resolvingDispute && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 animate-scale-in">
@@ -3421,7 +3421,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               </button>
             </div>
 
-            {/* Thông tin đơn và khiếu nại */}
+            {/* Order and dispute details */}
             <div className="text-xs bg-muted/60 p-3.5 rounded-xl space-y-1.5 border border-border/80">
               <div className="flex justify-between items-center">
                 <span>{t('admCommExt.smDisputeCodeLabel')}: <strong className="font-mono text-primary-light">{resolvingDispute.id}</strong></span>

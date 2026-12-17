@@ -164,7 +164,7 @@ export function buildLegalOfflineHtml(
 
   const addendumHtml = doc.customAddendum
     ? `<section style="margin-top:24px;padding:14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
-        <h2 style="font-size:15px;margin:0 0 8px;color:#0f172a;">${isEn ? 'Supplementary Notice & Addendum' : 'Phụ lục & Quy định bổ sung'}</h2>
+        <h2 style="font-size:15px;margin:0 0 8px;color:#0f172a;">Supplementary Notice &amp; Addendum</h2>
         <p style="white-space:pre-line;font-size:13.5px;line-height:1.6;margin:0;color:#1e293b;">${escapeLegalHtml(doc.customAddendum)}</p>
       </section>`
     : '';
@@ -178,12 +178,12 @@ export function buildLegalOfflineHtml(
   const resolvedRep = (vars.legalRepresentative || '').trim();
 
   const taxMetaHtml = resolvedTaxCode
-    ? `<br/>${isEn ? 'Tax ID / Business License' : 'Mã số thuế / Số ĐKKD'}: <strong>${escapeLegalHtml(resolvedTaxCode)}</strong>${
-        resolvedDate ? ` (${isEn ? 'Issued' : 'Ngày cấp'}: ${escapeLegalHtml(resolvedDate)})` : ''
+    ? `<br/>Tax ID / Business License: <strong>${escapeLegalHtml(resolvedTaxCode)}</strong>${
+        resolvedDate ? ` (Issued: ${escapeLegalHtml(resolvedDate)})` : ''
       }${resolvedIssuer ? ` — ${escapeLegalHtml(resolvedIssuer)}` : ''}`
     : '';
   const repMetaHtml = resolvedRep
-    ? `<br/>${isEn ? 'Legal Representative' : 'Người đại diện pháp luật'}: ${escapeLegalHtml(resolvedRep)}`
+    ? `<br/>Legal Representative: ${escapeLegalHtml(resolvedRep)}`
     : '';
 
   return `<!DOCTYPE html>
@@ -204,11 +204,11 @@ export function buildLegalOfflineHtml(
   <header>
     <h1 style="margin:0;font-size:22px;color:#0f172a;">${escapeLegalHtml(doc.pageTitle)} — ${escapeLegalHtml(vars.brandName)}</h1>
     <div class="meta">
-      ${isEn ? 'Version' : 'Phiên bản'}: <strong>${escapeLegalHtml(doc.version)}</strong> |
-      ${isEn ? 'Effective Date' : 'Ngày hiệu lực'}: <strong>${escapeLegalHtml(doc.effectiveDate)}</strong> |
-      ${isEn ? 'Last Updated' : 'Cập nhật lần cuối'}: ${escapeLegalHtml(doc.lastUpdatedLabel)}<br/>
-      ${isEn ? 'Operator' : 'Đơn vị vận hành'}: <strong>${escapeLegalHtml(resolvedEntityName)}</strong>${resolvedAddress ? ` — ${escapeLegalHtml(resolvedAddress)}` : ''}${taxMetaHtml}${repMetaHtml}<br/>
-      ${isEn ? 'Phone' : 'Điện thoại'}: ${escapeLegalHtml(vars.hotline)}${resolvedEmail ? ` | Email: ${escapeLegalHtml(resolvedEmail)}` : ''}<br/>
+      Version: <strong>${escapeLegalHtml(doc.version)}</strong> |
+      Effective Date: <strong>${escapeLegalHtml(doc.effectiveDate)}</strong> |
+      Last Updated: ${escapeLegalHtml(doc.lastUpdatedLabel)}<br/>
+      Operator: <strong>${escapeLegalHtml(resolvedEntityName)}</strong>${resolvedAddress ? ` — ${escapeLegalHtml(resolvedAddress)}` : ''}${taxMetaHtml}${repMetaHtml}<br/>
+      Phone: ${escapeLegalHtml(vars.hotline)}${resolvedEmail ? ` | Email: ${escapeLegalHtml(resolvedEmail)}` : ''}<br/>
       URL: <a href="${escapeLegalHtml(canonicalUrl)}">${escapeLegalHtml(canonicalUrl)}</a>
     </div>
   </header>
@@ -220,7 +220,7 @@ export function buildLegalOfflineHtml(
     ${addendumHtml}
   </main>
   <footer style="margin-top:28px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:12px;color:#64748b;">
-    © ${new Date().getFullYear()} ${escapeLegalHtml(resolvedEntityName)} — ${isEn ? 'Phone' : 'SĐT'}: ${escapeLegalHtml(vars.hotline)}${resolvedEmail ? ` | Email: ${escapeLegalHtml(resolvedEmail)}` : ''}
+    © ${new Date().getFullYear()} ${escapeLegalHtml(resolvedEntityName)} — Phone: ${escapeLegalHtml(vars.hotline)}${resolvedEmail ? ` | Email: ${escapeLegalHtml(resolvedEmail)}` : ''}
   </footer>
 </body>
 </html>`;

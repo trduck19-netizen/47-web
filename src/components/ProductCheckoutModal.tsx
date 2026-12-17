@@ -227,7 +227,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   } | null>(null);
   const [directGatewayErrorMsg, setDirectGatewayErrorMsg] = useState<string>('');
 
-  // --- TRƯỜNG ĐA NGÀNH: HÀNG VẬT LÝ & GIAO HÀNG TOÀN QUỐC ---
+  // --- MULTI-CATEGORY FIELDS: PHYSICAL GOODS & NATIONWIDE SHIPPING ---
   const isPhysical = Boolean(product?.product_type === 'physical' || liveProduct?.product_type === 'physical');
   const shippingFee = isPhysical ? Number(product?.shipping_fee ?? liveProduct?.shipping_fee ?? 0) : 0;
   const formatOrderMoney = (amount: number) =>
@@ -306,7 +306,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     }
   }, [currentUser, isPhysical]);
 
-  // --- TÍNH NĂNG VẬN CHUYỂN & VOUCHER SHOPEE ĐA TẦNG ---
+  // --- SHIPPING & MULTI-TIER SHOPEE VOUCHER FEATURES ---
   const [selectedCarrier, setSelectedCarrier] = useState<CarrierCode>(() => {
     return shippingService.getConfig().defaultCarrier || 'GHTK';
   });
@@ -352,7 +352,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const pollTimerRef = React.useRef<any>(null);
   const countdownTimerRef = React.useRef<any>(null);
 
-  // 4 tầng QR: Tầng 0 sinh tại chỗ (Data URL) -> SePay -> VietQR Chuẩn -> VietQR Rút Gọn (§4.2)
+  // 4 QR tiers: Tier 0 local generation (Data URL) -> SePay -> Standard VietQR -> Compact VietQR (§4.2)
   const QR_TIER_CONFIG = [
     { id: 0, label: t('checkoutModal.qrTier0Label'), short: t('checkoutModal.qrTier0Short') },
     { id: 1, label: t('checkoutModal.qrTier1Label'), short: t('checkoutModal.qrTier1Short') },
@@ -360,7 +360,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     { id: 3, label: t('checkoutModal.qrTier3Label'), short: t('checkoutModal.qrTier3Short') },
   ];
 
-  // Helper sinh mã QR tại chỗ bằng chuỗi EMVCo (§4.2)
+  // Helper generating a local QR code from an EMVCo payload (§4.2)
   const generateLocalQr = async (order: any): Promise<string> => {
     try {
       let payload = order?.qrPayload;
@@ -386,7 +386,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return dataUrl;
     } catch (err: any) {
       const msg = err?.message || String(err);
-      console.warn('[ProductCheckoutModal] Lỗi sinh QR tại chỗ:', err);
+      console.warn('[ProductCheckoutModal] Local QR generation error:', err);
       setLocalQrGenStatus(t('checkoutModal.qrLocalGenErr', { msg }));
       return '';
     }
@@ -430,7 +430,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setQrLastErrorMsg('');
       setDomErrorSnapshot(null);
 
-      // Thử sinh QR tại chỗ ngay lập tức (§4.2)
+      // Attempt local QR generation immediately (§4.2)
       generateLocalQr(qrOrder).then((localSrc) => {
         if (localSrc) {
           qrStepRef.current = 0;
@@ -438,12 +438,12 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           setCurrentQrImageSrc(localSrc);
           setIsQrImageLoading(false);
           setQrImageLoadFailed(false);
-          console.log('[ProductCheckoutModal] Đã sinh QR tại chỗ thành công (Data URL):', {
+          console.log('[ProductCheckoutModal] Local QR generated successfully (Data URL):', {
             orderId: qrOrder.id,
             dataUrlLength: localSrc.length,
           });
         } else {
-          // Sinh tại chỗ không thành công -> tự động chuyển Tầng 1 (SePay)
+          // Local generation failed -> automatically fall back to Tier 1 (SePay)
           qrStepRef.current = 1;
           setQrAttemptStep(1);
           setIsQrImageLoading(true);
@@ -479,7 +479,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     console.warn('[VietQR Diagnostic]:', errMsg, e);
     setQrLastErrorMsg(errMsg);
 
-    // Ghi nhận snapshot DOM thật lúc lỗi phục vụ chẩn đoán (§3 mục 5)
+    // Capture live DOM snapshot on error for diagnostics (§3 item 5)
     const imgEl = qrImgRef.current;
     setDomErrorSnapshot({
       timestamp: new Date().toLocaleTimeString(getStorefrontLocaleTag(language)),
@@ -494,7 +494,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     });
 
     if (currentStep === 0) {
-      // Tầng 0 (tại chỗ) thất bại -> tự động thử tầng 1 (SePay)
+      // Tier 0 (local) failed -> automatically try Tier 1 (SePay)
       qrStepRef.current = 1;
       setQrAttemptStep(1);
       setIsQrImageLoading(true);
@@ -504,7 +504,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     }
 
     if (currentStep === 1) {
-      // Tầng 1 (SePay) thất bại -> tự động thử tầng 2 (VietQR Chuẩn SVG)
+      // Tier 1 (SePay) failed -> automatically try Tier 2 (Standard VietQR SVG)
       qrStepRef.current = 2;
       setQrAttemptStep(2);
       setIsQrImageLoading(true);
@@ -514,7 +514,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     }
 
     if (currentStep === 2) {
-      // Tầng 2 (VietQR SVG) thất bại -> tự động thử tầng 3 (VietQR Compact2)
+      // Tier 2 (VietQR SVG) failed -> automatically try Tier 3 (VietQR Compact2)
       qrStepRef.current = 3;
       setQrAttemptStep(3);
       setIsQrImageLoading(true);
@@ -523,7 +523,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return;
     }
 
-    // Tất cả 4 tầng đều thất bại
+    // All 4 tiers failed
     setQrImageLoadFailed(true);
     setIsQrImageLoading(false);
   };
@@ -534,7 +534,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     setIsQrImageLoading(true);
     setQrLastErrorMsg('');
     setDomErrorSnapshot(null);
-    // Bắt đầu lại từ tầng 0 (sinh QR tại chỗ)
+    // Restart from Tier 0 (local QR generation)
     qrStepRef.current = 0;
     setQrAttemptStep(0);
     const freshDataUrl = await generateLocalQr(qrOrder);
@@ -667,7 +667,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
 
   const [liveStock, setLiveStock] = useState<number | null>(null);
 
-  // Tải lại tồn kho thật (stock_quantity) từ máy chủ khi mở modal thanh toán
+  // Refresh live inventory (stock_quantity) from server when opening checkout modal
   useEffect(() => {
     const targetId = selectedPackage?.id || product?.id;
     if (!targetId) return;
@@ -1884,7 +1884,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return;
     }
 
-    // Kiểm tra thông tin người nhận bắt buộc nếu là đơn hàng vật lý trước khi tạo mã VietQR thật trên máy chủ
+    // Validate required recipient details for physical orders before generating a live VietQR on server
     if (isPhysical) {
       if (!shippingName.trim()) {
         onShowToast(t('checkoutModal.toastMissingNameTitle'), t('checkoutModal.toastMissingNameDesc'), 'error');
@@ -2036,7 +2036,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         ...(data.qrUrls || {}),
         ...(orderData.qrUrls || {}),
       };
-      console.log('[ProductCheckoutModal] API create-qr trả về thành công:', {
+      console.log('[ProductCheckoutModal] create-qr API succeeded:', {
         topLevelQrUrls: data.qrUrls,
         orderQrUrls: orderData.qrUrls,
         bankInfo: orderData.bankInfo,
@@ -2124,7 +2124,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       return;
     }
 
-    // Kiểm tra thông tin giao nhận nếu là hàng vật lý
+    // Validate shipping details for physical items
     if (isPhysical) {
       if (!shippingName.trim()) {
         onShowToast(t('checkoutModal.toastMissingNameTitle'), t('checkoutModal.toastMissingNameDesc'), 'error');
@@ -3058,7 +3058,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       </span>
                     </div>
 
-                    {/* Thang đo giá trực quan 3 lượt */}
+                    {/* Visual 3-turn pricing ladder */}
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
@@ -3165,10 +3165,10 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                 </div>
               )}
 
-              {/* Khối Nhập Thông Tin Nhận Hàng Toàn Quốc Chuẩn Shopee (Phong Bì Thư Đỏ-Xanh + Autofill Form) */}
+              {/* Shopee-Style Nationwide Shipping Address Section (Red-Blue Envelope Stripe + Autofill Form) */}
               {isPhysical && (
                 <div className="rounded-2xl bg-card border border-border overflow-hidden shadow-xs animate-in fade-in">
-                  {/* Dải Kẻ Sọc Đỏ-Xanh Đặc Trưng Địa Chỉ Shopee */}
+                  {/* Signature Shopee Red-Blue Striped Address Divider */}
                   <div
                     aria-hidden="true"
                     className="h-1 w-full"
@@ -3215,7 +3215,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Sổ Địa Chỉ Dropdown Picker */}
+                    {/* Address Book Dropdown Picker */}
                     {showAddressPicker && savedAddresses.length > 0 && (
                       <div className="p-3 rounded-xl bg-muted/70 border border-border space-y-2 animate-in fade-in">
                         <div className="flex items-center justify-between text-[11px] font-bold text-foreground">
@@ -3352,7 +3352,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Lựa chọn Đơn Vị Vận Chuyển Tự Động (GHTK, GHN, Viettel Post) chuẩn <fieldset> + <legend> */}
+                    {/* Automatic Shipping Carrier Selector (GHTK, GHN, Viettel Post) using <fieldset> + <legend> */}
                     <fieldset className="space-y-2 pt-1">
                       <legend className="w-full text-[11px] font-bold text-foreground flex items-center justify-between mb-1.5">
                         <span className="flex items-center gap-1.5">
@@ -3364,7 +3364,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                         </span>
                       </legend>
 
-                      {/* Thông số cơ sở tính cước vận chuyển: Kho gửi hàng & Trọng lượng (#28) */}
+                      {/* Shipping fee calculation inputs: Origin warehouse & Weight (#28) */}
                       <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                           <MapPin className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" aria-hidden="true" />
@@ -3872,7 +3872,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                                 </a>
                               )}
 
-                              {/* Toggle Chi tiết chẩn đoán dành cho kỹ thuật / debug (§3) */}
+                              {/* Toggle technical / debug diagnostics details (§3) */}
                               <div className="w-full pt-1.5 border-t border-slate-300 dark:border-slate-800 text-left">
                                 <button
                                   type="button"
@@ -3898,7 +3898,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                                     )}
                                     {qrLastErrorMsg && <div className="text-rose-700 dark:text-rose-300"><strong>{t('checkoutModal.errorDetailsLabel')}</strong> {qrLastErrorMsg}</div>}
 
-                                    {/* Ảnh trần thử nghiệm adblocker (§3 mục 4) */}
+                                    {/* Bare image probe for adblocker testing (§3 item 4) */}
                                     <div className="pt-2 border-t border-slate-300 dark:border-slate-700/60">
                                       <div className="text-amber-700 dark:text-amber-200 font-bold mb-1">{t('checkoutModal.testPlainImgLabel')}</div>
                                       <img
@@ -3940,7 +3940,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                           )}
                         </div>
 
-                        {/* Thanh công cụ dưới ảnh QR: Hướng dẫn, Đổi nguồn QR & Mở tab mới */}
+                        {/* Toolbar below QR image: Guide, Switch QR source & Open in new tab */}
                         <div className="space-y-1 text-center">
                           <p className="text-[11px] text-slate-600 dark:text-muted-foreground italic">
                             {qrImageLoadFailed
@@ -3989,7 +3989,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
                               <div><strong>qrPayload:</strong> {qrOrder.qrPayload ? `✅ (${qrOrder.qrPayload.length})` : '❌ Empty'}</div>
                               <div><strong>{t('checkoutModal.localGenStatusLabel')}</strong> {localQrGenStatus}</div>
                               <div className="break-all"><strong>URL/Data:</strong> {currentQrImageSrc.substring(0, 80)}...</div>
-                              {/* Ảnh trần thử nghiệm adblocker (§3 mục 4) */}
+                              {/* Bare image probe for adblocker testing (§3 item 4) */}
                               <div className="pt-1.5 border-t border-slate-300 dark:border-slate-700/60 flex items-center gap-2">
                                 <img
                                   src={getClientQrFallbackUrl(qrOrder, 'compact2')}

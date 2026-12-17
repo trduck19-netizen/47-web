@@ -30,7 +30,7 @@ export function generateAvatarUrl(username: string): string {
 // Password Strength Evaluator
 export interface PasswordStrengthResult {
   score: number; // 0 to 4
-  label: 'Rất yếu' | 'Yếu' | 'Trung bình' | 'Mạnh' | 'Tuyệt đối an toàn';
+  label: 'Very weak' | 'Weak' | 'Medium' | 'Strong' | 'Maximum security';
   color: string; // Tailwind color class or hex
   barWidth: string; // percentage string
   feedback: string[];
@@ -40,10 +40,10 @@ export function calculatePasswordStrength(password: string): PasswordStrengthRes
   if (!password) {
     return {
       score: 0,
-      label: 'Rất yếu',
+      label: 'Very weak',
       color: 'bg-muted-foreground/30',
       barWidth: '0%',
-      feedback: ['Vui lòng nhập mật khẩu tối thiểu 6 ký tự'],
+      feedback: ['Please enter a password of at least 6 characters'],
     };
   }
 
@@ -51,20 +51,20 @@ export function calculatePasswordStrength(password: string): PasswordStrengthRes
   const feedback: string[] = [];
 
   if (password.length >= 6) score += 1;
-  else feedback.push('Độ dài tối thiểu 6 ký tự');
+  else feedback.push('Minimum length is 6 characters');
 
   if (password.length >= 10) score += 1;
 
   if (/[A-Z]/.test(password)) score += 0.75;
-  else feedback.push('Nên có ít nhất 1 chữ hoa (A-Z)');
+  else feedback.push('Include at least 1 uppercase letter (A-Z)');
 
   if (/[a-z]/.test(password)) score += 0.5;
 
   if (/[0-9]/.test(password)) score += 0.75;
-  else feedback.push('Nên có ít nhất 1 chữ số (0-9)');
+  else feedback.push('Include at least 1 number (0-9)');
 
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
-  else feedback.push('Nên thêm ký tự đặc biệt (@, #, $, %, !)');
+  else feedback.push('Add a special character (@, #, $, %, !)');
 
   const roundedScore = Math.min(4, Math.max(1, Math.floor(score)));
 
@@ -72,7 +72,7 @@ export function calculatePasswordStrength(password: string): PasswordStrengthRes
     case 1:
       return {
         score: 1,
-        label: 'Yếu',
+        label: 'Weak',
         color: 'bg-rose-500 text-rose-400',
         barWidth: '25%',
         feedback,
@@ -80,7 +80,7 @@ export function calculatePasswordStrength(password: string): PasswordStrengthRes
     case 2:
       return {
         score: 2,
-        label: 'Trung bình',
+        label: 'Medium',
         color: 'bg-amber-500 text-amber-400',
         barWidth: '50%',
         feedback,
@@ -88,19 +88,19 @@ export function calculatePasswordStrength(password: string): PasswordStrengthRes
     case 3:
       return {
         score: 3,
-        label: 'Mạnh',
+        label: 'Strong',
         color: 'bg-indigo-500 text-indigo-400',
         barWidth: '75%',
-        feedback: feedback.length > 0 ? feedback : ['Mật khẩu an toàn'],
+        feedback: feedback.length > 0 ? feedback : ['Strong password'],
       };
     case 4:
     default:
       return {
         score: 4,
-        label: 'Tuyệt đối an toàn',
+        label: 'Maximum security',
         color: 'bg-emerald-500 text-emerald-400',
         barWidth: '100%',
-        feedback: ['Mật khẩu đạt độ bảo mật tối đa của Cloudflare Edge'],
+        feedback: ['Password meets maximum Cloudflare Edge security strength'],
       };
   }
 }
@@ -108,10 +108,10 @@ export function calculatePasswordStrength(password: string): PasswordStrengthRes
 // Input Validators
 export function isValidUsername(username: string): { valid: boolean; message?: string } {
   const clean = username.trim();
-  if (clean.length < 3) return { valid: false, message: 'Tên đăng nhập phải có ít nhất 3 ký tự.' };
-  if (clean.length > 25) return { valid: false, message: 'Tên đăng nhập không được vượt quá 25 ký tự.' };
+  if (clean.length < 3) return { valid: false, message: 'Username must be at least 3 characters.' };
+  if (clean.length > 25) return { valid: false, message: 'Username must not exceed 25 characters.' };
   if (!/^[a-zA-Z0-9_-]+$/.test(clean)) {
-    return { valid: false, message: 'Tên đăng nhập chỉ gồm chữ cái, số, dấu gạch ngang (-) và gạch dưới (_).' };
+    return { valid: false, message: 'Username may only contain letters, numbers, hyphens (-), and underscores (_).' };
   }
   return { valid: true };
 }

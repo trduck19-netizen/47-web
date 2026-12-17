@@ -1,48 +1,48 @@
 /**
  * ============================================================================
- * HỆ THỐNG ĐĂNG KÝ VÀ QUẢN LÝ CÁC MỤC TRANG CHỦ & MỤC CON (HOMEPAGE SECTIONS & SUBSECTIONS REGISTRY)
+ * HOMEPAGE SECTIONS & SUBSECTIONS REGISTRY
  * ============================================================================
- * 
- * 📖 HƯỚNG DẪN THÊM MỤC LỚN HOẶC MỤC CON MỚI VÀO TRANG CHỦ (EXTENSIBILITY GUIDE):
- * 
- * 1. THÊM MỤC LỚN MỚI (MAJOR SECTION):
- *    - Thêm 1 object vào mảng `HOMEPAGE_SECTIONS_REGISTRY` bên dưới:
+ *
+ * EXTENSIBILITY GUIDE — ADDING A NEW SECTION OR SUBSECTION TO THE HOMEPAGE:
+ *
+ * 1. ADD A MAJOR SECTION:
+ *    - Append an object to `HOMEPAGE_SECTIONS_REGISTRY` below:
  *      {
- *        id: 'ten_ma_muc',
- *        nameVi: 'Tên Tiếng Việt',
+ *        id: 'section_slug',
+ *        nameVi: 'Section Name',
  *        nameEn: 'English Name',
- *        descriptionVi: 'Mô tả 1 câu về chức năng và vị trí...',
+ *        descriptionVi: 'One-sentence description of function and position...',
  *        descriptionEn: 'One sentence description of function and position...',
  *        defaultEnabled: true,
  *        defaultOrder: 10,
  *        icon: 'LayoutGrid',
  *      }
- * 
- * 2. THÊM MỤC CON MỚI (SUBSECTION):
- *    - Thêm 1 object vào mảng `HOMEPAGE_SUBSECTIONS_REGISTRY` bên dưới:
+ *
+ * 2. ADD A SUBSECTION:
+ *    - Append an object to `HOMEPAGE_SUBSECTIONS_REGISTRY` below:
  *      {
- *        id: 'shortcut_zalo_support',             // Mã định danh mục con duy nhất
- *        parentId: 'categories_grid',             // Mã mục lớn chứa mục con này
- *        group: 'shortcuts',                      // Nhóm phân loại (navigation | shortcuts | categories | sorting)
- *        groupNameVi: SUBSECTION_GROUP_NAMES.shortcuts.vi,        // Tên nhóm tiếng Việt
- *        groupNameEn: SUBSECTION_GROUP_NAMES.shortcuts.en,        // Tên nhóm tiếng Anh
- *        nameVi: 'Hỗ Trợ Zalo',                   // Tên hiển thị tiếng Việt
- *        nameEn: 'Zalo Support',                  // Tên hiển thị tiếng Anh
- *        descriptionVi: 'Lối tắt kết nối chat tư vấn Zalo...', // Mô tả tiếng Việt
- *        descriptionEn: 'Shortcut to Zalo consultation...',    // Mô tả tiếng Anh
- *        defaultEnabled: true,                    // Trạng thái mặc định (true = Hiện, false = Ẩn)
- *        defaultOrder: 9,                         // Thứ tự mặc định trong nhóm của nó
- *        icon: 'MessageCircle',                   // Icon đại diện
+ *        id: 'shortcut_zalo_support',                      // Unique subsection ID
+ *        parentId: 'categories_grid',                      // Parent major section ID
+ *        group: 'shortcuts',                               // Group key (navigation | shortcuts | categories | sorting)
+ *        groupNameVi: SUBSECTION_GROUP_NAMES.shortcuts.vi, // Group display label (VI fallback)
+ *        groupNameEn: SUBSECTION_GROUP_NAMES.shortcuts.en, // Group display label (EN)
+ *        nameVi: 'Zalo Support',                           // Display name (VI fallback)
+ *        nameEn: 'Zalo Support',                           // Display name (EN)
+ *        descriptionVi: 'Shortcut to Zalo consultation...',// Description (VI fallback)
+ *        descriptionEn: 'Shortcut to Zalo consultation...',// Description (EN)
+ *        defaultEnabled: true,                             // Default visibility (true = Visible, false = Hidden)
+ *        defaultOrder: 9,                                  // Default sort order within its group
+ *        icon: 'MessageCircle',                            // Lucide icon name
  *      }
- * 
- * 3. HỆ THỐNG TỰ ĐỘNG XỬ LÝ (ZERO CODE BACKEND/ADMIN):
- *    - Tự động sinh công tắc Bật/Tắt riêng cho mục con trong bảng quản trị (mục lớn mở rộng ra).
- *    - Tự động sinh nút Di chuyển Lên/Xuống sắp xếp thứ tự trong nhóm của nó.
- *    - Tự động lưu và đồng bộ qua API và D1 (bảng system_settings, khóa homepage_sections).
- *    - Tự động tuân theo quy tắc: tắt mục lớn thì ẩn cả cụm mục con, bật mục lớn thì chỉ hiện mục con đang bật.
- * 
- * 4. TRÊN WEB KHÁCH (UniversalMallView / App):
- *    - Bọc component mục con bằng điều kiện:
+ *
+ * 3. AUTOMATIC HANDLING (ZERO BACKEND/ADMIN BOILERPLATE):
+ *    - Automatically renders an Enable/Disable toggle in the Admin Portal (under the expanded parent section).
+ *    - Automatically renders Move Up/Down ordering controls within its group.
+ *    - Automatically persists and syncs via API and D1 (`system_settings`, key `homepage_sections`).
+ *    - Enforces cascading visibility: disabling a parent hides all child subsections; enabling shows only enabled children.
+ *
+ * 4. STOREFRONT USAGE (UniversalMallView / App):
+ *    - Guard subsection components with:
  *      {isSubsectionEnabled('categories_grid', 'shortcut_zalo_support') && <ZaloSupportShortcut />}
  * ============================================================================
  */
@@ -54,27 +54,27 @@ import {
 
 export const SUBSECTION_GROUP_NAMES = {
   navigation: {
-    vi: viLocale.homepageSectionsModule.groups.navigation, // "Thanh Điều Hướng"
+    vi: viLocale.homepageSectionsModule.groups.navigation, // "Navigation Bar"
     en: enLocale.homepageSectionsModule.groups.navigation, // "Navigation Bar"
   },
   shortcuts: {
-    vi: viLocale.homepageSectionsModule.groups.shortcutsRegistry, // "Hàng Lối Tắt"
+    vi: viLocale.homepageSectionsModule.groups.shortcutsRegistry, // "Quick Shortcuts"
     en: enLocale.homepageSectionsModule.groups.shortcutsRegistry, // "Quick Shortcuts"
   },
   categories: {
-    vi: viLocale.homepageSectionsModule.groups.categoriesRegistry, // "Tab Ngành Hàng"
+    vi: viLocale.homepageSectionsModule.groups.categoriesRegistry, // "Category Tabs"
     en: enLocale.homepageSectionsModule.groups.categoriesRegistry, // "Category Tabs"
   },
   sorting: {
-    vi: viLocale.homepageSectionsModule.groups.sortingRegistry, // "Thanh Sắp Xếp"
+    vi: viLocale.homepageSectionsModule.groups.sortingRegistry, // "Sorting Bar"
     en: enLocale.homepageSectionsModule.groups.sortingRegistry, // "Sorting Bar"
   },
   custom: {
-    vi: viLocale.homepageSectionsModule.groups.custom, // "Mục Tự Thêm"
+    vi: viLocale.homepageSectionsModule.groups.custom, // "Custom Group"
     en: enLocale.homepageSectionsModule.groups.custom, // "Custom Group"
   },
   customItems: {
-    vi: viLocale.homepageSectionsModule.groups.customItems, // "Mục Tự Thêm"
+    vi: viLocale.homepageSectionsModule.groups.customItems, // "Custom Items"
     en: enLocale.homepageSectionsModule.groups.customItems, // "Custom Items"
   },
 } as const;
@@ -88,7 +88,7 @@ export interface HomepageSectionDefinition {
   defaultEnabled: boolean;
   defaultOrder: number;
   icon: string;
-  // Trường mở rộng tùy chỉnh (Đợt 1/3 & 2/3)
+  // Extended customizable fields (Phase 1/3 & 2/3)
   internal_name?: string;
   title_vi?: string;
   title_en?: string;
@@ -121,7 +121,7 @@ export interface HomepageSubsectionDefinition {
   defaultEnabled: boolean;
   defaultOrder: number;
   icon?: string;
-  // Trường mở rộng tùy chỉnh
+  // Extended customizable fields
   internal_name?: string;
   title_vi?: string;
   title_en?: string;
@@ -133,7 +133,7 @@ export interface HomepageSubsectionDefinition {
   badge_vi?: string;
   badge_en?: string;
   is_custom?: boolean;
-  // Trường ảnh mở rộng (Đợt 2/3 - Nhóm 1)
+  // Extended image metadata fields (Phase 2/3 - Group 1)
   image_url?: string;
   image_alt_vi?: string;
   image_alt_en?: string;
@@ -156,7 +156,7 @@ export interface HomepageSubsectionState {
   groupNameVi?: string;
   groupNameEn?: string;
   icon?: string;
-  // Trường mở rộng tùy chỉnh (Nhóm 1)
+  // Extended customizable fields (Group 1)
   internal_name?: string;
   title_vi?: string;
   title_en?: string;
@@ -168,7 +168,7 @@ export interface HomepageSubsectionState {
   badge_vi?: string;
   badge_en?: string;
   is_custom?: boolean;
-  // Trường ảnh mở rộng (Đợt 2/3 - Nhóm 1)
+  // Extended image metadata fields (Phase 2/3 - Group 1)
   image_url?: string;
   image_alt_vi?: string;
   image_alt_en?: string;
@@ -190,7 +190,7 @@ export interface HomepageSectionState {
   descriptionEn?: string;
   icon?: string;
   subsections?: HomepageSubsectionState[];
-  // Trường mở rộng tùy chỉnh (Nhóm 1)
+  // Extended customizable fields (Group 1)
   internal_name?: string;
   title_vi?: string;
   title_en?: string;
@@ -201,7 +201,7 @@ export interface HomepageSectionState {
   description_en?: string;
   badge_vi?: string;
   badge_en?: string;
-  // Trường ảnh mở rộng (Đợt 2/3 - Nhóm 1)
+  // Extended image metadata fields (Phase 2/3 - Group 1)
   image_url?: string;
   image_alt_vi?: string;
   image_alt_en?: string;
@@ -216,14 +216,14 @@ export type HomepageSectionConfig = HomepageSectionState & Partial<HomepageSecti
 };
 
 /**
- * Danh sách 9 mục trang chủ đợt đầu của sàn Universal Mall
+ * Core Universal Mall homepage sections registry
  */
 export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = [
   {
     id: 'top_announcement',
-    nameVi: 'Thanh thông báo trên cùng',
+    nameVi: 'Top Announcement Bar',
     nameEn: 'Top Announcement Bar',
-    descriptionVi: 'Thanh cảnh báo ghim trên đỉnh trang web khách, thông báo các chương trình ưu đãi, hotline CSKH và trạng thái sàn.',
+    descriptionVi: 'Announcement bar pinned at the very top of the storefront, displaying promotional notices, hotline, and mall status.',
     descriptionEn: 'Announcement bar pinned at the very top of the storefront, displaying promotional notices, hotline, and mall status.',
     defaultEnabled: true,
     defaultOrder: 1,
@@ -231,9 +231,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'main_hero_banner',
-    nameVi: 'Banner lớn',
+    nameVi: 'Hero Banner Carousel',
     nameEn: 'Hero Banner Carousel',
-    descriptionVi: 'Khối banner chuyển động nằm ngay dưới thanh tìm kiếm, quảng bá các chiến dịch mua sắm nổi bật và ưu đãi lớn.',
+    descriptionVi: 'Hero banner carousel located directly below the search bar, highlighting headline shopping campaigns and major deals.',
     descriptionEn: 'Hero banner carousel located directly below the search bar, highlighting headline shopping campaigns and major deals.',
     defaultEnabled: true,
     defaultOrder: 2,
@@ -241,9 +241,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'categories_grid',
-    nameVi: 'Lưới danh mục',
+    nameVi: 'Categories Grid',
     nameEn: 'Categories Grid',
-    descriptionVi: 'Lưới danh mục nằm ngay sau banner chính, hỗ trợ điều hướng nhanh đến các ngành hàng thời trang, mỹ phẩm và đồ số.',
+    descriptionVi: 'Category grid situated directly below the hero banner, providing quick navigation to fashion, beauty, and digital goods.',
     descriptionEn: 'Category grid situated directly below the hero banner, providing quick navigation to fashion, beauty, and digital goods.',
     defaultEnabled: true,
     defaultOrder: 3,
@@ -253,7 +253,7 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
     id: 'flash_sale',
     nameVi: 'Flash Sale',
     nameEn: 'Flash Sale',
-    descriptionVi: 'Khu vực Giờ Vàng nằm giữa trang chủ, đếm ngược thời gian thực và giới thiệu các sản phẩm trợ giá sốc.',
+    descriptionVi: 'Flash sale section positioned in the center of the homepage, featuring real-time countdown and heavily discounted products.',
     descriptionEn: 'Flash sale section positioned in the center of the homepage, featuring real-time countdown and heavily discounted products.',
     defaultEnabled: true,
     defaultOrder: 4,
@@ -261,9 +261,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'vouchers_section',
-    nameVi: 'Mã giảm giá',
+    nameVi: 'Vouchers & Discounts',
     nameEn: 'Vouchers & Discounts',
-    descriptionVi: 'Khối biểu ngữ nằm tiếp sau Flash Sale, tổng hợp kho Mã Giảm Giá Sàn (ưu đãi sản phẩm số) và Mã Gian Hàng trên toàn sàn.',
+    descriptionVi: 'Voucher promotional banner located after Flash Sale, featuring Digital Platform Vouchers and Store Vouchers across the marketplace.',
     descriptionEn: 'Voucher promotional banner located after Flash Sale, featuring Digital Platform Vouchers and Store Vouchers across the marketplace.',
     defaultEnabled: true,
     defaultOrder: 5,
@@ -271,9 +271,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'featured_stores_strip',
-    nameVi: 'Gian hàng & Đối tác nổi bật (Tài trợ)',
+    nameVi: 'Featured Stores & Partners (Sponsored)',
     nameEn: 'Featured Stores & Partners (Sponsored)',
-    descriptionVi: 'Dải 6 thẻ thương hiệu gian hàng uy tín & đối tác đã kiểm duyệt nằm ngay trên kệ sản phẩm chính.',
+    descriptionVi: 'Horizontal strip of up to 6 verified featured stores and sponsored partners right above the main product shelf.',
     descriptionEn: 'Horizontal strip of up to 6 verified featured stores and sponsored partners right above the main product shelf.',
     defaultEnabled: true,
     defaultOrder: 6,
@@ -281,9 +281,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'games_and_codes',
-    nameVi: 'Khu Vực Game & Code',
+    nameVi: 'Game Zone & Giftcodes',
     nameEn: 'Game Zone & Giftcodes',
-    descriptionVi: 'Kệ hàng đa ngành nằm tại thân trang, phân loại sản phẩm vật lý, tài khoản số và danh mục Game Zone có bản quyền.',
+    descriptionVi: 'Multi-industry merchandise showcase in the page body, categorizing physical goods, digital accounts, and licensed games.',
     descriptionEn: 'Multi-industry merchandise showcase in the page body, categorizing physical goods, digital accounts, and licensed games.',
     defaultEnabled: false,
     defaultOrder: 7,
@@ -291,9 +291,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'news_section',
-    nameVi: 'Tin tức',
+    nameVi: 'News & Articles',
     nameEn: 'News & Articles',
-    descriptionVi: 'Khối tin tức cũ đã ngừng sử dụng.',
+    descriptionVi: 'Retired legacy news section.',
     descriptionEn: 'Retired legacy news section.',
     defaultEnabled: false,
     defaultOrder: 8,
@@ -301,9 +301,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'floating_notification',
-    nameVi: 'Thông báo nổi sao chép giftcode',
+    nameVi: 'Floating Giftcode Notification',
     nameEn: 'Floating Giftcode Notification',
-    descriptionVi: 'Cửa sổ thông báo ghim tại góc dưới màn hình, hiển thị đơn hàng thành công theo thời gian thực và hỗ trợ sao chép mã nhanh.',
+    descriptionVi: 'Floating popup pinned to the corner of the screen, showcasing real-time order alerts and enabling quick code copying.',
     descriptionEn: 'Floating popup pinned to the corner of the screen, showcasing real-time order alerts and enabling quick code copying.',
     defaultEnabled: true,
     defaultOrder: 9,
@@ -311,9 +311,9 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
   },
   {
     id: 'footer',
-    nameVi: 'Chân trang',
+    nameVi: 'Footer',
     nameEn: 'Footer',
-    descriptionVi: 'Khối chân trang ghim ở đáy website, chứa thông tin pháp lý sàn, chính sách bảo chứng giao dịch và liên hệ hỗ trợ.',
+    descriptionVi: 'Four-column footer anchored at the bottom of the page, presenting platform credentials, escrow policy, and support links.',
     descriptionEn: 'Four-column footer anchored at the bottom of the page, presenting platform credentials, escrow policy, and support links.',
     defaultEnabled: true,
     defaultOrder: 10,
@@ -322,11 +322,11 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
 ] as const;
 
 /**
- * Danh sách 24 mục con đợt đầu của sàn Universal Mall
+ * Core Universal Mall homepage subsections registry
  */
 export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinition[] = [
   // ==========================================================================
-  // NHÓM 1: THANH ĐIỀU HƯỚNG TRÊN CÙNG (9 MỤC CON - Parent: top_announcement)
+  // GROUP 1: TOP NAVIGATION BAR (9 SUBSECTIONS - Parent: top_announcement)
   // ==========================================================================
   {
     id: 'nav_home',
@@ -456,7 +456,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
   },
 
   // ==========================================================================
-  // NHÓM 2: HÀNG LỐI TẮT DỊCH VỤ (8 BẬT SỐ MẶC ĐỊNH + 4 ẨN MẶC ĐỊNH - Parent: categories_grid)
+  // GROUP 2: QUICK SERVICE SHORTCUTS (8 ENABLED DIGITAL DEFAULTS + 4 HIDDEN - Parent: categories_grid)
   // ==========================================================================
   {
     id: 'shortcut_instant_delivery',
@@ -628,7 +628,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
   },
 
   // ==========================================================================
-  // NHÓM 3: TAB NGÀNH HÀNG TOÀN SÀN (TẤT CẢ + 10 NGÀNH HÀNG SỐ MẶC ĐỊNH + 3 ẨN VẬT LÝ - Parent: categories_grid)
+  // GROUP 3: MALL CATEGORY TABS (ALL + 10 DIGITAL DEFAULTS + 3 HIDDEN PHYSICAL - Parent: categories_grid)
   // ==========================================================================
   {
     id: 'cat_all',
@@ -828,7 +828,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
   },
 
   // ==========================================================================
-  // NHÓM 4: THANH SẮP XẾP SẢN PHẨM (1 MỤC CON - Parent: categories_grid)
+  // GROUP 4: PRODUCT SORTING BAR (1 SUBSECTION - Parent: categories_grid)
   // ==========================================================================
   {
     id: 'sort_bar',
@@ -847,7 +847,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
 ] as const;
 
 /**
- * Danh sách ID hợp lệ phục vụ xác thực nhanh O(1)
+ * Valid section IDs for O(1) lookup validation
  */
 export const VALID_HOMEPAGE_SECTION_IDS = new Set<string>(
   HOMEPAGE_SECTIONS_REGISTRY.map((sec) => sec.id)
@@ -868,7 +868,7 @@ const DEPRECATED_LEGACY_CATEGORY_SUBSECTION_IDS = new Set<string>([
 ]);
 
 /**
- * Trả về danh sách mục con mặc định cho một mục lớn
+ * Return the default subsections for a given parent section ID
  */
 export function getDefaultSubsectionsForParent(parentId: string): HomepageSubsectionConfig[] {
   return HOMEPAGE_SUBSECTIONS_REGISTRY
@@ -882,7 +882,7 @@ export function getDefaultSubsectionsForParent(parentId: string): HomepageSubsec
 }
 
 /**
- * Trả về cấu hình mặc định ban đầu đầy đủ (bao gồm cả mục lớn và mục con)
+ * Return the full default homepage configuration (including major sections and subsections)
  */
 export function getDefaultHomepageSectionsState(): HomepageSectionConfig[] {
   return HOMEPAGE_SECTIONS_REGISTRY.map((sec) => ({
@@ -894,7 +894,7 @@ export function getDefaultHomepageSectionsState(): HomepageSectionConfig[] {
 }
 
 /**
- * Danh sách trang hệ thống có sẵn phục vụ việc chọn nhanh (Khỏi gõ tay sai)
+ * Built-in system pages available for quick link selection in the Admin Portal
  */
 export interface SystemPageOption {
   value: string;
@@ -904,20 +904,20 @@ export interface SystemPageOption {
 }
 
 export const SYSTEM_PAGE_OPTIONS: readonly SystemPageOption[] = [
-  { value: '/', labelVi: 'Trang Chủ Sàn (Universal Mall)', labelEn: 'Mall Homepage', category: 'core' },
-  { value: '/store', labelVi: 'Cửa Hàng Đa Ngành Chính Hãng', labelEn: 'Multi-Industry Store', category: 'core' },
-  { value: '/seller', labelVi: 'Kênh Người Bán (Seller Portal /seller)', labelEn: 'Seller Portal (/seller)', category: 'core' },
-  { value: '/giveaways', labelVi: 'Giveaways & Quà Tặng VIP', labelEn: 'VIP Giveaways', category: 'catalog' },
-  { value: '/utilities', labelVi: 'Kho Tiện Ích & Dịch Vụ Số', labelEn: 'Digital Utilities', category: 'services' },
-  { value: '/missions', labelVi: 'Trung Tâm Nhiệm Vụ & Điểm Danh', labelEn: 'Mission Center', category: 'services' },
-  { value: '/telegram', labelVi: 'Cộng Đồng Telegram & Bot Alert', labelEn: 'Telegram Community', category: 'services' },
-  { value: '#/profile', labelVi: 'Hồ Sơ Cá Nhân & Số Dư Ví', labelEn: 'User Profile & Wallet', category: 'account' },
-  { value: '#/orders', labelVi: 'Đơn Hàng & Tủ Mã Cá Nhân (Giao 0s)', labelEn: 'My Orders & Vault (0s)', category: 'account' },
-  { value: '#/vouchers', labelVi: 'Kho Mã Giảm Giá (Sàn & Shop)', labelEn: 'Platform & Shop Vouchers', category: 'services' },
-  { value: '#/spin', labelVi: 'Vòng Quay Xu May Mắn', labelEn: 'Lucky Wheel Spin', category: 'services' },
-  { value: '#/guarantee', labelVi: 'Bảo Chứng Giao Dịch Sàn 168 Giờ', labelEn: '168H Escrow Protection', category: 'legal' },
-  { value: '#/terms', labelVi: 'Điều Khoản Dịch Vụ', labelEn: 'Terms of Service', category: 'legal' },
-  { value: '#/privacy', labelVi: 'Chính Sách Bảo Mật Thông Tin', labelEn: 'Privacy Policy', category: 'legal' },
+  { value: '/', labelVi: 'Mall Homepage', labelEn: 'Mall Homepage', category: 'core' },
+  { value: '/store', labelVi: 'Multi-Industry Store', labelEn: 'Multi-Industry Store', category: 'core' },
+  { value: '/seller', labelVi: 'Seller Portal (/seller)', labelEn: 'Seller Portal (/seller)', category: 'core' },
+  { value: '/giveaways', labelVi: 'VIP Giveaways', labelEn: 'VIP Giveaways', category: 'catalog' },
+  { value: '/utilities', labelVi: 'Digital Utilities', labelEn: 'Digital Utilities', category: 'services' },
+  { value: '/missions', labelVi: 'Mission Center', labelEn: 'Mission Center', category: 'services' },
+  { value: '/telegram', labelVi: 'Telegram Community', labelEn: 'Telegram Community', category: 'services' },
+  { value: '#/profile', labelVi: 'User Profile & Wallet', labelEn: 'User Profile & Wallet', category: 'account' },
+  { value: '#/orders', labelVi: 'My Orders & Vault (0s)', labelEn: 'My Orders & Vault (0s)', category: 'account' },
+  { value: '#/vouchers', labelVi: 'Platform & Shop Vouchers', labelEn: 'Platform & Shop Vouchers', category: 'services' },
+  { value: '#/spin', labelVi: 'Lucky Wheel Spin', labelEn: 'Lucky Wheel Spin', category: 'services' },
+  { value: '#/guarantee', labelVi: '168H Escrow Protection', labelEn: '168H Escrow Protection', category: 'legal' },
+  { value: '#/terms', labelVi: 'Terms of Service', labelEn: 'Terms of Service', category: 'legal' },
+  { value: '#/privacy', labelVi: 'Privacy Policy', labelEn: 'Privacy Policy', category: 'legal' },
 ];
 
 const VALID_INTERNAL_PREFIXES = [
@@ -948,7 +948,7 @@ const VALID_INTERNAL_PREFIXES = [
 ];
 
 /**
- * Kiểm tra tính hợp lệ của đường dẫn liên kết
+ * Validate a section or subsection link URL
  */
 export function validateLinkUrl(url?: string, type: 'internal' | 'system' | 'external' = 'internal'): {
   valid: boolean;
@@ -959,13 +959,13 @@ export function validateLinkUrl(url?: string, type: 'internal' | 'system' | 'ext
   const trimmed = url.trim();
   if (type === 'external') {
     if (!/^https?:\/\//i.test(trimmed)) {
-      return { valid: false, warning: 'Link ngoài phải bắt đầu bằng http:// hoặc https://' };
+      return { valid: false, warning: 'External links must start with http:// or https://' };
     }
     return { valid: true };
   }
   if (type === 'internal' || type === 'system') {
     if (!trimmed.startsWith('/') && !trimmed.startsWith('#')) {
-      return { valid: false, warning: 'Link nội bộ phải bắt đầu bằng "/" hoặc "#"' };
+      return { valid: false, warning: 'Internal links must start with "/" or "#"' };
     }
     const isKnownSystemPage = SYSTEM_PAGE_OPTIONS.some((opt) => opt.value === trimmed);
     const matchesPrefix = VALID_INTERNAL_PREFIXES.some((prefix) =>
@@ -974,7 +974,7 @@ export function validateLinkUrl(url?: string, type: 'internal' | 'system' | 'ext
     if (!isKnownSystemPage && !matchesPrefix) {
       return {
         valid: true,
-        warning: 'Trang nội bộ này có thể chưa tồn tại trên hệ thống. Vui lòng kiểm tra lại đường dẫn.',
+        warning: 'This internal route may not exist on the platform yet. Please verify the path.',
         isUnknownRoute: true,
       };
     }
@@ -984,8 +984,8 @@ export function validateLinkUrl(url?: string, type: 'internal' | 'system' | 'ext
 }
 
 /**
- * Hợp nhất an toàn cấu hình mục con đã lưu trong D1 với registry mã nguồn
- * Bảo toàn các trường mở rộng và hỗ trợ các mục con tự thêm (is_custom: true)
+ * Safely merge persisted D1 subsection configuration with the source registry.
+ * Preserves extended customizable fields and admin-created custom subsections (`is_custom: true`).
  */
 export function mergeSubsectionsConfig(
   parentId: string,
@@ -1021,7 +1021,7 @@ export function mergeSubsectionsConfig(
         badge_en: item.badge_en,
       });
     } else if (isCustom && (item.parentId === parentId || !item.parentId)) {
-      // Bảo toàn mục con tùy chỉnh do người dùng thêm
+      // Preserve custom subsection added by an administrator
       customItems.push({
         id: item.id,
         parentId,
@@ -1113,8 +1113,8 @@ function pickSectionOptFields(src: any): Record<string, any> {
 }
 
 /**
- * Hợp nhất an toàn cấu hình đã lưu trong D1 với registry mã nguồn
- * Giữ nguyên thứ tự, trạng thái và toàn bộ các trường mở rộng đã lưu
+ * Safely merge persisted D1 homepage sections configuration with the source registry.
+ * Preserves ordering, enabled states, and all saved extended fields.
  */
 export function mergeHomepageSectionsConfig(
   savedConfig: any
@@ -1138,7 +1138,7 @@ export function mergeHomepageSectionsConfig(
   const result: HomepageSectionConfig[] = [];
   let maxOrder = 0;
 
-  // 1. Nạp các mục lớn hợp lệ
+  // 1. Load valid registered major sections
   HOMEPAGE_SECTIONS_REGISTRY.forEach((def) => {
     const saved = savedMap.get(def.id);
     const subsections = mergeSubsectionsConfig(def.id, saved?.subsections);
@@ -1153,7 +1153,7 @@ export function mergeHomepageSectionsConfig(
       });
       if (saved.order > maxOrder) maxOrder = saved.order;
     } else {
-      // 2. Mục mới chưa từng được lưu trong DB -> Tự động nạp vào cuối
+      // 2. Newly added registry section not yet saved in DB -> append at the end
       maxOrder += 1;
       result.push({
         ...def,
@@ -1164,13 +1164,13 @@ export function mergeHomepageSectionsConfig(
     }
   });
 
-  // Sắp xếp theo order tăng dần
+  // Sort by ascending order
   return result.sort((a, b) => a.order - b.order);
 }
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu khi quản trị viên gửi lệnh lưu (cả mục lớn và mục con)
- * Bảo toàn và làm sạch an toàn các trường mở rộng mới
+ * Validate and sanitize administrator save payloads for homepage sections and subsections.
+ * Safely preserves and truncates extended customizable fields.
  */
 export function validateHomepageSectionsPayload(body: any): {
   valid: boolean;
@@ -1179,7 +1179,7 @@ export function validateHomepageSectionsPayload(body: any): {
 } {
   const sections = Array.isArray(body) ? body : body?.sections;
   if (!Array.isArray(sections)) {
-    return { valid: false, error: 'Dữ liệu gửi lên phải là danh sách các mục (Array).' };
+    return { valid: false, error: 'Payload must contain a list of sections (Array).' };
   }
 
   const seenIds = new Set<string>();
@@ -1188,26 +1188,26 @@ export function validateHomepageSectionsPayload(body: any): {
   for (let i = 0; i < sections.length; i++) {
     const item = sections[i];
     if (!item || typeof item !== 'object') {
-      return { valid: false, error: `Mục thứ ${i + 1} không đúng định dạng object.` };
+      return { valid: false, error: `Section at index ${i + 1} is not a valid object.` };
     }
 
     const id = String(item.id || '').trim();
     if (!VALID_HOMEPAGE_SECTION_IDS.has(id)) {
-      return { valid: false, error: `Mã mục "${id}" không tồn tại trong danh mục hệ thống.` };
+      return { valid: false, error: `Section ID "${id}" does not exist in the system registry.` };
     }
 
     if (seenIds.has(id)) {
-      return { valid: false, error: `Phát hiện mục trùng lặp: "${id}".` };
+      return { valid: false, error: `Duplicate section detected: "${id}".` };
     }
     seenIds.add(id);
 
     if (typeof item.enabled !== 'boolean') {
-      return { valid: false, error: `Trạng thái hiện/ẩn của mục "${id}" bắt buộc là đúng/sai (boolean).` };
+      return { valid: false, error: `Visibility state for section "${id}" must be a boolean.` };
     }
 
     const order = typeof item.order === 'number' && !isNaN(item.order) ? Math.round(item.order) : i + 1;
 
-    // Kiểm tra & vệ sinh danh sách mục con (nếu có)
+    // Validate & sanitize subsections list (if provided)
     let sanitizedSubs: HomepageSubsectionState[] | undefined = undefined;
     const registeredSubDefs = HOMEPAGE_SUBSECTIONS_REGISTRY.filter((s) => s.parentId === id);
 
@@ -1226,7 +1226,7 @@ export function validateHomepageSectionsPayload(body: any): {
         const isCustom = Boolean(subItem.is_custom || subId.startsWith('custom_') || !VALID_HOMEPAGE_SUBSECTION_IDS.has(subId));
         const def = registeredSubDefs.find((d) => d.id === subId);
 
-        // Bỏ qua nếu không phải mục con đăng ký và cũng không phải mục con tùy chỉnh hợp lệ
+        // Skip entries that are neither registered nor valid custom subsections
         if (!def && !isCustom) continue;
         seenSubIds.add(subId);
 
@@ -1237,7 +1237,7 @@ export function validateHomepageSectionsPayload(body: any): {
         if (subImageUrl) {
           const imgCheck = validateImageUrl(subImageUrl);
           if (!imgCheck.valid) {
-            return { valid: false, error: `Mục con "${subId}": ${imgCheck.error}` };
+            return { valid: false, error: `Subsection "${subId}": ${imgCheck.error}` };
           }
         }
 
@@ -1271,7 +1271,7 @@ export function validateHomepageSectionsPayload(body: any): {
         });
       }
 
-      // Đảm bảo không bỏ sót mục con đăng ký gốc nào thuộc parent
+      // Ensure no registered subsections belonging to this parent are dropped
       registeredSubDefs.forEach((def, subIdx) => {
         if (!seenSubIds.has(def.id)) {
           sanitizedSubs!.push({
@@ -1284,7 +1284,7 @@ export function validateHomepageSectionsPayload(body: any): {
         }
       });
 
-      // Sắp xếp lại thứ tự mục con chuẩn theo group
+      // Normalize sequential subsection ordering within each group
       const allGroups = Array.from(new Set(sanitizedSubs.map((s) => s.group)));
       const sortedSubs: HomepageSubsectionState[] = [];
       allGroups.forEach((g) => {
@@ -1304,7 +1304,7 @@ export function validateHomepageSectionsPayload(body: any): {
     if (secImageUrl) {
       const imgCheck = validateImageUrl(secImageUrl);
       if (!imgCheck.valid) {
-        return { valid: false, error: `Mục "${id}": ${imgCheck.error}` };
+        return { valid: false, error: `Section "${id}": ${imgCheck.error}` };
       }
     }
 
@@ -1333,7 +1333,7 @@ export function validateHomepageSectionsPayload(body: any): {
     });
   }
 
-  // Đảm bảo không bỏ sót mục lớn nào trong registry
+  // Ensure no registered major sections are dropped
   HOMEPAGE_SECTIONS_REGISTRY.forEach((def, idx) => {
     if (!seenIds.has(def.id)) {
       sanitized.push({
@@ -1345,7 +1345,7 @@ export function validateHomepageSectionsPayload(body: any): {
     }
   });
 
-  // Chuẩn hóa lại thứ tự liên tục 1..N
+  // Normalize sequential ordering 1..N
   sanitized.sort((a, b) => a.order - b.order);
   sanitized.forEach((item, idx) => {
     item.order = idx + 1;
@@ -1355,23 +1355,23 @@ export function validateHomepageSectionsPayload(body: any): {
 }
 
 /**
- * Kiểm tra tính an toàn và hợp lệ của đường dẫn ảnh
- * Ngăn chặn tuyệt đối các đường dẫn thực thi script (javascript:, data: nguy hiểm)
+ * Validate image URL safety and format.
+ * Strictly blocks script-executing protocols (javascript:, data:, vbscript:).
  */
 export function validateImageUrl(url?: string): { valid: boolean; error?: string } {
   if (!url || !url.trim()) return { valid: true };
   const trimmed = url.trim();
   if (/^(javascript:|data:|vbscript:)/i.test(trimmed)) {
-    return { valid: false, error: 'URL ảnh không an toàn (chặn javascript/data URL).' };
+    return { valid: false, error: 'Unsafe image URL (javascript/data/vbscript URLs are blocked).' };
   }
   if (!/^(\/|https?:\/\/)/i.test(trimmed)) {
-    return { valid: false, error: 'Đường dẫn ảnh phải bắt đầu bằng / hoặc https://' };
+    return { valid: false, error: 'Image URL must start with / or https://' };
   }
   return { valid: true };
 }
 
 /**
- * Helper kiểm tra trạng thái bật/tắt của mục lớn
+ * Helper to check whether a major section is enabled
  */
 export function isSectionEnabled(
   sections: HomepageSectionConfig[] | null | undefined,
@@ -1383,8 +1383,8 @@ export function isSectionEnabled(
 }
 
 /**
- * Helper kiểm tra trạng thái bật/tắt của mục con
- * Nguyên tắc: Mục lớn tắt => Toàn bộ mục con tự động ẩn
+ * Helper to check whether a subsection is enabled.
+ * Rule: if the parent section is disabled, all child subsections are automatically hidden.
  */
 export function isSubsectionEnabled(
   sections: HomepageSectionConfig[] | null | undefined,
@@ -1401,7 +1401,7 @@ export function isSubsectionEnabled(
 }
 
 /**
- * Helper lấy danh sách mục con đã sắp xếp theo thứ tự (có thể lọc theo nhóm con)
+ * Helper to retrieve ordered subsections for a parent section (optionally filtered by group)
  */
 export function getOrderedSubsections(
   sections: HomepageSectionConfig[] | null | undefined,

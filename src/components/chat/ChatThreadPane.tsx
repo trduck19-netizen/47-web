@@ -204,7 +204,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     }
   }, [externalDraft?.nonce]);
 
-  // Reset form state khi chuyển phòng chat & auto-focus trên Desktop
+  // Reset form state when switching chat threads & auto-focus on Desktop
   useEffect(() => {
     setDraft('');
     setAttachedItem(null);
@@ -225,7 +225,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     }
   }, [conversation?.id, effectiveReadOnly, isBlocked]);
 
-  // Đóng popover composer khi bấm Esc hoặc click ra ngoài
+  // Close composer popover on Escape key or outside click
   useEffect(() => {
     if (!openMenu) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -244,7 +244,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     };
   }, [openMenu]);
 
-  // Tự co giãn chiều cao textarea gọn (tối đa ~92px)
+  // Auto-resize compact textarea height (max ~92px)
   useEffect(() => {
     const ta = textareaRef.current;
     if (!ta) return;
@@ -252,7 +252,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
     ta.style.height = `${Math.min(ta.scrollHeight, 92)}px`;
   }, [draft]);
 
-  // Auto-scroll thông minh khi đang ở đáy hoặc lần đầu nạp phòng
+  // Smart auto-scroll when near bottom or on initial thread load
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;

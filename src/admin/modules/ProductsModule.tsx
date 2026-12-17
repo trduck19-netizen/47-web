@@ -498,7 +498,7 @@ export const ProductsModule: React.FC = () => {
         </table>
       </div>
 
-      {/* Modal: Thêm / Sửa Sản Phẩm (Rule 9: Compact, zero overflow) */}
+      {/* Modal: Add / Edit Product (Rule 9: Compact, zero overflow) */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-2xl max-h-[90vh] overflow-y-auto">

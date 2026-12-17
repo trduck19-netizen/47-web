@@ -7,8 +7,8 @@ export function stripAccents(str: string): string {
   return str
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D')
     .toLowerCase()
     .trim();
 }
@@ -16,7 +16,7 @@ export function stripAccents(str: string): string {
 // Check if a string contains any Vietnamese accented characters (diacritics)
 export function hasVietnameseDiacritics(str: string): boolean {
   if (!str) return false;
-  return /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđĐ]/i.test(str);
+  return /[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9]/.test(str);
 }
 
 // Normalize Vietnamese string: removes accents, converts non-alphanumeric to spaces, trims duplicate spaces
@@ -38,7 +38,7 @@ export function normalizeSearchText(str: string): string {
     .trim();
 }
 
-// Common gaming acronyms & abbreviations dictionary (tiếng Việt & quốc tế)
+// Common gaming acronyms & abbreviations dictionary (Vietnamese & international)
 export const GAME_ACRONYM_MAP: Record<string, string[]> = {
   lq: ['lien quan', 'lien quan mobile', 'arena of valor', 'aov'],
   lqmb: ['lien quan mobile', 'lien quan'],
@@ -146,8 +146,8 @@ export function matchGameSearch(
   const rawSlug = (game.slug || '').trim().toLowerCase();
   const rawPublisher = (game.publisher || '').trim().toLowerCase();
 
-  // If query contains explicit Vietnamese diacritics (e.g. 'Thực Thần Ký' or 'Kỳ Tích Trở Lại'):
-  // MUST match with diacritics respected! If diacritics conflict (e.g. 'Thực' vs 'Thức'), it must NOT match.
+  // If query contains explicit Vietnamese diacritics:
+  // MUST match with diacritics respected; conflicting diacritics must NOT match.
   if (hasVietnameseDiacritics(rawQuery)) {
     const cleanRawQ = rawQuery.replace(/[-_]+/g, ' ');
     const cleanRawName = rawName.replace(/[-_]+/g, ' ');
@@ -270,8 +270,8 @@ export function calculateGameSearchScore(
   const categoryRaw = (game.category || '').trim().toLowerCase();
   const categoryNorm = normalizeSearchText(game.category || '');
 
-  // Guard: If query contains explicit Vietnamese diacritics, verify accented compatibility!
-  // If user typed "Thực Thần Ký", it will NOT match "Thức Thần Ký" because "Thực" != "Thức".
+  // Guard: If query contains explicit Vietnamese diacritics, verify accented compatibility
+  // so distinct diacritics do not falsely match each other.
   if (hasVietnameseDiacritics(rawQuery)) {
     const cleanRawQ = rawQuery.replace(/[-_]+/g, ' ');
     const cleanRawName = nameRaw.replace(/[-_]+/g, ' ');
@@ -325,8 +325,8 @@ export function calculateGameSearchScore(
     score = 115000;
     matchType = 'exact_slug';
   }
-  // 2. ƯU TIÊN 1: Tên game hoặc slug bắt đầu bằng đúng cụm từ đang gõ (Prefix Match)
-  // Ví dụ gõ "Sword x" -> "Sword x Staff" bắt đầu bằng "Sword x"
+  // 2. PRIORITY 1: Game name or slug starts with the exact typed phrase (Prefix Match)
+  // Example: typing "Sword x" matches "Sword x Staff"
   else if (
     nameNorm.startsWith(queryNorm) ||
     nameRaw.startsWith(rawQuery) ||
@@ -336,8 +336,8 @@ export function calculateGameSearchScore(
     score = 100000;
     matchType = 'name_prefix';
   }
-  // 3. ƯU TIÊN 2: Tên game chứa TẤT CẢ các từ đang gõ (không cần đúng thứ tự, từ cuối tính prefix)
-  // Ví dụ gõ "Sword x" -> game có cả từ "Sword" và một từ bắt đầu bằng "x" (như "Staff" hoặc "x")
+  // 3. PRIORITY 2: Game name contains ALL typed words (order-independent, prefix-capable on final token)
+  // Example: typing "Sword x" matches a title containing "Sword" and a word starting with "x"
   else if (qTokens.length > 0 && matchedTokensCount === qTokens.length) {
     score = 50000 + (nameNorm.includes(queryNorm) ? 5000 : 0);
     matchType = 'name_word';
@@ -366,7 +366,7 @@ export function calculateGameSearchScore(
       }
     }
   }
-  // 5. ƯU TIÊN 3: Tên game chứa ÍT NHẤT MỘT TỪ đang gõ
+  // 5. PRIORITY 3: Game name contains AT LEAST ONE typed word
   else if (matchedTokensCount > 0) {
     score = 10000 + (matchedTokensCount * 1000);
     matchType = 'name_word';
@@ -380,17 +380,17 @@ export function calculateGameSearchScore(
   else if (publisherNorm && (publisherRaw === rawQuery || publisherNorm === queryNorm || publisherNorm.startsWith(queryNorm) || publisherNorm.includes(queryNorm))) {
     score = 3000;
     matchType = 'publisher';
-    matchDetail = `NPH: ${game.publisher}`;
+    matchDetail = `Publisher: ${game.publisher}`;
   }
   // 8. Category match
   else if (categoryNorm && (categoryRaw === rawQuery || categoryNorm === queryNorm || categoryNorm.includes(queryNorm))) {
     score = 1500;
     matchType = 'category';
-    matchDetail = `Thể loại: ${game.category}`;
+    matchDetail = `Category: ${game.category}`;
   }
 
   // Quality bonuses & tie-breaking:
-  // Cùng mức ưu tiên: game có nhiều mã giftcode hơn xếp trước; nếu bằng mã thì game có cờ HOT xếp trước.
+  // Within the same priority tier, games with more codes rank higher; HOT flag breaks ties.
   if (score > 0) {
     const codesCount = Number(
       game.codes_count ||
@@ -401,8 +401,6 @@ export function calculateGameSearchScore(
     const isHot = Boolean(game.is_hot);
     score += (codesCount * 10) + (isHot ? 5 : 0);
   }
-
-  return { score, matchType, matchDetail };
 
   return { score, matchType, matchDetail };
 }
@@ -454,11 +452,11 @@ export function splitMatchHighlight(
 
 /**
  * Smart Vietnamese search matcher that handles:
- * 1. Diacritic-insensitive matching (có dấu & không dấu, VD: "Hắc Tây Du" khớp "hac-tay-du-chuong-cam")
- * 2. Dash/separator matching (VD: "hac tay du" khớp "hac-tay-du", "genshin impact" khớp "genshin-impact")
- * 3. Multi-word search tokenization (tất cả các từ trong keyword đều có mặt trong tập target)
- * 4. Acronyms & gaming abbreviations (VD: "HSR" khớp "Honkai: Star Rail", "LQ" khớp "Liên Quân Mobile", "HTD" khớp "Hắc Tây Du")
- * 5. Initials matching (chữ cái đầu của các từ)
+ * 1. Diacritic-insensitive matching (with & without accents, e.g. matching title to slug)
+ * 2. Dash/separator matching (e.g. "hac tay du" matches "hac-tay-du", "genshin impact" matches "genshin-impact")
+ * 3. Multi-word search tokenization (all keyword words present in target fields)
+ * 4. Acronyms & gaming abbreviations (e.g. "HSR" -> "Honkai: Star Rail", "LQ" -> "Lien Quan Mobile")
+ * 5. Initials matching (leading letters of each word)
  */
 export function smartVietnameseMatch(
   targets: (string | number | null | undefined) | (string | number | null | undefined)[],
@@ -545,14 +543,14 @@ const COMMON_TIME_LABELS: Record<
   }
 > = {
   vi: {
-    justNow: 'Vừa xong',
-    secondsAgo: (n) => `${n} giây trước`,
-    minutesAgo: (n) => `${n} phút trước`,
-    hoursAgo: (n) => `${n} giờ trước`,
-    yesterday: 'Hôm qua',
-    daysAgo: (n) => `${n} ngày trước`,
-    recent: 'Gần đây',
-    recently: 'Gần đây',
+    justNow: 'V\u1eeba xong',
+    secondsAgo: (n) => `${n} gi\u00e2y tr\u01b0\u1edbc`,
+    minutesAgo: (n) => `${n} ph\u00fat tr\u01b0\u1edbc`,
+    hoursAgo: (n) => `${n} gi\u1edd tr\u01b0\u1edbc`,
+    yesterday: 'H\u00f4m qua',
+    daysAgo: (n) => `${n} ng\u00e0y tr\u01b0\u1edbc`,
+    recent: 'G\u1ea7n \u0111\u00e2y',
+    recently: 'G\u1ea7n \u0111\u00e2y',
   },
   en: {
     justNow: 'Just now',
@@ -612,7 +610,7 @@ function normalizeFormatLang(raw?: string | null): SupportedFormatLang | null {
   return SUPPORTED_FORMAT_LANGS.has(base) ? base : null;
 }
 
-// Helper phát hiện ngôn ngữ hiện hành (6 locale) cho utility định dạng
+// Helper to detect active language across 6 locales for formatting utilities
 function resolveCurrentFormatLang(language?: string): SupportedFormatLang {
   const explicit = normalizeFormatLang(language);
   if (explicit) return explicit;
@@ -630,7 +628,7 @@ function resolveCurrentFormatLang(language?: string): SupportedFormatLang {
   return 'vi';
 }
 
-// Format currency VND chuẩn đa ngôn ngữ: 20.000 đ (vi) vs 20,000 VND (en/zh/lo/th/ru theo BCP-47)
+// Format VND currency across locales: "20.000 \u0111" (vi) vs "20,000 VND" (en/zh/lo/th/ru via BCP-47)
 export function formatCurrencyVND(amount: number, language?: string): string {
   const lang = resolveCurrentFormatLang(language);
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
@@ -640,10 +638,10 @@ export function formatCurrencyVND(amount: number, language?: string): string {
     return `${formatted} VND`;
   }
   const formatted = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 }).format(val);
-  return `${formatted} đ`;
+  return `${formatted} \u0111`;
 }
 
-// Format Core Currency (1 VND = 1 Core/Custom Unit) chuẩn đa ngôn ngữ & đồng bộ nhãn đơn vị từ Admin
+// Format Core Currency (1 VND = 1 Core/Custom Unit) synced with Admin Brand Identity unit label
 export function formatCore(amount: number, language?: string): string {
   const lang = resolveCurrentFormatLang(language);
   const val = typeof amount === 'number' && !isNaN(amount) ? amount : 0;
@@ -653,14 +651,14 @@ export function formatCore(amount: number, language?: string): string {
   return `${formatted} ${getActiveCoreUnitName()}`;
 }
 
-// Format Dual Display: e.g. "50.000 Core (~50.000 đ)" vs "50,000 Core (~50,000 VND)"
+// Format Dual Display: e.g. "50.000 Core (50.000 \u0111)" vs "50,000 Core (50,000 VND)"
 export function formatPriceDual(amount: number, language?: string): string {
   const core = formatCore(amount, language);
   const vnd = formatCurrencyVND(amount, language);
   return `${core} (${vnd})`;
 }
 
-// Format relative date chuẩn 6 ngôn ngữ
+// Format relative date across all 6 locales
 export function formatRelativeDate(dateStr?: string | null, language?: string): string {
   const lang = resolveCurrentFormatLang(language);
   const labels = COMMON_TIME_LABELS[lang];

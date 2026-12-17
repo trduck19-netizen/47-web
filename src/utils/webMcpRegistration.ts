@@ -1,5 +1,5 @@
 /**
- * WebMCP Storefront Registration & Automated Browser Agent Detection (Chặng 3 Đợt 3.2)
+ * WebMCP Storefront Registration & Automated Browser Agent Detection (Phase 3 Wave 3.2)
  * - Registers read-only discovery tools via navigator.modelContext (WebMCP) when available
  * - Exposes window.__PINE_WEBMCP__ lightweight bridge (0 external packages)
  * - Detects automated browser agents so welcome/marketing popups do not block agent DOM workflows

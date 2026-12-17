@@ -7,9 +7,9 @@ export interface ProductMarketingConfig {
   virtualStockBonus: number;
   autoRestockThreshold: number;
   autoRestockAmount: number;
-  /** FOMO (thông báo + kho ảo) chỉ hoạt động khi tồn kho thật >= giá trị này. Mặc định 1. */
+  /** FOMO (notifications + virtual stock) only activates when real stock >= this value. Default: 1. */
   minRealStock?: number;
-  /** Mốc hiển thị số đã bán/đã nhận ảo do Admin chỉ định trực tiếp */
+  /** Target virtual sold/claimed display count explicitly set by Admin. */
   targetDisplaySoldOrClaimed?: number;
   virtualSold?: number;
   virtualClaimed?: number;
@@ -38,52 +38,52 @@ export interface TimeAgoConfig {
 }
 
 export interface OfflineCatchUpConfig {
-  enabled: boolean;          // Bật/tắt tính năng cộng dồn ngoại tuyến khi tắt web
-  scope: 'all' | 'server_only'; // 'all': toàn bộ web khách & máy chủ, 'server_only': chỉ điều chỉnh bộ đếm toàn máy chủ
-  mode: 'auto' | 'custom';   // 'auto': tăng đều theo thiết lập ưu tiên/giờ cao điểm, 'custom': tùy chỉnh cố định
-  intervalMinutes: number;   // Số phút mỗi bước tăng (ví dụ: 15 phút)
-  incrementStep: number;     // Số đơn tăng mỗi bước (ví dụ: 1 đơn)
-  maxCatchUpUnits: number;   // Giới hạn tăng tối đa khi vắng mặt lâu (ví dụ: 30 đơn)
-  outOfStockEnabled?: boolean;      // Bật/tắt bù ngoại tuyến riêng cho sản phẩm đã hết hàng (Mặc định: false)
-  outOfStockMaxUnits?: number;     // Giới hạn số đơn tăng tối đa cho sản phẩm hết hàng (Mặc định: 10 đơn)
-  outOfStockIncrementStep?: number; // Số đơn tăng mỗi chu kỳ cho sản phẩm hết hàng (Mặc định: 1 đơn)
+  enabled: boolean;          // Enable/disable offline catch-up accumulation when site is inactive
+  scope: 'all' | 'server_only'; // 'all': storefront & server, 'server_only': server counters only
+  mode: 'auto' | 'custom';   // 'auto': scale by priority/peak hours, 'custom': fixed custom step
+  intervalMinutes: number;   // Minutes per increment step (e.g. 15 minutes)
+  incrementStep: number;     // Units incremented per step (e.g. 1 order)
+  maxCatchUpUnits: number;   // Maximum catch-up cap after long absence (e.g. 30 units)
+  outOfStockEnabled?: boolean;      // Enable/disable offline catch-up separately for out-of-stock items (default: false)
+  outOfStockMaxUnits?: number;     // Max catch-up units for out-of-stock items (default: 10)
+  outOfStockIncrementStep?: number; // Increment step per cycle for out-of-stock items (default: 1)
 }
 
 export interface NotificationTypeToggles {
-  /** Bật/tắt thông báo sao chép Giftcode game */
+  /** Toggle giftcode copy notifications */
   copyCode: boolean;
-  /** Bật/tắt thông báo mua tài khoản / gói nạp Cửa hàng (Store) */
+  /** Toggle Store product purchase notifications */
   buyStore: boolean;
-  /** Bật/tắt thông báo mua tài khoản / công cụ Tiện ích (Utility) */
+  /** Toggle Utility product/tool purchase notifications */
   buyUtility: boolean;
-  /** Cờ chung dự phòng cho đơn hàng */
+  /** General fallback flag for product purchases */
   buyProduct?: boolean;
-  /** Bật/tắt thông báo nhận mã quà tặng sự kiện Giveaway */
+  /** Toggle Giveaway reward claim notifications */
   claimGiveaway: boolean;
-  /** Bật/tắt thông báo nạp tiền vào ví Core */
+  /** Toggle Core wallet deposit notifications */
   depositWallet: boolean;
-  /** Bật/tắt thông báo thống kê tổng số lượt sao chép trong ngày */
+  /** Toggle daily total copy statistics notifications */
   statsCopy: boolean;
-  /** Bật/tắt thông báo bổ sung tồn kho / nạp thêm hàng mới */
+  /** Toggle product restock notifications */
   restockProduct?: boolean;
 }
 
 export interface NotificationTypeWeights {
-  /** Trọng số sao chép Giftcode game. Mặc định: 30 */
+  /** Weight for giftcode copy notifications. Default: 30 */
   copyCode: number;
-  /** Trọng số đơn Cửa Hàng (Store). Mặc định: 25 */
+  /** Weight for Store purchase notifications. Default: 25 */
   buyStore: number;
-  /** Trọng số đơn Tiện ích & Tool. Mặc định: 10 */
+  /** Weight for Utility & Tool purchase notifications. Default: 10 */
   buyUtility: number;
-  /** Trọng số chung đơn hàng (nếu không tách riêng) */
+  /** Combined purchase weight (when not split by store/utility) */
   buyProduct?: number;
-  /** Trọng số săn quà sự kiện Giveaway. Mặc định: 25 */
+  /** Weight for Giveaway claim notifications. Default: 25 */
   claimGiveaway: number;
-  /** Trọng số nạp tiền vào ví Core. Mặc định: 7 */
+  /** Weight for Core wallet deposit notifications. Default: 7 */
   depositWallet: number;
-  /** Trọng số thống kê tổng số lượt sao chép. Mặc định: 3 */
+  /** Weight for daily copy statistics notifications. Default: 3 */
   statsCopy: number;
-  /** Trọng số thông báo bổ sung tồn kho. Mặc định: 12 */
+  /** Weight for restock notifications. Default: 12 */
   restockProduct?: number;
 }
 

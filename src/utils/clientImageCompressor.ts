@@ -1,11 +1,11 @@
 /**
- * Client-side Image Optimization & Compression Utility (Nhóm 2)
+ * Client-side Image Optimization & Compression Utility (Group 2)
  * Universal Mall Homepage Sections Management
  * 
- * - Chuyển đổi định dạng sang WebP chuẩn
- * - Thu nhỏ kích thước tối đa: Banner (1200px / 300KB), Icon/Nhỏ (400px / 100KB)
- * - Đo lường dung lượng trước/sau nén
- * - Fallback an toàn: nếu trình duyệt không hỗ trợ WebP canvas, trả về bản gốc
+ * - Converts images to standard WebP
+ * - Scales down to maximum dimensions: Banner (1200px / 300KB), Icon/Small (400px / 100KB)
+ * - Measures payload size before and after compression
+ * - Safe fallback: returns original file if browser does not support WebP canvas encoding
  */
 
 export type TargetImageType = 'banner' | 'icon';
@@ -23,7 +23,7 @@ export interface ClientCompressionResult {
   success: boolean;
   blob: Blob;
   base64: string;
-  dataUrl: string; // Đồng bộ alias với base64 để chống lỗi wiring
+  dataUrl: string; // Synchronized alias for base64 to prevent wiring issues
   fileName: string;
   originalSizeBytes: number;
   compressedSizeBytes: number;
@@ -50,7 +50,7 @@ export const DISALLOWED_IMAGE_TYPES = [
 ];
 
 /**
- * Chuyển đổi dataUrl (base64) thành File object chuẩn của trình duyệt
+ * Converts a base64 dataUrl into a standard browser File object
  */
 export function dataUrlToFile(dataUrl: string, filename = 'image.webp'): File {
   const parts = dataUrl.split(',');
@@ -66,21 +66,21 @@ export function dataUrlToFile(dataUrl: string, filename = 'image.webp'): File {
 }
 
 /**
- * Kiểm tra tính hợp lệ và an toàn của tệp ảnh trước khi xử lý
+ * Validates image file type, safety, and size before processing
  */
 export function validateImageFile(file: File): { valid: boolean; error?: string } {
   if (!file) {
-    return { valid: false, error: 'Tệp không tồn tại.' };
+    return { valid: false, error: 'File does not exist.' };
   }
 
   const type = (file.type || '').toLowerCase();
   const name = (file.name || '').toLowerCase();
 
-  // Chặn hoàn toàn file SVG (phòng chống SVG script injection XSS)
+  // Strictly block SVG uploads (prevent SVG script injection XSS)
   if (DISALLOWED_IMAGE_TYPES.includes(type) || name.endsWith('.svg')) {
     return {
       valid: false,
-      error: 'Định dạng SVG không được hỗ trợ để đảm bảo an toàn bảo mật. Vui lòng dùng WebP, PNG hoặc JPG.',
+      error: 'SVG format is blocked for security. Please use WebP, PNG, or JPG.',
     };
   }
 
@@ -95,15 +95,15 @@ export function validateImageFile(file: File): { valid: boolean; error?: string 
   if (!isAllowed) {
     return {
       valid: false,
-      error: 'Chỉ chấp nhận các định dạng ảnh: WebP, PNG, JPG/JPEG, GIF, AVIF.',
+      error: 'Only WebP, PNG, JPG/JPEG, GIF, and AVIF image formats are accepted.',
     };
   }
 
-  // Giới hạn tệp tải lên ban đầu tối đa 10MB
+  // Initial raw upload limit: 10MB max
   if (file.size > 10 * 1024 * 1024) {
     return {
       valid: false,
-      error: `Ảnh gốc quá lớn (${(file.size / (1024 * 1024)).toFixed(1)}MB). Giới hạn tối đa trước khi nén là 10MB.`,
+      error: `Original image is too large (${(file.size / (1024 * 1024)).toFixed(1)}MB). Maximum pre-compression size is 10MB.`,
     };
   }
 
@@ -111,7 +111,7 @@ export function validateImageFile(file: File): { valid: boolean; error?: string 
 }
 
 /**
- * Nén và chuyển đổi ảnh sang WebP phía Client bằng HTML5 Canvas
+ * Compresses and converts an image to WebP client-side using HTML5 Canvas
  */
 export async function compressImageOnClient(
   fileInput: File | Blob | string,
@@ -135,7 +135,7 @@ export async function compressImageOnClient(
     ? (options.maxBannerSizeBytes || 300 * 1024)
     : (options.maxIconSizeBytes || 100 * 1024);
 
-  // Fallback helper nếu trình duyệt không hỗ trợ hoặc lỗi canvas
+  // Fallback helper when browser lacks WebP canvas support or encounters an error
   const createFallbackResult = async (errorMsg?: string): Promise<ClientCompressionResult> => {
     const reader = new FileReader();
     const base64: string = await new Promise((resolve) => {
@@ -156,18 +156,18 @@ export async function compressImageOnClient(
       height: 0,
       format: file.type || 'image/jpeg',
       isCompressed: false,
-      warning: errorMsg || 'Trình duyệt không hỗ trợ nén WebP, đã giữ nguyên bản gốc để chuyển máy chủ xử lý.',
+      warning: errorMsg || 'Browser does not support WebP compression; keeping original file for server processing.',
     };
   };
 
   try {
-    // 1. Tạo object URL để nạp vào HTMLImageElement
+    // 1. Create an object URL and load into HTMLImageElement
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
 
     await new Promise<void>((resolve, reject) => {
       img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Không thể nạp dữ liệu ảnh vào Canvas.'));
+      img.onerror = () => reject(new Error('Failed to load image data into Canvas.'));
       img.src = objectUrl;
     });
 
@@ -177,10 +177,10 @@ export async function compressImageOnClient(
     let origHeight = img.naturalHeight || img.height;
 
     if (!origWidth || !origHeight) {
-      return await createFallbackResult('Kích thước ảnh không hợp lệ.');
+      return await createFallbackResult('Invalid image dimensions.');
     }
 
-    // 2. Tính toán kích thước mới theo tỷ lệ
+    // 2. Compute resized dimensions while preserving aspect ratio
     let targetWidth = origWidth;
     let targetHeight = origHeight;
 
@@ -194,39 +194,39 @@ export async function compressImageOnClient(
       }
     }
 
-    // 3. Khởi tạo Canvas và vẽ ảnh
+    // 3. Initialize Canvas and draw resized image
     const canvas = document.createElement('canvas');
     canvas.width = targetWidth;
     canvas.height = targetHeight;
     const ctx = canvas.getContext('2d');
 
     if (!ctx) {
-      return await createFallbackResult('Không thể khởi tạo Canvas 2D context.');
+      return await createFallbackResult('Failed to initialize Canvas 2D context.');
     }
 
     ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
 
-    // 4. Nén sang WebP với thuật toán giảm dần chất lượng nếu vượt dung lượng
+    // 4. Encode to WebP and step down quality if output still exceeds maxSize
     let quality = options.initialQuality || 0.82;
     let compressedBlob: Blob | null = null;
 
-    // Thử với chất lượng ban đầu
+    // Attempt encoding with initial quality
     const getBlob = (q: number): Promise<Blob | null> =>
       new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', q));
 
     compressedBlob = await getBlob(quality);
 
-    // Kiểm tra xem trình duyệt có thực sự hỗ trợ toBlob('image/webp') không
+    // Verify browser actually produced a WebP blob
     if (!compressedBlob || compressedBlob.type !== 'image/webp') {
-      // Thử fallback toBlob JPEG nếu WebP không được hỗ trợ trên trình duyệt rất cũ
+      // Fallback to JPEG if WebP encoding is unsupported on older browsers
       compressedBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
     }
 
     if (!compressedBlob) {
-      return await createFallbackResult('Trình duyệt không thể xuất Blob từ Canvas.');
+      return await createFallbackResult('Browser failed to export Blob from Canvas.');
     }
 
-    // Nếu dung lượng vẫn vượt quá giới hạn, thử giảm chất lượng xuống tới 0.55
+    // If payload still exceeds target budget, progressively lower quality
     if (compressedBlob.size > maxSize && quality > 0.6) {
       quality = 0.65;
       const retryBlob = await getBlob(quality);
@@ -246,14 +246,14 @@ export async function compressImageOnClient(
     const compressedSize = compressedBlob.size;
     const reduction = Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100));
 
-    // Chuyển Blob thành base64 data url
+    // Convert Blob to base64 data URL
     const reader = new FileReader();
     const base64: string = await new Promise((resolve) => {
       reader.onload = () => resolve(reader.result as string);
       reader.readAsDataURL(compressedBlob!);
     });
 
-    // Tạo tên tệp mới với đuôi .webp
+    // Generate output filename with .webp extension
     const baseName = file.name.replace(/\.[^/.]+$/, '');
     const newFileName = `${baseName}.webp`;
 
@@ -273,7 +273,7 @@ export async function compressImageOnClient(
       format: compressedBlob.type,
       isCompressed: true,
       warning: !isWithinLimits
-        ? `Ảnh sau nén (${(compressedSize / 1024).toFixed(0)}KB) vẫn vượt mức khuyến nghị (${(maxSize / 1024).toFixed(0)}KB). Bạn có thể tiếp tục lưu hoặc chọn ảnh nhẹ hơn.`
+        ? `Compressed image (${(compressedSize / 1024).toFixed(0)}KB) still exceeds the recommended limit (${(maxSize / 1024).toFixed(0)}KB). You may still save or pick a lighter image.`
         : undefined,
     };
   } catch (err: any) {
@@ -282,7 +282,7 @@ export async function compressImageOnClient(
 }
 
 /**
- * Định dạng dung lượng tệp đọc được (B, KB, MB)
+ * Formats file byte size into human-readable units (B, KB, MB)
  */
 export function formatFileSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '0 B';

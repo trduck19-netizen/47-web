@@ -17,9 +17,9 @@ export const DEFAULT_UNIVERSAL_TEMPLATES: UniversalTemplatesConfig = {
   updated_at: '2026-10-27T00:00:00.000Z',
   updated_by: 'System',
 
-  // 1. Mẫu đợt Giveaway
+  // 1. Giveaway Campaign Template
   giveaway: {
-    // Nhóm 1: Chính sách & hiển thị chung
+    // Group 1: Shared policy & display settings
     min_account_age_days: 0,
     max_per_user: 1,
     max_per_ip: 2,
@@ -27,51 +27,51 @@ export const DEFAULT_UNIVERSAL_TEMPLATES: UniversalTemplatesConfig = {
     cooldown_minutes: 60,
 
     custom_banner_enabled: true,
-    custom_banner_text: 'Tham gia nhóm zalo của web tại đây',
+    custom_banner_text: 'Join our community Zalo group here',
     custom_banner_link: 'https://zalo.me/g/qdtlmj2tebfa0baraedg',
 
-    custom_success_msg: 'Chúc mừng đạo hữu nhận thành công mã {code}! Chúc đạo hữu chơi game {game_name} vui vẻ.',
-    custom_cooldown_msg: 'Đợt phát trước đạo hữu {last_user} đã nhanh tay đi trước, đạo hữu vui lòng đợi {time_left} rồi thử sức lại.',
-    custom_out_of_stock_msg: 'Kho mã của sự kiện này hiện đã hết. Đạo hữu vui lòng chờ đợt restock tiếp theo nhé!',
+    custom_success_msg: 'Congratulations! You successfully claimed code {code} for {game_name}. Enjoy!',
+    custom_cooldown_msg: '{last_user} claimed the previous code first. Please wait {time_left} and try again.',
+    custom_out_of_stock_msg: 'This giveaway code pool is currently out of stock. Please wait for the next restock!',
 
     enable_waiting_room: true,
     waiting_users_min: 0,
     waiting_users_max: 0,
 
     show_claimed_count: true,
-    global_cooldown_seconds: 0, // Phát code giãn cách toàn sàn (mặc định: tắt/0)
+    global_cooldown_seconds: 0, // Site-wide spaced release interval (default: off/0)
 
-    // Nhóm 2: Nội dung mẫu chung có chỗ trống
-    title_pattern: 'Code riêng {game_name}',
-    rewards: 'Code ngẫu nhiên',
-    description: 'Code dùng cho 1 tài khoản, 1 loại dùng 1 lần.',
+    // Group 2: Shared placeholder content template
+    title_pattern: 'Exclusive Code {game_name}',
+    rewards: 'Random Code',
+    description: 'Valid for 1 account, one-time redemption per code type.',
   },
 
-  // 2. Mẫu Tra Cứu Code (Game Catalog & Giftcodes)
+  // 2. Code Lookup Template (Game Catalog & Giftcodes)
   catalog: {
-    instruction_template: 'Đăng nhập vào game {game_name} -> Bấm vào Avatar nhân vật -> Chọn Cài Đặt -> Chọn Đổi Giftcode -> Nhập mã và xác nhận để nhận quà qua Thư.',
-    copy_button_label: 'Sao Chép',
-    active_status_label: 'Còn Hoạt Động',
-    expired_status_label: 'Hết Hạn',
-    default_badge: 'Chính Thức',
+    instruction_template: 'Launch {game_name} -> Tap Character Avatar -> Open Settings -> Select Redeem Giftcode -> Paste the code and confirm to claim rewards via in-game Mail.',
+    copy_button_label: 'Copy',
+    active_status_label: 'Active',
+    expired_status_label: 'Expired',
+    default_badge: 'Official',
   },
 
-  // 3. Mẫu Tiện Ích (Utilities)
+  // 3. Utility Template (Utilities)
   utility: {
     title_pattern: '{title}',
-    description_template: 'Sản phẩm số giao tức thì 100%. Bảo hành 1 đổi 1 trong suốt thời gian sử dụng gói. Hỗ trợ kích hoạt 24/7 qua Zalo/Telegram.',
-    action_button_label: 'Nhận Tiện Ích',
-    default_badge: 'Chính Hãng',
+    description_template: '100% instant digital delivery. 1-to-1 warranty throughout the active plan period. 24/7 activation support via Zalo/Telegram.',
+    action_button_label: 'Claim Utility',
+    default_badge: 'Authentic',
   },
 
-  // 4. Mẫu Cửa Hàng Code (Store Products)
+  // 4. Store Product Template (Store Products)
   store: {
     title_pattern: '{title}',
-    description_template: 'Mã quà tặng bản quyền phát trực tiếp từ kho Cloudflare D1. Nhận mã tức thì ngay sau khi xác nhận thanh toán.',
-    action_button_label: 'Mua Code Ngay',
-    in_stock_label: 'Còn Hàng',
-    out_of_stock_label: 'Tạm Hết Hàng',
-    default_badge: 'Bản Quyền',
+    description_template: 'Licensed gift codes delivered directly from the Cloudflare D1 vault. Instant delivery upon payment confirmation.',
+    action_button_label: 'Buy Code Now',
+    in_stock_label: 'In Stock',
+    out_of_stock_label: 'Out of Stock',
+    default_badge: 'Licensed',
   },
 };
 
@@ -223,7 +223,7 @@ class TemplateService {
       action: 'UPDATE_TEMPLATE',
       scope: 'all',
       actor: author,
-      details: 'Cập nhật Mẫu Chung cho hệ thống (Giveaway, Tra cứu, Tiện ích, Cửa hàng)',
+      details: 'Updated Universal Templates for the platform (Giveaway, Catalog, Utility, Store)',
     });
 
     this.notify();
@@ -318,12 +318,12 @@ class TemplateService {
 
     const gameName = campaign.game_name || campaign.title || 'Game';
 
-    // 1. Resolve Title: Admin configuration is the Single Source of Truth (Chân lý duy nhất).
+    // 1. Resolve Title: Admin configuration is the Single Source of Truth.
     // Only apply template pattern if campaign title is completely empty.
     let effectiveTitle = campaign.title ? campaign.title.trim() : '';
     if (!effectiveTitle && tpl.title_pattern) {
       effectiveTitle = tpl.title_pattern
-        .replace(/\{game_name\}|\{tên game\}|\{game\}|\{name\}/gi, gameName)
+        .replace(/\{game_name\}|\{t\u00ean game\}|\{ten game\}|\{game\}|\{name\}/gi, gameName)
         .replace(/\{title\}/gi, gameName);
     }
 
@@ -339,7 +339,7 @@ class TemplateService {
       effectiveDescription = tpl.description;
     }
 
-    // Admin configuration is the Single Source of Truth (Chân lý duy nhất).
+    // Admin configuration is the Single Source of Truth.
     // Template values only serve as defaults/fallbacks when not configured on campaign.
     return {
       ...campaign,
@@ -347,7 +347,7 @@ class TemplateService {
       rewards: effectiveRewards,
       description: effectiveDescription,
 
-      // Nhóm 1: Chính sách & giới hạn (Admin SSOT > Template Fallback)
+      // Group 1: Policy & limits (Admin SSOT > Template Fallback)
       min_account_age_days: campaign.min_account_age_days !== undefined && campaign.min_account_age_days !== null
         ? Number(campaign.min_account_age_days)
         : (tpl.min_account_age_days || 0),
@@ -370,7 +370,7 @@ class TemplateService {
       custom_banner_enabled: campaign.custom_banner_enabled === false
         ? false
         : (campaign.custom_banner_enabled ? true : (tpl.custom_banner_enabled !== false)),
-      custom_banner_text: campaign.custom_banner_text || tpl.custom_banner_text || 'Tham gia nhóm zalo của web tại đây',
+      custom_banner_text: campaign.custom_banner_text || tpl.custom_banner_text || 'Join our community Zalo group here',
       custom_banner_link: campaign.custom_banner_link || tpl.custom_banner_link || 'https://zalo.me/g/qdtlmj2tebfa0baraedg',
 
       custom_success_msg: campaign.custom_success_msg || tpl.custom_success_msg || '',
@@ -404,8 +404,8 @@ class TemplateService {
     if (!useTemplate) {
       return {
         ...item,
-        effective_action_label: (item as any).custom_action_label || tpl.action_button_label || 'Nhận Tiện Ích',
-        effective_badge: (item as any).category_label || item.category || tpl.default_badge || 'Chính Hãng',
+        effective_action_label: (item as any).custom_action_label || tpl.action_button_label || 'Claim Utility',
+        effective_badge: (item as any).category_label || item.category || tpl.default_badge || 'Authentic',
       };
     }
 
@@ -471,9 +471,9 @@ class TemplateService {
       ...product,
       title: effectiveTitle,
       description: effectiveDesc,
-      effective_action_label: tpl.action_button_label || 'Mua Code Ngay',
-      effective_stock_label: (product.stock_quantity || 0) > 0 ? (tpl.in_stock_label || 'Còn Hàng') : (tpl.out_of_stock_label || 'Tạm Hết Hàng'),
-      effective_badge: (product as any).badge || tpl.default_badge || 'Bản Quyền',
+      effective_action_label: tpl.action_button_label || 'Buy Code Now',
+      effective_stock_label: (product.stock_quantity || 0) > 0 ? (tpl.in_stock_label || 'In Stock') : (tpl.out_of_stock_label || 'Out of Stock'),
+      effective_badge: (product as any).badge || tpl.default_badge || 'Licensed',
     };
   }
 
@@ -492,15 +492,15 @@ class TemplateService {
 
     let instruction = (game as any)?.guide_text || (game as any)?.instructions;
     if (!instruction || instruction.trim() === '') {
-      instruction = tpl.instruction_template.replace(/\{game_name\}|\{tên game\}|\{game\}|\{name\}/gi, gameName);
+      instruction = tpl.instruction_template.replace(/\{game_name\}|\{t\u00ean game\}|\{ten game\}|\{game\}|\{name\}/gi, gameName);
     }
 
     return {
       instruction,
-      copyButtonLabel: tpl.copy_button_label || 'Sao Chép',
-      activeStatusLabel: tpl.active_status_label || 'Còn Hoạt Động',
-      expiredStatusLabel: tpl.expired_status_label || 'Hết Hạn',
-      defaultBadge: tpl.default_badge || 'Chính Thức',
+      copyButtonLabel: tpl.copy_button_label || 'Copy',
+      activeStatusLabel: tpl.active_status_label || 'Active',
+      expiredStatusLabel: tpl.expired_status_label || 'Expired',
+      defaultBadge: tpl.default_badge || 'Official',
     };
   }
 
@@ -553,7 +553,7 @@ class TemplateService {
     try {
       // 1. Restore templates
       if (target.data.templates) {
-        this.saveTemplates(target.data.templates, `${author} (Khôi phục từ ${target.id})`);
+        this.saveTemplates(target.data.templates, `${author} (Restored from ${target.id})`);
       }
 
       // 2. Restore giveaways if captured
@@ -581,7 +581,7 @@ class TemplateService {
         action: 'RESTORE_SNAPSHOT',
         scope: target.scope,
         actor: author,
-        details: `Khôi phục thành công bản sao lưu snapshot ${target.id} (${target.note})`,
+        details: `Successfully restored backup snapshot ${target.id} (${target.note})`,
       });
 
       return true;
@@ -625,28 +625,28 @@ class TemplateService {
         const changes: Array<{ field: string; before: string; after: string }> = [];
 
         if (gw.title !== resolved.title) {
-          changes.push({ field: 'Tiêu đề đợt', before: gw.title || '(Trống)', after: resolved.title });
+          changes.push({ field: 'Campaign Title', before: gw.title || '(Empty)', after: resolved.title });
         }
         if (gw.rewards !== resolved.rewards) {
-          changes.push({ field: 'Phần thưởng', before: gw.rewards || '(Trống)', after: resolved.rewards });
+          changes.push({ field: 'Rewards', before: gw.rewards || '(Empty)', after: resolved.rewards });
         }
         if (gw.description !== resolved.description) {
-          changes.push({ field: 'Mô tả', before: gw.description || '(Trống)', after: resolved.description });
+          changes.push({ field: 'Description', before: gw.description || '(Empty)', after: resolved.description });
         }
         if (Number(gw.min_account_age_days || 0) !== resolved.min_account_age_days) {
-          changes.push({ field: 'Tuổi nick tối thiểu', before: `${gw.min_account_age_days || 0} ngày`, after: `${resolved.min_account_age_days} ngày` });
+          changes.push({ field: 'Min Account Age', before: `${gw.min_account_age_days || 0} days`, after: `${resolved.min_account_age_days} days` });
         }
         if (Number(gw.max_per_user || 1) !== resolved.max_per_user) {
-          changes.push({ field: 'Tối đa code / User', before: `${gw.max_per_user || 1}`, after: `${resolved.max_per_user}` });
+          changes.push({ field: 'Max Codes / User', before: `${gw.max_per_user || 1}`, after: `${resolved.max_per_user}` });
         }
         if (Number(gw.max_per_ip || 1) !== resolved.max_per_ip) {
-          changes.push({ field: 'Tối đa code / IP', before: `${gw.max_per_ip || 1}`, after: `${resolved.max_per_ip}` });
+          changes.push({ field: 'Max Codes / IP', before: `${gw.max_per_ip || 1}`, after: `${resolved.max_per_ip}` });
         }
         if (Number(gw.cooldown_hours || 0) !== resolved.cooldown_hours) {
-          changes.push({ field: 'Hồi chiêu', before: `${gw.cooldown_hours || 0} giờ`, after: `${resolved.cooldown_hours} giờ` });
+          changes.push({ field: 'Cooldown', before: `${gw.cooldown_hours || 0}h`, after: `${resolved.cooldown_hours}h` });
         }
         if (Boolean(gw.custom_banner_enabled) !== resolved.custom_banner_enabled) {
-          changes.push({ field: 'Link Zalo / Cộng đồng', before: gw.custom_banner_enabled ? 'Bật' : 'Tắt', after: resolved.custom_banner_enabled ? 'Bật' : 'Tắt' });
+          changes.push({ field: 'Community Banner Link', before: gw.custom_banner_enabled ? 'On' : 'Off', after: resolved.custom_banner_enabled ? 'On' : 'Off' });
         }
 
         if (changes.length > 0 || gw.use_template === false) {
@@ -654,7 +654,7 @@ class TemplateService {
             id: gw.id,
             title: gw.title || gw.game_name || 'Giveaway',
             scope: 'giveaway',
-            changes: changes.length > 0 ? changes : [{ field: 'Chế độ mẫu', before: 'Tùy chỉnh riêng', after: 'Kế thừa Mẫu chung' }],
+            changes: changes.length > 0 ? changes : [{ field: 'Template Mode', before: 'Custom Override', after: 'Inherit Universal Template' }],
           });
         }
       });
@@ -666,14 +666,14 @@ class TemplateService {
         const resolved = this.resolveUtility(u, tpl);
         const changes: Array<{ field: string; before: string; after: string }> = [];
         if (u.description !== resolved.description) {
-          changes.push({ field: 'Mô tả', before: u.description || '(Trống)', after: resolved.description });
+          changes.push({ field: 'Description', before: u.description || '(Empty)', after: resolved.description });
         }
         if (changes.length > 0 || (u as any).use_template === false) {
           diffList.push({
             id: u.id,
             title: u.title,
             scope: 'utility',
-            changes: changes.length > 0 ? changes : [{ field: 'Chế độ mẫu', before: 'Tùy chỉnh riêng', after: 'Kế thừa Mẫu chung' }],
+            changes: changes.length > 0 ? changes : [{ field: 'Template Mode', before: 'Custom Override', after: 'Inherit Universal Template' }],
           });
         }
       });
@@ -685,14 +685,14 @@ class TemplateService {
         const resolved = this.resolveStoreProduct(p, tpl);
         const changes: Array<{ field: string; before: string; after: string }> = [];
         if (p.description !== resolved.description) {
-          changes.push({ field: 'Mô tả', before: p.description || '(Trống)', after: resolved.description });
+          changes.push({ field: 'Description', before: p.description || '(Empty)', after: resolved.description });
         }
         if (changes.length > 0 || (p as any).use_template === false) {
           diffList.push({
             id: p.id,
             title: p.title,
             scope: 'store',
-            changes: changes.length > 0 ? changes : [{ field: 'Chế độ mẫu', before: 'Tùy chỉnh riêng', after: 'Kế thừa Mẫu chung' }],
+            changes: changes.length > 0 ? changes : [{ field: 'Template Mode', before: 'Custom Override', after: 'Inherit Universal Template' }],
           });
         }
       });
@@ -720,7 +720,7 @@ class TemplateService {
     // 1. Mandatory snapshot creation BEFORE applying
     const snapshot = this.createSnapshot(
       scope,
-      `Tự động sao lưu trước khi Áp Đặt Toàn Bộ Mẫu Chung (${scope})`,
+      `Automatic backup before Force Apply Universal Template (${scope})`,
       author,
       affectedCount,
       {
@@ -771,7 +771,7 @@ class TemplateService {
       scope,
       actor: author,
       affected_count: affectedCount,
-      details: `Đã áp đặt Mẫu Chung thành công cho ${affectedCount} mục thuộc phạm vi ${scope}. Bản snapshot an toàn: ${snapshot.id}`,
+      details: `Force-applied Universal Template to ${affectedCount} items in scope ${scope}. Safety snapshot: ${snapshot.id}`,
     });
 
     this.notify();

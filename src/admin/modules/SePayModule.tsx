@@ -144,7 +144,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
       }
     }
 
-    // Bắt buộc xác thực bảo mật bước 2 (2FA) trước khi cho phép lưu cấu hình tài khoản
+    // Require Step 2 security verification (2FA) before allowing bank account configuration saves
     setIsStep2ConfigModalOpen(true);
   };
 
@@ -507,7 +507,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
     ? `${baseWebhookUrl.split('?')[0]}?key=${encodeURIComponent(apiKey)}`
     : baseWebhookUrl;
 
-  // Banner chỉ được xanh khi đã lưu cấu hình hợp lệ đầy đủ trên máy chủ
+  // Banner turns green only after a complete, valid configuration is persisted on the server
   const isKeyEffective = Boolean(config?.isConnected && config?.accountNumber && config?.bankName);
   const isInitialLoading = !hasLoaded && isLoading;
 
@@ -777,7 +777,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 />
               </div>
 
-              {/* Ngưỡng nạp & thanh toán QR tối thiểu */}
+              {/* Minimum QR deposit & payment threshold */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   {t('admCommExt.spFieldMinQrLabel')} <span className="text-rose-500">*</span>
@@ -794,7 +794,7 @@ export const SePayModule: React.FC<SePayModuleProps> = ({ onShowToast }) => {
                 <span className="text-[10px] text-slate-400">{t('admCommExt.spFieldMinQrHint')}</span>
               </div>
 
-              {/* Thời gian hết hạn đơn QR */}
+              {/* QR order expiration window */}
               <div>
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   {t('admCommExt.spFieldExpiryLabel')} <span className="text-rose-500">*</span>

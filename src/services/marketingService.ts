@@ -38,12 +38,12 @@ const MARKETING_ADMIN_OVERRIDE_SOLD_KEY = 'pine_admin_override_sold_v2';
 
 export const PRESET_VIRTUAL_ACCOUNTS: string[] = [
   // 1. Vietnamese Full Names (30 names)
-  'Nguyễn Minh Tuấn', 'Trần Hoàng Long', 'Lê Hải Đăng', 'Phạm Quỳnh Nga', 'Hoàng Bảo Trâm',
-  'Đỗ Gia Huy', 'Vũ Quốc Anh', 'Bùi Đức Thắng', 'Đặng Thảo Vy', 'Ngô Quang Khải',
-  'Dương Anh Khoa', 'Lý Tấn Phát', 'Phan Thanh Tùng', 'Võ Hoài Nam', 'Mai Anh Tuấn',
-  'Trịnh Khánh Linh', 'Lưu Hồng Sơn', 'Đoàn Nhật Minh', 'Hà Minh Trí', 'Tạ Thanh Hằng',
-  'Nguyễn Hữu Đạt', 'Trần Văn Kiên', 'Lê Đình Trọng', 'Phạm Ngọc Ánh', 'Hoàng Thùy Dung',
-  'Đinh Văn Mạnh', 'Lâm Quốc Bảo', 'Vương Đình Nam', 'Tạ Quốc Cường', 'Châu Thanh Tuyền',
+  'Nguyen Minh Tuan', 'Tran Hoang Long', 'Le Hai Dang', 'Pham Quynh Nga', 'Hoang Bao Tram',
+  'Do Gia Huy', 'Vu Quoc Anh', 'Bui Duc Thang', 'Dang Thao Vy', 'Ngo Quang Khai',
+  'Duong Anh Khoa', 'Ly Tan Phat', 'Phan Thanh Tung', 'Vo Hoai Nam', 'Mai Anh Tuan',
+  'Trinh Khanh Linh', 'Luu Hong Son', 'Doan Nhat Minh', 'Ha Minh Tri', 'Ta Thanh Hang',
+  'Nguyen Huu Dat', 'Tran Van Kien', 'Le Dinh Trong', 'Pham Ngoc Anh', 'Hoang Thuy Dung',
+  'Dinh Van Manh', 'Lam Quoc Bao', 'Vuong Dinh Nam', 'Ta Quoc Cuong', 'Chau Thanh Tuyen',
 
   // 2. Masked Vietnamese Phone Numbers (15 dummy numbers: 0900000001 - 0900000015)
   '0900000001', '0900000002', '0900000003', '0900000004', '0900000005',
@@ -65,9 +65,9 @@ export const PRESET_VIRTUAL_ACCOUNTS: string[] = [
 ];
 
 /**
- * Mẫu mặc định áp dụng cho mọi sản phẩm / tiện ích / giveaway chưa có cấu hình riêng
- * (ví dụ sản phẩm mới đăng): kho ảo 20, bù thêm 20 khi kho ảo còn <= 1,
- * ưu tiên bình thường (x2), chỉ chạy FOMO khi kho thật >= 1.
+ * Default template applied to any product / utility / giveaway without custom settings
+ * (e.g. newly created items): virtual buffer 0 by default (or 20 when enabled), restock 20 when <= 1,
+ * normal priority (x2), and only runs FOMO when real stock >= 1.
  */
 export const DEFAULT_PRODUCT_MARKETING_CONFIG: ProductMarketingConfig = {
   priority: 'off',
@@ -111,7 +111,7 @@ export const DEFAULT_TYPE_WEIGHTS: NotificationTypeWeights = {
 
 export const DEFAULT_DEPOSIT_PRESETS: number[] = [20000, 50000, 100000, 200000, 300000, 500000, 1000000];
 
-export const SLOT_DURATION_MS = 10000; // Nhịp khe 10 giây cố định toàn hệ thống
+export const SLOT_DURATION_MS = 10000; // Fixed 10-second slot cadence across the entire system
 
 export const DEFAULT_MARKETING_CONFIG: MarketingConfig = {
   isEnabled: true,
@@ -217,7 +217,7 @@ class MarketingService {
   private pendingFailedCopyIncrement: number = 0;
   private lastRealCopyToastTime: number = 0;
   private readonly REAL_COPY_TOAST_COOLDOWN_MS = 20000; // 20s cooldown for real user copy notification toasts
-  private userActionCooldownMap: Map<string, number> = new Map(); // Quản lý cooldown chống spam thông báo theo người dùng (20s)
+  private userActionCooldownMap: Map<string, number> = new Map(); // Per-user anti-spam notification cooldown (20s)
   private realtimePollerTimer: any = null;
   private isPollerRunning: boolean = false;
   private hourlyServerStatsMap: Map<string, any> = new Map();
@@ -358,7 +358,7 @@ class MarketingService {
               if (info) {
                 if (typeof info.claimed === 'number') {
                   const curClaimed = this.highWaterClaimedCountMap.get(gId) || 0;
-                  // BẢNG ADMIN LÀ CHÂN LÝ: Nếu curClaimed đang bị phình to (> info.claimed + 5), lập tức hạ về info.claimed
+                  // ADMIN TABLE IS SSOT: If curClaimed is inflated (> info.claimed + 5), immediately clamp back to info.claimed
                   if (curClaimed > info.claimed + 5 || curClaimed === 0) {
                     this.highWaterClaimedCountMap.set(gId, info.claimed);
                   } else {
@@ -438,12 +438,12 @@ class MarketingService {
       if (data && data.success && data.snapshot) {
         this.activeSnapshot = data.snapshot;
         this.saveSnapshotCache();
-        // LƯU Ý KỸ THUẬT QUAN TRỌNG:
-        // Không dùng data.snapshot.server_time để calibrateServerTime ở đây,
-        // vì endpoint /api/metrics/synced được Edge Cache (s-maxage=30s).
-        // Thời gian snapshot là thời gian quá khứ, nếu dùng để hiệu chuẩn sẽ làm đồng hồ
-        // client giật lùi 30s, khiến bộ đếm lượt copy bị tụt xuống.
-        // Chỉ hiệu chuẩn đồng hồ từ endpoint động thời gian thực (/api/realtime-events hoặc /api/stats).
+        // IMPORTANT TECHNICAL NOTE:
+        // Do NOT pass data.snapshot.server_time to calibrateServerTime here,
+        // because /api/metrics/synced is Edge Cached (s-maxage=30s).
+        // Its snapshot timestamp is in the past; calibrating with it would rewind
+        // the client clock by 30s and cause the copy counter to regress.
+        // Only calibrate the clock from live dynamic endpoints (/api/realtime-events or /api/stats).
         if (data.snapshot.master_copy && typeof data.snapshot.master_copy.real_clicks === 'number') {
           if (data.snapshot.master_copy.real_clicks > this.masterCopyClicks) {
             this.masterCopyClicks = data.snapshot.master_copy.real_clicks;
@@ -498,8 +498,8 @@ class MarketingService {
                     : Math.max(realSold, info.sold);
                   const effectiveSold = canonicalSold + localOrderDelta;
 
-                  // RÀNG BUỘC ĐƠN ĐIỆU TUYỆT ĐỐI (Monotonically Non-Decreasing):
-                  // Số đã bán cố định theo cấu hình; thanh lọc sạch các đỉnh rác cũ (> effectiveSold + 35) do lỗi lặp
+                  // STRICT MONOTONICITY CONSTRAINT (Monotonically Non-Decreasing):
+                  // Sold count stays aligned with config; purge stale inflated peaks (> effectiveSold + 2000) from legacy bugs
                   const curHigh = this.highWaterSoldCountMap.get(pId) || 0;
                   const finalSold = isOverriddenSold
                     ? effectiveSold
@@ -509,7 +509,7 @@ class MarketingService {
                   this.liveFomoSoldCountMap.set(pId, Math.max(0, finalSold - realSold));
                   this.notifySoldCountChanged(pId, finalSold);
 
-                  // Nếu số cục bộ cao hơn server hoặc có đơn hàng thật: đồng bộ peak lên server để chia sẻ cho các máy khác
+                  // If local count exceeds server or there is a real order delta: sync peak up to server for other devices
                   if (curHigh > effectiveSold || localOrderDelta > 0) {
                     this.schedulePeakReport();
                   }
@@ -519,7 +519,7 @@ class MarketingService {
                     ? info.real_stock
                     : (this.productRealStockMap.get(pId) || 0);
 
-                  // Hết hàng thật trong D1 thì lập tức hiển thị 0 (không giữ số ảo)
+                  // If real stock in D1 is 0, display 0 immediately (never retain virtual buffer)
                   if (realStock <= 0) {
                     this.liveVirtualStockMap.set(pId, 0);
                     this.liveVirtualStockTimestampsMap.set(pId, now);
@@ -547,13 +547,13 @@ class MarketingService {
                       this.liveVirtualStockMap.set(pId, initStock);
                       this.liveVirtualStockTimestampsMap.set(pId, now);
                     } else if (info.stock > 0 && info.stock < currentLive && info.stock <= maxAllowedStock) {
-                      // Server snapshot đã ghi nhận đơn bán từ thiết bị khác hoặc tiến trình chung
+                      // Server snapshot recorded sales from another device or shared worker
                       this.liveVirtualStockMap.set(pId, info.stock);
                       this.liveVirtualStockTimestampsMap.set(pId, now);
                       this.notifyStockChanged(pId, info.stock);
                     } else if (info.stock > currentLive && info.stock <= maxAllowedStock) {
-                      // 2. Server stock lớn hơn client stock:
-                      // Chỉ chấp nhận ghi đè tăng số nếu server thực sự vừa BÙ KHO (nhảy lên mốc bù kho sau đáy):
+                      // 2. Server stock is higher than client stock:
+                      // Only accept an upward overwrite when the server actually performed a RESTOCK (jumped from threshold):
                       const isServerFreshRestock = hasAutoRestock && info.stock >= (effectiveThreshold + restockAmount - 2) && currentLive <= (effectiveThreshold + 2);
                       if (isServerFreshRestock) {
                         this.recentRestockTimestampsMap.set(pId, now);
@@ -588,7 +588,7 @@ class MarketingService {
                     : Math.max(realClaimed, info.claimed);
                   const effectiveClaimed = canonicalClaimed + localGwDelta;
 
-                  // BẢNG ADMIN LÀ CHÂN LÝ: Thanh lọc sạch các đỉnh rác cũ (> effectiveClaimed + 5) do công thức cũ làm phình to
+                  // ADMIN TABLE IS SSOT: Purge stale inflated peaks (> effectiveClaimed + 5) from legacy formula
                   const curHigh = this.highWaterClaimedCountMap.get(gId) || 0;
                   const finalClaimed = (isOverriddenClaimed || curHigh > effectiveClaimed + 5)
                     ? effectiveClaimed
@@ -631,7 +631,7 @@ class MarketingService {
                       this.liveVirtualStockMap.set(gId, initRemaining);
                       this.liveVirtualStockTimestampsMap.set(gId, now);
                     } else if (info.remaining > 0 && info.remaining < currentLive && info.remaining <= maxAllowedGwStock) {
-                      // Server snapshot đã ghi nhận lượt giật mã từ thiết bị khác hoặc tiến trình chung
+                      // Server snapshot recorded claims from another device or shared worker
                       this.liveVirtualStockMap.set(gId, info.remaining);
                       this.liveVirtualStockTimestampsMap.set(gId, now);
                       this.notifyStockChanged(gId, info.remaining);
@@ -877,7 +877,7 @@ class MarketingService {
       } catch {}
     }
 
-    // Đồng bộ đa tab: Broadcast để các tab khác trên cùng trình duyệt không bao giờ hiển thị lại ID này
+    // Cross-tab sync: broadcast so other tabs in the same browser never display this ID again
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -891,7 +891,7 @@ class MarketingService {
   public isNotificationProcessed(notifId: string): boolean {
     if (!notifId) return false;
     if (this.processedNotifIds.has(notifId)) return true;
-    // Fallback: kiểm tra trong localStorage phòng trường hợp tab khác vừa xử lý
+    // Fallback: check localStorage in case another tab just processed it
     if (typeof window !== 'undefined') {
       try {
         const saved = localStorage.getItem(MARKETING_PROCESSED_IDS_KEY);
@@ -916,28 +916,28 @@ class MarketingService {
   }
 
   /**
-   * Quản lý chống spam thông báo sao chép: 20 giây tối đa 1 thông báo cho mỗi người dùng.
-   * Khóa định danh = maskedUserName + actionType (bảo mật PII, chỉ dùng tên đã che).
+   * Anti-spam throttle for copy notifications: at most 1 toast per user every 20 seconds.
+   * Identity key = maskedUserName + actionType (PII-safe, masked name only).
    */
   public canDisplayActionNotification(maskedUserName: string, actionType: string = 'COPY_CODE', cooldownMs: number = 20000): boolean {
     if (actionType !== 'COPY_CODE') return true;
-    const safeUser = (maskedUserName || 'Khách').trim();
+    const safeUser = (maskedUserName || 'Guest').trim();
     const key = `${safeUser}_${actionType}`;
     const now = this.getCalibratedNow();
     const lastTime = this.userActionCooldownMap.get(key) || 0;
     if (now - lastTime < cooldownMs) {
-      return false; // Đang trong cửa sổ 20 giây -> Chặn hiển thị thông báo mới
+      return false; // Inside 20s window -> suppress duplicate toast
     }
     return true;
   }
 
   public recordActionNotificationDisplayed(maskedUserName: string, actionType: string = 'COPY_CODE'): void {
-    const safeUser = (maskedUserName || 'Khách').trim();
+    const safeUser = (maskedUserName || 'Guest').trim();
     const key = `${safeUser}_${actionType}`;
     const now = this.getCalibratedNow();
     this.userActionCooldownMap.set(key, now);
 
-    // Đồng bộ sang các tab khác trên cùng trình duyệt qua BroadcastChannel
+    // Sync to other tabs in the same browser via BroadcastChannel
     if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage({
@@ -1330,7 +1330,7 @@ class MarketingService {
           });
         }
       }
-      // Khởi tạo các mốc còn thiếu từ highWater counts
+      // Initialize missing session anchors from high-water counts
       const now = this.getCalibratedNow();
       this.highWaterSoldCountMap.forEach((count, id) => {
         if (!this.sessionAnchorMap.has(id)) {
@@ -1342,7 +1342,7 @@ class MarketingService {
           this.sessionAnchorMap.set(id, { lastCount: count, lastTimestamp: now });
         }
       });
-      // Tự động seed cho toàn bộ catalog nếu chưa có trong sessionAnchorMap
+      // Auto-seed the entire catalog if not yet present in sessionAnchorMap
       this.ensureSessionAnchorsSeeded();
     } catch {}
   }
@@ -1389,19 +1389,19 @@ class MarketingService {
   }
 
   /**
-   * Giải pháp 1: Lấy mốc đã lưu làm Điểm tựa + Tự động cộng thêm thời gian ngoại tuyến.
-   * Khắc phục triệt để việc mở lại web số bị đứng im do kẹt high-water mark của phiên trước.
+   * Strategy 1: Use saved anchor + automatically advance by offline elapsed time.
+   * Prevents counters from appearing frozen across sessions due to prior high-water marks.
    */
   public applyOfflineCatchUp(): void {
     if (typeof window === 'undefined') return;
-    // Theo yêu cầu chủ sở hữu: Số đã bán cố định theo cấu hình kho,
-    // chỉ tăng đều đúng +1 đơn vị khi có thông báo nổ ra,
-    // ngắt hoàn toàn việc tự động cộng dồn số ảo theo thời gian ngoại tuyến.
+    // Per owner policy: sold count remains anchored to inventory config,
+    // increments strictly by +1 when a notification fires,
+    // and disables automatic virtual accumulation during offline intervals.
     return;
     const catchUp = this.config.offlineCatchUp || DEFAULT_OFFLINE_CATCHUP_CONFIG;
     if (!catchUp.enabled) return;
 
-    // Khi chọn 'server_only', chỉ điều chỉnh bộ đếm toàn máy chủ, không can thiệp bộ nhớ đệm cục bộ
+    // When 'server_only' is selected, only server-side counters advance; do not mutate local cache
     if (catchUp.scope === 'server_only') {
       return;
     }
@@ -1420,7 +1420,7 @@ class MarketingService {
       const pw = this.getProductConfig(id);
       if (pw.priority === 'off') return;
 
-      // Chỉ áp dụng bù ngoại tuyến khi mục này thực sự có cấu hình số lượng ảo > 0 hoặc admin override
+      // Only apply offline catch-up when this item has virtual count > 0 or an admin override
       if (id.startsWith('gw_')) {
         const gwDetails = this.findGiveawayDetails(id);
         const virtualOffset = gwDetails?.virtual_claimed_offset ?? 0;
@@ -1441,7 +1441,7 @@ class MarketingService {
         const step = Math.max(1, Number(catchUp.incrementStep) || 1);
         unitsToAdd = Math.floor(elapsedMinutes / interval) * step;
       } else {
-        // 'auto' mode: Tăng đều theo các thiết lập đã cài (mức ưu tiên + giờ cao điểm)
+        // 'auto' mode: increment steadily according to configured priority and peak hours
         let rateMinutes = pw.priority === 'high' ? 10 : pw.priority === 'low' ? 35 : 18;
         if (this.isPeakHourAt(now)) {
           const mult = Math.max(1, Number(this.config.peakHours?.multiplier) || 2.0);
@@ -1473,8 +1473,8 @@ class MarketingService {
             lastTimestamp: now,
           });
 
-          // TỒN KHO ẢO ĐỒNG BỘ 1 - 1 KHI OFFLINE:
-          // Cứ mỗi đơn bán bù ngoại tuyến, giảm tồn kho ảo đi đúng unitsToAdd đơn vị tương ứng (có tự động bù kho nếu chạm đáy):
+          // 1:1 VIRTUAL STOCK SYNC DURING OFFLINE CATCH-UP:
+          // For each offline catch-up sale, decrement virtual stock by unitsToAdd (auto-restocking at threshold):
           if (realStock > 0 && pw.virtualStockBonus && pw.virtualStockBonus > 0 && pw.priority !== 'off') {
             this.decrementProductStock(id, unitsToAdd, `offline_catchup_${id}_${now}`);
           }
@@ -1511,7 +1511,7 @@ class MarketingService {
           Object.entries(parsed.giveaways).forEach(([k, v]: [string, any]) => {
             if (v && typeof v.totalClaimed === 'number') {
               const cur = this.highWaterClaimedCountMap.get(k) || 0;
-              // BẢNG ADMIN LÀ CHÂN LÝ: Hạ đỉnh nếu bị phình to
+              // ADMIN TABLE IS SSOT: Clamp peak if inflated
               if (cur > v.totalClaimed + 5 || v.totalClaimed > cur) {
                 this.highWaterClaimedCountMap.set(k, v.totalClaimed);
               }
@@ -1567,7 +1567,7 @@ class MarketingService {
           Object.entries(hStats.giveaways).forEach(([gId, info]: [string, any]) => {
             if (info && typeof info.totalClaimed === 'number') {
               this.hourlyServerStatsMap.set(gId, info);
-              // BẢNG ADMIN LÀ CHÂN LÝ: Cập nhật chính xác số từ server, thanh lọc đỉnh rác cũ nếu bị phình to
+              // ADMIN TABLE IS SSOT: Apply exact server value and purge stale inflated peaks
               const cur = this.highWaterClaimedCountMap.get(gId) || 0;
               if (cur > info.totalClaimed + 5 || info.totalClaimed > cur) {
                 this.highWaterClaimedCountMap.set(gId, info.totalClaimed);
@@ -1640,7 +1640,7 @@ class MarketingService {
           }
           if (typeof v === 'number' && !isNaN(v) && v > 0) {
             const cur = this.highWaterClaimedCountMap.get(k) || 0;
-            // BẢNG ADMIN LÀ CHÂN LÝ: Hạ đỉnh nếu đỉnh cũ đang bị phình to
+            // ADMIN TABLE IS SSOT: Clamp stale peak if inflated
             if (cur > v + 5 || v > cur) {
               this.highWaterClaimedCountMap.set(k, v);
               gChanged = true;
@@ -1672,7 +1672,7 @@ class MarketingService {
       }
 
       try {
-        // Không gắn ?t= hoặc cache:'no-store' để Cloudflare Edge Cache (s-maxage=15s) phục vụ 99% tải!
+        // Omit ?t= and cache:'no-store' so Cloudflare Edge Cache (s-maxage=15s) absorbs 99% of traffic
         const res = await fetch('/api/realtime-events', {
           headers: { Accept: 'application/json' },
         });
@@ -1704,10 +1704,10 @@ class MarketingService {
       }
     };
 
-    // Khởi tạo poll đầu tiên ngay khi mở trang để hiệu chuẩn giờ và tải dữ liệu tức thì
+    // Trigger initial poll right after page open to calibrate clock and hydrate data immediately
     setTimeout(poll, 500);
 
-    // Chu kỳ đồng bộ tối ưu 30 giây (tự động giãn khi gặp lỗi mạng), tận dụng Edge Cache 15s
+    // Optimal 30s sync cadence (backs off on network errors), leveraging the 15s Edge Cache
     const scheduleNextSlotPoll = () => {
       if (!this.isPollerRunning) return;
       if (this.realtimePollerTimer) {
@@ -1726,10 +1726,10 @@ class MarketingService {
       }, waitMs);
     };
 
-    // Bắt đầu lập lịch hỏi định kỳ sau khi poll đầu tiên khởi chạy
+    // Start periodic polling schedule after the initial poll fires
     setTimeout(scheduleNextSlotPoll, 1500);
 
-    // Hỏi bù ngay lập tức khi tab quay lại hiển thị (Visibility Change)
+    // Poll immediately when the tab becomes visible again (Visibility Change)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && !this.isAdminPortalContext()) {
@@ -1835,8 +1835,8 @@ class MarketingService {
 
   /**
    * @deprecated Zero callers in live flow.
-   * Giữ lại làm fallback/tương thích ngược và phục vụ nút bấm "Bắn thử thông báo" từ Admin UI.
-   * Trong luồng tự động của khách hàng, số liệu được điều khiển hoàn toàn bởi Server SSOT Ledger.
+   * Retained for backwards compatibility and the Admin UI "Send Test Notification" button.
+   * In live storefront flows, metrics are driven exclusively by the Server SSOT Ledger.
    */
   public recordVirtualSale(productId: string, notifId?: string): { stock: number; sold: number } {
     if (this.serverProductCounters.has(productId)) {
@@ -1850,8 +1850,8 @@ class MarketingService {
 
   /**
    * @deprecated Zero callers in live flow.
-   * Giữ lại làm fallback/tương thích ngược và phục vụ nút bấm "Bắn thử thông báo" từ Admin UI.
-   * Trong luồng tự động của khách hàng, số liệu được điều khiển hoàn toàn bởi Server SSOT Ledger.
+   * Retained for backwards compatibility and the Admin UI "Send Test Notification" button.
+   * In live storefront flows, metrics are driven exclusively by the Server SSOT Ledger.
    */
   public recordVirtualGiveawayClaim(campaignId: string, notifId?: string): { remaining: number; claimed: number } {
     if (this.serverGiveawayCounters.has(campaignId)) {
@@ -1863,7 +1863,7 @@ class MarketingService {
     return { remaining, claimed };
   }
 
-  // --- Unified Global Copy Counter (TỔNG CHUNG TOÀN WEB - Mốc khởi điểm 94.558, không reset 0h) ---
+  // --- Unified Global Copy Counter (SITE-WIDE TOTAL - Baseline 94,558, no midnight reset) ---
   public getLiveCopyCount(timestampMs: number = this.getCalibratedNow()): number {
     return Math.max(94558, this.globalMasterCopyCount);
   }
@@ -1933,18 +1933,18 @@ class MarketingService {
   }
 
   // --- Event-Driven & Deterministic Virtual Stock Engine ---
-  /** Cấu hình marketing của 1 mục; nếu chưa có (sản phẩm mới) thì dùng mẫu mặc định. */
+  /** Marketing config for an item; falls back to the default template for newly created items. */
   public getProductConfig(id: string): ProductMarketingConfig {
     const pw = this.config.productWeights?.[id];
     return pw ? { ...DEFAULT_PRODUCT_MARKETING_CONFIG, ...pw } : { ...DEFAULT_PRODUCT_MARKETING_CONFIG };
   }
 
-  /** Tồn kho thật tối thiểu để FOMO của mục này hoạt động. */
+  /** Minimum real stock required for FOMO to activate on this item. */
   public getMinRealStock(id: string): number {
     return Math.max(1, Number(this.getProductConfig(id).minRealStock) || 1);
   }
 
-  /** Kiểm tra xem một loại thông báo FOMO cụ thể có đang được bật hay không */
+  /** Check whether a specific FOMO notification type is currently enabled. */
   public isTypeEnabled(type: NotificationType, itemType?: 'store' | 'utility' | 'giveaway'): boolean {
     if (!this.config.isEnabled) return false;
     const toggles = this.config.typeToggles || DEFAULT_TYPE_TOGGLES;
@@ -1963,7 +1963,7 @@ class MarketingService {
     return true;
   }
 
-  /** Lấy toàn bộ bộ cờ bật/tắt của các loại thông báo */
+  /** Return the full toggle map of notification types. */
   public getTypeToggles(): NotificationTypeToggles {
     return {
       ...DEFAULT_TYPE_TOGGLES,
@@ -1990,7 +1990,7 @@ class MarketingService {
 
     const maxAllowedStock = Math.max(realStock + Number(pw.virtualStockBonus || 0), effectiveTotalThreshold + restockAmount);
 
-    // 1. Ưu tiên giá trị đã lưu trong liveVirtualStockMap (nếu hợp lệ <= maxAllowedStock)
+    // 1. Prefer cached value in liveVirtualStockMap when valid (<= maxAllowedStock)
     if (this.liveVirtualStockMap.has(productId)) {
       const liveVal = this.liveVirtualStockMap.get(productId);
       if (typeof liveVal === 'number' && !isNaN(liveVal) && liveVal > 0 && liveVal <= maxAllowedStock) {
@@ -1998,7 +1998,7 @@ class MarketingService {
       }
     }
 
-    // 2. Tính baseline ban đầu từ config admin: Tồn kho thật + Kho ảo cộng thêm
+    // 2. Compute initial baseline from admin config: real stock + virtual stock bonus
     const initialBonus = realStock + Number(pw.virtualStockBonus || 0);
 
     this.liveVirtualStockMap.set(productId, initialBonus);
@@ -2085,7 +2085,7 @@ class MarketingService {
       return s;
     }
 
-    // Default Seed Data Fallback (Bảo toàn số tồn kho thật khi chưa nạp localStorage/snapshot)
+    // Default Seed Data Fallback (preserve real stock before localStorage/snapshot loads)
     const defUt = DEFAULT_UTILITY_PRODUCTS.find((u) => u && u.id === id);
     if (defUt && defUt.stock_quantity !== undefined) {
       const s = Math.max(0, Number(defUt.stock_quantity) || 0);
@@ -2135,7 +2135,7 @@ class MarketingService {
       ? maybeRealStock
       : this.getRealStockFor(productId);
 
-    // CRITICAL: Nếu hàng thật <= 0, ngắt hoàn toàn
+    // CRITICAL: If real stock <= 0, halt immediately
     if (realStock <= 0) {
       this.liveVirtualStockMap.set(productId, 0);
       return 0;
@@ -2158,8 +2158,8 @@ class MarketingService {
     const rawThreshold = Math.max(1, Number(pw.autoRestockThreshold) || 1);
     const restockAmount = Math.max(1, Number(pw.autoRestockAmount) || 20);
 
-    // Quy tắc FOMO người dùng yêu cầu: Nếu cài đặt giới hạn sản phẩm còn để tăng đơn ảo nhỏ hơn số lượng thực tế trong kho,
-    // thì mặc định khi đến số hàng còn lại trong kho thực tế sẽ tăng sản phẩm ảo đã cài.
+    // Owner FOMO rule: if the configured restock threshold is lower than real inventory,
+    // clamp the effective threshold to real stock before applying the virtual restock.
     const effectiveThreshold = (realStock > 0 && rawThreshold < realStock)
       ? realStock
       : rawThreshold;
@@ -2168,7 +2168,7 @@ class MarketingService {
       ? realStock
       : Math.max(realStock + Number(pw.virtualStockBonus || 0), effectiveThreshold + restockAmount);
 
-    // Lấy tồn kho hiện tại và trừ bớt
+    // Read current stock and decrement
     let currentStock = this.liveVirtualStockMap.get(productId);
     if (typeof currentStock !== 'number' || isNaN(currentStock) || currentStock <= 0) {
       currentStock = this.getDisplayStock(productId, realStock);
@@ -2178,7 +2178,7 @@ class MarketingService {
 
     let nextStock = currentStock - dec;
 
-    // Tự động bù thêm nếu kho ảo tụt về <= ngưỡng kích hoạt (effectiveThreshold)
+    // Auto-restock if virtual stock drops to or below effectiveThreshold
     if (pw.virtualStockBonus && pw.virtualStockBonus > 0 && nextStock <= effectiveThreshold) {
       nextStock = effectiveThreshold + restockAmount;
       this.recentRestockTimestampsMap.set(productId, Date.now());
@@ -2192,7 +2192,7 @@ class MarketingService {
       }
       if (this.isTypeEnabled('RESTOCK_PRODUCT')) {
         const itemInfo = this.findItemTitle(productId);
-        const titleStr = itemInfo?.title || 'Sản phẩm';
+        const titleStr = itemInfo?.title || 'Product';
         this.recordRealRestock(titleStr, productId, restockAmount, itemInfo?.itemType || 'utility');
       }
     } else {
@@ -2292,7 +2292,7 @@ class MarketingService {
     restockAmount: number = 20,
     itemType: 'store' | 'utility' | 'giveaway' = 'utility'
   ): void {
-    // QUY TẮC BẮT BUỘC: Chỉ thông báo bổ sung hàng cho các mục còn hàng đang bán trên web
+    // MANDATORY RULE: Only announce restocks for active in-stock items on the storefront
     if (productId) {
       const realStock = this.getRealStockFor(productId);
       if (realStock <= 0) return;
@@ -2305,12 +2305,12 @@ class MarketingService {
     const event: MarketingNotification = {
       id: `restock_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'RESTOCK_PRODUCT',
-      title: itemType === 'giveaway' ? 'Nạp thêm mã quà tặng' : 'Bổ sung tồn kho',
+      title: itemType === 'giveaway' ? 'Giftcodes Restocked' : 'Inventory Restocked',
       message: itemType === 'giveaway'
-        ? `Sự kiện ${productTitle} vừa được nạp thêm +${amt} mã quà tặng mới!`
-        : `Kho hàng vừa bổ sung thêm +${amt} ${productTitle}!`,
-      timeAgo: 'vừa xong',
-      userName: 'Hệ thống',
+        ? `Event ${productTitle} was just restocked with +${amt} new giftcodes!`
+        : `Inventory was just restocked with +${amt} ${productTitle}!`,
+      timeAgo: 'just now',
+      userName: 'System',
       productId,
       productName: productTitle,
       giveawayId: itemType === 'giveaway' ? productId : undefined,
@@ -2343,24 +2343,24 @@ class MarketingService {
 
   public getDisplayStock(productId: string, realStock?: number, timestampMs: number = this.getCalibratedNow()): number {
     const baseStock = Math.max(0, Number(typeof realStock === 'number' ? realStock : this.getRealStockFor(productId)) || 0);
-    // CRITICAL BUSINESS RULE: Hết hàng thật = Hết hàng hiển thị (0)
+    // CRITICAL BUSINESS RULE: Zero real stock = zero displayed stock (0)
     if (baseStock <= 0) {
       this.liveVirtualStockMap.set(productId, 0);
       this.productRealStockMap.set(productId, 0);
       return 0;
     }
 
-    // Ghi nhớ tồn kho thật
+    // Remember real stock
     this.productRealStockMap.set(productId, baseStock);
 
     const pw = this.getProductConfig(productId);
     const bonus = Number(pw.virtualStockBonus || 0);
     const hasVirtualStock = pw.priority !== 'off' && bonus > 0;
 
-    // QUY TẮC CỬA HÀNG & KHO MÃ THẬT (STRICT REAL INVENTORY RULE):
-    // Nếu sản phẩm không có cấu hình tồn kho ảo (priority === 'off' hoặc virtualStockBonus <= 0),
-    // số hiển thị PHẢI bằng đúng tồn kho thật trong kho (baseStock / stock_quantity).
-    // Tuyệt đối không được tự ý cộng thêm số ảo vào sản phẩm mới tạo chưa hề bật tính năng ảo.
+    // STRICT REAL INVENTORY RULE:
+    // If a product has no virtual stock config (priority === 'off' or virtualStockBonus <= 0),
+    // the displayed count MUST equal real inventory (baseStock / stock_quantity).
+    // Never add virtual stock to newly created products that have not opted in.
     if (!hasVirtualStock) {
       this.liveVirtualStockMap.set(productId, baseStock);
       return baseStock;
@@ -2369,12 +2369,12 @@ class MarketingService {
     // 1. Authoritative Server Counter from Two-Layer Engine
     if (productId && this.serverProductCounters.has(productId)) {
       const serverItem = this.serverProductCounters.get(productId)!;
-      // Floor rule: display_stock >= baseStock (Bộ đệm ảo không âm, không thấp hơn tồn gốc)
+      // Floor rule: display_stock >= baseStock (virtual buffer is non-negative, never below real stock)
       return Math.max(baseStock, serverItem.stock);
     }
     if (productId && this.serverGiveawayCounters.has(productId)) {
       const serverGw = this.serverGiveawayCounters.get(productId)!;
-      // Floor rule: display_remaining >= baseStock (Bộ đệm ảo quà tặng không âm, không thấp hơn mã gốc)
+      // Floor rule: display_remaining >= baseStock (giveaway virtual buffer is non-negative, never below real codes)
       return Math.max(baseStock, serverGw.remaining);
     }
 
@@ -2383,10 +2383,10 @@ class MarketingService {
   }
 
   /**
-   * Tính toán số mã còn lại HIỂN THỊ cho đợt Giveaway:
-   * - Hết mã thật (realStock <= 0) => Hiển thị 0, dừng mô phỏng.
-   * - Tắt mô phỏng (enable_auto_simulation === false) => Hiển thị đúng số thật trong kho.
-   * - Bật mô phỏng: Hiển thị = realStock + virtual_remaining_current.
+   * Compute the DISPLAYED remaining code count for a Giveaway campaign:
+   * - Out of real codes (realStock <= 0) => display 0, stop simulation.
+   * - Simulation disabled (enable_auto_simulation === false) => display exact real stock.
+   * - Simulation enabled => display realStock + virtual_remaining_current.
    */
   public getGiveawayDisplayRemaining(campaign: {
     id?: string;
@@ -2400,7 +2400,7 @@ class MarketingService {
   } | null | undefined): number {
     if (!campaign) return 0;
 
-    // 0. Khi sự kiện đóng: Ngoài web báo hết mã (0)
+    // 0. When campaign is closed: storefront reports 0 remaining codes
     const st = String(campaign.status || '').toUpperCase();
     const isClosed =
       campaign.is_active === false ||
@@ -2419,15 +2419,15 @@ class MarketingService {
       ? campaign.codes_pool.length
       : Math.max(0, Number(campaign.remaining_codes || 0));
 
-    // 1. Hết hàng thật = Hết hàng hiển thị (0)
+    // 1. Out of real stock = displayed 0
     if (realStock <= 0) return 0;
 
-    // 2. Tắt mô phỏng => Trở về đúng số mã thật còn lại
+    // 2. Simulation off => return exact real remaining codes
     if (campaign.enable_auto_simulation === false) {
       return realStock;
     }
 
-    // 3. Số cộng thêm cấu hình (mặc định 20)
+    // 3. Configured virtual addition (default 20)
     const additionConfig = campaign.virtual_remaining_addition !== undefined && campaign.virtual_remaining_addition !== null
       ? Math.max(0, Number(campaign.virtual_remaining_addition))
       : 20;
@@ -2436,7 +2436,7 @@ class MarketingService {
       return realStock;
     }
 
-    // 4. Số cộng thêm hiện tại đang áp dụng (1 .. additionConfig)
+    // 4. Active virtual addition currently applied (1 .. additionConfig)
     let currentAddition = campaign.virtual_remaining_current !== undefined && campaign.virtual_remaining_current !== null
       ? Number(campaign.virtual_remaining_current)
       : additionConfig;
@@ -2555,9 +2555,9 @@ class MarketingService {
   public getSoldDisplay(item: { id?: string; sold_count?: number; virtual_sold_count?: number; created_at?: string; createdAt?: string; fomo_anchor_time?: string; virtual_sold_updated_at?: string; packages?: any[] } | null | undefined): number {
     if (!item) return 0;
 
-    // NẾU LÀ SẢN PHẨM GOM NHÓM CÓ NHIỀU GÓI CON (VARIANTS / PACKAGES):
-    // Cố định 1 con số duy nhất chính là TỔNG của toàn bộ các mục con trong thẻ cộng lại!
-    // Tuyệt đối không ghi đè tổng này vào highWaterSoldCountMap của gói con đơn lẻ để tránh vòng lặp cộng dồn kép.
+    // GROUPED PRODUCT WITH MULTIPLE SUB-PACKAGES (VARIANTS / PACKAGES):
+    // Compute a single canonical SUM of all child packages on the card.
+    // Never write this aggregate sum into a child package's highWaterSoldCountMap to prevent double counting.
     if (Array.isArray((item as any)?.packages) && (item as any).packages.length > 1) {
       const sumVariantSold = (item as any).packages.reduce((sum: number, pkg: any) => {
         const singlePkg = {
@@ -2592,7 +2592,7 @@ class MarketingService {
   public getClaimedDisplay(campaign: { id?: string; claimed_codes?: number; virtual_claimed_offset?: number; created_at?: string; createdAt?: string; fomo_anchor_time?: string; virtual_claimed_updated_at?: string; packages?: any[] } | null | undefined): number {
     if (!campaign) return 0;
 
-    // NẾU LÀ CHIẾN DỊCH GOM NHÓM CÓ NHIỀU GÓI QUÀ (PACKAGES):
+    // GROUPED CAMPAIGN WITH MULTIPLE GIFT PACKAGES:
     if (Array.isArray((campaign as any)?.packages) && (campaign as any).packages.length > 1) {
       const sumVariantClaimed = (campaign as any).packages.reduce((sum: number, pkg: any) => {
         const singlePkg = {
@@ -2616,7 +2616,7 @@ class MarketingService {
     const virtualBaseRaw = campaign.virtual_claimed_offset !== undefined ? campaign.virtual_claimed_offset : (details?.virtual_claimed_offset ?? 0);
     const virtualBase = Math.max(0, Number(virtualBaseRaw || 0));
 
-    // Single Source of Truth: Thống nhất tuyệt đối giữa Quản trị và Khách (Thật + Ảo cài đặt/mô phỏng)
+    // Single Source of Truth: strictly consistent between Admin and Storefront (real + configured virtual)
     return effectiveRealClaimed + virtualBase;
   }
 
@@ -2708,7 +2708,7 @@ class MarketingService {
         this.adminOverrideClaimedMap.delete(campaignId);
         this.saveAdminOverrides();
       }
-      // BẢNG ADMIN LÀ CHÂN LÝ: Không cộng hourlyGrowth / inHourProg làm phình to số
+      // ADMIN TABLE IS SSOT: Do not inflate with hourlyGrowth / inHourProg
       targetDisplay = effectiveRealClaimed + count;
     }
 
@@ -2882,7 +2882,7 @@ class MarketingService {
   public incrementLiveSoldCount(productId: string, amount: number = 1, notifId?: string): number {
     if (!productId) return 0;
 
-    // Check hàng thật: Nếu hết hàng thật và không phải do thông báo toast kích hoạt, ngắt tăng đơn ảo
+    // Check real stock: if out of real stock and not triggered by a toast notification, halt virtual increment
     const realStock = this.getRealStockFor(productId);
     if (!notifId && realStock <= 0) {
       return this.getSoldDisplay({ id: productId });
@@ -2921,7 +2921,7 @@ class MarketingService {
   public incrementLiveClaimedCount(campaignId: string, amount: number = 1, notifId?: string): number {
     if (!campaignId) return 0;
 
-    // Check mã thật: Nếu hết mã thật và không phải do thông báo toast kích hoạt, ngắt tăng đơn ảo
+    // Check real codes: if out of real codes and not triggered by a toast notification, halt virtual increment
     const realRemaining = this.getRealStockFor(campaignId);
     if (!notifId && realRemaining <= 0) {
       return this.getClaimedDisplay({ id: campaignId });
@@ -3012,11 +3012,11 @@ class MarketingService {
 
   /**
    * Deterministic Permutation Shuffle Deck:
-   * Phân bổ đồng đều 100% tài khoản trong danh sách cài đặt Admin.
-   * Trong mỗi vòng lặp (vòng = số lượng tài khoản, ví dụ 90 slots):
-   * - TOÀN BỘ 90 TÀI KHOẢN đều xuất hiện ĐÚNG 1 LẦN, không sót bất kỳ ai.
-   * - TUYỆT ĐỐI KHÔNG TRÙNG LẶP tên trong 90 thông báo liên tiếp.
-   * - Đồng bộ tuyệt đối giữa mọi thiết bị & trình duyệt theo slotIndex UTC.
+   * Distributes 100% of Admin-configured virtual accounts evenly.
+   * Within every cycle (cycle length = account count, e.g. 90 slots):
+   * - Every account appears EXACTLY ONCE without omission.
+   * - Zero duplicate names across consecutive notifications in a cycle.
+   * - Synchronized identically across all devices & browsers via UTC slotIndex.
    */
   public getDeterministicAccountIndex(slotIndex: number, totalCount: number): number {
     if (totalCount <= 1) return 0;
@@ -3037,7 +3037,7 @@ class MarketingService {
         indices[j] = tmp;
       }
 
-      // Xử lý giáp ranh giữa 2 vòng để tránh tên cuối vòng trước trùng tên đầu vòng sau
+      // Handle cycle boundary so the last account of the previous cycle never matches the first of the next
       if (round > 0 && totalCount > 1) {
         const prevSeed = (Math.imul(round - 1, 0x9e3779b9) ^ 0x65ac932f) >>> 0;
         const prevRng = createPRNG(prevSeed);
@@ -3078,15 +3078,15 @@ class MarketingService {
   // --- Time Ago & Random Delay Engine ---
   public formatTimeAgo(seconds: number): string {
     const s = Math.max(0, Math.floor(seconds));
-    if (s < 5) return 'vừa xong';
-    if (s < 60) return `${s}s trước`;
+    if (s < 5) return 'just now';
+    if (s < 60) return `${s}s ago`;
     const minutes = Math.floor(s / 60);
-    return `${minutes} phút trước`;
+    return `${minutes}m ago`;
   }
 
   public getRandomTimeAgo(rngOrRandom?: () => number): string {
     const tac = this.config.timeAgoConfig;
-    if (tac?.enabled === false) return 'vừa xong';
+    if (tac?.enabled === false) return 'just now';
     const maxSec = Math.min(600, Math.max(5, tac?.maxDelaySeconds ?? 30));
     const rand = typeof rngOrRandom === 'function' ? rngOrRandom() : Math.random();
     const delaySec = Math.floor(rand * (maxSec + 1));
@@ -3171,13 +3171,13 @@ class MarketingService {
         let guestAlias = localStorage.getItem('pine_client_guest_name');
         if (!guestAlias) {
           const guestNum = Math.floor(1000 + Math.random() * 9000);
-          guestAlias = `Khách #${guestNum}`;
+          guestAlias = `Guest #${guestNum}`;
           localStorage.setItem('pine_client_guest_name', guestAlias);
         }
         return guestAlias;
       } catch {}
     }
-    return 'Khách vãng lai';
+    return 'Visitor';
   }
 
   // --- Authoritative Server Ledger Event Queue & Slot Clock Helpers ---
@@ -3205,18 +3205,18 @@ class MarketingService {
       }
     }
 
-    // 2. Tuân thủ nghiêm ngặt Yêu cầu 2: Bỏ phát lại ngẫu nhiên.
-    // Khi hàng đợi rỗng, không tự chọn ngẫu nhiên sự kiện cũ trong bộ nhớ đệm để phát lại.
-    // Tuyệt đối không sinh id dạng replay_*. Trả về null để không hiển thị gì cả.
+    // 2. Strictly enforce Requirement 2: disable random replay.
+    // When the queue is empty, do not pick stale cached events to replay.
+    // Never synthesize replay_* IDs; return null to display nothing.
     return null;
   }
 
   /**
-   * Lấy sự kiện mới nhất từ sổ máy chủ (dành cho thông báo chào mừng ban đầu <= 20s hoặc khi cần sự kiện gần nhất).
-   * Không làm thay đổi hàng đợi (peek).
+   * Retrieve the latest event from the server ledger (for initial welcome toast <= 20s or recent lookup).
+   * Does not mutate the queue (peek).
    */
   public getLatestLedgerEvent(): MarketingNotification | null {
-    // 1. Kiểm tra hàng đợi sự kiện máy chủ (ưu tiên sự kiện mới nhất chưa hiển thị)
+    // 1. Inspect server event queue (prefer newest unseen event)
     for (let i = this.serverLedgerEventQueue.length - 1; i >= 0; i--) {
       const evt = this.serverLedgerEventQueue[i];
       if (evt && this.isTypeEnabled(evt.type, evt.itemType)) {
@@ -3225,7 +3225,7 @@ class MarketingService {
         }
       }
     }
-    // 2. Kiểm tra bộ nhớ đệm sự kiện sổ máy chủ
+    // 2. Inspect cached server ledger events
     for (let i = this.cachedLedgerEvents.length - 1; i >= 0; i--) {
       const evt = this.cachedLedgerEvents[i];
       if (evt && this.isTypeEnabled(evt.type, evt.itemType)) {
@@ -3238,8 +3238,8 @@ class MarketingService {
   }
 
   /**
-   * Tính toán neo ngày (00:00:00+07:00 giờ VN) và chỉ số khe (currentSlotIndex)
-   * đồng bộ tuyệt đối với máy chủ theo chu kỳ 10 giây / khe (SLOT_DURATION_MS).
+   * Compute the Vietnam day anchor (00:00:00+07:00) and slot index (currentSlotIndex)
+   * strictly synchronized with the server on a 10-second slot cadence (SLOT_DURATION_MS).
    */
   public getVnDayAnchor(nowMs: number = this.getCalibratedNow()): { vnDateStr: string; dayStartMs: number; currentSlotIndex: number } {
     const vnDateStr = new Date(nowMs + 7 * 3600 * 1000).toISOString().slice(0, 10);
@@ -3249,8 +3249,8 @@ class MarketingService {
   }
 
   /**
-   * Trích xuất chỉ số khe (slotIndex) từ một sự kiện sổ máy chủ.
-   * Nhận dạng theo id: sim_slot_NNNN hoặc slot_xxx_NNNN hoặc thuộc tính slotIndex/timestamp.
+   * Extract the slot index (slotIndex) from a server ledger event.
+   * Recognizes IDs matching sim_slot_NNNN / slot_xxx_NNNN or slotIndex/timestamp fields.
    */
   public extractSlotIndex(evt: any, dayStartMs?: number): number | null {
     if (!evt) return null;
@@ -3272,28 +3272,28 @@ class MarketingService {
   }
 
   /**
-   * Lấy sự kiện mô phỏng của KHE HIỆN TẠI từ sổ máy chủ.
-   * Cùng một khe thì mọi trình duyệt đều nhận cùng một sự kiện duy nhất.
-   * Nếu chưa có sự kiện cho khe hiện tại hoặc sự kiện đã hiển thị/bị spam -> trả về null.
+   * Retrieve the simulated event for the CURRENT SLOT from the server ledger.
+   * Every browser on the same slot receives the exact same single event.
+   * Returns null if no event exists for the slot or it was already shown/throttled.
    */
   public getCurrentSlotEvent(currentSlotIndex: number): MarketingNotification | null {
     const { dayStartMs } = this.getVnDayAnchor();
 
-    // 1. Tìm trực tiếp trong bảng ánh xạ khe slotEventsMap
+    // 1. Direct lookup in slotEventsMap
     let evt = this.slotEventsMap.get(currentSlotIndex) || null;
 
-    // 2. Tìm trong serverLedgerEventQueue hoặc cachedLedgerEvents nếu chưa kịp map
+    // 2. Fallback search in serverLedgerEventQueue or cachedLedgerEvents if not mapped yet
     if (!evt) {
       evt = this.serverLedgerEventQueue.find((e) => this.extractSlotIndex(e, dayStartMs) === currentSlotIndex) ||
             this.cachedLedgerEvents.find((e) => this.extractSlotIndex(e, dayStartMs) === currentSlotIndex) || null;
     }
 
     if (evt && this.isTypeEnabled(evt.type, evt.itemType)) {
-      // Chống lặp ID: Bỏ qua nếu sự kiện này đã hiển thị trên trình duyệt này
+      // Deduplicate by ID: skip if already displayed on this browser
       if (evt.id && this.isNotificationProcessed(evt.id)) {
         return null;
       }
-      // Chống spam sao chép: Bỏ qua nếu người dùng này đang trong cooldown 20s
+      // Anti-spam throttle for copies: skip if this user is inside the 20s cooldown
       if (evt.type === 'COPY_CODE' && !this.canDisplayActionNotification(evt.userName || '', 'COPY_CODE', 20000)) {
         return null;
       }
@@ -3314,12 +3314,12 @@ class MarketingService {
         this.recentRealEvents.shift();
         continue;
       }
-      // Bỏ qua nếu sự kiện đã được hiển thị trên trình duyệt này
+      // Skip if this event has already been shown on this browser
       if (evt.id && this.isNotificationProcessed(evt.id)) {
         this.recentRealEvents.shift();
         continue;
       }
-      // Bỏ qua nếu là sự kiện sao chép đang trong cooldown 20s của người dùng đó
+      // Skip if this is a copy event still within the user's 20s cooldown
       if (evt.type === 'COPY_CODE' && !this.canDisplayActionNotification(evt.userName || '', 'COPY_CODE', 20000)) {
         this.recentRealEvents.shift();
         continue;
@@ -3396,7 +3396,7 @@ class MarketingService {
     // Persistent deduplication check
     if (this.isNotificationProcessed(event.id)) return;
 
-    // Chống spam sao chép: Kiểm tra cửa sổ cooldown 20s theo người dùng cho mọi đường hiển thị
+    // Anti-spam copy guard: enforce 20s per-user cooldown across all display paths
     if (event.type === 'COPY_CODE' && !this.canDisplayActionNotification(event.userName || '', 'COPY_CODE', 20000)) {
       return;
     }
@@ -3405,8 +3405,8 @@ class MarketingService {
     event = this.sanitizeNotificationMasking(event);
 
     if (event.type === 'STATS_COPY') {
-      event.timeAgo = 'vừa xong';
-    } else if (!event.timeAgo || event.timeAgo === 'vừa xong') {
+      event.timeAgo = 'just now';
+    } else if (!event.timeAgo || event.timeAgo === 'just now' || normalizeAsciiLower(event.timeAgo) === 'vua xong') {
       event.timeAgo = this.getRandomTimeAgo();
     }
 
@@ -3507,7 +3507,7 @@ class MarketingService {
         }),
       });
       if (res.ok) {
-        this.pendingFailedCopyIncrement = 0; // Thành công: Xóa hàng đợi thử lại
+        this.pendingFailedCopyIncrement = 0; // Success: clear retry queue
         const data: any = await res.json().catch(() => null);
         if (data && data.success) {
           if (typeof data.server_time === 'number') {
@@ -3674,8 +3674,8 @@ class MarketingService {
             ? baseStock
             : rawThreshold;
 
-          // Nếu cấu hình có kho ảo và hàng thật còn, nhưng giá trị nhận về <= effectiveThreshold:
-          // Đây là tồn kho đã chạm đáy cần bù kho!
+          // If virtual stock is enabled and real stock remains, but received value <= effectiveThreshold:
+          // Stock hit threshold and needs restock!
           if (pw.priority !== 'off' && pw.virtualStockBonus && pw.virtualStockBonus > 0 && baseStock > 0 && val <= effectiveThreshold) {
             val = effectiveThreshold + restockAmount;
           }
@@ -3684,7 +3684,7 @@ class MarketingService {
           const restockTime = this.recentRestockTimestampsMap.get(k) || 0;
           const isUnderRestockProtection = (nowMs - restockTime) < 60000;
 
-          // Nếu máy này vừa bù kho trong vòng 60s, không để packet trễ từ server kéo tụt số hiển thị về số cũ
+          // If this client restocked within the last 60s, ignore stale lower server packets
           if (isUnderRestockProtection && cur !== undefined && val < cur) {
             return;
           }
@@ -3728,7 +3728,7 @@ class MarketingService {
           const restockTime = this.recentRestockTimestampsMap.get(k) || 0;
           const isUnderRestockProtection = (nowMs - restockTime) < 60000;
 
-          // Nếu máy này vừa bù kho trong vòng 60s, không để packet trễ từ server kéo tụt số hiển thị về số cũ
+          // If this client restocked within the last 60s, ignore stale lower server packets
           if (isUnderRestockProtection && cur !== undefined && val < cur) {
             return;
           }
@@ -3779,7 +3779,7 @@ class MarketingService {
       this.lastLedgerSyncTime = Date.now();
       const { dayStartMs } = this.getVnDayAnchor();
 
-      // Lưu trữ sự kiện vào slotEventsMap theo slotIndex để phục vụ hiển thị theo đồng hồ khe
+      // Index events into slotEventsMap by slotIndex for slot-clock display
       serverEvents.forEach((evt) => {
         if (!evt || !evt.id) return;
         if (evt.type === 'BUY_PRODUCT' && evt.productId && (deletedStoreSet.has(evt.productId) || deletedUtilSet.has(evt.productId))) return;
@@ -3876,15 +3876,15 @@ class MarketingService {
     userOrName?: UserProfile | string | null
   ): void {
     let rawName = '';
-    let masked = 'Khách';
+    let masked = 'Guest';
     try {
       rawName = this.resolveUserName(userOrName);
       masked = this.maskName(rawName);
     } catch {
-      masked = 'Khách';
+      masked = 'Guest';
     }
 
-    // 1. Luôn tăng bộ đếm số lượt sao chép (đếm đủ mọi lần thao tác)
+    // 1. Always increment the copy counter (count every user interaction)
     try {
       this.incrementLiveCounter(count);
     } catch (err) {
@@ -3894,7 +3894,7 @@ class MarketingService {
     const now = this.getCalibratedNow();
     let event: MarketingNotification | null = null;
     try {
-      // 2. Chống spam thông báo: 20 giây tối đa 1 thông báo cho mỗi người dùng (khóa theo tên đã che)
+      // 2. Anti-spam notification guard: at most 1 toast per user every 20s (keyed by masked name)
       const cdSec = Math.max(5, Number(this.config.realUserCooldownSec) || 20);
       const cooldownMs = cdSec * 1000;
       const shouldShowToast = this.canDisplayActionNotification(masked, 'COPY_CODE', cooldownMs);
@@ -3904,16 +3904,16 @@ class MarketingService {
         event = {
           id: `copy_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           type: 'COPY_CODE',
-          title: 'Sao chép mã Giftcode',
-          message: `${masked} vừa sao chép ${count > 1 ? `tất cả ${count}` : '1'} mã code cho ${gameName}`,
-          timeAgo: 'vừa xong',
+          title: 'Giftcode Copied',
+          message: `${masked} just copied ${count > 1 ? `all ${count}` : '1'} giftcode${count > 1 ? 's' : ''} for ${gameName}`,
+          timeAgo: 'just now',
           userName: masked,
           gameName,
           gameSlug,
           productId: null as any,
           targetId: null as any,
           isRealUser: true,
-          is_simulated: false, // Bắt buộc: boolean false cho sự kiện thật
+          is_simulated: false, // Required: boolean false for real events
           timestamp: now,
           scheduledFireTime: now,
         };
@@ -3922,7 +3922,7 @@ class MarketingService {
         this.lastSelfClickToastId = event.id;
         this.selfClickToastIds.add(event.id);
 
-        // Nổ luôn lập tức trên màn hình người bấm (0s delay!)
+        // Display immediately on the actor's screen (0s delay)
         this.pushRealEvent(event, true, true);
       }
     } catch (toastErr) {
@@ -3961,9 +3961,9 @@ class MarketingService {
     const event: MarketingNotification = {
       id: `buy_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'BUY_PRODUCT',
-      title: itemType === 'utility' ? 'Đơn hàng tiện ích' : 'Mua hàng thành công',
-      message: `${masked} vừa mua thành công ${qty > 1 ? `${qty}x ` : ''}${productTitle}`,
-      timeAgo: 'vừa xong',
+      title: itemType === 'utility' ? 'Utility Order' : 'Order Completed',
+      message: `${masked} just purchased ${qty > 1 ? `${qty}x ` : ''}${productTitle}`,
+      timeAgo: 'just now',
       userName: masked,
       productId,
       targetId: productId,
@@ -3971,7 +3971,7 @@ class MarketingService {
       productPrice: price,
       itemType,
       isRealUser: true,
-      is_simulated: false, // Bắt buộc: boolean false cho sự kiện thật
+      is_simulated: false, // Required: boolean false for real events
       timestamp: now,
       scheduledFireTime: now,
     };
@@ -3980,7 +3980,7 @@ class MarketingService {
     const currentSold = (this.realProductSoldCountsMap.get(productId) || 0) + qty;
     this.realProductSoldCountsMap.set(productId, currentSold);
 
-    // Đồng bộ nguyên tử 1 - 1: Giảm tồn kho hiển thị và tăng số đã bán (bảo toàn vĩnh viễn, không bị hồi số)
+    // Atomic 1:1 sync: decrement displayed stock and increment sold count monotonically
     this.decrementProductStock(productId, qty, event.id);
     this.incrementLiveSoldCount(productId, qty, event.id);
 
@@ -3993,7 +3993,7 @@ class MarketingService {
       } catch {}
     }
 
-    // Nổ luôn lập tức trên màn hình người bấm (0s delay!)
+    // Display immediately on the actor's screen (0s delay)
     this.pushRealEvent(event, true, true);
     this.schedulePushRealEvent(event, 0);
   }
@@ -4006,20 +4006,20 @@ class MarketingService {
     const event: MarketingNotification = {
       id: `dep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'DEPOSIT_WALLET',
-      title: 'Nạp tiền vào ví',
-      message: `${masked} vừa nạp thành công ${amount.toLocaleString('vi-VN')}đ qua SePay`,
-      timeAgo: 'vừa xong',
+      title: 'Wallet Top-Up',
+      message: `${masked} just topped up ${amount.toLocaleString('en-US')} VND via SePay`,
+      timeAgo: 'just now',
       userName: masked,
       productId: null as any,
       targetId: null as any,
       depositAmount: amount,
       isRealUser: true,
-      is_simulated: false, // Bắt buộc: boolean false cho sự kiện thật
+      is_simulated: false, // Required: boolean false for real events
       timestamp: now,
       scheduledFireTime: now,
     };
 
-    // Nổ luôn lập tức trên màn hình người bấm (0s delay!)
+    // Display immediately on the actor's screen (0s delay)
     this.pushRealEvent(event, true, true);
     this.schedulePushRealEvent(event, 0);
   }
@@ -4038,19 +4038,19 @@ class MarketingService {
     const event: MarketingNotification = {
       id: `gw_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'CLAIM_GIVEAWAY',
-      title: 'Săn Giveaway thành công',
-      message: `${masked} vừa nhận mã quà tặng sự kiện ${campaignTitle}`,
-      timeAgo: 'vừa xong',
+      title: 'Giveaway Claimed',
+      message: `${masked} just claimed event giftcode for ${campaignTitle}`,
+      timeAgo: 'just now',
       userName: masked,
-      productId: campaignId, // BẮT BUỘC: luôn gán productId cho Giveaway
-      targetId: campaignId, // BẮT BUỘC: luôn gán targetId cho Giveaway
+      productId: campaignId, // REQUIRED: always assign productId for Giveaway
+      targetId: campaignId, // REQUIRED: always assign targetId for Giveaway
       giveawayId: campaignId,
       giveawayTitle: campaignTitle,
       gameName,
       gameSlug,
       itemType: 'giveaway',
       isRealUser: true,
-      is_simulated: false, // BẮT BUỘC: boolean false cho sự kiện thật
+      is_simulated: false, // REQUIRED: boolean false for real events
       timestamp: now,
       scheduledFireTime: now,
     };
@@ -4059,7 +4059,7 @@ class MarketingService {
     const currentClaimed = (this.realGiveawayClaimedCountsMap.get(campaignId) || 0) + 1;
     this.realGiveawayClaimedCountsMap.set(campaignId, currentClaimed);
 
-    // Đồng bộ nguyên tử 1 - 1: Giảm mã còn lại và tăng số đã giật (bảo toàn vĩnh viễn, không bị hồi số)
+    // Atomic 1:1 sync: decrement remaining codes and increment claimed count monotonically
     this.decrementProductStock(campaignId, 1, event.id);
     this.incrementLiveClaimedCount(campaignId, 1, event.id);
 
@@ -4072,7 +4072,7 @@ class MarketingService {
       } catch {}
     }
 
-    // Nổ luôn lập tức trên màn hình người bấm (0s delay!)
+    // Display immediately on the actor's screen (0s delay)
     this.pushRealEvent(event, true, true);
     this.schedulePushRealEvent(event, 0);
   }
@@ -4114,8 +4114,8 @@ class MarketingService {
   // --- Globally Synchronized Notification Engine for Slot ---
   /**
    * @deprecated Zero callers in live flow.
-   * Giữ lại làm fallback/tương thích ngược và phục vụ nút bấm "Bắn thử thông báo" từ Admin UI.
-   * Trong luồng tự động của khách hàng, sự kiện được phát ra trực tiếp từ Server SSOT Ledger (/api/realtime-events).
+   * Retained for backwards compatibility and the Admin UI "Send Test Notification" button.
+   * In live storefront flows, events are emitted directly by the Server SSOT Ledger (/api/realtime-events).
    */
   public getDeterministicNotification(
     slotIndexOrTimestampMs: number,
@@ -4134,9 +4134,9 @@ class MarketingService {
     const slotStartMs = slotIndex * slotDurationMs;
     const displayDurationMs = Math.max(3, this.config.displayDuration || 5) * 1000;
 
-    // Deterministic Pseudo-Random Engine (Hàm ngẫu nhiên tất định theo thời gian vũ trụ)
-    // PRNG dựa trên Dòng thời gian Unix UTC (Coordinated Universal Time — Giờ Vũ trụ Phối hợp)
-    // slotSeed dựa trên mốc thời gian vũ trụ slotIndex (32-bit golden ratio & MurmurHash3 avalanche)
+    // Deterministic Pseudo-Random Engine synchronized to UTC time
+    // PRNG derived from Unix UTC timeline (Coordinated Universal Time)
+    // slotSeed derived from UTC slotIndex (32-bit golden ratio & MurmurHash3 avalanche)
     const slotSeed = (Math.imul(slotIndex, 0x9e3779b9) ^ 0x85ebca6b) >>> 0;
     const rng = createPRNG(slotSeed);
 
@@ -4177,7 +4177,7 @@ class MarketingService {
     if (canStats && statsWeight > 0) candidates.push({ type: 'STATS_COPY', weight: statsWeight });
     if (canRestock && restockWeight > 0) candidates.push({ type: 'RESTOCK_PRODUCT', weight: restockWeight });
 
-    // Fallback nếu các loại đang bật nhưng vô tình bị đặt weight = 0
+    // Fallback if enabled types accidentally have weight = 0
     if (candidates.length === 0) {
       if (canCopy) candidates.push({ type: 'COPY_CODE', weight: 1 });
       if (canBuy) candidates.push({ type: 'BUY_PRODUCT', weight: 1 });
@@ -4188,7 +4188,7 @@ class MarketingService {
     }
 
     if (candidates.length === 0) {
-      // Tất cả các loại thông báo đều bị Admin tắt hoàn toàn
+      // All notification types are disabled by Admin
       return null;
     }
 
@@ -4220,9 +4220,9 @@ class MarketingService {
         notif: {
           id: `slot_stats_${slotIndex}`,
           type: 'STATS_COPY',
-          title: 'Thống kê sôi động',
-          message: `Hệ thống vừa ghi nhận ${count.toLocaleString('vi-VN')} lượt sao chép giftcode hôm nay!`,
-          timeAgo: 'vừa xong',
+          title: 'Live Activity',
+          message: `System just recorded ${count.toLocaleString('en-US')} giftcode copies today!`,
+          timeAgo: 'just now',
           totalCopiesCount: count,
           timestamp: fireTimeMs,
         },
@@ -4248,8 +4248,8 @@ class MarketingService {
         notif: {
           id: `slot_dep_${slotIndex}`,
           type: 'DEPOSIT_WALLET' as const,
-          title: 'Nạp tiền ví thành công',
-          message: `${maskedUser} vừa nạp thành công ${amount.toLocaleString('vi-VN')}đ vào ví Core`,
+          title: 'Wallet Top-Up Successful',
+          message: `${maskedUser} just topped up ${amount.toLocaleString('en-US')} VND into Core wallet`,
           timeAgo,
           userName: maskedUser,
           depositAmount: amount,
@@ -4286,7 +4286,7 @@ class MarketingService {
           const realStock = Array.isArray(gw.codes_pool) && gw.codes_pool.length > 0
             ? gw.codes_pool.length
             : (typeof gw.remaining_codes === 'number' ? Math.max(0, gw.remaining_codes) : 0);
-          // CRITICAL ADMIN RULE: Hết hàng thật trong kho hoặc dưới minRealStock = Tắt hoàn toàn thông báo ảo
+          // CRITICAL ADMIN RULE: Out of real stock or below minRealStock = disable virtual notifications
           if (realStock <= 0) return false;
           const pw = this.getProductConfig(gw.id);
           if (pw.priority === 'off') return false;
@@ -4296,8 +4296,8 @@ class MarketingService {
         .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
       if (eligibleGiveaways.length > 0) {
-        // Áp dụng trọng số ưu tiên đã cấu hình trong Admin:
-        // 'high' (x5): xuất hiện gấp 5 lần, 'normal' (x2): xuất hiện 2 lần, 'low' (x1): 1 lần
+        // Apply Admin-configured priority weights:
+        // 'high' (x5), 'normal' (x2), 'low' (x1)
         const weightedGws: GiveawayCampaign[] = [];
         eligibleGiveaways.forEach((gw) => {
           const pw = this.getProductConfig(gw.id);
@@ -4311,8 +4311,8 @@ class MarketingService {
           notif: {
             id: `slot_gw_${slotIndex}`,
             type: 'CLAIM_GIVEAWAY',
-            title: 'Săn Giveaway thành công',
-            message: `${maskedUser} vừa nhận mã quà tặng sự kiện ${selectedGw.title}`,
+            title: 'Giveaway Claimed',
+            message: `${maskedUser} just claimed event giftcode for ${selectedGw.title}`,
             timeAgo,
             userName: maskedUser,
             giveawayId: selectedGw.id,
@@ -4328,7 +4328,7 @@ class MarketingService {
         };
       }
       
-      // Fallback nếu không có Giveaway hợp lệ
+      // Fallback when no eligible Giveaway is available
       if (canBuy) chosenType = 'BUY_PRODUCT';
       else if (canCopy) chosenType = 'COPY_CODE';
       else if (canDep) return buildDepositSlotResult();
@@ -4361,7 +4361,7 @@ class MarketingService {
               if (!p || p.is_active === false) return false;
               if (deletedStoreSet.has(p.id)) return false;
               const realStock = Number(p.stock_quantity) || 0;
-              // CRITICAL ADMIN RULE: Hết hàng thật hoặc dưới minRealStock = Tắt thông báo ảo
+              // CRITICAL ADMIN RULE: Out of real stock or below minRealStock = disable virtual notifications
               if (realStock <= 0) return false;
               const pw = this.getProductConfig(p.id);
               if (pw.priority === 'off') return false;
@@ -4382,7 +4382,7 @@ class MarketingService {
               if (!u || u.is_active === false) return false;
               if (deletedUtilSet.has(u.id)) return false;
               const realStock = Number(u.stock_quantity) || 0;
-              // CRITICAL ADMIN RULE: Hết hàng thật hoặc dưới minRealStock = Tắt thông báo ảo
+              // CRITICAL ADMIN RULE: Out of real stock or below minRealStock = disable virtual notifications
               if (realStock <= 0) return false;
               const pw = this.getProductConfig(u.id);
               if (pw.priority === 'off') return false;
@@ -4400,8 +4400,8 @@ class MarketingService {
       const allEligible = [...eligibleStoreProds, ...eligibleUtilityProds].sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
       if (allEligible.length > 0) {
-        // Áp dụng trọng số ưu tiên đã cấu hình trong Admin:
-        // 'high' (x5): xuất hiện gấp 5 lần, 'normal' (x2): xuất hiện 2 lần, 'low' (x1): 1 lần
+        // Apply Admin-configured priority weights:
+        // 'high' (x5), 'normal' (x2), 'low' (x1)
         const weightedItems: typeof allEligible = [];
         allEligible.forEach((item) => {
           const pw = this.getProductConfig(item.id);
@@ -4416,24 +4416,24 @@ class MarketingService {
         let displayTitle = selectedItem.title;
         if (selectedItem.itemType === 'utility' && selectedItem.id.startsWith('ut_vs_')) {
           const vsTitles: Record<string, string> = {
-            'ut_vs_01_basic_1d': 'Cloud Phone VS Phone Basic (Gói 1 Ngày)',
-            'ut_vs_02_basic_7d': 'Cloud Phone VS Phone Basic (Gói 7 Ngày)',
-            'ut_vs_03_basic_30d': 'Cloud Phone VS Phone Basic (Gói 30 Ngày)',
-            'ut_vs_04_vip_1d': 'Cloud Phone VS Phone VIP (Gói 1 Ngày)',
-            'ut_vs_05_vip_7d': 'Cloud Phone VS Phone VIP (Gói 7 Ngày)',
-            'ut_vs_06_vip_30d': 'Cloud Phone VS Phone VIP (Gói 30 Ngày)',
-            'ut_vs_07_kvip_1d': 'Cloud Phone VS Phone KVIP (Gói 1 Ngày)',
-            'ut_vs_08_kvip_7d': 'Cloud Phone VS Phone KVIP (Gói 7 Ngày)',
-            'ut_vs_09_kvip_30d': 'Cloud Phone VS Phone KVIP (Gói 30 Ngày)',
-            'ut_vs_10_svip_1d': 'Cloud Phone VS Phone SVIP (Gói 1 Ngày)',
-            'ut_vs_11_svip_7d': 'Cloud Phone VS Phone SVIP (Gói 7 Ngày)',
-            'ut_vs_12_svip_30d': 'Cloud Phone VS Phone SVIP (Gói 30 Ngày)',
-            'ut_vs_13_xvip_1d': 'Cloud Phone VS Phone XVIP (Gói 1 Ngày)',
-            'ut_vs_14_xvip_7d': 'Cloud Phone VS Phone XVIP (Gói 7 Ngày)',
-            'ut_vs_15_xvip_30d': 'Cloud Phone VS Phone XVIP (Gói 30 Ngày)',
-            'ut_vs_16_mvip_1d': 'Cloud Phone VS Phone MVIP (Gói 1 Ngày)',
-            'ut_vs_17_mvip_7d': 'Cloud Phone VS Phone MVIP (Gói 7 Ngày)',
-            'ut_vs_18_mvip_30d': 'Cloud Phone VS Phone MVIP (Gói 30 Ngày)',
+            'ut_vs_01_basic_1d': 'Cloud Phone VS Phone Basic (1-Day Plan)',
+            'ut_vs_02_basic_7d': 'Cloud Phone VS Phone Basic (7-Day Plan)',
+            'ut_vs_03_basic_30d': 'Cloud Phone VS Phone Basic (30-Day Plan)',
+            'ut_vs_04_vip_1d': 'Cloud Phone VS Phone VIP (1-Day Plan)',
+            'ut_vs_05_vip_7d': 'Cloud Phone VS Phone VIP (7-Day Plan)',
+            'ut_vs_06_vip_30d': 'Cloud Phone VS Phone VIP (30-Day Plan)',
+            'ut_vs_07_kvip_1d': 'Cloud Phone VS Phone KVIP (1-Day Plan)',
+            'ut_vs_08_kvip_7d': 'Cloud Phone VS Phone KVIP (7-Day Plan)',
+            'ut_vs_09_kvip_30d': 'Cloud Phone VS Phone KVIP (30-Day Plan)',
+            'ut_vs_10_svip_1d': 'Cloud Phone VS Phone SVIP (1-Day Plan)',
+            'ut_vs_11_svip_7d': 'Cloud Phone VS Phone SVIP (7-Day Plan)',
+            'ut_vs_12_svip_30d': 'Cloud Phone VS Phone SVIP (30-Day Plan)',
+            'ut_vs_13_xvip_1d': 'Cloud Phone VS Phone XVIP (1-Day Plan)',
+            'ut_vs_14_xvip_7d': 'Cloud Phone VS Phone XVIP (7-Day Plan)',
+            'ut_vs_15_xvip_30d': 'Cloud Phone VS Phone XVIP (30-Day Plan)',
+            'ut_vs_16_mvip_1d': 'Cloud Phone VS Phone MVIP (1-Day Plan)',
+            'ut_vs_17_mvip_7d': 'Cloud Phone VS Phone MVIP (7-Day Plan)',
+            'ut_vs_18_mvip_30d': 'Cloud Phone VS Phone MVIP (30-Day Plan)',
           };
           if (vsTitles[selectedItem.id]) {
             displayTitle = vsTitles[selectedItem.id];
@@ -4443,8 +4443,8 @@ class MarketingService {
           notif: {
             id: `slot_buy_${slotIndex}`,
             type: 'BUY_PRODUCT',
-            title: selectedItem.itemType === 'utility' ? 'Đơn hàng tiện ích' : 'Đơn hàng mới',
-            message: `${maskedUser} vừa mua thành công ${displayTitle}`,
+            title: selectedItem.itemType === 'utility' ? 'Utility Order' : 'New Order',
+            message: `${maskedUser} just purchased ${displayTitle}`,
             timeAgo,
             userName: maskedUser,
             productId: selectedItem.id,
@@ -4459,7 +4459,7 @@ class MarketingService {
         };
       }
 
-      // Fallback nếu không có sản phẩm Store/Utility hợp lệ
+      // Fallback when no eligible Store/Utility product is available
       if (canCopy) chosenType = 'COPY_CODE';
       else if (canDep) {
         return buildDepositSlotResult();
@@ -4469,9 +4469,9 @@ class MarketingService {
           notif: {
             id: `slot_stats_${slotIndex}`,
             type: 'STATS_COPY',
-            title: 'Thống kê sôi động',
-            message: `Hệ thống vừa ghi nhận ${count.toLocaleString('vi-VN')} lượt sao chép giftcode hôm nay!`,
-            timeAgo: 'vừa xong',
+            title: 'Live Activity',
+            message: `System just recorded ${count.toLocaleString('en-US')} giftcode copies today!`,
+            timeAgo: 'just now',
             totalCopiesCount: count,
             timestamp: fireTimeMs,
           },
@@ -4499,8 +4499,8 @@ class MarketingService {
           notif: {
             id: `slot_copy_${slotIndex}`,
             type: 'COPY_CODE',
-            title: 'Sao chép mã Giftcode',
-            message: `${maskedUser} vừa sao chép 1 Giftcode game ${gameName}`,
+            title: 'Giftcode Copied',
+            message: `${maskedUser} just copied 1 giftcode for ${gameName}`,
             timeAgo,
             userName: maskedUser,
             gameName: gameName,
@@ -4513,13 +4513,13 @@ class MarketingService {
         };
       }
 
-      // Fallback nếu không có game nào có code
+      // Fallback when no game has codes available
       if (canDep) {
         return buildDepositSlotResult();
       }
     }
 
-    // 6. RESTOCK_PRODUCT (Thông báo Bổ sung tồn kho)
+    // 6. RESTOCK_PRODUCT (Inventory Restock Notification)
     if (chosenType === 'RESTOCK_PRODUCT') {
       let deletedStoreSet = new Set<string>();
       let deletedUtilSet = new Set<string>();
@@ -4537,7 +4537,7 @@ class MarketingService {
 
       const restockCandidates: { id: string; title: string; itemType: 'store' | 'utility' | 'giveaway' }[] = [];
 
-      // QUY TẮC BẮT BUỘC TỪ NGƯỜI DÙNG: Chỉ thông báo những mục còn hàng đang bán trên web
+      // MANDATORY OWNER RULE: Only announce items that are currently active and in stock
       if (canStore) {
         (Array.isArray(storeProducts) ? storeProducts : []).forEach((p) => {
           if (p && p.is_active !== false && !deletedStoreSet.has(p.id)) {
@@ -4592,8 +4592,8 @@ class MarketingService {
       if (restockCandidates.length > 0) {
         restockCandidates.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
-        // Áp dụng trọng số ưu tiên đã cấu hình trong Admin:
-        // 'high' (x5): xuất hiện gấp 5 lần, 'normal' (x2): xuất hiện 2 lần, 'low' (x1): 1 lần
+        // Apply Admin-configured priority weights:
+        // 'high' (x5), 'normal' (x2), 'low' (x1)
         const weightedCandidates: typeof restockCandidates = [];
         restockCandidates.forEach((cand) => {
           const pw = this.getProductConfig(cand.id);
@@ -4617,12 +4617,12 @@ class MarketingService {
           notif: {
             id: `slot_restock_${slotIndex}`,
             type: 'RESTOCK_PRODUCT',
-            title: selected.itemType === 'giveaway' ? 'Nạp thêm mã quà tặng' : 'Bổ sung tồn kho',
+            title: selected.itemType === 'giveaway' ? 'Giftcodes Restocked' : 'Inventory Restocked',
             message: selected.itemType === 'giveaway'
-              ? `Sự kiện ${selected.title} vừa được nạp thêm +${restockAmount} mã quà tặng mới!`
-              : `Kho hàng vừa bổ sung thêm +${restockAmount} ${selected.title}!`,
+              ? `Event ${selected.title} was just restocked with +${restockAmount} new giftcodes!`
+              : `Inventory was just restocked with +${restockAmount} ${selected.title}!`,
             timeAgo,
-            userName: 'Hệ thống',
+            userName: 'System',
             productId: selected.id,
             productName: selected.title,
             giveawayId: selected.itemType === 'giveaway' ? selected.id : undefined,
@@ -4637,7 +4637,7 @@ class MarketingService {
         };
       }
 
-      // Fallback nếu không có mục nào còn hàng đang bán trên web
+      // Fallback when no active in-stock items exist on the storefront
       if (canCopy) chosenType = 'COPY_CODE';
       else if (canBuy) chosenType = 'BUY_PRODUCT';
       else if (canGw) chosenType = 'CLAIM_GIVEAWAY';
@@ -4652,8 +4652,8 @@ class MarketingService {
   // Backwards compatibility generator
   /**
    * @deprecated Zero callers in live flow.
-   * Giữ lại làm fallback/tương thích ngược và phục vụ nút bấm "Bắn thử thông báo" từ Admin UI.
-   * Trong luồng tự động của khách hàng, sự kiện được phát ra trực tiếp từ Server SSOT Ledger (/api/realtime-events).
+   * Retained for backwards compatibility and the Admin UI "Send Test Notification" button.
+   * In live storefront flows, events are emitted directly by the Server SSOT Ledger (/api/realtime-events).
    */
   public generateNextNotification(
     games: GameItem[],
@@ -4954,7 +4954,7 @@ class MarketingService {
           const realSold = Number(u.sold_count) || 0;
           const target = realSold + Number(u.virtual_sold_count || 0);
           const cur = this.highWaterSoldCountMap.get(u.id) || 0;
-          // BẢO TOÀN ĐƠN ĐIỆU TUYỆT ĐỐI: Không bao giờ kéo giật lùi đỉnh đã bán tích lũy của sản phẩm
+          // STRICT MONOTONICITY: Never regress the cumulative sold peak of a product
           const nextVal = Math.max(cur, target);
           this.highWaterSoldCountMap.set(u.id, nextVal);
           this.liveFomoSoldCountMap.set(u.id, Math.max(0, nextVal - realSold));
@@ -4975,7 +4975,7 @@ class MarketingService {
         if (gw && gw.id && gw.virtual_claimed_offset !== undefined) {
           const realClaimed = Number(gw.claimed_codes) || 0;
           const target = realClaimed + Number(gw.virtual_claimed_offset || 0);
-          // BẢNG ADMIN LÀ CHÂN LÝ: Gán chính xác theo cấu hình của Admin, thanh lọc đỉnh rác cũ
+          // ADMIN TABLE IS SSOT: Assign exact Admin-configured value and purge stale peaks
           this.highWaterClaimedCountMap.set(gw.id, target);
           this.liveFomoClaimedCountMap.set(gw.id, Number(gw.virtual_claimed_offset || 0));
           this.notifySoldCountChanged(gw.id, target);
@@ -4996,7 +4996,7 @@ class MarketingService {
           const realSold = Number(p.sold_count) || 0;
           const target = realSold + Number(p.virtual_sold_count || 0);
           const cur = this.highWaterSoldCountMap.get(p.id) || 0;
-          // BẢO TOÀN ĐƠN ĐIỆU TUYỆT ĐỐI: Không bao giờ kéo giật lùi đỉnh đã bán tích lũy của sản phẩm
+          // STRICT MONOTONICITY: Never regress the cumulative sold peak of a product
           const nextVal = Math.max(cur, target);
           this.highWaterSoldCountMap.set(p.id, nextVal);
           this.liveFomoSoldCountMap.set(p.id, Number(p.virtual_sold_count || 0));
@@ -5153,9 +5153,9 @@ class MarketingService {
         const firstErr = resList.find((r) => r && !r.ok);
         if (firstErr) {
           const errBody = await firstErr.json().catch(() => ({}));
-          throw new Error(errBody.message || errBody.error || `Lỗi máy chủ (${firstErr.status})`);
+          throw new Error(errBody.message || errBody.error || `Server error (${firstErr.status})`);
         }
-        throw new Error('Không thể kết nối đến máy chủ Cloudflare');
+        throw new Error('Unable to connect to Cloudflare server');
       }
       return true;
     } catch (e: any) {
@@ -5169,7 +5169,7 @@ class MarketingService {
   }
 
   public maskName(name: string): string {
-    if (!name) return 'Khách hàng';
+    if (!name) return 'Customer';
     const trimmed = name.trim();
 
     // Already masked check
@@ -5177,12 +5177,14 @@ class MarketingService {
       return trimmed;
     }
 
-    // Guest identity formatting: e.g. "Khách #4921" -> "Khách #49**"
-    if (trimmed.startsWith('Khách #')) {
+    // Guest identity formatting: e.g. "Guest #4921" -> "Guest #49**" (also supports legacy Vietnamese prefix)
+    const guestPrefixMatch = trimmed.match(/^(Guest|Kh\u00e1ch)\s*#(.*)$/i);
+    if (guestPrefixMatch) {
       if (!this.config.isNameMasked) return trimmed;
-      const code = trimmed.replace('Khách #', '').trim();
+      const prefix = guestPrefixMatch[1];
+      const code = guestPrefixMatch[2].trim();
       if (code.length >= 4) {
-        return `Khách #${code.slice(0, 2)}**`;
+        return `${prefix} #${code.slice(0, 2)}**`;
       }
       return trimmed;
     }
@@ -5213,7 +5215,7 @@ class MarketingService {
       return `${trimmed.slice(0, Math.min(6, trimmed.length - 2))}***`;
     }
 
-    // Natural Vietnamese Full Name masking: e.g. "Nguyễn Minh Tuấn" -> "Nguyễn M*** Tuấn"
+    // Natural full name masking: e.g. "Nguyen Minh Tuan" -> "Nguyen M*** Tuan"
     const words = trimmed.split(/\s+/).filter(Boolean);
     if (words.length >= 3) {
       const first = words[0];
@@ -5245,8 +5247,8 @@ class MarketingService {
     }
 
     if (cloned.message) {
-      // Regex detects raw names before "vừa mua", "vừa sao chép", "vừa nhận", "vừa nạp"
-      const match = cloned.message.match(/^(.+?)\s+(vừa\s+(?:mua|sao chép|nhận|nạp)\b.*)$/i);
+      // Regex detects raw names before English or legacy Vietnamese action verbs
+      const match = cloned.message.match(/^(.+?)\s+((?:just\s+(?:purchased|copied|claimed|topped\s+up)|v\u1eeba\s+(?:mua|sao\s+ch\u00e9p|nh\u1eadn|n\u1ea1p))\b.*)$/i);
       if (match) {
         const rawPrefix = match[1].trim();
         if (!rawPrefix.includes('*')) {

@@ -2315,14 +2315,14 @@
     "refundSuccessTitle": "MoMo Refund Succeeded",
     "refundErrorTitle": "MoMo Refund Failed",
     "refundModalTitle": "Refund MoMo Transaction",
-    "refundModalDesc": "Issue direct MoMo API v2 refund of {amount}đ for transaction {transId}?",
+    "refundModalDesc": "Issue direct MoMo API v2 refund of {amount} VND for transaction {transId}?",
     "resolveModalTitle": "Mark Manually Resolved",
     "resolveNotePlaceholder": "Enter reconciliation note (e.g. refunded in MoMo Portal)...",
     "lockedSuccessTitle": "MoMo Gateway Locked",
     "unlockedSuccessTitle": "MoMo Gateway Unlocked",
     "verifiedBadge": "HMAC Verified",
     "unverifiedBadge": "Not Tested",
-    "rowStats": "{orders} orders • Fee ~{fee}đ"
+    "rowStats": "{orders} orders • Fee ~{fee} VND"
   },
   "adminSourcingBots": {
     "tabSourcing": "API Sourcing & Auto-Shop",

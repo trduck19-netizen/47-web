@@ -337,7 +337,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Cột 1: Thật */}
+                    {/* Column 1: Real */}
                     <td className="px-4 py-3.5 bg-blue-950/10 border-l border-blue-900/20">
                       <div className="space-y-0.5">
                         <div className="text-slate-300">
@@ -349,7 +349,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Cột 2: Ảo */}
+                    {/* Column 2: Virtual */}
                     <td className="px-4 py-3.5 bg-purple-950/10 border-l border-purple-900/20">
                       <div className="space-y-0.5">
                         <div className="text-slate-300">
@@ -366,7 +366,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Cột 3: Hiển thị */}
+                    {/* Column 3: Displayed */}
                     <td className="px-4 py-3.5 bg-emerald-950/10 border-l border-emerald-900/20">
                       <div className="space-y-0.5">
                         <div className="text-slate-300">
@@ -380,7 +380,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                       </div>
                     </td>
 
-                    {/* Trạng thái kho */}
+                    {/* Inventory status */}
                     <td className="px-4 py-3.5 text-right font-sans">
                       {isOutOfStock ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">
@@ -413,7 +413,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     </div>
                   </td>
 
-                  {/* Cột 1: Thật */}
+                  {/* Column 1: Real */}
                   <td className="px-4 py-3.5 bg-blue-950/10 border-l border-blue-900/20">
                     <div className="space-y-0.5">
                       <div className="text-slate-300">
@@ -425,7 +425,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     </div>
                   </td>
 
-                  {/* Cột 2: Ảo */}
+                  {/* Column 2: Virtual */}
                   <td className="px-4 py-3.5 bg-purple-950/10 border-l border-purple-900/20">
                     <div className="space-y-0.5">
                       <div className="text-slate-300">
@@ -437,7 +437,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     </div>
                   </td>
 
-                  {/* Cột 3: Hiển thị */}
+                  {/* Column 3: Displayed */}
                   <td className="px-4 py-3.5 bg-emerald-950/10 border-l border-emerald-900/20">
                     <div className="space-y-0.5">
                       <div className="text-slate-300">
@@ -451,7 +451,7 @@ export const VirtualLayerAnalytics: React.FC = () => {
                     </div>
                   </td>
 
-                  {/* Trạng thái kho */}
+                  {/* Inventory status */}
                   <td className="px-4 py-3.5 text-right font-sans">
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-pink-500/10 text-pink-400 border border-pink-500/20">
                       {t('admGrowthExt.vlaBadgeGiveawayVip')}

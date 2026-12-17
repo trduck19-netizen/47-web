@@ -1,11 +1,11 @@
 /**
  * src/utils/storageMigration.ts
- * Di chuyển toàn bộ dữ liệu localStorage và sessionStorage từ tiền tố cũ (wcg_*)
- * sang tiền tố mới (pine_*) một cách an toàn và tự động:
- * - Đọc khóa cũ
- * - Ghi sang khóa mới nếu khóa mới chưa tồn tại
- * - Xóa khóa cũ
- * Đảm bảo 100% người dùng và quản trị viên không bị đăng xuất và không mất cache.
+ * Safely and automatically migrates all localStorage and sessionStorage keys
+ * from the legacy prefix (wcg_*) to the current prefix (pine_*):
+ * - Reads legacy key
+ * - Writes to the new key if the new key does not already exist
+ * - Removes the legacy key
+ * Ensures users and admins stay signed in without losing cached state.
  */
 
 export function migrateStoragePrefixes(): void {

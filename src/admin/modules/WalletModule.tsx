@@ -75,7 +75,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
   const [adjReason, setAdjReason] = useState(() => t('admCommExt.walDefaultAdjReason'));
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
 
-  // Map tra cứu nhanh thành viên theo ID và email
+  // Quick lookup map for members by ID and email
   const memberMap = useMemo(() => {
     const map = new Map<string, MemberRecord>();
     members.forEach((m) => {
@@ -85,7 +85,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     return map;
   }, [members]);
 
-  // Làm giàu dữ liệu sổ cái để tìm kiếm theo tên thành viên
+  // Enrich ledger entries to support searching by member name
   const enrichedTransactions = useMemo(() => {
     return transactions.map((t) => {
       const m = memberMap.get(t.memberId) || (t.memberEmail ? memberMap.get(t.memberEmail.toLowerCase()) : undefined);
@@ -97,7 +97,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     });
   }, [transactions, memberMap]);
 
-  // Bộ lọc mở rộng danh sách thành viên trong modal điều chỉnh ví (hỗ trợ tên, username, email, SĐT, ID)
+  // Extended member filter in wallet adjustment modal (supports name, username, email, phone, ID)
   const filteredMembers = useMemo(() => {
     if (!memberSearchQuery.trim()) {
       return members;
@@ -116,7 +116,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
     });
   }, [members, memberSearchQuery]);
 
-  // Thành viên đang được chọn hiện tại
+  // Currently selected member
   const selectedMember = useMemo(() => {
     if (selectedMemberId) {
       const found = members.find((m) => m.id === selectedMemberId);
@@ -666,7 +666,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
         }
       />
 
-      {/* Vùng Nguy Hiểm (Danger Zone): Tách biệt hoàn toàn khỏi thanh công cụ chính */}
+      {/* Danger Zone: Strictly isolated from the primary toolbar */}
       <div className="rounded-2xl border-2 border-dashed border-rose-300 dark:border-rose-900/70 bg-rose-50/60 dark:bg-rose-950/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-rose-700 dark:text-rose-400 font-bold text-sm">
@@ -699,7 +699,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
         maxWidth="md"
       >
         <form onSubmit={handleAdjustSubmit} className="space-y-4">
-          {/* Ô TÌM KIẾM & CHỌN THÀNH VIÊN MỞ RỘNG */}
+          {/* EXTENDED MEMBER SEARCH & SELECTOR */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
@@ -714,7 +714,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               </span>
             </div>
 
-            {/* Ô Tìm Kiếm Mở Rộng */}
+            {/* Extended Search Input */}
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -739,7 +739,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               )}
             </div>
 
-            {/* Dropdown Select Đã Được Lọc */}
+            {/* Filtered Select Dropdown */}
             {filteredMembers.length > 0 ? (
               <div className="space-y-1.5">
                 <select
@@ -755,7 +755,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
                   ))}
                 </select>
 
-                {/* Danh Sách Gợi Ý Bấm Chọn Nhanh khi đang tìm kiếm */}
+                {/* Quick-Pick Suggestions List while searching */}
                 {memberSearchQuery.trim() && (
                   <div className="max-h-44 overflow-y-auto space-y-1 rounded-xl border border-slate-200 bg-slate-50/60 p-1.5 dark:border-slate-700 dark:bg-slate-900/60 scrollbar-thin">
                     <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider px-2 pt-0.5 block">
@@ -817,7 +817,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
               </div>
             )}
 
-            {/* Thẻ Xem Trước Thành Viên Đang Được Chọn */}
+            {/* Selected Member Preview Card */}
             {selectedMember && (
               <div className="mt-2 p-3 rounded-xl border border-indigo-100 bg-indigo-50/50 dark:border-indigo-900/40 dark:bg-indigo-950/20 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -900,7 +900,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
             />
           </div>
 
-          {/* DỰ KIẾN SỐ DƯ SAU ĐIỀU CHỈNH */}
+          {/* PROJECTED BALANCE AFTER ADJUSTMENT */}
           {selectedMember && (
             <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-xs flex items-center justify-between">
               <span className="text-slate-500 dark:text-slate-400 font-medium">{t('admCommExt.walExpectedBalanceLabel')}</span>
@@ -936,7 +936,7 @@ export const WalletModule: React.FC<WalletModuleProps> = ({ onShowToast }) => {
         </form>
       </FormModal>
 
-      {/* Danger Zone: Modal Xác Nhận Gõ RESET_ZERO */}
+      {/* Danger Zone: Type RESET_ZERO Confirmation Modal */}
       <FormModal
         isOpen={isResetAllModalOpen}
         onClose={() => setIsResetAllModalOpen(false)}

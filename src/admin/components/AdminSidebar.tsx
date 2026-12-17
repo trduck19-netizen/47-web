@@ -84,8 +84,8 @@ export type AdminModuleTab =
 /**
  * Matches an Admin sidebar navigation item against a search query.
  * - For short ASCII queries (<= 3 chars such as "ai", "api", "rag", "se", "vo"), requires token prefix
- *   matching so searching "AI" excludes mid-word Vietnamese substrings like "Tài Trợ" ("tai") or
- *   "Thương Mại" ("mai") while preserving 1-2 char type-ahead ("se" -> SePay, "vo" -> Vouchers).
+ *   matching so searching "AI" excludes mid-word substrings like "Tai Tro" ("tai") or
+ *   "Thuong Mai" ("mai") while preserving 1-2 char type-ahead ("se" -> SePay, "vo" -> Vouchers).
  * - For non-Latin scripts where `normalizeVietnamese` strips characters (e.g. Cyrillic/CJK), falls back
  *   to lowercase Unicode substring matching so non-ASCII queries never return every item unfiltered.
  */
@@ -144,7 +144,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const { t } = useLanguage();
   const { brand } = useBrand();
-  // LOW-3: logo rỗng hoặc logo cũ CODE GAME (/logo.webp, /logo.png) -> biểu tượng Sàn đa ngành /mall-logo.svg
+  // LOW-3: empty logo or legacy CODE GAME logo (/logo.webp, /logo.png) -> multi-industry mall icon /mall-logo.svg
   const rawSidebarLogo = String(brand.logoUrl || '').trim();
   const sidebarLogoUrl =
     !rawSidebarLogo || rawSidebarLogo === '/logo.webp' || rawSidebarLogo === '/logo.png'

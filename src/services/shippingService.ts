@@ -1,6 +1,6 @@
 /**
- * Shipping Service — Đấu Nối Tự Động API Vận Chuyển (GHTK / GHN / Viettel Post)
- * Tự động tính cước, chọn hãng vận chuyển và sinh Mã Vận Đơn (Tracking Code) chuẩn xác cho đơn hàng vật lý.
+ * Shipping Service — Automated Shipping Carrier API Integration (GHTK / GHN / Viettel Post)
+ * Automatically calculates shipping fees, selects carriers, and generates tracking codes for physical orders.
  */
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { normalizeAsciiLower } from '../utils/asciiNormalize';
@@ -90,45 +90,45 @@ const STORAGE_KEY_SHIPPING_ORDERS = 'pine_shipping_orders_v1';
 export const CARRIERS: Record<CarrierCode, CarrierInfo> = {
   GHTK: {
     code: 'GHTK',
-    name: 'Giao Hàng Tiết Kiệm (GHTK Express)',
+    name: 'Giao Hang Tiet Kiem (GHTK Express)',
     shortName: 'GHTK',
-    tagline: 'Giao nhanh nội thành • Đội ngũ shipper đông đảo • 1 - 2 ngày',
+    tagline: 'Fast inner-city delivery • Extensive courier fleet • 1 - 2 days',
     logoIcon: '⚡',
     color: '#00773f',
     accentBg: 'bg-emerald-50 dark:bg-emerald-950/40',
     textColor: 'text-emerald-700 dark:text-emerald-400',
     borderColor: 'border-emerald-500',
-    estimatedDelivery: '1 - 2 ngày',
+    estimatedDelivery: '1 - 2 days',
     baseFee: 22000,
     rating: 4.9,
     hotline: '1900 6092',
   },
   GHN: {
     code: 'GHN',
-    name: 'Giao Hàng Nhanh (GHN Express)',
+    name: 'Giao Hang Nhanh (GHN Express)',
     shortName: 'GHN',
-    tagline: 'Phủ sóng 100% 63 tỉnh thành • Mạng lưới bưu cục hiện đại • 2 - 3 ngày',
+    tagline: '100% coverage across 63 provinces • Modern sorting hubs • 2 - 3 days',
     logoIcon: '🚚',
     color: '#ee4d2d',
     accentBg: 'bg-orange-50 dark:bg-orange-950/40',
     textColor: 'text-[#ee4d2d]',
     borderColor: 'border-[#ee4d2d]',
-    estimatedDelivery: '2 - 3 ngày',
+    estimatedDelivery: '2 - 3 days',
     baseFee: 25000,
     rating: 4.8,
     hotline: '1900 636677',
   },
   VTP: {
     code: 'VTP',
-    name: 'Viettel Post (Bưu Chính Viettel)',
+    name: 'Viettel Post',
     shortName: 'Viettel Post',
-    tagline: 'Phủ sóng tới từng xã đảo • An toàn uy tín bưu chính Quân Đội • 2 - 4 ngày',
+    tagline: 'Nationwide & remote island coverage • Trusted postal reliability • 2 - 4 days',
     logoIcon: '🛡️',
     color: '#e61a29',
     accentBg: 'bg-red-50 dark:bg-red-950/40',
     textColor: 'text-red-700 dark:text-red-400',
     borderColor: 'border-red-600',
-    estimatedDelivery: '2 - 4 ngày',
+    estimatedDelivery: '2 - 4 days',
     baseFee: 28000,
     rating: 4.8,
     hotline: '1900 8095',
@@ -148,9 +148,9 @@ export const DEFAULT_CARRIER_CONFIG: CarrierApiConfig = {
   senderName: 'Pine Universal Mall Warehouse',
   senderPhone: '',
   senderAddress: '',
-  senderProvince: 'Hà Nội',
-  senderDistrict: 'Cầu Giấy',
-  senderWard: 'Dịch Vọng',
+  senderProvince: 'Ha Noi',
+  senderDistrict: 'Cau Giay',
+  senderWard: 'Dich Vong',
   activeCarriers: ['GHTK', 'GHN', 'VTP'],
   defaultCarrier: 'GHTK',
 };
@@ -207,7 +207,7 @@ class ShippingService {
     this.config = { ...this.config, ...newConfig };
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        // Chỉ lưu siêu dữ liệu không nhạy cảm ở localStorage (Rule 10: không lưu token thô ở browser storage)
+        // Store only non-sensitive metadata in localStorage (Rule 10: never persist raw tokens in browser storage)
         const safeMeta = {
           mode: this.config.mode,
           defaultCarrier: this.config.defaultCarrier,
@@ -261,8 +261,8 @@ class ShippingService {
   }
 
   /**
-   * Tính cước phí vận chuyển ước tính dựa trên Hãng và Địa chỉ
-   * Đồng bộ hoàn toàn logic không dấu (foldVi) với computeAuthoritativeStandardShippingFee phía server.
+   * Calculates estimated shipping fee based on Carrier and Destination Address.
+   * Mirrors the server-side ASCII folding logic in computeAuthoritativeStandardShippingFee.
    */
   public calculateFee(carrierCode: CarrierCode, address: string = ''): number {
     const carrier = CARRIERS[carrierCode] || CARRIERS.GHTK;
@@ -331,8 +331,8 @@ class ShippingService {
   }
 
   /**
-   * Đấu nối API sinh đơn vận chuyển tự động
-   * Khi khách hoàn tất đơn hàng vật lý, hàm này tự sinh mã vận đơn và timeline hành trình
+   * Automatically creates a local shipping record with tracking code and delivery timeline
+   * when a physical order is initialized.
    */
   public async createShippingOrder(params: {
     orderId: string;
@@ -353,41 +353,41 @@ class ShippingService {
     const now = new Date();
     const nowIso = now.toISOString();
 
-    // Sinh timeline hành trình trực quan thời gian thực
+    // Generate visual real-time shipping timeline
     const timeline: ShippingTimelineStep[] = [
       {
-        title: 'Đã tạo đơn vận chuyển',
-        description: `Hệ thống sàn đã tạo phiếu gửi hàng trên cổng kết nối API ${carrier.shortName}.`,
-        timestamp: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('vi-VN'),
+        title: 'Shipping Order Created',
+        description: `Platform created a shipping label via the ${carrier.shortName} API gateway.`,
+        timestamp: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) + ' ' + now.toLocaleDateString('en-US'),
         completed: true,
         current: false,
-        location: 'Kho Tổng Trung Tâm Pine Universal Mall',
+        location: 'Pine Universal Mall Central Warehouse',
       },
       {
-        title: 'Đang chuẩn bị hàng & Đóng gói',
-        description: 'Kiện hàng đang được đóng gói bọc xốp chống sốc và dán mã vận đơn bưu chính.',
-        timestamp: 'Trong vòng 30 phút tới',
+        title: 'Preparing & Packing Parcel',
+        description: 'Parcel is being bubble-wrapped for protection and labeled with its carrier barcode.',
+        timestamp: 'Within the next 30 minutes',
         completed: true,
         current: true,
-        location: 'Bộ Phận Đóng Gói Kho Vận',
+        location: 'Fulfillment Packing Department',
       },
       {
-        title: 'Bưu tá tiếp nhận kiện hàng',
-        description: `Bưu tá ${carrier.shortName} đang di chuyển đến kho lấy kiện hàng đi quét mã nhập bưu cục.`,
-        timestamp: 'Dự kiến hôm nay',
+        title: 'Carrier Pickup Scheduled',
+        description: `A ${carrier.shortName} courier is en route to pick up and scan the parcel into the hub.`,
+        timestamp: 'Expected today',
         completed: false,
-        location: `Bưu cục giao dịch ${carrier.shortName}`,
+        location: `${carrier.shortName} Service Hub`,
       },
       {
-        title: 'Đang trung chuyển qua bưu cục liên tỉnh',
-        description: 'Kiện hàng đang được luân chuyển bằng xe tải bưu chính chuyên dụng.',
-        timestamp: 'Dự kiến 1 - 2 ngày tới',
+        title: 'In Inter-Province Transit',
+        description: 'Parcel is in transit via dedicated postal logistics transport.',
+        timestamp: 'Expected in 1 - 2 days',
         completed: false,
-        location: 'Trung tâm khai thác chia chọn bưu phẩm',
+        location: 'Regional Sorting Center',
       },
       {
-        title: 'Đang phát hàng tới người nhận',
-        description: `Bưu tá ${carrier.shortName} sẽ gọi điện thoại hẹn trước khi giao gói hàng tận nơi.`,
+        title: 'Out for Delivery',
+        description: `A ${carrier.shortName} courier will call ahead before delivering to your address.`,
         timestamp: carrier.estimatedDelivery,
         completed: false,
         location: params.recipientAddress,
@@ -401,7 +401,7 @@ class ShippingService {
       carrierName: carrier.name,
       trackingCode,
       status: 'CREATED',
-      statusText: 'Đã Tạo Mã Vận Đơn',
+      statusText: 'Waybill Created',
       shippingFee: calculatedFee,
       estimatedDelivery: carrier.estimatedDelivery,
       recipientName: params.recipientName,
@@ -409,7 +409,7 @@ class ShippingService {
       recipientAddress: params.recipientAddress,
       shippingNote: params.shippingNote || '',
       senderName: params.senderName || 'Pine Universal Mall Official Store',
-      senderAddress: params.senderAddress || 'Kho Vận Trung Tâm Pine Universal Mall, Cầu Giấy, Hà Nội',
+      senderAddress: params.senderAddress || 'Pine Universal Mall Fulfillment Hub, Cau Giay, Ha Noi',
       timeline,
       labelUrl: `/shipping-label/${trackingCode}`,
       createdAt: nowIso,
@@ -421,7 +421,7 @@ class ShippingService {
     this.shippingOrders.set(shippingRecord.orderId, shippingRecord);
     this.saveOrders();
 
-    // Thông báo cho hệ thống
+    // Notify listeners
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('pine_shipping_order_created', { detail: shippingRecord }));
     }
@@ -481,8 +481,8 @@ class ShippingService {
   }
 
   /**
-   * Tra cứu trạng thái vận đơn chuẩn xác từ máy chủ D1 (`GET /api/shipping/order/:orderId`).
-   * Tuyệt đối KHÔNG tự sinh mã vận đơn giả lập ở trình duyệt khi chưa có vận đơn thật.
+   * Fetches authoritative shipment status from D1 server (`GET /api/shipping/order/:orderId`).
+   * NEVER fabricates a client-side tracking code when no confirmed waybill exists.
    */
   public async fetchOrderShipmentState(
     orderIdOrTracking: string
@@ -581,12 +581,12 @@ class ShippingService {
         statusText: String(
           s.statusText ||
             (mappedStatus === 'CANCELLED'
-              ? 'Vận đơn đã hủy'
+              ? 'Shipment Cancelled'
               : mappedStatus === 'DELIVERED'
-                ? 'Giao hàng thành công'
+                ? 'Delivered Successfully'
                 : hasWaybill
-                  ? 'Đang giao hàng'
-                  : 'Chờ tạo vận đơn')
+                  ? 'In Transit'
+                  : 'Awaiting Waybill')
         ),
         shippingFee: Number(s.shippingFee || 0),
         estimatedDelivery: String(s.estimatedDelivery || carrierMeta.estimatedDelivery),
@@ -598,7 +598,7 @@ class ShippingService {
         senderAddress: String(s.senderAddress || ''),
         timeline: Array.isArray(s.timeline) && s.timeline.length > 0
           ? s.timeline.map((ev: any, idx: number, arr: any[]) => ({
-              title: String(ev.statusText || ev.title || ev.status || 'Cập nhật vận chuyển'),
+              title: String(ev.statusText || ev.title || ev.status || 'Shipping Update'),
               titleEn: ev.title_en ? String(ev.title_en) : (ev.status_en ? String(ev.status_en) : undefined),
               description: String(ev.note || ev.description || ev.location || ''),
               descriptionEn: ev.description_en ? String(ev.description_en) : undefined,
@@ -640,8 +640,8 @@ class ShippingService {
   }
 
   /**
-   * Yêu cầu máy chủ tạo vận đơn thật qua cổng hãng vận chuyển (`POST /api/shipping/order/:orderId`).
-   * Có khóa `shipmentOpId` chống tạo trùng kiện hàng khi mạng đứt hoặc cổng timeout.
+   * Requests server-side real waybill creation through the carrier gateway (`POST /api/shipping/order/:orderId`).
+   * Uses `shipmentOpId` idempotency guard to prevent duplicate shipments on disconnects or timeouts.
    */
   public async requestServerWaybill(
     orderId: string,
@@ -696,7 +696,7 @@ class ShippingService {
           carrierName: String(s.carrierName || carrierMeta.name),
           trackingCode: hasWaybill ? String(s.trackingCode) : '',
           status: hasWaybill ? 'CREATED' : 'CREATED',
-          statusText: String(s.statusText || (hasWaybill ? 'Đã tạo vận đơn' : 'Chờ tạo vận đơn')),
+          statusText: String(s.statusText || (hasWaybill ? 'Waybill Created' : 'Awaiting Waybill')),
           shippingFee: Number(s.shippingFee || 0),
           estimatedDelivery: String(s.estimatedDelivery || carrierMeta.estimatedDelivery),
           recipientName: String(s.recipientName || ''),
@@ -707,7 +707,7 @@ class ShippingService {
           senderAddress: String(s.senderAddress || ''),
           timeline: Array.isArray(s.timeline)
             ? s.timeline.map((ev: any, idx: number, arr: any[]) => ({
-                title: String(ev.statusText || ev.title || ev.status || 'Cập nhật vận chuyển'),
+                title: String(ev.statusText || ev.title || ev.status || 'Shipping Update'),
                 titleEn: ev.title_en ? String(ev.title_en) : (ev.status_en ? String(ev.status_en) : undefined),
                 description: String(ev.note || ev.description || ''),
                 descriptionEn: ev.description_en ? String(ev.description_en) : undefined,
@@ -746,7 +746,7 @@ class ShippingService {
   }
 
   /**
-   * Tra cứu thông tin vận đơn theo mã vận đơn hoặc mã đơn hàng
+   * Looks up a cached shipping order by tracking code or order ID
    */
   public getShippingOrder(trackingCodeOrOrderId: string): ShippingOrderRecord | null {
     if (!trackingCodeOrOrderId) return null;
@@ -770,7 +770,7 @@ class ShippingService {
   }
 
   /**
-   * Lấy toàn bộ danh sách đơn vận chuyển (dành cho Admin)
+   * Returns all cached shipping orders sorted newest first (Admin)
    */
   public getAllShippingOrders(): ShippingOrderRecord[] {
     const seen = new Set<string>();

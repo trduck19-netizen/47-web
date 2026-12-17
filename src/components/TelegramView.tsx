@@ -146,9 +146,9 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
           </div>
         </div>
 
-        {/* 3 Trụ Cột Hoạt Động (Theo Mục 3.1) */}
+        {/* 3 Core Activity Pillars (Section 3.1) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Cột 1: Nhóm Telegram */}
+          {/* Column 1: Telegram Community Group */}
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 sm:p-8 space-y-4 shadow-lg backdrop-blur-sm relative overflow-hidden">
             <div className="w-12 h-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400">
               <Users className="w-6 h-6" />
@@ -173,7 +173,7 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
             </ul>
           </div>
 
-          {/* Cột 2: Bot Nhắn Tin Riêng */}
+          {/* Column 2: Personal Alert Bot */}
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 sm:p-8 space-y-4 shadow-lg backdrop-blur-sm relative overflow-hidden">
             <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
               <Bell className="w-6 h-6" />
@@ -199,7 +199,7 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
           </div>
         </div>
 
-        {/* Cột 3: Bảng Hướng Dẫn Lệnh Bot */}
+        {/* Column 3: Bot Command Reference */}
         <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 sm:p-8 space-y-6 shadow-lg backdrop-blur-sm">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
@@ -236,7 +236,7 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
           </div>
         </div>
 
-        {/* Chân Trang Cam Kết Bảo Mật */}
+        {/* Privacy & Security Commitment Footer */}
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />

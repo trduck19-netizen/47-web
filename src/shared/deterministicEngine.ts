@@ -125,9 +125,9 @@ export function calculateDeterministicCopyCount(timestampMs: number, realClicks:
 }
 
 /**
- * Deterministic Virtual Bonus Stock calculation based on elapsed minutes from epoch
- * QUY TẮC FOMO: Nếu ngưỡng cài đặt nhỏ hơn số lượng thực tế trong kho (threshold < realStock),
- * thì mặc định khi chạm số hàng thực tế trong kho (bonus tụt về 0) sẽ tự động kích hoạt tăng sản phẩm ảo đã cài.
+ * Deterministic Virtual Bonus Stock calculation based on elapsed minutes from epoch.
+ * FOMO RULE: If the configured threshold is below real stock (threshold < realStock),
+ * once stock hits real inventory (bonus drops to 0), automatically trigger the configured virtual restock.
  */
 export function calculateDeterministicVirtualBonus(
   id: string,
@@ -153,7 +153,7 @@ export function calculateDeterministicVirtualBonus(
 
 /**
  * Deterministic Stock calculation:
- * CRITICAL BUSINESS RULE: Hết hàng thật = Hết hàng hiển thị (realStock <= 0 => 0)
+ * CRITICAL BUSINESS RULE: Out of real stock = Out of displayed stock (realStock <= 0 => 0)
  */
 export function calculateDeterministicStock(
   productId: string,
@@ -167,7 +167,7 @@ export function calculateDeterministicStock(
   const baseStock = Math.max(0, Number(realStock) || 0);
   if (baseStock <= 0 || priority === 'off') return 0;
 
-  // Nếu không có cấu hình kho ảo: trả về tồn kho thật
+  // If no virtual stock bonus is configured, return real inventory
   if (!virtualBonusConfig || virtualBonusConfig <= 0) {
     return baseStock;
   }
@@ -209,7 +209,7 @@ export function calculateHourlyGrowth(
     }
   }
 
-  // Nếu không có anchorTime cụ thể, coi mốc tăng trưởng bắt đầu từ thời điểm thiết lập hiện tại (không nhảy vọt +70 từ dayStart)
+  // Without an explicit anchorTime, treat growth as starting now (avoid +70 jumps from dayStart)
   if (!parsedAnchorMs) {
     return 0;
   }
@@ -217,8 +217,8 @@ export function calculateHourlyGrowth(
   if (elapsedMinutes <= 0) return 0;
 
   const elapsedHours = elapsedMinutes / 60;
-  // Tốc độ tăng trưởng bán hàng hợp lý cho từng sản phẩm:
-  // high: ~1.5 đơn/giờ, normal: ~0.5 đơn/giờ (1 đơn mỗi 2 giờ), low: ~0.2 đơn/giờ
+  // Reasonable sales growth rate per product:
+  // high: ~1.5 orders/hour, normal: ~0.5 orders/hour (1 order per 2 hours), low: ~0.2 orders/hour
   let rate = priority === 'high' ? 1.5 : priority === 'low' ? 0.2 : 0.5;
   if (customConfig?.enabled && customConfig?.mode === 'custom') {
     const interval = Math.max(1, Number(customConfig.intervalMinutes) || 60);
@@ -257,7 +257,7 @@ export function calculateInHourProgression(
     }
   }
 
-  // Nếu không có mốc anchorTime, không tăng ngẫu nhiên trong giờ
+  // Without an anchorTime, do not apply random in-hour increments
   if (!parsedAnchorMs) {
     return 0;
   }
@@ -303,24 +303,24 @@ export function calculateDeterministicSold(
   if (priority === 'off') return real;
   const base = Math.max(0, Number(virtualBase !== undefined ? virtualBase : 0));
 
-  // NẾU HẾT HÀNG THẬT / HẾT CODE (realStock <= 0):
+  // OUT OF REAL STOCK / CODES (realStock <= 0):
   if (realStock !== undefined && realStock <= 0) {
     if (!customConfig?.outOfStockEnabled) {
       return real + base;
     }
-    // Nếu có bật bù ngoại tuyến cho hàng hết: kẹp trần theo outOfStockMaxUnits (default 10)
+    // If offline catch-up is enabled for out-of-stock items, cap at outOfStockMaxUnits (default 10)
     const oosMax = Math.max(1, Number(customConfig.outOfStockMaxUnits) || 10);
     const hourly = calculateHourlyGrowth(productId, createdAt, timestampMs, priority, customConfig, anchorTime);
     return real + base + Math.min(hourly, oosMax);
   }
 
-  // NẾU KHÔNG CÓ SỐ LƯỢNG ẢO (base <= 0):
-  // Tuyệt đối không tự động cộng dồn số lượng ảo ngoại tuyến (offline growth) khi admin đặt số ảo = 0!
+  // NO VIRTUAL BASE CONFIGURED (base <= 0):
+  // Never auto-accumulate offline virtual growth when admin sets virtual sold count = 0.
   if (base <= 0) {
     return real;
   }
 
-  // Cố định số cơ sở chuẩn theo cấu hình kho; chỉ tăng khi có đơn hàng thật hoặc thông báo toast nổ ra
+  // Keep baseline fixed per inventory config; increment only on real orders or toast events
   return real + base;
 }
 
@@ -373,7 +373,7 @@ export function calculateGlobalSnapshot(
     const pw = data.productWeights?.[prod.id];
     const isProdVirtualSoldZero = prod.virtual_sold_count === undefined || Number(prod.virtual_sold_count) <= 0;
     const rawBonus = pw?.virtualStockBonus !== undefined ? Math.max(0, Number(pw.virtualStockBonus) || 0) : 0;
-    // Nếu sản phẩm không có số bán ảo và rawBonus rơi vào giá trị default 20 cũ, coi bonus là 0
+    // If the product has no virtual sold count and rawBonus matches the legacy default 20, treat bonus as 0
     const virtualBonusConfig = (isProdVirtualSoldZero && rawBonus === 20 && !pw?.hasExplicitBonus) ? 0 : rawBonus;
     const threshold = pw?.autoRestockThreshold !== undefined ? Math.max(1, Number(pw.autoRestockThreshold) || 1) : 1;
     const restockAmount = pw?.autoRestockAmount !== undefined ? Math.max(1, Number(pw.autoRestockAmount) || 20) : 20;
@@ -437,12 +437,12 @@ export function calculateGlobalSnapshot(
           virtualBonusConfig
         );
 
-    // Bảo toàn đỉnh bán hàng lũy kế (Monotonic Progression): Đỉnh đã đạt được duy trì vĩnh viễn
-    // Tự động thanh lọc đỉnh rác cũ (ghost inflated peak) vượt quá trần cấu hình an toàn hoặc khi Admin cài lại số ảo
+    // Preserve cumulative sold peak (Monotonic Progression): reached peaks are retained permanently
+    // Automatically purge ghost inflated peaks exceeding the safe cap or when Admin resets virtual counts
     const peakSold = Number(data.peakProductSoldCounts?.[prod.id]) || 0;
     const baseTarget = Number(prod.virtual_sold_count || 0);
     const maxAllowedPeak = baseTarget > 0 ? (effectiveRealSold + baseTarget + 2000) : Math.max(effectiveRealSold, 2000);
-    // Bảo toàn đơn điệu tuyệt đối: Không bao giờ kéo giật lùi đỉnh bán hàng khi tăng trưởng bình thường
+    // Strict monotonicity: never roll back the sold peak during normal growth
     const effectivePeakSold = (peakSold > maxAllowedPeak || peakSold < (effectiveRealSold + baseTarget))
       ? rawDisplaySold
       : peakSold;
@@ -479,7 +479,7 @@ export function calculateGlobalSnapshot(
     const pw = data.productWeights?.[gw.id];
     const isGwVirtualOffsetZero = gw.virtual_claimed_offset === undefined || Number(gw.virtual_claimed_offset) <= 0;
     const rawBonus = pw?.virtualStockBonus !== undefined ? Math.max(0, Number(pw.virtualStockBonus) || 0) : 0;
-    // Nếu giveaway có virtual_claimed_offset = 0 và rawBonus rơi vào giá trị default 20 cũ, coi bonus là 0
+    // If the giveaway has virtual_claimed_offset = 0 and rawBonus matches legacy default 20, treat bonus as 0
     const virtualBonusConfig = (isGwVirtualOffsetZero && rawBonus === 20 && !pw?.hasExplicitBonus) ? 0 : rawBonus;
     const threshold = pw?.autoRestockThreshold !== undefined ? Math.max(1, Number(pw.autoRestockThreshold) || 1) : 1;
     const restockAmount = pw?.autoRestockAmount !== undefined ? Math.max(1, Number(pw.autoRestockAmount) || 20) : 20;
@@ -542,12 +542,12 @@ export function calculateGlobalSnapshot(
           virtualBonusConfig
         );
 
-    // Bảo toàn đỉnh nhận quà lũy kế (Monotonic Progression): Đỉnh đã đạt được duy trì vĩnh viễn
-    // Tự động thanh lọc đỉnh rác cũ (ghost inflated peak) vượt quá trần cấu hình an toàn hoặc khi Admin cài lại số ảo
+    // Preserve cumulative claimed peak (Monotonic Progression): reached peaks are retained permanently
+    // Automatically purge ghost inflated peaks exceeding the safe cap or when Admin resets virtual counts
     const peakClaimed = Number(data.peakGiveawayClaimedCounts?.[gw.id]) || 0;
     const baseTargetGw = Number(gw.virtual_claimed_offset || 0);
     const maxAllowedPeakGw = baseTargetGw > 0 ? (effectiveRealClaimed + baseTargetGw + 2000) : Math.max(effectiveRealClaimed, 2000);
-    // Bảo toàn đơn điệu tuyệt đối: Không bao giờ kéo giật lùi đỉnh nhận quà khi tăng trưởng bình thường
+    // Strict monotonicity: never roll back the claimed peak during normal growth
     const effectivePeakClaimed = (peakClaimed > maxAllowedPeakGw || peakClaimed < (effectiveRealClaimed + baseTargetGw))
       ? rawDisplayClaimed
       : peakClaimed;

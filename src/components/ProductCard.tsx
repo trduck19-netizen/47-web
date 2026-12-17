@@ -261,7 +261,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
       </div>
 
-      {/* Slim Always-Rendered Shopee Footer Bar ("Tìm sản phẩm tương tự" / "Find Similar") */}
+      {/* Slim Always-Rendered Shopee Footer Bar ("Find Similar") */}
       <button
         type="button"
         data-testid="store-card-find-similar-btn"

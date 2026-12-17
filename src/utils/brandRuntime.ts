@@ -1,11 +1,11 @@
 /**
  * Frontend Brand Identity Runtime Store (Zero-Dependency Synchronous SSOT)
  *
- * Dùng chung cho:
+ * Shared across:
  *  - BrandContext (React state & cross-tab reactivity)
  *  - LanguageContext (auto-interpolation {brandName}, {shortName}, {sellerPortalName}, {adminPortalName}, {aiBrandName}, {coreUnit})
- *  - textUtils.formatCore() (tự đổi hậu tố đơn vị Ví trên toàn bộ 86 điểm gọi)
- *  - dataService & adminDataService (đồng bộ ngược với wcg_admin_content_v4)
+ *  - textUtils.formatCore() (dynamically updates Wallet unit suffix across all call sites)
+ *  - dataService & adminDataService (backward sync with wcg_admin_content_v4)
  */
 
 import { normalizeAsciiLower } from './asciiNormalize';
@@ -59,7 +59,7 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
   adminPortalName: 'Pine Universal Mall Admin',
   aiBrandName: 'Pine AI',
   coreUnitName: 'Core',
-  taglineVi: 'Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng',
+  taglineVi: 'Official Multi-Industry E-Commerce Marketplace',
   taglineEn: 'Official Multi-Industry E-Commerce Marketplace',
   copyrightHolder: 'Pine Universal Mall',
   logoUrl: '/logo.webp',
@@ -115,20 +115,20 @@ export function shouldRenderMoitBadge(brand?: Partial<BrandIdentityConfig> | nul
  */
 export function formatMoitFilingCopyText(brand: Partial<BrandIdentityConfig>): string {
   const lines: string[] = [];
-  if (brand.legalEntityName) lines.push(`Tên đơn vị / Công ty: ${brand.legalEntityName}`);
-  if (brand.taxCode) lines.push(`Mã số thuế / Số ĐKKD: ${brand.taxCode}`);
+  if (brand.legalEntityName) lines.push(`Legal Entity / Company: ${brand.legalEntityName}`);
+  if (brand.taxCode) lines.push(`Tax Code / Registration No.: ${brand.taxCode}`);
   if (brand.businessLicenseIssuer || brand.businessLicenseDate) {
     const details = [
-      brand.businessLicenseDate ? `Ngày cấp: ${brand.businessLicenseDate}` : '',
-      brand.businessLicenseIssuer ? `Nơi cấp: ${brand.businessLicenseIssuer}` : '',
+      brand.businessLicenseDate ? `Issue Date: ${brand.businessLicenseDate}` : '',
+      brand.businessLicenseIssuer ? `Issuing Authority: ${brand.businessLicenseIssuer}` : '',
     ]
       .filter(Boolean)
       .join(' — ');
-    if (details) lines.push(`Thông tin cấp phép: ${details}`);
+    if (details) lines.push(`License Details: ${details}`);
   }
-  if (brand.legalRepresentative) lines.push(`Người đại diện pháp luật: ${brand.legalRepresentative}`);
-  if (brand.legalAddress) lines.push(`Địa chỉ trụ sở: ${brand.legalAddress}`);
-  if (brand.supportHotline) lines.push(`Số điện thoại: ${brand.supportHotline}`);
+  if (brand.legalRepresentative) lines.push(`Legal Representative: ${brand.legalRepresentative}`);
+  if (brand.legalAddress) lines.push(`Registered Address: ${brand.legalAddress}`);
+  if (brand.supportHotline) lines.push(`Phone: ${brand.supportHotline}`);
   if (brand.supportEmail) lines.push(`Email: ${brand.supportEmail}`);
   return lines.join('\n');
 }
@@ -365,7 +365,7 @@ function readInitialBrand(): BrandIdentityConfig {
       }
     } catch {}
 
-    // Fallback từ pine_admin_content_v4 nếu chưa có cache riêng
+    // Fallback from pine_admin_content_v4 when dedicated brand cache is absent
     try {
       const legacyRaw = localStorage.getItem('pine_admin_content_v4');
       if (legacyRaw) {
