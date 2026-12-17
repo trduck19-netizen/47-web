@@ -1,5 +1,5 @@
 /**
- * Chặng 6 (Mẫu 9A & 9B): EXTERNAL_LINK Marketplace Listings End-to-End Suite
+ * Phase 6 (Templates 9A & 9B): EXTERNAL_LINK Marketplace Listings End-to-End Suite
  * Backed by `createProdSchemaD1Harness()` against `schema/d1_prod_schema.sql`.
  */
 import assert from 'node:assert/strict';
@@ -73,7 +73,7 @@ function installMockCachesDefault() {
 }
 
 async function run() {
-  console.log('=== Chặng 6 EXTERNAL_LINK Verification Suite ===');
+  console.log('=== Phase 6 EXTERNAL_LINK Verification Suite ===');
 
   const svcBytes = fs.statSync(path.join(process.cwd(), 'functions/services/external_link_service.ts')).size;
   assert.ok(svcBytes < 8192, `external_link_service.ts must be < 8 KB, got ${svcBytes} bytes`);
@@ -398,8 +398,8 @@ async function run() {
 
     await step('5. AI rules exempt target marketplace mention for EXTERNAL_LINK while blocking Zalo/Telegram/phone/bank', () => {
       const okExt = runDeterministicProductRules({
-        name: 'Bàn phím cơ chính hãng Shopee',
-        description: 'Đặt trực tiếp trên Shopee, không qua sàn trung gian',
+        name: 'B\u00e0n ph\u00edm c\u01a1 ch\u00ednh h\u00e3ng Shopee',
+        description: '\u0110\u1eb7t tr\u1ef1c ti\u1ebfp tr\u00ean Shopee, kh\u00f4ng qua s\u00e0n trung gian',
         priceCore: 350000,
         fulfillmentMode: 'EXTERNAL_LINK',
         externalPlatform: 'SHOPEE',
@@ -407,8 +407,8 @@ async function run() {
       assert.equal(okExt.hardReject, false);
 
       const badZalo = runDeterministicProductRules({
-        name: 'Bàn phím cơ Shopee',
-        description: 'Liên hệ Zalo 0901234567 để mua',
+        name: 'B\u00e0n ph\u00edm c\u01a1 Shopee',
+        description: 'Li\u00ean h\u1ec7 Zalo 0901234567 \u0111\u1ec3 mua',
         priceCore: 350000,
         fulfillmentMode: 'EXTERNAL_LINK',
       });
@@ -416,8 +416,8 @@ async function run() {
       assert.ok(badZalo.flags.includes('OFF_PLATFORM_LURE'));
 
       const badPhone = runDeterministicProductRules({
-        name: 'Bàn phím cơ Shopee',
-        description: 'Gọi ngay 0912345678 để nhận giá tốt',
+        name: 'B\u00e0n ph\u00edm c\u01a1 Shopee',
+        description: 'G\u1ecdi ngay 0912345678 \u0111\u1ec3 nh\u1eadn gi\u00e1 t\u1ed1t',
         priceCore: 350000,
         fulfillmentMode: 'EXTERNAL_LINK',
       });
@@ -615,7 +615,7 @@ async function run() {
 
       const card = presentStorefrontProductCard(sp as any, {
         language: 'vi',
-        formatCurrency: (n) => `${n}đ`,
+        formatCurrency: (n) => `${n}\u0111`,
         buttonBehavior: 'add_to_cart',
       });
       assert.equal(card.isExternalLink, true);
@@ -734,7 +734,7 @@ async function run() {
       assert.equal(admReject.status, 200);
     });
 
-    console.log(`\n🎉 ALL ${passed} Chặng 6 EXTERNAL_LINK checks PASSED!`);
+    console.log(`\n🎉 ALL ${passed} Phase 6 EXTERNAL_LINK checks PASSED!`);
   } finally {
     globalThis.fetch = origFetch;
     (globalThis as any).caches = origCaches;

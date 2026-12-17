@@ -21,7 +21,7 @@ import starterWorker from '../../public/templates/seller-mcp-starter.mjs';
 const MASTER_KEY = 'ch45-remote-mcp-master-key-32bytes-ok';
 
 async function main() {
-  console.log('🧪 [Suite #94] Đợt 4.5 — Seller Remote MCP Bridge, Starter v2.0.1 & 2-Phase Settlement');
+  console.log('🧪 [Suite #94] Wave 4.5 — Seller Remote MCP Bridge, Starter v2.0.1 & 2-Phase Settlement');
   const harness = createProdSchemaD1Harness();
   const db = harness.db as unknown as D1Database;
   let passed = 0;
@@ -327,7 +327,7 @@ async function main() {
       assert.equal(skPutBody.code, 'INTERACTIVE_SESSION_REQUIRED');
     });
 
-    console.log(`\n🎉 [Suite #94] ALL ${passed}/4 Đợt 4.5 checks PASSED!`);
+    console.log(`\n🎉 [Suite #94] ALL ${passed}/4 Wave 4.5 checks PASSED!`);
   } finally {
     harness.raw.close();
   }

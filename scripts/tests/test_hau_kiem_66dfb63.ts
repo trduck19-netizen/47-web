@@ -1,5 +1,5 @@
 /**
- * Automated Regression & Audit Suite — Hậu Kiểm 66dfb63 (Doc 1 P1+P1+P2 & Koda §1–§9)
+ * Automated Regression & Audit Suite — Post-Audit 66dfb63 (Doc 1 P1+P1+P2 & Koda §1–§9)
  *
  * Runs 100% on isolated in-memory SQLite D1 harnesses (ZERO remote/prod writes, ZERO live master key touches):
  * - T1: Atomic Scam Risk EXPIRE concurrency race (2 parallel requests -> 1 winner + 1 audit log + 1 job, loser 409)
@@ -369,7 +369,7 @@ async function seedScamReportAndShops(
 }
 
 async function run() {
-  console.log('\n=== Hậu Kiểm 66dfb63 Automated Verification Suite ===\n');
+  console.log('\n=== Post-Audit 66dfb63 Automated Verification Suite ===\n');
 
   // ==================== T1: Atomic EXPIRE Concurrency Race ====================
   await test('T1 (P1): 2 parallel EXPIRE requests -> 1 winner (200), 1 loser (409), exactly 1 audit log & 1 recompute job', async () => {

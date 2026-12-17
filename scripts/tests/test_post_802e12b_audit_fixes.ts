@@ -11,7 +11,7 @@
  * - §7: Langfuse SSRF / DNS rebinding (DoH pre-fetch fail-closed, `redirect: 'manual'`, IPv4-mapped IPv6 hex `::ffff:7f00:1`)
  * - §8 & §14: Zero silent `.catch(() => {})` on `ensureAiLogsTable`, scam REJECT (`auditLogFailed` + `security_logs` fallback), 6 `logAdminAudit`/Langfuse sites, `ensureAiKnowledgeTable`, `bumpAiKnowledgeEpoch`
  * - §9: Migration 0082 & 0083 `CREATE INDEX` strictly inside `if (tableSet.has('ai_automation_logs'))` guard
- * - §13: First-class lazy Admin AI Center (`#/ai-control-center`), clean short-query sidebar search (no "Tài Trợ" noise for "AI"), and `#/automation-center` quick-access card
+ * - §13: First-class lazy Admin AI Center (`#/ai-control-center`), clean short-query sidebar search (no Vietnamese sponsor-label substring noise for "AI"), and `#/automation-center` quick-access card
  */
 
 import assert from 'node:assert/strict';
@@ -92,7 +92,7 @@ async function main() {
     const th = JSON.parse(thRaw);
     const ru = JSON.parse(readRepo('src/locales/ru.json'));
 
-    assert.equal(vi.mall.products.physicalTab, '🚚 Hàng Vật Lý (Giao Hàng)');
+    assert.equal(vi.mall.products.physicalTab, '🚚 H\u00e0ng V\u1eadt L\u00fd (Giao H\u00e0ng)');
     assert.equal(en.mall.products.physicalTab, '🚚 Physical Goods (Delivery)');
     assert.equal(zh.mall.products.physicalTab, '🚚 实物商品（快递配送）');
     assert.equal(lo.mall.products.physicalTab, '🚚 ສິນຄ້າວັດຖຸ (ຈັດສົ່ງ)');
@@ -476,7 +476,7 @@ async function main() {
         env: { PEPPER_SALT: pepper },
         productId: 'sprod_scam_65',
         sellerId: 'sel_scam_65',
-        name: 'Liên hệ 0987654321 giao dịch riêng',
+        name: 'Li\u00ean h\u1ec7 0987654321 giao d\u1ecbch ri\u00eang',
       });
       assert.equal(scamRes.matched, true, 'Scam product MUST still be rejected when audit log write fails');
       assert.equal(scamRes.auditLogFailed, true, 'auditLogFailed flag MUST be true');
@@ -524,7 +524,7 @@ async function main() {
     assert.equal(
       matchesAdminSidebarQuery('AI', {
         id: 'ai-control-center',
-        label: 'Trung Tâm AI & Kho RAG',
+        label: 'Trung T\u00e2m AI & Kho RAG',
         keywords: ['ai', 'rag', 'gemini', 'router', 'cache'],
       }),
       true
@@ -532,24 +532,24 @@ async function main() {
     assert.equal(
       matchesAdminSidebarQuery('AI', {
         id: 'sponsored-slots',
-        label: 'Slot Tài Trợ & Đấu Giá',
+        label: 'Slot T\u00e0i Tr\u1ee3 & \u0110\u1ea5u Gi\u00e1',
         keywords: ['sponsored', 'slot', 'ads', 'quang cao', 'dau gia', 'tai tro'],
       }),
       false,
-      'Searching "AI" must NOT match Vietnamese "Tài Trợ" substring'
+      'Searching "AI" must NOT match Vietnamese sponsor label substring'
     );
     assert.equal(
       matchesAdminSidebarQuery('RAG', {
         id: 'ai-control-center',
-        label: 'Trung Tâm AI & Kho RAG',
+        label: 'Trung T\u00e2m AI & Kho RAG',
         keywords: ['ai', 'rag', 'knowledge'],
       }),
       true
     );
     assert.equal(
-      matchesAdminSidebarQuery('Cài đặt', {
+      matchesAdminSidebarQuery('C\u00e0i \u0111\u1eb7t', {
         id: 'ai-control-center',
-        label: 'Trung Tâm AI & Kho RAG',
+        label: 'Trung T\u00e2m AI & Kho RAG',
         keywords: ['ai', 'rag', 'cai dat', 'settings'],
       }),
       true
@@ -558,7 +558,7 @@ async function main() {
     assert.equal(
       matchesAdminSidebarQuery('se', {
         id: 'sepay',
-        label: 'Cổng Thanh Toán SePay',
+        label: 'C\u1ed5ng Thanh To\u00e1n SePay',
         keywords: ['sepay', 'vietqr'],
       }),
       true,
@@ -567,7 +567,7 @@ async function main() {
     assert.equal(
       matchesAdminSidebarQuery('ИИ', {
         id: 'sponsored-slots',
-        label: 'Slot Tài Trợ',
+        label: 'Slot T\u00e0i Tr\u1ee3',
         keywords: ['sponsored'],
       }),
       false,
@@ -833,8 +833,8 @@ async function main() {
       mallSrc.includes("isShopeeDark ? t('mall.footer.switchToLight') : t('mall.footer.switchToDark')"),
       'UniversalMallView topbar theme toggle must use explicit action labels (switchToLight / switchToDark)'
     );
-    assert.equal(profileSrc.includes("'Chuyển Tối'"), false, 'UserProfileModal must not contain inverted hardcoded Chuyển Tối');
-    assert.equal(profileSrc.includes("'Chuyển Sáng'"), false, 'UserProfileModal must not contain inverted hardcoded Chuyển Sáng');
+    assert.equal(profileSrc.includes("'Chuy\u1ec3n T\u1ed1i'"), false, 'UserProfileModal must not contain inverted hardcoded VI dark-switch label');
+    assert.equal(profileSrc.includes("'Chuy\u1ec3n S\u00e1ng'"), false, 'UserProfileModal must not contain inverted hardcoded VI light-switch label');
     assert.ok(
       profileSrc.includes("isDarkMode ? t('userProfileTheme.darkTitle') : t('userProfileTheme.lightTitle')") &&
         profileSrc.includes("isDarkMode ? t('userProfileTheme.switchToLightBtn') : t('userProfileTheme.switchToDarkBtn')"),
@@ -879,7 +879,7 @@ async function main() {
           priority, is_active, is_custom, content_hash, updated_by, created_at, updated_at
         ) VALUES (?, 'custom', 'S1', '/ho-tro', '/en/support', ?, ?, ?, ?, 'test', 80, 0, 1, ?, 'test', ?, ?)`
       )
-      .run('kb_zero_active_1', 'Tắt 1', 'Off 1', 'Noi dung 1', 'Body 1', 'hash_z1', kbNow, kbNow);
+      .run('kb_zero_active_1', 'Inactive 1 (VI)', 'Off 1', 'Noi dung 1', 'Body 1', 'hash_z1', kbNow, kbNow);
     const kbZeroRes = await listKnowledgeChunksAdmin(db as any, { includeInactive: true, limit: 50 });
     assert.equal(kbZeroRes.total, 1, 'total must count 1 row');
     assert.equal(kbZeroRes.activeCount, 0, 'activeCount MUST remain 0 when SUM(is_active=1)=0 (must not fallback to chunks.length)');

@@ -177,7 +177,7 @@ async function main() {
   sqlite
     .prepare(
       `INSERT INTO store_products (id, title, game_slug, game_name, current_price, original_price, is_active, created_at)
-       VALUES ('sp_s60_1', 'Gói Test 60', 'test-game', 'Test Game', 30000, 30000, 1, datetime('now'))`
+       VALUES ('sp_s60_1', 'Test Package 60', 'test-game', 'Test Game', 30000, 30000, 1, datetime('now'))`
     )
     .run();
   sqlite
@@ -1234,7 +1234,7 @@ async function main() {
         `INSERT OR REPLACE INTO sponsored_zones_config (
            zone_id, name_vi, name_en, enabled, sale_mode, max_slots, max_slots_per_advertiser,
            base_daily_core, auction_floor_core, min_bid_step_core, package_discounts_json, updated_at
-         ) VALUES ('FEATURED_STORES_STRIP', 'Gian hàng nổi bật', 'Featured Stores', 1, 'HYBRID_BOTH', 6, 2, 80000, 50000, 5000, '{"1":0,"3":5,"7":12,"30":25}', datetime('now'))`
+         ) VALUES ('FEATURED_STORES_STRIP', 'Gian h\u00e0ng n\u1ed5i b\u1eadt', 'Featured Stores', 1, 'HYBRID_BOTH', 6, 2, 80000, 50000, 5000, '{"1":0,"3":5,"7":12,"30":25}', datetime('now'))`
       )
       .run();
     const sponOverCap = await handleSponsoredRequest(
@@ -1836,7 +1836,7 @@ async function main() {
     sqlite
       .prepare(
         `INSERT INTO orders (id, order_code, member_id, buyer_email, product_id, product_title, product_type, quantity, unit_price, subtotal_amount, total_amount, customer_name, customer_phone, status, idempotency_key, created_at)
-         VALUES ('ord_s60_idem1', 'ORD-S60-IDEM1', 'usr_s60_member', 'member60@example.com', 'sp_s60_1', 'Gói Test 60', 'digital', 1, 30000, 30000, 30000, 'Member 60', '0901234567', 'completed', 'idem_s60_replay_leak', datetime('now'))`
+         VALUES ('ord_s60_idem1', 'ORD-S60-IDEM1', 'usr_s60_member', 'member60@example.com', 'sp_s60_1', 'Test Package 60', 'digital', 1, 30000, 30000, 30000, 'Member 60', '0901234567', 'completed', 'idem_s60_replay_leak', datetime('now'))`
       )
       .run();
     const replayBlocked = await ordersCreateApi.onRequestPost({
@@ -2446,7 +2446,7 @@ async function main() {
           memberId: 'usr_s60_member',
           amount: 2000,
           transactionId: testTxNum,
-          note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+          note: `B\u00f9 n\u1ea1p SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
           gateway: 'MBBank',
         }),
       }),
@@ -2474,7 +2474,7 @@ async function main() {
           memberId: 'usr_s60_member',
           amount: 2000,
           transactionId: testTxNum,
-          note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+          note: `B\u00f9 n\u1ea1p SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
           gateway: 'MBBank',
         }),
       }),
@@ -2492,7 +2492,7 @@ async function main() {
           memberId: 'usr_s60_member',
           amount: 2000,
           transactionId: testTxNum,
-          note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+          note: `B\u00f9 n\u1ea1p SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
           gateway: 'MBBank',
         }),
       }),
@@ -2507,7 +2507,7 @@ async function main() {
     sqlite
       .prepare(
         `INSERT INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
-         VALUES (?, 'usr_s60_member', 'member60@example.com', 'DEPOSIT', 2000, 1000, 3000, 'Nạp tự động SePay #97108888', 'COMPLETED', datetime('now'))`
+         VALUES (?, 'usr_s60_member', 'member60@example.com', 'DEPOSIT', 2000, 1000, 3000, 'N\u1ea1p t\u1ef1 \u0111\u1ed9ng SePay #97108888', 'COMPLETED', datetime('now'))`
       )
       .run(`TX-DEP-${webhookDupNum}`);
     const dupWebhookRes = await adminSepayCreditApi.onRequestPost({
@@ -2518,7 +2518,7 @@ async function main() {
           memberId: 'usr_s60_member',
           amount: 2000,
           transactionId: webhookDupNum,
-          note: `Bù nạp SePay (GD: ${webhookDupNum})`,
+          note: `B\u00f9 n\u1ea1p SePay (GD: ${webhookDupNum})`,
         }),
       }),
       env,
@@ -2543,7 +2543,7 @@ async function main() {
           memberId: 'usr_s60_member',
           amount: 3000,
           transactionId: unmatchedNum,
-          note: `Bù nạp SePay UNMATCHED (GD: ${unmatchedNum})`,
+          note: `B\u00f9 n\u1ea1p SePay UNMATCHED (GD: ${unmatchedNum})`,
           gateway: 'MBBank',
         }),
       }),
@@ -2571,7 +2571,7 @@ async function main() {
         amount: 2000,
         balanceBefore: balBefore,
         balanceAfter: balBefore + 2000,
-        note: `Bù nạp SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
+        note: `B\u00f9 n\u1ea1p SePay (GD: ${testTxNum} - WCG usr_s60_member)`,
         status: 'COMPLETED',
         createdAt: new Date().toISOString(),
       },
@@ -2592,7 +2592,7 @@ async function main() {
     assert.equal(methodBody.includes('this.saveMembers()'), false, 'creditSepayDepositManually must NOT call saveMembers() -> pushFullStateToKV');
     assert.equal(methodBody.includes('this.saveSePayLogs()'), false, 'creditSepayDepositManually must NOT call saveSePayLogs() -> /api/sync');
     assert.equal(methodBody.includes('id: `tx_${Date.now()}`'), false, 'creditSepayDepositManually must NOT invent ghost tx_${Date.now()} IDs');
-    assert.equal(methodBody.includes('Nạp duyệt thủ công:'), false, 'creditSepayDepositManually must NOT prepend duplicate ghost description prefix');
+    assert.equal(methodBody.includes('N\u1ea1p duy\u1ec7t th\u1ee7 c\u00f4ng:'), false, 'creditSepayDepositManually must NOT prepend duplicate ghost description prefix');
     assert.ok(methodBody.includes("fetch('/api/admin/sepay-credit'"), 'creditSepayDepositManually must call strictly same-origin /api/admin/sepay-credit');
     assert.equal(methodBody.includes('universal-mall-shop.pages.dev/api/admin/sepay-credit'), false, 'creditSepayDepositManually must NOT retry cross-origin prod hosts');
     assert.ok(methodBody.includes('if (!serverResponse || serverResponse.success !== true)'), 'creditSepayDepositManually must fail closed when backend fails');
@@ -2695,7 +2695,7 @@ async function main() {
           memberId: 'usr_s60_member',
           amount: 2000,
           transactionId: '97104172',
-          note: 'Bù nạp SePay (GD: 97104172)',
+          note: 'B\u00f9 n\u1ea1p SePay (GD: 97104172)',
         });
         assert.equal(failRes.success, false, `${sc.label} must return success: false`);
         assert.equal(fetchedCalls.length, 1, `${sc.label} must issue strictly 1 same-origin POST (no cross-origin retries)`);
@@ -2738,7 +2738,7 @@ async function main() {
         memberId: 'usr_s60_member',
         amount: 2000,
         transactionId: '97104172',
-        note: 'Bù nạp SePay (GD: 97104172 - WCG usr_s60_member)',
+        note: 'B\u00f9 n\u1ea1p SePay (GD: 97104172 - WCG usr_s60_member)',
       });
       assert.equal(okRes.success, true);
       assert.equal(svcAny.members[0].balance, 2027);
@@ -2746,7 +2746,7 @@ async function main() {
       assert.equal(svcAny.walletTransactions[0].id, 'TX-MANUAL-97104172');
       assert.equal(svcAny.walletTransactions[0].balanceBefore, 27);
       assert.equal(svcAny.walletTransactions[0].balanceAfter, 2027);
-      assert.equal(svcAny.walletTransactions[0].note, 'Bù nạp SePay (GD: 97104172 - WCG usr_s60_member)');
+      assert.equal(svcAny.walletTransactions[0].note, 'B\u00f9 n\u1ea1p SePay (GD: 97104172 - WCG usr_s60_member)');
       assert.equal(
         fetchedCalls.filter((c) => c.url === '/api/admin/sepay-credit').length,
         1,

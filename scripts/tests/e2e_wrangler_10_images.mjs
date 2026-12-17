@@ -1,12 +1,12 @@
 /**
  * Wrangler Pages Dev E2E Integration Suite (HTTP + Cloudflare Edge Worker + Local SQLite D1)
  *
- * Chạy hoàn toàn bằng 1 lệnh: `npm run test:e2e-wrangler`
- * - Tự dựng `npx wrangler pages dev dist --port 8789 --ip 127.0.0.1 --local` với `--persist-to` cô lập trong thư mục tạm.
- * - Duyệt shop test & cấp số dư Core test trực tiếp qua SQLite D1 local (`wrangler d1 execute --local`, không dùng Admin API).
- * - Kiểm tra trọn vẹn luồng: Register -> Login -> Đăng ký Shop -> Duyệt D1 local -> Upload 10 ảnh WebP thật ->
- *   Đọc CDN /api/product-media/*.webp -> Chặn ảnh thứ 11 (MAX_10_IMAGES_EXCEEDED) -> Tạo sản phẩm không cần game_slug ->
- *   Tạo voucher SHOP30K -> Kiểm tra S1 (GET /api/stores/:slug trả total_products khớp) -> Mua biến thể + trừ SHOP30K (180 - 30 = 150 Core).
+ * Run completely with a single command: `npm run test:e2e-wrangler`
+ * - Auto-starts `npx wrangler pages dev dist --port 8789 --ip 127.0.0.1 --local` with isolated `--persist-to` in a temp directory.
+ * - Approves test shop & credits test Core balance directly via local D1 SQLite (`wrangler d1 execute --local`, without Admin API).
+ * - Verifies the complete flow: Register -> Login -> Shop Registration -> Local D1 Approval -> Upload 10 real WebP images ->
+ *   Read CDN /api/product-media/*.webp -> Block 11th image (MAX_10_IMAGES_EXCEEDED) -> Create product without game_slug ->
+ *   Create voucher SHOP30K -> Verify S1 (GET /api/stores/:slug returns matching total_products) -> Purchase variant + apply SHOP30K (180 - 30 = 150 Core).
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -311,10 +311,10 @@ UPDATE members SET balance = 1000 WHERE username = '${buyerUser}';`,
         Authorization: `Bearer ${sellerToken}`,
       },
       body: JSON.stringify({
-        name: 'Áo Polo Nam Cotton Pima Flagship 2026',
+        name: '\u00c1o Polo Nam Cotton Pima Flagship 2026',
         industry_id: 'fashion',
-        category_name: 'Thời Trang & Phụ Kiện',
-        shop_category: 'Hàng Mới Về',
+        category_name: 'Th\u1eddi Trang & Ph\u1ee5 Ki\u1ec7n',
+        shop_category: 'H\u00e0ng M\u1edbi V\u1ec1',
         sku: 'POLO-PIMA-E2E',
         images: uploadedUrls,
         price_core: 160,
@@ -323,14 +323,14 @@ UPDATE members SET balance = 1000 WHERE username = '${buyerUser}';`,
         is_featured: true,
         fulfillment_mode: 'SHIPPING',
         weight_grams: 350,
-        warehouse_address: 'Kho Cầu Giấy, Hà Nội',
+        warehouse_address: 'Kho C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
         variants: [
-          { id: 'var_m', name: 'Trắng Tinh Khôi - Size M', price_core: 160, stock_quantity: 25 },
-          { id: 'var_l', name: 'Đen Tuyền - Size L', price_core: 180, stock_quantity: 15 },
+          { id: 'var_m', name: 'Tr\u1eafng Tinh Kh\u00f4i - Size M', price_core: 160, stock_quantity: 25 },
+          { id: 'var_l', name: '\u0110en Tuy\u1ec1n - Size L', price_core: 180, stock_quantity: 15 },
         ],
         specs: [
-          { label: 'Chất liệu', value: '100% Cotton Pima Mỹ' },
-          { label: 'Bảo hành', value: 'Đổi trả 30 ngày' },
+          { label: 'Ch\u1ea5t li\u1ec7u', value: '100% Cotton Pima M\u1ef9' },
+          { label: 'B\u1ea3o h\u00e0nh', value: '\u0110\u1ed5i tr\u1ea3 30 ng\u00e0y' },
         ],
       }),
     });
@@ -347,7 +347,7 @@ UPDATE members SET balance = 1000 WHERE username = '${buyerUser}';`,
       },
       body: JSON.stringify({
         code: 'SHOP30K',
-        title: 'Giảm 30 Core đơn từ 100 Core',
+        title: 'Gi\u1ea3m 30 Core \u0111\u01a1n t\u1eeb 100 Core',
         discount_type: 'FIXED',
         discount_value: 30,
         min_order_core: 100,
@@ -389,7 +389,7 @@ UPDATE members SET balance = 1000 WHERE username = '${buyerUser}';`,
       body: JSON.stringify({
         product_id: productId,
         variant_id: 'var_l',
-        selected_variant: 'Đen Tuyền - Size L',
+        selected_variant: '\u0110en Tuy\u1ec1n - Size L',
         buyer_note: 'E2E Wrangler 10-image test order',
         voucher_code: 'SHOP30K',
       }),

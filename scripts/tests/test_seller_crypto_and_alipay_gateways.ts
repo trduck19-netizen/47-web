@@ -427,7 +427,7 @@ async function main() {
             price_core, product_type, delivery_type, fulfillment_mode, status,
             is_affiliate, origin_seller_id, origin_product_id, is_paused, created_at, updated_at
           ) VALUES
-            ('prod_79_digital', 'seller_79_main', 'valorant', 'Valorant', 'Gói VP 120K Suite 79', 'https://universal-mall-shop.pages.dev/logo.webp', 'Instant vault key', 120000, 'digital', 'AUTO', 'AUTO_VAULT', 'APPROVED', 0, NULL, NULL, 0, datetime('now'), datetime('now')),
+            ('prod_79_digital', 'seller_79_main', 'valorant', 'Valorant', 'VP 120K Pack Suite 79', 'https://universal-mall-shop.pages.dev/logo.webp', 'Instant vault key', 120000, 'digital', 'AUTO', 'AUTO_VAULT', 'APPROVED', 0, NULL, NULL, 0, datetime('now'), datetime('now')),
             ('prod_79_aff', 'seller_79_main', 'steam', 'Steam', 'Affiliate Pack Suite 79', 'https://universal-mall-shop.pages.dev/logo.webp', 'Affiliate pack', 120000, 'digital', 'AUTO', 'AUTO_VAULT', 'APPROVED', 1, 'seller_79_dormant1', 'prod_79_digital', 0, datetime('now'), datetime('now'))
         `)
         .run();

@@ -79,7 +79,7 @@ const SAMPLE_SSOT_VARS: LegalBrandVars = {
 
 const FORBIDDEN_BRAND_STRINGS = [
   'gcmmo',
-  'ví gc',
+  'v\u00ed gc',
   'gc wallet',
   'gc work',
   'codegame.shop',

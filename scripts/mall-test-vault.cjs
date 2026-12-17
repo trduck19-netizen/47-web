@@ -1,7 +1,7 @@
 /**
  * Mall Test Vault Runner & Health Inspector
- * Tự động đọc cấu hình kiểm thử từ .test_vault.local.json và thực hiện kiểm tra trạng thái
- * toàn bộ các dịch vụ, API, cổng quản trị và trang khách hàng.
+ * Reads test configuration from .test_vault.local.json (or .test_vault.example.json)
+ * and inspects live status across services, APIs, Admin Portal, and Storefront.
  */
 
 const fs = require('fs');
@@ -16,18 +16,18 @@ const vaultData = JSON.parse(fs.readFileSync(vaultFile, 'utf8'));
 
 console.log('================================================================================');
 console.log('🛡️  MALL TEST VAULT & ENVIRONMENT HEALTH INSPECTOR');
-console.log(`   Nguồn cấu hình: ${path.basename(vaultFile)}`);
-console.log(`   Dự án: ${vaultData.project}`);
+console.log(`   Config source: ${path.basename(vaultFile)}`);
+console.log(`   Project: ${vaultData.project}`);
 console.log('================================================================================\n');
 
-console.log('👤 [DANH MỤC TÀI KHOẢN KIỂM THỬ SẴN SÀNG]:');
+console.log('👤 [AVAILABLE TEST ACCOUNTS]:');
 Object.entries(vaultData.roles_and_test_accounts || {}).forEach(([key, acc]) => {
   console.log(`   🔹 [${acc.role}] ${acc.display_name}`);
   console.log(`      Email: ${acc.email} | Phone: ${acc.test_phone || 'N/A'}`);
-  console.log(`      Mục đích: ${acc.purpose}\n`);
+  console.log(`      Purpose: ${acc.purpose}\n`);
 });
 
-console.log('🔑 [HỆ THỐNG KHÓA API MẪU]:');
+console.log('🔑 [SAMPLE API KEYS]:');
 Object.entries(vaultData.test_api_keys || {}).forEach(([key, k]) => {
   console.log(`   🔸 ${key.toUpperCase()}: ${k.auth_header || k.usage || 'N/A'}`);
 });
@@ -61,12 +61,12 @@ function checkUrl(url) {
 }
 
 async function runHealthCheck() {
-  console.log('🌐 [KIỂM TRA KẾT NỐI MÔI TRƯỜNG LIVE CLOUDFLARE]:');
+  console.log('🌐 [LIVE CLOUDFLARE ENVIRONMENT HEALTH CHECK]:');
   const urlsToCheck = [
-    { name: 'Web Khách Hàng (Client Portal)', url: vaultData.environments.live_client },
-    { name: 'Cổng Quản Trị (Admin Portal)', url: vaultData.environments.live_admin },
-    { name: 'API Danh Mục Sản Phẩm Công Khai', url: `${vaultData.environments.live_client}/api/products` },
-    { name: 'API Kiểm Tra Khóa Cặp Liên Shop', url: `${vaultData.environments.live_client}/api/seller/affiliate/catalog` },
+    { name: 'Storefront (Client Portal)', url: vaultData.environments.live_client },
+    { name: 'Admin Portal', url: vaultData.environments.live_admin },
+    { name: 'Public Product Catalog API', url: `${vaultData.environments.live_client}/api/products` },
+    { name: 'Inter-Shop Affiliate Catalog API', url: `${vaultData.environments.live_client}/api/seller/affiliate/catalog` },
   ];
 
   for (const item of urlsToCheck) {
@@ -75,14 +75,14 @@ async function runHealthCheck() {
       console.log(`   ✅ [${res.statusCode} OK] ${item.name} (${res.responseMs}ms)`);
       if (res.buildId !== 'N/A') console.log(`      🏷️ Build ID: ${res.buildId} | CF-RAY: ${res.cfRay}`);
     } else if (res.statusCode === 401) {
-      console.log(`   🔒 [401 AUTH REQUIRED] ${item.name} (${res.responseMs}ms) — Cần khóa API Bearer wcg_shop_... (Đúng chuẩn bảo mật)`);
+      console.log(`   🔒 [401 AUTH REQUIRED] ${item.name} (${res.responseMs}ms) — Requires Bearer wcg_shop_... API key (expected security gate)`);
     } else {
       console.log(`   ❌ [FAIL] ${item.name}: ${res.error || res.statusCode}`);
     }
   }
 
   console.log('\n================================================================================');
-  console.log('🎉 Kho kiểm thử đã sẵn sàng để bạn và Agent sử dụng bất cứ lúc nào!');
+  console.log('🎉 Test vault is ready for use!');
   console.log('================================================================================');
 }
 

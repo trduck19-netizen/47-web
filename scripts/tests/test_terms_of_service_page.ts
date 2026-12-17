@@ -120,15 +120,15 @@ async function main() {
     const cms: TermsCmsOverride = {
       version: 'v2.5',
       effectiveDate: '2026-12-20',
-      lastUpdatedLabelVi: 'Ngày 20/12/2026',
+      lastUpdatedLabelVi: 'Ng\u00e0y 20/12/2026',
       lastUpdatedLabelEn: 'December 20, 2026',
-      legalEntityNameVi: 'Công ty TNHH Mẫu',
+      legalEntityNameVi: 'C\u00f4ng ty TNHH M\u1eabu',
       legalEntityNameEn: 'Sample Commerce LLC',
-      legalEntityAddress: 'TP. Hồ Chí Minh',
+      legalEntityAddress: 'TP. H\u1ed3 Ch\u00ed Minh',
       legalEmail: 'legal@sample.example.com',
-      customNoticeVi: 'Cập nhật mục vận chuyển mới.',
+      customNoticeVi: 'C\u1eadp nh\u1eadt m\u1ee5c v\u1eadn chuy\u1ec3n m\u1edbi.',
       customNoticeEn: 'Updated shipping section.',
-      customAddendumVi: 'Phụ lục thử nghiệm <img src=x onerror=alert(1)>',
+      customAddendumVi: 'Ph\u1ee5 l\u1ee5c th\u1eed nghi\u1ec7m <img src=x onerror=alert(1)>',
       customAddendumEn: 'Test addendum <script>bad()</script>',
     };
 
@@ -136,7 +136,7 @@ async function main() {
     const enDoc = buildTermsDocument('en', customVars, cms);
     assert.equal(viDoc.version, 'v2.5');
     assert.equal(enDoc.effectiveDate, '2026-12-20');
-    assert.equal(viDoc.legalEntityName, 'Công ty TNHH Mẫu');
+    assert.equal(viDoc.legalEntityName, 'C\u00f4ng ty TNHH M\u1eabu');
     assert.equal(enDoc.legalEntityName, 'Sample Commerce LLC');
     assert.ok(viDoc.articles[1].clauses.some((c) => c.text.includes('Coins')));
     assert.ok(enDoc.articles[21].clauses.some((c) => c.text.includes('0900.000.001')));
@@ -215,12 +215,12 @@ async function main() {
         JSON.stringify([
           {
             key: 'terms_of_service',
-            title: 'Điều Khoản Sử Dụng <b>Test</b>',
+            title: '\u0110i\u1ec1u Kho\u1ea3n S\u1eed D\u1ee5ng <b>Test</b>',
             extraData: {
               version: 'v2.3',
               effectiveDate: '2026-12-10',
-              legalEntityNameVi: 'Đơn vị Mẫu',
-              customNoticeVi: 'Thông báo mới',
+              legalEntityNameVi: '\u0110\u01a1n v\u1ecb M\u1eabu',
+              customNoticeVi: 'Th\u00f4ng b\u00e1o m\u1edbi',
               secretFieldShouldNotLeak: 'DO_NOT_RETURN',
             },
           },
@@ -239,8 +239,8 @@ async function main() {
     assert.equal(body.success, true);
     assert.equal(body.data.version, 'v2.3');
     assert.equal(body.data.effectiveDate, '2026-12-10');
-    assert.equal(body.data.legalEntityNameVi, 'Đơn vị Mẫu');
-    assert.equal(body.data.customNoticeVi, 'Thông báo mới');
+    assert.equal(body.data.legalEntityNameVi, '\u0110\u01a1n v\u1ecb M\u1eabu');
+    assert.equal(body.data.customNoticeVi, 'Th\u00f4ng b\u00e1o m\u1edbi');
     assert.ok(!body.data.title.includes('<'), 'Angle brackets must be stripped');
     assert.equal(body.data.secretFieldShouldNotLeak, undefined, 'Projection must drop unknown fields');
   });

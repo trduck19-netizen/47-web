@@ -477,9 +477,9 @@ async function main() {
         pickName: 'Kho Mall',
         pickTel: '0909999999',
         pickAddress: '100 Nguyen Trai',
-        pickProvince: 'TP. Hồ Chí Minh',
-        pickDistrict: 'Quận 1',
-        pickWard: 'Phường Bến Thành',
+        pickProvince: 'TP. H\u1ed3 Ch\u00ed Minh',
+        pickDistrict: 'Qu\u1eadn 1',
+        pickWard: 'Ph\u01b0\u1eddng B\u1ebfn Th\u00e0nh',
       });
       globalThis.fetch = (async () =>
         new Response(

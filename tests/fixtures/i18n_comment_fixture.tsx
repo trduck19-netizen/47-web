@@ -1,15 +1,15 @@
 import React from 'react';
 
-// Giả lập hook useLanguage
+// Mock useLanguage hook
 const t = (key: string, _params?: any) => key;
 
 export const FixtureComponent: React.FC = () => {
-  // Lệnh gọi giả trong comment đơn 1:
+  // Fake call in single-line comment 1:
   // t('fixture.fake_comment_single_1')
 
   const title = "Fixture Title"; // t('fixture.fake_comment_single_2')
 
-  /* Lệnh gọi giả trong block comment 1:
+  /* Fake call in block comment 1:
    * t('fixture.fake_comment_block_1')
    */
 
@@ -17,7 +17,7 @@ export const FixtureComponent: React.FC = () => {
     t('fixture.fake_comment_block_2')
   */
 
-  // DUY NHẤT 1 LỆNH GỌI THẬT HỢP LỆ TRONG AST:
+  // ONLY 1 REAL VALID CALL IN AST:
   return (
     <div className="fixture-box">
       <h1>{t('fixture.real_key')}</h1>

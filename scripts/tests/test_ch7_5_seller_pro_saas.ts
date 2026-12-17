@@ -1,10 +1,10 @@
 /**
- * Suite #102 — Chặng 7 Pha B Đợt 7.5 (Mẫu 10E): Seller Pro SaaS B2B
+ * Suite #102 — Phase 7B Wave 7.5 (Template 10E): Seller Pro SaaS B2B
  * - Security gates (ISSUE-424 Auth before feature gate, blocks wcg_ai_usr_* & wcg_sk_* on mutations, Fail-Closed Rule 10 webhook secret)
  * - B2B SePay webhook (`POST /api/webhooks/sepay/platform-saas` before `/api/webhooks/sepay/seller/:sellerId`)
  * - PRO voucher (`discount_pct = 100`, `finalCore === 0`, `target_seller_id`) works on BOTH `purchaseFixedSponsoredSlot` AND `POST /api/sponsored/purchase` while `Platform Wallet OFF`
  * - Cross-seller voucher theft blocked (`403 VOUCHER_NOT_OWNED` in `previewAdVoucher` + CAS `L1988`)
- * - Atomic R2 storage quota CAS race condition across BOTH release uploads (Đợt 5.1) AND trial preview uploads (Đợt 7.1)
+ * - Atomic R2 storage quota CAS race condition across BOTH release uploads (Wave 5.1) AND trial preview uploads (Wave 7.1)
  * - 72-hour grace downgrade lowers `r2_quota_bytes` to 200 MiB while preserving 100% of existing paid `digital_file_grants` downloads
  */
 import assert from 'node:assert/strict';
@@ -121,7 +121,7 @@ async function runTests() {
         `INSERT OR REPLACE INTO sponsored_zones_config (
            zone_id, name_vi, name_en, enabled, sale_mode, max_slots, max_slots_per_advertiser,
            base_daily_core, auction_floor_core, min_bid_step_core, package_discounts_json, updated_at
-         ) VALUES ('FLASH_SALE_TOP', 'Nổi Bật', 'Spotlight', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}', ?)`
+         ) VALUES ('FLASH_SALE_TOP', 'N\u1ed5i B\u1eadt', 'Spotlight', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}', ?)`
       )
       .bind(nowIso)
       .run();
@@ -415,7 +415,7 @@ async function runTests() {
     assert.equal(reuseRes.ok, false);
     assert.equal(reuseRes.code, 'VOUCHER_EXHAUSTED');
 
-    // ── Test 3: Concurrent R2 Quota CAS Race Condition (Đợt 5.1 release + Đợt 7.1 trial preview) ──
+    // ── Test 3: Concurrent R2 Quota CAS Race Condition (Wave 5.1 release + Wave 7.1 trial preview) ──
     await db
       .prepare('UPDATE sellers SET r2_quota_bytes = 1000, r2_used_bytes = 0 WHERE id = ?')
       .bind('sel_saas_a')
@@ -592,7 +592,7 @@ async function runTests() {
     const downloadedText = await dlRes.text();
     assert.equal(downloadedText, 'PAID_RELEASE_PAYLOAD_PRESERVED_AFTER_PRO_DOWNGRADE_v2');
 
-    console.log('✅ Suite #102 (Đợt 7.5 Seller Pro SaaS B2B): 4/4 tests PASSED');
+    console.log('✅ Suite #102 (Wave 7.5 Seller Pro SaaS B2B): 4/4 tests PASSED');
   } finally {
     harness.raw.close();
   }

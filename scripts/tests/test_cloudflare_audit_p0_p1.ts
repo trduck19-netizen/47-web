@@ -533,7 +533,7 @@ async function run() {
     raw.prepare(`INSERT INTO shipping_orders (id, order_id, carrier, tracking_code, current_status, timeline_json) VALUES ('sh_1', 'sord_phys_1', 'GHTK', 'GHTK-TRK-001', 'PENDING', '[]')`).run();
 
     const env = { DB: db, SHIPPING_WEBHOOK_SECRET: 'ship_wh_secret_2026_test' };
-    const payload = { label_id: 'GHTK-TRK-001', status_id: 5, reason: 'Đã giao thành công tận tay khách' };
+    const payload = { label_id: 'GHTK-TRK-001', status_id: 5, reason: 'Delivered successfully to customer' };
 
     const res1 = await shippingWebhookPost({
       params: { carrier: 'GHTK' },

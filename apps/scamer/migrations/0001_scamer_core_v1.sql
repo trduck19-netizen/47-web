@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS scamer_evidence_images (
 
 CREATE INDEX IF NOT EXISTS idx_sei_report ON scamer_evidence_images(report_id, sort_order ASC);
 
--- 5. Trusted Escrow / Insurance Fund Admins (Quỹ Bảo Hiểm / GDV / Admin CS)
+-- 5. Trusted Escrow / Insurance Fund Admins (Insurance Fund / GDV / Admin CS)
 CREATE TABLE IF NOT EXISTS scamer_trusted_admins (
   id TEXT PRIMARY KEY,
   gdv_code TEXT NOT NULL UNIQUE,
@@ -320,27 +320,27 @@ VALUES
   ('ADMINVIETNAM_VN', 'adminvietnam.vn', 'https://adminvietnam.vn', 'AUTO_HTML', 1, 2000, 20, 'SSR public listing (/scam-reports, /gdv). Respects robots.txt Content Signals (search index only, zero AI training).'),
   ('CHECKSCAM_COM_VN', 'checkscam.com.vn', 'https://checkscam.com.vn', 'AUTO_SITEMAP', 1, 3500, 15, 'Next.js SSR (/canh-bao, /sitemap.xml). Strict Disallow /quan-tri & /api/; graceful backoff on 403/429.'),
   ('CHECKSCAM_VN', 'checkscam.vn', 'https://checkscam.vn', 'IMPORT_ONLY', 1, 5000, 20, 'Protected by Cloudflare WAF (HTTP 403 on bots). Ingested via Admin CSV/JSON Import or Official Partner API only.'),
-  ('SCAMER_COMMUNITY', 'Cộng đồng Scamer', 'https://scamer.pages.dev', 'IMPORT_ONLY', 1, 0, 50, 'Direct community scam reports moderated by Admin.'),
-  ('OFFICIAL_IMPORT', 'Cảnh báo Chính thức (NCSC / Cơ quan chức năng)', 'https://khonggianmang.vn', 'IMPORT_ONLY', 1, 0, 50, 'Official curated anti-scam advisories imported by Admin.');
+  ('SCAMER_COMMUNITY', 'Scamer Community', 'https://scamer.pages.dev', 'IMPORT_ONLY', 1, 0, 50, 'Direct community scam reports moderated by Admin.'),
+  ('OFFICIAL_IMPORT', 'Official Advisory (NCSC / Authorities)', 'https://khonggianmang.vn', 'IMPORT_ONLY', 1, 0, 50, 'Official curated anti-scam advisories imported by Admin.');
 
 -- Seed default runtime settings
 INSERT OR IGNORE INTO scamer_settings (key, value, updated_by)
 VALUES
   ('display_pii_mode', '"MASKED_LIST_EXACT_MATCH"', 'system_init'),
-  ('brand_config', '{"siteName":"Scamer","taglineVi":"Kiểm tra trước, chuyển tiền sau — Tổng hợp cảnh báo đa nguồn","taglineEn":"Verify before you transfer — Multi-source anti-scam hub","supportEmail":"support@scamer.example.com","telegramBotUsername":"scamer_check_bot","pinnedNoticeVi":"Cảnh giác: Mọi yêu cầu chuyển thêm tiền do sai nội dung chuyển khoản, xác minh tài khoản hoặc mở khóa đơn đều là 100% LỪA ĐẢO!","pinnedNoticeEn":"Warning: Any request to send extra money for wrong transfer memo, account verification, or unlocking an order is 100% SCAM!"}', 'system_init');
+  ('brand_config', '{"siteName":"Scamer","taglineVi":"Verify before you transfer — Multi-source anti-scam hub","taglineEn":"Verify before you transfer — Multi-source anti-scam hub","supportEmail":"support@scamer.example.com","telegramBotUsername":"scamer_check_bot","pinnedNoticeVi":"Warning: Any request to send extra money for wrong transfer memo, account verification, or unlocking an order is 100% SCAM!","pinnedNoticeEn":"Warning: Any request to send extra money for wrong transfer memo, account verification, or unlocking an order is 100% SCAM!"}', 'system_init');
 
--- Seed 3 foundational educational warning articles (bilingual VI/EN, zero fake PII)
+-- Seed 3 foundational educational warning articles (zero fake PII)
 INSERT OR IGNORE INTO scamer_warnings (id, slug, category, title_vi, title_en, summary_vi, summary_en, content_vi, content_en, is_pinned_banner, status)
 VALUES
   (
     'warn_transfer_memo_scam',
     'canh-bao-lua-dao-sai-noi-dung-chuyen-khoan',
     'SCAM_ALERT',
-    'Cảnh báo thủ đoạn yêu cầu chuyển lại tiền vì "sai nội dung chuyển khoản"',
     'Alert: "Wrong transfer memo" refund & re-transfer scam',
-    'Kẻ gian giả mạo shop/trung gian báo bạn chuyển khoản sai cú pháp rồi ép chuyển thêm tiền để "xác minh" hoặc "mở khóa lệnh hoàn".',
+    'Alert: "Wrong transfer memo" refund & re-transfer scam',
     'Scammers claim your bank transfer had a wrong memo and demand additional transfers to "verify" or "unlock" your refund.',
-    'Mọi yêu cầu chuyển thêm tiền với lý do sai nội dung chuyển khoản, treo lệnh hệ thống, phí xác minh tài khoản hay đóng thuế rút tiền đều là dấu hiệu lừa đảo kinh điển. Khi nhận được yêu cầu này: 1) Ngừng chuyển khoản ngay lập tức; 2) Chụp màn hình hóa đơn + đoạn chat; 3) Tra cứu STK/SĐT trên Scamer và gửi đơn tố cáo để cảnh báo cộng đồng.',
+    'Scammers claim your bank transfer had a wrong memo and demand additional transfers to "verify" or "unlock" your refund.',
+    'Any request to send additional funds claiming a wrong transfer memo, frozen system order, verification fee, or withdrawal tax is a classic scam pattern. If this happens: 1) Stop transferring immediately; 2) Save transfer receipts and chat screenshots; 3) Look up the bank account/phone on Scamer and submit a report to warn others.',
     'Any request to send additional funds claiming a wrong transfer memo, frozen system order, verification fee, or withdrawal tax is a classic scam pattern. If this happens: 1) Stop transferring immediately; 2) Save transfer receipts and chat screenshots; 3) Look up the bank account/phone on Scamer and submit a report to warn others.',
     1,
     'PUBLISHED'
@@ -349,11 +349,11 @@ VALUES
     'warn_fake_checkscam_domains',
     'nhan-dien-website-va-bot-gia-mao-quy-bao-hiem',
     'FAKE_WEB_WARNING',
-    'Cách nhận diện Website, Facebook và Bot Check giả mạo Quỹ Bảo Hiểm (Fake Admin)',
     'How to spot fake CheckScam websites, Fake Admins, and clone Telegram bots',
-    'Kẻ lừa đảo thường lập nick giống hệt tên và ảnh đại diện của Giao Dịch Viên có Quỹ Bảo Hiểm rồi kéo nạn nhân vào nhóm chat trung gian giả.',
+    'How to spot fake CheckScam websites, Fake Admins, and clone Telegram bots',
     'Fraudsters clone the name and avatar of verified Escrow Admins with Insurance Funds and lure victims into fake middleman chat rooms.',
-    'Trước khi chuyển tiền giao dịch trung gian (GDTG): 1) Chỉ tra cứu bằng số tài khoản, số điện thoại, UID Facebook hoặc @username Telegram trực tiếp trên hệ thống hoặc Bot chính thức; 2) Đối chiếu 100% từng ký tự STK và chủ tài khoản trong hồ sơ GDV; 3) Tuyệt đối không tin vào ảnh chụp màn hình do đối phương tự gửi.',
+    'Fraudsters clone the name and avatar of verified Escrow Admins with Insurance Funds and lure victims into fake middleman chat rooms.',
+    'Before sending money to any middleman/escrow: 1) Always verify the exact bank account number, phone number, Facebook UID, or Telegram @username directly on Scamer or the official bot; 2) Match every single digit of the verified GDV profile; 3) Never trust screenshots provided by the counterparty.',
     'Before sending money to any middleman/escrow: 1) Always verify the exact bank account number, phone number, Facebook UID, or Telegram @username directly on Scamer or the official bot; 2) Match every single digit of the verified GDV profile; 3) Never trust screenshots provided by the counterparty.',
     0,
     'PUBLISHED'
@@ -362,11 +362,11 @@ VALUES
     'warn_vietqr_safety_guide',
     'huong-dan-quet-ma-vietqr-kiem-tra-truoc-khi-chuyen',
     'GUIDE',
-    'Hướng dẫn quét ảnh mã VietQR để kiểm tra số tài khoản trong 3 giây',
     'How to scan a VietQR transfer image to check an account in 3 seconds',
-    'Sử dụng tính năng Quét QR trên Scamer để tách tự động mã ngân hàng NAPAS và số tài khoản từ ảnh chụp QR mà không cần gõ tay.',
+    'How to scan a VietQR transfer image to check an account in 3 seconds',
     'Use Scamer QR Scanner to decode NAPAS bank BIN and account number directly inside your browser without typing.',
-    'Tính năng Quét QR trên Scamer giải mã trực tiếp chuẩn EMVCo/VietQR ngay trên trình duyệt của bạn, tự động nhận diện ngân hàng trong danh sách 76 ngân hàng NAPAS và đối chiếu ngay với kho dữ liệu tổng hợp từ 4 nguồn cộng đồng cùng danh sách Quỹ Bảo Hiểm GDV.',
+    'Use Scamer QR Scanner to decode NAPAS bank BIN and account number directly inside your browser without typing.',
+    'Scamer QR Scanner decodes standard EMVCo/VietQR payloads locally in your browser, identifies the bank across all 76 official NAPAS banks, and instantly checks the account against aggregated multi-source reports and the Verified Escrow Fund directory.',
     'Scamer QR Scanner decodes standard EMVCo/VietQR payloads locally in your browser, identifies the bank across all 76 official NAPAS banks, and instantly checks the account against aggregated multi-source reports and the Verified Escrow Fund directory.',
     0,
     'PUBLISHED'

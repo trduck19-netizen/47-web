@@ -281,7 +281,7 @@ async function main() {
           price_core, payment_method, payment_channel, product_type, status, hold_until, released_at, report_reason, created_at, updated_at
         ) VALUES
           ('so_ship_due', 'SO-SH15', 'mem_buyer2', 'b2@w2.local', 'sel_w2_sup', 'sp_srv_15', 'Physical Due', 60000, 'CORE', 'CORE', 'physical', 'SHIPPING', '${pastHoldIso}', NULL, NULL, '${pastHoldIso}', '${pastHoldIso}'),
-          ('so_ship_rep', 'SO-RP15', 'mem_buyer2', 'b2@w2.local', 'sel_w2_sup', 'sp_srv_15', 'Physical Reported', 60000, 'CORE', 'CORE', 'physical', 'SHIPPING', '${pastHoldIso}', NULL, 'Thiếu hàng', '${pastHoldIso}', '${pastHoldIso}');
+          ('so_ship_rep', 'SO-RP15', 'mem_buyer2', 'b2@w2.local', 'sel_w2_sup', 'sp_srv_15', 'Physical Reported', 60000, 'CORE', 'CORE', 'physical', 'SHIPPING', '${pastHoldIso}', NULL, 'Missing items', '${pastHoldIso}', '${pastHoldIso}');
 
         INSERT INTO seller_parent_orders (
           id, parent_order_code, buyer_member_id, buyer_email, total_amount, payment_method, payment_channel, status, expires_at, created_at, updated_at
@@ -410,8 +410,8 @@ async function main() {
       sqlite.exec(`
         INSERT INTO seller_disputes (id, order_id, seller_id, buyer_member_id, reason, status)
         VALUES
-          ('disp_17_1', 'ord_d1', 'sel_w2_sup', 'mem_buyer2', 'Lỗi', 'OPEN'),
-          ('disp_17_2', 'ord_d2', 'sel_w2_sup', 'mem_buyer2', 'Lỗi', 'RESOLVED_REFUND');
+          ('disp_17_1', 'ord_d1', 'sel_w2_sup', 'mem_buyer2', 'Defect', 'OPEN'),
+          ('disp_17_2', 'ord_d2', 'sel_w2_sup', 'mem_buyer2', 'Defect', 'RESOLVED_REFUND');
       `);
       const riskRes = await assessShopRisk({ db: db as any, sellerId: 'sel_w2_sup', computedBy: 'ADMIN_MANUAL' });
       assert.ok(riskRes.internal_score >= 15, `seller_disputes status count updates internal_score cleanly (${riskRes.internal_score})`);

@@ -1,17 +1,16 @@
 /**
- * Script Rào Chắn Tự Động Đa Ngôn Ngữ (Automated i18n Guard Scanner)
- * Mô phỏng tiêu chuẩn máy kiểm của Excel / Word:
- * Quét toàn bộ file giao diện của Web Khách và Bảng Quản Trị thuộc phạm vi đa ngôn ngữ.
- * Phát hiện bất kỳ chuỗi tiếng Việt ghi cứng nào không đi qua hàm dịch t() hoặc nhánh song ngữ.
- * Tự động dừng build/deploy với exit code 1 khi có vi phạm.
+ * Automated i18n Guard Scanner
+ * Scans all Storefront and Admin Portal UI files within the multilingual scope.
+ * Detects any hardcoded Vietnamese strings that bypass the t() translation function or bilingual branches.
+ * Automatically blocks build/deploy with exit code 1 on violations.
  */
 
 const fs = require('fs');
 const path = require('path');
 
-const VIETNAMESE_ACCENT_REGEX = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
+const VIETNAMESE_ACCENT_REGEX = /[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9]/;
 
-// Danh mục các file giao diện cốt lõi của Web Khách & Bảng Quản Trị (In-scope files)
+// Core Storefront & Admin Portal UI files (In-scope files)
 const IN_SCOPE_UI_FILES = [
   'src/App.tsx',
   'src/components/app/AppSecondaryModals.tsx',
@@ -195,7 +194,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/LanguageSelector.tsx',
 ];
 
-// Danh mục toàn bộ thư mục mã nguồn giao diện UI (quét 100% src/**/*.{tsx,jsx})
+// Full UI source directory list (scans 100% of src/**/*.{tsx,jsx})
 const ALL_SCAN_PATHS = [
   path.join(__dirname, '..', 'src'),
 ];
@@ -357,7 +356,7 @@ function toRepoPosixPath(absOrRelPath, rootDir = REPO_ROOT) {
   return String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '');
 }
 
-// Whitelist các từ khóa hợp lệ (tên game bản quyền, tên thương hiệu, mã đơn, công nghệ, ngân hàng)
+// Whitelist of allowed keywords (licensed game titles, brand names, order prefixes, tech & bank names)
 const ALLOWED_KEYWORDS = [
   'Pine Universal Mall',
   'Pine Mall',
@@ -371,13 +370,13 @@ const ALLOWED_KEYWORDS = [
   'VietQR',
   'SePay',
   'Telegram',
-  'Võ Lâm',
-  'Liên Quân',
+  'V\u00f5 L\u00e2m',
+  'Li\u00ean Qu\u00e2n',
   'Genshin',
   'Honkai',
-  'Hiệp Khách',
-  'Tây Du',
-  'Kiếm Hiệp',
+  'Hi\u1ec7p Kh\u00e1ch',
+  'T\u00e2y Du',
+  'Ki\u1ebfm Hi\u1ec7p',
   'NAPAS',
   'TPBank',
   'MBBank',
@@ -389,7 +388,7 @@ const ALLOWED_KEYWORDS = [
   'Core',
 ];
 
-// Thu thập danh sách file giao diện (.tsx)
+// Collect UI source files (.tsx/.jsx)
 function collectUiFiles(targets) {
   const result = [];
   for (const target of targets) {
@@ -416,7 +415,7 @@ function collectUiFiles(targets) {
 }
 
 /**
- * Quét một file giao diện tìm chuỗi tiếng Việt ghi cứng ngoài từ điển
+ * Scan a UI file for hardcoded Vietnamese strings outside the i18n dictionary
  */
 function scanUiFile(filePath) {
   const content = fs.readFileSync(filePath, 'utf-8').replace(/\r\n?/g, '\n');
@@ -430,7 +429,7 @@ function scanUiFile(filePath) {
     const lineNum = idx + 1;
     const trimmed = rawLine.trim();
 
-    // 1. Quản lý block comments
+    // 1. Track block comments
     if (inBlockComment) {
       if (trimmed.includes('*/')) inBlockComment = false;
       continue;
@@ -440,19 +439,19 @@ function scanUiFile(filePath) {
       continue;
     }
 
-    // 2. Bỏ qua dòng comment đơn & chỉ thị bỏ qua
+    // 2. Skip single-line comments & ignore directives
     if (trimmed.startsWith('//') || trimmed.startsWith('{/*')) continue;
     if (trimmed.includes('@i18n-ignore') || trimmed.includes('/* i18n-ignore */')) continue;
     if (trimmed.startsWith('import ') || trimmed.startsWith('export type ') || trimmed.startsWith('interface ')) continue;
     if (trimmed.startsWith('console.')) continue;
 
-    // 3. Nếu dòng không có ký tự tiếng Việt có dấu -> Bỏ qua
+    // 3. Skip lines with no accented Vietnamese characters
     if (!VIETNAMESE_ACCENT_REGEX.test(rawLine)) continue;
 
-    // Loại bỏ comment cuối dòng
+    // Strip trailing inline comments
     const cleanLine = rawLine.replace(/\/\/.*$/, '').replace(/\{\/\*.*?\*\/\}/g, '');
 
-    // 4. Kiểm tra xem dòng có hàm dịch t(...)/tr(...) hoặc toán tử song ngữ không
+    // 4. Check whether the line uses t(...)/tr(...) translation helpers or bilingual branch guards
     const isHandledByI18n =
       /\b(?:t|tr)\s*(\(|\.|\?\.|\bglossary\b)/.test(cleanLine) ||
       /\b(isEn)\b|\blanguage\s*===/ .test(cleanLine) ||
@@ -462,7 +461,7 @@ function scanUiFile(filePath) {
       continue;
     }
 
-    // Kiểm tra thêm xem dòng này có nằm trong nhánh ternary isEn hoặc tr(...) gần đó (trong phạm vi 4 dòng trước)
+    // Also check if this line sits inside a nearby isEn ternary or tr(...) call (within 4 lines lookback)
     let isInsideBilingualTernary = false;
     const lookbackStart = Math.max(0, idx - 4);
     const lookbackWindow = lines.slice(lookbackStart, idx).map((l) => l.trim()).join(' ');
@@ -473,8 +472,8 @@ function scanUiFile(filePath) {
       continue;
     }
 
-    // 5. Kiểm tra JSX Text trần: > ... tiếng Việt ... <
-    const jsxTextMatches = cleanLine.match(/>([^<>{}]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^<>{}]*)</g);
+    // 5. Check raw JSX text nodes: > ... accented Vietnamese ... <
+    const jsxTextMatches = cleanLine.match(/>([^<>{}]*[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9][^<>{}]*)</g);
     if (jsxTextMatches) {
       for (const m of jsxTextMatches) {
         const textVal = m.slice(1, -1).trim();
@@ -490,8 +489,8 @@ function scanUiFile(filePath) {
       }
     }
 
-    // 6. Kiểm tra các thuộc tính JSX tĩnh: title="...", placeholder="...", alt="...", label="..."
-    const jsxAttrMatches = cleanLine.match(/\b(title|placeholder|alt|label|aria-label)\s*=\s*(["'])([^"']*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^"']*)\2/g);
+    // 6. Check static JSX attributes: title="...", placeholder="...", alt="...", label="..."
+    const jsxAttrMatches = cleanLine.match(/\b(title|placeholder|alt|label|aria-label)\s*=\s*(["'])([^"']*[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9][^"']*)\2/g);
     if (jsxAttrMatches) {
       for (const m of jsxAttrMatches) {
         const attrVal = m.replace(/^[a-z-]+\s*=\s*["']|["']$/g, '').trim();
@@ -507,8 +506,8 @@ function scanUiFile(filePath) {
       }
     }
 
-    // 7. Kiểm tra Template Literal nằm trực tiếp trong JSX: {`... tiếng Việt ...`}
-    const jsxTemplateMatches = cleanLine.match(/\{\s*`([^\`]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^\`]*)`\s*\}/g);
+    // 7. Check template literals directly inside JSX: {`... accented Vietnamese ...`}
+    const jsxTemplateMatches = cleanLine.match(/\{\s*`([^\`]*[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9][^\`]*)`\s*\}/g);
     if (jsxTemplateMatches) {
       for (const m of jsxTemplateMatches) {
         const tplVal = m.replace(/^\{\s*`|`\s*\}$/g, '').trim();
@@ -523,9 +522,9 @@ function scanUiFile(filePath) {
         }
       }
     }
-    // 8. Kiểm tra chuỗi tiếng Việt ghi cứng bên trong showToast(...) / onShowToast(...) trên cùng dòng
+    // 8. Check hardcoded Vietnamese strings inside single-line showToast(...) / onShowToast(...) calls
     const toastHardcodedMatches = cleanLine.match(
-      /\b(?:showToast|onShowToast)\s*\([^)]*(['"`])([^'"`]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ][^'"`]*)\1/g
+      /\b(?:showToast|onShowToast)\s*\([^)]*(['"`])([^'"`]*[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9][^'"`]*)\1/g
     );
     if (toastHardcodedMatches) {
       for (const m of toastHardcodedMatches) {
@@ -542,7 +541,7 @@ function scanUiFile(filePath) {
     }
   }
 
-  // 9. Kiểm tra lời gọi showToast(...) / onShowToast(...) viết nhiều dòng (cân bằng dấu ngoặc, lọc comment, kiểm từng đối số độc lập)
+  // 9. Check multi-line showToast(...) / onShowToast(...) calls (balanced parens, strip comments, inspect each argument independently)
   const toastCallStartRe = /\b(?:showToast|onShowToast)\s*\(/g;
   let tcMatch;
   while ((tcMatch = toastCallStartRe.exec(content)) !== null) {
@@ -825,7 +824,7 @@ function runScanner() {
   const baselineArg = argv.find((a) => a.startsWith('--baseline='));
   const baselinePath = baselineArg ? path.resolve(REPO_ROOT, baselineArg.slice('--baseline='.length)) : DEFAULT_BASELINE_PATH;
 
-  console.log('🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động đa ngôn ngữ toàn sàn (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...');
+  console.log('🛡️  [I18N GUARD SCANNER] Running automated sitewide i18n scanner (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...');
   const nowUtc = new Date().toISOString();
   console.log(`   Timestamp: ${nowUtc}`);
 
@@ -844,9 +843,9 @@ function runScanner() {
     `   [LOCALE_KEY_PARITY] vi=${viKeys.length} en=${enKeys.length} matched=${matchedKeys}/${viKeys.length} missingInEn=${missingInEn.length} missingInVi=${missingInVi.length}`
   );
   if (missingInEn.length > 0 || missingInVi.length > 0) {
-    console.error('🚨 [LOCALE PARITY FAILED] Phát hiện lệch khóa giữa vi.json và en.json!');
-    if (missingInEn.length > 0) console.error('   Thiếu trong en.json:', missingInEn.slice(0, 20).join(', '));
-    if (missingInVi.length > 0) console.error('   Thiếu trong vi.json:', missingInVi.slice(0, 20).join(', '));
+    console.error('🚨 [LOCALE PARITY FAILED] Key mismatch detected between vi.json and en.json!');
+    if (missingInEn.length > 0) console.error('   Missing in en.json:', missingInEn.slice(0, 20).join(', '));
+    if (missingInVi.length > 0) console.error('   Missing in vi.json:', missingInVi.slice(0, 20).join(', '));
     process.exit(1);
   }
 
@@ -895,7 +894,7 @@ function runScanner() {
       baseline: buildBaselinePayload(currentByFile, totalFilesScanned),
     });
     if (evalInit.inScopeRegressions.length > 0 || evalInit.ternaryRegressions.length > 0) {
-      console.error('🚨 [I18N BASELINE INIT FAILED] IN_SCOPE_UI_FILES hoặc STRICT_NO_TERNARY_FILES đang có vi phạm, phải bằng 0 trước khi chốt baseline.');
+      console.error('🚨 [I18N BASELINE INIT FAILED] IN_SCOPE_UI_FILES or STRICT_NO_TERNARY_FILES have violations; must be 0 before initializing baseline.');
       process.exit(1);
     }
     const payload = buildBaselinePayload(currentByFile, totalFilesScanned);
@@ -908,7 +907,7 @@ function runScanner() {
 
   const existingBaseline = isStrictAll ? null : loadI18nBaseline(baselinePath);
   if (!isStrictAll && !existingBaseline) {
-    console.error(`🚨 [I18N BASELINE MISSING] Không tìm thấy tệp bánh cóc ${toRepoPosixPath(baselinePath)}. Chạy --init-baseline trước.`);
+    console.error(`🚨 [I18N BASELINE MISSING] Ratchet baseline file not found at ${toRepoPosixPath(baselinePath)}. Run --init-baseline first.`);
     process.exit(1);
   }
 
@@ -921,14 +920,14 @@ function runScanner() {
   });
 
   console.log(
-    `   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: ${IN_SCOPE_UI_FILES.length}/${IN_SCOPE_UI_FILES.length} tệp (vi phạm=${evalRes.inScopeRegressions.length})`
+    `   [STRICT I18N SCOPE] IN_SCOPE_UI_FILES: ${IN_SCOPE_UI_FILES.length}/${IN_SCOPE_UI_FILES.length} files (violations=${evalRes.inScopeRegressions.length})`
   );
   console.log(
-    `   [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét ${evalRes.totalFilesScanned} tệp | Tệp còn nợ: ${evalRes.filesWithDebtCount} | Tổng vi phạm: ${evalRes.totalViolations} / Trần baseline: ${evalRes.maxTotalViolations} | Hồi quy: ${evalRes.perFileRegressions.length}`
+    `   [SITEWIDE RATCHET src/**/*.{tsx,jsx}] Scanned ${evalRes.totalFilesScanned} files | Debt files: ${evalRes.filesWithDebtCount} | Total violations: ${evalRes.totalViolations} / Baseline cap: ${evalRes.maxTotalViolations} | Regressions: ${evalRes.perFileRegressions.length}`
   );
 
   if (isVerboseAll) {
-    console.log(`   [DANH SÁCH NỢ HIỆN TẠI (${evalRes.filesWithDebtCount} tệp)]:`);
+    console.log(`   [CURRENT I18N DEBT LIST (${evalRes.filesWithDebtCount} files)]:`);
     for (const rel of Object.keys(detailsByFile)) {
       const allowed = inScopeSet.has(rel) ? 0 : (existingBaseline?.byFile?.[rel] ?? 0);
       console.log(`      - ${rel}: ${detailsByFile[rel].length} (baseline=${allowed})`);
@@ -937,7 +936,7 @@ function runScanner() {
 
   if (isUpdateBaseline) {
     if (!evalRes.passed) {
-      console.error('🚨 [I18N BASELINE UPDATE REJECTED] Có vi phạm tăng thêm so với baseline hiện tại — từ chối nới trần một chiều!');
+      console.error('🚨 [I18N BASELINE UPDATE REJECTED] Violations increased above current baseline — refusing to loosen one-way ratchet!');
       process.exit(1);
     }
     const nextPayload = buildBaselinePayload(currentByFile, totalFilesScanned);
@@ -950,10 +949,10 @@ function runScanner() {
 
   if (!evalRes.passed) {
     console.error('\n' + '='.repeat(80));
-    console.error('🚨 [I18N SCANNER FAILED] PHÁT HIỆN HỒI QUY CHUỖI TIẾNG VIỆT GHI CỨNG NGOÀI TỪ ĐIỂN!');
-    console.error('   Quy trình Build / Deploy bị CHẶN ĐỨNG theo chuẩn bánh cóc 1 chiều.');
+    console.error('🚨 [I18N SCANNER FAILED] HARDCODED VIETNAMESE UI STRING REGRESSION DETECTED!');
+    console.error('   Build / Deploy BLOCKED by the one-way i18n ratchet gate.');
     console.error(
-      `   IN_SCOPE lỗi=${evalRes.inScopeRegressions.length} | TERNARY_IS_EN lỗi=${evalRes.ternaryRegressions.length} | Hồi quy toàn sàn=${evalRes.perFileRegressions.length} | Tổng=${evalRes.totalViolations}/${evalRes.maxTotalViolations}\n`
+      `   IN_SCOPE errors=${evalRes.inScopeRegressions.length} | TERNARY_IS_EN errors=${evalRes.ternaryRegressions.length} | Sitewide regressions=${evalRes.perFileRegressions.length} | Total=${evalRes.totalViolations}/${evalRes.maxTotalViolations}\n`
     );
 
     const filesToReport = new Set([
@@ -966,34 +965,34 @@ function runScanner() {
       const headerMeta = reg ? `current=${reg.current}, allowed=${reg.allowed}` : `strict=0`;
       console.error(`📁 File: ${rel} (${headerMeta}):`);
       violations.slice(0, 25).forEach((v) => {
-        console.error(`   • Dòng ${v.line} [${v.type}]: "${v.content}"`);
+        console.error(`   • Line ${v.line} [${v.type}]: "${v.content}"`);
         console.error(`     Snippet: ${v.snippet}`);
       });
       console.error('');
     }
     for (const tr of evalRes.ternaryRegressions) {
       const violations = strictTernaryDetails[tr.file] || [];
-      console.error(`📁 File (STRICT_NO_TERNARY): ${tr.file} (${violations.length} lỗi):`);
+      console.error(`📁 File (STRICT_NO_TERNARY): ${tr.file} (${violations.length} errors):`);
       violations.slice(0, 25).forEach((v) => {
-        console.error(`   • Dòng ${v.line} [${v.type}]: "${v.content}"`);
+        console.error(`   • Line ${v.line} [${v.type}]: "${v.content}"`);
         console.error(`     Snippet: ${v.snippet}`);
       });
       console.error('');
     }
 
-    console.error('💡 Hướng dẫn sửa chữa:');
-    console.error('   1. Đưa chuỗi vào src/locales/vi.json & en.json (đủ 6 locales).');
-    console.error('   2. Dùng hàm dịch t("key") / pickLocaleText(...) thay cho tiếng Việt ghi cứng.');
-    console.error('   3. Nếu vừa giảm nợ i18n hợp lệ, chạy `node scripts/check-hardcoded-i18n.cjs --update-baseline` để siết giảm trần.');
+    console.error('💡 Remediation guide:');
+    console.error('   1. Move strings into src/locales/vi.json & en.json (all 6 locales).');
+    console.error('   2. Use t("key") / pickLocaleText(...) instead of hardcoded Vietnamese.');
+    console.error('   3. After legitimately paying down i18n debt, run `node scripts/check-hardcoded-i18n.cjs --update-baseline` to ratchet the ceiling lower.');
     console.error('='.repeat(80) + '\n');
     process.exit(1);
   }
 
   console.log(
-    `✅ [I18N SCANNER PASSED] IN_SCOPE ${IN_SCOPE_UI_FILES.length}/${IN_SCOPE_UI_FILES.length} sạch 0 lỗi & Toàn sàn ${evalRes.totalFilesScanned} tệp đạt chuẩn bánh cóc (${evalRes.totalViolations}/${evalRes.maxTotalViolations} vi phạm, 0 hồi quy).`
+    `✅ [I18N SCANNER PASSED] IN_SCOPE ${IN_SCOPE_UI_FILES.length}/${IN_SCOPE_UI_FILES.length} clean (0 errors) & Sitewide ${evalRes.totalFilesScanned} files passed ratchet (${evalRes.totalViolations}/${evalRes.maxTotalViolations} violations, 0 regressions).`
   );
   if (evalRes.canRatchetDown) {
-    console.log('   📉 Phát hiện nợ i18n đã giảm! Bạn có thể chạy `node scripts/check-hardcoded-i18n.cjs --update-baseline` để khóa trần mới thấp hơn.');
+    console.log('   📉 i18n debt decreased! Run `node scripts/check-hardcoded-i18n.cjs --update-baseline` to lock in the lower ceiling.');
   }
   console.log('');
 }

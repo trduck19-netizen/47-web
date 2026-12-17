@@ -1,5 +1,5 @@
 /**
- * Suite #107 — Đợt P0: API Key Device Limit (Default 1, 1..50), Strict X-Device-Id Priority,
+ * Suite #107 — Wave P0: API Key Device Limit (Default 1, 1..50), Strict X-Device-Id Priority,
  * Seller raw_key Create/Rotate Fix, Devices Management API & 1-Click Seller MCP Copy
  */
 import assert from 'node:assert/strict';

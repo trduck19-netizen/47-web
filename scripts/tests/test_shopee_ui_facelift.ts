@@ -57,7 +57,7 @@ const REPO_ROOT = process.cwd();
 const ACTIVE_LANGS: readonly StorefrontActiveLang[] = ['vi', 'en', 'zh', 'lo', 'th', 'ru'];
 const NON_VI_LANGS: readonly Exclude<StorefrontActiveLang, 'vi'>[] = ['en', 'zh', 'lo', 'th', 'ru'];
 const VIET_DIACRITIC_RE =
-  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨựửữỲÝỴỶỸĐ]/;
+  /[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1eeb\u1eed\u1eef\u1ef1-\u1ef9]/;
 
 function readRepoUtf8(relPath: string): string {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8').replace(/\r\n/g, '\n');
@@ -314,7 +314,7 @@ async function main(): Promise<void> {
       assert.ok(block3Src.includes('data-testid="product-desc-toggle-full"'), 'Block 3 must contain product-desc-toggle-full');
       assert.ok(block3Src.includes('<ProductReviewsSection'), 'Block 3 must contain <ProductReviewsSection />');
 
-      // Mobile sticky bottom bar (`Chat | Wishlist | Thêm Giỏ | Mua Ngay`)
+      // Mobile sticky bottom bar (`Chat | Wishlist | Add to Cart | Buy Now`)
       const stickyBarIdx = pdmSrc.indexOf('data-testid="mobile-sticky-cta-bar"');
       assert.ok(stickyBarIdx > block3Idx, 'Mobile sticky CTA bar must sit below scrollable modal body');
       const stickyBarSrc = pdmSrc.slice(stickyBarIdx);

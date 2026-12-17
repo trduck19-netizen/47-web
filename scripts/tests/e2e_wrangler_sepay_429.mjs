@@ -1,7 +1,7 @@
 /**
  * Wrangler Pages Dev E2E Suite — SePay Webhook 1h Sliding-Window Rate Limit (HTTP 429 + Retry-After) & Rotate Key Reset
  *
- * Chạy hoàn toàn bằng 1 lệnh: `npm run test:e2e-wrangler-sepay`
+ * Run completely with a single command: `npm run test:e2e-wrangler-sepay`
  */
 import fs from 'node:fs';
 import os from 'node:os';

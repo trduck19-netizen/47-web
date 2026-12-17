@@ -4,7 +4,7 @@
  *  + Real `cartService` / `LanguageContext` / `safeImageUrl` Execution)
  *
  * Covers all 8 bugs fixed after dc76f1f:
- * 1. Bug #1: Clicking "Tìm sản phẩm tương tự" click #1 never closes `ProductDetailModal`
+ * 1. Bug #1: Clicking "Find similar products" click #1 never closes `ProductDetailModal`
  *    (isolated `<Suspense>` per modal in `App.tsx` + `isProgrammaticCloseRef` guard in `AccessibleModalShell.tsx`).
  * 2. Bug #2: Single D1 SSOT for Admin Wallet (`GET /api/admin/wallets/transactions` returns `sepayReceivedVnd`,
  *    works both WITH and WITHOUT `sepay_transactions` table; `DashboardModule.tsx` & `WalletModule.tsx`
@@ -244,7 +244,7 @@ async function run() {
       assert.equal(addEn.code, 'ADDED');
       assert.equal(addEn.displayName, 'Shadow Fight 4 VIP Pack');
       assert.equal(addEn.message, 'Added "Shadow Fight 4 VIP Pack" to cart!');
-      assert.equal(/Đã thêm|giỏ hàng/i.test(addEn.message), false, 'EN add toast must not contain Vietnamese');
+      assert.equal(/\u0110\u00e3 th\u00eam|gi\u1ecf h\u00e0ng/i.test(addEn.message), false, 'EN add toast must not contain Vietnamese');
 
       // 2. Duplicate add in EN -> 100% EN
       const dupEn = await cartService.addToCartDurable({
@@ -261,14 +261,14 @@ async function run() {
       assert.equal(dupEn.code, 'ALREADY_IN_CART');
       assert.equal(dupEn.message, '"Shadow Fight 4 VIP Pack" is already in your cart.');
 
-      // 3. Distinct variantName in VI -> includes "(Gói VIP 2)" and uses VI template
+      // 3. Distinct variantName in VI -> includes localized variant suffix and uses VI template
       (globalThis as any).window.location.pathname = '/store';
       (globalThis as any).document.documentElement.lang = 'vi';
       const addVi = await cartService.addToCartDurable({
         productId: 'sprod_test_vi_2',
-        productName: 'Hiệp Khách Hành',
+        productName: 'Hi\u1ec7p Kh\u00e1ch H\u00e0nh',
         variantId: 'var_vip_2',
-        variantName: 'Gói VIP 2',
+        variantName: 'G\u00f3i VIP 2',
         priceCore: 90,
         sellerId: 'sel_1',
         sellerName: 'anhlinh',
@@ -276,8 +276,8 @@ async function run() {
       });
       assert.equal(addVi.success, true);
       assert.equal(addVi.code, 'ADDED');
-      assert.equal(addVi.displayName, 'Hiệp Khách Hành (Gói VIP 2)');
-      assert.equal(addVi.message, 'Đã thêm "Hiệp Khách Hành (Gói VIP 2)" vào giỏ hàng!');
+      assert.equal(addVi.displayName, 'Hi\u1ec7p Kh\u00e1ch H\u00e0nh (G\u00f3i VIP 2)');
+      assert.equal(addVi.message, '\u0110\u00e3 th\u00eam "Hi\u1ec7p Kh\u00e1ch H\u00e0nh (G\u00f3i VIP 2)" v\u00e0o gi\u1ecf h\u00e0ng!');
 
       // 4. Invalid product in EN + URL-first tStatic override over stale <html lang="vi"> & region tag normalization
       (globalThis as any).window.location.pathname = '/en/store';
@@ -370,9 +370,9 @@ async function run() {
   await step('Bug #7: Legacy homepage news preview retired cleanly and symmetric VI/EN keys preserved', () => {
     const vi = JSON.parse(readRepo('src/locales/vi.json'));
     const en = JSON.parse(readRepo('src/locales/en.json'));
-    assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hiển thị {shown} bài mới nhất trên {total} bài');
+    assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hi\u1ec3n th\u1ecb {shown} b\u00e0i m\u1edbi nh\u1ea5t tr\u00ean {total} b\u00e0i');
     assert.equal(en.mall.newsPreview.showingOfTotal, 'Showing {shown} latest of {total} articles');
-    assert.equal(vi.mall.newsPreview.viewAllCount, 'Xem tất cả {count} bài viết');
+    assert.equal(vi.mall.newsPreview.viewAllCount, 'Xem t\u1ea5t c\u1ea3 {count} b\u00e0i vi\u1ebft');
     assert.equal(en.mall.newsPreview.viewAllCount, 'View all {count} articles');
 
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');

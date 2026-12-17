@@ -1,7 +1,7 @@
 // scripts/e2e-live-test.cjs
-// Script tự động kiểm thử Live: User AI API & Cross-shop Affiliate API
+// Automated Live E2E test script: User AI API & Cross-shop Affiliate API
 // Universal Mall Platform (universal-mall-shop.pages.dev)
-// Tuân thủ: Rule 7 (Zero Test Artifacts), Rule 10 (Zero Secrets in Git), Rule 11 (Strict Timeout)
+// Compliance: Rule 7 (Zero Test Artifacts), Rule 10 (Zero Secrets in Git), Rule 11 (Strict Timeout)
 
 const https = require('https');
 
@@ -56,7 +56,7 @@ function requestJson(url, options = {}, body = null) {
 
 async function runE2ETests() {
   console.log('================================================================================');
-  console.log('🧪 BẮT ĐẦU KIỂM THỬ LIVE E2E: TỰ TẠO TÀI KHOẢN, TEST USER AI API & AFFILIATE API');
+  console.log('🧪 STARTING LIVE E2E TESTS: ACCOUNT SIGN-IN, USER AI API & AFFILIATE API');
   console.log(`🌐 Target Server: ${BASE_URL}`);
   console.log('================================================================================\n');
 
@@ -74,9 +74,9 @@ async function runE2ETests() {
 
   try {
     // -------------------------------------------------------------
-    // GIAI ĐOẠN 1: TỰ TẠO HOẶC ĐĂNG NHẬP TÀI KHOẢN TEST TRÊN LIVE
+    // STAGE 1: REGISTER OR LOG IN TO LIVE TEST ACCOUNT
     // -------------------------------------------------------------
-    console.log('👤 [BƯỚC 1]: Đăng Ký Tài Khoản Kiểm Thử Live...');
+    console.log('👤 [STEP 1]: Registering Live Test Account...');
     let registerRes = await requestJson(`${BASE_URL}/api/auth/register`, { method: 'POST' }, {
       username: testUsername,
       email: testEmail,
@@ -88,12 +88,12 @@ async function runE2ETests() {
     if ((registerRes.statusCode === 200 || registerRes.statusCode === 201) && registerRes.data?.success && registerRes.data?.token) {
       sessionToken = registerRes.data.token;
       memberId = registerRes.data.user?.id || '';
-      console.log(`  ✅ [PASS] Đăng ký thành công! Member ID: ${memberId}`);
+      console.log(`  ✅ [PASS] Registration succeeded! Member ID: ${memberId}`);
       console.log(`     Session Token: ${sessionToken.slice(0, 16)}••••••••`);
       testPassed++;
     } else {
-      console.log(`  ℹ️ Đăng ký kích hoạt cơ chế chống spam IP (${registerRes.data?.message || registerRes.statusCode}). Chuyển sang đăng nhập tài khoản test đã tạo...`);
-      // Thử đăng nhập bằng tài khoản test đã tạo trước đó
+      console.log(`  ℹ️ Registration hit IP anti-spam guard (${registerRes.data?.message || registerRes.statusCode}). Falling back to existing test account login...`);
+      // Try signing in with a previously created test account
       const knownUser = 'tester_uec2a2';
       const loginRes = await requestJson(`${BASE_URL}/api/auth/login`, { method: 'POST' }, {
         identifier: knownUser,
@@ -104,20 +104,20 @@ async function runE2ETests() {
       if (loginRes.statusCode === 200 && loginRes.data?.success && loginRes.data?.token) {
         sessionToken = loginRes.data.token;
         memberId = loginRes.data.user?.id || '';
-        console.log(`  ✅ [PASS] Đăng nhập tài khoản test ${knownUser} thành công! Member ID: ${memberId}`);
+        console.log(`  ✅ [PASS] Logged in as test account ${knownUser}! Member ID: ${memberId}`);
         console.log(`     Session Token: ${sessionToken.slice(0, 16)}••••••••`);
         testPassed++;
       } else {
-        console.log(`  ❌ [FAIL] Không thể đăng nhập tài khoản test:`, loginRes.data);
+        console.log(`  ❌ [FAIL] Unable to sign in to test account:`, loginRes.data);
         testFailed++;
         return;
       }
     }
 
     // -------------------------------------------------------------
-    // GIAI ĐOẠN 2: TEST PHÂN HỆ USER AI API KEYS
+    // STAGE 2: TEST USER AI API KEYS SUBSYSTEM
     // -------------------------------------------------------------
-    console.log('\n🔑 [BƯỚC 2]: Tạo Khóa API AI Cho Người Dùng (wcg_ai_usr_)...');
+    console.log('\n🔑 [STEP 2]: Creating User AI API Key (wcg_ai_usr_)...');
     const createKeyRes = await requestJson(`${BASE_URL}/api/user/ai-keys`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${sessionToken}` }
@@ -131,17 +131,17 @@ async function runE2ETests() {
     if (createKeyRes.statusCode === 200 && createKeyRes.data?.success && createKeyRes.data?.key?.rawKey) {
       createdKeyId = createKeyRes.data.key.id;
       createdRawKey = createKeyRes.data.key.rawKey;
-      console.log(`  ✅ [PASS] Tạo Khóa AI thành công! Key ID: ${createdKeyId}`);
-      console.log(`     Tiền tố rút gọn: ${createKeyRes.data.key.key_prefix}`);
-      console.log(`     Raw Key sinh ra: ${createdRawKey.slice(0, 18)}••••••••`);
+      console.log(`  ✅ [PASS] Created AI Key successfully! Key ID: ${createdKeyId}`);
+      console.log(`     Masked prefix: ${createKeyRes.data.key.key_prefix}`);
+      console.log(`     Generated raw key: ${createdRawKey.slice(0, 18)}••••••••`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Tạo khóa AI thất bại:`, createKeyRes.data);
+      console.log(`  ❌ [FAIL] Creating AI key failed:`, createKeyRes.data);
       testFailed++;
     }
 
-    // Kiểm tra danh sách khóa (đảm bảo raw key không bị lộ)
-    console.log('\n📋 [BƯỚC 3]: Kiểm Tra Danh Sách Khóa (Bảo Mật: Raw Key Không Lộ)...');
+    // Check key listing (ensure raw key is never exposed)
+    console.log('\n📋 [STEP 3]: Inspecting Key List (Security: Raw Key Must Not Leak)...');
     const listKeysRes = await requestJson(`${BASE_URL}/api/user/ai-keys`, {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${sessionToken}` }
@@ -150,120 +150,120 @@ async function runE2ETests() {
     if (listKeysRes.statusCode === 200 && listKeysRes.data?.success && Array.isArray(listKeysRes.data.keys)) {
       const found = listKeysRes.data.keys.find(k => k.id === createdKeyId);
       if (found && !found.rawKey && found.key_prefix) {
-        console.log(`  ✅ [PASS] Danh sách trả về đúng khóa. Raw key không bị lưu/trả về!`);
+        console.log(`  ✅ [PASS] Key list returned expected masked entry. Raw key is neither stored nor returned!`);
         testPassed++;
       } else {
-        console.log(`  ❌ [FAIL] Không tìm thấy khóa hoặc rawKey bị lộ!`, found);
+        console.log(`  ❌ [FAIL] Key missing or rawKey leaked!`, found);
         testFailed++;
       }
     } else {
-      console.log(`  ❌ [FAIL] Lấy danh sách khóa thất bại:`, listKeysRes.data);
+      console.log(`  ❌ [FAIL] Failed to list keys:`, listKeysRes.data);
       testFailed++;
     }
 
-    // Gọi API với Khóa AI wcg_ai_usr_
-    console.log('\n🚀 [BƯỚC 4]: Gọi API Xác Thực Bằng Khóa AI (Authorization: Bearer wcg_ai_usr_)...');
+    // Call API authenticated with User AI Key wcg_ai_usr_
+    console.log('\n🚀 [STEP 4]: Calling Authenticated API with AI Key (Authorization: Bearer wcg_ai_usr_)...');
     const meRes = await requestJson(`${BASE_URL}/api/auth/me`, {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${createdRawKey}` }
     });
 
     if (meRes.statusCode === 200 && meRes.data?.success && meRes.data?.user?.email) {
-      console.log(`  ✅ [PASS] Xác thực thành công bằng Khóa AI! Trả về hồ sơ: ${meRes.data.user.email}`);
+      console.log(`  ✅ [PASS] Authenticated with AI Key! Returned profile: ${meRes.data.user.email}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Gọi API bằng Khóa AI thất bại:`, meRes.statusCode, meRes.data);
+      console.log(`  ❌ [FAIL] Calling API with AI Key failed:`, meRes.statusCode, meRes.data);
       testFailed++;
     }
 
-    // Kiểm tra chống cửa sau (Anti-backdoor): Khóa AI không được phép tạo thêm khóa AI khác
-    console.log('\n🛡️ [BƯỚC 5]: Kiểm Tra Chống Cửa Sau: Khóa AI Tự Tạo Khóa (Bắt Buộc Chặn 403)...');
+    // Anti-backdoor check: AI Key must not be allowed to create another AI key
+    console.log('\n🛡️ [STEP 5]: Anti-Backdoor Check: AI Key Self-Creating Key (Must Block 403)...');
     const backdoorRes = await requestJson(`${BASE_URL}/api/user/ai-keys`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${createdRawKey}` }
     }, { name: 'Malicious Backdoor Key' });
 
     if (backdoorRes.statusCode === 403) {
-      console.log(`  ✅ [PASS] Chặn thành công (HTTP 403): ${backdoorRes.data?.error}`);
+      console.log(`  ✅ [PASS] Blocked cleanly (HTTP 403): ${backdoorRes.data?.error}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Không chặn được Khóa AI tự tạo khóa! Code: ${backdoorRes.statusCode}`);
+      console.log(`  ❌ [FAIL] Failed to block AI key self-creation! Code: ${backdoorRes.statusCode}`);
       testFailed++;
     }
 
-    // Kiểm tra chống cửa sau: Khóa AI tự xem cảnh báo bảo mật
-    console.log('\n🛡️ [BƯỚC 6]: Kiểm Tra Chống Cửa Sau: Khóa AI Tự Xem Cảnh Báo (Bắt Buộc Chặn 403)...');
+    // Anti-backdoor check: AI Key must not read security alerts
+    console.log('\n🛡️ [STEP 6]: Anti-Backdoor Check: AI Key Reading Security Alerts (Must Block 403)...');
     const alertsRes = await requestJson(`${BASE_URL}/api/user/ai-keys/alerts`, {
       method: 'GET',
       headers: { 'Authorization': `Bearer ${createdRawKey}` }
     });
 
     if (alertsRes.statusCode === 403) {
-      console.log(`  ✅ [PASS] Chặn thành công (HTTP 403): ${alertsRes.data?.error}`);
+      console.log(`  ✅ [PASS] Blocked cleanly (HTTP 403): ${alertsRes.data?.error}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Không chặn được Khóa AI xem alerts! Code: ${alertsRes.statusCode}`);
+      console.log(`  ❌ [FAIL] Failed to block AI key reading alerts! Code: ${alertsRes.statusCode}`);
       testFailed++;
     }
 
     // -------------------------------------------------------------
-    // GIAI ĐOẠN 3: TEST PHÂN HỆ API GÁN SHOP / BÁN LẠI LIÊN SHOP
+    // STAGE 3: TEST INTER-SHOP AFFILIATE / RESELLER API SUBSYSTEM
     // -------------------------------------------------------------
-    console.log('\n🏪 [BƯỚC 7]: Kiểm Tra API Affiliate: Thử Gọi Không Kèm Token (Bắt Buộc 401)...');
+    console.log('\n🏪 [STEP 7]: Affiliate API Check: Unauthenticated Call (Must Return 401)...');
     const catalogNoAuth = await requestJson(`${BASE_URL}/api/seller/affiliate/catalog`, { method: 'GET' });
     if (catalogNoAuth.statusCode === 401) {
-      console.log(`  ✅ [PASS] Chặn gọi không có xác thực (HTTP 401): ${catalogNoAuth.data?.error}`);
+      console.log(`  ✅ [PASS] Blocked unauthenticated call (HTTP 401): ${catalogNoAuth.data?.error}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Không chặn 401:`, catalogNoAuth.statusCode);
+      console.log(`  ❌ [FAIL] Did not block with 401:`, catalogNoAuth.statusCode);
       testFailed++;
     }
 
-    console.log('\n🏪 [BƯỚC 8]: Kiểm Tra API Affiliate: Thử Khóa Cặp Giả mạo wcg_shop_... (Bắt Buộc 401)...');
+    console.log('\n🏪 [STEP 8]: Affiliate API Check: Forged Pair Key wcg_shop_... (Must Return 401)...');
     const catalogFakeKey = await requestJson(`${BASE_URL}/api/seller/affiliate/catalog`, {
       method: 'GET',
       headers: { 'Authorization': 'Bearer wcg_shop_00000000000000000000000000000000' }
     });
     if (catalogFakeKey.statusCode === 401) {
-      console.log(`  ✅ [PASS] Chặn khóa cặp giả mạo thành công (HTTP 401): ${catalogFakeKey.data?.error}`);
+      console.log(`  ✅ [PASS] Blocked forged pair key cleanly (HTTP 401): ${catalogFakeKey.data?.error}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Không chặn khóa giả mạo:`, catalogFakeKey.statusCode, catalogFakeKey.data);
+      console.log(`  ❌ [FAIL] Did not block forged pair key:`, catalogFakeKey.statusCode, catalogFakeKey.data);
       testFailed++;
     }
 
-    console.log('\n🏪 [BƯỚC 9]: Kiểm Tra Phân Quyền Gian Hàng: Yêu Cầu Liên Kết Chưa Mở Shop (Bắt Buộc 401/403/404)...');
+    console.log('\n🏪 [STEP 9]: Seller Authorization Check: Partnership Request Without Active Shop (Must Return 401/403/404)...');
     const reqNoShop = await requestJson(`${BASE_URL}/api/seller/affiliate/requests`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${sessionToken}` }
     }, { supplier_seller_id: 'seller_universal_mall' });
 
     if (reqNoShop.statusCode === 401 || reqNoShop.statusCode === 403 || reqNoShop.statusCode === 404) {
-      console.log(`  ✅ [PASS] Chặn gửi yêu cầu khi chưa có shop kích hoạt (HTTP ${reqNoShop.statusCode}): ${reqNoShop.data?.error}`);
+      console.log(`  ✅ [PASS] Blocked partnership request without active shop (HTTP ${reqNoShop.statusCode}): ${reqNoShop.data?.error}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Không chặn gửi yêu cầu khi chưa có shop:`, reqNoShop.statusCode, reqNoShop.data);
+      console.log(`  ❌ [FAIL] Did not block partnership request without active shop:`, reqNoShop.statusCode, reqNoShop.data);
       testFailed++;
     }
 
-    console.log('\n🏪 [BƯỚC 10]: Kiểm Tra Bảo Vệ Sản Phẩm: Mở Bán Lại Chưa Được Ủy Quyền (Bắt Buộc 401/403/404)...');
+    console.log('\n🏪 [STEP 10]: Product Ownership Guard: Unauthorized Resell Toggle (Must Return 401/403/404)...');
     const resellNoAuth = await requestJson(`${BASE_URL}/api/seller/products/prod_sample_01/resell`, {
       method: 'PUT',
       headers: { 'Authorization': `Bearer ${sessionToken}` }
     }, { resell_enabled: 1 });
 
     if (resellNoAuth.statusCode === 401 || resellNoAuth.statusCode === 403 || resellNoAuth.statusCode === 404) {
-      console.log(`  ✅ [PASS] Chặn cấu hình bán lại khi không sở hữu sản phẩm (HTTP ${resellNoAuth.statusCode}): ${resellNoAuth.data?.error}`);
+      console.log(`  ✅ [PASS] Blocked resell configuration on unowned product (HTTP ${resellNoAuth.statusCode}): ${resellNoAuth.data?.error}`);
       testPassed++;
     } else {
-      console.log(`  ❌ [FAIL] Không chặn cấu hình bán lại:`, resellNoAuth.statusCode, resellNoAuth.data);
+      console.log(`  ❌ [FAIL] Did not block unauthorized resell configuration:`, resellNoAuth.statusCode, resellNoAuth.data);
       testFailed++;
     }
 
     // -------------------------------------------------------------
-    // GIAI ĐOẠN 4: DỌN DẸP SẠCH SẼ THEO RULE 7
+    // STAGE 4: CLEANUP PER RULE 7
     // -------------------------------------------------------------
-    console.log('\n🧹 [BƯỚC 11]: Dọn Dẹp Dữ Liệu Kiểm Thử (Thu Hồi Khóa AI Theo Rule 7)...');
+    console.log('\n🧹 [STEP 11]: Cleaning Up Test Artifacts (Revoking AI Key per Rule 7)...');
     if (createdKeyId && sessionToken) {
       const revokeRes = await requestJson(`${BASE_URL}/api/user/ai-keys/${createdKeyId}`, {
         method: 'DELETE',
@@ -271,40 +271,40 @@ async function runE2ETests() {
       });
 
       if (revokeRes.statusCode === 200 && revokeRes.data?.success) {
-        console.log(`  ✅ [PASS] Đã thu hồi và vô hiệu hóa Khóa AI test thành công!`);
+        console.log(`  ✅ [PASS] Revoked and disabled test AI Key successfully!`);
         testPassed++;
       } else {
-        console.log(`  ⚠️ Thu hồi khóa AI gặp lỗi:`, revokeRes.data);
+        console.log(`  ⚠️ Error revoking test AI Key:`, revokeRes.data);
       }
 
-      // Xác minh lại khóa đã bị vô hiệu hóa
+      // Verify key is immediately invalidated
       const testRevokedRes = await requestJson(`${BASE_URL}/api/auth/me`, {
         method: 'GET',
         headers: { 'Authorization': `Bearer ${createdRawKey}` }
       });
 
       if (testRevokedRes.statusCode === 401) {
-        console.log(`  ✅ [PASS] Xác minh khóa đã thu hồi: Gọi API trả về HTTP 401 tức thì!`);
+        console.log(`  ✅ [PASS] Verified revoked key: API immediately returned HTTP 401!`);
         testPassed++;
       } else {
-        console.log(`  ❌ [FAIL] Khóa đã thu hồi vẫn gọi được:`, testRevokedRes.statusCode);
+        console.log(`  ❌ [FAIL] Revoked key still accepted:`, testRevokedRes.statusCode);
         testFailed++;
       }
     }
 
   } catch (err) {
-    console.error('Lỗi ngoại lệ trong quá trình kiểm thử:', err);
+    console.error('Unhandled exception during E2E test execution:', err);
     testFailed++;
   }
 
   console.log('\n================================================================================');
-  console.log(`📊 KẾT QUẢ KIỂM THỬ LIVE E2E TOÀN BỘ HỆ THỐNG:`);
-  console.log(`   - Bài kiểm tra đạt (PASS): ${testPassed}`);
-  console.log(`   - Bài kiểm tra lỗi (FAIL): ${testFailed}`);
+  console.log(`📊 LIVE E2E TEST SUMMARY:`);
+  console.log(`   - Passed checks (PASS): ${testPassed}`);
+  console.log(`   - Failed checks (FAIL): ${testFailed}`);
   if (testFailed === 0) {
-    console.log('🎉 [100% PASS] CẢ 2 PHÂN HỆ USER AI API VÀ AFFILIATE API ĐỀU HOẠT ĐỘNG HOÀN HẢO!');
+    console.log('🎉 [100% PASS] BOTH USER AI API AND AFFILIATE API SUBSYSTEMS PASSED!');
   } else {
-    console.log('⚠️ Cần kiểm tra lại các bước bị fail ở trên.');
+    console.log('⚠️ Please inspect the failed steps above.');
   }
   console.log('================================================================================');
 }

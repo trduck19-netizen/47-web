@@ -35,7 +35,7 @@ async function runTests() {
             risk_tier: 'CAUTION',
             risk_score: 55,
             hard_blocked: false,
-            reasons_vi: ['Định danh cần lưu ý'],
+            reasons_vi: ['\u0110\u1ecbnh danh c\u1ea7n l\u01b0u \u00fd'],
             reasons_en: ['Identifier flagged for caution'],
           },
         },

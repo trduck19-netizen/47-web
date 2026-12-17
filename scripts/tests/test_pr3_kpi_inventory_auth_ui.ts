@@ -592,16 +592,16 @@ async function main() {
   // =========================================================================
   await test('B1.1: Identical product titles with different IDs never collide; HOLD/SOLD excluded; 0 codes => 0 stock', () => {
     const products: any[] = [
-      { id: 'sp_dup_1', title: 'Gói Kim Cương VIP', product_type: 'digital', stock_quantity: 99 },
-      { id: 'sp_dup_2', title: 'Gói Kim Cương VIP', product_type: 'digital', stock_quantity: 88 },
-      { id: 'sprod_seller_1', seller_id: 'sel_1', title: 'Gói Kim Cương VIP', product_type: 'digital', stock_quantity: 12 },
-      { id: 'sp_phys_1', title: 'Tay Cầm Gaming', product_type: 'physical', stock_quantity: 7 },
+      { id: 'sp_dup_1', title: 'VIP Diamond Pack', product_type: 'digital', stock_quantity: 99 },
+      { id: 'sp_dup_2', title: 'VIP Diamond Pack', product_type: 'digital', stock_quantity: 88 },
+      { id: 'sprod_seller_1', seller_id: 'sel_1', title: 'VIP Diamond Pack', product_type: 'digital', stock_quantity: 12 },
+      { id: 'sp_phys_1', title: 'Gaming Controller', product_type: 'physical', stock_quantity: 7 },
     ];
     const inventory: any[] = [
-      { sku: 'sp_dup_1', productName: 'Gói Kim Cương VIP', status: 'AVAILABLE' },
-      { sku: 'sp_dup_1', productName: 'Gói Kim Cương VIP', status: 'AVAILABLE' },
-      { sku: 'sp_dup_1', productName: 'Gói Kim Cương VIP', status: 'HOLD' },
-      { sku: 'sp_dup_1', productName: 'Gói Kim Cương VIP', status: 'SOLD' },
+      { sku: 'sp_dup_1', productName: 'VIP Diamond Pack', status: 'AVAILABLE' },
+      { sku: 'sp_dup_1', productName: 'VIP Diamond Pack', status: 'AVAILABLE' },
+      { sku: 'sp_dup_1', productName: 'VIP Diamond Pack', status: 'HOLD' },
+      { sku: 'sp_dup_1', productName: 'VIP Diamond Pack', status: 'SOLD' },
     ];
 
     const reconciled = reconcileStoreProductsStock(products, inventory);
@@ -628,7 +628,7 @@ async function main() {
 
     const { db, raw } = createInMemoryD1();
     raw.prepare(`INSERT INTO store_products (id, game_slug, title, current_price, stock_quantity, is_active) VALUES (?, ?, ?, ?, ?, 1)`)
-      .run('sp_real_momo_01', 'momo-utility', 'Gói Test Momo Chính Hãng', 50_000, 5);
+      .run('sp_real_momo_01', 'momo-utility', 'Official Momo Test Pack', 50_000, 5);
     raw.prepare(`INSERT INTO store_products (id, game_slug, title, current_price, stock_quantity, is_active) VALUES (?, ?, ?, ?, ?, 1)`)
       .run('sp_test_1', 'test-game', 'Legacy Fixture', 1_000, 1);
     raw.prepare(`INSERT INTO store_products (id, game_slug, title, current_price, stock_quantity, is_active) VALUES (?, ?, ?, ?, ?, 1)`)

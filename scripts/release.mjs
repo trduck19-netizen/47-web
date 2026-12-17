@@ -2,15 +2,15 @@
 /**
  * scripts/release.mjs
  *
- * Chốt phiên bản mới cho 47-web:
- *   npm run release -- [patch|minor|major] "Mô tả bản cập nhật"
+ * Cut a new release version for 47-web:
+ *   npm run release -- [patch|minor|major] "Release description"
  *
- * Quy trình an toàn:
- * 1. Kiểm tra đang ở nhánh `main` và working tree sạch (0 thay đổi chưa commit).
- * 2. Tăng `version` trong `package.json` (và đồng bộ `package-lock.json` nếu có).
- * 3. Kiểm tra tag `vX.Y.Z` chưa tồn tại ở local lẫn `origin`.
- * 4. Tạo commit `chore(release): 47-web vX.Y.Z` (không gắn `[skip ci]`) + annotated tag `vX.Y.Z`.
- * 5. Đẩy nhánh `main` và tag `vX.Y.Z` lên `origin` để kích hoạt `.github/workflows/gemini-release-notify.yml`.
+ * Safe workflow:
+ * 1. Verify current branch is `main` and working tree is clean (0 uncommitted changes).
+ * 2. Bump `version` in `package.json` (and sync `package-lock.json` if present).
+ * 3. Verify tag `vX.Y.Z` does not exist locally or on `origin`.
+ * 4. Create commit `chore(release): 47-web vX.Y.Z` (without `[skip ci]`) + annotated tag `vX.Y.Z`.
+ * 5. Push `main` and tag `vX.Y.Z` to `origin` to trigger `.github/workflows/gemini-release-notify.yml`.
  */
 
 import fs from 'node:fs';
@@ -73,21 +73,21 @@ export function parseReleaseArgs(argv) {
 function main() {
   const { bumpType, description, dryRun, help } = parseReleaseArgs(process.argv.slice(2));
   if (help) {
-    console.log('Usage: npm run release -- [patch|minor|major] "Mô tả bản cập nhật" [--dry-run]');
+    console.log('Usage: npm run release -- [patch|minor|major] "Release description" [--dry-run]');
     return;
   }
 
   const rootDir = process.cwd();
   const branch = runGit(['rev-parse', '--abbrev-ref', 'HEAD'], rootDir).trim();
   if (branch !== 'main') {
-    console.error(`[release] BLOCKED: Phải đứng trên nhánh "main" để chốt bản mới (hiện tại: "${branch}").`);
+    console.error(`[release] BLOCKED: Must be on branch "main" to cut a release (current: "${branch}").`);
     process.exitCode = 1;
     return;
   }
 
   const dirty = runGit(['status', '--porcelain'], rootDir).trim();
   if (dirty) {
-    console.error('[release] BLOCKED: Working tree chưa sạch. Hãy commit hoặc dọn sạch các tệp sau trước khi chốt bản:');
+    console.error('[release] BLOCKED: Working tree is not clean. Commit or clean the following files before cutting a release:');
     console.error(dirty);
     process.exitCode = 1;
     return;
@@ -99,12 +99,12 @@ function main() {
   const currentVersion = String(pkg.version || '').trim();
   const nextVersion = bumpSemver(currentVersion, bumpType);
   const tagName = `v${nextVersion}`;
-  const releaseNote = description || `Chốt phiên bản mới 47-web ${tagName}`;
+  const releaseNote = description || `Release 47-web ${tagName}`;
   const commitMsg = `chore(release): 47-web ${tagName}`;
 
   const localTagExists = Boolean(runGit(['rev-parse', '-q', '--verify', `refs/tags/${tagName}`], rootDir, true).trim());
   if (localTagExists) {
-    console.error(`[release] BLOCKED: Tag "${tagName}" đã tồn tại ở local.`);
+    console.error(`[release] BLOCKED: Tag "${tagName}" already exists locally.`);
     process.exitCode = 1;
     return;
   }
@@ -113,7 +113,7 @@ function main() {
     runGit(['ls-remote', '--tags', 'origin', `refs/tags/${tagName}`], rootDir, true).trim()
   );
   if (remoteTagExists) {
-    console.error(`[release] BLOCKED: Tag "${tagName}" đã tồn tại trên origin.`);
+    console.error(`[release] BLOCKED: Tag "${tagName}" already exists on origin.`);
     process.exitCode = 1;
     return;
   }
@@ -169,7 +169,7 @@ function main() {
   runGit(['push', 'origin', 'main'], rootDir);
   runGit(['push', 'origin', tagName], rootDir);
 
-  console.log(`[release] ĐÃ CHỐT VÀ ĐẨY PHIÊN BẢN ${tagName} (${currentVersion} -> ${nextVersion})`);
+  console.log(`[release] RELEASED AND PUSHED ${tagName} (${currentVersion} -> ${nextVersion})`);
   console.log('[release] GitHub Release: https://github.com/trduck19-netizen/47-web/releases/tag/' + tagName);
   console.log('[release] Actions Notify: https://github.com/trduck19-netizen/47-web/actions/workflows/gemini-release-notify.yml');
 }

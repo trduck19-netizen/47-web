@@ -1,7 +1,7 @@
 /**
  * Automated Test Suite for Dot 2:
  * - AI CSKH 24/7 + Admin Copilot (BUYER_ADMIN / SELLER_ADMIN)
- * - AI Tự Duyệt Sản Phẩm Gian Hàng (Rule Engine + Gemini JSON)
+ * - AI Auto-Approve Shop Products (Rule Engine + Gemini JSON)
  * - Rule 8, Rule 9, Rule 10, Rule 12 compliance checks
  */
 
@@ -215,7 +215,7 @@ async function run() {
   check('hasGeminiKeyConfigured true when GEMINI_API_KEY set', hasGeminiKeyConfigured({ GEMINI_API_KEY: 'sample_test_key' }), true);
 
   // 3. Layer 1 Deterministic Rules
-  const lureRes = runDeterministicProductRules({ name: 'Acc VIP', description: 'Inbox Zalo để chuyển khoản ngoài không qua sàn', priceCore: 50000 });
+  const lureRes = runDeterministicProductRules({ name: 'Acc VIP', description: 'Inbox Zalo \u0111\u1ec3 chuy\u1ec3n kho\u1ea3n ngo\u00e0i kh\u00f4ng qua s\u00e0n', priceCore: 50000 });
   check('Rule Engine blocks off-platform Telegram/Zalo lure', lureRes.hardReject && lureRes.flags.includes('OFF_PLATFORM_LURE'), true);
 
   const malwareRes = runDeterministicProductRules({ name: 'Tool hack tai khoan & keylogger', description: 'Test', priceCore: 10000 });
@@ -224,7 +224,7 @@ async function run() {
   const badPriceRes = runDeterministicProductRules({ name: 'Clean item', description: 'Valid item', priceCore: 0 });
   check('Rule Engine blocks invalid price <= 0', badPriceRes.hardReject && badPriceRes.flags.includes('INVALID_PRICE_BOUNDS'), true);
 
-  const cleanRuleRes = runDeterministicProductRules({ name: 'Thẻ Garena 50K', description: 'Giao mã tự động chính hãng 0 giây', priceCore: 50000 });
+  const cleanRuleRes = runDeterministicProductRules({ name: 'Th\u1ebb Garena 50K', description: 'Giao m\u00e3 t\u1ef1 \u0111\u1ed9ng ch\u00ednh h\u00e3ng 0 gi\u00e2y', priceCore: 50000 });
   check('Rule Engine passes clean product listing', cleanRuleRes.passed && !cleanRuleRes.hardReject, true);
 
   // 4. Mock D1 + Gemini evaluateSellerProductWithAi
@@ -233,13 +233,13 @@ async function run() {
   db.state.products.set('prod_clean', {
     id: 'prod_clean',
     seller_id: 'sel_1',
-    name: 'Thẻ Zing 20.000đ',
-    category_name: 'Thẻ Game',
+    name: 'Th\u1ebb Zing 20.000\u0111',
+    category_name: 'Th\u1ebb Game',
     product_type: 'digital',
     fulfillment_mode: 'AUTO_VAULT',
     price_core: 20000,
     warranty_hours: 48,
-    description: 'Thẻ Zing chính hãng giao tự động tức thì 0 giây.',
+    description: 'Th\u1ebb Zing ch\u00ednh h\u00e3ng giao t\u1ef1 \u0111\u1ed9ng t\u1ee9c th\u00ec 0 gi\u00e2y.',
     status: 'PENDING_REVIEW',
   });
 
@@ -271,7 +271,7 @@ async function run() {
                     text: JSON.stringify({
                       decision: 'APPROVE',
                       safety_score: 95,
-                      reason_vi: 'Sản phẩm thẻ game hợp lệ, mô tả minh bạch.',
+                      reason_vi: 'S\u1ea3n ph\u1ea9m th\u1ebb game h\u1ee3p l\u1ec7, m\u00f4 t\u1ea3 minh b\u1ea1ch.',
                       reason_en: 'Valid digital game card listing with clear details.',
                       policy_flags: [],
                     }),
@@ -294,13 +294,13 @@ async function run() {
   db.state.products.set('prod_border', {
     id: 'prod_border',
     seller_id: 'sel_1',
-    name: 'Gói dịch vụ đặc biệt',
-    category_name: 'Tiện ích',
+    name: 'G\u00f3i d\u1ecbch v\u1ee5 \u0111\u1eb7c bi\u1ec7t',
+    category_name: 'Ti\u1ec7n \u00edch',
     product_type: 'digital',
     fulfillment_mode: 'MANUAL_SERVICE',
     price_core: 150000,
     warranty_hours: 24,
-    description: 'Hỗ trợ kích hoạt thủ công trong khung giờ hành chính.',
+    description: 'H\u1ed7 tr\u1ee3 k\u00edch ho\u1ea1t th\u1ee7 c\u00f4ng trong khung gi\u1edd h\u00e0nh ch\u00ednh.',
     status: 'PENDING_REVIEW',
   });
   const borderlineRes = await evaluateSellerProductWithAi({
@@ -318,7 +318,7 @@ async function run() {
                     text: JSON.stringify({
                       decision: 'MANUAL',
                       safety_score: 62,
-                      reason_vi: 'Cần Admin kiểm tra chi tiết điều kiện kích hoạt.',
+                      reason_vi: 'C\u1ea7n Admin ki\u1ec3m tra chi ti\u1ebft \u0111i\u1ec1u ki\u1ec7n k\u00edch ho\u1ea1t.',
                       reason_en: 'Requires manual Admin verification of manual fulfillment.',
                       policy_flags: ['MANUAL_VERIFICATION'],
                     }),
@@ -361,7 +361,7 @@ async function run() {
     sender_role: 'BUYER',
     sender_member_id: 'buyer_1',
     sender_display_name: 'Buyer One',
-    body: 'Đơn CGM-P-999 của mình đang ở trạng thái nào ạ?',
+    body: '\u0110\u01a1n CGM-P-999 c\u1ee7a m\u00ecnh \u0111ang \u1edf tr\u1ea1ng th\u00e1i n\u00e0o \u1ea1?',
     is_hidden: 0,
     created_at: new Date().toISOString(),
   });
@@ -385,7 +385,7 @@ async function run() {
                 parts: [
                   {
                     text: JSON.stringify({
-                      reply: 'Đơn ORD-QR-S-999 của bạn hiện đang chờ thanh toán QR (hiệu lực 15 phút). Ngay sau khi chuyển khoản, mã sẽ giao tự động 0 giây.',
+                      reply: '\u0110\u01a1n ORD-QR-S-999 c\u1ee7a b\u1ea1n hi\u1ec7n \u0111ang ch\u1edd thanh to\u00e1n QR (hi\u1ec7u l\u1ef1c 15 ph\u00fat). Ngay sau khi chuy\u1ec3n kho\u1ea3n, m\u00e3 s\u1ebd giao t\u1ef1 \u0111\u1ed9ng 0 gi\u00e2y.',
                       confidence: 92,
                       intent: 'ORDER_STATUS',
                       escalate: false,
@@ -424,7 +424,7 @@ async function run() {
                 parts: [
                   {
                     text: JSON.stringify({
-                      reply: 'Yêu cầu hoàn tiền đã được chuyển Quản trị viên.',
+                      reply: 'Y\u00eau c\u1ea7u ho\u00e0n ti\u1ec1n \u0111\u00e3 \u0111\u01b0\u1ee3c chuy\u1ec3n Qu\u1ea3n tr\u1ecb vi\u00ean.',
                       confidence: 55,
                       intent: 'DISPUTE_REFUND',
                       escalate: true,
@@ -452,7 +452,7 @@ async function run() {
     sender_role: 'ADMIN',
     sender_member_id: 'usr_real_admin',
     sender_display_name: 'Admin',
-    body: 'Chào bạn, Admin đang kiểm tra trực tiếp rồi nhé.',
+    body: 'Ch\u00e0o b\u1ea1n, Admin \u0111ang ki\u1ec3m tra tr\u1ef1c ti\u1ebfp r\u1ed3i nh\u00e9.',
     is_hidden: 0,
     created_at: new Date().toISOString(),
   });
@@ -470,8 +470,8 @@ async function run() {
 
   // 7. Layer 1 Facebook / FB / Messenger off-platform lure + ACTIVE product pre-check guard + Telegram transparency + Seller UI fixes
   const fbRule = runDeterministicProductRules({
-    name: 'Thẻ Garena VIP',
-    description: 'Nhắn Messenger m.me/shopabc hoặc ib fb giá ưu đãi',
+    name: 'Th\u1ebb Garena VIP',
+    description: 'Nh\u1eafn Messenger m.me/shopabc ho\u1eb7c ib fb gi\u00e1 \u01b0u \u0111\u00e3i',
     priceCore: 50000,
     productType: 'digital',
   });
@@ -479,7 +479,7 @@ async function run() {
 
   const tgTitleRule = runDeterministicProductRules({
     name: 'Test AI Mod Telegram',
-    description: 'Giftcode dùng thử bình thường',
+    description: 'Giftcode d\u00f9ng th\u1eed b\u00ecnh th\u01b0\u1eddng',
     priceCore: 99,
     productType: 'digital',
   });
@@ -491,7 +491,7 @@ async function run() {
     productId: 'sprod_active_tg_test',
     sellerId: 'sel_active_1',
     name: 'Test AI Mod Telegram',
-    description: 'Liên hệ Telegram @test123 để mua',
+    description: 'Li\u00ean h\u1ec7 Telegram @test123 \u0111\u1ec3 mua',
     priceCore: 99,
     productType: 'digital',
   });

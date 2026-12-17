@@ -1,7 +1,7 @@
 /**
  * Suite #120 — Wave 3 (Integrations Pre-Activation, FE<->BE Contracts/RBAC/Loops,
- * Migration 0112 Bộ 3 Đồng Bộ D1 + EXPLAIN QUERY PLAN & CI/DevOps Hardening):
- *  1. [P2-01] Migration 0112 Bộ 3 Đồng Bộ D1 (`0112_perf_indexes_and_x402_unique_v1.sql`,
+ * Migration 0112 3-Part D1 Sync + EXPLAIN QUERY PLAN & CI/DevOps Hardening):
+ *  1. [P2-01] Migration 0112 3-Part D1 Sync (`0112_perf_indexes_and_x402_unique_v1.sql`,
  *             `schema/d1_prod_schema.sql`, `scripts/verify-and-apply-d1-migrations.mjs`) +
  *             `uq_sbc_matched_tx` UNIQUE constraint + non-destructive migration script guards.
  *  2. [P2-01] Real SQLite `EXPLAIN QUERY PLAN` verification (ZERO full-table SCAN) across all 10
@@ -78,8 +78,8 @@ function explainDetails(rawDb: any, sql: string, params: any[] = []): string {
 async function main() {
   console.log('=== Suite #120: Wave 3 (Integrations, Contracts/Loops, Migration 0112 & CI/DevOps) ===');
 
-  // 1. Migration 0112 Bộ 3 Đồng Bộ D1 + uq_sbc_matched_tx + migration script hygiene
-  await step('1. [P2-01] Migration 0112 Bộ 3 Đồng Bộ D1, uq_sbc_matched_tx unique guard & safe migration script', async () => {
+  // 1. Migration 0112 3-Part D1 Sync + uq_sbc_matched_tx + migration script hygiene
+  await step('1. [P2-01] Migration 0112 3-Part D1 Sync, uq_sbc_matched_tx unique guard & safe migration script', async () => {
     const migSql = readRepoFile('functions/migrations/0112_perf_indexes_and_x402_unique_v1.sql');
     const prodSchema = readRepoFile('schema/d1_prod_schema.sql');
     const migrateScript = readRepoFile('scripts/verify-and-apply-d1-migrations.mjs');
@@ -345,7 +345,7 @@ async function main() {
         partner_id: 'ORD-GHTK-W3-1',
         status_id: '5',
         action_time: new Date().toISOString(),
-        reason: 'Đã giao hàng',
+        reason: 'Delivered',
       }).toString();
       const whRes = await shippingWebhookApi.onRequestPost({
         request: new Request(`${ORIGIN}/api/webhooks/shipping/ghtk?secret=${encodeURIComponent(SHIPPING_WEBHOOK_SECRET)}`, {

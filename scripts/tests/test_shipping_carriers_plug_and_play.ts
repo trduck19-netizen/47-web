@@ -37,10 +37,10 @@ function createSqliteD1() {
       payment_method, payment_status, shipping_status, customer_name, customer_phone,
       shipping_address, status
     ) VALUES (
-      'ORD-PHYS-1001', 'ORD-PHYS-1001', 'prod_phys_1', 'Bàn Phím Cơ Không Dây', 'physical',
+      'ORD-PHYS-1001', 'ORD-PHYS-1001', 'prod_phys_1', 'Wireless Mechanical Keyboard', 'physical',
       1, 450000, 450000, 24000, 474000,
-      'wallet', 'PAID', 'PENDING', 'Nguyễn Văn A', '0901234567',
-      '100 Cầu Giấy, Hà Nội', 'PROCESSING'
+      'wallet', 'PAID', 'PENDING', 'Nguyen Van A', '0901234567',
+      '100 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i', 'PROCESSING'
     );
   `);
   return { db, sqlite };
@@ -75,11 +75,11 @@ async function runTests() {
     assert.equal(await decryptShippingSecret(cipher, TEST_AES_KEY), 'sample_ghtk_token_9876543210');
 
     // 2. Full 63-province VTP lookup
-    assert.equal(resolveVietnamProvince('123 Cầu Giấy, Hà Nội').id, 1);
-    assert.equal(resolveVietnamProvince('Quận 1, TP.HCM').id, 2);
-    assert.equal(resolveVietnamProvince('Hải Châu, Đà Nẵng').id, 4);
-    assert.equal(resolveVietnamProvince('Thành phố Cà Mau').id, 16);
-    assert.equal(resolveVietnamProvince('TP Yên Bái').id, 63);
+    assert.equal(resolveVietnamProvince('123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i').id, 1);
+    assert.equal(resolveVietnamProvince('Qu\u1eadn 1, TP.HCM').id, 2);
+    assert.equal(resolveVietnamProvince('H\u1ea3i Ch\u00e2u, \u0110\u00e0 N\u1eb5ng').id, 4);
+    assert.equal(resolveVietnamProvince('Th\u00e0nh ph\u1ed1 C\u00e0 Mau').id, 16);
+    assert.equal(resolveVietnamProvince('TP Y\u00ean B\u00e1i').id, 63);
 
     // 3. Admin Shipping Config API: 401 without auth
     const unauthCfg = await adminShippingConfigApi.onRequestGet({
@@ -103,8 +103,8 @@ async function runTests() {
           webhookSecret: 'sample_ship_webhook_secret_2026',
           senderName: 'Kho Trung Tam Mall',
           senderPhone: '0900000001',
-          senderProvince: 'Hà Nội',
-          senderDistrict: 'Cầu Giấy',
+          senderProvince: 'H\u00e0 N\u1ed9i',
+          senderDistrict: 'C\u1ea7u Gi\u1ea5y',
         }),
       }),
       env: { DB: db, ADMIN_API_KEY: TEST_ADMIN_KEY, ADMIN_SYNC_SECRET: TEST_ADMIN_KEY, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
@@ -150,7 +150,7 @@ async function runTests() {
       }
       if (url.includes('partner.viettelpost.vn/v2/order/getPrice')) {
         const body = JSON.parse(String(init?.body || '{}'));
-        assert.equal(body.RECEIVER_PROVINCE, 4, 'Viettel Post must map Đà Nẵng to province ID 4');
+        assert.equal(body.RECEIVER_PROVINCE, 4, 'Viettel Post must map Da Nang to province ID 4');
         return new Response(JSON.stringify({ status: 200, error: false, data: { MONEY_TOTAL: 31000, MONEY_FEE_INSURANCE: 0 } }), { status: 200 });
       }
       if (url.includes('partner.viettelpost.vn/v2/order/createOrder')) {
@@ -160,25 +160,25 @@ async function runTests() {
     }) as any;
 
     const envWithD1 = { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY };
-    const ghtkFee = await calculateCarrierFee(envWithD1, { carrier: 'GHTK', province: 'Hà Nội', weightGrams: 500 }, mockFetch);
+    const ghtkFee = await calculateCarrierFee(envWithD1, { carrier: 'GHTK', province: 'H\u00e0 N\u1ed9i', weightGrams: 500 }, mockFetch);
     assert.equal(ghtkFee.payload.success, true);
     assert.equal(ghtkFee.payload.fee, 24000);
 
     const ghnFee = await calculateCarrierFee(
       envWithD1,
-      { carrier: 'GHN', province: 'Hồ Chí Minh', toDistrictId: 1454, toWardCode: '21012', weightGrams: 700 },
+      { carrier: 'GHN', province: 'H\u1ed3 Ch\u00ed Minh', toDistrictId: 1454, toWardCode: '21012', weightGrams: 700 },
       mockFetch
     );
     assert.equal(ghnFee.payload.success, true);
     assert.equal(ghnFee.payload.fee, 29500, 'GHN fee must be normalized at top-level fee');
 
-    const vtpFee = await calculateCarrierFee(envWithD1, { carrier: 'VTP', province: 'Đà Nẵng', weightGrams: 500 }, mockFetch);
+    const vtpFee = await calculateCarrierFee(envWithD1, { carrier: 'VTP', province: '\u0110\u00e0 N\u1eb5ng', weightGrams: 500 }, mockFetch);
     assert.equal(vtpFee.payload.success, true);
     assert.equal(vtpFee.payload.fee, 31000);
 
     const ghtkOrder = await createCarrierShipment(
       envWithD1,
-      { orderId: 'ORD-PHYS-1001', carrier: 'GHTK', customerName: 'Test Buyer', customerPhone: '0900000002', destinationAddress: '100 Cầu Giấy, Hà Nội' },
+      { orderId: 'ORD-PHYS-1001', carrier: 'GHTK', customerName: 'Test Buyer', customerPhone: '0900000002', destinationAddress: '100 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i' },
       mockFetch
     );
     assert.equal(ghtkOrder.success, true);
@@ -186,7 +186,7 @@ async function runTests() {
 
     const ghnOrder = await createCarrierShipment(
       envWithD1,
-      { orderId: 'ORD-PHYS-1002', carrier: 'GHN', customerName: 'Test Buyer', customerPhone: '0900000002', destinationAddress: 'Quận 1, TP.HCM', toDistrictId: 1454, toWardCode: '21012' },
+      { orderId: 'ORD-PHYS-1002', carrier: 'GHN', customerName: 'Test Buyer', customerPhone: '0900000002', destinationAddress: 'Qu\u1eadn 1, TP.HCM', toDistrictId: 1454, toWardCode: '21012' },
       mockFetch
     );
     assert.equal(ghnOrder.success, true);
@@ -194,7 +194,7 @@ async function runTests() {
 
     const vtpOrder = await createCarrierShipment(
       envWithD1,
-      { orderId: 'ORD-PHYS-1003', carrier: 'VTP', customerName: 'Test Buyer', customerPhone: '0900000002', destinationAddress: 'Hải Châu, Đà Nẵng' },
+      { orderId: 'ORD-PHYS-1003', carrier: 'VTP', customerName: 'Test Buyer', customerPhone: '0900000002', destinationAddress: 'H\u1ea3i Ch\u00e2u, \u0110\u00e0 N\u1eb5ng' },
       mockFetch
     );
     assert.equal(vtpOrder.success, true);
@@ -223,7 +223,7 @@ async function runTests() {
             carrier: 'GHTK',
             customer_name: 'Buyer',
             customer_phone: '0900000002',
-            destination_address: 'Hà Nội',
+            destination_address: 'H\u00e0 N\u1ed9i',
           }),
         }),
         env: { DB: emptyDbRes.db, ADMIN_API_KEY: TEST_ADMIN_KEY, ADMIN_SYNC_SECRET: TEST_ADMIN_KEY },
@@ -246,7 +246,7 @@ async function runTests() {
           carrier: 'GHTK',
           customer_name: 'Buyer',
           customer_phone: '0900000002',
-          destination_address: 'Hà Nội',
+          destination_address: 'H\u00e0 N\u1ed9i',
           manual_tracking_code: 'S123456.HN1.261204.999999',
           shipping_fee: 24000,
         }),
@@ -272,7 +272,7 @@ async function runTests() {
       request: new Request('https://shop.test/api/webhooks/shipping/ghtk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Shipping-Secret': 'sample_ship_webhook_secret_2026' },
-        body: JSON.stringify({ label_id: 'S123456.HN1.261204.999999', status_id: 5, reason: 'Giao hàng thành công' }),
+        body: JSON.stringify({ label_id: 'S123456.HN1.261204.999999', status_id: 5, reason: 'Delivered successfully' }),
       }),
       env: { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
     } as any);

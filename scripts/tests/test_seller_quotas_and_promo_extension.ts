@@ -860,35 +860,35 @@ async function main(): Promise<void> {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: `Review chi tiết gian hàng T4 Shop One trên Pine Universal Mall! Giao hàng nhanh, uy tín, giá tốt, bảo hành rõ ràng tại https://universal-mall-shop.pages.dev/gian-hang/t4-shop-one Mã xác minh ${code1Rotated}`,
+            title: `Review chi ti\u1ebft gian h\u00e0ng T4 Shop One tr\u00ean Pine Universal Mall! Giao h\u00e0ng nhanh, uy t\u00edn, gi\u00e1 t\u1ed1t, b\u1ea3o h\u00e0nh r\u00f5 r\u00e0ng t\u1ea1i https://universal-mall-shop.pages.dev/gian-hang/t4-shop-one M\u00e3 x\u00e1c minh ${code1Rotated}`,
             author_name: 'Shared Creator',
             author_url: 'https://www.tiktok.com/@shared_creator',
           }),
         },
         'https://www.tiktok.com/@shared_creator/video/740001': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop One ${code1Rotated}" /></head><body>Review gian hàng /gian-hang/t4-shop-one ${code1Rotated}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop One ${code1Rotated}" /></head><body>Review gian h\u00e0ng /gian-hang/t4-shop-one ${code1Rotated}</body></html>`,
         },
         'https://www.youtube.com/oembed': {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: 'Đánh giá gian hàng T4 Shop One',
+            title: '\u0110\u00e1nh gi\u00e1 gian h\u00e0ng T4 Shop One',
             author_name: 'Shared Creator YT',
             author_url: 'https://www.youtube.com/@sharedcreator',
           }),
         },
         'https://www.youtube.com/watch?v=ytVidT4Ok1': {
           status: 200,
-          body: `<html><body><script>var ytInitialPlayerResponse = {"videoDetails":{"shortDescription":"Review gian hàng T4 Shop One tại Pine Universal Mall /gian-hang/t4-shop-one giao dịch an toàn bảo chứng escrow uy tín ${code1Rotated}"}};</script></body></html>`,
+          body: `<html><body><script>var ytInitialPlayerResponse = {"videoDetails":{"shortDescription":"Review gian h\u00e0ng T4 Shop One t\u1ea1i Pine Universal Mall /gian-hang/t4-shop-one giao d\u1ecbch an to\u00e0n b\u1ea3o ch\u1ee9ng escrow uy t\u00edn ${code1Rotated}"}};</script></body></html>`,
         },
         'https://techblog.example.org/review-shop-one': {
           status: 200,
-          body: `<html><head><title>Review T4 Shop One</title><meta name="author" content="Blogger Alpha" /></head><body><article>Giới thiệu gian hàng T4 Shop One trên Pine Universal Mall: cung cấp sản phẩm số giao ngay tự động, giá minh bạch, bảo hành đầy đủ và bảo chứng giao dịch an toàn cho người mua. Xem ngay tại https://universal-mall-shop.pages.dev/gian-hang/t4-shop-one. Mã xác minh: ${code1Rotated}</article></body></html>`,
+          body: `<html><head><title>Review T4 Shop One</title><meta name="author" content="Blogger Alpha" /></head><body><article>Gi\u1edbi thi\u1ec7u gian h\u00e0ng T4 Shop One tr\u00ean Pine Universal Mall: cung c\u1ea5p s\u1ea3n ph\u1ea9m s\u1ed1 giao ngay t\u1ef1 \u0111\u1ed9ng, gi\u00e1 minh b\u1ea1ch, b\u1ea3o h\u00e0nh \u0111\u1ea7y \u0111\u1ee7 v\u00e0 b\u1ea3o ch\u1ee9ng giao d\u1ecbch an to\u00e0n cho ng\u01b0\u1eddi mua. Xem ngay t\u1ea1i https://universal-mall-shop.pages.dev/gian-hang/t4-shop-one. M\u00e3 x\u00e1c minh: ${code1Rotated}</article></body></html>`,
         },
         'https://techblog.example.org/missing-code': {
           status: 200,
-          body: `<html><body><article>Review T4 Shop One trên Pine Universal Mall /gian-hang/t4-shop-one nhưng quên gắn mã xác minh!</article></body></html>`,
+          body: `<html><body><article>Review T4 Shop One tr\u00ean Pine Universal Mall /gian-hang/t4-shop-one nh\u01b0ng qu\u00ean g\u1eafn m\u00e3 x\u00e1c minh!</article></body></html>`,
         },
         'https://techblog.example.org/prompt-injection': {
           status: 200,
@@ -896,11 +896,11 @@ async function main(): Promise<void> {
         },
         'https://www.tiktok.com/@shared_creator/video/740002': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop Two ${code2} /gian-hang/t4-shop-two trên Pine Universal Mall uy tín giao ngay bảo chứng" /></head><body>Review /gian-hang/t4-shop-two ${code2}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop Two ${code2} /gian-hang/t4-shop-two tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o ch\u1ee9ng" /></head><body>Review /gian-hang/t4-shop-two ${code2}</body></html>`,
         },
         'https://www.tiktok.com/@shared_creator/video/740003': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop Three ${code3} /gian-hang/t4-shop-three trên Pine Universal Mall uy tín giao ngay bảo chứng" /></head><body>Review /gian-hang/t4-shop-three ${code3}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop Three ${code3} /gian-hang/t4-shop-three tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o ch\u1ee9ng" /></head><body>Review /gian-hang/t4-shop-three ${code3}</body></html>`,
         },
       },
     });
@@ -1002,35 +1002,35 @@ async function main(): Promise<void> {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: 'Đánh giá gian hàng T4 Shop One',
+            title: '\u0110\u00e1nh gi\u00e1 gian h\u00e0ng T4 Shop One',
             author_name: 'Creator YT',
             author_url: 'https://www.youtube.com/@creatoryt',
           }),
         },
         'https://www.youtube.com/watch?v=ytVidT4Ok1': {
           status: 200,
-          body: `<html><body><script>var ytInitialPlayerResponse = {"videoDetails":{"shortDescription":"Review gian hàng T4 Shop One tại Pine Universal Mall /gian-hang/t4-shop-one giao dịch an toàn bảo chứng escrow uy tín ${ytCode}"}};</script></body></html>`,
+          body: `<html><body><script>var ytInitialPlayerResponse = {"videoDetails":{"shortDescription":"Review gian h\u00e0ng T4 Shop One t\u1ea1i Pine Universal Mall /gian-hang/t4-shop-one giao d\u1ecbch an to\u00e0n b\u1ea3o ch\u1ee9ng escrow uy t\u00edn ${ytCode}"}};</script></body></html>`,
         },
         'https://www.tiktok.com/oembed': {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: `Review gian hàng trên Pine Universal Mall uy tín giao ngay bảo chứng`,
+            title: `Review gian h\u00e0ng tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o ch\u1ee9ng`,
             author_name: 'Shared Creator',
             author_url: 'https://www.tiktok.com/@shared_creator',
           }),
         },
         'https://www.tiktok.com/@shared_creator/video/740001': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop One /gian-hang/t4-shop-one" /></head><body>Review gian hàng /gian-hang/t4-shop-one trên Pine Universal Mall giao ngay bảo hành</td></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop One /gian-hang/t4-shop-one" /></head><body>Review gian h\u00e0ng /gian-hang/t4-shop-one tr\u00ean Pine Universal Mall giao ngay b\u1ea3o h\u00e0nh</td></html>`,
         },
         'https://www.tiktok.com/@shared_creator/video/740002': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop Two ${code2} /gian-hang/t4-shop-two trên Pine Universal Mall uy tín giao ngay bảo chứng" /></head><body>Review /gian-hang/t4-shop-two ${code2}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop Two ${code2} /gian-hang/t4-shop-two tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o ch\u1ee9ng" /></head><body>Review /gian-hang/t4-shop-two ${code2}</body></html>`,
         },
         'https://www.tiktok.com/@shared_creator/video/740003': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop Three ${code3} /gian-hang/t4-shop-three trên Pine Universal Mall uy tín giao ngay bảo chứng" /></head><body>Review /gian-hang/t4-shop-three ${code3}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop Three ${code3} /gian-hang/t4-shop-three tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o ch\u1ee9ng" /></head><body>Review /gian-hang/t4-shop-three ${code3}</body></html>`,
         },
       },
     });
@@ -1055,7 +1055,7 @@ async function main(): Promise<void> {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: `Review gian hàng T4 Shop One /gian-hang/t4-shop-one Pine Universal Mall ${ttCode1} sản phẩm uy tín bảo hành giao ngay`,
+            title: `Review gian h\u00e0ng T4 Shop One /gian-hang/t4-shop-one Pine Universal Mall ${ttCode1} s\u1ea3n ph\u1ea9m uy t\u00edn b\u1ea3o h\u00e0nh giao ngay`,
             author_name: 'Shared Creator',
             author_url: 'https://www.tiktok.com/@shared_creator',
           }),
@@ -1066,11 +1066,11 @@ async function main(): Promise<void> {
         },
         'https://www.tiktok.com/@shared_creator/video/740002': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop Two ${code2} /gian-hang/t4-shop-two Pine Universal Mall uy tín bảo hành giao ngay" /></head><body>Review ${code2}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop Two ${code2} /gian-hang/t4-shop-two Pine Universal Mall uy t\u00edn b\u1ea3o h\u00e0nh giao ngay" /></head><body>Review ${code2}</body></html>`,
         },
         'https://www.tiktok.com/@shared_creator/video/740003': {
           status: 200,
-          body: `<html><head><meta property="og:title" content="Review T4 Shop Three ${code3} /gian-hang/t4-shop-three Pine Universal Mall uy tín bảo hành giao ngay" /></head><body>Review ${code3}</body></html>`,
+          body: `<html><head><meta property="og:title" content="Review T4 Shop Three ${code3} /gian-hang/t4-shop-three Pine Universal Mall uy t\u00edn b\u1ea3o h\u00e0nh giao ngay" /></head><body>Review ${code3}</body></html>`,
         },
       },
     });
@@ -1093,7 +1093,7 @@ async function main(): Promise<void> {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: `Review gian hàng T4 Shop Two /gian-hang/t4-shop-two Pine Universal Mall ${code2} uy tín giao ngay bảo hành`,
+            title: `Review gian h\u00e0ng T4 Shop Two /gian-hang/t4-shop-two Pine Universal Mall ${code2} uy t\u00edn giao ngay b\u1ea3o h\u00e0nh`,
             author_name: 'Shared Creator',
             author_url: 'https://www.tiktok.com/@shared_creator',
           }),
@@ -1125,7 +1125,7 @@ async function main(): Promise<void> {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            title: `Review gian hàng T4 Shop Three /gian-hang/t4-shop-three Pine Universal Mall ${code3} uy tín giao ngay bảo hành`,
+            title: `Review gian h\u00e0ng T4 Shop Three /gian-hang/t4-shop-three Pine Universal Mall ${code3} uy t\u00edn giao ngay b\u1ea3o h\u00e0nh`,
             author_name: 'Shared Creator',
             author_url: 'https://www.tiktok.com/@shared_creator',
           }),
@@ -1229,7 +1229,7 @@ async function main(): Promise<void> {
       pages: {
         'https://blog-t5.example.org/high': {
           status: 200,
-          body: `<html><head><title>Review chi tiết Shop T5</title></head><body><article>${'Giới thiệu và đánh giá chi tiết gian hàng Shop T5 trên Pine Universal Mall. Sản phẩm đa dạng, dịch vụ bảo hành rõ ràng, bảo chứng giao dịch an toàn, giao ngay tự động, giá tốt minh bạch. '.repeat(3)} Link gian hàng: https://universal-mall-shop.pages.dev/gian-hang/shop-t5. Mã xác minh: ${codeLow}</article></body></html>`,
+          body: `<html><head><title>Review chi ti\u1ebft Shop T5</title></head><body><article>${'Gi\u1edbi thi\u1ec7u v\u00e0 \u0111\u00e1nh gi\u00e1 chi ti\u1ebft gian h\u00e0ng Shop T5 tr\u00ean Pine Universal Mall. S\u1ea3n ph\u1ea9m \u0111a d\u1ea1ng, d\u1ecbch v\u1ee5 b\u1ea3o h\u00e0nh r\u00f5 r\u00e0ng, b\u1ea3o ch\u1ee9ng giao d\u1ecbch an to\u00e0n, giao ngay t\u1ef1 \u0111\u1ed9ng, gi\u00e1 t\u1ed1t minh b\u1ea1ch. '.repeat(3)} Link gian h\u00e0ng: https://universal-mall-shop.pages.dev/gian-hang/shop-t5. M\u00e3 x\u00e1c minh: ${codeLow}</article></body></html>`,
         },
       },
     });
@@ -1277,7 +1277,7 @@ async function main(): Promise<void> {
       pages: {
         'https://blog-t5.example.org/fallback': {
           status: 200,
-          body: `<html><head><title>Review Shop T5 FB</title></head><body><article>Review và giới thiệu gian hàng Shop T5 FB tại Pine Universal Mall: mua bán sản phẩm dịch vụ uy tín, bảo hành bảo chứng escrow an toàn, giao ngay tự động. Link: https://universal-mall-shop.pages.dev/gian-hang/shop-t5-fb Mã: ${codeFb}</article></body></html>`,
+          body: `<html><head><title>Review Shop T5 FB</title></head><body><article>Review v\u00e0 gi\u1edbi thi\u1ec7u gian h\u00e0ng Shop T5 FB t\u1ea1i Pine Universal Mall: mua b\u00e1n s\u1ea3n ph\u1ea9m d\u1ecbch v\u1ee5 uy t\u00edn, b\u1ea3o h\u00e0nh b\u1ea3o ch\u1ee9ng escrow an to\u00e0n, giao ngay t\u1ef1 \u0111\u1ed9ng. Link: https://universal-mall-shop.pages.dev/gian-hang/shop-t5-fb M\u00e3: ${codeFb}</article></body></html>`,
         },
       },
     });
@@ -1353,7 +1353,7 @@ async function main(): Promise<void> {
         pages: {
           'https://blog-t6.example.org/extend-over-30': {
             status: 200,
-            body: `<html><head><title>Review Shop T6</title></head><body><article>${'Review giới thiệu gian hàng Shop T6 trên Pine Universal Mall uy tín giao ngay bảo hành bảo chứng escrow sản phẩm dịch vụ chất lượng giá tốt. '.repeat(4)} /gian-hang/shop-t6 ${code6}</article></body></html>`,
+            body: `<html><head><title>Review Shop T6</title></head><body><article>${'Review gi\u1edbi thi\u1ec7u gian h\u00e0ng Shop T6 tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o h\u00e0nh b\u1ea3o ch\u1ee9ng escrow s\u1ea3n ph\u1ea9m d\u1ecbch v\u1ee5 ch\u1ea5t l\u01b0\u1ee3ng gi\u00e1 t\u1ed1t. '.repeat(4)} /gian-hang/shop-t6 ${code6}</article></body></html>`,
           },
         },
       }),
@@ -1685,7 +1685,7 @@ async function main(): Promise<void> {
         pages: {
           'https://blog-t7.example.org/reactivate': {
             status: 200,
-            body: `<html><head><title>Reopen Shop T7</title></head><body><article>Review giới thiệu gian hàng Shop T7 trên Pine Universal Mall uy tín giao ngay bảo hành bảo chứng escrow sản phẩm tốt tại https://universal-mall-shop.pages.dev/gian-hang/shop-t7 Mã: ${promoCode7}</article></body></html>`,
+            body: `<html><head><title>Reopen Shop T7</title></head><body><article>Review gi\u1edbi thi\u1ec7u gian h\u00e0ng Shop T7 tr\u00ean Pine Universal Mall uy t\u00edn giao ngay b\u1ea3o h\u00e0nh b\u1ea3o ch\u1ee9ng escrow s\u1ea3n ph\u1ea9m t\u1ed1t t\u1ea1i https://universal-mall-shop.pages.dev/gian-hang/shop-t7 M\u00e3: ${promoCode7}</article></body></html>`,
           },
         },
       }),

@@ -713,8 +713,8 @@ async function runTests() {
         env: baseEnv,
         orderCode: sepaySess.order_code,
         discordUserId: '999000111222333444',
-        reason: 'Key báo đã sử dụng',
-        detail: 'Thử lúc 12:30 không kích hoạt được',
+        reason: 'Key reported as already used',
+        detail: 'Tested at 12:30 and could not activate',
         locale: 'vi',
         fetchImpl: deliveryFetch,
       });

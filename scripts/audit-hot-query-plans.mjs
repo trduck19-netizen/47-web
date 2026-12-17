@@ -1,5 +1,5 @@
 /**
- * Read-Only Hot Query EXPLAIN QUERY PLAN Auditor (Nhóm 4)
+ * Read-Only Hot Query EXPLAIN QUERY PLAN Auditor (Group 4)
  *
  * Executes read-only `SELECT COUNT(*)` and `EXPLAIN QUERY PLAN` against remote
  * Cloudflare D1 `47webdanganh` via Wrangler CLI (unsetting CLOUDFLARE_API_TOKEN

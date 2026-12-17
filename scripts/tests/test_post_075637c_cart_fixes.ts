@@ -96,11 +96,11 @@ function seedFixtureCatalog(raw: any, users: Array<{ id: string; token: string }
   }
 
   for (const [id, name, price] of [
-    ['prod_a', 'Gói A (HKH)', 20],
-    ['prod_b', 'Gói B (Shadow Fight)', 35],
-    ['prod_c', 'Gói C (Mới Thêm)', 50],
-    ['prod_d', 'Gói D (Độc Lập)', 75],
-    ['prod_orphan', 'Gói Mồ Côi', 15],
+    ['prod_a', 'Pack A (HKH)', 20],
+    ['prod_b', 'Pack B (Shadow Fight)', 35],
+    ['prod_c', 'Pack C (Newly Added)', 50],
+    ['prod_d', 'Pack D (Standalone)', 75],
+    ['prod_orphan', 'Orphan Pack', 15],
   ] as const) {
     raw
       .prepare(
@@ -281,10 +281,10 @@ function wrapD1Faults(db: any, hooks: { onBeforeBatch?: (stmts: any[]) => Promis
   };
 }
 
-const ITEM_A = { productId: 'prod_a', productName: 'Gói A (HKH)', priceCore: 20, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
-const ITEM_B = { productId: 'prod_b', productName: 'Gói B (Shadow Fight)', priceCore: 35, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
-const ITEM_C = { productId: 'prod_c', productName: 'Gói C (Mới Thêm)', priceCore: 50, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
-const ITEM_D = { productId: 'prod_d', productName: 'Gói D (Độc Lập)', priceCore: 75, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
+const ITEM_A = { productId: 'prod_a', productName: 'Pack A (HKH)', priceCore: 20, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
+const ITEM_B = { productId: 'prod_b', productName: 'Pack B (Shadow Fight)', priceCore: 35, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
+const ITEM_C = { productId: 'prod_c', productName: 'Pack C (Newly Added)', priceCore: 50, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
+const ITEM_D = { productId: 'prod_d', productName: 'Pack D (Standalone)', priceCore: 75, sellerId: 'sel_50', sellerName: 'Shop Suite 50', quantity: 1 };
 
 async function main() {
   console.log('\n=== Post-075637c Cart Fixes Verification Suite (#50, Real Handlers + D1 Prod Schema SQLite) ===');
@@ -823,7 +823,7 @@ async function main() {
           if (force401) return new Response(JSON.stringify({ success: false, message: 'Expired' }), { status: 401 });
           if (method === 'PUT') putUrlsSeen.push(path);
           if (rejectC400 && method === 'POST' && path === '/api/cart/items' && String(init?.body || '').includes('prod_c')) {
-            return new Response(JSON.stringify({ success: false, error_code: 'OUT_OF_STOCK', message: 'Sản phẩm C hết hàng' }), { status: 400 });
+            return new Response(JSON.stringify({ success: false, error_code: 'OUT_OF_STOCK', message: 'Product C is out of stock' }), { status: 400 });
           }
           return 'pass';
         },
@@ -1071,13 +1071,13 @@ async function main() {
       raw
         .prepare(
           `INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, product_type, weight_grams, created_at, updated_at)
-           VALUES ('ci_rowless_1', 'usr_50_rowless', 'prod_a', 'sel_50', 'Gói A (HKH)', 20, 1, 'digital', 0, ?, ?)`
+           VALUES ('ci_rowless_1', 'usr_50_rowless', 'prod_a', 'sel_50', 'Pack A (HKH)', 20, 1, 'digital', 0, ?, ?)`
         )
         .run(nowIso, nowIso);
       raw
         .prepare(
           `INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, product_type, weight_grams, created_at, updated_at)
-           VALUES ('ci_rowless_orphan', 'usr_50_rowless', 'prod_deleted_missing', 'sel_50', 'Mồ Côi', 5, 1, 'digital', 0, ?, ?)`
+           VALUES ('ci_rowless_orphan', 'usr_50_rowless', 'prod_deleted_missing', 'sel_50', 'Orphan', 5, 1, 'digital', 0, ?, ?)`
         )
         .run(nowIso, nowIso);
 

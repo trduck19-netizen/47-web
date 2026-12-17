@@ -737,8 +737,8 @@ async function main() {
     }
 
     // Explicit language propagation into getProductPackages & groupStoreProductsByGame while keeping seller-authored text intact
-    const shopTitle = 'Gói Nạp Shadow Fight 4 — Shop AnhLinh Đặc Biệt';
-    const customNote = 'Tặng kèm hướng dẫn riêng của shop';
+    const shopTitle = 'G\u00f3i N\u1ea1p Shadow Fight 4 — Shop AnhLinh \u0110\u1eb7c Bi\u1ec7t';
+    const customNote = 'T\u1eb7ng k\u00e8m h\u01b0\u1edbng d\u1eabn ri\u00eang c\u1ee7a shop';
     const sampleProducts: any[] = [
       {
         id: 'p1',
@@ -748,19 +748,19 @@ async function main() {
         current_price: 9,
         original_price: 99,
         stock_quantity: 2,
-        package_type: 'Gói nạp game',
-        description: 'Mô tả nguyên bản của shop',
+        package_type: 'G\u00f3i n\u1ea1p game',
+        description: 'M\u00f4 t\u1ea3 nguy\u00ean b\u1ea3n c\u1ee7a shop',
       },
       {
         id: 'p2',
-        title: 'Gói VIP 2 Shadow Fight 4',
+        title: 'G\u00f3i VIP 2 Shadow Fight 4',
         game_slug: 'shadow-fight-4',
         game_name: 'Shadow Fight 4',
         current_price: 19,
         original_price: 199,
         stock_quantity: 3,
         package_type: customNote,
-        description: 'Mô tả gói 2',
+        description: 'M\u00f4 t\u1ea3 g\u00f3i 2',
       },
     ];
     const groupedEn = groupStoreProductsByGame(sampleProducts, 'en');
@@ -769,12 +769,12 @@ async function main() {
     assert.equal(groupedEn[0].packages?.[0]?.name, shopTitle, 'Proper shop package name preserved in EN');
     assert.equal(groupedEn[0].packages?.[0]?.note, 'Game top-up pack', 'Generic package note switches to EN immediately');
     assert.equal(groupedEn[0].packages?.[1]?.note, customNote, 'Custom shop-authored note preserved verbatim in EN');
-    assert.equal(groupedVi[0].packages?.[0]?.note, 'Gói nạp game', 'Generic package note switches back to VI immediately');
+    assert.equal(groupedVi[0].packages?.[0]?.note, 'G\u00f3i n\u1ea1p game', 'Generic package note switches back to VI immediately');
 
     const pkgsEn = getProductPackages(groupedVi[0], 'en');
     assert.equal(pkgsEn[0].note, 'Game top-up pack', 'getProductPackages(product, "en") re-localizes standard note immediately');
-    assert.equal(localizePackageNote('Xử lý tiêu chuẩn', 'en'), 'Standard processing');
-    assert.equal(localizePackageNote('Standard processing', 'vi'), 'Xử lý tiêu chuẩn');
+    assert.equal(localizePackageNote('X\u1eed l\u00fd ti\u00eau chu\u1ea9n', 'en'), 'Standard processing');
+    assert.equal(localizePackageNote('Standard processing', 'vi'), 'X\u1eed l\u00fd ti\u00eau chu\u1ea9n');
 
     // Extractor contract sanity check: returns separated UTF-8 fields + perFileRatchet key
     const sampleMetrics = extractReleaseMetrics(path.join(REPO_ROOT, 'docs'), '387393f');

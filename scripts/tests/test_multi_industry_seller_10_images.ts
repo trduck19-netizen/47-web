@@ -227,8 +227,8 @@ async function main() {
       'usr_seller_owner',
       'Nova Lifestyle Flagship',
       'nova-lifestyle',
-      'Freeship toàn quốc hôm nay',
-      JSON.stringify(['Hàng Mới Về', 'Phụ Kiện Công Nghệ']),
+      'Freeship to\u00e0n qu\u1ed1c h\u00f4m nay',
+      JSON.stringify(['H\u00e0ng M\u1edbi V\u1ec1', 'Ph\u1ee5 Ki\u1ec7n C\u00f4ng Ngh\u1ec7']),
       nowIso,
       nowIso
     );
@@ -317,14 +317,14 @@ async function main() {
         Authorization: `Bearer ${sellerToken}`,
       },
       body: JSON.stringify({
-        name: 'Áo Polo 11 Ảnh Quá Trần',
+        name: '\u00c1o Polo 11 \u1ea2nh Qu\u00e1 Tr\u1ea7n',
         industry_id: 'fashion',
         images: elevenImgs,
         price_core: 120,
         fulfillment_mode: 'SHIPPING',
         stock_quantity: 10,
         weight_grams: 350,
-        warehouse_address: 'Kho Cầu Giấy, Hà Nội',
+        warehouse_address: 'Kho C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
       }),
     }),
     env,
@@ -342,10 +342,10 @@ async function main() {
         Authorization: `Bearer ${sellerToken}`,
       },
       body: JSON.stringify({
-        name: 'Áo Polo Nam Cotton Pima Flagship',
+        name: '\u00c1o Polo Nam Cotton Pima Flagship',
         industry_id: 'fashion',
-        category_name: 'Thời Trang & Phụ Kiện',
-        shop_category: 'Hàng Mới Về',
+        category_name: 'Th\u1eddi Trang & Ph\u1ee5 Ki\u1ec7n',
+        shop_category: 'H\u00e0ng M\u1edbi V\u1ec1',
         sku: 'POLO-PIMA-01',
         images: uploadedUrls,
         price_core: 150,
@@ -354,16 +354,16 @@ async function main() {
         is_featured: true,
         fulfillment_mode: 'SHIPPING',
         weight_grams: 350,
-        warehouse_address: 'Kho Cầu Giấy, Hà Nội',
+        warehouse_address: 'Kho C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
         variants: [
-          { id: 'var_m', name: 'Trắng - Size M', price_core: 150, stock_quantity: 12 },
-          { id: 'var_l', name: 'Đen - Size L', price_core: 180, stock_quantity: 13 },
+          { id: 'var_m', name: 'Tr\u1eafng - Size M', price_core: 150, stock_quantity: 12 },
+          { id: 'var_l', name: '\u0110en - Size L', price_core: 180, stock_quantity: 13 },
         ],
         specs: [
-          { label: 'Chất liệu', value: '100% Cotton Pima' },
-          { label: 'Xuất xứ', value: 'Việt Nam' },
+          { label: 'Ch\u1ea5t li\u1ec7u', value: '100% Cotton Pima' },
+          { label: 'Xu\u1ea5t x\u1ee9', value: 'Vi\u1ec7t Nam' },
         ],
-        buyer_note_prompt: 'Ghi chú chiều cao/cân nặng để shop tư vấn chuẩn form',
+        buyer_note_prompt: 'Ghi ch\u00fa chi\u1ec1u cao/c\u00e2n n\u1eb7ng \u0111\u1ec3 shop t\u01b0 v\u1ea5n chu\u1ea9n form',
       }),
     }),
     env,
@@ -391,7 +391,7 @@ async function main() {
     firstSellerProd?.images?.length === 10 &&
       firstSellerProd?.variants?.length === 2 &&
       firstSellerProd?.specs?.length === 2 &&
-      firstSellerProd?.shop_category === 'Hàng Mới Về' &&
+      firstSellerProd?.shop_category === 'H\u00e0ng M\u1edbi V\u1ec1' &&
       firstSellerProd?.industry_id === 'fashion',
     true
   );
@@ -458,7 +458,7 @@ async function main() {
       },
       body: JSON.stringify({
         code: 'SHOP30K',
-        title: 'Giảm 30 Core đơn từ 100 Core',
+        title: 'Gi\u1ea3m 30 Core \u0111\u01a1n t\u1eeb 100 Core',
         discount_type: 'FIXED',
         discount_value: 30,
         min_order_core: 100,
@@ -482,7 +482,7 @@ async function main() {
     pubStoreJson.store?.total_products === 1 &&
       pubStoreJson.store?.vouchers?.length === 1 &&
       pubStoreJson.store?.vouchers[0].code === 'SHOP30K' &&
-      pubStoreJson.store?.shop_categories?.includes('Hàng Mới Về'),
+      pubStoreJson.store?.shop_categories?.includes('H\u00e0ng M\u1edbi V\u1ec1'),
     true
   );
 
@@ -495,14 +495,14 @@ async function main() {
         Authorization: `Bearer ${sellerToken}`,
       },
       body: JSON.stringify({
-        name: 'Áo Sơ Mi Bamboo Trắng',
+        name: '\u00c1o S\u01a1 Mi Bamboo Tr\u1eafng',
         industry_id: 'fashion',
         images: [uploadedUrls[0]],
         price_core: 220,
         fulfillment_mode: 'SHIPPING',
         stock_quantity: 10,
         weight_grams: 300,
-        warehouse_address: 'Kho Cầu Giấy, Hà Nội',
+        warehouse_address: 'Kho C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
       }),
     }),
     env,
@@ -516,14 +516,14 @@ async function main() {
         Authorization: `Bearer ${sellerToken}`,
       },
       body: JSON.stringify({
-        name: 'Sản Phẩm Tạm Dừng (Ẩn)',
+        name: 'S\u1ea3n Ph\u1ea9m T\u1ea1m D\u1eebng (\u1ea8n)',
         industry_id: 'fashion',
         images: [uploadedUrls[0]],
         price_core: 150,
         fulfillment_mode: 'SHIPPING',
         stock_quantity: 10,
         weight_grams: 300,
-        warehouse_address: 'Kho Cầu Giấy, Hà Nội',
+        warehouse_address: 'Kho C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
       }),
     }),
     env,
@@ -541,7 +541,7 @@ async function main() {
   const pubStoreJson2: any = await pubStoreRes2.json();
   check('public_store_s1_counts_unpaused_approved_products_accurately', pubStoreJson2.store?.total_products, 2);
 
-  // Buyer purchases Variant 'var_l' ('Đen - Size L', 180 Core) with SHOP30K (-30 Core) + 22,000 GHTK shipping => pays 22,150 Core!
+  // Buyer purchases Variant 'var_l' ('Black - Size L', 180 Core) with SHOP30K (-30 Core) + 22,000 GHTK shipping => pays 22,150 Core!
   sqlite.prepare('UPDATE members SET balance = 50000 WHERE id = ?').run('usr_buyer_01');
   const buyRes = await createBuyerOrder({
     request: new Request('https://universal-mall-shop.pages.dev/api/seller-orders', {
@@ -553,12 +553,12 @@ async function main() {
       body: JSON.stringify({
         product_id: createdProductId,
         variant_id: 'var_l',
-        selected_variant: 'Đen - Size L',
-        buyer_note: '1m75 - 70kg, giao giờ hành chính',
+        selected_variant: '\u0110en - Size L',
+        buyer_note: '1m75 - 70kg, giao gi\u1edd h\u00e0nh ch\u00ednh',
         voucher_code: 'SHOP30K',
-        shipping_name: 'Nguyễn Văn Buyer',
+        shipping_name: 'Nguy\u1ec5n V\u0103n Buyer',
         shipping_phone: '0912345678',
-        shipping_address: '88 Cầu Giấy, Hà Nội',
+        shipping_address: '88 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
         shipping_carrier: 'GHTK',
         shipping_fee: 22000,
       }),
@@ -575,7 +575,7 @@ async function main() {
     buyRes.ok &&
       buyJson.order?.price_core === 22150 &&
       buyJson.order?.voucher_discount_core === 30 &&
-      buyJson.order?.selected_variant === 'Đen - Size L' &&
+      buyJson.order?.selected_variant === '\u0110en - Size L' &&
       Number(buyerRowAfter?.balance) === 27850 &&
       Number(voucherRowAfter?.used_count) === 1,
     true
@@ -593,7 +593,7 @@ async function main() {
         action: 'SHIPPING',
         carrier: 'GHN',
         tracking_code: 'GHN88990011',
-        note: 'Đã bàn giao bưu cục Cầu Giấy',
+        note: '\u0110\u00e3 b\u00e0n giao b\u01b0u c\u1ee5c C\u1ea7u Gi\u1ea5y',
       }),
     }),
     env,
@@ -612,7 +612,7 @@ async function main() {
     shipRes.status === 200 &&
       firstSellerOrder?.status === 'SHIPPING' &&
       firstSellerOrder?.tracking_code === 'GHN88990011' &&
-      firstSellerOrder?.selected_variant === 'Đen - Size L' &&
+      firstSellerOrder?.selected_variant === '\u0110en - Size L' &&
       firstSellerOrder?.voucher_discount_core === 30,
     true
   );
@@ -702,7 +702,7 @@ async function main() {
     waitUntil() {},
   } as any);
 
-  const safeFixtureResp = await createSellerProduct(makeProductContext('POST', `SĐT: ${testPhone}`));
+  const safeFixtureResp = await createSellerProduct(makeProductContext('POST', `S\u0110T: ${testPhone}`));
   const safeFixture = await safeFixtureResp.json() as any;
   check(
     'scam_listing_expired_signal_does_not_reject',
@@ -711,7 +711,7 @@ async function main() {
   );
 
   const rejected = await createSellerProduct(makeProductContext(
-    'POST', `SĐT: ${testPhone}\nSố tài khoản MBBank Test: ${testAccount}`
+    'POST', `S\u0110T: ${testPhone}\nS\u1ed1 t\u00e0i kho\u1ea3n MBBank Test: ${testAccount}`
   ));
   const rejectedJson = await rejected.json() as any;
   const storedBlocked = sqlite.prepare('SELECT status FROM seller_products WHERE id = ?').get(rejectedJson.product_id || '');
@@ -723,19 +723,19 @@ async function main() {
   );
 
   const missingConfiguration = await updateSellerProduct(makeProductContext(
-    'PUT', `Số tài khoản MBBank Test: ${testAccount}`, env, safeFixture.product_id
+    'PUT', `S\u1ed1 t\u00e0i kho\u1ea3n MBBank Test: ${testAccount}`, env, safeFixture.product_id
   ));
   const missingJson = await missingConfiguration.json() as any;
   const storedSafe = sqlite.prepare('SELECT status, description FROM seller_products WHERE id = ?').get(safeFixture.product_id || '');
   check(
     'scam_listing_missing_secret_does_not_apply_edit',
     missingConfiguration.status === 503 && missingJson.code === 'SCAM_SCREENING_UNAVAILABLE' &&
-      storedSafe?.status === 'APPROVED' && storedSafe?.description === `SĐT: ${testPhone}`,
+      storedSafe?.status === 'APPROVED' && storedSafe?.description === `S\u0110T: ${testPhone}`,
     true
   );
 
   const rejectingEdit = await updateSellerProduct(makeProductContext(
-    'PUT', `Số tài khoản MBBank Test: ${testAccount}`, screeningEnv, safeFixture.product_id
+    'PUT', `S\u1ed1 t\u00e0i kho\u1ea3n MBBank Test: ${testAccount}`, screeningEnv, safeFixture.product_id
   ));
   const rejectingEditJson = await rejectingEdit.json() as any;
   const storedEdited = sqlite.prepare('SELECT status FROM seller_products WHERE id = ?').get(safeFixture.product_id || '');
@@ -755,7 +755,7 @@ async function main() {
   };
   const countBeforeFailedScreening = sqlite.prepare('SELECT COUNT(*) AS n FROM seller_products').get()?.n;
   const failedScreening = await createSellerProduct(makeProductContext(
-    'POST', `Số tài khoản MBBank Test: ${testAccount}`, { ...screeningEnv, DB: unavailableDb }
+    'POST', `S\u1ed1 t\u00e0i kho\u1ea3n MBBank Test: ${testAccount}`, { ...screeningEnv, DB: unavailableDb }
   ));
   const failedScreeningJson = await failedScreening.json() as any;
   check(

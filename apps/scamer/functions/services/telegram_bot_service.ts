@@ -1,6 +1,6 @@
 /**
  * Scamer Telegram Bot Check Service
- * - Commands: /start, /help, /check <STK/SĐT/Link/Username>, /gdv <STK/SĐT/Link>
+ * - Commands: /start, /help, /check <BankAcct/Phone/Link/Username>, /gdv <BankAcct/Phone/Link>
  * - Strict webhook secret verification (`X-Telegram-Bot-Api-Secret-Token`)
  * - Never exposes TELEGRAM_BOT_TOKEN in logs or responses (Rule 10)
  */
@@ -27,7 +27,7 @@ export function verifyTelegramWebhookSecret(request: Request, env: Partial<Scame
 
 export function formatTelegramLookupReply(siteName: string, res: Awaited<ReturnType<typeof lookupIdentifier>>): string {
   if (!res.ok) {
-    return `[${siteName}] Không nhận diện được định danh hợp lệ. Vui lòng nhập STK, SĐT, link website/Facebook/Telegram hoặc mã ví Crypto.\nVD: /check 0912345678 hoặc /check MB 190312345678`;
+    return `[${siteName}] Could not detect a valid identifier. Please enter a bank account, phone number, website/Facebook/Telegram link, or Crypto wallet.\nExample: /check 0912345678 or /check MB 190312345678`;
   }
 
   const qVal = res.query?.matched_value || '';
@@ -37,37 +37,37 @@ export function formatTelegramLookupReply(siteName: string, res: Awaited<ReturnT
     const g = res.trusted_gdv;
     const fundFmt = Number(g.insurance_fund_vnd || 0).toLocaleString('vi-VN');
     return [
-      `✅ [${siteName}] XÁC THỰC GDV CÓ QUỸ BẢO HIỂM (REAL)`,
+      `✅ [${siteName}] VERIFIED ESCROW ADMIN WITH INSURANCE FUND (REAL)`,
       `• GDV: ${g.display_name} (${g.gdv_code})`,
-      `• Hạng: ${g.tier} | Quỹ bảo hiểm: ${fundFmt} VNĐ`,
-      `• Khớp chính chủ: ${qVal} (${qType})`,
-      `⚠️ Lưu ý chống Fake Admin: Chỉ giao dịch đúng 100% STK/SĐT/Link có trong hồ sơ bảo hiểm trên web chính thức.`,
+      `• Tier: ${g.tier} | Insurance Fund: ${fundFmt} VND`,
+      `• Official Match: ${qVal} (${qType})`,
+      `⚠️ Anti-Fake Admin Notice: Only transact with the exact 100% bank account/phone/link listed on the official insurance profile.`,
     ].join('\n');
   }
 
   if (res.verdict === 'CONFIRMED_SCAM' || res.verdict === 'HIGH_RISK' || res.verdict === 'CAUTION') {
     const badge =
       res.verdict === 'CONFIRMED_SCAM'
-        ? '🚨 ĐÃ XÁC THỰC LỪA ĐẢO'
+        ? '🚨 CONFIRMED SCAM'
         : res.verdict === 'HIGH_RISK'
-          ? '⚠️ CẢNH BÁO RỦI RO CAO'
-          : '⚠️ CÓ TỐ CÁO CẢNH BÁO';
-    const sourcesStr = (res.summary?.sources || []).join(', ') || 'Cộng đồng';
+          ? '⚠️ HIGH RISK ALERT'
+          : '⚠️ REPORTED CAUTION';
+    const sourcesStr = (res.summary?.sources || []).join(', ') || 'Community';
     const lossFmt = Number(res.summary?.total_loss_vnd || 0).toLocaleString('vi-VN');
     return [
       `${badge} — [${siteName}]`,
-      `• Định danh: ${qVal} (${qType})`,
-      `• Điểm rủi ro: ${res.risk_score}/100`,
-      `• Số hồ sơ tố cáo: ${res.summary?.total_reports || 0} (từ ${res.summary?.source_count || 0} nguồn: ${sourcesStr})`,
-      `• Thiệt hại ghi nhận: ${lossFmt} VNĐ`,
-      `🛑 KHUYẾN CÁO: Tuyệt đối KHÔNG chuyển tiền cho đối tượng này!`,
+      `• Identifier: ${qVal} (${qType})`,
+      `• Risk Score: ${res.risk_score}/100`,
+      `• Scam Reports: ${res.summary?.total_reports || 0} (across ${res.summary?.source_count || 0} sources: ${sourcesStr})`,
+      `• Recorded Loss: ${lossFmt} VND`,
+      `🛑 ADVISORY: Do NOT transfer money to this party!`,
     ].join('\n');
   }
 
   return [
-    `ℹ️ [${siteName}] CHƯA GHI NHẬN TỐ CÁO`,
-    `• Tra cứu: ${qVal} (${qType})`,
-    `• Chưa có dữ liệu tố cáo trên 4 nguồn tổng hợp. Tuy nhiên đây KHÔNG phải cam kết an toàn tuyệt đối — hãy giao dịch qua Quỹ Bảo Hiểm GDV nếu số tiền lớn.`,
+    `ℹ️ [${siteName}] NO SCAM REPORTS RECORDED`,
+    `• Query: ${qVal} (${qType})`,
+    `• No scam reports found across the 4 aggregated sources. However, this is NOT a guarantee of safety — use a Verified Escrow Insurance Fund (GDV) for large transactions.`,
   ].join('\n');
 }
 
@@ -88,10 +88,10 @@ export async function handleTelegramWebhookUpdate(
 
   if (/^\/(start|help)(@\w+)?$/i.test(text)) {
     replyText = [
-      `🛡️ Chào mừng tới Bot Check ${brand.siteName}!`,
-      `Dùng lệnh /check <STK / SĐT / Website / FB / @Telegram / Ví Crypto> để tra cứu tổng hợp từ admin.vn, adminvietnam.vn, checkscam.com.vn, checkscam.vn & cộng đồng.`,
-      `VD: /check 0912345678`,
-      `VD: /check VCB 0123456789`,
+      `🛡️ Welcome to ${brand.siteName} Check Bot!`,
+      `Use /check <BankAcct / Phone / Website / FB / @Telegram / Crypto Wallet> to query aggregated data from admin.vn, adminvietnam.vn, checkscam.com.vn, checkscam.vn & community reports.`,
+      `Example: /check 0912345678`,
+      `Example: /check VCB 0123456789`,
     ].join('\n');
   } else {
     const cmdMatch = text.match(/^\/(check|gdv|scam)(?:@\w+)?\s+(.+)$/i);

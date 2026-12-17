@@ -356,7 +356,7 @@ try {
       newsScopeText: newsScopeEl?.textContent?.trim() || '',
       viewAllText: viewAllEl?.textContent?.trim() || '',
       overflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
-      hasViNavLeak: /Sàn Thương Mại|Tin Tức Game/i.test(bodyText),
+      hasViNavLeak: /S\u00e0n Th\u01b0\u01a1ng M\u1ea1i|Tin T\u1ee9c Game/i.test(bodyText),
     };
   })()`);
 
@@ -401,7 +401,7 @@ try {
       showingMatch: mShowing ? mShowing[0] : '',
       gridTotal: mShowing ? Number(mShowing[1]) : 0,
       allTotal: mShowing ? Number(mShowing[2]) : 0,
-      hasViPaginationLeak: /Đang hiển thị|Trang\\s+\\d+|Tiếp theo|bài viết/i.test(text),
+      hasViPaginationLeak: /\u0110ang hi\u1ec3n th\u1ecb|Trang\\s+\\d+|Ti\u1ebfp theo|b\u00e0i vi\u1ebft/i.test(text),
       hasHeroPlusGridConsistent: text.includes(${JSON.stringify(String(homeNewsTotal))}),
       overflowPx: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
     };
@@ -441,7 +441,7 @@ try {
       lang: document.documentElement.lang,
       hasNewsCards: document.querySelectorAll('[data-testid="mall-home-news-card"]').length,
       scopeText: document.querySelector('[data-testid="mall-news-preview-scope"]')?.textContent?.trim() || '',
-      hasViNavLeak: /Sàn Thương Mại|Tin Tức Game/i.test(text),
+      hasViNavLeak: /S\u00e0n Th\u01b0\u01a1ng M\u1ea1i|Tin T\u1ee9c Game/i.test(text),
     };
   })()`);
   assert.equal(backSnap.lang, 'en');
@@ -452,10 +452,10 @@ try {
   const beforeMutate = await evaluate(`(function(){
     const el = document.querySelector('[data-testid="mall-news-preview-scope"]');
     if (!el) return '';
-    el.textContent = 'Đang hiển thị bản dịch giả lập của Chrome';
+    el.textContent = '\u0110ang hi\u1ec3n th\u1ecb b\u1ea3n d\u1ecbch gi\u1ea3 l\u1eadp c\u1ee7a Chrome';
     return el.textContent;
   })()`);
-  assert.ok(beforeMutate.includes('bản dịch giả lập'));
+  assert.ok(beforeMutate.includes('b\u1ea3n d\u1ecbch gi\u1ea3 l\u1eadp'));
 
   await evaluate(`(function(){
     const enBtn = document.querySelector('[data-lang-option="en"]');
@@ -483,7 +483,7 @@ try {
   log('  ✅ [§1 Back + Re-click EN + Reload] /en/ -> /en/news -> Back -> re-click English DOM recovery -> reload all EN!');
 
   // ---------------------------------------------------------------------------
-  // Test 2: §3 — PublicStoreView dialog "Tìm sản phẩm tương tự" opens SimilarProductsModal on click #1
+  // Test 2: §3 — PublicStoreView dialog "Find similar products" opens SimilarProductsModal on click #1
   // ---------------------------------------------------------------------------
   await send('Page.navigate', { url: `${origin}/gian-hang/${encodeURIComponent(args.storeSlug)}` });
   await waitFor(
@@ -508,7 +508,7 @@ try {
       return true;
     }
     const btns = Array.from(document.querySelectorAll('article button'));
-    const buyBtn = btns.find(b => /Chi tiết|Mua ngay|Xem gói|Buy|Details/i.test(b.textContent || ''));
+    const buyBtn = btns.find(b => /Chi ti\u1ebft|Mua ngay|Xem g\u00f3i|Buy|Details/i.test(b.textContent || ''));
     if (buyBtn) { buyBtn.click(); return true; }
     return false;
   })()`);

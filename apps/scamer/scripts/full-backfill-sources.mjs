@@ -48,17 +48,24 @@ function stripHtml(html) {
     .trim();
 }
 
+function foldVietnameseAscii(raw) {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0111\u0110]/g, 'd');
+}
+
 function parseVietnameseMoney(raw) {
-  const s = String(raw || '').trim().toLowerCase();
+  const s = foldVietnameseAscii(String(raw || '').trim()).toLowerCase();
   if (!s) return 0;
-  const m = s.match(/([0-9]+(?:[.,][0-9]+)*)\s*(tỷ|ty|triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k|đ|vnđ|vnd)?(?![a-zA-ZÀ-ỹ0-9])/i);
+  const m = s.match(/([0-9]+(?:[.,][0-9]+)*)\s*(ty|trieu|tr|nghin|ngan|k|vnd|dong|d)?(?![a-z0-9])/i);
   if (!m) return 0;
   const numPart = m[1];
   const unit = (m[2] || '').toLowerCase();
   let val = 0;
-  if (unit === 'tỷ' || unit === 'ty') {
+  if (unit === 'ty') {
     val = parseFloat(numPart.replace(',', '.')) * 1_000_000_000;
-  } else if (unit === 'triệu' || unit === 'trieu' || unit === 'tr') {
+  } else if (unit === 'trieu' || unit === 'tr') {
     val = parseFloat(numPart.replace(',', '.')) * 1_000_000;
   } else if (unit === 'k' || unit.startsWith('ngh') || unit.startsWith('ng')) {
     val = parseFloat(numPart.replace(',', '.')) * 1_000;
@@ -69,7 +76,9 @@ function parseVietnameseMoney(raw) {
 }
 
 function parseAdminVnDetail(url, html) {
-  const mainHtml = html.split(/scammer-information_sidebar|>\s*Người tố cáo\s*</i)[0] || html;
+  const mainHtml =
+    html.split(/(?:scammer-information_sidebar|>\s*(?:Ng\u01b0\u1eddi\s+t\u1ed1\s+c\u00e1o|Nguoi\s+to\s+cao|Reporter)\s*<)/i)[0] ||
+    html;
   const h1Match = mainHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = stripHtml(h1Match ? h1Match[1] : '').slice(0, 180);
 
@@ -78,7 +87,7 @@ function parseAdminVnDetail(url, html) {
     /class="[^"]*information-item_title[^"]*"[^>]*>([\s\S]*?)<\/div>[\s\S]{0,280}?class="[^"]*information-item_value[^"]*"[^>]*>([\s\S]*?)<\/div>/gi
   );
   for (const m of itemMatches) {
-    const k = stripHtml(m[1]).toLowerCase().replace(/:$/, '').trim();
+    const k = foldVietnameseAscii(stripHtml(m[1]).toLowerCase().replace(/:$/, '').trim());
     const rawVal = m[2];
     const copyVal = (rawVal.match(/data-value=["']([^"']+)["']/i) || [])[1];
     const v = (copyVal ? copyVal.trim() : stripHtml(rawVal)).trim();
@@ -93,18 +102,18 @@ function parseAdminVnDetail(url, html) {
   let categoryRaw = '';
 
   for (const [k, v] of Object.entries(pairs)) {
-    if (/người tố cáo|phốt bởi/i.test(k)) continue;
-    if (/chủ\s*tk|chủ\s*tài\s*khoản/i.test(k) || (/tên|họ tên/i.test(k) && !accusedName)) {
+    if (/nguoi to cao|phot boi|reporter/i.test(k)) continue;
+    if (/chu\s*tk|chu\s*tai\s*khoan|account\s*holder/i.test(k) || (/ten|ho ten|full\s*name/i.test(k) && !accusedName)) {
       const parenPhone = v.match(/\(\s*((?:0|\+?84)[35789]\d{8})\s*\)/);
       if (parenPhone) identifiers.push({ idType: 'PHONE', value: parenPhone[1] });
       const cleanOwner = v.replace(/\([^)]*\)/g, '').trim();
       if (cleanOwner && !/\*/.test(cleanOwner)) accusedName = cleanOwner;
-    } else if (/ngân hàng/i.test(k)) {
-      if (!/ngân hàng khác/i.test(v)) bankName = v;
-    } else if (/số tài khoản|stk/i.test(k) && !/\*/.test(v)) {
+    } else if (/ngan hang|bank/i.test(k)) {
+      if (!/ngan hang khac|other bank/i.test(foldVietnameseAscii(v))) bankName = v;
+    } else if (/so tai khoan|stk|account\s*number/i.test(k) && !/\*/.test(v)) {
       const digits = v.replace(/[^\d]/g, '');
       if (digits.length >= 6) bankAccount = digits;
-    } else if (/số điện thoại|sđt/i.test(k) && !/\*/.test(v)) {
+    } else if (/so dien thoai|sdt|phone/i.test(k) && !/\*/.test(v)) {
       identifiers.push({ idType: 'PHONE', value: v });
     } else if (/facebook/i.test(k)) {
       identifiers.push({ idType: 'FACEBOOK', value: v });
@@ -114,9 +123,9 @@ function parseAdminVnDetail(url, html) {
       identifiers.push({ idType: 'TELEGRAM', value: v });
     } else if (/website|web/i.test(k)) {
       identifiers.push({ idType: 'WEBSITE', value: v });
-    } else if (/hạng mục/i.test(k)) {
+    } else if (/hang muc|category/i.test(k)) {
       categoryRaw = v;
-    } else if (/số tiền|chiếm đoạt|giá trị/i.test(k)) {
+    } else if (/so tien|chiem doat|gia tri|amount|loss/i.test(k)) {
       const amt = parseVietnameseMoney(v);
       if (amt > 0) amountVnd = amt;
     }
@@ -136,21 +145,21 @@ function parseAdminVnDetail(url, html) {
   if (identifiers.length === 0) return null;
 
   const slugId = url.split('/').pop()?.replace(/\.html$/i, '') || url;
-  const rawDesc = pairs['nội dung'] || pairs['nội dung tố cáo'] || '';
+  const rawDesc = pairs['noi dung'] || pairs['noi dung to cao'] || pairs['content'] || pairs['description'] || '';
   const description = rawDesc
-    ? `${rawDesc}\n\nNguồn trích dẫn đối chiếu: ${url}`
-    : `${title || slugId} — Trích dẫn hồ sơ công khai từ admin.vn (${url})`;
+    ? `${rawDesc}\n\nSource reference URL: ${url}`
+    : `${title || slugId} — Public report citation from admin.vn (${url})`;
 
   const bodyClean = stripHtml(mainHtml).slice(0, 3000);
   const dmy = bodyClean.match(/\b(\d{2})\/(\d{2})\/(202\d)\b/);
   const incidentDate = dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : null;
 
   let category = 'BANK_SCAM';
-  const catProbe = `${categoryRaw} ${title} ${description}`.toLowerCase();
-  if (/web|phishing|giả mạo trang|domain/i.test(catProbe)) category = 'FAKE_WEBSITE';
-  else if (/fake admin|giả danh admin|giả mạo gdv|trung gian giả/i.test(catProbe)) category = 'FAKE_ADMIN';
-  else if (/back acc|thu hồi acc|mua acc/i.test(catProbe)) category = 'ACCOUNT_BACK';
-  else if (/việc nhẹ|đầu tư|nhiệm vụ|hoa hồng/i.test(catProbe)) category = 'INVESTMENT_JOB';
+  const catProbe = foldVietnameseAscii(`${categoryRaw} ${title} ${description}`).toLowerCase();
+  if (/web|phishing|gia mao trang|domain/i.test(catProbe)) category = 'FAKE_WEBSITE';
+  else if (/fake admin|gia danh admin|gia mao gdv|trung gian gia/i.test(catProbe)) category = 'FAKE_ADMIN';
+  else if (/back acc|thu hoi acc|mua acc/i.test(catProbe)) category = 'ACCOUNT_BACK';
+  else if (/viec nhe|dau tu|nhiem vu|hoa hong/i.test(catProbe)) category = 'INVESTMENT_JOB';
 
   return {
     sourceKey: 'ADMIN_VN',
@@ -158,7 +167,7 @@ function parseAdminVnDetail(url, html) {
     sourceUrl: url,
     sourceVerification: 'SOURCE_VERIFIED',
     category,
-    title: title || `Hồ sơ tố cáo từ admin.vn (${slugId})`,
+    title: title || `Scam report from admin.vn (${slugId})`,
     accusedName,
     amountVnd,
     incidentDate,

@@ -452,7 +452,7 @@ async function main() {
     try {
       const db = harness.db as any;
       const env = { DB: db };
-      const brand = { brandName: 'Universal Mall', taglineVi: 'Sàn Số', taglineEn: 'Digital Mall', logoUrl: '', heroBannerUrl: '' };
+      const brand = { brandName: 'Universal Mall', taglineVi: 'S\u00e0n S\u1ed1', taglineEn: 'Digital Mall', logoUrl: '', heroBannerUrl: '' };
 
       harness.raw
         .prepare(
@@ -464,8 +464,8 @@ async function main() {
             {
               id: '__TEST_VERIFY__news_w4',
               slug: 'huong-dan-mcp-wave4',
-              title: 'Hướng dẫn MCP Wave 4',
-              summary: 'Tóm tắt SEO bài viết Wave 4',
+              title: 'H\u01b0\u1edbng d\u1eabn MCP Wave 4',
+              summary: 'T\u00f3m t\u1eaft SEO b\u00e0i vi\u1ebft Wave 4',
               status: 'published',
             },
           ])
@@ -486,7 +486,7 @@ async function main() {
         pinnedTitles: {},
         defaultImage: `${ORIGIN}/og-default.png`,
       });
-      assert.ok(viArticle && !viArticle.title.includes('Hướng dẫn MCP Wave 4'), 'Retired /tin-tuc/:slug must not resolve legacy article metadata');
+      assert.ok(viArticle && !viArticle.title.includes('H\u01b0\u1edbng d\u1eabn MCP Wave 4'), 'Retired /tin-tuc/:slug must not resolve legacy article metadata');
 
       // SSR resolves localized /zh/store & /th/san-gia with distinct non-homepage subpage titles
       const zhStore = await resolveSeoEntityMetadata({

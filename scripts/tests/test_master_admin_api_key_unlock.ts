@@ -1,6 +1,6 @@
 /**
  * Automated Unit & Integration Test Suite:
- * Temporary Unlock of Master ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) in Admin Portal
+ * Temporary Unlock of Master ADMIN_API_KEY (Master Admin Full Access) in Admin Portal
  *
  * Verifies:
  * 1. Initial GET /api/api-keys reports master_key.has_admin_generated_key = false (0 D1 master row).
@@ -214,7 +214,7 @@ async function runTests() {
       headers: { Authorization: `Bearer ${superToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         is_master: true,
-        key_name: 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
+        key_name: 'ADMIN_API_KEY (Master Admin Full Access)',
       }),
     }),
     env,

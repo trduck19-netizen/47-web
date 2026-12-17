@@ -664,7 +664,7 @@ async function main() {
     const startMsg = sentPayloads[sentPayloads.length - 1];
     assert.ok(JSON.stringify(startMsg?.reply_markup || {}).includes('p:chat:0'));
     assert.ok(!JSON.stringify(startMsg?.reply_markup || {}).includes('u:link'));
-    assert.ok(!String(startMsg?.text || '').includes('Ví Core'));
+    assert.ok(!String(startMsg?.text || '').includes('V\u00ed Core'));
 
     await processSellerTelegramUpdate({
       db,

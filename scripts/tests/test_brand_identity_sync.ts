@@ -2,7 +2,7 @@
  * Automated Regression Suite: Dynamic Platform Renaming, Brand Identity SSOT,
  * AI Brand Label & Customizable Wallet Core Unit ("Core" -> "Xu"/"Point"/...)
  *
- * Chạy trực tiếp: cmd /c npx tsx scripts/tests/test_brand_identity_sync.ts
+ * Run directly: npx tsx scripts/tests/test_brand_identity_sync.ts
  */
 
 import fs from 'node:fs';
@@ -213,7 +213,7 @@ test('buildDynamicManifestJson & serializeBrandForInlineScript reflect new brand
     brandName: 'Nova Market',
     shortName: 'Nova',
     sellerPortalName: 'Nova Seller Center',
-    taglineVi: 'Siêu thị trực tuyến Nova',
+    taglineVi: 'Si\u00eau th\u1ecb tr\u1ef1c tuy\u1ebfn Nova',
   });
   const manifest = buildDynamicManifestJson(b);
   assert.equal(manifest.short_name, 'Nova');

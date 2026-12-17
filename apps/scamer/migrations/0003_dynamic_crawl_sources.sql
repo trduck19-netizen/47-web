@@ -46,7 +46,7 @@ CREATE INDEX IF NOT EXISTS idx_smh_report ON scamer_masked_hints(report_id);
 
 -- 6. Upgrade the 6 built-in sources with bilingual names, exact adapter types, and rich configs
 UPDATE scamer_sources
-SET display_name = 'Nguồn: admin.vn',
+SET display_name = 'Source: admin.vn',
     display_name_en = 'Source: admin.vn',
     adapter_type = 'BUILTIN_ADMIN_VN',
     sync_mode = 'AUTO_HTML',
@@ -57,7 +57,7 @@ SET display_name = 'Nguồn: admin.vn',
 WHERE source_key = 'ADMIN_VN';
 
 UPDATE scamer_sources
-SET display_name = 'Nguồn: adminvietnam.vn',
+SET display_name = 'Source: adminvietnam.vn',
     display_name_en = 'Source: adminvietnam.vn',
     adapter_type = 'BUILTIN_ADMINVIETNAM',
     sync_mode = 'AUTO_JSON',
@@ -68,7 +68,7 @@ SET display_name = 'Nguồn: adminvietnam.vn',
 WHERE source_key = 'ADMINVIETNAM_VN';
 
 UPDATE scamer_sources
-SET display_name = 'Nguồn: checkscam.com.vn',
+SET display_name = 'Source: checkscam.com.vn',
     display_name_en = 'Source: checkscam.com.vn',
     adapter_type = 'BUILTIN_CHECKSCAM_COM_VN',
     sync_mode = 'AUTO_SITEMAP',
@@ -79,7 +79,7 @@ SET display_name = 'Nguồn: checkscam.com.vn',
 WHERE source_key = 'CHECKSCAM_COM_VN';
 
 UPDATE scamer_sources
-SET display_name = 'Nguồn: checkscam.vn',
+SET display_name = 'Source: checkscam.vn',
     display_name_en = 'Source: checkscam.vn',
     adapter_type = 'IMPORT_ONLY',
     sync_mode = 'IMPORT_ONLY',
@@ -90,7 +90,7 @@ SET display_name = 'Nguồn: checkscam.vn',
 WHERE source_key = 'CHECKSCAM_VN';
 
 UPDATE scamer_sources
-SET display_name = 'Cộng đồng Scamer',
+SET display_name = 'Scamer Community',
     display_name_en = 'Scamer Community',
     adapter_type = 'IMPORT_ONLY',
     sync_mode = 'IMPORT_ONLY',
@@ -99,7 +99,7 @@ SET display_name = 'Cộng đồng Scamer',
 WHERE source_key = 'SCAMER_COMMUNITY';
 
 UPDATE scamer_sources
-SET display_name = 'Cảnh báo Chính thức (NCSC)',
+SET display_name = 'Official Advisory (NCSC)',
     display_name_en = 'Official Advisory (NCSC)',
     adapter_type = 'IMPORT_ONLY',
     sync_mode = 'IMPORT_ONLY',

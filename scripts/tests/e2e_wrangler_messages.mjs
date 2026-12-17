@@ -1,7 +1,7 @@
 /**
  * Wrangler Pages Dev E2E Suite — Dynamic Messaging Platform (/messages, Seller & Admin)
  *
- * Chạy hoàn toàn bằng 1 lệnh: `npm run test:e2e-wrangler-messages`
+ * Run completely with a single command: `npm run test:e2e-wrangler-messages`
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS security_logs (
     const buyerSend = await fetch(`${BASE_URL}/api/messages/conversations/${convId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
-      body: JSON.stringify({ body: 'Chào shop, mình cần hỏi về gói này!', client_msg_id: 'e2e_c1' }),
+      body: JSON.stringify({ body: 'Hello shop, I would like to ask about this package!', client_msg_id: 'e2e_c1' }),
     });
     const buyerSendJson = await buyerSend.json();
     assert(buyerSend.status === 201 && buyerSendJson.message?.id > 0, 'buyer_sends_message', buyerSendJson);
@@ -258,7 +258,7 @@ CREATE TABLE IF NOT EXISTS security_logs (
     const sellerReply = await fetch(`${BASE_URL}/api/seller/messages/conversations/${convId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sellerToken}` },
-      body: JSON.stringify({ body: 'Chào bạn, shop sẵn hàng giao ngay 0s nhé!', client_msg_id: 'e2e_s1' }),
+      body: JSON.stringify({ body: 'Hello, we have stock ready for instant 0s delivery!', client_msg_id: 'e2e_s1' }),
     });
     const sellerReplyJson = await sellerReply.json();
     assert(sellerReply.status === 201 && sellerReplyJson.message?.id > firstMsgId, 'seller_replies_message', sellerReplyJson);
@@ -308,7 +308,7 @@ CREATE TABLE IF NOT EXISTS security_logs (
     const openAdminConv = await fetch(`${BASE_URL}/api/messages/conversations`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${buyerToken}` },
-      body: JSON.stringify({ mode: 'ADMIN', initial_message: 'Nhờ Admin hỗ trợ kiểm tra ví giúp mình' }),
+      body: JSON.stringify({ mode: 'ADMIN', initial_message: 'Please help check my wallet, Admin' }),
     });
     const openAdminJson = await openAdminConv.json();
     assert(openAdminConv.status === 201 && openAdminJson.conversation?.id, 'buyer_opens_admin_support_chat', openAdminJson);
@@ -323,7 +323,7 @@ CREATE TABLE IF NOT EXISTS security_logs (
     const adminReply = await fetch(`${BASE_URL}/api/admin/messages/conversations/${adminConvId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Admin-Key': 'e2e_wrangler_admin_msg_master_key_32c' },
-      body: JSON.stringify({ body: 'CSKH Sàn đã kiểm tra và hỗ trợ xong cho bạn!' }),
+      body: JSON.stringify({ body: 'Platform Support has checked and resolved your request!' }),
     });
     const adminReplyJson = await adminReply.json();
     assert(adminReply.status === 201 && adminReplyJson.conversation?.buyer_unread_count === 1, 'admin_replies_to_buyer_support', adminReplyJson);

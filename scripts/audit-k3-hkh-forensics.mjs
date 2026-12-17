@@ -110,7 +110,7 @@ function main() {
 
   lines.push('=== SCOPED_CONCLUSION ===');
   lines.push(
-    'SCOPE_NOTE: Chưa tìm thấy bằng chứng sửa giá gạch (99 -> 199) của sprod_1795767222488_bfar8 trong toàn bộ 11 nhóm nguồn D1 đã kiểm (seller_products, store_products, wcg_admin_store_products_v4, security_logs, seller_vouchers, vouchers, digital_bundle_campaigns/items, digital_offer_links, sponsored_campaigns, escalating_price_resets/legacy products & cấu hình marketing trong system_settings). Các nguồn ngoài phạm vi lưu trữ D1 hiện tại (như cache biên tạm thời, trạng thái phiên trình duyệt phía client hoặc công thức hiển thị động không lưu lịch sử) không thể xác minh hồi tố từ D1.'
+    'SCOPE_NOTE: No evidence was found of a strikethrough price modification (99 -> 199) for sprod_1795767222488_bfar8 across all 11 inspected D1 source groups (seller_products, store_products, wcg_admin_store_products_v4, security_logs, seller_vouchers, vouchers, digital_bundle_campaigns/items, digital_offer_links, sponsored_campaigns, escalating_price_resets/legacy products & marketing settings in system_settings). Sources outside the current D1 storage scope (such as temporary edge cache, client-side browser session state, or dynamic display formulas without stored history) cannot be verified retroactively from D1.'
   );
   lines.push('K3_D1_FORENSICS_EXIT=0');
 

@@ -1,5 +1,5 @@
 /**
- * Suite #96 — Chặng 5 Đợt 5.2: License Metadata, Frozen Order Contract Snapshot,
+ * Suite #96 — Phase 5 Wave 5.2: License Metadata, Frozen Order Contract Snapshot,
  * warranty_hours = 0 Preservation, Non-Custodial 2-Action Quick-Resolve, 24h SLA Breach & IP Copyright Reports
  */
 import assert from 'node:assert/strict';

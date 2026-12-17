@@ -3,8 +3,8 @@ const path = require('path');
 const ts = require('typescript');
 
 /**
- * Trích xuất các lệnh gọi t('...') bằng TypeScript Compiler API (AST traversal)
- * AST tự động bỏ qua toàn bộ comment (trivia) vì comment không phải là AST node.
+ * Extract t('...') calls using the TypeScript Compiler API (AST traversal).
+ * AST traversal automatically ignores all comments (trivia) since comments are not AST nodes.
  */
 function extractTCallsWithAST(filePath) {
   const code = fs.readFileSync(filePath, 'utf8');
@@ -20,7 +20,7 @@ function extractTCallsWithAST(filePath) {
 
   function visit(node) {
     if (ts.isCallExpression(node)) {
-      // Bắt lệnh gọi hàm t(...)
+      // Match t(...) function calls
       if (ts.isIdentifier(node.expression) && node.expression.text === 't') {
         if (node.arguments.length > 0) {
           const firstArg = node.arguments[0];
@@ -46,36 +46,36 @@ function extractTCallsWithAST(filePath) {
 }
 
 // =========================================================================
-// PHẦN 1: KIỂM CHỨNG TRÊN FIXTURE (CHỨNG MINH LOẠI BỎ 100% COMMENT)
+// PART 1: FIXTURE VERIFICATION (PROVES 100% COMMENT EXCLUSION)
 // =========================================================================
 const fixturePath = path.resolve(__dirname, '../tests/fixtures/i18n_comment_fixture.tsx');
 console.log('================================================================================');
-console.log('[PHẦN 1: KIỂM CHỨNG FIXTURE AST vs COMMENTS]');
+console.log('[PART 1: AST vs COMMENTS FIXTURE VERIFICATION]');
 console.log('Fixture file:', fixturePath);
 
 if (fs.existsSync(fixturePath)) {
   const fixtureRes = extractTCallsWithAST(fixturePath);
-  console.log(`Số lệnh gọi t() bắt được trong AST: ${fixtureRes.callSites.length} (Kỳ vọng: 1)`);
+  console.log(`Captured t() call sites in AST: ${fixtureRes.callSites.length} (Expected: 1)`);
   fixtureRes.callSites.forEach((c, idx) => {
-    console.log(`  [Call ${idx + 1}] Dòng ${c.line}: key = "${c.key}"`);
+    console.log(`  [Call ${idx + 1}] Line ${c.line}: key = "${c.key}"`);
   });
 
   if (fixtureRes.callSites.length === 1 && fixtureRes.callSites[0].key === 'fixture.real_key') {
-    console.log('-> KẾT QUẢ FIXTURE: CHÍNH XÁC 100%! Toàn bộ 4 lệnh gọi trong comment bị loại bỏ hoàn toàn.');
+    console.log('-> FIXTURE RESULT: 100% ACCURATE! All 4 commented-out calls were completely excluded.');
   } else {
-    console.error('-> KẾT QUẢ FIXTURE: THẤT BẠI!');
+    console.error('-> FIXTURE RESULT: FAILED!');
     process.exit(1);
   }
 } else {
-  console.warn('Cảnh báo: Không tìm thấy file fixture:', fixturePath);
+  console.warn('Warning: Fixture file not found:', fixturePath);
 }
 
 // =========================================================================
-// PHẦN 2: PHÂN TÍCH AST TRÊN HOMEPAGE SECTIONS MODULE THỰC TẾ
+// PART 2: AST ANALYSIS ON REAL HOMEPAGE SECTIONS MODULE
 // =========================================================================
 const targetFile = path.resolve(__dirname, '../src/admin/modules/HomepageSectionsModule.tsx');
 console.log('\n================================================================================');
-console.log('[PHẦN 2: PHÂN TÍCH AST TRÊN HOMEPAGE SECTIONS MODULE]');
+console.log('[PART 2: AST ANALYSIS ON HOMEPAGE SECTIONS MODULE]');
 console.log('Target file:', targetFile);
 
 const { callSites, code, sourceFile } = extractTCallsWithAST(targetFile);
@@ -85,7 +85,7 @@ const uniqueKeys = Array.from(new Set(keys)).sort();
 console.log('Total t(...) Call Sites (AST traversal, 0% comment):', callSites.length);
 console.log('Total Unique Translation Keys:', uniqueKeys.length);
 
-// Đếm toán tử ba ngôi (ConditionalExpression) trong AST
+// Count ternary operators (ConditionalExpression) in AST
 let ternaryCount = 0;
 const ternaryLocations = [];
 function findTernaries(node) {
@@ -98,7 +98,7 @@ function findTernaries(node) {
 }
 findTernaries(sourceFile);
 
-console.log(`Total Ternary Operators (? :) in Module AST: ${ternaryCount} tại các dòng:`, ternaryLocations.slice(0, 15).join(', '));
+console.log(`Total Ternary Operators (? :) in Module AST: ${ternaryCount} at lines:`, ternaryLocations.slice(0, 15).join(', '));
 console.log('================================================================================');
 
 console.log('\nSample Unique Keys (First 10):');

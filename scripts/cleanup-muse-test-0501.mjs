@@ -146,7 +146,7 @@ function inspectSnapshot(label) {
 
 function main() {
   log(`[Rule 7 Cleanup] Starting Muse 0501 Test Data Cleanup | DB=${DB_NAME} | MODE=${EXECUTE ? 'EXECUTE' : 'DRY_RUN'} | TS=${new Date().toISOString()}`);
-  log(`Owner confirmation: Confirmed by repository owner on 05/12/2026 ("2 Dọn. Báo cáo ghi rõ là tôi xác nhận nhé.")`);
+  log(`Owner confirmation: Confirmed by repository owner on 05/12/2026 ("2 Clean up. Explicitly note in the report that I confirmed.")`);
 
   const pre = inspectSnapshot('PRE-FLIGHT VERIFICATION');
 

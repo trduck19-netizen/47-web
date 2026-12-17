@@ -196,9 +196,9 @@ const EN_BODY_AND_FAQ_LEAK_SCAN_EXPR = `(() => {
     .map((el) => (el.innerText || '').trim())
     .filter(Boolean);
 
-  const tier1Re = /(?:^|[\\s.,;:!?()\\[\\]"'\\/\\-—–])(?:người dùng|khách hàng|thanh toán|đơn hàng|bảo hành|khiếu nại|hoàn tiền|điều khoản|chính sách|vui lòng|hướng dẫn|tài khoản|câu hỏi|trả lời|gian hàng|người bán|hàng hóa|giao nhận|mã giảm giá|vận chuyển|bắt buộc|miễn phí|áp dụng|xử lý|tranh chấp|bảo mật|đăng ký|đăng nhập|quyền và nghĩa vụ|trung tâm hỗ trợ|cổng quảng cáo)(?=$|[\\s.,;:!?()\\[\\]"'\\/\\-—–])/iu;
-  const properNounWhitelistRe = /(?<![\\p{L}\\p{N}])(?:Việt\\s+Nam|Hà\\s+Nội|TP\\.?\\s*HCM|Hồ\\s+Chí\\s+Minh|Đà\\s+Nẵng|Nghị\\s+định|Đồng|VNĐ|Tiếng\\s+Việt|Tiếng\\s+Anh)(?![\\p{L}\\p{N}])/giu;
-  const viDiacriticWordRe = /[\\p{L}]*[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ][\\p{L}]*/giu;
+  const tier1Re = /(?:^|[\\s.,;:!?()\\[\\]"'\\/\\-—–])(?:ng\u01b0\u1eddi d\u00f9ng|kh\u00e1ch h\u00e0ng|thanh to\u00e1n|\u0111\u01a1n h\u00e0ng|b\u1ea3o h\u00e0nh|khi\u1ebfu n\u1ea1i|ho\u00e0n ti\u1ec1n|\u0111i\u1ec1u kho\u1ea3n|ch\u00ednh s\u00e1ch|vui l\u00f2ng|h\u01b0\u1edbng d\u1eabn|t\u00e0i kho\u1ea3n|c\u00e2u h\u1ecfi|tr\u1ea3 l\u1eddi|gian h\u00e0ng|ng\u01b0\u1eddi b\u00e1n|h\u00e0ng h\u00f3a|giao nh\u1eadn|m\u00e3 gi\u1ea3m gi\u00e1|v\u1eadn chuy\u1ec3n|b\u1eaft bu\u1ed9c|mi\u1ec5n ph\u00ed|\u00e1p d\u1ee5ng|x\u1eed l\u00fd|tranh ch\u1ea5p|b\u1ea3o m\u1eadt|\u0111\u0103ng k\u00fd|\u0111\u0103ng nh\u1eadp|quy\u1ec1n v\u00e0 ngh\u0129a v\u1ee5|trung t\u00e2m h\u1ed7 tr\u1ee3|c\u1ed5ng qu\u1ea3ng c\u00e1o)(?=$|[\\s.,;:!?()\\[\\]"'\\/\\-—–])/iu;
+  const properNounWhitelistRe = /(?<![\\p{L}\\p{N}])(?:Vi\u1ec7t\\s+Nam|H\u00e0\\s+N\u1ed9i|TP\\.?\\s*HCM|H\u1ed3\\s+Ch\u00ed\\s+Minh|\u0110\u00e0\\s+N\u1eb5ng|Ngh\u1ecb\\s+\u0111\u1ecbnh|\u0110\u1ed3ng|VN\u0110|Ti\u1ebfng\\s+Vi\u1ec7t|Ti\u1ebfng\\s+Anh)(?![\\p{L}\\p{N}])/giu;
+  const viDiacriticWordRe = /[\\p{L}]*[\u00e0\u00e1\u1ea3\u00e3\u1ea1\u0103\u1eb1\u1eaf\u1eb3\u1eb5\u1eb7\u00e2\u1ea7\u1ea5\u1ea9\u1eab\u1ead\u00e8\u00e9\u1ebb\u1ebd\u1eb9\u00ea\u1ec1\u1ebf\u1ec3\u1ec5\u1ec7\u00ec\u00ed\u1ec9\u0129\u1ecb\u00f2\u00f3\u1ecf\u00f5\u1ecd\u00f4\u1ed3\u1ed1\u1ed5\u1ed7\u1ed9\u01a1\u1edd\u1edb\u1edf\u1ee1\u1ee3\u00f9\u00fa\u1ee7\u0169\u1ee5\u01b0\u1eeb\u1ee9\u1eed\u1eef\u1ef1\u1ef3\u00fd\u1ef7\u1ef9\u1ef5\u0111][\\p{L}]*/giu;
 
   const blockEls = Array.from(
     root.querySelectorAll(
@@ -263,8 +263,8 @@ const EN_BODY_AND_FAQ_LEAK_SCAN_EXPR = `(() => {
     visibleSectionSample: visibleHeadings.slice(0, 6),
     visibleBodyNodesCount,
     visibleFaqCount: faqEls.length,
-    hasVietnameseLeakInHeadings: visibleHeadings.some((h) => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác|Quyền Và Nghĩa Vụ/i.test(h)),
-    hasVietnameseHeadingLeak: visibleHeadings.some((h) => /Điều Khoản Sử Dụng|Chính Sách Bảo Mật|Trung Tâm Hỗ Trợ|Cổng Quảng Cáo Đối Tác|Quyền Và Nghĩa Vụ/i.test(h)),
+    hasVietnameseLeakInHeadings: visibleHeadings.some((h) => /\u0110i\u1ec1u Kho\u1ea3n S\u1eed D\u1ee5ng|Ch\u00ednh S\u00e1ch B\u1ea3o M\u1eadt|Trung T\u00e2m H\u1ed7 Tr\u1ee3|C\u1ed5ng Qu\u1ea3ng C\u00e1o \u0110\u1ed1i T\u00e1c|Quy\u1ec1n V\u00e0 Ngh\u0129a V\u1ee5/i.test(h)),
+    hasVietnameseHeadingLeak: visibleHeadings.some((h) => /\u0110i\u1ec1u Kho\u1ea3n S\u1eed D\u1ee5ng|Ch\u00ednh S\u00e1ch B\u1ea3o M\u1eadt|Trung T\u00e2m H\u1ed7 Tr\u1ee3|C\u1ed5ng Qu\u1ea3ng C\u00e1o \u0110\u1ed1i T\u00e1c|Quy\u1ec1n V\u00e0 Ngh\u0129a V\u1ee5/i.test(h)),
     hasVietnameseBodyOrFaqLeak: vietnameseLeakSamples.length > 0,
     vietnameseLeakSamples,
     overflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -719,15 +719,15 @@ async function runFixtureSuite() {
         orderCode: 'ORD-FIX-SHIP-1',
         orderSource: 'MARKETPLACE',
         memberId: 'usr_fixture_cart',
-        buyerName: 'Trần Minh Quân',
+        buyerName: 'Tran Minh Quan',
         buyerEmail: 'cart@example.com',
         buyerPhone: '0912345678',
-        shippingName: 'Trần Minh Quân',
+        shippingName: 'Tran Minh Quan',
         shippingPhone: '0912345678',
-        shippingAddress: '99 Trần Hưng Đạo, Quận 1, TP.HCM',
-        shippingNote: 'Giao giờ hành chính',
+        shippingAddress: '99 Tran Hung Dao, District 1, HCMC',
+        shippingNote: 'Deliver during business hours',
         productId: 'sprod_fixture_phys_gear',
-        productTitle: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
+        productTitle: 'Pro 84-Key Wireless Mechanical Keyboard',
         productType: 'physical',
         orderType: 'PHYSICAL',
         quantity: 1,
@@ -741,7 +741,7 @@ async function runFixtureSuite() {
         paymentMethodGroup: 'WALLET',
         paymentStatus: 'PAID',
         shippingStatus: 'PENDING',
-        carrier: 'Giao Hàng Tiết Kiệm (GHTK)',
+        carrier: 'GHTK Express (GHTK)',
         shippingCarrier: 'GHTK',
         trackingCode: '',
         status: 'PROCESSING',
@@ -1291,7 +1291,7 @@ async function runFixtureSuite() {
               } else {
                 uCart.items.push({
                   productId: pid,
-                  productName: body.productName || 'Sản phẩm',
+                  productName: body.productName || 'Product',
                   priceCore: Number(body.priceCore || 0),
                   sellerId: body.sellerId || 'sel_1795766960320_2612w',
                   sellerName: body.sellerName || 'anhlinh',
@@ -1625,11 +1625,11 @@ async function runFixtureSuite() {
                   storeProducts: [
                     {
                       id: 'sprod_1795767222488_bfar8',
-                      title: 'Bộ Giftcode Hiệp Khách Hành VIP',
+                      title: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP',
                       game_slug: 'hiep-khach-hanh',
-                      game_name: 'Hiệp Khách Hành',
+                      game_name: 'Hi\u1ec7p Kh\u00e1ch H\u00e0nh',
                       category: 'digital',
-                      category_label: 'Hàng số',
+                      category_label: 'H\u00e0ng s\u1ed1',
                       current_price: 90,
                       original_price: 99,
                       stock_quantity: 1,
@@ -1644,7 +1644,7 @@ async function runFixtureSuite() {
                       packages: [
                         {
                           id: 'hkh_pkg_1',
-                          name: 'Gói Võ Lâm 1 (90)',
+                          name: 'G\u00f3i V\u00f5 L\u00e2m 1 (90)',
                           price: 90,
                           original_price: 99,
                           stock_quantity: 1,
@@ -1653,11 +1653,11 @@ async function runFixtureSuite() {
                     },
                     {
                       id: 'sprod_1795767321621_14zva',
-                      title: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+                      title: 'B\u1ed9 Giftcode Shadow Fight 4: Arena-VTC Game VIP',
                       game_slug: 'shadow-fight-4',
                       game_name: 'Shadow Fight 4',
                       category: 'digital',
-                      category_label: 'Hàng số',
+                      category_label: 'H\u00e0ng s\u1ed1',
                       current_price: 9,
                       original_price: 99,
                       stock_quantity: 2,
@@ -1672,7 +1672,7 @@ async function runFixtureSuite() {
                       packages: [
                         {
                           id: 'sf_pkg_1',
-                          name: 'Gói Arena VIP (9)',
+                          name: 'G\u00f3i Arena VIP (9)',
                           price: 9,
                           original_price: 99,
                           stock_quantity: 2,
@@ -1697,11 +1697,11 @@ async function runFixtureSuite() {
                   storeProducts: [
                     {
                       id: 'sprod_1795767222488_bfar8',
-                      title: 'Bộ Giftcode Hiệp Khách Hành VIP',
+                      title: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP',
                       game_slug: 'hiep-khach-hanh',
-                      game_name: 'Hiệp Khách Hành',
+                      game_name: 'Hi\u1ec7p Kh\u00e1ch H\u00e0nh',
                       category: 'digital',
-                      category_label: 'Hàng số',
+                      category_label: 'H\u00e0ng s\u1ed1',
                       current_price: 90,
                       original_price: 99,
                       stock_quantity: 1,
@@ -1716,7 +1716,7 @@ async function runFixtureSuite() {
                       packages: [
                         {
                           id: 'hkh_pkg_1',
-                          name: 'Gói Võ Lâm 1 (90)',
+                          name: 'G\u00f3i V\u00f5 L\u00e2m 1 (90)',
                           price: 90,
                           original_price: 99,
                           stock_quantity: 1,
@@ -1725,11 +1725,11 @@ async function runFixtureSuite() {
                     },
                     {
                       id: 'sprod_1795767321621_14zva',
-                      title: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+                      title: 'B\u1ed9 Giftcode Shadow Fight 4: Arena-VTC Game VIP',
                       game_slug: 'shadow-fight-4',
                       game_name: 'Shadow Fight 4',
                       category: 'digital',
-                      category_label: 'Hàng số',
+                      category_label: 'H\u00e0ng s\u1ed1',
                       current_price: 9,
                       original_price: 99,
                       stock_quantity: 2,
@@ -1744,7 +1744,7 @@ async function runFixtureSuite() {
                       packages: [
                         {
                           id: 'sf_pkg_1',
-                          name: 'Gói Arena VIP (9)',
+                          name: 'G\u00f3i Arena VIP (9)',
                           price: 9,
                           original_price: 99,
                           stock_quantity: 2,
@@ -1936,7 +1936,7 @@ async function runFixtureSuite() {
                   JSON.stringify({
                     success: false,
                     code: 'MISSING_PHYSICAL_SHIPPING_INFO',
-                    error: 'Thiếu họ tên, số điện thoại hoặc địa chỉ giao hàng.',
+                    error: 'Missing full name, phone number, or shipping address.',
                     error_en: 'Missing recipient name, phone, or delivery address.',
                   })
                 );
@@ -1958,7 +1958,7 @@ async function runFixtureSuite() {
                 shippingAddress: shipAddr,
                 shippingNote: parsed.shipping_note || '',
                 productId: 'sprod_fixture_phys_gear',
-                productTitle: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
+                productTitle: 'Pro 84-Key Wireless Mechanical Keyboard',
                 productType: 'physical',
                 orderType: 'PHYSICAL',
                 quantity: 1,
@@ -1997,7 +1997,7 @@ async function runFixtureSuite() {
                       seller_id: 'sel_1795766960320_2612w',
                       seller_name: 'anhlinh',
                       product_id: 'sprod_fixture_phys_gear',
-                      product_name: 'Bàn Phím Cơ Không Dây Pro 84 Phím',
+                      product_name: 'Pro 84-Key Wireless Mechanical Keyboard',
                       product_type: 'physical',
                       price_core: totalAmt,
                       shipping_fee: Number(parsed.shipping_fee || 22000),
@@ -2071,7 +2071,7 @@ async function runFixtureSuite() {
                       orderId: ord?.id || targetKey,
                       orderCode: ord?.orderCode || targetKey,
                       carrier: ord?.shippingCarrier || 'GHTK',
-                      carrierName: 'Giao Hàng Tiết Kiệm (GHTK)',
+                      carrierName: 'GHTK Express (GHTK)',
                       hasConfirmedWaybill: hasWb,
                       trackingCode: resolvedCode,
                       waybillState: hasWb ? 'CONFIRMED' : 'AWAITING_WAYBILL',
@@ -2203,7 +2203,7 @@ async function runFixtureSuite() {
       `Array.from(document.querySelectorAll('dialog[open] button')).find(b => b.getAttribute('aria-label') || b.querySelector('svg'))`
     );
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelector('dialog[open] #product-detail-modal-title')?.textContent?.includes('Hiệp Khách Hành')`),
+      () => cdp.evaluate(`document.querySelector('dialog[open] #product-detail-modal-title')?.textContent?.includes('Hi\u1ec7p Kh\u00e1ch H\u00e0nh')`),
       'Product A reopened'
     );
     const activeWhileLoadingVi = await cdp.evaluate(`document.activeElement?.getAttribute('data-auth-trigger') || 'none'`);
@@ -2254,7 +2254,7 @@ async function runFixtureSuite() {
     // Mid-modal switch EN -> VI -> EN updates package note immediately while modal stays open
     await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('Gói nạp game') && document.documentElement.lang === 'vi'`),
+      () => cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('G\u00f3i n\u1ea1p game') && document.documentElement.lang === 'vi'`),
       'Mid-modal switch EN -> VI updates note & html.lang immediately'
     );
     await cdp.evaluate(`document.querySelector('#fx-lang-en').click()`);
@@ -2778,7 +2778,7 @@ async function runFixtureSuite() {
       defaultMockCart.items = [
         {
           productId: 'sprod_1795767222488_bfar8',
-          productName: 'Bộ Giftcode Hiệp Khách Hành VIP',
+          productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP',
           priceCore: 90,
           sellerId: 'sel_1795766960320_2612w',
           sellerName: 'anhlinh',
@@ -2788,7 +2788,7 @@ async function runFixtureSuite() {
         },
         {
           productId: 'sprod_1795767321621_14zva',
-          productName: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+          productName: 'B\u1ed9 Giftcode Shadow Fight 4: Arena-VTC Game VIP',
           priceCore: 9,
           sellerId: 'sel_1795766960320_2612w',
           sellerName: 'anhlinh',
@@ -2893,7 +2893,7 @@ async function runFixtureSuite() {
     defaultMockCart.items = [
       {
         productId: 'sprod_tab2_new_item',
-        productName: 'Gói Tab 2 Mới Thêm',
+        productName: 'Tab 2 Newly Added Pack',
         priceCore: 199,
         sellerId: 'sel_1795766960320_2612w',
         sellerName: 'anhlinh',
@@ -2932,7 +2932,7 @@ async function runFixtureSuite() {
       ...defaultMockCart.items,
       {
         productId: 'sprod_tabb_second_item',
-        productName: 'Gói Tab B Thêm Vào',
+        productName: 'Tab B Added Pack',
         priceCore: 250,
         sellerId: 'sel_1795766960320_2612w',
         sellerName: 'anhlinh',
@@ -2976,7 +2976,7 @@ async function runFixtureSuite() {
     defaultMockCart.items = [
       {
         productId: 'sprod_after_replay_guard',
-        productName: 'Gói Bảo Vệ Replay',
+        productName: 'Replay Guard Pack',
         priceCore: 300,
         sellerId: 'sel_1795766960320_2612w',
         quantity: 1,
@@ -3134,8 +3134,8 @@ async function runFixtureSuite() {
 
       // 3K: Real 2-Tab P1 #1 AFTER-Fix Proofs (same count = 2, swapped item name, pre/post confirm, guest interleaved, slow-GET close/reopen)
       defaultMockCart.items = [
-        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
-        { productId: 'sprod_1795767321621_14zva', productName: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_1795767321621_14zva', productName: 'B\u1ed9 Giftcode Shadow Fight 4: Arena-VTC Game VIP', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
       ];
       defaultMockCart.version = 20;
       await cdp.evaluate(`(async () => { await window.__umResetCartAll(); document.querySelector('#fx-lang-vi').click(); document.querySelector('#fx-cart-login').click(); })()`);
@@ -3146,19 +3146,19 @@ async function runFixtureSuite() {
       await delay(100);
 
       const tabADisplayedBeforeSwap = await cdp.evaluate(`window.__umCartService.getCart().map(i => i.productName)`);
-      // Open Confirm panel in Tab 1 bound to v20 `[HKH, Shadow Fight 4]`, then Tab 2 swaps item 2 on server to v21 `[HKH, Gói Mới Thay Thế]` (count STILL 2!)
+      // Open Confirm panel in Tab 1 bound to v20 `[HKH, Shadow Fight 4]`, then Tab 2 swaps item 2 on server to v21 `[HKH, Replacement Pack]` (count STILL 2!)
       await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
       await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-panel"]'))`), 'Tab 1 confirm panel bound to v20');
       defaultMockCart.items = [
-        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
-        { productId: 'sprod_new_unseen_v21', productName: 'Gói Mới Thay Thế (Chưa Từng Thấy Ở Tab A)', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_new_unseen_v21', productName: 'Replacement Pack (Unseen In Tab A)', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
       ];
       defaultMockCart.version = 21;
       const opsBeforeP1K = fixtureServerSimulatedDeleteOps;
       await tab2.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
-      // Tab 1 MUST auto-invalidate stale confirm dialog via cross-tab IDB event and show Gói Mới Thay Thế with 0 deletes!
+      // Tab 1 MUST auto-invalidate stale confirm dialog via cross-tab IDB event and show Replacement Pack with 0 deletes!
       await cdp.waitFor(
-        () => cdp.evaluate(`!document.querySelector('[data-testid="cart-clear-confirm-panel"]') && document.body.textContent?.includes('Gói Mới Thay Thế') && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
+        () => cdp.evaluate(`!document.querySelector('[data-testid="cart-clear-confirm-panel"]') && document.body.textContent?.includes('Replacement Pack') && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
         'Tab 1 auto-invalidated stale confirm when Tab 2 swapped item 2 (same count=2) -> 0 DELETEs!'
       );
       assert.equal(fixtureServerSimulatedDeleteOps, opsBeforeP1K, 'P1 #1 cross-tab drift executed 0 server deletes');
@@ -3170,13 +3170,13 @@ async function runFixtureSuite() {
       await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-all-btn"]').click()`);
       await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-testid="cart-clear-confirm-btn"]'))`), 'Tab 1 confirm bound to v21');
       defaultMockCart.items = [
-        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
-        { productId: 'sprod_new_unseen_v22', productName: 'Gói Thứ 3 (Sau Confirm)', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_new_unseen_v22', productName: '3rd Pack (After Confirm)', priceCore: 9, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
       ];
       defaultMockCart.version = 22;
       await cdp.evaluate(`document.querySelector('[data-testid="cart-clear-confirm-btn"]').click()`);
       await cdp.waitFor(
-        () => cdp.evaluate(`document.body.textContent?.includes('Gói Thứ 3') && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
+        () => cdp.evaluate(`document.body.textContent?.includes('3rd Pack') && document.querySelector('[data-testid="cart-clear-error-banner"]')?.getAttribute('data-clear-outcome') === 'conflict'`),
         'Post-confirm server swap returned 409 conflict (0 deletes)'
       );
       assert.equal(lastDeleteMeta?.expected_version, 21, 'Tab 1 sent bound version 21 (never 22)');
@@ -3187,7 +3187,7 @@ async function runFixtureSuite() {
       // Tab B adds new item -> server advances to v82 [SF4], Tab B displays v82 [SF4] in real IndexedDB & BroadcastChannel.
       // Tab A's delayed DELETE v81 [] response finally arrives -> NEITHER Tab A NOR Tab B may show empty cart!
       defaultMockCart.items = [
-        { productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
+        { productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 },
       ];
       defaultMockCart.version = 80;
       await cdp.evaluate(`document.querySelector('#fx-cart-refresh').click()`);
@@ -3282,7 +3282,7 @@ async function runFixtureSuite() {
       assert.equal(fixtureServerHttpDeleteCalls, delHttpBeforeGuestInterleave, 'Guest clear guard sent 0 network DELETEs');
 
       // 3K-nonce: Account drawer close/reopen during slow GET (serverVersion=null) -> stale confirm MUST NOT pop up!
-      defaultMockCart.items = [{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', quantity: 1 }];
+      defaultMockCart.items = [{ productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', quantity: 1 }];
       defaultMockCart.version = 25;
       await cdp.evaluate(`(async () => { await window.__umResetCartAll(); document.querySelector('#fx-cart-add-pa').click(); })()`);
       await cdp.waitFor(() => cdp.evaluate(`document.querySelector('#fixture-cart-badge')?.textContent?.trim() === '1'`), 'Seeded 1 item before slow GET');
@@ -3308,7 +3308,7 @@ async function runFixtureSuite() {
       cartSyncDelayMs = 0;
       await cdp.evaluate(`document.querySelector('#fx-cart-close').click()`);
 
-      // 3L: Real <ProductDetailModal> "Thêm vào giỏ hàng" + 2 Real Chromium Tabs — P1 #2 AFTER-Fix Proofs!
+      // 3L: Real <ProductDetailModal> "Add to cart" + 2 Real Chromium Tabs — P1 #2 AFTER-Fix Proofs!
       // (L1) Guest seeds pA+pB -> login (empty server cart) -> BEFORE opening drawer, open real ProductDetailModal for pC
       //      and click REAL `[data-testid="product-detail-add-to-cart-btn"]` -> UI, server, reload ALL have A+B+C (1 merge)!
       defaultMockCart.items = [];
@@ -3328,7 +3328,7 @@ async function runFixtureSuite() {
         () => cdp.evaluate(`Boolean(document.querySelector('[data-testid="product-detail-add-to-cart-btn"]')) && !document.querySelector('[data-testid="product-detail-add-to-cart-btn"]').disabled`),
         'Real ProductDetailModal for Product C ready'
       );
-      // Fast double-click on REAL "Thêm vào giỏ hàng" button (also tests L2 double-click guard!)
+      // Fast double-click on REAL "Add to cart" button (also tests L2 double-click guard!)
       await cdp.evaluate(`(() => { const b = document.querySelector('[data-testid="product-detail-add-to-cart-btn"]'); b.click(); b.click(); })()`);
       await cdp.waitFor(
         () => Promise.resolve(defaultMockCart.items.length === 3 && fixtureServerSimulatedMergeOps - mergesBeforeL1 === 1),
@@ -3341,7 +3341,7 @@ async function runFixtureSuite() {
       await delay(150);
       await cdp.evaluate(`document.querySelector('#fx-cart-open').click()`);
       await cdp.waitFor(
-        () => cdp.evaluate(`document.body.textContent?.includes('Hiệp Khách Hành') && document.body.textContent?.includes('Shadow Fight 4') && document.body.textContent?.includes('Liên Quân Mobile')`),
+        () => cdp.evaluate(`document.body.textContent?.includes('Hi\u1ec7p Kh\u00e1ch H\u00e0nh') && document.body.textContent?.includes('Shadow Fight 4') && document.body.textContent?.includes('Li\u00ean Qu\u00e2n Mobile')`),
         'CartDrawer displays all 3 items A+B+C'
       );
       const sAfterP2 = await cdp.screenshot('fixture_after_p2_real_modal_add_c_vi_1366x768.png');
@@ -3457,12 +3457,12 @@ async function runFixtureSuite() {
         localStorage.removeItem('pine_marketplace_cart_v1_mirror_meta');
         await window.__umResetCartAll();
         await window.__umDeleteSingletonForMigrationTest();
-        localStorage.setItem('pine_marketplace_cart_v1', JSON.stringify([{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }]));
+        localStorage.setItem('pine_marketplace_cart_v1', JSON.stringify([{ productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }]));
         localStorage.setItem('pine_marketplace_cart_meta_v1', JSON.stringify({
           ownerId: null,
           serverVersion: null,
           pendingClearOpsByOwner: {},
-          pendingGuestMerge: { mergeOpId: 'merge_legacy_cdp_01', items: [{ productId: 'sprod_1795767222488_bfar8', productName: 'Bộ Giftcode Hiệp Khách Hành VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }], createdAtMs: Date.now() },
+          pendingGuestMerge: { mergeOpId: 'merge_legacy_cdp_01', items: [{ productId: 'sprod_1795767222488_bfar8', productName: 'B\u1ed9 Giftcode Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP', priceCore: 90, sellerId: 'sel_1795766960320_2612w', sellerName: 'anhlinh', quantity: 1 }], createdAtMs: Date.now() },
         }));
         localStorage.setItem('pine_auth_token', 'pine_edge_tok_usr_fixture_cart_1a_r1_0123456789abcdef');
       })()`);
@@ -3531,11 +3531,11 @@ async function runFixtureSuite() {
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('#fx-lang-vi'))`), 'A7 fixture mounted');
     await cdp.evaluate(`document.querySelector('#fx-lang-vi').click()`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelector('[data-testid="dashboard-deposits-alltime-chip"]')?.textContent?.includes('Nạp ví (lũy kế): 80.000 Core')`),
+      () => cdp.evaluate(`document.querySelector('[data-testid="dashboard-deposits-alltime-chip"]')?.textContent?.includes('N\u1ea1p v\u00ed (l\u0169y k\u1ebf): 80.000 Core')`),
       'VI Dashboard top chip shows synthetic cumulative 80.000 Core'
     );
     await cdp.waitFor(
-      () => cdp.evaluate(`document.querySelector('[data-testid="chart-metric-period-deposits"]')?.textContent === 'Tổng 7 ngày'`),
+      () => cdp.evaluate(`document.querySelector('[data-testid="chart-metric-period-deposits"]')?.textContent === 'T\u1ed5ng 7 ng\u00e0y'`),
       'VI 7d period label'
     );
     assert.equal(await cdp.evaluate(`document.querySelector('[data-testid="chart-metric-value-deposits"]')?.textContent?.trim()`), '0 Core', 'Fixture 7d sum = 0 Core');
@@ -3543,7 +3543,7 @@ async function runFixtureSuite() {
     await cdp.waitFor(
       () =>
         cdp.evaluate(
-          `document.querySelector('[data-testid="chart-metric-period-deposits"]')?.textContent === 'Tổng 14 ngày' && document.querySelector('[data-testid="chart-metric-value-deposits"]')?.textContent?.includes('15.000 Core')`
+          `document.querySelector('[data-testid="chart-metric-period-deposits"]')?.textContent === 'T\u1ed5ng 14 ng\u00e0y' && document.querySelector('[data-testid="chart-metric-value-deposits"]')?.textContent?.includes('15.000 Core')`
         ),
       'Fixture 14d sum = 15.000 Core'
     );
@@ -3551,7 +3551,7 @@ async function runFixtureSuite() {
     await cdp.waitFor(
       () =>
         cdp.evaluate(
-          `document.querySelector('[data-testid="chart-metric-period-deposits"]')?.textContent === 'Tổng 30 ngày' && document.querySelector('[data-testid="chart-metric-value-deposits"]')?.textContent?.includes('80.000 Core')`
+          `document.querySelector('[data-testid="chart-metric-period-deposits"]')?.textContent === 'T\u1ed5ng 30 ng\u00e0y' && document.querySelector('[data-testid="chart-metric-value-deposits"]')?.textContent?.includes('80.000 Core')`
         ),
       'Fixture 30d sum = 80.000 Core'
     );
@@ -3817,7 +3817,7 @@ async function runFixtureSuite() {
       await cdp.waitFor(
         () =>
           cdp.evaluate(
-            `document.documentElement?.lang === 'vi' && window.location.pathname === '/' && Boolean(document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]'))`
+            `document.documentElement?.lang === 'vi' && window.location.pathname === '/' && Boolean(document.querySelector('button[aria-label="Gi\u1ecf h\u00e0ng" i], button[title="Gi\u1ecf h\u00e0ng" i]'))`
           ),
         'Fixture root / hydrated in VI with cart button'
       );
@@ -3828,7 +3828,7 @@ async function runFixtureSuite() {
       assert.equal(storageAfterPassiveEnAdmin, null, 'Passive visit to /en/admin must NOT write pine_language="en"');
 
       // Open empty guest cart on /, write pine_language='en' in Tab 2, press Escape -> must stay on / (VI)
-      await cdp.evaluate(`document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]')?.click(); true`);
+      await cdp.evaluate(`document.querySelector('button[aria-label="Gi\u1ecf h\u00e0ng" i], button[title="Gi\u1ecf h\u00e0ng" i]')?.click(); true`);
       await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Empty cart modal opened on /');
       await tabViBg.evaluate(`localStorage.setItem('pine_language', 'en'); true`);
       await delay(100);
@@ -3880,7 +3880,7 @@ async function runFixtureSuite() {
       await cdp.waitFor(
         () =>
           cdp.evaluate(
-            `document.querySelectorAll('button[aria-label*="Thêm vào giỏ"], button[title*="Thêm vào giỏ"]').length > 0`
+            `document.querySelectorAll('button[aria-label*="Th\u00eam v\u00e0o gi\u1ecf"], button[title*="Th\u00eam v\u00e0o gi\u1ecf"]').length > 0`
           ),
         'Fixture / rendered Add-to-Cart buttons'
       );
@@ -3891,19 +3891,19 @@ async function runFixtureSuite() {
       try {
         const readBadgeCount = () =>
           cdp.evaluate(`(() => {
-            const btn = document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]');
+            const btn = document.querySelector('button[aria-label="Gi\u1ecf h\u00e0ng" i], button[title="Gi\u1ecf h\u00e0ng" i]');
             return Number((btn?.querySelector('span')?.textContent || '0').trim());
           })()`);
         assert.equal(await readBadgeCount(), 0, 'Initial guest cart badge must be 0');
 
         const t1Start = Date.now();
-        await cdp.evaluate(`document.querySelectorAll('button[aria-label*="Thêm vào giỏ"], button[title*="Thêm vào giỏ"]')[0]?.click(); true`);
+        await cdp.evaluate(`document.querySelectorAll('button[aria-label*="Th\u00eam v\u00e0o gi\u1ecf"], button[title*="Th\u00eam v\u00e0o gi\u1ecf"]')[0]?.click(); true`);
         await cdp.waitFor(async () => (await readBadgeCount()) === 1, 'Cart badge updated to 1 on click #1');
         const click1LatencyMs = Date.now() - t1Start;
 
         const t2Start = Date.now();
         await cdp.evaluate(`(() => {
-          const btns = document.querySelectorAll('button[aria-label*="Thêm vào giỏ"], button[title*="Thêm vào giỏ"]');
+          const btns = document.querySelectorAll('button[aria-label*="Th\u00eam v\u00e0o gi\u1ecf"], button[title*="Th\u00eam v\u00e0o gi\u1ecf"]');
           (btns[1] || btns[0])?.click();
           return true;
         })()`);
@@ -4320,11 +4320,11 @@ async function runLiveSuite(expectedSha) {
       await cdp.waitFor(
         () =>
           cdp.evaluate(
-            `document.documentElement?.lang === 'vi' && window.location.pathname === '/' && Boolean(document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]'))`
+            `document.documentElement?.lang === 'vi' && window.location.pathname === '/' && Boolean(document.querySelector('button[aria-label="Gi\u1ecf h\u00e0ng" i], button[title="Gi\u1ecf h\u00e0ng" i]'))`
           ),
         'Live / hydrated in VI with cart button'
       );
-      await cdp.evaluate(`document.querySelector('button[aria-label="Giỏ hàng" i], button[title="Giỏ hàng" i]')?.click(); true`);
+      await cdp.evaluate(`document.querySelector('button[aria-label="Gi\u1ecf h\u00e0ng" i], button[title="Gi\u1ecf h\u00e0ng" i]')?.click(); true`);
       await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open]'))`), 'Live empty cart opened');
       await liveTab2.evaluate(`localStorage.setItem('pine_language', 'en'); true`);
       await delay(100);
@@ -4373,7 +4373,7 @@ async function runLiveSuite(expectedSha) {
     // Check live SPA Back/Forward popstate between /dieu-khoan (VI) and /en/bao-mat (EN)
     await cdp.send('Page.navigate', { url: `${shopBase}/vi/dieu-khoan` });
     await cdp.waitFor(
-      () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
+      () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /\u0111i\u1ec1u kho\u1ea3n/i.test(document.querySelector('h1')?.textContent || '')`),
       'Live /dieu-khoan hydrated in VI'
     );
     await cdp.evaluate(`window.history.pushState(null, '', '/en/bao-mat'); window.dispatchEvent(new PopStateEvent('popstate')); true`);
@@ -4383,7 +4383,7 @@ async function runLiveSuite(expectedSha) {
     );
     await cdp.evaluate(`window.history.back(); true`);
     await cdp.waitFor(
-      () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /điều khoản/i.test(document.querySelector('h1')?.textContent || '')`),
+      () => cdp.evaluate(`document.documentElement?.lang === 'vi' && window.location.pathname === '/dieu-khoan' && /\u0111i\u1ec1u kho\u1ea3n/i.test(document.querySelector('h1')?.textContent || '')`),
       'Live SPA Back to /dieu-khoan restored html.lang=vi and Vietnamese H1'
     );
     await cdp.evaluate(`window.history.forward(); true`);
@@ -4397,7 +4397,7 @@ async function runLiveSuite(expectedSha) {
     await cdp.waitFor(
       () =>
         cdp.evaluate(
-          `Boolean(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]')) && /hàng số/i.test(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]')?.textContent || '')`
+          `Boolean(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]')) && /h\u00e0ng s\u1ed1/i.test(document.querySelector('[data-testid="store-category-tab"][data-category-id="digital"]')?.textContent || '')`
         ),
       'Live /vi/store category tabs hydrated in Vietnamese'
     );
@@ -4407,8 +4407,8 @@ async function runLiveSuite(expectedSha) {
         label: b.textContent.trim(),
       }))
     `);
-    const viDigitalTabs = viTabs.filter((t) => /hàng số/i.test(t.label));
-    assert.equal(viDigitalTabs.length, 1, `Expected exact 1 Hàng số tab on /vi/store`);
+    const viDigitalTabs = viTabs.filter((t) => /h\u00e0ng s\u1ed1/i.test(t.label));
+    assert.equal(viDigitalTabs.length, 1, `Expected exact 1 VI Digital Goods tab on /vi/store`);
 
     // Switch live UI from VI -> EN via LanguageSelector, then IMMEDIATELY open Shadow Fight 4 VIP!
     await cdp.send('Page.navigate', { url: `${shopBase}/en/store` });
@@ -4511,17 +4511,17 @@ async function runLiveSuite(expectedSha) {
       assert.equal(liveDescExpandedPreservedEsc, true, 'Live EN SF4 Escape must preserve expanded description');
     }
 
-    // 4. Live M5 on VI Desktop 1366x768: Hiệp Khách Hành VIP reviews X-close + Verified badge
+    // 4. Live M5 on VI Desktop 1366x768: Hiep Khach Hanh VIP reviews X-close + Verified badge
     await cdp.send('Page.navigate', { url: `${shopBase}/vi/store` });
-    await cdp.waitFor(() => cdp.evaluate(`document.body?.innerText?.includes('Hiệp Khách Hành VIP')`), 'Live VI store loaded');
+    await cdp.waitFor(() => cdp.evaluate(`document.body?.innerText?.includes('Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP')`), 'Live VI store loaded');
     await cdp.evaluate(`
-      (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Hiệp Khách Hành VIP')))?.click()
+      (Array.from(document.querySelectorAll('article, h3, h4')).find(el => el.textContent?.includes('Hi\u1ec7p Kh\u00e1ch H\u00e0nh VIP')))?.click()
     `);
     await cdp.waitFor(() => cdp.evaluate(`(() => { const b = document.querySelector('dialog[open] [data-auth-trigger="reviews"]'); return Boolean(b && !b.disabled); })()`), 'Live VI HKH reviews button ready');
-    const hasDaXacMinh = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('Đã xác minh')`);
-    const hasOnePkgVi = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('1 gói có sẵn')`);
-    assert.equal(hasDaXacMinh, true, 'Live VI modal displays Đã xác minh badge for anhlinh');
-    assert.equal(hasOnePkgVi, true, 'Live VI HKH modal displays 1 gói có sẵn (§6.2)');
+    const hasDaXacMinh = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('\u0110\u00e3 x\u00e1c minh')`);
+    const hasOnePkgVi = await cdp.evaluate(`document.querySelector('dialog[open]')?.innerText?.includes('1 g\u00f3i c\u00f3 s\u1eb5n')`);
+    assert.equal(hasDaXacMinh, true, 'Live VI modal displays Verified badge for anhlinh');
+    assert.equal(hasOnePkgVi, true, 'Live VI HKH modal displays 1 available package label (§6.2)');
     await cdp.clickMouseByJs(`document.querySelector('dialog[open] [data-auth-trigger="reviews"]')`);
     await cdp.waitFor(() => cdp.evaluate(`Boolean(document.querySelector('dialog[open] #auth-modal-title'))`), 'Live VI AuthModal open');
     await cdp.clickMouseByJs(
@@ -4622,7 +4622,7 @@ async function runLiveSuite(expectedSha) {
         );
         return {
           toastTexts: texts,
-          hasVietnameseLeak: /Đã thêm|giỏ hàng|Sản phẩm/i.test(joined),
+          hasVietnameseLeak: /\u0110\u00e3 th\u00eam|gi\u1ecf h\u00e0ng|S\u1ea3n ph\u1ea9m/i.test(joined),
           hasDuplicateVariantParen,
         };
       })()`);
@@ -4840,7 +4840,7 @@ async function runLiveSuite(expectedSha) {
     if (liveMobile390OverlapProof.popupVisible && liveMobile390OverlapProof.clearancePx !== null) {
       assert.ok(liveMobile390OverlapProof.clearancePx >= 0, `FloatingAnnouncement must stay above Bottom Nav (clearancePx=${liveMobile390OverlapProof.clearancePx})`);
     }
-    // Tap "Tin nhắn" tab -> /messages MUST keep mobile bottom nav visible with aria-current="page"
+    // Tap "Messages" tab -> /messages MUST keep mobile bottom nav visible with aria-current="page"
     await cdp.clickMouseByJs(`Array.from(document.querySelectorAll('[data-testid="mall-mobile-bottom-nav"] button'))[3]`);
     await cdp.waitFor(() => cdp.evaluate(`window.location.pathname.includes('/messages')`), 'Mobile bottom nav Messages tab navigated to /messages');
     const liveMessagesNavProof = await cdp.evaluate(`(() => {
@@ -4855,7 +4855,7 @@ async function runLiveSuite(expectedSha) {
     assert.equal(liveMessagesNavProof.visibleOnMessages, true, 'Mobile bottom nav must stay visible on /messages');
     assert.equal(liveMessagesNavProof.ariaCurrent, 'page', 'Messages tab must carry aria-current="page" on /messages');
 
-    // 360x800 narrow mobile header: "Đăng Nhập" must have 0 clipping
+    // 360x800 narrow mobile header: "Login" button must have 0 clipping
     await cdp.setViewport(360, 800, true);
     await cdp.send('Page.navigate', { url: `${shopBase}/` });
     await cdp.waitFor(
@@ -4939,7 +4939,7 @@ async function runLiveSuite(expectedSha) {
         },
         m6: {
           pass: true,
-          viModalBadge: 'Đã xác minh',
+          viModalBadge: '\u0110\u00e3 x\u00e1c minh',
           enModalBadge: 'Verified',
         },
         post1a98cec: {

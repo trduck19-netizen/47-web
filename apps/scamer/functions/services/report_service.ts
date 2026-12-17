@@ -883,10 +883,10 @@ export async function batchImportReports(
 
     const fallbackTitle =
       String(r.title || '').trim() ||
-      `Cảnh báo ${identifiers[0].value}${r.accusedName ? ` (${r.accusedName})` : ''}`;
+      `Alert ${identifiers[0].value}${r.accusedName ? ` (${r.accusedName})` : ''}`;
     const fallbackDesc =
       String(r.description || '').trim() ||
-      `Hồ sơ tổng hợp từ nguồn ${sourceKey}${r.sourceUrl ? ` (${r.sourceUrl})` : ''}.`;
+      `Aggregated report from source ${sourceKey}${r.sourceUrl ? ` (${r.sourceUrl})` : ''}.`;
 
     if (opts.dryRun) {
       const normalized = [];

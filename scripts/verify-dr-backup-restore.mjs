@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Disaster Recovery Backup & Restore Verification Drill (Chặng 5 — Đợt 5.5)
+ * Disaster Recovery Backup & Restore Verification Drill (Phase 5 — Wave 5.5)
  * Runs an offline encrypted D1 -> R2 (mock) -> AES-256-GCM decrypt + gunzip -> fresh SQLite restore drill.
  * Usage: node --import tsx scripts/verify-dr-backup-restore.mjs
  */

@@ -1009,7 +1009,7 @@ function createMockDb(seed?: Partial<MockState>) {
       return { rows: [], changes: 1 };
     }
 
-    // --- Mảnh 2 Mock Handlers: Admin Affiliate, Seller Webhooks & Seller Affiliate Orders ---
+    // --- Part 2 Mock Handlers: Admin Affiliate, Seller Webhooks & Seller Affiliate Orders ---
     // Active sellers list for Admin GET /api/admin/affiliate
     if (sql.startsWith("SELECT id, name, slug, status FROM sellers WHERE deleted_at IS NULL AND status IN ('ACTIVE', 'TRIAL')")) {
       const rows = Array.from(state.sellers.values())
@@ -1492,7 +1492,7 @@ function createMockDb(seed?: Partial<MockState>) {
 }
 
 async function main() {
-  console.log('\n[Inter-Shop Affiliate Mảnh 1 Test Suite]');
+  console.log('\n[Inter-Shop Affiliate Part 1 Test Suite]');
 
   await test('1. DEFAULT_MARKETPLACE_CONFIG enables inter-shop affiliate & requires Admin approval by default', async () => {
     const db = createMockDb();
@@ -1861,7 +1861,7 @@ async function main() {
           product_id: 'prod_phy_b',
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
-          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_address: '123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
           shipping_carrier: 'GHTK',
           shipping_fee: 22000,
         }),
@@ -1886,7 +1886,7 @@ async function main() {
           items: [{ product_id: 'prod_phy_b' }],
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
-          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_address: '123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
           shipping_carrier: 'GHTK',
           shipping_fee: 22000,
         }),
@@ -1928,7 +1928,7 @@ async function main() {
       product_id: 'prod_phy_b',
       shipping_name: 'Buyer Race',
       shipping_phone: '0901234567',
-      shipping_address: '123 Cầu Giấy, Hà Nội',
+      shipping_address: '123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
       shipping_carrier: 'GHTK',
       shipping_fee: 22000,
     };
@@ -2023,7 +2023,7 @@ async function main() {
           items: [{ product_id: 'prod_phy_1' }, { product_id: 'prod_phy_2_res' }],
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
-          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_address: '123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
           shipping_carrier: 'GHTK',
           shipping_fee: 22000,
         }),
@@ -2049,7 +2049,7 @@ async function main() {
           items: [{ product_id: 'prod_phy_2_res' }],
           shipping_name: 'Buyer Test',
           shipping_phone: '0901234567',
-          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_address: '123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
           shipping_carrier: 'GHTK',
           shipping_fee: 22000,
         }),
@@ -2093,7 +2093,7 @@ async function main() {
           name: 'Pro Gaming Headset',
           price_core: 800,
           weight_grams: 450,
-          warehouse_address: 'Kho Cầu Giấy, Hà Nội',
+          warehouse_address: 'Kho C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
         }),
       }),
       env: { DB: db },
@@ -2151,7 +2151,7 @@ async function main() {
           product_id: 'prod_headset_b',
           shipping_name: 'Buyer Headset',
           shipping_phone: '0901234567',
-          shipping_address: '123 Cầu Giấy, Hà Nội',
+          shipping_address: '123 C\u1ea7u Gi\u1ea5y, H\u00e0 N\u1ed9i',
           shipping_carrier: 'GHTK',
           shipping_fee: 22000,
         }),
@@ -2821,7 +2821,7 @@ async function main() {
     assert.equal(dataC.orders.length, 0);
   });
 
-  await test('18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Mảnh 2 routes', () => {
+  await test('18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Part 2 routes', () => {
     assert.equal(hasScope('INTERSHOP_AFFILIATE_MANAGE', 'INTERSHOP_AFFILIATE_MANAGE'), true);
     assert.equal(hasScope('MARKETPLACE_MANAGE', 'INTERSHOP_AFFILIATE_MANAGE'), true);
     assert.equal(hasScope('STORE_FULL', 'INTERSHOP_AFFILIATE_MANAGE'), true);
@@ -2836,7 +2836,7 @@ async function main() {
     assert.equal(shouldBumpCatalogEpoch('/api/seller/webhooks/whk_1/test', 'POST'), false);
   });
 
-  await test('19. Mảnh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue', async () => {
+  await test('19. Part 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue', async () => {
     const db = createMockDb({
       settings: new Map([['wcg_marketplace_config_v1', JSON.stringify({ ...DEFAULT_MARKETPLACE_CONFIG, platform_wallet_enabled: true })]]),
     });
@@ -3239,7 +3239,7 @@ async function main() {
       assert.ok(viKeys.length > 0, `${section} missing in vi.json`);
       assert.deepEqual(viKeys, enKeys, `Key mismatch in ${section}`);
     }
-    assert.equal(vi.sellerAffiliate.whPingBtn, 'Kiểm tra Ping');
+    assert.equal(vi.sellerAffiliate.whPingBtn, 'Ki\u1ec3m tra Ping');
     assert.equal(en.sellerAffiliate.whPingBtn, 'Ping Test');
   });
 
@@ -3263,7 +3263,7 @@ async function main() {
     );
   });
 
-  console.log(`\n[Inter-Shop Affiliate Mảnh 1+2+4 Summary] Passed: ${passed}, Failed: ${failed}`);
+  console.log(`\n[Inter-Shop Affiliate Part 1+2+4 Summary] Passed: ${passed}, Failed: ${failed}`);
   if (failed > 0) process.exit(1);
 }
 

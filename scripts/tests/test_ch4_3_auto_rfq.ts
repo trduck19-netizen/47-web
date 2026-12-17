@@ -12,7 +12,7 @@ const JWT_SECRET = 'ch43-auto-rfq-jwt-secret-key-at-least-32b';
 const CODE_KEY = 'ch43-auto-rfq-code-key-at-least-32bytes';
 
 async function main() {
-  console.log('🧪 [Suite #92] Đợt 4.3 — Standing Sealed-Floor Auto-RFQ (<50ms, Vickrey, Source Dedup)');
+  console.log('🧪 [Suite #92] Wave 4.3 — Standing Sealed-Floor Auto-RFQ (<50ms, Vickrey, Source Dedup)');
   const harness = createProdSchemaD1Harness();
   const db = harness.db as unknown as D1Database;
   let passed = 0;
@@ -203,7 +203,7 @@ async function main() {
       assert.equal(Number(betaReserved.cnt), 0);
     });
 
-    console.log(`\n🎉 [Suite #92] ALL ${passed}/3 Đợt 4.3 checks PASSED!`);
+    console.log(`\n🎉 [Suite #92] ALL ${passed}/3 Wave 4.3 checks PASSED!`);
   } finally {
     harness.raw.close();
   }

@@ -1734,7 +1734,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0085_seller_auto_approve_metadata');`);
   }
 
-  // Migration 0086: Hot Query Composite Indexes (Nhóm 4)
+  // Migration 0086: Hot Query Composite Indexes (Group 4)
   const migration0086Indexes = [
     ['inventory_codes', 'idx_inventory_codes_created_at', ['created_at'], 'CREATE INDEX IF NOT EXISTS idx_inventory_codes_created_at ON inventory_codes(created_at DESC);'],
     ['seller_sepay_configs', 'idx_seller_sepay_enabled_seller', ['is_enabled', 'seller_id'], 'CREATE INDEX IF NOT EXISTS idx_seller_sepay_enabled_seller ON seller_sepay_configs(is_enabled, seller_id);'],
@@ -2428,7 +2428,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0096_ch3_x402_direct_passkeys_trust_v1');`);
   }
 
-  // ── 0097_ch4_3_auto_rfq_v1 (Đợt 4.3: Standing Sealed-Floor Auto-RFQ on seller_products) ──
+  // ── 0097_ch4_3_auto_rfq_v1 (Wave 4.3: Standing Sealed-Floor Auto-RFQ on seller_products) ──
   if (tableSet.has('seller_products')) {
     if (!tableCols0086.seller_products.has('rfq_enabled')) {
       statementsToApply.push('ALTER TABLE seller_products ADD COLUMN rfq_enabled INTEGER NOT NULL DEFAULT 0;');
@@ -2454,7 +2454,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0097_ch4_3_auto_rfq_v1');`);
   }
 
-  // ── 0098_ch4_5_seller_remote_mcp_v1 (Đợt 4.5: Seller Remote MCP Bridge) ──
+  // ── 0098_ch4_5_seller_remote_mcp_v1 (Wave 4.5: Seller Remote MCP Bridge) ──
   statementsToApply.push(
     `CREATE TABLE IF NOT EXISTS seller_mcp_endpoints (
       id TEXT PRIMARY KEY,
@@ -2492,7 +2492,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0098_ch4_5_seller_remote_mcp_v1');`);
   }
 
-  // ── 0099_ch5_1_r2_digital_delivery_v1 (Đợt 5.1: R2 Digital File Releases & Buyer Grants) ──
+  // ── 0099_ch5_1_r2_digital_delivery_v1 (Wave 5.1: R2 Digital File Releases & Buyer Grants) ──
   statementsToApply.push(
     `CREATE TABLE IF NOT EXISTS seller_product_releases (
       id TEXT PRIMARY KEY,
@@ -2533,7 +2533,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0099_ch5_1_r2_digital_delivery_v1');`);
   }
 
-  // ── 0100_ch5_2_license_contract_sla_v1 (Đợt 5.2: License Metadata, Contract Snapshot, seller_disputes SLA & IP Reports) ──
+  // ── 0100_ch5_2_license_contract_sla_v1 (Wave 5.2: License Metadata, Contract Snapshot, seller_disputes SLA & IP Reports) ──
   if (tableSet.has('seller_products')) {
     if (!tableCols0086.seller_products.has('license_type')) {
       statementsToApply.push(`ALTER TABLE seller_products ADD COLUMN license_type TEXT NOT NULL DEFAULT 'PERSONAL';`);
@@ -2593,7 +2593,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0100_ch5_2_license_contract_sla_v1');`);
   }
 
-  // ── 0101_ch5_3_hybrid_search_zero_results_v1 (Đợt 5.3: Zero-Result Demand Stats for Hybrid Search) ──
+  // ── 0101_ch5_3_hybrid_search_zero_results_v1 (Wave 5.3: Zero-Result Demand Stats for Hybrid Search) ──
   statementsToApply.push(
     `CREATE TABLE IF NOT EXISTS zero_result_search_stats (
       query_hash TEXT PRIMARY KEY,
@@ -2609,7 +2609,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0101_ch5_3_hybrid_search_zero_results_v1');`);
   }
 
-  // ── 0102_ch5_4_agent_hitl_approvals_v1 (Đợt 5.4: Agent 5-Level Governance & HITL Approvals) ──
+  // ── 0102_ch5_4_agent_hitl_approvals_v1 (Wave 5.4: Agent 5-Level Governance & HITL Approvals) ──
   if (tableSet.has('user_ai_api_keys') && !uakCols.has('require_confirm_new_seller')) {
     statementsToApply.push('ALTER TABLE user_ai_api_keys ADD COLUMN require_confirm_new_seller INTEGER NOT NULL DEFAULT 1;');
   }
@@ -2640,7 +2640,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0102_ch5_4_agent_hitl_approvals_v1');`);
   }
 
-  // ── 0103_ch7_1_product_trials_v1 (Đợt 7.1: One-Tap Product Trials) ──
+  // ── 0103_ch7_1_product_trials_v1 (Wave 7.1: One-Tap Product Trials) ──
   if (tableSet.has('seller_product_digital_configs')) {
     const spdc0103 = [
       ['trial_mode', `ALTER TABLE seller_product_digital_configs ADD COLUMN trial_mode TEXT NOT NULL DEFAULT 'NONE';`],
@@ -2677,7 +2677,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0103_ch7_1_product_trials_v1');`);
   }
 
-  // ── 0104_ch7_4_web_push_subscriptions_v1 (Đợt 7.4: Web Push PWA Subscriptions) ──
+  // ── 0104_ch7_4_web_push_subscriptions_v1 (Wave 7.4: Web Push PWA Subscriptions) ──
   statementsToApply.push(
     `CREATE TABLE IF NOT EXISTS user_push_subscriptions (
       id TEXT PRIMARY KEY,
@@ -2699,7 +2699,7 @@ function main() {
     statementsToApply.push(`INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0104_ch7_4_web_push_subscriptions_v1');`);
   }
 
-  // ── 0105_ch7_5_seller_pro_saas_v1 (Đợt 7.5: Seller Pro SaaS B2B) ──
+  // ── 0105_ch7_5_seller_pro_saas_v1 (Wave 7.5: Seller Pro SaaS B2B) ──
   if (tableSet.has('sellers')) {
     const seller0105 = [
       ['saas_plan_tier', `ALTER TABLE sellers ADD COLUMN saas_plan_tier TEXT NOT NULL DEFAULT 'FREE';`],

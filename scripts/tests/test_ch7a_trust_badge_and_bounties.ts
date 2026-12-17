@@ -140,7 +140,7 @@ async function run(): Promise<void> {
       .run();
 
     // =========================================================================
-    // ĐỢT 7.2 TESTS
+    // WAVE 7.2 TESTS
     // =========================================================================
 
     // 1. wcg_sk_* FULL blocked 403 INTERACTIVE_SESSION_REQUIRED on PUT momo/crypto/alipay/sepay, GET allowed
@@ -284,7 +284,7 @@ async function run(): Promise<void> {
     assert.equal(swSrc.includes("!url.pathname.endsWith('/trust-badge.svg')"), true, 'public/sw.js must bypass trust-badge.svg');
 
     // =========================================================================
-    // ĐỢT 7.3 TESTS (Buyer Bounty Board)
+    // WAVE 7.3 TESTS (Buyer Bounty Board)
     // =========================================================================
 
     // 6. resolveUserAiEndpointPolicy classifications

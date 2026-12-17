@@ -13,7 +13,7 @@
  *      * `UNINITIALIZED` vs `CORRUPT_DATA` (`"false"`, missing hours, non-string IDs) vs `READ_ERROR`.
  *      * Public fail-closed on corrupt/unreadable storage.
  *      * Admin `PATCH /config` rejects invalid field types (`0` D1 mutations) while preserving partial-patch contract for valid single-field updates.
- *      * Symmetric VI/EN P2P badge labels (`Đã cấp quyền`/`Chưa cấp quyền` <-> `Allowed`/`Not allowed`) & `Đã xác minh`/`Verified` trust badge.
+ *      * Symmetric VI/EN P2P badge labels (Allowed / Not allowed) & Verified trust badge across VI/EN.
  * 3. A8.1 (Muse §3 / Koda §8):
  *    - `evaluateDigitalWatchRules` distinguishes uninitialized cursor from `WATCH_CURSOR_READ_FAILED`, propagates `WATCH_CURSOR_SAVE_FAILED` while preserving committed `notified` count, and produces `0` duplicate notifications on recovery sweep.
  * 4. K2.1 & K2.2 (Muse Pre-Stage-B #1–#3 & §4):
@@ -567,11 +567,11 @@ async function main() {
     // (f) A5 label alignment
     const vi = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/vi.json'), 'utf8'));
     const en = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'src/locales/en.json'), 'utf8'));
-    assert(vi.peerMarket.admin.pilotSellerBadgeAllowed === 'Đã cấp quyền' && en.peerMarket.admin.pilotSellerBadgeAllowed === 'Allowed', 'Allowed badge aligned');
-    assert(vi.peerMarket.admin.pilotSellerBadgeCandidate === 'Chưa cấp quyền' && en.peerMarket.admin.pilotSellerBadgeCandidate === 'Not allowed', 'Not allowed badge aligned');
+    assert(vi.peerMarket.admin.pilotSellerBadgeAllowed === '\u0110\u00e3 c\u1ea5p quy\u1ec1n' && en.peerMarket.admin.pilotSellerBadgeAllowed === 'Allowed', 'Allowed badge aligned');
+    assert(vi.peerMarket.admin.pilotSellerBadgeCandidate === 'Ch\u01b0a c\u1ea5p quy\u1ec1n' && en.peerMarket.admin.pilotSellerBadgeCandidate === 'Not allowed', 'Not allowed badge aligned');
     assert(
-      resolveStorefrontTrustBadge({ seller_status: 'ACTIVE', seller_verified: true, is_official: false }, 'vi')?.label === 'Đã xác minh',
-      'Choice 2A keeps Đã xác minh for Verified badge'
+      resolveStorefrontTrustBadge({ seller_status: 'ACTIVE', seller_verified: true, is_official: false }, 'vi')?.label === '\u0110\u00e3 x\u00e1c minh',
+      'Choice 2A keeps localized VI label for Verified badge'
     );
   });
 
@@ -721,10 +721,10 @@ async function main() {
          CREATE TABLE store_products (id TEXT PRIMARY KEY, seller_id TEXT, title TEXT NOT NULL, description TEXT, current_price REAL, original_price REAL, updated_at TEXT);
          CREATE TABLE system_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT);
          INSERT INTO sellers VALUES ('${K2_TARGET_SELLER_ID}', 'anhlinh', 'anhlinh', 'ACTIVE', NULL);
-         INSERT INTO seller_products VALUES ('sprod_1795767321621_14zva', '${K2_TARGET_SELLER_ID}', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'k', 9, 99, 'APPROVED', NULL, '2026-12-04T00:00:00Z');
-         INSERT INTO seller_products VALUES ('sprod_1795767222488_bfar8', '${K2_TARGET_SELLER_ID}', 'Bộ Giftcode Hiệp Khách Hành VIP', 'a', 90, 99, 'APPROVED', NULL, '2026-12-04T00:00:00Z');
-         INSERT INTO store_products VALUES ('sprod_1795767321621_14zva', NULL, 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'k', 9, 99, '2026-12-04T00:00:00Z');
-         INSERT INTO store_products VALUES ('sprod_1795767222488_bfar8', NULL, 'Bộ Giftcode Hiệp Khách Hành VIP', 'a', 90, 99, '2026-12-04T00:00:00Z');
+         INSERT INTO seller_products VALUES ('sprod_1795767321621_14zva', '${K2_TARGET_SELLER_ID}', 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle', 'k', 9, 99, 'APPROVED', NULL, '2026-12-04T00:00:00Z');
+         INSERT INTO seller_products VALUES ('sprod_1795767222488_bfar8', '${K2_TARGET_SELLER_ID}', 'Hiep Khach Hanh VIP Giftcode Bundle', 'a', 90, 99, 'APPROVED', NULL, '2026-12-04T00:00:00Z');
+         INSERT INTO store_products VALUES ('sprod_1795767321621_14zva', NULL, 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle', 'k', 9, 99, '2026-12-04T00:00:00Z');
+         INSERT INTO store_products VALUES ('sprod_1795767222488_bfar8', NULL, 'Hiep Khach Hanh VIP Giftcode Bundle', 'a', 90, 99, '2026-12-04T00:00:00Z');
          INSERT INTO system_settings VALUES ('${K2_SNAPSHOT_KEY}', '${snapInit}', '2026-12-04 15:19:37');
          INSERT INTO system_settings VALUES ('${K2_CATALOG_EPOCH_KEY}', 'epoch_v0', '2026-12-05 04:23:35');`
       );

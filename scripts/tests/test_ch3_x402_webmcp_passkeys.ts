@@ -1,7 +1,7 @@
 /**
- * Suite #89 — Chặng 3 (`Mẫu 5`): X402_DIRECT P2P Crypto, WebMCP, Passkeys WebAuthn,
+ * Suite #89 — Phase 3 (`Template 5`): X402_DIRECT P2P Crypto, WebMCP, Passkeys WebAuthn,
  * min_seller_trust_score & agent_consumables
- * Sử dụng createProdSchemaD1Harness() đối chiếu 100% schema/d1_prod_schema.sql.
+ * Uses createProdSchemaD1Harness() verified 100% against schema/d1_prod_schema.sql.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,7 +54,7 @@ function toHexUnits(units: bigint): string {
 }
 
 async function main() {
-  console.log('🧪 [Suite #89] Chặng 3 — X402_DIRECT, WebMCP, Passkeys, min_seller_trust_score & agent_consumables');
+  console.log('🧪 [Suite #89] Phase 3 — X402_DIRECT, WebMCP, Passkeys, min_seller_trust_score & agent_consumables');
   const harness = createProdSchemaD1Harness();
   const { db } = harness;
   const nowIso = new Date().toISOString();
@@ -481,7 +481,7 @@ async function main() {
       assert.equal(typeof createCryptoPaymentSession, 'function');
     });
 
-    console.log(`\n🎉 [Suite #89] ALL ${passed}/6 Chặng 3 checks PASSED!`);
+    console.log(`\n🎉 [Suite #89] ALL ${passed}/6 Phase 3 checks PASSED!`);
   } finally {
     harness.raw.close();
   }

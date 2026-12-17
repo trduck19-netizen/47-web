@@ -140,7 +140,7 @@ async function run() {
 
       const expectedLabels: Record<string, string> = {
         en: 'My Store',
-        vi: 'Shop của tôi',
+        vi: 'Shop c\u1ee7a t\u00f4i',
         zh: '我的店铺',
         th: 'ร้านของฉัน',
         lo: 'ຮ້ານຂອງຂ້ອຍ',

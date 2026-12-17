@@ -579,9 +579,9 @@ async function main() {
       db,
       advertiserType: 'EXTERNAL_PARTNER',
       extDomain: 'verified-partner.example.com',
-      titleVi: 'Quảng cáo sạch',
+      titleVi: 'Qu\u1ea3ng c\u00e1o s\u1ea1ch',
       titleEn: 'Clean ad',
-      descVi: 'Hỗ trợ khách hàng 0901234567',
+      descVi: 'H\u1ed7 tr\u1ee3 kh\u00e1ch h\u00e0ng 0901234567',
       descEn: 'Customer support 0901234567',
       config: cfgAuto,
     });
@@ -593,9 +593,9 @@ async function main() {
       env: { PEPPER_SALT: 'test_pepper_salt_value_1234567890' } as any,
       advertiserType: 'EXTERNAL_PARTNER',
       extDomain: 'verified-partner.example.com',
-      titleVi: 'Quảng cáo sạch',
+      titleVi: 'Qu\u1ea3ng c\u00e1o s\u1ea1ch',
       titleEn: 'Clean ad',
-      descVi: 'Hỗ trợ khách hàng 0901234567',
+      descVi: 'H\u1ed7 tr\u1ee3 kh\u00e1ch h\u00e0ng 0901234567',
       descEn: 'Customer support 0901234567',
       config: cfgAuto,
     });

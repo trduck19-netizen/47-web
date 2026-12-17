@@ -1,5 +1,5 @@
 /**
- * Suite #108 — Chặng 8 Universal QR Payment Core (v1.2 Final — Gold Master)
+ * Suite #108 — Phase 8 Universal QR Payment Core (v1.2 Final — Gold Master)
  *
  * Covers all 7 verification clusters on real production schema (createProdSchemaD1Harness):
  *  1. Migration 0108 DDL, CHECK(preset_code) invariants, 3 tables & 7 indexes (incl. Partial Unique Index).
@@ -1251,7 +1251,7 @@ async function run() {
       // (h) 3 UI Polishing Guards (ProductDetailModal out-of-stock guest disabled + 6-lang specs + MultiLineAnalyticsChart clamp)
       const pdmSrc = fs.readFileSync(path.resolve('src/components/ProductDetailModal.tsx'), 'utf8');
       assert.ok(pdmSrc.includes('SPEC_LABEL_I18N_MAP'), 'ProductDetailModal must localize default spec labels via ASCII map');
-      assert.equal(normalizeVietnamese('Kết nối / Chuẩn cắm'), 'ket noi chuan cam');
+      assert.equal(normalizeVietnamese('K\u1ebft n\u1ed1i / Chu\u1ea9n c\u1eafm'), 'ket noi chuan cam');
       assert.ok(pdmSrc.includes("'ket noi chuan cam': 'sfModulesExt.specConnectivity'"), 'SPEC_LABEL_I18N_MAP keys must match normalizeVietnamese() output without slashes');
       assert.ok(pdmSrc.includes("'thuong hieu nguon goc': 'sfModulesExt.specBrandOrigin'"));
       assert.ok(pdmSrc.includes("'bao hanh doi tra': 'sfModulesExt.specWarrantyReturn'"));

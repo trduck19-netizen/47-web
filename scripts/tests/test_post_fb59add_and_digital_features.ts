@@ -847,12 +847,12 @@ async function run() {
 
     const catVip = await upsertCatalogItemAdmin(
       d1,
-      { id: 'cat_vip_7d_vn', title_vi: 'VS Phone VIP 7 ngày', title_en: 'VS Phone VIP 7 Days', edition: 'VIP', region: 'VN', platform: 'ANDROID', duration_days: 7 },
+      { id: 'cat_vip_7d_vn', title_vi: 'VS Phone VIP 7 Days (VI)', title_en: 'VS Phone VIP 7 Days', edition: 'VIP', region: 'VN', platform: 'ANDROID', duration_days: 7 },
       { name: 'Admin' }
     );
     const catBasic = await upsertCatalogItemAdmin(
       d1,
-      { id: 'cat_basic_7d_vn', title_vi: 'VS Phone Basic 7 ngày', title_en: 'VS Phone Basic 7 Days', edition: 'BASIC', region: 'VN', platform: 'ANDROID', duration_days: 7 },
+      { id: 'cat_basic_7d_vn', title_vi: 'VS Phone Basic 7 Days (VI)', title_en: 'VS Phone Basic 7 Days', edition: 'BASIC', region: 'VN', platform: 'ANDROID', duration_days: 7 },
       { name: 'Admin' }
     );
     assert(catVip.ok && catBasic.ok, 'Normalized catalog items created');
@@ -1010,7 +1010,7 @@ async function run() {
 
     // Create valid 2-item INVENTORY bundle (100 + 150 = 250, 20% off -> 200 Core!)
     const validCamp = await createSellerDigitalBundle(d1, 'sel_A', {
-      title_vi: 'Combo 2 Mã Tiết Kiệm 20%',
+      title_vi: 'Pick 2 Save 20% (VI)',
       title_en: 'Pick 2 Save 20%',
       required_pick_count: 2,
       discount_type: 'PERCENT',

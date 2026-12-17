@@ -8,7 +8,7 @@
  *             table:not(.table-fixed), and header/.site-header inside @layer base.
  *  3. [P3-03] & [P3-04] Preloader & SEO/i18n polish: index.html keeps __PINE_LOCALE_BOOT_PENDING__ = true,
  *             appRoutingHelpers preserves unread badge prefix on document.title, and zero stray
- *             Vietnamese currency suffixes (đ/₫) remain in non-VI locale packs.
+ *             Vietnamese currency suffixes (U+0111/VND symbol) remain in non-VI locale packs.
  *  4. [P3-05] Admin & Telegram polish: FirstPurchaseModule removes hardcoded prod URL fallback,
  *             LuckyWheelAdminManager uses Rule 9 table-fixed w-full, telegram/admin.ts honors & escapes
  *             custom body.message on send_test.
@@ -172,7 +172,7 @@ async function main() {
   });
 
   // 3. [P3-03] & [P3-04] Preloader, unread title badge preservation, and non-VI currency purity
-  await step('3. [P3-03][P3-04] Boot preloader enabled on /, title preserves unread badge, 0 stray đ/₫ in non-VI packs', () => {
+  await step('3. [P3-03][P3-04] Boot preloader enabled on /, title preserves unread badge, 0 stray VND symbols in non-VI packs', () => {
     const indexHtml = readRepo('index.html');
     assert.ok(
       indexHtml.includes('window.__PINE_LOCALE_BOOT_PENDING__ = true;'),
@@ -198,7 +198,7 @@ async function main() {
     ]) {
       const text = readRepo(pack);
       assert.ok(
-        !/(\{amount\}|\{fee\}|[0-9])\s*[đĐ₫]/.test(text),
+        !/(\{amount\}|\{fee\}|[0-9])\s*[\u0111\u0110₫]/.test(text),
         `Stray Vietnamese currency symbol found in ${pack}`
       );
     }

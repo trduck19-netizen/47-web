@@ -1,25 +1,25 @@
 /**
  * scripts/test_ssrf_doh_regression.ts
  *
- * Kiểm thử hồi quy bảo vệ SSRF, Cloudflare DoH và Magic Bytes:
- * IMPORT VÀ GỌI TRỰC TIẾP CODE THẬT TỪ functions/services/ssrf_service.ts
+ * SSRF protection, Cloudflare DoH, and Magic Bytes regression suite:
+ * IMPORTS AND EXECUTES REAL PRODUCTION CODE FROM functions/services/ssrf_service.ts
  *
- * Bao gồm kiểm thử:
- * 1. Gọi trực tiếp Cloudflare DoH qua hàm resolveAndValidateHostDns():
- *    - Domain công khai hợp lệ (cloudflare.com, google.com) -> DoH trả IP public -> PASS.
- *    - Domain tấn công DNS Rebinding trỏ về Loopback (127.0.0.1.nip.io) -> DoH phát hiện private IP -> CHẶN.
- *    - Domain trỏ về Private Network (10.0.0.1.nip.io, 192.168.1.1.nip.io) -> DoH phát hiện private IP -> CHẶN.
- *    - Domain trỏ về Carrier-Grade NAT (100.64.0.1.nip.io) -> DoH phát hiện CGNAT -> CHẶN.
- *    - Domain trỏ về Cloud Metadata (169.254.169.254.nip.io) -> DoH phát hiện Link-local -> CHẶN.
- *    - Domain không tồn tại hoặc lỗi DNS -> CHẶN an toàn (Fail-closed).
- * 2. Dải IP đặc biệt bị chặn cấp 1: 0/8, 10/8, 100.64/10 (CGNAT), 127/8, 169.254/16, 172.16/12, 192.0.0/24,
+ * Covers:
+ * 1. Direct Cloudflare DoH calls via resolveAndValidateHostDns():
+ *    - Valid public domains (cloudflare.com, google.com) -> DoH returns public IP -> PASS.
+ *    - DNS Rebinding attack domains pointing to Loopback (127.0.0.1.nip.io) -> DoH detects private IP -> BLOCK.
+ *    - Domains pointing to Private Networks (10.0.0.1.nip.io, 192.168.1.1.nip.io) -> DoH detects private IP -> BLOCK.
+ *    - Domains pointing to Carrier-Grade NAT (100.64.0.1.nip.io) -> DoH detects CGNAT -> BLOCK.
+ *    - Domains pointing to Cloud Metadata (169.254.169.254.nip.io) -> DoH detects Link-local -> BLOCK.
+ *    - Non-existent domains or DNS errors -> Fail-closed BLOCK.
+ * 2. Tier-1 blocked special IP ranges: 0/8, 10/8, 100.64/10 (CGNAT), 127/8, 169.254/16, 172.16/12, 192.0.0/24,
  *    192.0.2/24, 192.168/16, 198.51.100/24, 203.0.113/24, 224/4, 240/4, broadcast.
- * 3. Các định dạng mã hóa IP: Octal (0177.0.0.1), Hex (0x7f.0.0.1), Dword (2130706433),
+ * 3. IP encoding formats: Octal (0177.0.0.1), Hex (0x7f.0.0.1), Dword (2130706433),
  *    Hex integer (0x7f000001), Octal integer (017700000001), 2-part (127.1).
  * 4. IPv6: loopback (::1), link-local (fe80::1), ULA (fc00::1), IPv4-mapped (::ffff:127.0.0.1).
  * 5. Protocols: ftp, file, gopher, javascript, data.
- * 6. Magic bytes nhị phân: WebP, JPEG, PNG vs Malicious SVG/HTML script injection.
- * 7. Ghi nhận thời gian chi tiết (duration ms) cho từng ca kiểm thử.
+ * 6. Binary magic bytes: WebP, JPEG, PNG vs malicious SVG/HTML script injection.
+ * 7. Per-case execution timing (duration ms).
  */
 
 import {
@@ -41,12 +41,12 @@ interface TestCase {
 
 const TEST_CASES: TestCase[] = [
   // =========================================================================
-  // NHÓM 1: KIỂM THỬ THẬT NHÁNH CLOUDFLARE DoH (DNS OVER HTTPS)
-  // Gọi trực tiếp resolveAndValidateHostDns() kết nối https://cloudflare-dns.com
+  // GROUP 1: REAL CLOUDFLARE DoH (DNS OVER HTTPS) TESTS
+  // Calls resolveAndValidateHostDns() directly against https://cloudflare-dns.com
   // =========================================================================
   {
     id: 1,
-    name: 'DoH Live: Phân giải tên miền công khai cloudflare.com (A/AAAA Public)',
+    name: 'DoH Live: Resolve public domain cloudflare.com (A/AAAA Public)',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('cloudflare.com');
@@ -56,7 +56,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 2,
-    name: 'DoH Live: Phân giải tên miền công khai google.com (A/AAAA Public)',
+    name: 'DoH Live: Resolve public domain google.com (A/AAAA Public)',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('google.com');
@@ -66,7 +66,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 3,
-    name: 'DoH Rebinding Guard: 127.0.0.1.nip.io trỏ về Loopback 127.0.0.1',
+    name: 'DoH Rebinding Guard: 127.0.0.1.nip.io resolves to Loopback 127.0.0.1',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('127.0.0.1.nip.io');
@@ -76,7 +76,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 4,
-    name: 'DoH Rebinding Guard: 10.0.0.1.nip.io trỏ về Private IP 10.0.0.1',
+    name: 'DoH Rebinding Guard: 10.0.0.1.nip.io resolves to Private IP 10.0.0.1',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('10.0.0.1.nip.io');
@@ -86,7 +86,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 5,
-    name: 'DoH Rebinding Guard: 192.168.1.1.nip.io trỏ về Private IP 192.168.1.1',
+    name: 'DoH Rebinding Guard: 192.168.1.1.nip.io resolves to Private IP 192.168.1.1',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('192.168.1.1.nip.io');
@@ -96,7 +96,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 6,
-    name: 'DoH Rebinding Guard: 100.64.0.1.nip.io trỏ về CGNAT (RFC 6598)',
+    name: 'DoH Rebinding Guard: 100.64.0.1.nip.io resolves to CGNAT (RFC 6598)',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('100.64.0.1.nip.io');
@@ -106,7 +106,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 7,
-    name: 'DoH Rebinding Guard: 169.254.169.254.nip.io trỏ về Cloud Metadata',
+    name: 'DoH Rebinding Guard: 169.254.169.254.nip.io resolves to Cloud Metadata',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('169.254.169.254.nip.io');
@@ -116,7 +116,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 8,
-    name: 'DoH Live Fail-Closed: Tên miền không tồn tại hoặc lỗi phân giải DNS',
+    name: 'DoH Live Fail-Closed: Non-existent domain or DNS resolution error',
     category: 'DoH_Live',
     run: async () => {
       const res = await resolveAndValidateHostDns('this-domain-does-not-exist-at-all-xyz9876.invalid');
@@ -126,14 +126,14 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 9,
-    name: 'DoH Mock CNAME: Chuỗi CNAME mô phỏng (JSON response tự tạo, domain giả cname-pure.internal) kích hoạt nhánh !hasValidIp & cnamesToFollow recursion dòng 356-362',
+    name: 'DoH Mock CNAME: Synthetic CNAME chain (mocked JSON response, fake domain cname-pure.internal) triggers !hasValidIp & cnamesToFollow recursion (lines 356-362)',
     category: 'DoH_CNAME',
     run: async () => {
       const origFetch = globalThis.fetch;
       try {
-        // Mock DoH response tự tạo (Option b):
-        // Bước 1: cname-pure.internal trả type 5 (CNAME) trỏ về target-public.example.com, KHÔNG có A/AAAA (!hasValidIp = true)
-        // Bước 2: target-public.example.com trả type 1 (A) trỏ về 104.16.132.229 (IP công khai Cloudflare CDN)
+        // Synthetic mocked DoH response (Option b):
+        // Step 1: cname-pure.internal returns type 5 (CNAME) -> target-public.example.com with NO A/AAAA (!hasValidIp = true)
+        // Step 2: target-public.example.com returns type 1 (A) -> 104.16.132.229 (Cloudflare CDN public IP)
         globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
           const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input as Request).url;
           if (urlStr.includes('cname-pure.internal')) {
@@ -165,7 +165,7 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 10,
-    name: 'DoH CNAME Recursion Guard: Chặn vượt quá giới hạn độ sâu 3 hops CNAME (depth > 3 loop detection)',
+    name: 'DoH CNAME Recursion Guard: Blocks exceeding 3-hop CNAME depth limit (depth > 3 loop detection)',
     category: 'DoH_CNAME',
     run: async () => {
       const res = await resolveAndValidateHostDns('www.github.com', 4);
@@ -175,7 +175,7 @@ const TEST_CASES: TestCase[] = [
   },
 
   // =========================================================================
-  // NHÓM 2: KIỂM THỬ SSRF CẤP 1 (URL PARSER & IP DECODER)
+  // GROUP 2: TIER-1 SSRF CHECKS (URL PARSER & IP DECODER)
   // =========================================================================
   {
     id: 11,
@@ -417,7 +417,7 @@ const TEST_CASES: TestCase[] = [
   },
 
   // =========================================================================
-  // NHÓM 3: KIỂM THỬ MAGIC BYTES NHỊ PHÂN
+  // GROUP 3: BINARY MAGIC BYTES CHECKS
   // =========================================================================
   {
     id: 45,
@@ -442,14 +442,14 @@ const TEST_CASES: TestCase[] = [
   },
   {
     id: 48,
-    name: 'Chặn SVG XSS Script (<svg onload=alert(1)>)',
+    name: 'Block SVG XSS Script (<svg onload=alert(1)>)',
     category: 'Magic_Bytes',
     run: () => validateImageMagicBytes(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>')) !== null,
     expectedPass: false,
   },
   {
     id: 49,
-    name: 'Chặn HTML File Upload (<!DOCTYPE html>)',
+    name: 'Block HTML File Upload (<!DOCTYPE html>)',
     category: 'Magic_Bytes',
     run: () => validateImageMagicBytes(new TextEncoder().encode('<!DOCTYPE html><html><body>malicious</body></html>')) !== null,
     expectedPass: false,

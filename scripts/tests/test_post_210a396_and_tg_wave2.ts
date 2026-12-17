@@ -223,10 +223,10 @@ async function run() {
 
     const vi = JSON.parse(readRepo('src/locales/vi.json'));
     const en = JSON.parse(readRepo('src/locales/en.json'));
-    assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hiển thị {shown} bài mới nhất trên {total} bài');
+    assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hi\u1ec3n th\u1ecb {shown} b\u00e0i m\u1edbi nh\u1ea5t tr\u00ean {total} b\u00e0i');
     assert.equal(en.mall.breadcrumb.news, 'Game News ({count} Articles)');
     assert.ok(en.news.paginationShowing.includes('Showing {from}'));
-    assert.ok(vi.news.paginationShowing.includes('Hiển thị {from}'));
+    assert.ok(vi.news.paginationShowing.includes('Hi\u1ec3n th\u1ecb {from}'));
   });
 
   // -------------------------------------------------------------------------

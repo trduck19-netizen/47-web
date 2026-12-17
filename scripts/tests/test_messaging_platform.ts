@@ -336,7 +336,7 @@ async function main() {
 
     // 4. Send message with forged display name & client card JSON -> must use server D1 data
     const msg1Res = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
-      body: 'Hỏi về Tai Nghe này shop ơi',
+      body: 'Asking about this headset, shop',
       sender_display_name: 'HACKER_FORGED_NAME',
       client_msg_id: 'cid_1',
       context_product_id: 'prod_1',
@@ -353,7 +353,7 @@ async function main() {
 
     // 5. Idempotency check (sending same client_msg_id does not duplicate or double-increment unread)
     const msg1Dup = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
-      body: 'Hỏi về Tai Nghe này shop ơi',
+      body: 'Asking about this headset, shop',
       client_msg_id: 'cid_1',
     });
     check(
@@ -366,7 +366,7 @@ async function main() {
     const longMsg = 'A'.repeat(160);
     const [conc1, conc2] = await Promise.all([
       callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
-        body: 'Tin nhắn song song thứ nhất',
+        body: 'First concurrent message',
         client_msg_id: 'cid_conc_1',
       }),
       callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
@@ -392,7 +392,7 @@ async function main() {
     const stockStaffAttempt = await callRoute('SELLER', env, 'GET', 'conversations', { Authorization: `Bearer ${stockStaffToken}` });
     const viewStaffOpenAdmin = await callRoute('SELLER', env, 'POST', 'conversations', { Authorization: `Bearer ${viewStaffToken}` }, { mode: 'ADMIN' });
     const viewStaffReplyBuyer = await callRoute('SELLER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${viewStaffToken}` }, {
-      body: 'Nhân viên đơn hàng đã kiểm tra giúp bạn!',
+      body: 'Order staff has checked this for you!',
       client_msg_id: 'cid_staff_reply',
     });
     check(
@@ -427,7 +427,7 @@ async function main() {
     const otherSellerCtx = await callRoute('SELLER', env, 'GET', `conversations/${bsConvId}/context`, { Authorization: `Bearer ${ownerBToken}` });
     const adminCtxBeforeReport = await callRoute('ADMIN', env, 'GET', `conversations/${bsConvId}/context`, { 'X-Admin-Key': ADMIN_API_KEY });
     const orderCardMsg = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, {
-      body: 'Nhờ shop kiểm tra giúp đơn này ạ',
+      body: 'Please help check this order, shop',
       client_msg_id: 'cid_ctx_order_1',
       context_order_id: buyerCtx.data?.orders?.[0]?.id,
     });
@@ -451,14 +451,14 @@ async function main() {
     // 9. Verify all 6 unread mapping cases across BUYER_ADMIN & SELLER_ADMIN + API key scope
     const openBA = await callRoute('BUYER', env, 'POST', 'conversations', { Authorization: `Bearer ${buyerAToken}` }, { mode: 'ADMIN' });
     const baId = openBA.data.conversation.id;
-    await callRoute('BUYER', env, 'POST', `conversations/${baId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, { body: 'Buyer hỏi Admin', client_msg_id: 'ba_1' });
+    await callRoute('BUYER', env, 'POST', `conversations/${baId}/messages`, { Authorization: `Bearer ${buyerAToken}` }, { body: 'Buyer asks Admin', client_msg_id: 'ba_1' });
     const noScopeAdminRes = await callRoute('ADMIN', env, 'GET', 'conversations', { 'X-Api-Key': keyNoScope });
-    const scopedAdminReplyBA = await callRoute('ADMIN', env, 'POST', `conversations/${baId}/messages`, { 'X-Api-Key': keyWithScope }, { body: 'Admin trả lời Buyer', client_msg_id: 'ba_2' });
+    const scopedAdminReplyBA = await callRoute('ADMIN', env, 'POST', `conversations/${baId}/messages`, { 'X-Api-Key': keyWithScope }, { body: 'Admin replies to Buyer', client_msg_id: 'ba_2' });
 
     const openSA = await callRoute('SELLER', env, 'POST', 'conversations', { Authorization: `Bearer ${ownerAToken}` }, { mode: 'ADMIN' });
     const saId = openSA.data.conversation.id;
-    await callRoute('SELLER', env, 'POST', `conversations/${saId}/messages`, { Authorization: `Bearer ${ownerAToken}` }, { body: 'Shop hỏi Admin', client_msg_id: 'sa_1' });
-    const adminReplySA = await callRoute('ADMIN', env, 'POST', `conversations/${saId}/messages`, { 'X-Admin-Key': ADMIN_API_KEY }, { body: 'Admin trả lời Shop', client_msg_id: 'sa_2' });
+    await callRoute('SELLER', env, 'POST', `conversations/${saId}/messages`, { Authorization: `Bearer ${ownerAToken}` }, { body: 'Shop asks Admin', client_msg_id: 'sa_1' });
+    const adminReplySA = await callRoute('ADMIN', env, 'POST', `conversations/${saId}/messages`, { 'X-Admin-Key': ADMIN_API_KEY }, { body: 'Admin replies to Shop', client_msg_id: 'sa_2' });
 
     check(
       'admin_channels_unread_map_and_scope_guard',
@@ -491,12 +491,12 @@ async function main() {
     );
 
     // 11. Block tests (Buyer blocks -> Seller 403; Admin blocks another room -> both 403)
-    const blockByBuyer = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/block`, { Authorization: `Bearer ${buyerAToken}` }, { reason: 'Chặn spam' });
+    const blockByBuyer = await callRoute('BUYER', env, 'POST', `conversations/${bsConvId}/block`, { Authorization: `Bearer ${buyerAToken}` }, { reason: 'Spam blocked' });
     const sellerAfterBuyerBlock = await callRoute('SELLER', env, 'POST', `conversations/${bsConvId}/messages`, { Authorization: `Bearer ${ownerAToken}` }, { body: 'Alo alo', client_msg_id: 'blk_1' });
 
     const openBB_S = await callRoute('BUYER', env, 'POST', 'conversations', { Authorization: `Bearer ${buyerBToken}` }, { mode: 'SELLER', seller_id: 'sel_b' });
     const conv2Id = openBB_S.data.conversation.id;
-    const blockByAdmin = await callRoute('ADMIN', env, 'POST', `conversations/${conv2Id}/block`, { 'X-Admin-Key': ADMIN_API_KEY }, { reason: 'Vi phạm' });
+    const blockByAdmin = await callRoute('ADMIN', env, 'POST', `conversations/${conv2Id}/block`, { 'X-Admin-Key': ADMIN_API_KEY }, { reason: 'Policy violation' });
     const buyerAfterAdminBlock = await callRoute('BUYER', env, 'POST', `conversations/${conv2Id}/messages`, { Authorization: `Bearer ${buyerBToken}` }, { body: 'Test B' });
     const sellerAfterAdminBlock = await callRoute('SELLER', env, 'POST', `conversations/${conv2Id}/messages`, { Authorization: `Bearer ${ownerBToken}` }, { body: 'Test S' });
 

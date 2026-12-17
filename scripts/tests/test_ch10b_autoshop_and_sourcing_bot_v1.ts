@@ -1,6 +1,6 @@
 /**
- * Suite #117 — Wave 3 (Chặng 10B):
- *  1. Migration 0111 Bộ 3 Đồng Bộ D1 + DDL constraints & system_settings seeds
+ * Suite #117 — Wave 3 (Phase 10B):
+ *  1. Migration 0111 3-Part D1 Sync + DDL constraints & system_settings seeds
  *  2. Auto-Shop Anti-Spam Guard (reserved slugs, banned member, 24h IP velocity cap, soft risk queue, audit logs)
  *  3. Seller API Sourcing Config CRUD + SSRF blocking + AES-256-GCM encryption + RBAC (wcg_sk_* & VIEW_ORDERS blocked)
  *  4. Mode 1 (APPROVAL_REQUIRED default) + Telegram Owner Inline Keyboard (`src_ok:`/`src_no:`) + /api/mcp/seller bridge
@@ -79,7 +79,7 @@ async function callSourcingRoute(
 }
 
 async function main() {
-  console.log('=== Suite #117: Chặng 10B Auto-Shop Anti-Spam & Telegram API Sourcing Bot -> MCP ===');
+  console.log('=== Suite #117: Phase 10B Auto-Shop Anti-Spam & Telegram API Sourcing Bot -> MCP ===');
   const { db, raw: sqlite } = createProdSchemaD1Harness();
 
   // Apply Migration 0111 DDL on top of prod schema (must be idempotent)
@@ -138,8 +138,8 @@ async function main() {
     'SELLER_SOURCING_BOT_MANAGE'
   );
 
-  // 1. Migration 0111 Bộ 3 Đồng Bộ D1 & DDL Constraints
-  await step('Migration 0111 Bộ 3 Đồng Bộ D1 + system_settings seeds + CHECK constraints', () => {
+  // 1. Migration 0111 3-Part D1 Sync & DDL Constraints
+  await step('Migration 0111 3-Part D1 Sync + system_settings seeds + CHECK constraints', () => {
     const prodSchema = fs.readFileSync(path.join(ROOT, 'schema/d1_prod_schema.sql'), 'utf8');
     const runnerSrc = fs.readFileSync(path.join(ROOT, 'scripts/verify-and-apply-d1-migrations.mjs'), 'utf8');
     for (const tbl of ['seller_sourcing_configs', 'seller_sourcing_candidates', 'auto_shop_onboarding_logs']) {

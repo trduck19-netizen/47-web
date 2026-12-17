@@ -7,7 +7,7 @@
  *  1. Migration 0084 tables, indexes, verify-and-apply-d1-migrations wiring & seeded deals/vouchers
  *  2. Messy copied app text URL extraction + Anti-SSRF blocking (http://, IPs, evil domains, credentials, custom ports, evil redirect hops)
  *  3. Toggling each of the 5 mechanisms ON/OFF in Admin dynamically filters POST /api/deal-hunter/resolve (+ Master Kill-Switch)
- *  4. SKU & Price-Band Guard (45%–135%) filters out 15.000đ phone-case junk on a 450.000đ item
+ *  4. SKU & Price-Band Guard (45%–135%) filters out 15,000 VND phone-case junk on a 450,000 VND item
  *  5. Sub-shop lifecycle (PENDING -> Admin APPROVE -> live on ?seller_slug= -> Per-Shop Override -> Admin Hot-Lock blocks public tab & seller PUT)
  *  6. P0 Financial Invariant: SELLER_CUSTOM strictly forces core_cashback = false & estimated_cashback_core = 0 & blocks Core minting
  *  7. AES-256-GCM credential encryption (0 raw secrets leaked in SQLite plaintext or GET responses)
@@ -223,8 +223,8 @@ async function main(): Promise<void> {
          price_core, original_price_core, stock_quantity, cover_url, status, is_paused, created_at, updated_at
        ) VALUES (
          'sprod_dh63_sony', 'sel_dh63_audio', 'physical-electronics', 'Electronics',
-         'Sony WH-CH720N Wireless ANC Headphones Chính Hãng',
-         'Tai nghe chống ồn chủ động bảo hành 12 tháng',
+         'Sony WH-CH720N Wireless ANC Headphones Ch\u00ednh H\u00e3ng',
+         'Tai nghe ch\u1ed1ng \u1ed3n ch\u1ee7 \u0111\u1ed9ng b\u1ea3o h\u00e0nh 12 th\u00e1ng',
          'electronics', 'physical', 'PHYSICAL_SHIP',
          1890000, 2990000, 12, '/package-placeholder.svg', 'APPROVED', 0, datetime('now'), datetime('now')
        )`
@@ -285,7 +285,7 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
   await step('Check 2: Messy copied app text extraction + shortener unshortening + strict Anti-SSRF blocking on input & redirect hops', async () => {
     const messyShopee =
-      '🔥 Siêu sale chính hãng tai nghe Sony WH-CH720N giảm sâu chỉ hôm nay! Xem ngay tại: https://s.shopee.vn/4fSonyShort01 nhé cả nhà ơi!';
+      '🔥 Si\u00eau sale ch\u00ednh h\u00e3ng tai nghe Sony WH-CH720N gi\u1ea3m s\u00e2u ch\u1ec9 h\u00f4m nay! Xem ngay t\u1ea1i: https://s.shopee.vn/4fSonyShort01 nh\u00e9 c\u1ea3 nh\u00e0 \u01a1i!';
     const parsedShopee = await extractAndResolvePlatformUrl(messyShopee, mockShortenerFetch);
     assert.equal(parsedShopee.platform, 'SHOPEE');
     assert.equal(parsedShopee.redirect_hops, 1);
@@ -293,7 +293,7 @@ async function main(): Promise<void> {
     assert.equal(parsedShopee.external_item_id, '24918273610');
     assert.ok(parsedShopee.extracted_keywords.includes('sony'));
 
-    const messyTikTok = 'Chốt đơn sạc dự phòng Anker MagGo Qi2 trên TikTok Shop https://vt.tiktok.com/ZSAnkerShort02 cực hời!';
+    const messyTikTok = 'Ch\u1ed1t \u0111\u01a1n s\u1ea1c d\u1ef1 ph\u00f2ng Anker MagGo Qi2 tr\u00ean TikTok Shop https://vt.tiktok.com/ZSAnkerShort02 c\u1ef1c h\u1eddi!';
     const parsedTikTok = await extractAndResolvePlatformUrl(messyTikTok, mockShortenerFetch);
     assert.equal(parsedTikTok.platform, 'TIKTOK');
     assert.equal(parsedTikTok.external_item_id, '1729502938475610293');
@@ -328,7 +328,7 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
   await step('Check 3: Toggling each of the 5 mechanisms ON/OFF in Admin dynamically filters POST /api/deal-hunter/resolve', async () => {
     const sonyMessyInput =
-      'Mình vừa tìm thấy tai nghe Sony WH-CH720N chính hãng trên Shopee: https://s.shopee.vn/4fSonyShort01';
+      'M\u00ecnh v\u1eeba t\u00ecm th\u1ea5y tai nghe Sony WH-CH720N ch\u00ednh h\u00e3ng tr\u00ean Shopee: https://s.shopee.vn/4fSonyShort01';
 
     // Baseline: All 5 mechanisms ON -> all 5 outputs populated
     const baseRes = await publicResolveApi.onRequestPost({
@@ -472,13 +472,13 @@ async function main(): Promise<void> {
   // ---------------------------------------------------------------------------
   // 4. SKU & Price-Band Guard (45%–135%) Eliminates Cheap Accessory Junk
   // ---------------------------------------------------------------------------
-  await step('Check 4: SKU & Price-Band Guard (45%–135%) filters out 15.000đ phone-case/silicone cover junk on a 450.000đ item', async () => {
-    assert.equal(isWithinPriceBand(15000, 450000), false, '15.000đ accessory on 450.000đ product must be rejected');
+  await step('Check 4: SKU & Price-Band Guard (45%–135%) filters out 15,000 VND phone-case/silicone cover junk on a 450,000 VND item', async () => {
+    assert.equal(isWithinPriceBand(15000, 450000), false, '15,000 VND accessory on 450,000 VND product must be rejected');
     assert.equal(isWithinPriceBand(202500, 450000), true, 'Exact 45% boundary must pass');
     assert.equal(isWithinPriceBand(607500, 450000), true, 'Exact 135% boundary must pass');
     assert.equal(isWithinPriceBand(620000, 450000), false, '>135% bundle outlier must be rejected');
 
-    // Seed 450.000đ Soundcore R50i NC source offer + 390.000đ valid TikTok deal + 15.000đ silicone case junk via Admin Catalog API
+    // Seed 450,000 VND Soundcore R50i NC source offer + 390,000 VND valid TikTok deal + 15,000 VND silicone case junk via Admin Catalog API
     const createOffer = async (payload: Record<string, any>) => {
       const r = await adminCatalogApi.onRequestPost({
         request: new Request('https://admin-universal-mall.pages.dev/api/admin/deal-hunter/catalog', {
@@ -495,7 +495,7 @@ async function main(): Promise<void> {
       platform: 'SHOPEE',
       external_shop_id: '99110022',
       external_item_id: '7744556611',
-      title: 'Tai nghe Bluetooth Soundcore R50i NC Chống Ồn Chính Hãng',
+      title: 'Tai nghe Bluetooth Soundcore R50i NC Ch\u1ed1ng \u1ed2n Ch\u00ednh H\u00e3ng',
       normalized_keywords: 'tai nghe bluetooth soundcore r50i nc chong on',
       listed_price_vnd: 450000,
       original_price_vnd: 590000,
@@ -523,11 +523,11 @@ async function main(): Promise<void> {
       platform: 'TIKTOK',
       external_shop_id: '88009999',
       external_item_id: '1729998887770000015',
-      title: 'Ốp silicon bao case tai nghe Bluetooth Soundcore R50i NC chống sốc',
+      title: '\u1ed0p silicon bao case tai nghe Bluetooth Soundcore R50i NC ch\u1ed1ng s\u1ed1c',
       normalized_keywords: 'op silicon case tai nghe bluetooth soundcore r50i nc chong on',
       listed_price_vnd: 15000,
       original_price_vnd: 30000,
-      shop_name: 'Phụ Kiện Giá Sỉ 15K',
+      shop_name: 'Ph\u1ee5 Ki\u1ec7n Gi\u00e1 S\u1ec9 15K',
       is_mall: false,
       commission_pct: 10,
       target_url: 'https://shop.tiktok.com/view/product/1729998887770000015',
@@ -547,8 +547,8 @@ async function main(): Promise<void> {
     const data: any = await res.json();
     assert.equal(data.source_offer?.listed_price_vnd, 450000);
     const allPrices = (data.cross_platform_offers || []).map((o: any) => o.listed_price_vnd);
-    assert.ok(allPrices.includes(390000), 'Valid 390.000đ cross-platform SKU must be included');
-    assert.ok(!allPrices.includes(15000), '15.000đ phone/earbud case junk MUST be filtered out by 45%–135% guard');
+    assert.ok(allPrices.includes(390000), 'Valid 390,000 VND cross-platform SKU must be included');
+    assert.ok(!allPrices.includes(15000), '15,000 VND phone/earbud case junk MUST be filtered out by 45%–135% guard');
   });
 
   // ---------------------------------------------------------------------------
@@ -675,7 +675,7 @@ async function main(): Promise<void> {
         body: JSON.stringify({
           seller_id: 'sel_dh63_audio',
           action: 'lock',
-          lock_reason: 'Phát hiện gắn link sai sản phẩm',
+          lock_reason: 'Detected mismatched product link',
         }),
       }),
       env,
@@ -1144,7 +1144,7 @@ async function main(): Promise<void> {
 
     const viDhEntries = collectLeafEntries(dicts.vi.dealHunter);
     assert.ok(viDhEntries.length >= 40, `Expected rich dealHunter.* dictionary, got ${viDhEntries.length}`);
-    const viOnlyAccentRe = /[ăắằẳẵặâấầẩẫậđêếềểễệôốồổỗộơớờởỡợưứừửữự]/i;
+    const viOnlyAccentRe = /[\u0103\u1eaf\u1eb1\u1eb3\u1eb5\u1eb7\u00e2\u1ea5\u1ea7\u1ea9\u1eab\u1ead\u0111\u00ea\u1ebf\u1ec1\u1ec3\u1ec5\u1ec7\u00f4\u1ed1\u1ed3\u1ed5\u1ed7\u1ed9\u01a1\u1edb\u1edd\u1edf\u1ee1\u1ee3\u01b0\u1ee9\u1eeb\u1eed\u1eef\u1ef1]/i;
 
     for (const l of ['en', 'zh', 'lo', 'th', 'ru'] as const) {
       const entries = collectLeafEntries(dicts[l].dealHunter);

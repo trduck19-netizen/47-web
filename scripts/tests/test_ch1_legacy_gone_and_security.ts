@@ -25,7 +25,7 @@ const noopCtx: any = {
 };
 
 async function main() {
-  console.log('=== Suite Chặng 1: Legacy 410 Gone, Auth-First, Non-Custodial Status & wcg_sk_* Lock ===');
+  console.log('=== Phase 1 Suite: Legacy 410 Gone, Auth-First, Non-Custodial Status & wcg_sk_* Lock ===');
   const { db, raw: sqlite } = createProdSchemaD1Harness();
 
   try {
@@ -91,7 +91,7 @@ async function main() {
       )
       .run(storeSkHash, storeSkPrefix);
 
-    // 1. Đợt 1.1: Public legacy endpoints & UI paths return 410 LEGACY_GAME_PORTAL_DISABLED when unset
+    // 1. Wave 1.1: Public legacy endpoints & UI paths return 410 LEGACY_GAME_PORTAL_DISABLED when unset
     const legacyPaths: Array<[string, string]> = [
       ['/api/games', 'GET'],
       ['/api/codes/today', 'GET'],
@@ -242,7 +242,7 @@ async function main() {
     assert.equal(prodJson.product?.game_slug, 'universal-digital');
     assert.equal(prodJson.product?.cover_url, '/package-placeholder.svg');
 
-    // 4. Đợt 1.2: Non-Custodial automation status excludes disabled platform wallet from degraded denominator
+    // 4. Wave 1.2: Non-Custodial automation status excludes disabled platform wallet from degraded denominator
     await db
       .prepare(
         `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
@@ -270,7 +270,7 @@ async function main() {
     assert.equal(autoJson.summary.totalServices, 5);
     assert.equal(autoJson.summary.overallStatus, 'healthy');
 
-    // 5. Đợt 1.3: wcg_sk_* (STORE_API_KEY even FULL) blocked 403 INTERACTIVE_SESSION_REQUIRED on sensitive writes & api-keys/rotate-key
+    // 5. Wave 1.3: wcg_sk_* (STORE_API_KEY even FULL) blocked 403 INTERACTIVE_SESSION_REQUIRED on sensitive writes & api-keys/rotate-key
     const putSepaySk = await sellerSepayApi.onRequestPut({
       request: new Request('https://universal-mall-shop.pages.dev/api/seller/sepay', {
         method: 'PUT',
@@ -368,7 +368,7 @@ async function main() {
     assert.ok(Array.isArray(secLogsJson.data) && secLogsJson.data.some((r: any) => r.action === 'SELLER_SEPAY_KEY_ROTATED'));
     assert.equal(secLogsJson.pagination.page, 1);
 
-    console.log('ALL CHẶNG 1 LEGACY 410 + AUTH-FIRST + NON-CUSTODIAL + SECURITY TESTS PASSED');
+    console.log('ALL PHASE 1 LEGACY 410 + AUTH-FIRST + NON-CUSTODIAL + SECURITY TESTS PASSED');
   } finally {
     sqlite.close();
   }

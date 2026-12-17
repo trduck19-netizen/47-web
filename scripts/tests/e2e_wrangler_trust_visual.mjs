@@ -1,14 +1,14 @@
 /**
  * Wrangler Pages Dev E2E + Proactive D1 Migration Suite — Two-Way Trust & Reputation System
  *
- * Chạy hoàn toàn bằng 1 lệnh: `npm run test:e2e-wrangler-trust`
- * - Tự kiểm tra & áp dụng Migration 0063 qua scripts/verify-and-apply-d1-migrations.mjs --local
- * - Kiểm tra đầy đủ luồng thật trên Worker + D1:
- *   1. Block -> Unblock -> Block loop chỉ trừ -3 một lần / 30 ngày
- *   2. Admin SePay Lock bấm 2 lần chỉ trừ -15 một lần (already_locked = true)
- *   3. Admin Config cập nhật trust_min_order_core & trust_daily_billing_min_vnd
- *   4. AdminTrustDrawer endpoint + giới hạn [-50, 50] + SSR VI/EN công khai
- * - Ghi log kiểm chứng vào docs/trust_visual_check.log (tự dọn D1 tạm trong finally).
+ * Run completely with a single command: `npm run test:e2e-wrangler-trust`
+ * - Auto-verify & apply Migration 0063 via scripts/verify-and-apply-d1-migrations.mjs --local
+ * - Verify the full end-to-end flow on real Worker + D1:
+ *   1. Block -> Unblock -> Block loop deducts -3 only once per 30 days
+ *   2. Clicking Admin SePay Lock twice deducts -15 only once (already_locked = true)
+ *   3. Admin Config updates trust_min_order_core & trust_daily_billing_min_vnd
+ *   4. AdminTrustDrawer endpoint + [-50, 50] bounds + public VI/EN SSR
+ * - Write verification log to docs/trust_visual_check.log (auto-cleans temporary D1 in finally).
  */
 import fs from 'node:fs';
 import os from 'node:os';

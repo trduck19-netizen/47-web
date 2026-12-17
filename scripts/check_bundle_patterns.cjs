@@ -3,15 +3,15 @@ const path = require('path');
 
 const files = fs.readdirSync('dist/assets').filter(f => f.endsWith('.js'));
 const patterns = [
-  '||"Mục Tự Thêm"',
+  '||"M\u1ee5c T\u1ef1 Th\u00eam"',
   '||"Custom Items"',
-  'groupNameVi:"Thanh Điều Hướng"',
+  'groupNameVi:"Thanh \u0110i\u1ec1u H\u01b0\u1edbng"',
   'groupNameEn:"Navigation Bar"',
-  'groupNameVi:"Hàng Lối Tắt"',
+  'groupNameVi:"H\u00e0ng L\u1ed1i T\u1eaft"',
   'groupNameEn:"Quick Shortcuts"',
-  'groupNameVi:"Tab Ngành Hàng"',
+  'groupNameVi:"Tab Ng\u00e0nh H\u00e0ng"',
   'groupNameEn:"Category Tabs"',
-  'groupNameVi:"Thanh Sắp Xếp"',
+  'groupNameVi:"Thanh S\u1eafp X\u1ebfp"',
   'groupNameEn:"Sorting Bar"',
 ];
 
@@ -26,7 +26,7 @@ for (const file of files) {
   }
 }
 
-console.log('=== CHỐT CHẶN 5 KẾT QUẢ QUÉT BUNDLE ===');
+console.log('=== GATE 5 BUNDLE SCAN RESULTS ===');
 console.log('Total pattern hits in dist/assets:', totalHits);
 if (totalHits === 0) {
   console.log('PASSED: 10/10 patterns = 0 hits in bundle!');

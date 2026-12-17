@@ -6,7 +6,7 @@
  * - CSV allowlist hardening (NCSC / VNEID ONLY; ignores is_official column in CSV)
  * - Time decay 12m (50%) / 24m (0%)
  * - INTERNAL_BAN_LINK across is_active IN (0, 1) historical links
- * - Mục 2 & Mục 3: CLEARED lock (HTTP 409) when INTERNAL_BAN_LINK/fraud_ban active, 2-way Unsuspend cross-reassessment,
+ * - Section 2 & Section 3: CLEARED lock (HTTP 409) when INTERNAL_BAN_LINK/fraud_ban active, 2-way Unsuspend cross-reassessment,
  *   no duplicate PENDING queue loop, synchronized risk_decision_logs, and clean harness (0 Migration 0044 errors)
  * - Rules 8/9/10/12 compliance
  */
@@ -354,7 +354,7 @@ async function runTests() {
     assert.equal(capRes.assessment?.hard_block_reason, null);
   });
 
-  await check('5. Mục 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess', async () => {
+  await check('5. Section 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess', async () => {
     const nowIso = new Date().toISOString();
     // Shop BanSrc historically used MBBank:999000666 then swapped to 999000667, then got fraud_banned=1
     await db
@@ -414,7 +414,7 @@ async function runTests() {
     assert.equal(lk.linked_shops.length, 2);
   });
 
-  await check('6. Mục 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue', async () => {
+  await check('6. Section 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue', async () => {
     const qHigh = await db
       .prepare("SELECT id FROM risk_review_queue WHERE seller_id = 'sel_cap99' AND status = 'PENDING' LIMIT 1")
       .first<{ id: string }>();

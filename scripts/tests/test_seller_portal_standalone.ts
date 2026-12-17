@@ -242,7 +242,7 @@ async function main() {
       body: JSON.stringify({
         seller_portal_theme_preset: 'enterprise_indigo',
         seller_portal_allow_dark_mode: false,
-        seller_portal_banner_vi: 'Bảo trì đối soát lúc 23:00',
+        seller_portal_banner_vi: 'B\u1ea3o tr\u00ec \u0111\u1ed1i so\u00e1t l\u00fac 23:00',
         seller_portal_banner_en: 'Reconciliation maintenance at 23:00',
         direct_sepay_fee_pct: 0,
       }),
@@ -256,7 +256,7 @@ async function main() {
     putRes.status === 200 &&
       putJson.config.seller_portal_theme_preset === 'enterprise_indigo' &&
       putJson.config.seller_portal_allow_dark_mode === false &&
-      putJson.config.seller_portal_banner_vi === 'Bảo trì đối soát lúc 23:00' &&
+      putJson.config.seller_portal_banner_vi === 'B\u1ea3o tr\u00ec \u0111\u1ed1i so\u00e1t l\u00fac 23:00' &&
       putJson.config.direct_sepay_global_enabled === true,
     true
   );

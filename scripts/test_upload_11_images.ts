@@ -1,15 +1,15 @@
 /**
  * scripts/test_upload_11_images.ts
  *
- * Kiểm thử giới hạn 10 ảnh kín cho mỗi mục trang chủ trên CSDL SQLite C-Engine thật (node:sqlite)
- * và Server HTTP Network thật qua TCP sockets và fetch() đồng thời:
- * IMPORT VÀ GỌI TRỰC TIẾP CODE SẢN XUẤT TỪ functions/services/homepage_image_service.ts
+ * Tests the strict 10-image cap per homepage section on a real embedded SQLite C-Engine (node:sqlite)
+ * and a real HTTP network server over TCP sockets with concurrent fetch() requests:
+ * IMPORTS AND CALLS REAL PRODUCTION CODE FROM functions/services/homepage_image_service.ts
  *
- * TÁCH BIỆT RÕ RÀNG HAI TẦNG KIỂM THỬ:
- * - PHẦN 1: UNIT TEST (SQLite C-Engine In-Memory) - Kiểm tra logic hạn mức và thuật toán rollback
- * - PHẦN 2: HTTP NETWORK TEST (Real HTTP Server & Real TCP Sockets) - Kiểm tra 2 request fetch() đồng thời
+ * TWO CLEARLY SEPARATED VERIFICATION LAYERS:
+ * - PART 1: UNIT TEST (In-Memory SQLite C-Engine) - Quota checks and rollback algorithm
+ * - PART 2: HTTP NETWORK TEST (Real HTTP Server & Real TCP Sockets) - 2 concurrent fetch() requests
  *
- * Mọi kết quả đều ghi nhận mốc thời gian thực wall-clock chuẩn ISO/Local [HH:mm:ss.ms].
+ * Every result records real wall-clock timestamps in ISO/Local [HH:mm:ss.ms] format.
  */
 
 import http from 'node:http';
@@ -22,7 +22,7 @@ import {
   type SectionImageRecord,
 } from '../functions/services/homepage_image_service.ts';
 
-// Trình điều khiển D1 chuẩn hóa chạy trên SQLite C-Engine thật của Node v24 (node:sqlite)
+// Standardized D1 adapter backed by Node's native SQLite C-Engine (node:sqlite)
 class RealSqliteD1Database {
   private db: DatabaseSync;
 
@@ -123,14 +123,14 @@ async function runTestSuite() {
   }
 
   // =========================================================================
-  // PHẦN 1: UNIT TEST (REAL SQLITE C-ENGINE IN-MEMORY)
+  // PART 1: UNIT TEST (REAL SQLITE C-ENGINE IN-MEMORY)
   // =========================================================================
   console.log('================================================================================');
-  console.log('>>> PHẦN 1: UNIT TEST - REAL SQLITE C-ENGINE (node:sqlite) <<<');
+  console.log('>>> PART 1: UNIT TEST - REAL SQLITE C-ENGINE (node:sqlite) <<<');
   console.log('================================================================================\n');
 
-  // Test Case 1: Tải tuần tự 10 ảnh đầu tiên vào CSDL SQLite thật
-  console.log(`--- TEST 1: Tải tuần tự 10 ảnh đầu tiên vào mục 'main_hero_banner' ---`);
+  // Test Case 1: Sequentially upload the first 10 images into real SQLite DB
+  console.log(`--- TEST 1: Sequentially upload first 10 images into section 'main_hero_banner' ---`);
   const db1 = new RealSqliteD1Database();
   const sectionId = 'main_hero_banner';
 
@@ -152,21 +152,21 @@ async function runTestSuite() {
 
     const result = await processAndPersistSectionImage(db1, sectionId, mockRecord);
     const duration = (performance.now() - start).toFixed(2);
-    assert(result.success === true && result.count === i, `Ảnh ${i}/10 chèn thành công (count: ${result.count})`, duration);
+    assert(result.success === true && result.count === i, `Image ${i}/10 inserted successfully (count: ${result.count})`, duration);
   }
 
   const startCheck1 = performance.now();
   const finalCount1 = (await checkSectionImageLimit(db1, sectionId)).count;
-  assert(finalCount1 === 10, `Tổng số ảnh sau 10 lần tải tuần tự là đúng 10 (Thực tế trong CSDL: ${finalCount1})`, (performance.now() - startCheck1).toFixed(2));
+  assert(finalCount1 === 10, `Total image count after 10 sequential uploads is exactly 10 (Actual in DB: ${finalCount1})`, (performance.now() - startCheck1).toFixed(2));
 
-  // Test Case 2: Tải ảnh thứ 11 tuần tự -> Bị chặn ngay từ Pre-check
-  console.log(`\n--- TEST 2: Cố gắng tải ảnh thứ 11 tuần tự vào mục đã đầy 10 ảnh ---`);
+  // Test Case 2: Sequential 11th image upload -> Blocked immediately by Pre-check
+  console.log(`\n--- TEST 2: Attempt sequential 11th image upload into a full 10-image section ---`);
   const start11 = performance.now();
   const preCheck11 = await checkSectionImageLimit(db1, sectionId);
   const durPre11 = (performance.now() - start11).toFixed(2);
   assert(
     preCheck11.allowed === false && preCheck11.status === 400,
-    `Pre-check phát hiện đạt tối đa 10 ảnh và chặn với HTTP 400 (count: ${preCheck11.count})`,
+    `Pre-check detects 10-image cap reached and blocks with HTTP 400 (count: ${preCheck11.count})`,
     durPre11
   );
 
@@ -189,16 +189,16 @@ async function runTestSuite() {
   const durPersist11 = (performance.now() - startPersist11).toFixed(2);
   assert(
     result11.success === false && result11.status === 400,
-    `Ảnh thứ 11 bị từ chối lưu vào CSDL thật (status: ${result11.status}, error: "${result11.error}")`,
+    `11th image rejected from persisting to real DB (status: ${result11.status}, error: "${result11.error}")`,
     durPersist11
   );
 
   const startCount11 = performance.now();
   const countAfter11 = (await checkSectionImageLimit(db1, sectionId)).count;
-  assert(countAfter11 === 10, `Số lượng ảnh trong CSDL vẫn giữ nguyên 10 (Không bị tràn)`, (performance.now() - startCount11).toFixed(2));
+  assert(countAfter11 === 10, `DB image count remains strictly 10 (no overflow)`, (performance.now() - startCount11).toFixed(2));
 
-  // Test Case 3: Tranh chấp đồng thời trong cùng tiến trình (Promise.all)
-  console.log(`\n--- TEST 3: Tranh chấp đồng thời cấp hàm (In-Memory Function Concurrency on 9 Images) ---`);
+  // Test Case 3: In-process concurrency race (Promise.all)
+  console.log(`\n--- TEST 3: Function-level race condition (In-Memory Function Concurrency on 9 Images) ---`);
   const dbRace = new RealSqliteD1Database();
   const raceSectionId = 'flash_sale';
 
@@ -220,7 +220,7 @@ async function runTestSuite() {
 
   const racePreStart = performance.now();
   const racePreCheck = await checkSectionImageLimit(dbRace, raceSectionId);
-  assert(racePreCheck.count === 9, `Trạng thái ban đầu: CSDL thật có đúng 9 ảnh (quota: 9/10)`, (performance.now() - racePreStart).toFixed(2));
+  assert(racePreCheck.count === 9, `Initial state: real DB contains exactly 9 images (quota: 9/10)`, (performance.now() - racePreStart).toFixed(2));
 
   const reqA_Record: SectionImageRecord = {
     id: `sec_${raceSectionId}_reqA_${Date.now()}.webp`,
@@ -262,16 +262,16 @@ async function runTestSuite() {
 
   assert(
     successCount === 1 && rejectedCount === 1,
-    `Tranh chấp cấp hàm: Đúng 1 request thành công và 1 request bị chặn/rollback (Success: ${successCount}, Rejected: ${rejectedCount})`,
+    `Function-level concurrency: exactly 1 request succeeds and 1 is rejected/rolled back (Success: ${successCount}, Rejected: ${rejectedCount})`,
     raceOpDur
   );
 
   const startRaceVerify = performance.now();
   const totalInDb = dbRace.totalRows();
-  assert(totalInDb === 10, `Tổng số bản ghi trong CSDL sau tranh chấp cấp hàm duy trì đúng 10 ảnh`, (performance.now() - startRaceVerify).toFixed(2));
+  assert(totalInDb === 10, `Total DB rows after concurrent race remains strictly 10 images`, (performance.now() - startRaceVerify).toFixed(2));
 
-  // Test Case 4: Đếm ảnh legacy
-  console.log(`\n--- TEST 4: Đếm ảnh legacy (tiền tố sec_<id>_ không có section_id) và ảnh mới ---`);
+  // Test Case 4: Legacy image counting
+  console.log(`\n--- TEST 4: Count legacy images (prefix sec_<id>_ without section_id) plus new images ---`);
   const dbLegacy = new RealSqliteD1Database();
   const legacySectionId = 'main_hero_banner';
 
@@ -315,22 +315,22 @@ async function runTestSuite() {
 
   assert(
     legacyCheck.count === 7,
-    `Đếm chính xác tổng cộng 7 ảnh (4 legacy + 3 mới): count = ${legacyCheck.count}`,
+    `Accurately counted 7 total images (4 legacy + 3 new): count = ${legacyCheck.count}`,
     durLegacy
   );
-  assert(legacyCheck.allowed === true, `Hạn mức còn 3 slot khả dụng (7/10)`, durLegacy);
+  assert(legacyCheck.allowed === true, `Quota still allows 3 more slots (7/10)`, durLegacy);
 
   // =========================================================================
-  // PHẦN 2: HTTP NETWORK TEST (REAL HTTP SERVER & REAL TCP SOCKETS VIA fetch)
+  // PART 2: HTTP NETWORK TEST (REAL HTTP SERVER & REAL TCP SOCKETS VIA fetch)
   // =========================================================================
   console.log('\n================================================================================');
-  console.log('>>> PHẦN 2: HTTP NETWORK TEST - REAL HTTP SERVER (TCP SOCKETS & DUAL FETCH) <<<');
+  console.log('>>> PART 2: HTTP NETWORK TEST - REAL HTTP SERVER (TCP SOCKETS & DUAL FETCH) <<<');
   console.log('================================================================================\n');
 
   const httpDb = new RealSqliteD1Database();
   const httpSectionId = 'main_hero_banner';
 
-  // Khởi tạo máy chủ HTTP thật chạy trên cổng ngẫu nhiên của loopback interface
+  // Spin up a real HTTP server on an ephemeral loopback port
   const server = http.createServer(async (req, res) => {
     let bodyData = '';
     req.on('data', (chunk) => {
@@ -342,7 +342,7 @@ async function runTestSuite() {
         const body = JSON.parse(bodyData || '{}');
         const targetSection = String(body.section_id || '').trim();
 
-        // 1. Pre-check hạn mức
+        // 1. Quota pre-check
         const preCheck = await checkSectionImageLimit(httpDb, targetSection);
         if (!preCheck.allowed) {
           res.writeHead(preCheck.status, { 'Content-Type': 'application/json' });
@@ -350,7 +350,7 @@ async function runTestSuite() {
           return;
         }
 
-        // Mô phỏng độ trễ I/O mạng 15ms để kiểm tra khả năng đón nhận request song song ngoài đời thực
+        // Simulate 15ms network I/O latency to exercise real-world concurrent request overlap
         await new Promise((r) => setTimeout(r, 15));
 
         const imageId = `sec_${targetSection}_http_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
@@ -368,7 +368,7 @@ async function runTestSuite() {
           section_id: targetSection,
         };
 
-        // 2. Insert vào CSDL thật
+        // 2. Insert into real DB
         await insertSectionImage(httpDb, record);
 
         // 3. Post-Insert Atomic Concurrency Guard & Rollback
@@ -388,7 +388,7 @@ async function runTestSuite() {
     });
   });
 
-  // Khởi động HTTP server trên port tự do
+  // Start HTTP server on a free port
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', () => resolve());
   });
@@ -397,7 +397,7 @@ async function runTestSuite() {
   const serverUrl = `http://127.0.0.1:${address.port}/api/admin/homepage-sections/upload-image`;
   console.log(`[HTTP SERVER STARTED] Listening on ${serverUrl} at ${getWallClock()}\n`);
 
-  // Seed trước 9 ảnh vào CSDL cho mục HTTP
+  // Pre-seed 9 images into DB for HTTP test section
   for (let i = 1; i <= 9; i++) {
     await insertSectionImage(httpDb, {
       id: `sec_${httpSectionId}_seed_http_${i}.webp`,
@@ -414,10 +414,10 @@ async function runTestSuite() {
     });
   }
 
-  // Test Case 5: Bắn 2 request HTTP fetch() THẬT song song qua TCP sockets khi CSDL đang có 9 ảnh
+  // Test Case 5: Fire 2 REAL parallel HTTP fetch() requests over TCP sockets when DB has 9 images
   console.log(`--- TEST 5: HTTP Network Concurrency Test (2 Simultaneous fetch() over TCP Sockets) ---`);
-  console.log(`  Mục: '${httpSectionId}' hiện đang có 9 ảnh trong CSDL.`);
-  console.log(`  Bắn đồng thời 2 request HTTP POST qua 2 kết nối mạng TCP socket riêng biệt...`);
+  console.log(`  Section '${httpSectionId}' currently holds 9 images in DB.`);
+  console.log(`  Sending 2 concurrent HTTP POST requests across 2 separate TCP sockets...`);
 
   const reqAPayload = JSON.stringify({
     action: 'upload',
@@ -456,19 +456,19 @@ async function runTestSuite() {
   const httpStatuses = [httpResA.status, httpResB.status].sort();
   assert(
     httpStatuses[0] === 200 && httpStatuses[1] === 400,
-    `HTTP Concurrency: Đúng 1 request trả về HTTP 200 và 1 request trả về HTTP 400 (Statuses: ${httpStatuses.join(', ')})`,
+    `HTTP Concurrency: exactly 1 request returned HTTP 200 and 1 returned HTTP 400 (Statuses: ${httpStatuses.join(', ')})`,
     httpDur
   );
 
   const countAfterHttp = httpDb.totalRows();
   assert(
     countAfterHttp === 10,
-    `Số bản ghi trong CSDL sau 2 request HTTP đồng thời đúng 10 ảnh (Atomic rollback thành công: ${countAfterHttp}/10)`,
+    `DB row count after 2 concurrent HTTP requests is strictly 10 images (Atomic rollback succeeded: ${countAfterHttp}/10)`,
     (performance.now() - httpStartPerf).toFixed(2)
   );
 
-  // Test Case 6: Gửi tiếp request HTTP thứ 3 khi CSDL đã đạt 10 ảnh
-  console.log(`\n--- TEST 6: HTTP Request thứ 3 khi CSDL đã đạt 10 ảnh (HTTP 400 Pre-check Over Network) ---`);
+  // Test Case 6: Send a 3rd HTTP request when DB is already at 10 images
+  console.log(`\n--- TEST 6: 3rd HTTP Request when DB already has 10 images (HTTP 400 Pre-check Over Network) ---`);
   const http3Start = performance.now();
   const httpRes3 = await fetch(serverUrl, {
     method: 'POST',
@@ -484,18 +484,18 @@ async function runTestSuite() {
 
   assert(
     httpRes3.status === 400 && data3.success === false,
-    `HTTP Request thứ 3 bị từ chối với status 400 qua mạng (Error: "${data3.error}")`,
+    `3rd HTTP request rejected with status 400 over network (Error: "${data3.error}")`,
     http3Dur
   );
 
   const finalHttpDbCount = httpDb.totalRows();
   assert(
     finalHttpDbCount === 10,
-    `Số ảnh trong CSDL vẫn giữ nguyên 10 (Không bao giờ tràn sang 11)`,
+    `DB image count remains strictly 10 (never overflows to 11)`,
     (performance.now() - http3Start).toFixed(2)
   );
 
-  // Đóng server HTTP
+  // Close HTTP server
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });

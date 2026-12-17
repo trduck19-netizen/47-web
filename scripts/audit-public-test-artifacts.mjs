@@ -3,7 +3,7 @@
  * scripts/audit-public-test-artifacts.mjs
  *
  * Read-only audit script verifying zero suspected test product names
- * ("Muse E2E", "Test Idempotency", "__TEST_VERIFY__", "Gói Test 10 Ảnh", etc.)
+ * ("Muse E2E", "Test Idempotency", "__TEST_VERIFY__", "Test Pack 10 Images", etc.)
  * appear on public storefront endpoints, while confirming real catalog items remain visible.
  *
  * Usage:
@@ -19,7 +19,7 @@ const baseArg = args.find((a) => a.startsWith('--base='));
 const BASE = (baseArg ? baseArg.slice('--base='.length) : 'https://universal-mall-shop.pages.dev').replace(/\/+$/, '');
 
 const SUSPECTED_TEST_RE =
-  /(?:gói\s+(?:nạp\s+)?test|muse\s*e2e|idempotency|__test_verify__|10\s*ảnh\s*muse|smoke\s*test\s*pack)/i;
+  /(?:g\u00f3i\s+(?:n\u1ea1p\s+)?test|muse\s*e2e|idempotency|__test_verify__|10\s*\u1ea3nh\s*muse|smoke\s*test\s*pack)/i;
 
 async function fetchJson(pathname) {
   const res = await fetch(`${BASE}${pathname}`, {

@@ -2,13 +2,13 @@
 /**
  * Smart & Quiet Test Runner (`scripts/run-smart-tests.mjs`)
  *
- * - `--all`: chạy toàn bộ bộ test khai báo trong `package.json` `scripts.test`
- * - `--changed` (kèm `--base=<gitRef>`): chỉ chạy suite liên quan tới các tệp đã đổi,
- *   nhưng TỰ ĐỘNG leo thang `--all` khi chạm `functions/services/`, `functions/_worker.ts`,
- *   `schema/`, `package.json`, `tsconfig*.json`, harness lõi hoặc mã không ánh xạ được suite.
- * - `--quiet` / `-q`: chỉ in 1 dòng tổng khi PASS; chỉ bung log & stacktrace của suite lỗi khi FAIL.
- * - `--dry-run`: xuất JSON kế hoạch chọn suite mà không thực thi.
- * - `--no-fail-fast`: tiếp tục chạy các suite còn lại nếu có suite lỗi.
+ * - `--all`: runs the full test suite declared in `package.json` `scripts.test`
+ * - `--changed` (with `--base=<gitRef>`): runs only suites related to changed files,
+ *   but AUTOMATICALLY escalates to `--all` when touching `functions/services/`, `functions/_worker.ts`,
+ *   `schema/`, `package.json`, `tsconfig*.json`, core harness files, or unmapped code.
+ * - `--quiet` / `-q`: prints a single summary line on PASS; expands full logs & stacktrace only on FAIL.
+ * - `--dry-run`: outputs the JSON suite selection plan without executing tests.
+ * - `--no-fail-fast`: continues running remaining suites if a suite fails.
  */
 import fs from 'node:fs';
 import os from 'node:os';

@@ -1,12 +1,12 @@
 /**
- * Script Dọn Dẹp Kho Ảnh Media Tĩnh An Toàn (Strict Pre-Check Protocol)
- * Căn cứ: Kế hoạch chi tiết Bước 3 (plan_dot_3_lean_media_optimization.md)
- * 
- * Nguyên tắc an toàn:
- * 1. Quét toàn bộ tệp trong public/game_icons/
- * 2. Xác định các tệp legacy (.jpg, .jpeg, .png)
- * 3. CHỈ XÓA khi tệp .webp tương ứng tồn tại và có dung lượng > 0 byte
- * 4. Ghi nhận nhật ký và số liệu đo lường chính xác
+ * Safe Static Media Library Cleanup Script (Strict Pre-Check Protocol)
+ * Reference: Step 3 Plan (plan_dot_3_lean_media_optimization.md)
+ *
+ * Safety rules:
+ * 1. Scan all files inside public/game_icons/
+ * 2. Identify legacy image files (.jpg, .jpeg, .png)
+ * 3. ONLY DELETE when a matching .webp file exists and is > 0 bytes
+ * 4. Record exact measurements and audit logs
  */
 
 const fs = require('fs');
@@ -15,18 +15,18 @@ const path = require('path');
 const ICONS_DIR = path.join(__dirname, '..', 'public', 'game_icons');
 
 if (!fs.existsSync(ICONS_DIR)) {
-  console.error('❌ Thư mục không tồn tại:', ICONS_DIR);
+  console.error('❌ Directory not found:', ICONS_DIR);
   process.exit(1);
 }
 
 const allFiles = fs.readdirSync(ICONS_DIR);
-console.log(`🔍 Tổng số tệp ban đầu trong public/game_icons: ${allFiles.length} files`);
+console.log(`🔍 Initial file count in public/game_icons: ${allFiles.length} files`);
 
 let initialTotalBytes = 0;
 allFiles.forEach(f => {
   initialTotalBytes += fs.statSync(path.join(ICONS_DIR, f)).size;
 });
-console.log(`📊 Tổng dung lượng ban đầu: ${(initialTotalBytes / (1024 * 1024)).toFixed(2)} MB\n`);
+console.log(`📊 Initial total size: ${(initialTotalBytes / (1024 * 1024)).toFixed(2)} MB\n`);
 
 let deletedCount = 0;
 let deletedBytes = 0;
@@ -41,7 +41,7 @@ for (const file of allFiles) {
     const targetWebpFile = `${baseSlug}.webp`;
     const targetWebpPath = path.join(ICONS_DIR, targetWebpFile);
 
-    // Strict Pre-Check: Chỉ xóa nếu có bản .webp tồn tại và > 0 byte
+    // Strict Pre-Check: only delete if a matching .webp exists and is > 0 bytes
     if (fs.existsSync(targetWebpPath)) {
       const webpStat = fs.statSync(targetWebpPath);
       if (webpStat.size > 0) {
@@ -53,11 +53,11 @@ for (const file of allFiles) {
         fs.unlinkSync(filePath);
       } else {
         skippedCount++;
-        skippedList.push({ file, reason: 'File .webp tương ứng 0 bytes' });
+        skippedList.push({ file, reason: 'Matching .webp file is 0 bytes' });
       }
     } else {
       skippedCount++;
-      skippedList.push({ file, reason: 'Không tìm thấy file .webp tương ứng' });
+      skippedList.push({ file, reason: 'Matching .webp file not found' });
     }
   }
 }
@@ -69,20 +69,20 @@ remainingFiles.forEach(f => {
 });
 
 console.log('====================================================');
-console.log('✅ KẾT QUẢ DỌN DẸP KHO ẢNH MEDIA TĨNH:');
-console.log(`   - Số files đã xóa an toàn: ${deletedCount} files`);
-console.log(`   - Dung lượng đã giải phóng: ${(deletedBytes / (1024 * 1024)).toFixed(2)} MB`);
-console.log(`   - Số files bỏ qua (không đủ điều kiện): ${skippedCount} files`);
+console.log('✅ STATIC MEDIA CLEANUP RESULTS:');
+console.log(`   - Files safely deleted: ${deletedCount} files`);
+console.log(`   - Space reclaimed: ${(deletedBytes / (1024 * 1024)).toFixed(2)} MB`);
+console.log(`   - Files skipped (unmet preconditions): ${skippedCount} files`);
 if (skippedList.length > 0) {
-  console.log('   ⚠️ Danh sách bỏ qua:', skippedList);
+  console.log('   ⚠️ Skipped files:', skippedList);
 }
 console.log('----------------------------------------------------');
-console.log(`   - Tổng số files còn lại: ${remainingFiles.length} files`);
-console.log(`   - Tổng dung lượng còn lại: ${(finalTotalBytes / (1024 * 1024)).toFixed(2)} MB`);
-console.log(`   - Tỷ lệ giảm dung lượng: ${(((initialTotalBytes - finalTotalBytes) / initialTotalBytes) * 100).toFixed(2)}%`);
+console.log(`   - Remaining files: ${remainingFiles.length} files`);
+console.log(`   - Remaining total size: ${(finalTotalBytes / (1024 * 1024)).toFixed(2)} MB`);
+console.log(`   - Size reduction: ${(((initialTotalBytes - finalTotalBytes) / initialTotalBytes) * 100).toFixed(2)}%`);
 console.log('====================================================');
 
-// Ghi kết quả vào file log đo lường thực tế (Gate 2: Zero-manual-copy numbers)
+// Write measured results to JSON log file (Gate 2: Zero-manual-copy numbers)
 const logOutput = {
   timestamp: new Date().toISOString(),
   initialFileCount: allFiles.length,
@@ -102,4 +102,4 @@ fs.writeFileSync(
   JSON.stringify(logOutput, null, 2),
   'utf8'
 );
-console.log('📄 Đã ghi kết quả đo lường thực tế vào docs/lean_media_cleanup_result.json');
+console.log('📄 Wrote measured cleanup results to docs/lean_media_cleanup_result.json');

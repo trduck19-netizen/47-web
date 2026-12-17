@@ -1,5 +1,5 @@
 /**
- * Automated Unit & Integration Test Suite for Đợt 2–3:
+ * Automated Unit & Integration Test Suite for Waves 2–3:
  * - Sanitized PublicShopRiskSummary (Zero raw PII / id_hash / masked_value / evidence_url leak)
  * - Checkout Risk Gate: BLOCKED (403 SCAM_RISK_BLOCKED), HIGH (400 RISK_ACKNOWLEDGEMENT_REQUIRED -> 200), CAUTION
  * - Atomic order_risk_acknowledgements insertion + hashed client IP (never raw IP)
@@ -384,7 +384,7 @@ async function runTests() {
   assert.equal(aiTextCheck.matched, true, 'Layer 1 AI moderation MUST reject listing containing scammer phone/bank');
   assert.ok(aiTextCheck.flags.some((f) => f.startsWith('SCAM_IDENTIFIER_MATCH_')));
 
-  // C-A2 Regression: 11-digit VN phone (09012041235), attached label (SĐT:...), +84 with separators, and buyerNotePrompt
+  // C-A2 Regression: 11-digit VN phone (09012041235), attached Vietnamese phone label, +84 with separators, and buyerNotePrompt
   const elevenDigitCsv = [
     'id_type,raw_value,bank_name,source,report_count,last_reported_at',
     `PHONE,09012041235,,COMMUNITY_A,2,${nowIso}`,
@@ -397,7 +397,7 @@ async function runTests() {
   });
   assert.equal(elevenImport.imported, 1, '11-digit VN phone must normalize & import cleanly');
 
-  const extracted11 = extractPaymentIdentifiersFromText('Liên hệ ngay SĐT:09012041235 hoặc (+84) 901.204.1235');
+  const extracted11 = extractPaymentIdentifiersFromText('Li\u00ean h\u1ec7 ngay S\u0110T:09012041235 ho\u1eb7c (+84) 901.204.1235');
   assert.ok(
     extracted11.phones.includes('09012041235'),
     `extractPaymentIdentifiersFromText must extract 11-digit attached phone (got: ${JSON.stringify(extracted11.phones)})`
@@ -408,7 +408,7 @@ async function runTests() {
     productId: 'prod_ca2_phone_11',
     sellerId: 'seller_safe',
     name: 'Goi Test Phone 11 Digits',
-    description: 'SĐT: 09012041235',
+    description: 'S\u0110T: 09012041235',
   });
   assert.equal(phoneOnlyReject.matched, true, 'C-A2: PHONE-only listing with 11-digit scam phone MUST be rejected');
   assert.ok(phoneOnlyReject.matchedTypes.includes('PHONE'));
@@ -426,11 +426,11 @@ async function runTests() {
   assert.ok(buyerPromptReject.matchedTypes.includes('PHONE'));
 
   const splitPayment = extractPaymentIdentifiersFromText(
-    'Điện thoại: 055 000 0011\nSố tài khoản MBBank Test: 0770000010'
+    '\u0110i\u1ec7n tho\u1ea1i: 055 000 0011\nS\u1ed1 t\u00e0i kho\u1ea3n MBBank Test: 0770000010'
   );
   assert.deepEqual(splitPayment.phones, ['0550000011']);
   assert.deepEqual(splitPayment.bankAccounts, [{ accountNumber: '0770000010', bankHint: 'MBBank' }]);
-  const labelOnOwnLine = extractPaymentIdentifiersFromText('Vui lòng kiểm tra\nSố tài khoản MBBank Test:\n0770000010');
+  const labelOnOwnLine = extractPaymentIdentifiersFromText('Vui l\u00f2ng ki\u1ec3m tra\nS\u1ed1 t\u00e0i kho\u1ea3n MBBank Test:\n0770000010');
   assert.deepEqual(labelOnOwnLine.phones, []);
   assert.deepEqual(labelOnOwnLine.bankAccounts, [{ accountNumber: '0770000010', bankHint: 'MBBank' }]);
   const mbTestAlias = await normalizeScamIdentifier({
@@ -582,7 +582,7 @@ async function runTests() {
   assert.deepEqual(Object.keys(viJson.shopRisk).sort(), Object.keys(enJson.shopRisk).sort());
   assert.deepEqual(Object.keys(viJson.scamRisk).sort(), Object.keys(enJson.scamRisk).sort());
   assert.deepEqual(Object.keys(viJson.cart).sort(), Object.keys(enJson.cart).sort());
-  assert.equal(viJson.shopRisk.highAckLabel, 'Tôi đã hiểu rủi ro');
+  assert.equal(viJson.shopRisk.highAckLabel, 'T\u00f4i \u0111\u00e3 hi\u1ec3u r\u1ee7i ro');
   assert.equal(enJson.shopRisk.highAckLabel, 'I have read this HIGH risk warning and acknowledge the risk before proceeding');
   assert.equal(viJson.shopRisk.safeBannerDesc, undefined);
   assert.equal(viJson.shopRisk.tierSafeBadge, undefined);
@@ -596,7 +596,7 @@ async function runTests() {
   const cartSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/cart/CartDrawerModal.tsx'), 'utf8');
   assert.ok(cartSrc.includes('blockedSellerIdSet') && cartSrc.includes('eligibleStores'));
 
-  console.log('ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED');
+  console.log('ALL WAVES 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED');
 }
 
 runTests().catch((err) => {

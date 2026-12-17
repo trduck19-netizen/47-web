@@ -1,5 +1,5 @@
 /**
- * Suite #98 — Chặng 5 Đợt 5.4: 5-Level Agent Action Governance & Human-in-the-Loop (HITL) Approvals
+ * Suite #98 — Phase 5 Wave 5.4: 5-Level Agent Action Governance & Human-in-the-Loop (HITL) Approvals
  * Verifies:
  * - Reuses existing `user_ai_api_keys` columns + ONLY `require_confirm_new_seller`
  * - `resolveUserAiEndpointPolicy` FORBIDS `/api/user/ai-approvals/*` (blocks self-approval by wcg_ai_usr_*)

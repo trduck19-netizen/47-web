@@ -853,8 +853,8 @@ async function main(): Promise<void> {
           zone_id, name_vi, name_en, enabled, sale_mode, max_slots, max_slots_per_advertiser,
           base_daily_core, auction_floor_core, min_bid_step_core, package_discounts_json, updated_at
         ) VALUES
-          ('CATEGORY_SEARCH_TOP', 'Top Ngành Hàng', 'Category Top', 1, 'HYBRID_BOTH', 4, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}', '${nowIso}'),
-          ('FEATURED_STORES_STRIP', 'Gian hàng nổi bật', 'Featured Stores', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}', '${nowIso}');
+          ('CATEGORY_SEARCH_TOP', 'Top Ng\u00e0nh H\u00e0ng', 'Category Top', 1, 'HYBRID_BOTH', 4, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}', '${nowIso}'),
+          ('FEATURED_STORES_STRIP', 'Gian h\u00e0ng n\u1ed5i b\u1eadt', 'Featured Stores', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}', '${nowIso}');
 
         INSERT INTO sponsored_external_domain_allowlist (domain, status, approved_by, note, created_at, updated_at)
         VALUES ('partner-w3.example.com', 'ALLOWED', 'admin', 'Allowed partner', '${nowIso}', '${nowIso}');
@@ -871,7 +871,7 @@ async function main(): Promise<void> {
         durationDays: 1,
         walletSource: 'MEMBER_CORE',
         idempotencyKey: 'shared_w3_key',
-        extTitleVi: 'Quảng cáo A',
+        extTitleVi: 'Qu\u1ea3ng c\u00e1o A',
         extTitleEn: 'Promo A',
         extImageUrl: 'https://cdn.example.com/a.webp',
         extTargetUrl: 'https://partner-w3.example.com/a',
@@ -886,7 +886,7 @@ async function main(): Promise<void> {
         durationDays: 1,
         walletSource: 'MEMBER_CORE',
         idempotencyKey: 'shared_w3_key',
-        extTitleVi: 'Quảng cáo B',
+        extTitleVi: 'Qu\u1ea3ng c\u00e1o B',
         extTitleEn: 'Promo B',
         extImageUrl: 'https://cdn.example.com/b.webp',
         extTargetUrl: 'https://partner-w3.example.com/b',
@@ -907,7 +907,7 @@ async function main(): Promise<void> {
         durationDays: 1,
         walletSource: 'MEMBER_CORE',
         idempotencyKey: 'shared_w3_key',
-        extTitleVi: 'Quảng cáo A',
+        extTitleVi: 'Qu\u1ea3ng c\u00e1o A',
         extTitleEn: 'Promo A',
         extImageUrl: 'https://cdn.example.com/a.webp',
         extTargetUrl: 'https://partner-w3.example.com/a',
@@ -947,7 +947,7 @@ async function main(): Promise<void> {
         auctionDate: dayAfterVn,
         walletSource: 'MEMBER_CORE',
         idempotencyKey: 'bid_w3_k1',
-        extTitleVi: 'Đấu giá A',
+        extTitleVi: '\u0110\u1ea5u gi\u00e1 A',
         extTitleEn: 'Bid A',
         extImageUrl: 'https://cdn.example.com/bid.webp',
         extTargetUrl: 'https://partner-w3.example.com/bid',
@@ -966,7 +966,7 @@ async function main(): Promise<void> {
         auctionDate: dayAfterVn,
         walletSource: 'MEMBER_CORE',
         idempotencyKey: 'bid_w3_shared',
-        extTitleVi: 'Đấu giá A',
+        extTitleVi: '\u0110\u1ea5u gi\u00e1 A',
         extTitleEn: 'Bid A',
         extImageUrl: 'https://cdn.example.com/bid.webp',
         extTargetUrl: 'https://partner-w3.example.com/bid',
@@ -982,7 +982,7 @@ async function main(): Promise<void> {
         auctionDate: dayAfterVn,
         walletSource: 'MEMBER_CORE',
         idempotencyKey: 'bid_w3_shared',
-        extTitleVi: 'Đấu giá B',
+        extTitleVi: '\u0110\u1ea5u gi\u00e1 B',
         extTitleEn: 'Bid B',
         extImageUrl: 'https://cdn.example.com/bidb.webp',
         extTargetUrl: 'https://partner-w3.example.com/bidb',
@@ -1016,7 +1016,7 @@ async function main(): Promise<void> {
         bidAmountCore: 100000,
         auctionDate: tomorrowVn,
         walletSource: 'MEMBER_CORE',
-        extTitleVi: 'Đấu giá Trễ',
+        extTitleVi: '\u0110\u1ea5u gi\u00e1 Tr\u1ec5',
         extTitleEn: 'Late Bid',
         extImageUrl: 'https://cdn.example.com/late.webp',
         extTargetUrl: 'https://partner-w3.example.com/late',

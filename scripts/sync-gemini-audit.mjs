@@ -62,18 +62,18 @@ export function cleanEmailReplyBody(rawText) {
     const line = lines[k].trim();
     if (!line) continue;
     if (
-      /^(?:On\s+.+?(?:wrote:|<notifications@github\.com>)|Vào\s+.+?(?:đã\s+viết:|<notifications@github\.com>)|From:\s*notifications@github\.com|---+\s*Original Message\s*---+)/i.test(
+      /^(?:On\s+.+?(?:wrote:|<notifications@github\.com>)|V\u00e0o\s+.+?(?:\u0111\u00e3\s+vi\u1ebft:|<notifications@github\.com>)|From:\s*notifications@github\.com|---+\s*Original Message\s*---+)/i.test(
         line
       )
     ) {
       cutIndex = k;
       break;
     }
-    if (/^(?:wrote:|đã\s+viết:)$/i.test(line) && k > 0) {
+    if (/^(?:wrote:|\u0111\u00e3\s+vi\u1ebft:)$/i.test(line) && k > 0) {
       const prevJoined = lines.slice(Math.max(0, k - 2), k).join(' ');
-      if (/(?:On\s+|Vào\s+|notifications@github\.com)/i.test(prevJoined)) {
+      if (/(?:On\s+|V\u00e0o\s+|notifications@github\.com)/i.test(prevJoined)) {
         cutIndex = Math.max(0, k - 1);
-        while (cutIndex > 0 && /^(?:On\s+|Vào\s+)/i.test(lines[cutIndex - 1].trim())) {
+        while (cutIndex > 0 && /^(?:On\s+|V\u00e0o\s+)/i.test(lines[cutIndex - 1].trim())) {
           cutIndex -= 1;
         }
         break;
@@ -178,7 +178,7 @@ export async function syncGeminiAudit(options = {}) {
     `AUTHOR: ${ALLOWED_OWNER}`,
     `SYNCED_AT_UTC: ${new Date().toISOString()}`,
     '',
-    '# Báo Cáo Kiểm Tra Từ Gemini (47-web)',
+    '# Gemini Audit Report (47-web)',
     '',
     cleanedBody,
     '',

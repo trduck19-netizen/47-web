@@ -91,7 +91,7 @@ test('A3: resolveProductFulfillmentAndEscrow separates delivery speed, validity,
   const digitalAuto = resolveProductFulfillmentAndEscrow({
     product_type: 'digital',
     fulfillment_mode: 'AUTO_VAULT',
-    warranty_text: 'Bảo hành 24h',
+    warranty_text: 'B\u1ea3o h\u00e0nh 24h',
   });
   assert.equal(digitalAuto.escrow.hours, 48);
   assert.equal(digitalAuto.fulfillment.code, 'DIGITAL_AUTO_INSTANT');
@@ -140,17 +140,17 @@ test('A4: dataService guards pre-epoch localStorage cache and public test artifa
 // ---------------------------------------------------------------------------
 test('A5: Store categories translate 100% of live IDs in EN, deduplicate Digital Goods, and localize FloatingAnnouncement', () => {
   const liveLikeCategories = [
-    { id: 'pack', label: 'Gói nạp' },
-    { id: 'monthly', label: 'Thẻ tháng / VIP' },
-    { id: 'gift', label: 'Giftcode Đặc Biệt' },
-    { id: 'account', label: 'Tài khoản Game' },
-    { id: 'digital', label: 'Hàng Số' },
-    { id: 'digital_service', label: 'Dịch vụ số' },
-    { id: 'entertainment', label: 'Giải Trí Số & Gift Card' },
-    { id: 'fashion', label: 'Thời Trang & Phụ Kiện' },
-    { id: 'beauty', label: 'Sức Khỏe & Làm Đẹp' },
-    { id: 'tech', label: 'Điện Tử & Công Nghệ' },
-    { id: 'other', label: 'Hàng Số' },
+    { id: 'pack', label: 'G\u00f3i n\u1ea1p' },
+    { id: 'monthly', label: 'Th\u1ebb th\u00e1ng / VIP' },
+    { id: 'gift', label: 'Giftcode \u0110\u1eb7c Bi\u1ec7t' },
+    { id: 'account', label: 'T\u00e0i kho\u1ea3n Game' },
+    { id: 'digital', label: 'H\u00e0ng S\u1ed1' },
+    { id: 'digital_service', label: 'D\u1ecbch v\u1ee5 s\u1ed1' },
+    { id: 'entertainment', label: 'Gi\u1ea3i Tr\u00ed S\u1ed1 & Gift Card' },
+    { id: 'fashion', label: 'Th\u1eddi Trang & Ph\u1ee5 Ki\u1ec7n' },
+    { id: 'beauty', label: 'S\u1ee9c Kh\u1ecfe & L\u00e0m \u0110\u1eb9p' },
+    { id: 'tech', label: '\u0110i\u1ec7n T\u1eed & C\u00f4ng Ngh\u1ec7' },
+    { id: 'other', label: 'H\u00e0ng S\u1ed1' },
   ];
 
   const enTabs = buildLocalizedStoreCategoryTabs(liveLikeCategories, 'en');
@@ -162,11 +162,11 @@ test('A5: Store categories translate 100% of live IDs in EN, deduplicate Digital
   );
   assert.ok(matchesStoreCategoryTab({ category: 'other' }, 'digital', enTabs), 'Merged tab must match legacy other product');
 
-  const vietDiacriticsRegex = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+  const vietDiacriticsRegex = /[\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0103\u0111\u0129\u0169\u01a1\u01b0\u1ea1\u1ea3\u1ea5\u1ea7\u1ea9\u1eab\u1ead\u1eaf\u1eb1\u1eb3\u1eb5\u1eb7\u1eb9\u1ebb\u1ebd\u1ebf\u1ec1\u1ec3\u1ec5\u1ec7\u1ec9\u1ecb\u1ecd\u1ecf\u1ed1\u1ed3\u1ed5\u1ed7\u1ed9\u1edb\u1edd\u1edf\u1ee1\u1ee3\u1ee5\u1ee7\u1ee9\u1eeb\u1eed\u1eef\u1ef1\u1ef3\u1ef5\u1ef7\u1ef9]/i;
   for (const tab of enTabs) {
     assert.ok(!vietDiacriticsRegex.test(tab.label), `EN category tab "${tab.id}" leaked Vietnamese label: "${tab.label}"`);
   }
-  assert.equal(getLocalizedStoreCategoryLabel({ id: 'fashion', label: 'Thời Trang & Phụ Kiện' }, 'en'), 'Fashion & Accessories');
+  assert.equal(getLocalizedStoreCategoryLabel({ id: 'fashion', label: 'Th\u1eddi Trang & Ph\u1ee5 Ki\u1ec7n' }, 'en'), 'Fashion & Accessories');
 
   // FloatingAnnouncement bilingual resolution
   const enDefault = resolveLocalizedFloatingNotification(DEFAULT_FLOATING_NOTIFICATION, 'en');
@@ -177,9 +177,9 @@ test('A5: Store categories translate 100% of live IDs in EN, deduplicate Digital
   const explicitEn = resolveLocalizedFloatingNotification(
     {
       ...DEFAULT_FLOATING_NOTIFICATION,
-      title: 'Khuyến mãi đặc biệt',
+      title: 'Khuy\u1ebfn m\u00e3i \u0111\u1eb7c bi\u1ec7t',
       title_en: 'Special Promotion',
-      message: 'Giảm 20% hôm nay',
+      message: 'Gi\u1ea3m 20% h\u00f4m nay',
       message_en: '20% off today',
     },
     'en'
@@ -191,9 +191,9 @@ test('A5: Store categories translate 100% of live IDs in EN, deduplicate Digital
   const customViOnly = resolveLocalizedFloatingNotification(
     {
       ...DEFAULT_FLOATING_NOTIFICATION,
-      title: 'Thông báo bảo trì riêng',
+      title: 'Th\u00f4ng b\u00e1o b\u1ea3o tr\u00ec ri\u00eang',
       title_en: '',
-      message: 'Hệ thống nâng cấp lúc 23h',
+      message: 'H\u1ec7 th\u1ed1ng n\u00e2ng c\u1ea5p l\u00fac 23h',
       message_en: '',
     },
     'en'
@@ -207,7 +207,7 @@ test('A5: Store categories translate 100% of live IDs in EN, deduplicate Digital
 test('A6: Home and Store render identical trust badge, fulfillment chip and currency format for the same product', () => {
   const sampleProductMissingStatus: any = {
     id: 'prod_no_status',
-    title: 'Gói Chưa Rõ Trạng Thái',
+    title: 'Unknown Status Pack',
     current_price: 50000,
     original_price: 65000,
     stock_quantity: 12,
@@ -219,7 +219,7 @@ test('A6: Home and Store render identical trust badge, fulfillment chip and curr
   const sampleProduct: any = {
     ...sampleProductMissingStatus,
     id: 'prod_1',
-    title: 'Gói Nạp 3Q',
+    title: '3Q Top-up Pack',
     seller_status: 'ACTIVE',
     seller_verified: true,
   };

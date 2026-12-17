@@ -264,13 +264,13 @@ async function main() {
       const mockFetch: typeof fetch = (async (u: any, init?: any) => {
         const url = String(u);
         if (url.includes('/master-data/province')) {
-          return Response.json({ code: 200, data: [{ ProvinceID: 203, ProvinceName: 'Đà Nẵng' }] });
+          return Response.json({ code: 200, data: [{ ProvinceID: 203, ProvinceName: '\u0110\u00e0 N\u1eb5ng' }] });
         }
         if (url.includes('/master-data/district')) {
-          return Response.json({ code: 200, data: [{ DistrictID: 1526, DistrictName: 'Quận Hải Châu' }] });
+          return Response.json({ code: 200, data: [{ DistrictID: 1526, DistrictName: 'Qu\u1eadn H\u1ea3i Ch\u00e2u' }] });
         }
         if (url.includes('/master-data/ward')) {
-          return Response.json({ code: 200, data: [{ WardCode: '40103', WardName: 'Phường Thạch Thang' }] });
+          return Response.json({ code: 200, data: [{ WardCode: '40103', WardName: 'Ph\u01b0\u1eddng Th\u1ea1ch Thang' }] });
         }
         if (url.includes('/v2/shipping-order/create')) {
           ghnCreateBody = JSON.parse(String(init?.body || '{}'));
@@ -299,10 +299,10 @@ async function main() {
           carrier: 'GHN',
           customerName: 'Nguyen Van B',
           customerPhone: '0901234567',
-          destinationAddress: '12 Bạch Đằng, Phường Thạch Thang, Quận Hải Châu, Đà Nẵng',
-          province: 'Đà Nẵng',
-          district: 'Quận Hải Châu',
-          ward: 'Phường Thạch Thang',
+          destinationAddress: '12 B\u1ea1ch \u0110\u1eb1ng, Ph\u01b0\u1eddng Th\u1ea1ch Thang, Qu\u1eadn H\u1ea3i Ch\u00e2u, \u0110\u00e0 N\u1eb5ng',
+          province: '\u0110\u00e0 N\u1eb5ng',
+          district: 'Qu\u1eadn H\u1ea3i Ch\u00e2u',
+          ward: 'Ph\u01b0\u1eddng Th\u1ea1ch Thang',
         },
         mockFetch
       );
@@ -318,7 +318,7 @@ async function main() {
           carrier: 'VTP',
           customerName: 'Tran Thi C',
           customerPhone: '0909876543',
-          destinationAddress: '12 Bạch Đằng, Hải Châu, Đà Nẵng',
+          destinationAddress: '12 B\u1ea1ch \u0110\u1eb1ng, H\u1ea3i Ch\u00e2u, \u0110\u00e0 N\u1eb5ng',
         },
         mockFetch
       );
@@ -769,7 +769,7 @@ async function main() {
           candidates: [
             {
               content: {
-                parts: [{ text: JSON.stringify({ intent: 'FAQ', confidence: 0.9, escalate: false, reply: 'Xin chào' }) }],
+                parts: [{ text: JSON.stringify({ intent: 'FAQ', confidence: 0.9, escalate: false, reply: 'Hello' }) }],
               },
             },
           ],

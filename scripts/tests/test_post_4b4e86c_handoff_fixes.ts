@@ -10,7 +10,7 @@
  *        `resolveStorefrontPromoBadge`, `resolveCartStoreTrustBadge`) + real SQLite D1 backend verification
  *        of `GET /api/products/[id]` and `filterLiveClientCartItems` (`functions/api/cart/index.ts`):
  *        - official `seller_universal_mall` ACTIVE -> `Mall`
- *        - partner `anhlinh` ACTIVE -> `Verified` / `Đã xác minh`
+ *        - partner `anhlinh` ACTIVE -> `Verified` (localized VI/EN)
  *        - `TRIAL` shop -> `null`
  *        - missing status -> `null`
  *        - slug-only (`seller_slug: 'universal-mall-official'`) -> `null`
@@ -193,7 +193,7 @@ async function main() {
   // -------------------------------------------------------------------------
   await test('M5.1: AuthReturnController preserves exact product/package/slot on cancel & consumes strictly once on success', () => {
     const ctrl = createAuthReturnController<{ id: string; title: string }>();
-    const prod = { id: 'sprod_1795767222488_bfar8', title: 'Bộ Giftcode Hiệp Khách Hành VIP' };
+    const prod = { id: 'sprod_1795767222488_bfar8', title: 'Hiep Khach Hanh VIP Giftcode Bundle' };
 
     // Cancel flow (Escape / X / backdrop)
     ctrl.captureFromProduct({ product: prod, packageId: 'pkg_vip_2', triggerSlot: 'mobile-buy' });
@@ -256,7 +256,7 @@ async function main() {
     );
     assert(mallVi?.tone === 'mall' && mallVi.label === 'Mall', 'official ACTIVE must resolve to Mall');
 
-    // 2. Partner ACTIVE (anhlinh) -> Verified / Đã xác minh
+    // 2. Partner ACTIVE (anhlinh) -> Verified (VI/EN)
     const partnerEn = resolveStorefrontTrustBadge(
       { seller_id: 'sel_1795766960320_2612w', seller_slug: 'anhlinh', seller_status: 'ACTIVE', seller_verified: true, is_official: false },
       'en'
@@ -266,7 +266,7 @@ async function main() {
       'vi'
     );
     assert(partnerEn?.tone === 'verified' && partnerEn.label === 'Verified', 'partner ACTIVE EN must be Verified');
-    assert(partnerVi?.tone === 'verified' && partnerVi.label === 'Đã xác minh', 'partner ACTIVE VI must be Đã xác minh');
+    assert(partnerVi?.tone === 'verified' && partnerVi.label === '\u0110\u00e3 x\u00e1c minh', 'partner ACTIVE VI must resolve to localized Verified label');
 
     // 3. TRIAL / PENDING / SUSPENDED -> null
     for (const badStatus of ['TRIAL', 'PENDING', 'SUSPENDED', 'REJECTED']) {
@@ -298,7 +298,7 @@ async function main() {
 
     // 6. Promo badge separation & anti-impersonation
     assert(resolveStorefrontPromoBadge('VIP Deal') === 'VIP Deal', 'custom promo pill preserved');
-    for (const impersonated of ['Mall', 'Verified', 'Đã xác minh', 'Official', 'Chính hãng', 'Hàng số']) {
+    for (const impersonated of ['Mall', 'Verified', '\u0110\u00e3 x\u00e1c minh', 'Official', 'Ch\u00ednh h\u00e3ng', 'H\u00e0ng s\u1ed1']) {
       assert(
         resolveStorefrontPromoBadge(impersonated) === null,
         `impersonated/generic promo badge "${impersonated}" must be stripped`
@@ -388,7 +388,7 @@ async function main() {
 
       INSERT INTO seller_products (id, seller_id, name, description, price_core, original_price_core, cover_url, product_type, status) VALUES
         ('prod_official_1', 'seller_universal_mall', 'Official Item', 'desc', 100, 120, 'https://img/1.webp', 'digital', 'APPROVED'),
-        ('sprod_1795767222488_bfar8', 'sel_1795766960320_2612w', 'Bộ Giftcode Hiệp Khách Hành VIP', 'a', 90, 99, 'https://img/2.webp', 'digital', 'APPROVED'),
+        ('sprod_1795767222488_bfar8', 'sel_1795766960320_2612w', 'Hiep Khach Hanh VIP Giftcode Bundle', 'a', 90, 99, 'https://img/2.webp', 'digital', 'APPROVED'),
         ('prod_trial_1', 'sel_trial_01', 'Trial Item', 'desc', 50, 60, 'https://img/3.webp', 'digital', 'APPROVED');
 
       INSERT INTO seller_codes (id, product_id, status) VALUES
@@ -397,7 +397,7 @@ async function main() {
         ('c3', 'prod_trial_1', 'IN_STOCK');
 
       INSERT INTO store_products (id, seller_id, title, is_active) VALUES
-        ('sprod_1795767222488_bfar8', NULL, 'Bộ Giftcode Hiệp Khách Hành VIP', 1),
+        ('sprod_1795767222488_bfar8', NULL, 'Hiep Khach Hanh VIP Giftcode Bundle', 1),
         ('prod_orphan_store_only', NULL, 'Legacy Store Mirror Only', 1);
     `);
 
@@ -424,7 +424,7 @@ async function main() {
     const filtered = await filterLiveClientCartItems(db as any, [
       {
         productId: 'sprod_1795767222488_bfar8',
-        productName: 'Bộ Giftcode Hiệp Khách Hành VIP',
+        productName: 'Hiep Khach Hanh VIP Giftcode Bundle',
         priceCore: 90,
         sellerId: 'seller_universal_mall', // legacy fallback grouping id!
         sellerSlug: 'universal-mall-official',
@@ -475,7 +475,7 @@ async function main() {
     assert(en.mall.services.protection168h.includes('48h') && en.mall.services.protection168h.includes('168h'), 'en protection168h includes 48h & 168h');
     assert(vi.homepageSectionsModule.subsections.shortcut_protection_168h.name.includes('48h'), 'vi admin subsection name includes 48h');
     assert(en.homepageSectionsModule.subsections.shortcut_protection_168h.name.includes('48h'), 'en admin subsection name includes 48h');
-    assert(!/^Bảo Hộ 168H$/i.test(vi.mall.services.protection168h.trim()), 'legacy Bảo Hộ 168H replaced in vi.json');
+    assert(!/^B\u1ea3o H\u1ed9 168H$/i.test(vi.mall.services.protection168h.trim()), 'legacy 168H Protection VI label replaced in vi.json');
     assert(!/^168H Protection$/i.test(en.mall.services.protection168h.trim()), 'legacy 168H Protection replaced in en.json');
     assert(umv.includes('isLegacy168Only') && umv.includes('resolvedProtectionLabel'), 'UniversalMallView normalizes legacy exact 168H override while preserving custom Admin titles');
     assert(
@@ -686,7 +686,7 @@ async function main() {
         {
           id: 'sprod_1795767321621_14zva',
           seller_id: K2_TARGET_SELLER_ID,
-          name: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+          name: 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle',
           description: 'k',
           price_core: 100,
           original_price_core: 120,
@@ -694,7 +694,7 @@ async function main() {
         {
           id: 'sprod_1795767222488_bfar8',
           seller_id: K2_TARGET_SELLER_ID,
-          name: 'Bộ Giftcode Hiệp Khách Hành VIP',
+          name: 'Hiep Khach Hanh VIP Giftcode Bundle',
           description: 'a',
           price_core: 90,
           original_price_core: 99,
@@ -713,24 +713,24 @@ async function main() {
         .prepare(
           `INSERT INTO seller_products (id, seller_id, name, description, price_core, original_price_core, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
         )
-        .run('sprod_1795767321621_14zva', K2_TARGET_SELLER_ID, 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'k', 100, 120, '2026-12-01T00:00:00Z');
+        .run('sprod_1795767321621_14zva', K2_TARGET_SELLER_ID, 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle', 'k', 100, 120, '2026-12-01T00:00:00Z');
       db.sqlite
         .prepare(
           `INSERT INTO seller_products (id, seller_id, name, description, price_core, original_price_core, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
         )
-        .run('sprod_1795767222488_bfar8', K2_TARGET_SELLER_ID, 'Bộ Giftcode Hiệp Khách Hành VIP', 'a', 90, 99, '2026-12-01T00:00:00Z');
+        .run('sprod_1795767222488_bfar8', K2_TARGET_SELLER_ID, 'Hiep Khach Hanh VIP Giftcode Bundle', 'a', 90, 99, '2026-12-01T00:00:00Z');
 
       // Production exact shape: store_products.seller_id IS NULL for both rows!
       db.sqlite
         .prepare(
           `INSERT INTO store_products (id, seller_id, title, description, current_price, original_price, updated_at) VALUES (?, NULL, ?, ?, ?, ?, ?)`
         )
-        .run('sprod_1795767321621_14zva', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'k', 100, 120, '2026-12-01T00:00:00Z');
+        .run('sprod_1795767321621_14zva', 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle', 'k', 100, 120, '2026-12-01T00:00:00Z');
       db.sqlite
         .prepare(
           `INSERT INTO store_products (id, seller_id, title, description, current_price, original_price, updated_at) VALUES (?, NULL, ?, ?, ?, ?, ?)`
         )
-        .run('sprod_1795767222488_bfar8', 'Bộ Giftcode Hiệp Khách Hành VIP', 'a', 90, 99, '2026-12-01T00:00:00Z');
+        .run('sprod_1795767222488_bfar8', 'Hiep Khach Hanh VIP Giftcode Bundle', 'a', 90, 99, '2026-12-01T00:00:00Z');
 
       db.sqlite
         .prepare(`INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)`)

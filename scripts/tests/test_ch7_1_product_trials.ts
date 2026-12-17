@@ -1,5 +1,5 @@
 /**
- * Suite #100 — Chặng 7 Pha B Đợt 7.1: One-Tap Product Trials
+ * Suite #100 — Phase 7B Wave 7.1: One-Tap Product Trials
  * Verifies:
  * - PUT /api/seller/products/:id/trial-preview: ISSUE-424 Auth before R2 503, hard 15 MB TransformStream cap, isolated R2 key
  * - POST /api/trials/products/:productId: blocks INVENTORY & EXTERNAL_LINK, enforces UNIQUE(product_id, buyer_member_id) & trust_score >= 60 for REMOTE_MCP_TRIAL

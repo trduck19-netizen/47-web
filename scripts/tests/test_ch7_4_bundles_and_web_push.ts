@@ -1,5 +1,5 @@
 /**
- * Suite #101 — Chặng 7 Pha B Đợt 7.4: Multi-Format Digital Bundles (INVENTORY + R2_FILE + REMOTE_MCP, 2..10 items)
+ * Suite #101 — Phase 7B Wave 7.4: Multi-Format Digital Bundles (INVENTORY + R2_FILE + REMOTE_MCP, 2..10 items)
  * & Web Push PWA RFC 8291 (aes128gcm ECDH P-256 + VAPID ES256 + /api/user/push-subscriptions/vapid-public-key)
  */
 import assert from 'node:assert/strict';
@@ -121,7 +121,7 @@ async function runTests() {
     assert.equal(badHourly.code, 'BUNDLE_HOURLY_LEASE_FORBIDDEN');
 
     const okBundle = await createSellerDigitalBundle(db, 'sel_74', {
-      title_vi: 'Combo Đa Định Dạng 3 Món',
+      title_vi: 'Combo \u0110a \u0110\u1ecbnh D\u1ea1ng 3 M\u00f3n',
       title_en: '3-Item Multi-Format Bundle',
       required_pick_count: 3,
       discount_type: 'PERCENT',

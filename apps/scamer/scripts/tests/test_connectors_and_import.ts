@@ -51,17 +51,17 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
   check(links.length === 2 && links[1] === 'https://admin.vn/scams/sample-case-2.html', 'admin.vn listing links parsed cleanly');
 
   const detailHtml = `
-    <h1>Tố cáo lừa đảo bán acc game</h1>
-    <div class="information-item_title">Chủ TK:</div><div class="information-item_value">NGUYEN SAMPLE (0900555666)</div>
-    <div class="information-item_title">Số tài khoản</div><div class="information-item_value">102030405060 <button class="button-copy" data-value="102030405060"></button></div>
-    <div class="information-item_title">Ngân hàng</div><div class="information-item_value">MBBank</div>
-    <div class="information-item_title">Hạng mục</div><div class="information-item_value">Nick game</div>
-    <div class="information-item_title">Số tiền</div><div class="information-item_value">1.200.000 đ</div>
-    <div class="information-item_title">Nội dung</div><div class="information-item_value">Nhận tiền xong chặn liên lạc.</div>
+    <h1>Scam report selling game account</h1>
+    <div class="information-item_title">Ch\u1ee7 TK:</div><div class="information-item_value">NGUYEN SAMPLE (0900555666)</div>
+    <div class="information-item_title">S\u1ed1 t\u00e0i kho\u1ea3n</div><div class="information-item_value">102030405060 <button class="button-copy" data-value="102030405060"></button></div>
+    <div class="information-item_title">Ng\u00e2n h\u00e0ng</div><div class="information-item_value">MBBank</div>
+    <div class="information-item_title">H\u1ea1ng m\u1ee5c</div><div class="information-item_value">Nick game</div>
+    <div class="information-item_title">S\u1ed1 ti\u1ec1n</div><div class="information-item_value">1.200.000 \u0111</div>
+    <div class="information-item_title">N\u1ed9i dung</div><div class="information-item_value">Took payment then blocked contact.</div>
     <div class="scammer-information scammer-information_sidebar">
-      <div class="scammer-header">Người tố cáo</div>
-      <div class="information-item_title">Họ và tên:</div><div class="information-item_value">REPORTER VICTIM</div>
-      <div class="information-item_title">Zalo liên hệ:</div><div class="information-item_value">0900999888</div>
+      <div class="scammer-header">Ng\u01b0\u1eddi t\u1ed1 c\u00e1o</div>
+      <div class="information-item_title">Full name:</div><div class="information-item_value">REPORTER VICTIM</div>
+      <div class="information-item_title">Contact Zalo:</div><div class="information-item_value">0900999888</div>
     </div>
   `;
   const parsedDetail = parseAdminVnDetailHtml('https://admin.vn/scams/sample-case-1.html', detailHtml);
@@ -73,7 +73,7 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
       parsedDetail.identifiers.some((i) => i.idType === 'BANK_ACCOUNT' && i.value === '102030405060') &&
       parsedDetail.identifiers.some((i) => i.idType === 'PHONE' && i.value === '0900555666') &&
       !parsedDetail.identifiers.some((i) => i.value === '0900999888'),
-    'admin.vn detail HTML extracts .button-copy STK & paren phone while strictly excluding Người tố cáo sidebar'
+    'admin.vn detail HTML extracts .button-copy STK & paren phone while strictly excluding Reporter sidebar'
   );
 
   // 3. Dual-track ADMIN_VN cursor advancement (Page 1 + Page 2..3 -> nextCursor = 4)
@@ -124,21 +124,21 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
   );
 
   // Legacy HTML fallback check
-  const avnHtml = `<article><a href="/report/101">STK: 9988776655 Vietcombank SĐT 0900777888 lừa cọc</a></article>`;
+  const avnHtml = `<article><a href="/report/101">STK: 9988776655 Vietcombank Phone 0900777888 deposit scam</a></article>`;
   check(parseAdminVietnamHtml('https://adminvietnam.vn/scam-reports', avnHtml, 10).length === 1, 'adminvietnam.vn HTML fallback preserved');
   check(
-    parseCheckscamComVnHtml('https://checkscam.com.vn/canh-bao', `<a href="/canh-bao/vu-viec-1">STK 5566778899 ACB 0900333444 lừa đảo</a>`, 10).length === 1,
+    parseCheckscamComVnHtml('https://checkscam.com.vn/canh-bao', `<a href="/canh-bao/vu-viec-1">STK 5566778899 ACB 0900333444 scam alert</a>`, 10).length === 1,
     'checkscam.com.vn inline card fallback preserved'
   );
 
-  // 5. CHECKSCAM_COM_VN /ho-so/SC-* strict separation: Đã kiểm duyệt (APPROVED + public hint) vs Chờ duyệt (PENDING + hidden hint)
+  // 5. CHECKSCAM_COM_VN /ho-so/SC-* strict separation: Verified (APPROVED + public hint) vs Pending (PENDING + hidden hint)
   const verifiedCaseHtml = `
-    <h1>STK VPBank 901*****868 bị tố nhận cọc khách sạn</h1>
-    <div>SC-2026-000044 Đã kiểm duyệt Hình thức Nhận tiền không giao dịch vụ Sản phẩm Đặt phòng Thiệt hại 10.000.000đ Định danh bị tố cáo Số tài khoản VPBank : 901*****868 Số điện thoại : 079*****55</div>
+    <h1>VPBank account 901*****868 reported for hotel deposit scam</h1>
+    <div>SC-2026-000044 \u0110\u00e3 ki\u1ec3m duy\u1ec7t H\u00ecnh th\u1ee9c Payment taken without service S\u1ea3n ph\u1ea9m Hotel booking Thi\u1ec7t h\u1ea1i 10.000.000\u0111 Reported identifiers S\u1ed1 t\u00e0i kho\u1ea3n VPBank : 901*****868 S\u1ed1 \u0111i\u1ec7n tho\u1ea1i : 079*****55</div>
   `;
   const unverifiedCaseHtml = `
-    <h1>bị lừa mất acc game</h1>
-    <div>SC-2026-000058 Chờ duyệt Hồ sơ chưa được kiểm duyệt Hình thức Khác Sản phẩm acc game Thiệt hại 500.000đ Định danh bị tố cáo Số tài khoản MBBank : 802*****999</div>
+    <h1>Scammed out of game account</h1>
+    <div>SC-2026-000058 Ch\u1edd duy\u1ec7t H\u1ed3 s\u01a1 ch\u01b0a \u0111\u01b0\u1ee3c ki\u1ec3m duy\u1ec7t H\u00ecnh th\u1ee9c Other S\u1ea3n ph\u1ea9m acc game Thi\u1ec7t h\u1ea1i 500.000\u0111 Reported identifiers S\u1ed1 t\u00e0i kho\u1ea3n MBBank : 802*****999</div>
   `;
   const vParsed = parseCheckscamComVnCaseDetailHtml('https://checkscam.com.vn/ho-so/SC-2026-000044', verifiedCaseHtml, true);
   const uParsed = parseCheckscamComVnCaseDetailHtml('https://checkscam.com.vn/ho-so/SC-2026-000058', unverifiedCaseHtml, true);
@@ -189,7 +189,7 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
     if (String(url).endsWith('sitemap.xml')) {
       return new Response(`<urlset><url><loc>https://checkscam.com.vn/cam-nang/mau-canh-bao</loc></url></urlset>`, { status: 200 });
     }
-    return new Response(`<html><head><meta name="description" content="Tóm tắt bài viết"></head><body><h1>Cẩm nang phòng tránh giả mạo QR</h1><p>Chi tiết hướng dẫn an toàn.</p></body></html>`, { status: 200 });
+    return new Response(`<html><head><meta name="description" content="Article summary"></head><body><h1>Guide to spotting fake QR codes</h1><p>Detailed safety instructions.</p></body></html>`, { status: 200 });
   });
   const draftRow = await env.DB.prepare("SELECT status FROM scamer_warnings WHERE source_key = 'CHECKSCAM_COM_VN'").first<{ status: string }>();
   check(draftWarnRes.ok && draftWarnRes.drafted === 1 && draftRow?.status === 'DRAFT', 'External warnings sync saves strictly as DRAFT in CMS');
@@ -221,8 +221,8 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
           {
             id: 777,
             link: 'https://sample-wp-scam.example.com/post-777',
-            title: { rendered: 'Cảnh báo lừa đảo bán vé' },
-            content: { rendered: '<p>Đối tượng: TRAN TEST. STK ACB: 445566778899. SĐT: 0900444333. Thiệt hại: 3,2 triệu</p>' },
+            title: { rendered: 'Ticket resale scam alert' },
+            content: { rendered: '<p>Accused: TRAN TEST. STK ACB: 445566778899. Phone: 0900444333. Loss: 3,2 trieu</p>' },
           },
         ]),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -252,7 +252,7 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
     {
       isCreate: true,
       sourceKey: 'SAMPLE_WP',
-      displayName: 'Web WP Mẫu',
+      displayName: 'Sample WP Source',
       displayNameEn: 'Sample WP Source',
       baseUrl: 'https://sample-wp-scam.example.com',
       listUrl: wpDetect.listUrl,
@@ -280,7 +280,7 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
     {
       isCreate: false,
       sourceKey: 'SAMPLE_WP',
-      displayName: 'Web WP Mẫu',
+      displayName: 'Sample WP Source',
       baseUrl: 'https://sample-wp-scam.example.com',
       listUrl: wpDetect.listUrl,
       adapterType: 'WP_REST_API',
@@ -294,7 +294,7 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
 
   // 8. Smart Paste (Multi-post free-form text + 10-digit 09x STK vs Phone separation + TSV) & Batch Import
   const smartRows = parseSmartPasteText(
-    `Cảnh báo lừa cọc homestay Đà Lạt\nChủ TK: LE VAN MAU\nSTK MBBank: 0999888777\nSĐT: 0900666777\nThiệt hại: 2,5 triệu\n---\nWeb giả mạo nhận quà\nWebsite: qua-tang-gia-mao.example.org\nZalo: 0900111222`,
+    `Da Lat homestay deposit scam alert\nAccount Holder: LE VAN MAU\nSTK MBBank: 0999888777\nPhone: 0900666777\nLoss: 2,5 tri\u1ec7u\n---\nFake giveaway phishing website\nWebsite: qua-tang-gia-mao.example.org\nZalo: 0900111222`,
     'CHECKSCAM_VN'
   );
   check(
@@ -303,7 +303,7 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
       smartRows[0].phone === '0900666777' &&
       smartRows[0].amountVnd === 2500000 &&
       smartRows[1].website === 'qua-tang-gia-mao.example.org',
-    'Smart Paste separates 10-digit 09x bank accounts from SĐT and extracts multi-post scam reports accurately'
+    'Smart Paste separates 10-digit 09x bank accounts from phone numbers and extracts multi-post scam reports accurately'
   );
 
   const dry = await batchImportReports(
@@ -346,11 +346,12 @@ Content-Signal: search=yes, ai-input=no, ai-train=no
   check(dry.ok && dry.inserted === 2 && exec1.inserted === 1 && exec2.dedupMerged === 1, 'Smart Paste & Batch Import dry-run, insert, and deduplicate cleanly');
 
   check(
-    parseVietnameseAmountVnd('2,5 triệu') === 2500000 &&
+    parseVietnameseAmountVnd('2,5 tri\u1ec7u') === 2500000 &&
+      parseVietnameseAmountVnd('2,5 trieu') === 2500000 &&
       parseVietnameseAmountVnd('300k') === 300000 &&
-      parseVietnameseAmountVnd('11.161.000đ') === 11161000 &&
-      parseVietnameseAmountVnd('1,5 tỷ') === 1500000000,
-    'Vietnamese currency parser handles tỷ/triệu/k/formatted VND accurately'
+      parseVietnameseAmountVnd('11.161.000\u0111') === 11161000 &&
+      parseVietnameseAmountVnd('1,5 t\u1ef7') === 1500000000,
+    'Vietnamese currency parser handles ty/trieu/k/formatted VND accurately'
   );
 
   console.log(`=== Suite 4 PASSED (${passed}/${passed}) ===`);

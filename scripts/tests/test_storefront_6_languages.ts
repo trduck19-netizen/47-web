@@ -11,7 +11,7 @@
  *    `resolveSyncedUrlForLanguage`, `preloadLocale`, `tStatic`): URL-first resolution, zero clobbering back to `/`,
  *    strict `vi` default on `/` and `/quang-cao`, lazy locale loading, and `{brandName}` interpolation.
  * 4. `formatUtils` (`formatCurrency`, `formatDateTime`, `formatNumber`, `resolveBcp47Locale`):
- *    `vi` (`20.000đ`) vs `en, zh, lo, th, ru` (`VND ...` + `(GMT+7)` in `Asia/Ho_Chi_Minh`).
+ *    `vi` (local VND dong suffix) vs `en, zh, lo, th, ru` (`VND ...` + `(GMT+7)` in `Asia/Ho_Chi_Minh`).
  * 5. `storefrontMultilangText` (`pickStorefrontText`, `getSellerPortalHref`, `getStorefrontLangPrefix`,
  *    `getStorefrontLocaleTag`, `pickCmsLocaleOverride`, `pickBilingualRecordField`) + Admin/Seller VI/EN boundary.
  * 6. Edge SSR (`functions/_worker.ts` source contract & live `worker.fetch` execution): `/zh/`, `/lo/`, `/th/`, `/ru/`
@@ -121,7 +121,7 @@ async function main(): Promise<void> {
       );
 
       const expectedMeta: Record<StorefrontActiveLang, { nativeName: string; flag: string }> = {
-        vi: { nativeName: 'Tiếng Việt', flag: '🇻🇳' },
+        vi: { nativeName: 'Ti\u1ebfng Vi\u1ec7t', flag: '🇻🇳' },
         en: { nativeName: 'English', flag: '🇺🇸' },
         zh: { nativeName: '中文', flag: '🇨🇳' },
         lo: { nativeName: 'ລາວ', flag: '🇱🇦' },
@@ -314,8 +314,8 @@ async function main(): Promise<void> {
 
       const viCatalog = tStatic('nav.catalog', 'vi');
       const viCart = tStatic('nav.cart', 'vi');
-      assert.equal(viCatalog, 'Tra Cứu Code');
-      assert.equal(viCart, 'Giỏ Hàng');
+      assert.equal(viCatalog, 'Tra C\u1ee9u Code');
+      assert.equal(viCart, 'Gi\u1ecf H\u00e0ng');
 
       const scriptChecks: Record<Exclude<StorefrontActiveLang, 'vi'>, RegExp> = {
         en: /[A-Za-z]/,
@@ -378,7 +378,7 @@ async function main(): Promise<void> {
   // 5. formatUtils — formatCurrency, formatDateTime, formatNumber
   // ---------------------------------------------------------------------------
   await runCase(
-    'formatUtils formats vi as 20.000đ without GMT suffix and en/zh/lo/th/ru as VND + Asia/Ho_Chi_Minh (GMT+7)',
+    'formatUtils formats vi with VND dong suffix without GMT suffix and en/zh/lo/th/ru as VND + Asia/Ho_Chi_Minh (GMT+7)',
     () => {
       assert.equal(resolveBcp47Locale('vi'), 'vi-VN');
       assert.equal(resolveBcp47Locale('en'), 'en-US');
@@ -387,7 +387,7 @@ async function main(): Promise<void> {
       assert.equal(resolveBcp47Locale('th'), 'th-TH');
       assert.equal(resolveBcp47Locale('ru'), 'ru-RU');
 
-      assert.equal(formatCurrency(20000, 'vi'), '20.000đ');
+      assert.equal(formatCurrency(20000, 'vi'), '20.000\u0111');
 
       // 2026-12-08T08:30:00.000Z === 15:30 on 08/12/2026 in Asia/Ho_Chi_Minh (UTC+7)
       const sampleIso = '2026-12-08T08:30:00.000Z';
@@ -448,7 +448,7 @@ async function main(): Promise<void> {
     'storefrontMultilangText performs 6-way selection and maps getSellerPortalHref across all 6 active languages (/seller for en, /{lang}/seller for vi/zh/lo/th/ru)',
     () => {
       const sampleEntry = {
-        vi: 'Giỏ ({count})',
+        vi: 'Gi\u1ecf ({count})',
         en: 'Cart ({count})',
         zh: '购物车 ({count})',
         lo: 'ກະຕ່າ ({count})',
@@ -456,7 +456,7 @@ async function main(): Promise<void> {
         ru: 'Корзина ({count})',
       };
 
-      assert.equal(pickStorefrontText('vi', sampleEntry, { count: 3 }), 'Giỏ (3)');
+      assert.equal(pickStorefrontText('vi', sampleEntry, { count: 3 }), 'Gi\u1ecf (3)');
       assert.equal(pickStorefrontText('en', sampleEntry, { count: 3 }), 'Cart (3)');
       assert.equal(pickStorefrontText('zh', sampleEntry, { count: 3 }), '购物车 (3)');
       assert.equal(pickStorefrontText('lo', sampleEntry, { count: 3 }), 'ກະຕ່າ (3)');
@@ -493,11 +493,11 @@ async function main(): Promise<void> {
       assert.equal(getStorefrontLocaleTag('lo'), 'lo-LA');
 
       // CMS override & bilingual DB record helpers
-      assert.equal(pickCmsLocaleOverride('vi', 'Tiêu đề VI', 'Title EN'), 'Tiêu đề VI');
-      assert.equal(pickCmsLocaleOverride('en', 'Tiêu đề VI', 'Title EN'), 'Title EN');
-      assert.equal(pickCmsLocaleOverride('ru', 'Tiêu đề VI', 'Title EN'), undefined);
-      assert.equal(pickBilingualRecordField('vi', 'Gói VIP', 'VIP Pack'), 'Gói VIP');
-      assert.equal(pickBilingualRecordField('zh', 'Gói VIP', 'VIP Pack'), 'VIP Pack');
+      assert.equal(pickCmsLocaleOverride('vi', 'Ti\u00eau \u0111\u1ec1 VI', 'Title EN'), 'Ti\u00eau \u0111\u1ec1 VI');
+      assert.equal(pickCmsLocaleOverride('en', 'Ti\u00eau \u0111\u1ec1 VI', 'Title EN'), 'Title EN');
+      assert.equal(pickCmsLocaleOverride('ru', 'Ti\u00eau \u0111\u1ec1 VI', 'Title EN'), undefined);
+      assert.equal(pickBilingualRecordField('vi', 'G\u00f3i VIP', 'VIP Pack'), 'G\u00f3i VIP');
+      assert.equal(pickBilingualRecordField('zh', 'G\u00f3i VIP', 'VIP Pack'), 'VIP Pack');
 
       // Admin LanguageSelector exposes all 6 active languages (no VI/EN-only filter)
       const selectorSrc = readRepoUtf8('src/components/LanguageSelector.tsx');
@@ -770,7 +770,7 @@ async function main(): Promise<void> {
   await runCase(
     'Post-00a5647 audit: zh/ru mistranslations removed, new namespaces symmetric across 6 locales, industry labels localized, i18n scanner scope extended',
     async () => {
-      const VI_DIACRITIC_RE = /[ạảãầấậẩẫằắặẳẵẹẻẽềếệểễịỉĩọỏõồốộổỗờớợởỡụủũừứựửữỳýỵỷỹđĐ]/;
+      const VI_DIACRITIC_RE = /[\u00e3\u00f5\u00fd\u0110-\u0111\u0129\u0169\u1ea1\u1ea3\u1ea5\u1ea7\u1ea9\u1eab\u1ead\u1eaf\u1eb1\u1eb3\u1eb5\u1eb7\u1eb9\u1ebb\u1ebd\u1ebf\u1ec1\u1ec3\u1ec5\u1ec7\u1ec9\u1ecb\u1ecd\u1ecf\u1ed1\u1ed3\u1ed5\u1ed7\u1ed9\u1edb\u1edd\u1edf\u1ee1\u1ee3\u1ee5\u1ee7\u1ee9\u1eeb\u1eed\u1eef\u1ef1\u1ef3\u1ef5\u1ef7\u1ef9]/;
       const loadLocale = (code: StorefrontActiveLang): Record<string, any> =>
         JSON.parse(readRepoUtf8(`src/locales/${code}.json`));
       const locales = Object.fromEntries(EXPECTED_ACTIVE_CODES.map((c) => [c, loadLocale(c)])) as Record<
@@ -826,12 +826,12 @@ async function main(): Promise<void> {
         }
       }
 
-      // (c) Industry labels persisted as labelVi (e.g. "Thiết Bị Số, Điện Tử & Phụ Kiện") localize on 6 locales
+      // (c) Industry labels persisted as labelVi localize across all 6 locales
       const { getLocalizedSellerIndustryLabel, resolveSellerIndustryOption } = await import('../../src/config/sellerIndustries');
-      const techVi = 'Thiết Bị Số, Điện Tử & Phụ Kiện';
+      const techVi = 'Thi\u1ebft B\u1ecb S\u1ed1, \u0110i\u1ec7n T\u1eed & Ph\u1ee5 Ki\u1ec7n';
       assert.equal(resolveSellerIndustryOption(techVi)?.id, 'tech');
       assert.equal(resolveSellerIndustryOption('  electronics & tech accessories ')?.id, 'tech');
-      assert.equal(resolveSellerIndustryOption('Liên Quân Mobile'), null);
+      assert.equal(resolveSellerIndustryOption('Li\u00ean Qu\u00e2n Mobile'), null);
       const nativeScript: Record<string, RegExp> = {
         zh: /\p{Script=Han}/u,
         lo: /\p{Script=Lao}/u,
@@ -848,8 +848,8 @@ async function main(): Promise<void> {
           assert.equal(nativeScript[code].test(label), true, `${code} industry label must use native script: ${label}`);
         }
         assert.equal(
-          getLocalizedSellerIndustryLabel('Liên Quân Mobile', code, (k) => tStatic(k, code)),
-          'Liên Quân Mobile',
+          getLocalizedSellerIndustryLabel('Li\u00ean Qu\u00e2n Mobile', code, (k) => tStatic(k, code)),
+          'Li\u00ean Qu\u00e2n Mobile',
           'Free-text game names must pass through unchanged'
         );
       }

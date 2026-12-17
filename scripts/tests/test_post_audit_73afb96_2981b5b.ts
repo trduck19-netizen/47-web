@@ -845,7 +845,7 @@ async function run() {
         env,
       } as any);
 
-    const evtA = { label_id: 'TRK-ATOMIC-1', status_id: 3, event_id: 'ghtk_evt_picked_1', reason: 'Đã lấy hàng' };
+    const evtA = { label_id: 'TRK-ATOMIC-1', status_id: 3, event_id: 'ghtk_evt_picked_1', reason: 'Picked up' };
     const [r1, r2] = await Promise.all([mkReq(evtA), mkReq(evtA)]);
     assert.equal(r1.status, 200);
     assert.equal(r2.status, 200);
@@ -854,7 +854,7 @@ async function run() {
     assert.equal(JSON.parse((raw.prepare("SELECT timeline_json FROM shipping_orders WHERE id='sh_a1'").get() as any).timeline_json).length, 1);
 
     // Event B arrives in between, then Event A is replayed -> MUST still be deduped!
-    const evtB = { label_id: 'TRK-ATOMIC-1', status_id: 4, event_id: 'ghtk_evt_ofd_2', reason: 'Đang giao hàng' };
+    const evtB = { label_id: 'TRK-ATOMIC-1', status_id: 4, event_id: 'ghtk_evt_ofd_2', reason: 'Out for delivery' };
     const rB = await mkReq(evtB);
     assert.equal(rB.status, 200);
     assert.equal(((await rB.json()) as any).idempotent, false);
@@ -891,7 +891,7 @@ async function run() {
         env,
       } as any);
 
-    const deliveredPayload = { label_id: 'TRK-ATOMIC-2', status_id: 5, event_id: 'ghtk_deliv_99', reason: 'Giao thành công' };
+    const deliveredPayload = { label_id: 'TRK-ATOMIC-2', status_id: 5, event_id: 'ghtk_deliv_99', reason: 'Delivered successfully' };
     const rFail = await mkReq(deliveredPayload);
     assert.equal(rFail.status, 500, 'Downstream order sync failure MUST return HTTP 500');
     assert.equal((raw.prepare("SELECT sync_status FROM shipping_webhook_events WHERE tracking_code='TRK-ATOMIC-2'").get() as any).sync_status, 'FAILED');
@@ -906,7 +906,7 @@ async function run() {
     assert.equal((raw.prepare("SELECT status FROM seller_orders WHERE id='sord_sh2'").get() as any).status, 'DELIVERED');
 
     // Out-of-order late IN_TRANSIT arrives AFTER DELIVERED -> NEVER downgrades!
-    const latePayload = { label_id: 'TRK-ATOMIC-2', status_id: 4, event_id: 'ghtk_late_ofd_100', reason: 'Đang giao hàng (trễ)' };
+    const latePayload = { label_id: 'TRK-ATOMIC-2', status_id: 4, event_id: 'ghtk_late_ofd_100', reason: 'Out for delivery (late)' };
     const rLate = await mkReq(latePayload);
     assert.equal(rLate.status, 200);
     const jLate: any = await rLate.json();
@@ -1318,8 +1318,8 @@ async function run() {
     const { db, raw } = createSqliteD1();
     // Stale mirror row in store_products (stock_quantity=0) + authoritative seller_products row with 2 IN_STOCK seller_codes
     raw.prepare(`INSERT INTO sellers (id, owner_member_id, name, slug, status) VALUES ('sel_anh', 'mem_anh', 'anhlinh', 'anhlinh', 'ACTIVE')`).run();
-    raw.prepare(`INSERT INTO store_products (id, title, game_slug, game_name, original_price, current_price, discount_percent, stock_quantity, sold_count, cover_image_url, is_active) VALUES ('sprod_1795767321621_14zva', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 99, 9, 0, 0, 0, '/game_icons/shadow-fight-4-arena-vtc-game.webp', 1)`).run();
-    raw.prepare(`INSERT INTO seller_products (id, seller_id, name, game_slug, game_name, price_core, original_price_core, product_type, fulfillment_mode, cover_url, status, is_paused) VALUES ('sprod_1795767321621_14zva', 'sel_anh', 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 9, 99, 'digital', 'AUTO_VAULT', '/game_icons/shadow-fight-4-arena-vtc-game.webp', 'APPROVED', 0)`).run();
+    raw.prepare(`INSERT INTO store_products (id, title, game_slug, game_name, original_price, current_price, discount_percent, stock_quantity, sold_count, cover_image_url, is_active) VALUES ('sprod_1795767321621_14zva', 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 99, 9, 0, 0, 0, '/game_icons/shadow-fight-4-arena-vtc-game.webp', 1)`).run();
+    raw.prepare(`INSERT INTO seller_products (id, seller_id, name, game_slug, game_name, price_core, original_price_core, product_type, fulfillment_mode, cover_url, status, is_paused) VALUES ('sprod_1795767321621_14zva', 'sel_anh', 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle', 'shadow-fight-4-arena-vtc-game', 'Shadow Fight 4: Arena-VTC Game', 9, 99, 'digital', 'AUTO_VAULT', '/game_icons/shadow-fight-4-arena-vtc-game.webp', 'APPROVED', 0)`).run();
     raw.prepare(`INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, code_hash, status) VALUES ('sc_sf_1', 'sel_anh', 'sprod_1795767321621_14zva', 'enc1', 'h1', 'IN_STOCK'), ('sc_sf_2', 'sel_anh', 'sprod_1795767321621_14zva', 'enc2', 'h2', 'IN_STOCK')`).run();
 
     const searchRes = await searchUnified(db, { q: 'Shadow', type: 'all' });

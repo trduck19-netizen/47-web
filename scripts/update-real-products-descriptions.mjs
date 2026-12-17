@@ -33,17 +33,17 @@ export const K2_CATALOG_EPOCH_KEY = 'wcg_catalog_epoch_v1';
 export const K2_DEFAULT_PROPOSALS = [
   {
     id: 'sprod_1795767321621_14zva',
-    title: 'Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP',
+    title: 'Shadow Fight 4: Arena-VTC Game VIP Giftcode Bundle',
     expectedOldDescription: 'k',
     newDescription:
-      'Bộ Giftcode VIP dành cho Shadow Fight 4: Arena (VTC Game) do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.',
+      'VIP Giftcode bundle for Shadow Fight 4: Arena (VTC Game) provided by the anhlinh store. Codes are delivered automatically to the Code Vault after successful payment, backed by a 24-hour warranty and 48-hour Core Wallet escrow protection for digital goods.',
   },
   {
     id: 'sprod_1795767222488_bfar8',
-    title: 'Bộ Giftcode Hiệp Khách Hành VIP',
+    title: 'Hiep Khach Hanh VIP Giftcode Bundle',
     expectedOldDescription: 'a',
     newDescription:
-      'Bộ Giftcode VIP dành cho game Hiệp Khách Hành do gian hàng anhlinh cung cấp. Mã được giao tự động vào Tủ Mã sau khi thanh toán thành công, hỗ trợ bảo hành 24 giờ và áp dụng chính sách bảo hộ Ví Core 48 giờ đối với hàng số.',
+      'VIP Giftcode bundle for Hiep Khach Hanh provided by the anhlinh store. Codes are delivered automatically to the Code Vault after successful payment, backed by a 24-hour warranty and 48-hour Core Wallet escrow protection for digital goods.',
   },
 ];
 

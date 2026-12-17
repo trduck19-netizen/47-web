@@ -263,7 +263,7 @@ async function main() {
     ['/api/news', 'POST'],
     ['/api/events', 'POST'],
     ['/api/vouchers', 'POST'],
-    // 10+ tuyến ghi dữ liệu công khai bổ sung (Nhóm 1 sửa nốt PA1)
+    // 10+ additional public write routes (Group 1 remaining PA1 fixes)
     ['/api/admin/content/hero_title', 'PUT'],
     ['/api/admin/growth', 'PUT'],
     ['/api/admin/marketing/config', 'PUT'],
@@ -276,7 +276,7 @@ async function main() {
     ['/api/admin/crawler/sources', 'POST'],
     ['/api/admin/sellers/sel_1/approve', 'POST'],
     ['/api/admin/affiliate/partnerships/sap_1', 'PATCH'],
-    // Nhóm 4 PA1: 5 tuyến ghi công khai còn sót
+    // Group 4 PA1: 5 remaining public write routes
     ['/api/seller', 'POST'],
     ['/api/seller/orders/so_1/resolve-report', 'POST'],
     ['/api/admin/orders/ord_1/refund', 'POST'],
@@ -423,7 +423,7 @@ async function main() {
   settingsMap.set(
     'wcg_admin_upcoming_games_v1',
     JSON.stringify([
-      { id: 'ug_1', slug: 'azur-promilia', name: 'Azur Promilia', status: 'UPCOMING', icon_verified: true, icon_source: 'store chính thức' },
+      { id: 'ug_1', slug: 'azur-promilia', name: 'Azur Promilia', status: 'UPCOMING', icon_verified: true, icon_source: 'official store' },
       { id: 'ug_2', slug: 'monster-hunter-outlanders', name: 'MH Outlanders', status: 'UPCOMING' },
     ])
   );

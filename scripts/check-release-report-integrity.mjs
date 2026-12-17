@@ -7,7 +7,7 @@
  * Enforces:
  * 1. Every `docs/cold_review_<sha>.md` FAIL-round severity breakdown (`x P0 / y P1 / z P2 [/ w LOW]`)
  *    is summed by machine (ignoring fraction denominators like `7/8 P2` and `verified ... closed` clauses).
- *    Any aggregate prose claim (`N điểm` / `N phát hiện` / `N lỗi` / `N issues` / `N findings`) inside
+ *    Any aggregate prose claim (`N findings` / `N issues`, including legacy Vietnamese labels) inside
  *    that cold-review file, any `docs/bao_cao_*.md` citing it (same line OR continuation lines), or any
  *    `CHANGELOG.md` entry citing it MUST match the exact machine total (`totalP0P2` or `totalAll`), and any
  *    aggregate severity breakdown `(X P0 / Y P1 / Z P2)` or `(Y P1 / Z P2 / W LOW)` MUST match exact sums.
@@ -106,22 +106,22 @@ export function parseColdReviewTotals(content) {
 }
 
 /**
- * Extract aggregate finding-count claims from a text line (supports Vietnamese & English phrasings,
- * colons, round ranges `Vòng 1–6: 31 điểm`, bare `lỗi`/`issues`, and breakdowns with or without `P0`).
+ * Extract aggregate finding-count claims from a text line (supports English & legacy Vietnamese phrasings,
+ * colons, round ranges `Round 1-6: 31 issues`, bare `issues`/`findings`, and breakdowns with or without `P0`).
  */
 export function extractAggregateCountClaims(line) {
   const claims = [];
   const regex =
-    /(?:toàn\s+bộ|tổng(?:\s+cộng|\s+số)?\s*:?|đóng(?:\s+sạch|\s+hoàn\s+toàn|\s+dứt\s+điểm)?(?:\s+toàn\s+bộ)?|khắc\s+phục(?:\s+dứt\s+điểm|\s+sạch|\s+hoàn\s+toàn)?(?:\s+toàn\s+bộ)?|xử\s+lý(?:\s+dứt\s+điểm|\s+sạch|\s+hoàn\s+toàn)?(?:\s+toàn\s+bộ)?|Vòng\s+\d+\s*[–-]\s*\d+\s*:|(?:fixed|closed|resolved|total)\s*(?::|\s+all)?)\s*(?:`)?(?:\*\*)?(\d+)(?:\*\*)?(?:`)?\s*(?:điểm|phát\s+hiện|lỗi(?:\s+thực\s+tế)?|findings?|issues?)(?:\s+thực\s+tế)?(?:\s*\(([^)]+)\))?/gi;
+    /(?:to\u00e0n\s+b\u1ed9|t\u1ed5ng(?:\s+c\u1ed9ng|\s+s\u1ed1)?\s*:?|\u0111\u00f3ng(?:\s+s\u1ea1ch|\s+ho\u00e0n\s+to\u00e0n|\s+d\u1ee9t\s+\u0111i\u1ec3m)?(?:\s+to\u00e0n\s+b\u1ed9)?|kh\u1eafc\s+ph\u1ee5c(?:\s+d\u1ee9t\s+\u0111i\u1ec3m|\s+s\u1ea1ch|\s+ho\u00e0n\s+to\u00e0n)?(?:\s+to\u00e0n\s+b\u1ed9)?|x\u1eed\s+l\u00fd(?:\s+d\u1ee9t\s+\u0111i\u1ec3m|\s+s\u1ea1ch|\s+ho\u00e0n\s+to\u00e0n)?(?:\s+to\u00e0n\s+b\u1ed9)?|(?:V\u00f2ng|Round)\s+\d+\s*[–-]\s*\d+\s*:|(?:fixed|closed|resolved|total)\s*(?::|\s+all)?)\s*(?:`)?(?:\*\*)?(\d+)(?:\*\*)?(?:`)?\s*(?:\u0111i\u1ec3m|ph\u00e1t\s+hi\u1ec7n|l\u1ed7i(?:\s+th\u1ef1c\s+t\u1ebf)?|findings?|issues?)(?:\s+th\u1ef1c\s+t\u1ebf)?(?:\s*\(([^)]+)\))?/gi;
 
   let m;
   while ((m = regex.exec(line)) !== null) {
     const claimedTotal = Number(m[1]);
     if (!Number.isFinite(claimedTotal) || claimedTotal <= 0) continue;
 
-    // Ignore explicit historical erratum comparisons like "ghi nhầm 31 thay vì 35" or "sửa 31 → 35"
+    // Ignore explicit historical erratum comparisons like "miscounted 31 instead of 35" or "corrected 31 -> 35"
     const prefixWindow = line.slice(Math.max(0, m.index - 45), m.index);
-    if (/(?:ghi\s+nhầm|đếm\s+nhầm|lệch|thay\s+vì|sửa\s+từ|erratum)/i.test(prefixWindow)) {
+    if (/(?:ghi\s+nh\u1ea7m|\u0111\u1ebfm\s+nh\u1ea7m|l\u1ec7ch|thay\s+v\u00ec|s\u1eeda\s+t\u1eeb|erratum|miscounted|instead\s+of)/i.test(prefixWindow)) {
       continue;
     }
 
@@ -353,7 +353,7 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
         if (/^\s*#{1,6}\s+/.test(nextLine) || /^\s*---+\s*$/.test(nextLine)) break; // heading / hr
         if (/\bcold_review_[a-zA-Z0-9_.-]+\.md\b/.test(nextLine)) break; // next citation has its own loop iter
         // Stop at a new top-level bullet unless it looks like a sub-bullet or direct cold-review continuation
-        if (/^-\s+/.test(nextLine) && !/(?:cold\s*review|phản\s*biện|vòng\s+\d|sign_off|p0|p1|p2)/i.test(nextLine)) {
+        if (/^-\s+/.test(nextLine) && !/(?:cold\s*review|ph\u1ea3n\s*bi\u1ec7n|(?:v\u00f2ng|round)\s+\d|sign_off|p0|p1|p2)/i.test(nextLine)) {
           break;
         }
         windowIndices.push(j);
@@ -458,8 +458,8 @@ if (isDirectEntry) {
     const totals = parseColdReviewTotals(content);
     const label =
       totals.low > 0
-        ? `${totals.totalP0P2} điểm P0–P2 (${totals.p0} P0 / ${totals.p1} P1 / ${totals.p2} P2) + ${totals.low} LOW = ${totals.totalAll} tổng`
-        : `${totals.totalP0P2} điểm (${totals.p0} P0 / ${totals.p1} P1 / ${totals.p2} P2)`;
+        ? `${totals.totalP0P2} P0-P2 findings (${totals.p0} P0 / ${totals.p1} P1 / ${totals.p2} P2) + ${totals.low} LOW = ${totals.totalAll} total`
+        : `${totals.totalP0P2} findings (${totals.p0} P0 / ${totals.p1} P1 / ${totals.p2} P2)`;
     console.log(JSON.stringify({ file: path.basename(targetPath), label, ...totals }, null, 2));
     process.exit(0);
   }

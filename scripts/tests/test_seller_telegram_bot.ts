@@ -744,7 +744,7 @@ async function run() {
 
     // P0-4: Custom /start welcome HTML is strictly escaped
     await db
-      .prepare(`UPDATE seller_telegram_bots SET welcome_message_vi = 'Giá < 50k & <a href="https://evil.test">phish</a>' WHERE seller_id = 'seller_alpha'`)
+      .prepare(`UPDATE seller_telegram_bots SET welcome_message_vi = 'Gi\u00e1 < 50k & <a href="https://evil.test">phish</a>' WHERE seller_id = 'seller_alpha'`)
       .run();
     const beforeHtmlIdx = tgLogs.length;
     await sellerBotWebhookApi.onRequestPost({

@@ -1,5 +1,5 @@
 /**
- * Automated End-to-End & Invariant Verification Suite — Mua Bán Trực Tiếp 0 ₫ (Peer Direct Market v1)
+ * Automated End-to-End & Invariant Verification Suite — Zero-Fee Peer Direct Market (0 VND Platform Fee v1)
  *
  * Covers ALL T01–T12 requirements from ke_hoach_universal_mall_mua_ban_truc_tiep_05_12.md:
  * - T01: Public/owner/stranger visibility & RBAC (401/403/404 boundaries + admin scope gates)
@@ -414,12 +414,12 @@ async function createSampleListing(h: TestHarness, overrides: Record<string, any
   const res = await h.callPeer('POST', 'listings', {
     token: h.tokens.mem_seller1,
     body: {
-      title: 'Nintendo Switch OLED cũ fullbox 98%',
-      description: 'Máy ít dùng, kèm đầy đủ dock và Joy-Con nguyên zin.',
+      title: 'Used Nintendo Switch OLED fullbox 98%',
+      description: 'Lightly used console with original dock and Joy-Con controllers.',
       condition_code: 'LIKE_NEW',
       price_vnd: 5_200_000,
       delivery_options: ['MEETUP', 'SELF_SHIP'],
-      area_label: 'Quận 1, TP.HCM',
+      area_label: 'District 1, HCMC',
       status: 'ACTIVE',
       images: ['https://universal-mall-shop.pages.dev/package-placeholder.svg'],
       ...overrides,
@@ -495,7 +495,7 @@ async function run() {
     // Buyer1 updates private meeting details
     const meetRes = await h.callPeer('POST', `trades/${tradeId}/update_meeting`, {
       token: h.tokens.mem_buyer1,
-      body: { meeting_details_private: 'Quán cà phê góc Lê Lợi, 18h00, gọi 0900000001' },
+      body: { meeting_details_private: 'Coffee shop at Le Loi corner, 18:00, call 0900000001' },
     });
     assert.equal(meetRes.status, 200);
 
@@ -582,7 +582,7 @@ async function run() {
     const h = await createPeerHarness();
     await enablePilotForSeller1(h);
 
-    const listingRes = await createSampleListing(h, { title: 'Camera Sony A6400 cũ' });
+    const listingRes = await createSampleListing(h, { title: 'Used Sony A6400 Camera' });
     assert.equal(listingRes.status, 201);
     const listingId = listingRes.json.listing.id;
 
@@ -766,7 +766,7 @@ async function run() {
 
     const cancelA = await h.callPeer('POST', `trades/${tA}/cancel`, {
       token: h.tokens.mem_buyer1,
-      body: { reason: 'Đổi lịch không kịp gặp' },
+      body: { reason: 'Schedule changed, could not meet in time' },
     });
     assert.equal(cancelA.status, 200);
     assert.equal(cancelA.json.trade.status, 'CANCELED');
@@ -834,7 +834,7 @@ async function run() {
 
     const repD = await h.callPeer('POST', `trades/${tD}/report`, {
       token: h.tokens.mem_buyer1,
-      body: { reason_code: 'NO_SHOW', reason_detail: 'Hẹn 18h nhưng chờ 45 phút không liên lạc được.' },
+      body: { reason_code: 'NO_SHOW', reason_detail: 'Scheduled at 18:00 but waited 45 minutes with no response.' },
     });
     assert.equal(repD.status, 201);
     const lDAfterRep: any = h.raw.prepare('SELECT status FROM peer_listings WHERE id = ?').get(lD);
@@ -844,7 +844,7 @@ async function run() {
 
     const resolveReopen = await h.callAdmin('POST', `reports/${repD.json.report_id}/resolve`, {
       token: h.tokens.mem_admin,
-      body: { status: 'RESOLVED_REOPEN_LISTING', admin_resolution: 'Đã xác minh hai bên hủy hẹn, mở lại tin đăng.' },
+      body: { status: 'RESOLVED_REOPEN_LISTING', admin_resolution: 'Verified both parties canceled meetup; listing reopened.' },
     });
     assert.equal(resolveReopen.status, 200);
     assert.equal(resolveReopen.json.report.status, 'RESOLVED_REOPEN_LISTING');
@@ -861,12 +861,12 @@ async function run() {
     const tE = (await h.callPeer('POST', `offers/${oE}/accept`, { token: h.tokens.mem_seller1 })).json.trade.id;
     const repE = await h.callPeer('POST', `trades/${tE}/report`, {
       token: h.tokens.mem_seller1,
-      body: { reason_code: 'OTHER', reason_detail: 'Người mua đã nhận hàng nhưng quên bấm xác nhận.' },
+      body: { reason_code: 'OTHER', reason_detail: 'Buyer received item but forgot to tap confirm.' },
     });
     assert.equal(repE.status, 201);
     const resolveComplete = await h.callAdmin('POST', `reports/${repE.json.report_id}/resolve`, {
       token: h.tokens.mem_admin,
-      body: { status: 'RESOLVED_MARK_COMPLETED', admin_resolution: 'Hai bên đã xác nhận qua biên nhận.' },
+      body: { status: 'RESOLVED_MARK_COMPLETED', admin_resolution: 'Both parties confirmed via handover receipt.' },
     });
     assert.equal(resolveComplete.status, 200);
     const lEAfterResolve: any = h.raw.prepare('SELECT status FROM peer_listings WHERE id = ?').get(lD);
@@ -936,7 +936,7 @@ async function run() {
     const h = await createPeerHarness();
     await enablePilotForSeller1(h);
 
-    const listingId = (await createSampleListing(h, { title: 'Bàn phím cơ Keychron K2 cũ' })).json.listing.id;
+    const listingId = (await createSampleListing(h, { title: 'Used Keychron K2 Mechanical Keyboard' })).json.listing.id;
     const offerRes = await h.callPeer('POST', `listings/${listingId}/offers`, {
       token: h.tokens.mem_buyer1,
       body: { offered_price_vnd: 1_200_000, delivery_method: 'MEETUP', shipping_payer: 'MEETUP', shipping_fee_vnd: 0 },
@@ -949,7 +949,7 @@ async function run() {
     // Send normal TEXT message alongside PEER_OFFER_CARD
     const txtRes = await h.callMessages('POST', `conversations/${convId}/messages`, {
       token: h.tokens.mem_buyer1,
-      body: { body: 'Bạn ơi còn keycap dự phòng không?' },
+      body: { body: 'Hi, do you still have spare keycaps?' },
     });
     assert.equal(txtRes.status, 201);
 
@@ -1075,7 +1075,7 @@ async function run() {
         condition_code: 'GOOD',
         price_vnd: 500_000,
         delivery_options: ['MEETUP'],
-        area_label: 'Hà Nội',
+        area_label: 'Hanoi',
       },
     });
     assert.equal(nonPilotCreate.status, 403);
@@ -1124,7 +1124,7 @@ async function run() {
 
     const updMeet = await h.callPeer('POST', `trades/${t1}/update_meeting`, {
       token: h.tokens.mem_seller1,
-      body: { meeting_details_private: 'Gặp sảnh tòa nhà lúc 19h00' },
+      body: { meeting_details_private: 'Meet at building lobby at 19:00' },
     });
     assert.equal(updMeet.status, 200);
 

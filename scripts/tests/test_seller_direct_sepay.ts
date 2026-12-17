@@ -685,7 +685,7 @@ async function main() {
   const underJson: any = await underRes.json();
   check('webhook_underpaid_logged_not_delivered', underJson.status === 'UNDERPAID' && state.orders[0].status === 'PENDING_PAYMENT', true);
 
-  // 4c. Exact grouped payment 60.000đ -> BOTH items delivered, 0% fee, 0 Platform Core minted!
+  // 4c. Exact grouped payment 60,000 VND -> BOTH items delivered, 0% fee, 0 Platform Core minted!
   const okRes = await sellerWebhookApi.onRequestPost({
     params: { sellerId: 'sel_a' },
     request: new Request('https://example.test/api/webhooks/sepay/seller/sel_a', {
@@ -905,7 +905,7 @@ async function main() {
       request: new Request(`https://example.test/api/seller/sepay/transactions/${underTx.id}/resolve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok_owner_a' },
-        body: JSON.stringify({ action: 'MARK_BANK_REFUNDED', note: 'Đã hoàn 50k qua MBBank' }),
+        body: JSON.stringify({ action: 'MARK_BANK_REFUNDED', note: 'Refunded 50k via MBBank' }),
       }),
       env: { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
     },

@@ -18,7 +18,7 @@ const CODE_KEY = 'ch44-hourly-billing-code-key-32bytes-ok';
 const HMAC_SECRET = 'ch44-agent-lease-webhook-secret-very-strong';
 
 async function main() {
-  console.log('🧪 [Suite #93] Đợt 4.4 — PREPAID_HOURLY_AGENT (<24h, grace=0, X402_DIRECT, agent.provision/revoke)');
+  console.log('🧪 [Suite #93] Wave 4.4 — PREPAID_HOURLY_AGENT (<24h, grace=0, X402_DIRECT, agent.provision/revoke)');
   const harness = createProdSchemaD1Harness();
   const db = harness.db as unknown as D1Database;
   let passed = 0;
@@ -252,7 +252,7 @@ async function main() {
       assert.ok(!seenEvents.some((e) => e.event === 'billing.sepay_gateway_issue'), 'X402_DIRECT-only shop must NOT trigger false sepay_gateway_issue alert');
     });
 
-    console.log(`\n🎉 [Suite #93] ALL ${passed}/3 Đợt 4.4 checks PASSED!`);
+    console.log(`\n🎉 [Suite #93] ALL ${passed}/3 Wave 4.4 checks PASSED!`);
   } finally {
     harness.raw.close();
   }

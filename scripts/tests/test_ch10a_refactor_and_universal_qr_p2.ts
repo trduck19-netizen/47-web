@@ -1,5 +1,5 @@
 /**
- * Suite #116 — Wave 2 (Chặng 10A):
+ * Suite #116 — Wave 2 (Phase 10A):
  *  1. Mega-file modularization line budgets & Strangler-Facade export parity
  *     (d1_service.ts <= 6500, sync.ts <= 3800, CrawlerModule.tsx <= 3800)
  *  2. Fail-closed financial D1 read/write error propagation (no silent .catch(() => null))
@@ -67,7 +67,7 @@ async function step(name: string, fn: () => Promise<void> | void) {
 }
 
 async function run() {
-  console.log('=== Suite #116: Wave 2 (Chặng 10A) Refactor + Fail-Closed + Universal QR Phase 2 ===');
+  console.log('=== Suite #116: Wave 2 (Phase 10A) Refactor + Fail-Closed + Universal QR Phase 2 ===');
   const harness = createProdSchemaD1Harness();
   const { db } = harness;
 

@@ -67,7 +67,7 @@ const DEFAULT_VARS: LegalBrandVars = {
 
 const FORBIDDEN_BRAND_STRINGS = [
   'gcmmo',
-  'ví gc',
+  'v\u00ed gc',
   'gc wallet',
   'gc work',
   'codegame.shop',
@@ -218,17 +218,17 @@ async function main() {
             key: 'terms_of_service',
             title: 'Terms',
             extraData: {
-              legalEntityNameVi: 'Đơn vị Mẫu VN',
+              legalEntityNameVi: '\u0110\u01a1n v\u1ecb M\u1eabu VN',
               legalEntityNameEn: 'Sample Operator',
               legalEmail: 'legal@sample.example.com',
             },
           },
           {
             key: 'seller_rules',
-            title: 'Quy Định Người Bán <b>Custom</b>',
+            title: 'Quy \u0110\u1ecbnh Ng\u01b0\u1eddi B\u00e1n <b>Custom</b>',
             extraData: {
               version: 'v2.2',
-              customNoticeVi: 'Cập nhật quy định tồn kho',
+              customNoticeVi: 'C\u1eadp nh\u1eadt quy \u0111\u1ecbnh t\u1ed3n kho',
             },
           },
           {
@@ -252,7 +252,7 @@ async function main() {
     const rulesBody: any = await rulesRes.json();
     assert.equal(rulesBody.doc, 'seller_rules');
     assert.equal(rulesBody.data.version, 'v2.2');
-    assert.equal(rulesBody.data.legalEntityNameVi, 'Đơn vị Mẫu VN');
+    assert.equal(rulesBody.data.legalEntityNameVi, '\u0110\u01a1n v\u1ecb M\u1eabu VN');
     assert.ok(!rulesBody.data.title.includes('<'));
 
     const supportRes = await legalConfigGet({

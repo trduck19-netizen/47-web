@@ -112,33 +112,40 @@ export function stripHtmlTags(html: string): string {
     .trim();
 }
 
+export function foldVietnameseAscii(raw: string): string {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0111\u0110]/g, 'd');
+}
+
 export function parseVietnameseAmountVnd(raw: string): number {
-  const s = String(raw || '').trim().toLowerCase();
+  const s = foldVietnameseAscii(String(raw || '').trim()).toLowerCase();
   if (!s) return 0;
 
-  // Note: JS \b only matches ASCII [A-Za-z0-9_], so use (?![a-zA-ZÀ-ỹ0-9]) after Vietnamese unit words!
-  const tyMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:tỷ|ty)(?![a-zA-ZÀ-ỹ0-9])/i);
+  // Note: JS \b only matches ASCII [A-Za-z0-9_]; text is folded to ASCII first so (?![a-z0-9]) guards word boundaries cleanly.
+  const tyMatch = s.match(/(\d+(?:[.,]\d+)?)\s*ty(?![a-z0-9])/i);
   if (tyMatch) {
     const num = Number(tyMatch[1].replace(',', '.'));
     if (Number.isFinite(num) && num > 0) return Math.round(num * 1_000_000_000);
   }
 
-  // "2 triệu", "2.5tr", "2,5 triệu", "10 củ"
-  const trMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:triệu|trieu|tr|củ|cu)(?![a-zA-ZÀ-ỹ0-9])/i);
+  // "2 trieu", "2.5tr", "2,5 trieu", "10 cu"
+  const trMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:trieu|tr|cu)(?![a-z0-9])/i);
   if (trMatch) {
     const num = Number(trMatch[1].replace(',', '.'));
     if (Number.isFinite(num) && num > 0) return Math.round(num * 1_000_000);
   }
 
-  // "300k", "500 nghìn", "500 ngàn"
-  const kMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:nghìn|nghin|ngàn|ngan|k)(?![a-zA-ZÀ-ỹ0-9])/i);
+  // "300k", "500 nghin", "500 ngan"
+  const kMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:nghin|ngan|k)(?![a-z0-9])/i);
   if (kMatch) {
     const num = Number(kMatch[1].replace(',', '.'));
     if (Number.isFinite(num) && num > 0) return Math.round(num * 1_000);
   }
 
-  // Explicit currency suffix inside longer sentence: "11.161.000đ", "500.000 vnđ"
-  const vndSuffix = s.match(/(\d{1,3}(?:[.,]\d{3})+|\d{4,12})\s*(?:vnđ|vnd|đồng|dong|đ)(?![a-zA-ZÀ-ỹ0-9])/i);
+  // Explicit currency suffix inside longer sentence: "11.161.000d", "500.000 vnd"
+  const vndSuffix = s.match(/(\d{1,3}(?:[.,]\d{3})+|\d{4,12})\s*(?:vnd|dong|d)(?![a-z0-9])/i);
   if (vndSuffix) {
     const val = Number(vndSuffix[1].replace(/[^\d]/g, ''));
     if (Number.isFinite(val) && val > 0) return val;
@@ -176,6 +183,7 @@ export function extractIdentifiersAndHintsFromText(
   detectedAmountVnd: number;
 } {
   const text = String(rawText || '');
+  const foldedText = foldVietnameseAscii(text);
   const excludeHosts = new Set(
     (opts.excludeHosts || []).map((h) => h.toLowerCase().replace(/^www\./, ''))
   );
@@ -225,10 +233,10 @@ export function extractIdentifiersAndHintsFromText(
     });
   };
 
-  // 1. Detect Accused Name if labeled
+  // 1. Detect Accused Name if labeled (supports accented Vietnamese, unaccented Vietnamese, and English labels)
   let detectedAccusedName: string | null = null;
   const nameMatch = text.match(
-    /(?:Chủ\s*TK|Chủ\s*tài\s*khoản|Họ\s*và\s*tên|Đối\s*tượng|Tên\s*người\s*bị\s*tố)\s*[:\-]\s*([^\n|·()]{2,70})/i
+    /(?:Ch\u1ee7\s*TK|Chu\s*TK|Ch\u1ee7\s*t\u00e0i\s*kho\u1ea3n|Chu\s*tai\s*khoan|H\u1ecd\s*v\u00e0\s*t\u00ean|Ho\s*va\s*ten|\u0110\u1ed1i\s*t\u01b0\u1ee3ng|Doi\s*tuong|T\u00ean\s*ng\u01b0\u1eddi\s*b\u1ecb\s*t\u1ed1|Ten\s*nguoi\s*bi\s*to|Account\s*Holder|Accused)\s*[:\-]\s*([^\n|·()]{2,70})/i
   );
   if (nameMatch) {
     const candidate = nameMatch[1].trim();
@@ -237,17 +245,17 @@ export function extractIdentifiersAndHintsFromText(
     }
   }
 
-  // 2. Detect Amount VND
+  // 2. Detect Amount VND (matched against ASCII-folded text so both accented and unaccented labels work)
   let detectedAmountVnd = 0;
-  const labeledAmt = text.match(
-    /(?:Số\s*tiền|Thiệt\s*hại|Chiếm\s*đoạt|Lừa\s*đảo\s*số\s*tiền)\s*[:\-]?\s*([0-9][0-9.,]*\s*(?:tỷ|ty|triệu|trieu|tr|nghìn|nghin|ngàn|ngan|k|vnđ|vnd|đ)?)/i
+  const labeledAmt = foldedText.match(
+    /(?:So\s*tien|Thiet\s*hai|Chiem\s*doat|Lua\s*dao\s*so\s*tien|Amount|Loss)\s*[:\-]?\s*([0-9][0-9.,]*\s*(?:ty|trieu|tr|nghin|ngan|k|vnd|dong|d)?)/i
   );
   if (labeledAmt) {
     detectedAmountVnd = parseVietnameseAmountVnd(labeledAmt[1]);
   }
   if (detectedAmountVnd <= 0) {
-    const inlineAmt = text.match(
-      /(\d+(?:[.,]\d+)?\s*(?:tỷ|ty|triệu|trieu|tr)|\d{1,3}(?:[.,]\d{3})+\s*(?:vnđ|vnd|đ)|\d{2,4}\s*k)\b/i
+    const inlineAmt = foldedText.match(
+      /(\d+(?:[.,]\d+)?\s*(?:ty|trieu|tr)|\d{1,3}(?:[.,]\d{3})+\s*(?:vnd|dong|d)|\d{2,4}\s*k)\b/i
     );
     if (inlineAmt) detectedAmountVnd = parseVietnameseAmountVnd(inlineAmt[1]);
   }
@@ -255,7 +263,7 @@ export function extractIdentifiersAndHintsFromText(
   // 3. Unmasked Bank Account patterns
   const capturedBankNumbers = new Set<string>();
   const stkFirstRegex = new RegExp(
-    `(?:STK|Số\\s*tài\\s*khoản|TK\\s*ngân\\s*hàng)\\s*(${BANK_REGEX_FRAGMENT})?\\s*[:\\-]?\\s*([0-9]{6,20})(?:\\s*[-–(|·]\\s*(${BANK_REGEX_FRAGMENT}))?`,
+    `(?:STK|S\\u1ed1\\s*t\\u00e0i\\s*kho\\u1ea3n|So\\s*tai\\s*khoan|TK\\s*ng\\u00e2n\\s*h\\u00e0ng|TK\\s*ngan\\s*hang|Bank\\s*Account)\\s*(${BANK_REGEX_FRAGMENT})?\\s*[:\\-]?\\s*([0-9]{6,20})(?:\\s*[-–(|·]\\s*(${BANK_REGEX_FRAGMENT}))?`,
     'gi'
   );
   for (const m of text.matchAll(stkFirstRegex)) {
@@ -272,9 +280,9 @@ export function extractIdentifiersAndHintsFromText(
     addId('BANK_ACCOUNT', m[2], m[1]);
   }
 
-  // 4. Masked Bank Account / Phone / Zalo hints (e.g. "VPBank : 901*****868", "Số điện thoại : 079*****55", "Zalo : 032***94")
+  // 4. Masked Bank Account / Phone / Zalo hints (e.g. "VPBank : 901*****868", "Phone : 079*****55", "Zalo : 032***94")
   const maskedBankRegex = new RegExp(
-    `(?:(?:STK|Số\\s*tài\\s*khoản)\\s*)?\\b(${BANK_REGEX_FRAGMENT})\\s*[:\\-]?\\s*([0-9]{3,6}\\*{2,12}[0-9]{2,4})(?:\\s*[·(\\-]\\s*([^\\n)]{2,50}))?`,
+    `(?:(?:STK|S\\u1ed1\\s*t\\u00e0i\\s*kho\\u1ea3n|So\\s*tai\\s*khoan|Bank\\s*Account)\\s*)?\\b(${BANK_REGEX_FRAGMENT})\\s*[:\\-]?\\s*([0-9]{3,6}\\*{2,12}[0-9]{2,4})(?:\\s*[·(\\-]\\s*([^\\n)]{2,50}))?`,
     'gi'
   );
   for (const m of text.matchAll(maskedBankRegex)) {
@@ -286,7 +294,7 @@ export function extractIdentifiersAndHintsFromText(
     addHint('ZALO', m[1], null, null);
   }
 
-  const maskedPhoneRegex = /(?:Số\s*điện\s*thoại|SĐT|Phone|ĐT)\s*[:\-]?\s*((?:0|84)[0-9]{2,4}\*{2,10}[0-9]{2,4})/gi;
+  const maskedPhoneRegex = /(?:S\u1ed1\s*\u0111i\u1ec7n\s*tho\u1ea1i|So\s*dien\s*thoai|S\u0110T|SDT|Phone|\u0110T|DT)\s*[:\-]?\s*((?:0|84)[0-9]{2,4}\*{2,10}[0-9]{2,4})/gi;
   for (const m of text.matchAll(maskedPhoneRegex)) {
     addHint('PHONE', m[1], null, null);
   }
@@ -296,10 +304,10 @@ export function extractIdentifiersAndHintsFromText(
     addId('ZALO', m[1]);
   }
   for (const m of text.matchAll(/(?:^|[^0-9*])((?:0|\+?84)(?:3|5|7|8|9)\d{8})(?![0-9*])/g)) {
-    const before = text.slice(Math.max(0, (m.index || 0) - 35), m.index || 0);
-    if (/người\s*tố\s*cáo|liên\s*hệ\s*admin|hotline/i.test(before)) continue;
-    // Do not duplicate a 10-digit bank account number as PHONE unless explicitly labeled SĐT/Phone
-    if (capturedBankNumbers.has(m[1]) && !/(?:số\s*điện\s*thoại|sđt|phone|đt)\s*[:\-]?\s*$/i.test(before.trim())) {
+    const before = foldVietnameseAscii(text.slice(Math.max(0, (m.index || 0) - 35), m.index || 0));
+    if (/nguoi\s*to\s*cao|lien\s*he\s*admin|hotline|reporter/i.test(before)) continue;
+    // Do not duplicate a 10-digit bank account number as PHONE unless explicitly labeled SDT/Phone
+    if (capturedBankNumbers.has(m[1]) && !/(?:so\s*dien\s*thoai|sdt|phone|dt)\s*[:\-]?\s*$/i.test(before.trim())) {
       continue;
     }
     addId('PHONE', m[1]);
@@ -338,7 +346,7 @@ export function extractIdentifiersAndHintsFromText(
   }
 
   // 10. Labeled Phishing Websites / Domains
-  for (const m of text.matchAll(/(?:Website|Web\s*lừa\s*đảo|Tên\s*miền|Domain|Link\s*web)\s*[:\-]?\s*(https?:\/\/[^\s"'<>]+|(?:[a-z0-9-]+\.)+[a-z]{2,12})/gi)) {
+  for (const m of text.matchAll(/(?:Website|Web\s*l\u1eeba\s*\u0111\u1ea3o|Web\s*lua\s*dao|T\u00ean\s*mi\u1ec1n|Ten\s*mien|Domain|Link\s*web)\s*[:\-]?\s*(https?:\/\/[^\s"'<>]+|(?:[a-z0-9-]+\.)+[a-z]{2,12})/gi)) {
     try {
       const raw = m[1].startsWith('http') ? m[1] : `https://${m[1]}`;
       const u = new URL(raw);
@@ -355,14 +363,14 @@ export function extractIdentifiersAndHintsFromText(
 }
 
 export function inferReportCategory(text: string, identifiers: IncomingIdentifierInput[]): ReportCategory {
-  const s = text.toLowerCase();
+  const s = foldVietnameseAscii(text).toLowerCase();
   if (identifiers.some((i) => i.idType === 'WEBSITE') && !identifiers.some((i) => i.idType === 'BANK_ACCOUNT')) {
     return 'FAKE_WEBSITE';
   }
-  if (/giả\s*mạo\s*admin|fake\s*admin|giả\s*trung\s*gian|fake\s*gdv/i.test(s)) return 'FAKE_ADMIN';
-  if (/nick\s*game|acc\s*game|free\s*fire|liên\s*quân|back\s*acc|lấy\s*lại\s*acc/i.test(s)) return 'ACCOUNT_BACK';
-  if (/việc\s*nhẹ|hoa\s*hồng|nhiệm\s*vụ|đầu\s*tư|sàn\s*ảo|tiền\s*ảo/i.test(s)) return 'INVESTMENT_JOB';
-  if (/website\s*giả|web\s*giả|phishing|tên\s*miền\s*giả/i.test(s)) return 'FAKE_WEBSITE';
+  if (/gia\s*mao\s*admin|fake\s*admin|gia\s*trung\s*gian|fake\s*gdv/i.test(s)) return 'FAKE_ADMIN';
+  if (/nick\s*game|acc\s*game|free\s*fire|lien\s*quan|back\s*acc|lay\s*lai\s*acc|game\s*account/i.test(s)) return 'ACCOUNT_BACK';
+  if (/viec\s*nhe|hoa\s*hong|nhiem\s*vu|dau\s*tu|san\s*ao|tien\s*ao|investment|job\s*scam/i.test(s)) return 'INVESTMENT_JOB';
+  if (/website\s*gia|web\s*gia|phishing|ten\s*mien\s*gia|fake\s*website/i.test(s)) return 'FAKE_WEBSITE';
   return 'BANK_SCAM';
 }
 
@@ -389,7 +397,7 @@ export function parseSmartPasteText(rawInput: string, defaultSourceKey: string) 
   const lines = trimmed.split(/\r?\n/);
   // Case A: TSV from Excel / Google Sheets (header + tab-separated rows)
   if (lines.length >= 2 && lines[0].includes('\t') && lines[1].includes('\t')) {
-    const headers = lines[0].split('\t').map((h) => h.trim().toLowerCase());
+    const headers = lines[0].split('\t').map((h) => foldVietnameseAscii(h.trim()).toLowerCase());
     const rows = [];
     for (let i = 1; i < lines.length; i++) {
       if (!lines[i].trim()) continue;
@@ -398,17 +406,17 @@ export function parseSmartPasteText(rawInput: string, defaultSourceKey: string) 
       headers.forEach((h, idx) => {
         if (cols[idx]) map[h] = cols[idx];
       });
-      const bankAccount = map['bankaccount'] || map['stk'] || map['số tài khoản'] || map['so tai khoan'] || '';
-      const bankName = map['bankname'] || map['bank'] || map['ngân hàng'] || map['ngan hang'] || '';
-      const phone = map['phone'] || map['sdt'] || map['sđt'] || map['số điện thoại'] || '';
+      const bankAccount = map['bankaccount'] || map['stk'] || map['so tai khoan'] || '';
+      const bankName = map['bankname'] || map['bank'] || map['ngan hang'] || '';
+      const phone = map['phone'] || map['sdt'] || map['so dien thoai'] || '';
       const website = map['website'] || map['domain'] || map['web'] || '';
       const facebook = map['facebook'] || map['fb'] || '';
       const zalo = map['zalo'] || '';
       const telegram = map['telegram'] || map['tele'] || '';
-      const accusedName = map['accusedname'] || map['chủ tk'] || map['họ tên'] || map['name'] || '';
-      const amountRaw = map['amountvnd'] || map['amount'] || map['số tiền'] || map['thiệt hại'] || '0';
-      const title = map['title'] || map['tiêu đề'] || `Cảnh báo ${bankAccount || phone || website || accusedName}`;
-      const description = map['description'] || map['nội dung'] || map['mô tả'] || title;
+      const accusedName = map['accusedname'] || map['chu tk'] || map['ho ten'] || map['name'] || '';
+      const amountRaw = map['amountvnd'] || map['amount'] || map['so tien'] || map['thiet hai'] || '0';
+      const title = map['title'] || map['tieu de'] || `Alert ${bankAccount || phone || website || accusedName}`;
+      const description = map['description'] || map['noi dung'] || map['mo ta'] || title;
       const sourceUrl = map['sourceurl'] || map['url'] || map['link'] || '';
       if (bankAccount || phone || website || facebook || zalo || telegram) {
         rows.push({
@@ -431,7 +439,7 @@ export function parseSmartPasteText(rawInput: string, defaultSourceKey: string) 
     if (rows.length > 0) return rows;
   }
 
-  // Case B: Free-form copied scam posts (split by --- or === or "Bài 1:" or double blank lines if multiple)
+  // Case B: Free-form copied scam posts (split by --- or === or "Post 1:" or double blank lines if multiple)
   const rawBlocks = /\n\s*(?:---+|\===+)\s*\n/.test(trimmed)
     ? trimmed.split(/\n\s*(?:---+|\===+)\s*\n/)
     : trimmed.split(/\n{3,}/);
@@ -447,7 +455,7 @@ export function parseSmartPasteText(rawInput: string, defaultSourceKey: string) 
     const urlMatch = block.match(/https?:\/\/[^\s"'<>]+/i);
     const row: Record<string, any> = {
       sourceKey: defaultSourceKey,
-      title: firstLine.slice(0, 160) || `Hồ sơ bóc tách nhanh (${extracted.identifiers[0].value})`,
+      title: firstLine.slice(0, 160) || `Quick-parsed report (${extracted.identifiers[0].value})`,
       accusedName: extracted.detectedAccusedName || undefined,
       amountVnd: extracted.detectedAmountVnd || 0,
       description: clean.slice(0, 3000),
@@ -517,7 +525,7 @@ export async function fetchWpRestAdapter(opts: {
       sourceExternalId: `${opts.sourceKey.toLowerCase()}:wp_${p?.id || link}`,
       sourceUrl: link,
       category: inferReportCategory(combined, ext.identifiers),
-      title: rawTitle.slice(0, 180) || `Cảnh báo từ ${host}`,
+      title: rawTitle.slice(0, 180) || `Alert from ${host}`,
       accusedName: ext.detectedAccusedName,
       amountVnd: ext.detectedAmountVnd,
       description: rawContent.slice(0, 3000) || rawTitle,
@@ -574,7 +582,7 @@ export async function fetchRssAtomAdapter(opts: {
       sourceExternalId: `${opts.sourceKey.toLowerCase()}:rss_${cleanLink.slice(-90)}`,
       sourceUrl: cleanLink,
       category: inferReportCategory(combined, ext.identifiers),
-      title: cleanTitle.slice(0, 180) || `Cảnh báo từ ${host}`,
+      title: cleanTitle.slice(0, 180) || `Alert from ${host}`,
       accusedName: ext.detectedAccusedName,
       amountVnd: ext.detectedAmountVnd,
       description: cleanDesc.slice(0, 3000) || cleanTitle,
@@ -672,7 +680,7 @@ export async function fetchHtmlOrSitemapAdapter(opts: {
       sourceExternalId: `${opts.sourceKey.toLowerCase()}:${new URL(detailUrl).pathname.slice(-110)}`,
       sourceUrl: detailUrl,
       category: inferReportCategory(`${cleanTitle}\n${cleanBody}`, ext.identifiers),
-      title: cleanTitle || `Hồ sơ từ ${host}`,
+      title: cleanTitle || `Report from ${host}`,
       accusedName: ext.detectedAccusedName,
       amountVnd: ext.detectedAmountVnd,
       description: cleanBody.slice(0, 2400),
@@ -767,10 +775,10 @@ export async function fetchJsonApiAdapter(opts: {
       sourceExternalId: `${opts.sourceKey.toLowerCase()}:json_${extId.slice(0, 100)}`,
       sourceUrl: srcUrl,
       category: inferReportCategory(`${title}\n${desc}`, finalIds),
-      title: title.slice(0, 180) || `Cảnh báo từ ${host}`,
+      title: title.slice(0, 180) || `Alert from ${host}`,
       accusedName: accused && !/\*/.test(accused) ? accused : fallbackExt?.detectedAccusedName || null,
       amountVnd: typeof amountRaw === 'number' ? Math.round(amountRaw) : parseVietnameseAmountVnd(String(amountRaw)),
-      description: desc.slice(0, 3000) || `Tổng hợp từ ${srcUrl}`,
+      description: desc.slice(0, 3000) || `Aggregated from ${srcUrl}`,
       status: defaultStatus,
       sourceVerification: defaultStatus === 'APPROVED' ? 'SOURCE_VERIFIED' : 'SOURCE_UNVERIFIED',
       identifiers: finalIds,
@@ -782,7 +790,7 @@ export async function fetchJsonApiAdapter(opts: {
 }
 
 /**
- * 1-Click Auto-Detect Structure for Admin "+ Tạo Nguồn Quét Mới"
+ * 1-Click Auto-Detect Structure for Admin "+ Create Crawl Source"
  */
 export async function autoDetectSourceConfig(
   rawBaseUrl: string,
@@ -835,13 +843,13 @@ export async function autoDetectSourceConfig(
       ok: true,
       baseUrl: cleanOrigin,
       suggestedKey,
-      suggestedNameVi: `Nguồn: ${cleanLabel}`,
+      suggestedNameVi: `Source: ${cleanLabel}`,
       suggestedNameEn: `Source: ${cleanLabel}`,
       adapterType: 'IMPORT_ONLY',
       listUrl: cleanOrigin,
       wafBlocked: true,
       robotsAllowed: true,
-      message: 'WAF_CHALLENGE_DETECTED: Trang bật tường lửa chống bot (HTTP 403). Đã chọn chế độ IMPORT_ONLY / Dán nhanh an toàn.',
+      message: 'WAF_CHALLENGE_DETECTED: Site enforces anti-bot WAF (HTTP 403). Selected safe IMPORT_ONLY / Smart Paste mode.',
     };
   }
 
@@ -852,13 +860,13 @@ export async function autoDetectSourceConfig(
         ok: true,
         baseUrl: cleanOrigin,
         suggestedKey,
-        suggestedNameVi: `Nguồn: ${cleanLabel}`,
+        suggestedNameVi: `Source: ${cleanLabel}`,
         suggestedNameEn: `Source: ${cleanLabel}`,
         adapterType: 'IMPORT_ONLY',
         listUrl: cleanOrigin,
         wafBlocked: false,
         robotsAllowed: false,
-        message: 'ROBOTS_DISALLOWED: robots.txt từ chối lập chỉ mục tự động. Đã chuyển sang chế độ IMPORT_ONLY.',
+        message: 'ROBOTS_DISALLOWED: robots.txt disallows automated crawling. Switched to IMPORT_ONLY mode.',
       };
     }
   }
@@ -874,13 +882,13 @@ export async function autoDetectSourceConfig(
       ok: true,
       baseUrl: cleanOrigin,
       suggestedKey,
-      suggestedNameVi: `Nguồn: ${cleanLabel}`,
+      suggestedNameVi: `Source: ${cleanLabel}`,
       suggestedNameEn: `Source: ${cleanLabel}`,
       adapterType: 'WP_REST_API',
       listUrl: `${cleanOrigin}/wp-json/wp/v2/posts?per_page=15&page={page}`,
       wafBlocked: false,
       robotsAllowed: true,
-      message: 'Phát hiện chuẩn WordPress REST API (/wp-json/wp/v2/posts) hoạt động tốt!',
+      message: 'Detected working WordPress REST API (/wp-json/wp/v2/posts)!',
     };
   }
 
@@ -895,13 +903,13 @@ export async function autoDetectSourceConfig(
       ok: true,
       baseUrl: cleanOrigin,
       suggestedKey,
-      suggestedNameVi: `Nguồn: ${cleanLabel}`,
+      suggestedNameVi: `Source: ${cleanLabel}`,
       suggestedNameEn: `Source: ${cleanLabel}`,
       adapterType: 'RSS_ATOM',
       listUrl: `${cleanOrigin}/feed`,
       wafBlocked: false,
       robotsAllowed: true,
-      message: 'Phát hiện nguồn cấp RSS/Atom (/feed) hoạt động tốt!',
+      message: 'Detected working RSS/Atom feed (/feed)!',
     };
   }
 
@@ -916,14 +924,14 @@ export async function autoDetectSourceConfig(
       ok: true,
       baseUrl: cleanOrigin,
       suggestedKey,
-      suggestedNameVi: `Nguồn: ${cleanLabel}`,
+      suggestedNameVi: `Source: ${cleanLabel}`,
       suggestedNameEn: `Source: ${cleanLabel}`,
       adapterType: 'SITEMAP_HTML',
       listUrl: `${cleanOrigin}/sitemap.xml`,
       detailUrlPattern: '(scam|to-cao|canh-bao|ho-so|phot)',
       wafBlocked: false,
       robotsAllowed: true,
-      message: 'Phát hiện Sitemap XML (/sitemap.xml) công khai!',
+      message: 'Detected public Sitemap XML (/sitemap.xml)!',
     };
   }
 
@@ -938,13 +946,13 @@ export async function autoDetectSourceConfig(
       ok: true,
       baseUrl: cleanOrigin,
       suggestedKey,
-      suggestedNameVi: `Nguồn: ${cleanLabel}`,
+      suggestedNameVi: `Source: ${cleanLabel}`,
       suggestedNameEn: `Source: ${cleanLabel}`,
       adapterType: 'IMPORT_ONLY',
       listUrl: cleanOrigin,
       wafBlocked: true,
       robotsAllowed: true,
-      message: 'Trang chủ bật Cloudflare WAF (HTTP 403). Đã chọn chế độ IMPORT_ONLY / Dán nhanh.',
+      message: 'Homepage enforces Cloudflare WAF (HTTP 403). Selected IMPORT_ONLY / Smart Paste mode.',
     };
   }
 
@@ -952,13 +960,13 @@ export async function autoDetectSourceConfig(
     ok: true,
     baseUrl: cleanOrigin,
     suggestedKey,
-    suggestedNameVi: `Nguồn: ${cleanLabel}`,
+    suggestedNameVi: `Source: ${cleanLabel}`,
     suggestedNameEn: `Source: ${cleanLabel}`,
     adapterType: 'HTML_LIST_DETAIL',
     listUrl: cleanOrigin,
     detailUrlPattern: '(scam|to-cao|canh-bao|ho-so|chi-tiet|\\.html)',
     wafBlocked: false,
     robotsAllowed: true,
-    message: 'Phát hiện trang HTML công khai. Hãy kiểm tra đường dẫn trang danh sách và bấm Quét thử.',
+    message: 'Detected public HTML site. Verify the listing URL and click Preview Crawl.',
   };
 }

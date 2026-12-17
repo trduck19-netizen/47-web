@@ -27,7 +27,7 @@ async function buildSignedJsonResponse(bodyObj: Record<string, unknown>, secret:
 }
 
 async function main() {
-  console.log('🧪 [Suite #91] Đợt 4.2 — Pre-Delivery Liveness Hook (CAS Lock) & ECDSA P-256 Signed Receipt');
+  console.log('🧪 [Suite #91] Wave 4.2 — Pre-Delivery Liveness Hook (CAS Lock) & ECDSA P-256 Signed Receipt');
   const harness = createProdSchemaD1Harness();
   const db = harness.db as unknown as D1Database;
   let passed = 0;
@@ -260,7 +260,7 @@ async function main() {
       assert.equal('d' in jwks.keys[0], false, 'Private key component d must NEVER be exposed');
     });
 
-    console.log(`\n🎉 [Suite #91] ALL ${passed}/4 Đợt 4.2 checks PASSED!`);
+    console.log(`\n🎉 [Suite #91] ALL ${passed}/4 Wave 4.2 checks PASSED!`);
   } finally {
     harness.raw.close();
   }

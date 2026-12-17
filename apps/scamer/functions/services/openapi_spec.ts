@@ -18,19 +18,19 @@ export const SCAMER_SCOPE_ENDPOINT_MATRIX: readonly ScopeEndpointRow[] = [
   {
     scope: 'LOOKUP_READ',
     endpoints: ['GET /api/v1/lookup?q=...&bank=...&type=...'],
-    summaryVi: 'Tra cứu 10 loại định danh (STK 76 ngân hàng NAPAS, SĐT, Web, MXH, Crypto) & gợi ý che sao.',
+    summaryVi: 'Query 10 identifier types (76 NAPAS banks, phone, web, social, crypto) & masked hints.',
     summaryEn: 'Query 10 identifier types (76 NAPAS banks, phone, web, social, crypto) & masked hints.',
   },
   {
     scope: 'GDV_READ',
     endpoints: ['GET /api/v1/gdv?category=...&page=1'],
-    summaryVi: 'Đọc danh sách và thông tin chính chủ Giao Dịch Viên / Quỹ Bảo Hiểm.',
+    summaryVi: 'Read verified Escrow Admins / Insurance Fund profiles and official channels.',
     summaryEn: 'Read verified Escrow Admins / Insurance Fund profiles and official channels.',
   },
   {
     scope: 'REPORTS_INGEST',
     endpoints: ['POST /api/v1/ingest'],
-    summaryVi: 'Đẩy lô hồ sơ tố cáo từ AI/Bot đối tác vào bộ lọc chống trùng lặp kèm nguồn trích dẫn.',
+    summaryVi: 'Push structured scam report batches with source citations into deduplication pipeline.',
     summaryEn: 'Push structured scam report batches with source citations into deduplication pipeline.',
   },
   {
@@ -47,7 +47,7 @@ export const SCAMER_SCOPE_ENDPOINT_MATRIX: readonly ScopeEndpointRow[] = [
       'GET /api/admin/disputes',
       'POST /api/admin/disputes/{id}/resolve',
     ],
-    summaryVi: 'Duyệt/từ chối/ẩn/xóa mềm đơn tố cáo, gắn cờ CONFIRMED_SCAM / CLEARED, quản lý GDV & khiếu nại.',
+    summaryVi: 'Moderate reports, flag CONFIRMED_SCAM / CLEARED identifiers, manage GDVs and resolve disputes.',
     summaryEn: 'Moderate reports, flag CONFIRMED_SCAM / CLEARED identifiers, manage GDVs and resolve disputes.',
   },
   {
@@ -61,7 +61,7 @@ export const SCAMER_SCOPE_ENDPOINT_MATRIX: readonly ScopeEndpointRow[] = [
       'POST /api/admin/import/smart-parse',
       'POST /api/admin/import',
     ],
-    summaryVi: 'Kích hoạt quét nguồn, Backfill theo con trỏ trang, bóc tách Smart Paste & nạp CSV/JSON.',
+    summaryVi: 'Trigger source crawls, paginated backfill loops, Smart Paste parsing, and CSV/JSON imports.',
     summaryEn: 'Trigger source crawls, paginated backfill loops, Smart Paste parsing, and CSV/JSON imports.',
   },
   {
@@ -72,7 +72,7 @@ export const SCAMER_SCOPE_ENDPOINT_MATRIX: readonly ScopeEndpointRow[] = [
       'POST /api/admin/sources',
       'PUT|PATCH|DELETE /api/admin/sources/{sourceKey}',
     ],
-    summaryVi: 'Tự nhận diện cấu trúc web, quét thử 3 mẫu, tạo mới, cấu hình & xóa nguồn quét động.',
+    summaryVi: 'Auto-detect site structure, preview 3 items, create, edit, and delete dynamic crawl sources.',
     summaryEn: 'Auto-detect site structure, preview 3 items, create, edit, and delete dynamic crawl sources.',
   },
   {
@@ -85,7 +85,7 @@ export const SCAMER_SCOPE_ENDPOINT_MATRIX: readonly ScopeEndpointRow[] = [
       'POST /api/admin/telegram/register-webhook',
       'GET /api/admin/audit-logs',
     ],
-    summaryVi: 'Đăng/sửa/xóa Bản tin cảnh báo CMS, đổi thương hiệu & chế độ che PII, đọc Audit Logs.',
+    summaryVi: 'Manage Warnings CMS, update brand config & PII masking mode, and inspect Audit Logs.',
     summaryEn: 'Manage Warnings CMS, update brand config & PII masking mode, and inspect Audit Logs.',
   },
   {
@@ -96,7 +96,7 @@ export const SCAMER_SCOPE_ENDPOINT_MATRIX: readonly ScopeEndpointRow[] = [
       'GET|POST /api/admin/admins',
       'ALL /api/v1/* & /api/admin/*',
     ],
-    summaryVi: 'Toàn quyền quản trị toàn diện hệ thống (bao gồm mọi quyền trên + quản lý Khóa API & Admin).',
+    summaryVi: 'Full platform management across all scopes above plus API keys and admin accounts.',
     summaryEn: 'Full platform management across all scopes above plus API keys and admin accounts.',
   },
 ] as const;
@@ -469,47 +469,25 @@ export function buildScamerOpenApiSpec(origin: string) {
   };
 }
 
-export function buildAiAgentSystemPrompt(origin: string, lang: 'vi' | 'en' = 'vi'): string {
+export function buildAiAgentSystemPrompt(origin: string, _lang: 'vi' | 'en' = 'en'): string {
   const cleanOrigin = String(origin || 'https://scamer.pages.dev').replace(/\/+$/, '');
-  if (lang === 'en') {
-    return [
-      `# Scamer Platform — External AI Agent Operations Guide`,
-      `Base URL: ${cleanOrigin}`,
-      `OpenAPI 3.1 Spec: ${cleanOrigin}/api/v1/openapi.json`,
-      `Auth Header: Authorization: Bearer CHANGE_ME_SCM_API_KEY`,
-      ``,
-      `## Core Capabilities`,
-      `1. Lookup Risk & GDV: GET ${cleanOrigin}/api/v1/lookup?q=<STK_PHONE_OR_URL>`,
-      `2. Batch Ingest Cited Reports: POST ${cleanOrigin}/api/v1/ingest {"sourceKey":"CHECKSCAM_VN","rows":[...]}`,
-      `3. Moderate Queue: GET ${cleanOrigin}/api/admin/reports?status=PENDING -> POST ${cleanOrigin}/api/admin/reports/{id}/moderate {"decision":"APPROVED"}`,
-      `4. Crawl & Backfill Sources: POST ${cleanOrigin}/api/admin/sources/ADMIN_VN/sync {"mode":"BACKFILL"}`,
-      `5. Manage Dynamic Sources: POST ${cleanOrigin}/api/admin/sources/detect {"baseUrl":"https://..."} -> POST ${cleanOrigin}/api/admin/sources`,
-      `6. CMS & PII Settings: GET/PUT ${cleanOrigin}/api/admin/settings & GET/POST ${cleanOrigin}/api/admin/warnings`,
-      ``,
-      `## Mandatory Safety Rules`,
-      `- Always preserve sourceUrl and sourceKey citations when importing external scam reports.`,
-      `- Use dryRun: true first when testing bulk imports.`,
-      `- Never log or echo raw API keys in public responses.`,
-    ].join('\n');
-  }
-
   return [
-    `# Hướng Dẫn Vận Hành Toàn Diện Web Scamer Cho AI Agent / Tool Ngoài`,
-    `Máy chủ API: ${cleanOrigin}`,
-    `Đặc tả OpenAPI 3.1 (tự nhận diện tool): ${cleanOrigin}/api/v1/openapi.json`,
-    `Header xác thực: Authorization: Bearer CHANGE_ME_SCM_API_KEY`,
+    `# Scamer Platform — External AI Agent Operations Guide`,
+    `Base URL: ${cleanOrigin}`,
+    `OpenAPI 3.1 Spec: ${cleanOrigin}/api/v1/openapi.json`,
+    `Auth Header: Authorization: Bearer CHANGE_ME_SCM_API_KEY`,
     ``,
-    `## Các Nghiệp Vụ Quản Trị Chính`,
-    `1. Tra cứu STK / SĐT / Website / MXH: GET ${cleanOrigin}/api/v1/lookup?q=<GIA_TRI>`,
-    `2. Nạp lô tố cáo kèm link trích dẫn gốc: POST ${cleanOrigin}/api/v1/ingest {"sourceKey":"CHECKSCAM_VN","rows":[{"title":"...","bankAccount":"...","bankName":"MBBank","sourceUrl":"https://..."}]}`,
-    `3. Duyệt / Gỡ đơn tố cáo: GET ${cleanOrigin}/api/admin/reports?status=PENDING -> POST ${cleanOrigin}/api/admin/reports/{id}/moderate {"decision":"APPROVED"}`,
-    `4. Điều khiển cào dữ liệu & Backfill trang cũ: POST ${cleanOrigin}/api/admin/sources/ADMIN_VN/sync {"mode":"BACKFILL"}`,
-    `5. Tự dò & thêm nguồn quét web mới: POST ${cleanOrigin}/api/admin/sources/detect {"baseUrl":"https://..."} -> POST ${cleanOrigin}/api/admin/sources`,
-    `6. Quản trị Bản tin CMS & Chế độ che PII: GET/PUT ${cleanOrigin}/api/admin/settings & GET/POST ${cleanOrigin}/api/admin/warnings`,
+    `## Core Capabilities`,
+    `1. Lookup Risk & GDV: GET ${cleanOrigin}/api/v1/lookup?q=<STK_PHONE_OR_URL>`,
+    `2. Batch Ingest Cited Reports: POST ${cleanOrigin}/api/v1/ingest {"sourceKey":"CHECKSCAM_VN","rows":[{"title":"...","bankAccount":"...","bankName":"MBBank","sourceUrl":"https://..."}]}`,
+    `3. Moderate Queue: GET ${cleanOrigin}/api/admin/reports?status=PENDING -> POST ${cleanOrigin}/api/admin/reports/{id}/moderate {"decision":"APPROVED"}`,
+    `4. Crawl & Backfill Sources: POST ${cleanOrigin}/api/admin/sources/ADMIN_VN/sync {"mode":"BACKFILL"}`,
+    `5. Manage Dynamic Sources: POST ${cleanOrigin}/api/admin/sources/detect {"baseUrl":"https://..."} -> POST ${cleanOrigin}/api/admin/sources`,
+    `6. CMS & PII Settings: GET/PUT ${cleanOrigin}/api/admin/settings & GET/POST ${cleanOrigin}/api/admin/warnings`,
     ``,
-    `## Nguyên Tắc An Toàn Bắt Buộc`,
-    `- Luôn giữ nguyên đường dẫn bài gốc (sourceUrl) và mã nguồn (sourceKey) để hiển thị trích dẫn minh bạch.`,
-    `- Ưu tiên chạy thử với "dryRun": true trước khi nạp hàng loạt.`,
-    `- Tuyệt đối không in lộ khóa API thô ra kênh chat công khai.`,
+    `## Mandatory Safety Rules`,
+    `- Always preserve sourceUrl and sourceKey citations when importing external scam reports.`,
+    `- Use dryRun: true first when testing bulk imports.`,
+    `- Never log or echo raw API keys in public responses.`,
   ].join('\n');
 }

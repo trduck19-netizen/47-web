@@ -179,14 +179,14 @@ try {
     failRiskNext = true;
     await open(locale);
     const retryBtnSelector = '[data-testid=shop-risk-retry-btn]';
-    const retryText = locale === 'vi' ? 'Thử lại' : 'Try again';
+    const retryText = locale === 'vi' ? 'Th\u1eed l\u1ea1i' : 'Try again';
     await matches(`Array.from(document.querySelectorAll('button')).some(b => b.textContent?.includes(${JSON.stringify(retryText)}))`, 'ShopRiskRetry button visible');
     await matches(`${proceeding}?.disabled === true`, 'Checkout disabled while risk check failed');
     await screen(`cart-risk-retry-${locale}`);
     await evaluate(`(Array.from(document.querySelectorAll('button')).find(b => b.textContent?.includes(${JSON.stringify(retryText)})))?.click()`);
 
     await matches(contains(caution, locale === 'vi'
-      ? 'Gian hàng này có 1 báo cáo lừa đảo trên các nguồn chống lừa đảo. Hãy kiểm tra kỹ thông tin trước khi thanh toán.'
+      ? 'Gian h\u00e0ng n\u00e0y c\u00f3 1 b\u00e1o c\u00e1o l\u1eeba \u0111\u1ea3o tr\u00ean c\u00e1c ngu\u1ed3n ch\u1ed1ng l\u1eeba \u0111\u1ea3o. H\u00e3y ki\u1ec3m tra k\u1ef9 th\u00f4ng tin tr\u01b0\u1edbc khi thanh to\u00e1n.'
       : 'This shop has 1 scam report in anti-fraud sources. Check the details carefully before paying.'));
     await matches(`${proceeding}?.disabled === false`);
     await screen(`cart-risk-caution-${locale}`);
@@ -194,9 +194,9 @@ try {
     tier = 'HIGH';
     await reopenCart();
     await matches(contains(high, locale === 'vi'
-      ? 'Cảnh báo rủi ro cao: Gian hàng này trùng khớp nhiều báo cáo lừa đảo. Chỉ tiếp tục thanh toán khi bạn đã kiểm tra kỹ và chắc chắn về giao dịch.'
+      ? 'C\u1ea3nh b\u00e1o r\u1ee7i ro cao: Gian h\u00e0ng n\u00e0y tr\u00f9ng kh\u1edbp nhi\u1ec1u b\u00e1o c\u00e1o l\u1eeba \u0111\u1ea3o. Ch\u1ec9 ti\u1ebfp t\u1ee5c thanh to\u00e1n khi b\u1ea1n \u0111\u00e3 ki\u1ec3m tra k\u1ef9 v\u00e0 ch\u1eafc ch\u1eafn v\u1ec1 giao d\u1ecbch.'
       : 'High risk warning: This shop matches multiple scam reports. Proceed with payment only after checking the details carefully and making sure the transaction is safe.'));
-    await matches(contains(high, locale === 'vi' ? 'Tôi đã hiểu rủi ro'
+    await matches(contains(high, locale === 'vi' ? 'T\u00f4i \u0111\u00e3 hi\u1ec3u r\u1ee7i ro'
       : 'I have read this HIGH risk warning and acknowledge the risk before proceeding'));
     await matches(`${proceeding}?.disabled === true`);
     await screen(`cart-risk-high-${locale}`);
@@ -215,7 +215,7 @@ try {
       await reopenCart();
       await matches(exists(blocked));
     }
-    await matches(contains('[data-testid=cart-store-card-fixture-high]', locale === 'vi' ? 'Đã khóa — Không thanh toán' : 'Blocked — Excluded'));
+    await matches(contains('[data-testid=cart-store-card-fixture-high]', locale === 'vi' ? '\u0110\u00e3 kh\u00f3a — Kh\u00f4ng thanh to\u00e1n' : 'Blocked — Excluded'));
     await matches(exists('[data-testid=remove-blocked-shop-fixture-high]'));
     await matches("document.querySelectorAll('[data-testid=cart-store-card-fixture-high] button:disabled').length === 2");
     await matches(contains('[data-testid=cart-eligible-subtotal]', '60 Core'));

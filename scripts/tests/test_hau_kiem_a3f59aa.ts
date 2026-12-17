@@ -255,7 +255,7 @@ function createInMemoryD1(options: { failTables?: string[] } = {}): { db: D1Data
       game_name TEXT,
       package_type TEXT DEFAULT 'pack',
       category TEXT DEFAULT 'pack',
-      category_label TEXT DEFAULT 'Gói nạp',
+      category_label TEXT DEFAULT 'G\u00f3i n\u1ea1p',
       current_price INTEGER DEFAULT 10000,
       original_price INTEGER DEFAULT 10000,
       stock_quantity INTEGER DEFAULT 0,

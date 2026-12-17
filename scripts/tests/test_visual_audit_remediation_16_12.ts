@@ -1,7 +1,7 @@
 /**
  * Suite #103 — Visual Audit & Remediation Regression Suite (16/12/2026)
  *
- * Covers all 11 verified P0/P1/P2 defects from the post-Nhịp-3 live visual & codebase audit:
+ * Covers all 11 verified P0/P1/P2 defects from the post-Wave-3 live visual & codebase audit:
  * - P0-1: Zero `wcg_session_token` references in `src/`; `WebPushToggleCard` & `DashboardModule` use `pine_auth_token`
  * - P0-2: `GET /api/my-seller-orders` joins `digital_file_grants` scoped strictly to `buyer_member_id` + `status='ACTIVE'`
  *         (zero cross-buyer IDOR, excludes REVOKED grants, gracefully survives legacy SQLite fixtures without `digital_file_grants`)

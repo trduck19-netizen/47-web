@@ -1,5 +1,5 @@
 /**
- * Scamer Trusted Escrow / Insurance Fund Admins Service (Quỹ Bảo Hiểm / GDV — Admin CS)
+ * Scamer Trusted Escrow / Insurance Fund Admins Service (Insurance Fund / GDV — Admin CS)
  */
 
 import type { ScamerEnv } from '../env';

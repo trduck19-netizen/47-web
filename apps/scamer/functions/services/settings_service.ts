@@ -12,12 +12,12 @@ export interface ScamerBrandConfig {
 
 export const DEFAULT_BRAND_CONFIG: ScamerBrandConfig = {
   siteName: 'Scamer',
-  taglineVi: 'Kiểm tra trước, chuyển tiền sau — Tổng hợp cảnh báo đa nguồn',
+  taglineVi: 'Verify before you transfer — Multi-source anti-scam hub',
   taglineEn: 'Verify before you transfer — Multi-source anti-scam hub',
   supportEmail: 'support@scamer.example.com',
   telegramBotUsername: 'scamer_check_bot',
   pinnedNoticeVi:
-    'Cảnh giác: Mọi yêu cầu chuyển thêm tiền do sai nội dung chuyển khoản, xác minh tài khoản hoặc mở khóa đơn đều là 100% LỪA ĐẢO!',
+    'Warning: Any request to send extra money for wrong transfer memo, account verification, or unlocking an order is 100% SCAM!',
   pinnedNoticeEn:
     'Warning: Any request to send extra money for wrong transfer memo, account verification, or unlocking an order is 100% SCAM!',
 };

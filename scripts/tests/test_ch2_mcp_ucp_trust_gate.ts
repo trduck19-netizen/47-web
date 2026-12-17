@@ -40,7 +40,7 @@ async function callMcp(url: string, headers: Record<string, string>, env: any, b
 }
 
 async function main() {
-  console.log('=== Suite Chặng 2: UCP, llms.txt, Markdown for Agents, Buyer/Seller MCP, Trust Gate & Sandbox ===');
+  console.log('=== Phase 2 Suite: UCP, llms.txt, Markdown for Agents, Buyer/Seller MCP, Trust Gate & Sandbox ===');
   const { db, raw: sqlite } = createProdSchemaD1Harness();
 
   try {
@@ -157,7 +157,7 @@ async function main() {
         JSON.stringify({ payment_enabled: false, wallet_view: false, per_order_spend_limit: 55000 })
       );
 
-    // 2. Đợt 2.1: UCP, llms.txt, Markdown for Agents, Geo exempt, Rate limit
+    // 2. Wave 2.1: UCP, llms.txt, Markdown for Agents, Geo exempt, Rate limit
     const ucpRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/.well-known/ucp'), env, noopCtx);
     assert.equal(ucpRes.status, 200);
     assert.ok((ucpRes.headers.get('Content-Type') || '').includes('application/json'));
@@ -215,7 +215,7 @@ async function main() {
     );
     assert.equal(overLimit?.status, 429);
 
-    // 3. Đợt 2.2: User AI policy & Seller MCP isolation
+    // 3. Wave 2.2: User AI policy & Seller MCP isolation
     assert.equal(resolveUserAiEndpointPolicy('/api/mcp/seller', 'POST').kind, 'FORBIDDEN');
     assert.deepEqual(resolveUserAiEndpointPolicy('/api/mcp/buyer', 'POST'), { kind: 'SCOPED', scope: 'shopping' });
 
@@ -348,7 +348,7 @@ async function main() {
     );
     assert.equal(((await capExceeded.json()) as any).result.structuredContent.code, 'WALLET_DAILY_LIMIT_EXCEEDED');
 
-    // 6. Đợt 2.3: Sandbox Mode (X-Mall-Mode: sandbox) produces sbx_* with ZERO D1 writes
+    // 6. Wave 2.3: Sandbox Mode (X-Mall-Mode: sandbox) produces sbx_* with ZERO D1 writes
     const ordersBeforeSbx = (sqlite.prepare('SELECT COUNT(*) AS cnt FROM seller_orders').get() as any).cnt;
     const codesBeforeSbx = (sqlite.prepare('SELECT COUNT(*) AS cnt FROM seller_codes').get() as any).cnt;
 
@@ -772,7 +772,7 @@ async function main() {
       .get() as any;
     assert.equal(quarantineLog?.severity, 'CRITICAL');
 
-    console.log('ALL CHẶNG 2 UCP + LLMS + MARKDOWN + MCP + TRUST GATE + SANDBOX TESTS PASSED');
+    console.log('ALL PHASE 2 UCP + LLMS + MARKDOWN + MCP + TRUST GATE + SANDBOX TESTS PASSED');
   } finally {
     sqlite.close();
   }

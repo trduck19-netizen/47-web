@@ -1,5 +1,5 @@
 /**
- * Suite #99 — Chặng 5 Đợt 5.5: Encrypted D1 DR Backup to Optional R2 (.ndjson.gz.enc AES-256-GCM),
+ * Suite #99 — Phase 5 Wave 5.5: Encrypted D1 DR Backup to Optional R2 (.ndjson.gz.enc AES-256-GCM),
  * ?table=<name> splitting, 90-day security_logs window, seller_disputes real table & Admin AI/Marketplace KPIs (Asia/Ho_Chi_Minh)
  */
 import assert from 'node:assert/strict';

@@ -885,7 +885,7 @@ async function run() {
         const u = String(input);
         if (u.includes('/v2/categories/listDistrict')) {
           return new Response(
-            JSON.stringify({ status: 200, data: [{ DISTRICT_ID: 1234, DISTRICT_NAME: 'Quận Cầu Giấy' }] }),
+            JSON.stringify({ status: 200, data: [{ DISTRICT_ID: 1234, DISTRICT_NAME: 'Qu\u1eadn C\u1ea7u Gi\u1ea5y' }] }),
             { status: 200 }
           );
         }
@@ -906,7 +906,7 @@ async function run() {
       const vtpEnv = { ...baseEnv, VIETTEL_POST_TOKEN: 'vtp_tok_w1' };
       const feeRes = await calculateCarrierFee(
         vtpEnv,
-        { carrier: 'VTP', province: 'Hà Nội', district: 'Cầu Giấy', weightGrams: 500, orderValue: 150000 },
+        { carrier: 'VTP', province: 'H\u00e0 N\u1ed9i', district: 'C\u1ea7u Gi\u1ea5y', weightGrams: 500, orderValue: 150000 },
         vtpMockFetch
       );
       assert.equal(feeRes.payload.success, true);
@@ -923,8 +923,8 @@ async function run() {
           customerName: 'Nguyen Van A',
           customerPhone: '0912345678',
           destinationAddress: '123 Cau Giay, Ha Noi',
-          province: 'Hà Nội',
-          district: 'Cầu Giấy',
+          province: 'H\u00e0 N\u1ed9i',
+          district: 'C\u1ea7u Gi\u1ea5y',
           weightGrams: 500,
           orderValue: 150000,
           items: [{ name: 'USB Key', quantity: 1 }],

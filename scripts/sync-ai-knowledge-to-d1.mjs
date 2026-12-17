@@ -32,8 +32,8 @@ import { normalizeVietnameseSearchText } from '../functions/services/ai_knowledg
 const DEFAULT_BRAND_VARS = {
   brandName: 'Pine Universal Mall',
   coreUnitName: 'Core',
-  hotline: 'Kênh Hỗ Trợ Trực Tuyến Universal Mall (/ho-tro)',
-  supportEmail: 'Trung Tâm Hỗ Trợ (/ho-tro)',
+  hotline: 'Universal Mall Online Support Channel (/ho-tro)',
+  supportEmail: 'Support Center (/ho-tro)',
   zaloUrl: '',
   telegramUrl: '',
   siteUrl: 'https://universal-mall-shop.pages.dev',
@@ -109,7 +109,7 @@ export function buildAllPlatformKnowledgeChunks() {
       pushChunk({
         id: `kb_policy_${policyType}_art_${aVi.index || i + 1}`,
         source_doc: policyType,
-        section_code: `${docVi.pageTitle} - Mục ${aVi.index || i + 1}`,
+        section_code: `${docVi.pageTitle} - Section ${aVi.index || i + 1}`,
         canonical_path_vi: `${pathVi}#${aVi.id}`,
         canonical_path_en: `${pathEn}#${aEn.id}`,
         title_vi: aVi.title,
@@ -171,7 +171,7 @@ export function buildAllPlatformKnowledgeChunks() {
     pushChunk({
       id: `kb_seller_rules_${aVi.index || i + 1}`,
       source_doc: 'seller_rules',
-      section_code: `Quy định Người bán - Mục ${aVi.index || i + 1}`,
+      section_code: `Seller Rules - Section ${aVi.index || i + 1}`,
       canonical_path_vi: `/quy-dinh-ban-hang#${aVi.id}`,
       canonical_path_en: `/en/quy-dinh-ban-hang#${aEn.id}`,
       title_vi: aVi.title,
@@ -191,7 +191,7 @@ export function buildAllPlatformKnowledgeChunks() {
     pushChunk({
       id: `kb_privacy_${aVi.index || i + 1}`,
       source_doc: 'privacy',
-      section_code: `Bảo mật - Mục ${aVi.index || i + 1}`,
+      section_code: `Privacy Policy - Section ${aVi.index || i + 1}`,
       canonical_path_vi: `/bao-mat#${aVi.id}`,
       canonical_path_en: `/en/bao-mat#${aEn.id}`,
       title_vi: aVi.title,
@@ -211,7 +211,7 @@ export function buildAllPlatformKnowledgeChunks() {
     pushChunk({
       id: `kb_terms_${aVi.index || i + 1}`,
       source_doc: 'terms',
-      section_code: `Điều khoản - Điều ${aVi.index || i + 1}`,
+      section_code: `Terms of Service - Article ${aVi.index || i + 1}`,
       canonical_path_vi: `/dieu-khoan#${aVi.id}`,
       canonical_path_en: `/en/dieu-khoan#${aEn.id}`,
       title_vi: aVi.title,

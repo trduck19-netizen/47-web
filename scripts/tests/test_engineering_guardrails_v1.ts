@@ -357,14 +357,14 @@ async function main() {
 
     const sampleColdReviewBad = [
       '# Cold Review Sample',
-      '| Vòng | SHA | Kết Quả | Ghi Chú |',
-      '| **Vòng 1** | `aaa1111` | `FAIL (6 P0 / 4 P1 / 2 P2)` | fix 1 |',
-      '| **Vòng 2** | `bbb2222` | `FAIL (3 P0 / 2 P1 / 2 P2)` | fix 2 |',
-      '| **Vòng 3** | `ccc3333` | `FAIL (1 P0 / 2 P1 / 3 P2)` | fix 3 |',
-      '| **Vòng 4** | `ddd4444` | `FAIL (0 P0 / 2 P1 / 2 P2)` | fix 4 |',
-      '| **Vòng 5** | `eee5555` | `FAIL (0 P0 / 0 P1 / 4 P2)` | fix 5 |',
-      '| **Vòng 6** | `fff6666` | `FAIL (0 P0 / 0 P1 / 2 P2)` | fix 6 |',
-      '| **Vòng 7** | `9999999` | **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`** | Xác nhận đóng hoàn toàn toàn bộ 31 điểm. |',
+      '| V\u00f2ng | SHA | K\u1ebft Qu\u1ea3 | Ghi Ch\u00fa |',
+      '| **V\u00f2ng 1** | `aaa1111` | `FAIL (6 P0 / 4 P1 / 2 P2)` | fix 1 |',
+      '| **V\u00f2ng 2** | `bbb2222` | `FAIL (3 P0 / 2 P1 / 2 P2)` | fix 2 |',
+      '| **V\u00f2ng 3** | `ccc3333` | `FAIL (1 P0 / 2 P1 / 3 P2)` | fix 3 |',
+      '| **V\u00f2ng 4** | `ddd4444` | `FAIL (0 P0 / 2 P1 / 2 P2)` | fix 4 |',
+      '| **V\u00f2ng 5** | `eee5555` | `FAIL (0 P0 / 0 P1 / 4 P2)` | fix 5 |',
+      '| **V\u00f2ng 6** | `fff6666` | `FAIL (0 P0 / 0 P1 / 2 P2)` | fix 6 |',
+      '| **V\u00f2ng 7** | `9999999` | **`SIGN_OFF: PASS (0 P0 / 0 P1 / 0 P2)`** | X\u00e1c nh\u1eadn \u0111\u00f3ng ho\u00e0n to\u00e0n to\u00e0n b\u1ed9 31 \u0111i\u1ec3m. |',
     ].join('\n');
 
     const totals = parseColdReviewTotals(sampleColdReviewBad);
@@ -397,7 +397,7 @@ async function main() {
         path.join(tmpReportDir, 'docs', 'bao_cao_demo_08_12.md'),
         [
           '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)):',
-          '  - Đóng sạch 31 lỗi; tổng: 31 điểm (3 P1 / 2 P2 / 4 LOW); fixed 31 issues; Vòng 1–6: 31 điểm.',
+          '  - \u0110\u00f3ng s\u1ea1ch 31 l\u1ed7i; t\u1ed5ng: 31 \u0111i\u1ec3m (3 P1 / 2 P2 / 4 LOW); fixed 31 issues; V\u00f2ng 1–6: 31 \u0111i\u1ec3m.',
           '- Live HTTP Security Probes ([`docs/live_security_probes_9999999.log`](live_security_probes_9999999.log)): `GET /api/migrate -> 403`.',
         ].join('\n'),
         'utf8'
@@ -406,7 +406,7 @@ async function main() {
         path.join(tmpReportDir, 'CHANGELOG.md'),
         [
           '### 1. Demo release',
-          '- Cold review ([`docs/cold_review_9999999.md`](docs/cold_review_9999999.md)) đóng sạch 31 điểm.',
+          '- Cold review ([`docs/cold_review_9999999.md`](docs/cold_review_9999999.md)) \u0111\u00f3ng s\u1ea1ch 31 \u0111i\u1ec3m.',
           '- live probes PASS (`/api/migrate 403`).',
         ].join('\n'),
         'utf8'
@@ -415,9 +415,9 @@ async function main() {
       const failRes = checkReleaseReportIntegrity(tmpReportDir);
       assert.equal(failRes.ok, false, 'Must FAIL on sum mismatch, multi-line/wording bypasses, failed probe log & build-id mismatch');
       assert.ok(failRes.errors.some((e: string) => e.includes('cold_review_9999999.md:9') && e.includes('35')));
-      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('31 lỗi')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('31 l\u1ed7i')));
       assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('fixed 31 issues')));
-      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('Vòng 1–6: 31 điểm')));
+      assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('V\u00f2ng 1–6: 31 \u0111i\u1ec3m')));
       assert.ok(failRes.errors.some((e: string) => e.includes('bao_cao_demo_08_12.md:2') && e.includes('Severity Breakdown Mismatch')));
       assert.ok(failRes.errors.some((e: string) => e.includes('Failed Live Probe Log')));
       assert.ok(failRes.errors.some((e: string) => e.includes('Live Probe Build-ID Mismatch')));
@@ -431,7 +431,7 @@ async function main() {
       // Fix sum to 35 (10 P0 / 10 P1 / 15 P2) + valid passing live probe log with matching X-Build-Id -> MUST PASS!
       fs.writeFileSync(
         path.join(tmpReportDir, 'docs', 'cold_review_9999999.md'),
-        sampleColdReviewBad.replace('31 điểm', '35 điểm (10 P0 / 10 P1 / 15 P2)'),
+        sampleColdReviewBad.replace('31 \u0111i\u1ec3m', '35 \u0111i\u1ec3m (10 P0 / 10 P1 / 15 P2)'),
         'utf8'
       );
       fs.writeFileSync(
@@ -450,7 +450,7 @@ async function main() {
         path.join(tmpReportDir, 'docs', 'bao_cao_demo_08_12.md'),
         [
           '- Cold review ([`docs/cold_review_9999999.md`](cold_review_9999999.md)):',
-          '  - Đóng dứt điểm 35 điểm (10 P0 / 10 P1 / 15 P2).',
+          '  - \u0110\u00f3ng d\u1ee9t \u0111i\u1ec3m 35 \u0111i\u1ec3m (10 P0 / 10 P1 / 15 P2).',
           '- Live HTTP Security Probes ([`docs/live_security_probes_9999999.log`](live_security_probes_9999999.log)): `GET /api/migrate -> 403`.',
         ].join('\n'),
         'utf8'
@@ -459,7 +459,7 @@ async function main() {
         path.join(tmpReportDir, 'CHANGELOG.md'),
         [
           '### 1. Demo release',
-          '- Cold review ([`docs/cold_review_9999999.md`](docs/cold_review_9999999.md)) đóng sạch 35 điểm (10 P0 / 10 P1 / 15 P2).',
+          '- Cold review ([`docs/cold_review_9999999.md`](docs/cold_review_9999999.md)) \u0111\u00f3ng s\u1ea1ch 35 \u0111i\u1ec3m (10 P0 / 10 P1 / 15 P2).',
           '- live probes PASS ([`docs/live_security_probes_9999999.log`](docs/live_security_probes_9999999.log)).',
         ].join('\n'),
         'utf8'

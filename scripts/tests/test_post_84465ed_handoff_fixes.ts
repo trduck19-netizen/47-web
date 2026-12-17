@@ -953,7 +953,7 @@ async function runAll() {
     assert(enRes.ok, 'Enable pick_bundle in isolated fixture');
 
     const campRes = await createSellerDigitalBundle(db, 'sel_1', {
-      title_vi: 'Combo 2 Mã Tiết Kiệm',
+      title_vi: 'Pick 2 Value Bundle (VI)',
       title_en: 'Pick 2 Value Bundle',
       required_pick_count: 2,
       discount_type: 'FIXED_CORE',

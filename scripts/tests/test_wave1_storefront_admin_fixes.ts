@@ -7,9 +7,9 @@
  * - W1.2 [D1 Behavioral]: `functions/api/admin/wallets/transactions.ts` direct D1 ledger SSOT (aggregates DEPOSIT + ORDER_PAYMENT + PURCHASE + REFUND, filters ORDER_PAYMENT/PURCHASE together, fails closed 401 without auth).
  * - W1.3 [Assets & Worker]: `functions/_worker.ts` strips conditional headers before `env.ASSETS.fetch` on `/game_icons/*` so 304 never triggers false 404; verifies all 5 audited WebP icons exist in `public/game_icons/`.
  * - W1.4 [Storefront Layout & Routes]: `/dieu-khoan` mobile flex-col stack (`LegalDocumentShell.tsx`), `/tin-tuc` & `/tien-ich` route aliases (`App.tsx`), `/peer-market` breadcrumb, semantic `<h1>` on `/sap-ra-mat` & `/a-z`.
- * - W1.5 [Storefront Commerce UX]: Add-to-Cart + Wishlist on `/store` & `ProductDetailModal` (including guests), zero fake `5.0` on 0 reviews, deduplicated desktop description (`lg:hidden`), clickable brand -> `/gian-hang/`, real interactive `findSimilar` buttons, Top-Layer `<AccessibleModalShell>` on `UserWalletModal` & `PublicStoreView` (`Mã QR Shop`), `AuthModal` forgot password link.
- * - W1.6 [Currency, Guest Wallet, COD Honesty & Mobile Nav]: `1 Core = 1 đ` (zero `1,000 VND`), zero fake guest `?? 200` balance, honest COD roadmap copy, native `[popover="auto"]` notifications, 5-tab Mobile Bottom Nav Bar + lifted `QuickChatWidget`.
- * - W1.7 [Admin SSOT & Hygiene]: `WalletModule` direct D1 API + consistent Core unit, `CrawlerModule` reads `pine_auth_token` & guards `hasSyncCredentials()`, `AdminApp` single-source `pine_theme` + `App.tsx` guard, `LanguageSelector` Light/Dark admin styles, `AdminSidebar` 0 `<h1>` / 0 `truncate` / no duplicate `#/news` / accurate collapsed count, `AdminTopbar` full tab titles, `HomepageSectionsModule` `bg-indigo-600`, `CodeInventoryModule` `SearchableGameSelect` + dedup + dev-gated `Số ảo Web`, zero `118.69.182.44` / `"Rule 9"` / `wcg_peer_market_config_v1`, sequential `ContentCMSModule` headings.
+ * - W1.5 [Storefront Commerce UX]: Add-to-Cart + Wishlist on `/store` & `ProductDetailModal` (including guests), zero fake `5.0` on 0 reviews, deduplicated desktop description (`lg:hidden`), clickable brand -> `/gian-hang/`, real interactive `findSimilar` buttons, Top-Layer `<AccessibleModalShell>` on `UserWalletModal` & `PublicStoreView` (`Shop QR Code`), `AuthModal` forgot password link.
+ * - W1.6 [Currency, Guest Wallet, COD Honesty & Mobile Nav]: `1 Core = 1 VND` (zero `1,000 VND`), zero fake guest `?? 200` balance, honest COD roadmap copy, native `[popover="auto"]` notifications, 5-tab Mobile Bottom Nav Bar + lifted `QuickChatWidget`.
+ * - W1.7 [Admin SSOT & Hygiene]: `WalletModule` direct D1 API + consistent Core unit, `CrawlerModule` reads `pine_auth_token` & guards `hasSyncCredentials()`, `AdminApp` single-source `pine_theme` + `App.tsx` guard, `LanguageSelector` Light/Dark admin styles, `AdminSidebar` 0 `<h1>` / 0 `truncate` / no duplicate `#/news` / accurate collapsed count, `AdminTopbar` full tab titles, `HomepageSectionsModule` `bg-indigo-600`, `CodeInventoryModule` `SearchableGameSelect` + dedup + dev-gated `Virtual Web Numbers`, zero `118.69.182.44` / `"Rule 9"` / `wcg_peer_market_config_v1`, sequential `ContentCMSModule` headings.
  */
 
 import assert from 'node:assert/strict';
@@ -209,8 +209,8 @@ async function run() {
 
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(mallSrc.includes("subView === 'peer-market' && t('peerMarket.navLabel')"), 'UniversalMallView must render peer-market breadcrumb label');
-    assert.equal(mallSrc.includes('Bản Ghi Chuẩn Web Chính'), false, 'Must remove internal dev copy Chuẩn Web Chính');
-    assert.equal(mallSrc.includes('Không bịa mã'), false, 'Must remove internal dev copy Không bịa mã');
+    assert.equal(mallSrc.includes('B\u1ea3n Ghi Chu\u1ea9n Web Ch\u00ednh'), false, 'Must remove internal dev copy (official web record)');
+    assert.equal(mallSrc.includes('Kh\u00f4ng b\u1ecba m\u00e3'), false, 'Must remove internal dev copy (no fabricated codes)');
   });
 
   // -------------------------------------------------------------------------
@@ -262,13 +262,13 @@ async function run() {
   });
 
   // -------------------------------------------------------------------------
-  // W1.6 — Currency 1 Core = 1 đ, Zero Guest 200đ, Honest COD, Popover & Mobile Bottom Nav
+  // W1.6 — Currency 1 Core = 1 VND, Zero Guest 200 VND, Honest COD, Popover & Mobile Bottom Nav
   // -------------------------------------------------------------------------
-  await step('W1.6: 1 Core = 1 đ, zero fake guest 200đ, honest COD copy, Notifications popover & Mobile Bottom Nav', () => {
+  await step('W1.6: 1 Core = 1 VND, zero fake guest 200 VND, honest COD copy, Notifications popover & Mobile Bottom Nav', () => {
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
-    assert.equal(mallSrc.includes('1 Core = 1.000'), false, 'Must not contain wrong 1 Core = 1.000 VNĐ rate');
+    assert.equal(mallSrc.includes('1 Core = 1.000'), false, 'Must not contain wrong 1 Core = 1.000 VND rate');
     assert.equal(mallSrc.includes('1 Core = 1,000'), false, 'Must not contain wrong 1 Core = 1,000 VND rate');
-    assert.equal(mallSrc.includes('?? 200;'), false, 'Must not fabricate 200đ guest wallet balance');
+    assert.equal(mallSrc.includes('?? 200;'), false, 'Must not fabricate 200 VND guest wallet balance');
     assert.ok(mallSrc.includes('data-testid="mall-notifications-btn"'), 'Notifications button must exist');
     assert.ok(mallSrc.includes('id="mall-notif-popover"'), 'Notifications popover panel must exist');
     assert.ok(mallSrc.includes('data-testid="mall-mobile-bottom-nav"'), 'Shopee-style Mobile Bottom Nav Bar must exist');
@@ -361,8 +361,8 @@ async function run() {
       'PrivateCodesModule filter must use lightweight SearchableGameSelect combobox'
     );
     assert.equal(
-      decodeHtmlEntities("Girls&#x27; Frontline 2: Lưu Đày"),
-      "Girls' Frontline 2: Lưu Đày",
+      decodeHtmlEntities("Girls&#x27; Frontline 2: L\u01b0u \u0110\u00e0y"),
+      "Girls' Frontline 2: L\u01b0u \u0110\u00e0y",
       'decodeHtmlEntities must decode hex apostrophe &#x27; cleanly'
     );
 
@@ -370,12 +370,12 @@ async function run() {
     const opsBVi = JSON.parse(readRepo('src/locales/packs/admin-ops-b-vi.json'));
     assert.ok(
       cmsSrc.includes("t('admOpsBExt.cms_sec3Title')") &&
-        String(opsBVi?.admOpsBExt?.cms_sec3Title || '').includes('3. Mục Giới Thiệu Sự Kiện Giật Code'),
+        String(opsBVi?.admOpsBExt?.cms_sec3Title || '').includes('3. M\u1ee5c Gi\u1edbi Thi\u1ec7u S\u1ef1 Ki\u1ec7n Gi\u1eadt Code'),
       'ContentCMSModule Giveaways heading must be numbered 3.'
     );
     assert.ok(
       cmsSrc.includes("t('admOpsBExt.cms_sec9Title')") &&
-        String(opsBVi?.admOpsBExt?.cms_sec9Title || '').includes('9. Tên Website, Logo, Hình Ảnh Nhận Diện'),
+        String(opsBVi?.admOpsBExt?.cms_sec9Title || '').includes('9. T\u00ean Website, Logo, H\u00ecnh \u1ea2nh Nh\u1eadn Di\u1ec7n'),
       'ContentCMSModule Branding heading must be numbered 9.'
     );
 

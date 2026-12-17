@@ -1,11 +1,11 @@
 /**
- * Test Suite: API Gán Shop / Bán Lại Liên Shop (Giai Đoạn 1)
- * Kiểm thử toàn diện 5 kịch bản kỹ thuật:
- * 1. Thuật toán chia tiền 3 bên (3-way escrow split) & đảo ngược hoàn tiền (Zero divergence)
- * 2. Cấu trúc và băm khóa cặp API wcg_shop_<32 hex>
- * 3. Chặn gán lại tầng 2 (Single-Tier Guard & Anti-loop)
- * 4. Chế độ giá FORMULA vs LOCKED và tuân thủ giá sàn MAP
- * 5. Giới hạn tốc độ Rate Limit 600 req/min & Audit Logging
+ * Test Suite: Inter-Shop Affiliate / Reseller API (Phase 1)
+ * Verifies 5 core technical scenarios:
+ * 1. 3-way escrow split algorithm & refund reversal (Zero divergence)
+ * 2. Pair API key structure & SHA-256 hashing wcg_shop_<32 hex>
+ * 3. Block tier-2 re-assignment (Single-Tier Guard & Anti-loop)
+ * 4. FORMULA vs LOCKED pricing modes and MAP floor enforcement
+ * 5. Rate Limit 600 req/min & Audit Logging schema
  */
 
 const crypto = require('crypto');
@@ -46,7 +46,7 @@ function generatePairShopApiKey() {
 }
 
 console.log('================================================================================');
-console.log('🧪 BẮT ĐẦU KIỂM THỬ KỸ THUẬT: API GÁN SHOP / BÁN LẠI LIÊN SHOP (GĐ1)');
+console.log('🧪 STARTING TECHNICAL TESTS: INTER-SHOP AFFILIATE / RESELLER API (PHASE 1)');
 console.log('================================================================================\n');
 
 let passCount = 0;
@@ -63,11 +63,11 @@ function assert(name, condition) {
 }
 
 // -----------------------------------------------------------------------------
-// TEST 1: Thuật toán chia tiền 3 bên
+// TEST 1: 3-Way Escrow Split Algorithm
 // -----------------------------------------------------------------------------
-console.log('📦 TEST 1: Kiểm thử chia tiền 3 bên (3-Way Escrow Split) & Khớp 100% P');
+console.log('📦 TEST 1: 3-Way Escrow Split & 100% Exact Reconciliation with P');
 {
-  // Hàng số (5% fee), giá gốc 100,000, markup 20,000, discount 10%, commission 5%
+  // Digital goods (5% fee), base price 100,000, markup 20,000, discount 10%, commission 5%
   const split1 = calculate3WaySplit({
     basePrice: 100000,
     markupAmount: 20000,
@@ -76,15 +76,15 @@ console.log('📦 TEST 1: Kiểm thử chia tiền 3 bên (3-Way Escrow Split) &
     isDigital: true,
   });
 
-  assert('Giá bán khách trả P = 120,000', split1.sellingPrice === 120000);
-  assert('Phí sàn 5% trên giá gốc F = 5,000', split1.platformFee === 5000);
-  assert('Chiết khấu 10% D = 10,000', split1.discountAmount === 10000);
-  assert('Hoa hồng 5% H = 5,000', split1.commissionAmount === 5000);
-  assert('NCC nhận = 100k - 10k - 5k - 5k = 80,000', split1.supplierPayout === 80000);
-  assert('Shop gán nhận = 20k + 5k + 10k = 35,000', split1.resellerPayout === 35000);
-  assert('Tổng 3 bên khớp tuyệt đối P: NCC + Shop gán + Sàn == 120,000', (split1.supplierPayout + split1.resellerPayout + split1.platformFee) === split1.sellingPrice);
+  assert('Buyer selling price P = 120,000', split1.sellingPrice === 120000);
+  assert('Platform fee 5% of base price F = 5,000', split1.platformFee === 5000);
+  assert('Discount 10% D = 10,000', split1.discountAmount === 10000);
+  assert('Commission 5% H = 5,000', split1.commissionAmount === 5000);
+  assert('Supplier payout = 100k - 10k - 5k - 5k = 80,000', split1.supplierPayout === 80000);
+  assert('Reseller payout = 20k + 5k + 10k = 35,000', split1.resellerPayout === 35000);
+  assert('3-way sum equals P exactly: Supplier + Reseller + Platform == 120,000', (split1.supplierPayout + split1.resellerPayout + split1.platformFee) === split1.sellingPrice);
 
-  // Hàng vật lý (2% fee), giá gốc 250,000, markup 50,000, discount 5%, commission 2%
+  // Physical goods (2% fee), base price 250,000, markup 50,000, discount 5%, commission 2%
   const split2 = calculate3WaySplit({
     basePrice: 250000,
     markupAmount: 50000,
@@ -92,31 +92,31 @@ console.log('📦 TEST 1: Kiểm thử chia tiền 3 bên (3-Way Escrow Split) &
     commissionPct: 2,
     isDigital: false,
   });
-  assert('Hàng vật lý: Phí sàn 2% trên giá gốc F = 5,000', split2.platformFee === 5000);
-  assert('Hàng vật lý: Tổng 3 bên khớp tuyệt đối P: 300,000', (split2.supplierPayout + split2.resellerPayout + split2.platformFee) === split2.sellingPrice);
+  assert('Physical goods: Platform fee 2% of base price F = 5,000', split2.platformFee === 5000);
+  assert('Physical goods: 3-way sum equals P exactly: 300,000', (split2.supplierPayout + split2.resellerPayout + split2.platformFee) === split2.sellingPrice);
 }
 
 // -----------------------------------------------------------------------------
-// TEST 2: Sinh khóa cặp & băm bảo mật SHA-256
+// TEST 2: Pair API Key Generation & SHA-256 Hashing
 // -----------------------------------------------------------------------------
-console.log('\n🔑 TEST 2: Kiểm thử sinh khóa cặp API wcg_shop_<32 hex> & băm SHA-256');
+console.log('\n🔑 TEST 2: Pair API Key Generation wcg_shop_<32 hex> & SHA-256 Hashing');
 {
   const keyData = generatePairShopApiKey();
-  assert('Định dạng khóa thô: wcg_shop_ + 32 hex', /^wcg_shop_[0-9a-f]{32}$/.test(keyData.rawKey));
-  assert('Định dạng tiền tố rút gọn: wcg_shop_xxxx••••xxxx', /^wcg_shop_[0-9a-f]{4}••••[0-9a-f]{4}$/.test(keyData.keyPrefix));
-  assert('Mã băm SHA-256 64 ký tự hex', /^[0-9a-f]{64}$/.test(keyData.keyHash));
+  assert('Raw key format: wcg_shop_ + 32 hex', /^wcg_shop_[0-9a-f]{32}$/.test(keyData.rawKey));
+  assert('Masked prefix format: wcg_shop_xxxx••••xxxx', /^wcg_shop_[0-9a-f]{4}••••[0-9a-f]{4}$/.test(keyData.keyPrefix));
+  assert('SHA-256 digest is 64 hex chars', /^[0-9a-f]{64}$/.test(keyData.keyHash));
 
-  // Kiểm tra tính xác thực của mã băm
+  // Verify hash authenticity
   const rehashed = crypto.createHash('sha256').update(keyData.rawKey).digest('hex');
-  assert('Mã băm khớp 100% với SHA-256(rawKey)', rehashed === keyData.keyHash);
+  assert('Hash matches SHA-256(rawKey) 100%', rehashed === keyData.keyHash);
 }
 
 // -----------------------------------------------------------------------------
-// TEST 3: Chặn gán lại tầng 2 (Single-Tier Guard & Anti-loop)
+// TEST 3: Block Tier-2 Re-Assignment (Single-Tier Guard & Anti-loop)
 // -----------------------------------------------------------------------------
-console.log('\n🛡️ TEST 3: Kiểm thử Chặn Gán Lại Tầng 2 (Single-Tier Guard & Anti-loop)');
+console.log('\n🛡️ TEST 3: Block Tier-2 Re-Assignment (Single-Tier Guard & Anti-loop)');
 {
-  // Giả lập sản phẩm gốc của NCC A
+  // Mock original product owned by Supplier A
   const origProduct = {
     id: 'prod_ncc_001',
     seller_id: 'seller_a',
@@ -125,11 +125,11 @@ console.log('\n🛡️ TEST 3: Kiểm thử Chặn Gán Lại Tầng 2 (Single-T
     origin_product_id: null,
   };
 
-  // 1. Cho phép gán tầng 1: A -> B
+  // 1. Allow tier-1 assignment: A -> B
   const canAssignTier1 = origProduct.is_affiliate === 0 && origProduct.origin_product_id == null;
-  assert('Sản phẩm gốc được phép gán tầng 1 (A -> B)', canAssignTier1 === true);
+  assert('Original product is allowed for tier-1 assignment (A -> B)', canAssignTier1 === true);
 
-  // Listing được tạo trên Shop B (sản phẩm gán)
+  // Listing created on Shop B (assigned/affiliate product)
   const assignedProductB = {
     id: 'prod_reseller_002',
     seller_id: 'seller_b',
@@ -138,52 +138,52 @@ console.log('\n🛡️ TEST 3: Kiểm thử Chặn Gán Lại Tầng 2 (Single-T
     origin_product_id: 'prod_ncc_001',
   };
 
-  // 2. Chặn gán tầng 2: B -> C
+  // 2. Block tier-2 re-assignment: B -> C
   const canAssignTier2 = assignedProductB.is_affiliate === 0 && assignedProductB.origin_product_id == null;
-  assert('Sản phẩm đã gán tuyệt đối BỊ CHẶN gán tiếp sang C (A -> B -> C)', canAssignTier2 === false);
+  assert('Assigned product is strictly BLOCKED from re-assignment to C (A -> B -> C)', canAssignTier2 === false);
 
-  // 3. Chặn vòng lặp: A -> B -> A
+  // 3. Block self-loop: A -> B -> A
   const isSelfAssignment = origProduct.seller_id === 'seller_a'; // supplier === reseller
-  assert('Chặn shop tự gán sản phẩm của chính mình (Anti-loop A -> A)', isSelfAssignment === true);
+  assert('Block shop self-assignment (Anti-loop A -> A)', isSelfAssignment === true);
 
-  // 4. Chặn bật resell trên listing đã gán
+  // 4. Block enabling resell on an already-assigned listing
   const canEnableResellOnAssigned = assignedProductB.is_affiliate === 0;
-  assert('Chặn bật Cho Phép Bán Lại trên listing đã gán', canEnableResellOnAssigned === false);
+  assert('Block enabling Allow Resell on an assigned listing', canEnableResellOnAssigned === false);
 }
 
 // -----------------------------------------------------------------------------
-// TEST 4: Chế độ giá FORMULA vs LOCKED và tuân thủ giá sàn MAP
+// TEST 4: FORMULA vs LOCKED Pricing Modes & MAP Floor Compliance
 // -----------------------------------------------------------------------------
-console.log('\n💰 TEST 4: Kiểm thử Chế độ giá (FORMULA / LOCKED) & Giá sàn MAP');
+console.log('\n💰 TEST 4: Pricing Modes (FORMULA / LOCKED) & MAP Floor Enforcement');
 {
   const basePrice = 100000;
   const markupPercent = 10; // +10%
-  const mapPrice = 120000; // MAP cao hơn công thức 110,000
+  const mapPrice = 120000; // MAP is higher than formula price 110,000
 
-  // 1. Công thức ra 110,000 nhưng MAP là 120,000 -> Phải lấy MAP
+  // 1. Formula produces 110,000 but MAP is 120,000 -> Must enforce MAP
   let formulaPrice = Math.round(basePrice * (1 + markupPercent / 100));
   let finalSellingPrice = Math.max(formulaPrice, mapPrice);
-  assert('Công thức (110k) thấp hơn MAP (120k) tự động nâng lên đúng MAP (120k)', finalSellingPrice === 120000);
+  assert('Formula (110k) below MAP (120k) automatically raised to MAP (120k)', finalSellingPrice === 120000);
 
-  // 2. Chế độ LOCKED: Khi giá gốc đổi từ 100k -> 130k
+  // 2. LOCKED mode: base price rises from 100k -> 130k
   const lockedSellingPrice = 120000;
   const updatedBasePrice = 130000;
   const isBaseExceedingSelling = updatedBasePrice > lockedSellingPrice;
-  assert('Chế độ LOCKED: Phát hiện giá gốc vượt giá bán khóa -> Kích hoạt cảnh báo', isBaseExceedingSelling === true);
+  assert('LOCKED mode: detects base price exceeding locked selling price -> triggers alert', isBaseExceedingSelling === true);
 
-  // 3. Chế độ FORMULA: Khi giá gốc đổi từ 100k -> 150k
+  // 3. FORMULA mode: base price rises from 100k -> 150k
   const newBasePrice = 150000;
   const newFormulaSelling = Math.max(Math.round(newBasePrice * (1 + markupPercent / 100)), mapPrice);
-  assert('Chế độ FORMULA: Giá bán tự động cập nhật theo giá gốc mới (165,000 Core)', newFormulaSelling === 165000);
+  assert('FORMULA mode: selling price auto-updates to new base price (165,000 Core)', newFormulaSelling === 165000);
 }
 
 // -----------------------------------------------------------------------------
 // TEST 5: Rate Limiting 600 req/min & Audit Log Structure
 // -----------------------------------------------------------------------------
-console.log('\n⚡ TEST 5: Kiểm định Rate Limit 600 req/min & Schema Audit Logging');
+console.log('\n⚡ TEST 5: Rate Limit 600 req/min & Audit Log Schema');
 {
   const RATE_LIMIT_PER_MINUTE = 600;
-  assert('Ngưỡng Rate Limit đúng chuẩn 600 yêu cầu / phút / khóa', RATE_LIMIT_PER_MINUTE === 600);
+  assert('Rate limit threshold matches standard 600 req/min/key', RATE_LIMIT_PER_MINUTE === 600);
 
   const mockCallLog = {
     id: 'log_aff_001',
@@ -198,16 +198,16 @@ console.log('\n⚡ TEST 5: Kiểm định Rate Limit 600 req/min & Schema Audit 
     created_at: new Date().toISOString(),
   };
 
-  assert('Nhật ký gọi affiliate log có đủ 10 trường kiểm toán bảo mật', Object.keys(mockCallLog).length === 10);
-  assert('Endpoint audit log ghi nhận mã HTTP 200', mockCallLog.status_code === 200);
+  assert('Affiliate audit log entry contains all 10 required security audit fields', Object.keys(mockCallLog).length === 10);
+  assert('Endpoint audit log records HTTP status 200', mockCallLog.status_code === 200);
 }
 
 console.log('\n================================================================================');
-console.log(`📊 TỔNG KẾT: ${passCount} BÀI PASS / ${failCount} BÀI FAIL`);
+console.log(`📊 SUMMARY: ${passCount} PASSED / ${failCount} FAILED`);
 if (failCount === 0) {
-  console.log('🎉 [TẤT CẢ TEST AFFILIATE GĐ1 ĐÃ VƯỢT QUA 100%]');
+  console.log('🎉 [ALL PHASE 1 AFFILIATE TESTS PASSED 100%]');
 } else {
-  console.error('❌ Có bài kiểm tra không đạt!');
+  console.error('❌ Some checks failed!');
   process.exit(1);
 }
 console.log('================================================================================');

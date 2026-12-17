@@ -115,7 +115,7 @@ async function main() {
     assert.ok(String(adminCoreEn?.admShellExt?.viewAllLedgerCount || '').includes('{count}'), 'EN footer pack must interpolate {count}');
     assert.ok(widgetSrc.includes('data-testid="recent-balance-latest-note"'), 'Widget must render latest ledger provenance note');
     assert.equal(
-      widgetSrc.includes('Xem tất cả ${transactions.length} biến động'),
+      widgetSrc.includes('Xem t\u1ea5t c\u1ea3 ${transactions.length} bi\u1ebfn \u0111\u1ed9ng'),
       false,
       'Widget must NOT print fetched page length (10) in footer'
     );
@@ -128,9 +128,9 @@ async function main() {
     const dataSvcSrc = readRepo('src/services/dataService.ts');
     const leadsUiSrc = readRepo('src/admin/modules/PlatformLeadsModule.tsx');
 
-    assert.equal(dataSvcSrc.includes('Khách Hàng Mẫu 1 (Demo)'), false, 'dataService must not embed demo lead 1');
-    assert.equal(dataSvcSrc.includes('Khách Hàng Mẫu 2 (Demo)'), false, 'dataService must not embed demo lead 2');
-    assert.equal(dataSvcSrc.includes('Khách Hàng Mẫu 3 (Demo)'), false, 'dataService must not embed demo lead 3');
+    assert.equal(dataSvcSrc.includes('Kh\u00e1ch H\u00e0ng M\u1eabu 1 (Demo)'), false, 'dataService must not embed demo lead 1');
+    assert.equal(dataSvcSrc.includes('Kh\u00e1ch H\u00e0ng M\u1eabu 2 (Demo)'), false, 'dataService must not embed demo lead 2');
+    assert.equal(dataSvcSrc.includes('Kh\u00e1ch H\u00e0ng M\u1eabu 3 (Demo)'), false, 'dataService must not embed demo lead 3');
     assert.deepEqual([...DEMO_TENANT_LEAD_IDS], ['LEAD-20261116-001', 'LEAD-20261115-002', 'LEAD-20261114-003']);
 
     assert.ok(leadsUiSrc.includes('fetchPlatformLeadsD1'), 'PlatformLeadsModule must load from D1');
@@ -455,7 +455,7 @@ async function main() {
       assert.ok(doc.includes('guardrails'), `${rel} must use "guardrails" label`);
     }
     const goi1 = readRepo('docs/bao_cao_goi1_6_ngon_ngu_storefront_08_12.md');
-    assert.ok(goi1.includes('giữ Seller Center ở song ngữ `vi`/`en` (phạm vi ngôn ngữ'), 'Goi1 report must clarify Seller Center scope');
+    assert.ok(goi1.includes('gi\u1eef Seller Center \u1edf song ng\u1eef `vi`/`en` (ph\u1ea1m vi ng\u00f4n ng\u1eef'), 'Goi1 report must clarify Seller Center scope');
     assert.ok(goi1.includes('Google Fonts') && goi1.includes('55979bb'), 'Goi1 report must include Google Fonts erratum for 55979bb');
   });
 
@@ -989,7 +989,7 @@ async function main() {
   // 10. §1 & §3(d) Zero Vietnamese leaks on zh/lo/th/ru via policy/presenter/category/floating helpers + lo/ru fixes
   // -------------------------------------------------------------------------
   await step('§1 & §3(d) Zero Vietnamese leaks for zh/lo/th/ru in policy, card presenter, category tabs, floating popup & lo/ru dict fixes', () => {
-    const VI_DIACRITIC_RE = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]/;
+    const VI_DIACRITIC_RE = /[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9]/;
     const extraLangs = ['zh', 'lo', 'th', 'ru'] as const;
 
     const sampleProduct = {
@@ -1048,14 +1048,14 @@ async function main() {
       }
 
       const canonicalCategories: Array<[string, string]> = [
-        ['all', 'Tất cả gói'],
-        ['pack', 'Gói nạp'],
+        ['all', 'T\u1ea5t c\u1ea3 g\u00f3i'],
+        ['pack', 'G\u00f3i n\u1ea1p'],
         ['gift', 'Code VIP'],
-        ['monthly', 'Thẻ tháng / Pass'],
-        ['digital', 'Hàng số'],
-        ['fashion', 'Thời trang & Phụ kiện'],
-        ['entertainment', 'Giải trí số & Thẻ nạp'],
-        ['services', 'Dịch vụ số'],
+        ['monthly', 'Th\u1ebb th\u00e1ng / Pass'],
+        ['digital', 'H\u00e0ng s\u1ed1'],
+        ['fashion', 'Th\u1eddi trang & Ph\u1ee5 ki\u1ec7n'],
+        ['entertainment', 'Gi\u1ea3i tr\u00ed s\u1ed1 & Th\u1ebb n\u1ea1p'],
+        ['services', 'D\u1ecbch v\u1ee5 s\u1ed1'],
       ];
       for (const [id, viLabel] of canonicalCategories) {
         const catLabel = getLocalizedStoreCategoryLabel({ id, label: viLabel }, lang);

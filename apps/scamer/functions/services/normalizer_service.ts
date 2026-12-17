@@ -85,7 +85,7 @@ export function resolveBankInfo(bankInput?: string | null): BankAliasSeedRow | n
   const map = getBankAliasMap();
   const direct = map.get(key);
   if (direct) return direct;
-  // Fallback: substring match on official shortName / code for long labels like "Ngân hàng Vietcombank (VCB)"
+  // Fallback: substring match on official shortName / code for long labels like "Ngan hang Vietcombank (VCB)"
   for (const b of OFFICIAL_VIETQR_BANKS) {
     const sn = normalizeBankAliasKey(b.shortName);
     const cd = normalizeBankAliasKey(b.code);
@@ -509,7 +509,7 @@ export function normalizeIdentifier(
   const normName = collapsed
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
+    .replace(/[\u0111\u0110]/g, 'd')
     .toUpperCase();
   if (normName.length < 3) return null;
   return {
@@ -615,7 +615,7 @@ export function slugifyVietnamese(input: string, maxLen = 72): string {
   const base = String(input || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
+    .replace(/[\u0111\u0110]/g, 'd')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')

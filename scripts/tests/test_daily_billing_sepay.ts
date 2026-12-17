@@ -1326,7 +1326,7 @@ async function main() {
       }
     );
 
-    // 25. Nhóm 1 (#514) — 3 SYSTEM_SETTINGS_UPDATE routes return 403 on missing scope (ADMIN JWT / bad API Key) and 401 when unauthenticated
+    // 25. Group 1 (#514) — 3 SYSTEM_SETTINGS_UPDATE routes return 403 on missing scope (ADMIN JWT / bad API Key) and 401 when unauthenticated
     const hsAiGenUnauth = await aiGenerateImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-generate-image', { method: 'POST', body: '{}' }), env } as any);
     const hsAiSugUnauth = await aiSuggestPost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/ai-suggest', { method: 'POST', body: '{}' }), env } as any);
     const hsUploadUnauth = await uploadHomepageImagePost({ request: new Request('https://admin-universal-mall.pages.dev/api/admin/homepage-sections/upload-image', { method: 'POST', body: '{}' }), env } as any);
@@ -1353,7 +1353,7 @@ async function main() {
       }
     );
 
-    // 26. Nhóm 3 (#514) — Migration 0062 adds members.admin_scopes; valid JSON array grants 200 while empty/malformed JSON fails closed (403, no crash)
+    // 26. Group 3 (#514) — Migration 0062 adds members.admin_scopes; valid JSON array grants 200 while empty/malformed JSON fails closed (403, no crash)
     const mig62Row = sqlite.prepare(`SELECT id FROM schema_migrations WHERE id = '0062_member_admin_scopes_v1'`).get() as any;
     const memberCols = sqlite.prepare(`PRAGMA table_info(members)`).all() as Array<{ name: string }>;
     const hasAdminScopesCol = memberCols.some((c) => c.name === 'admin_scopes');
@@ -1400,7 +1400,7 @@ async function main() {
       }
     );
 
-    // 27. Nhóm 4 (#514) — Atomic global-vs-scoped lock mutual exclusion: scoped yields cleanly & releases its lock when global holds lock, and global skips sellers locked by active scoped sweep
+    // 27. Group 4 (#514) — Atomic global-vs-scoped lock mutual exclusion: scoped yields cleanly & releases its lock when global holds lock, and global skips sellers locked by active scoped sweep
     const globalHeld27 = await acquireBillingSweepLock(db, 'global_billing_sweep', 60);
     const scopedYieldedRes = await evaluateAndSweepBillingState(db, envSlowConc, { sellerId: 'sel_lock_conc' });
     const orphanedScopedLock = sqlite.prepare(`SELECT lock_key FROM billing_sweep_locks WHERE lock_key = 'seller_billing_sweep:sel_lock_conc' AND expires_at > ?`).get(new Date().toISOString()) as any;

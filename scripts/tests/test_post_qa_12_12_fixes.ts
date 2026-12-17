@@ -119,7 +119,7 @@ runCheck('T4: All 6 locales carry updated P1/P2 keys (digital landing, 5 admin g
     assert.ok(!/Core/i.test(json.sellerPortal.landing.sharedAccountHintNoWallet), `${lang}: sharedAccountHintNoWallet must not mention Core`);
     const heroDesc = String(json.sellerPortal?.landing?.heroDesc || '');
     assert.ok(
-      !/Fashion|Thời trang|Beauty|Mỹ phẩm|Food|Thực phẩm|时尚|美容|Moda/i.test(heroDesc),
+      !/Fashion|Th\u1eddi trang|Beauty|M\u1ef9 ph\u1ea9m|Food|Th\u1ef1c ph\u1ea9m|时尚|美容|Moda/i.test(heroDesc),
       `${lang}: sellerPortal.landing.heroDesc still references physical categories: ${heroDesc}`
     );
     assert.ok(
@@ -155,7 +155,7 @@ runCheck('T4: All 6 locales carry updated P1/P2 keys (digital landing, 5 admin g
       `${lang}: sellerConfigPanel.trialOrderMaxHint must parameterize {unit}`
     );
     assert.ok(
-      !/Physical|Hàng vật lý|物理|Физический|ทางกายภาพ|ທາງດ້ານຮ່າງກາຍ/i.test(
+      !/Physical|H\u00e0ng v\u1eadt l\u00fd|物理|Физический|ทางกายภาพ|ທາງດ້ານຮ່າງກາຍ/i.test(
         String(json.sellerTelegramBot?.kpiMiniAppProductsSub || '')
       ),
       `${lang}: sellerTelegramBot.kpiMiniAppProductsSub must not mention Physical`
@@ -180,7 +180,7 @@ runCheck('T5: UI components wire platformWalletEnabled, mobile overlap spacing &
   assert.ok(safeSteps.includes("t('mall.safeSteps.step2DescDigital')"), 'SafeShoppingStepsStrip must use step2DescDigital when Wallet OFF');
 
   const floatingTypes = readRepo('src/types/floatingNotification.ts');
-  assert.ok(!/Core Wallet escrow|bảo chứng Ví Core/i.test(floatingTypes), 'floatingNotification.ts defaults must not contain Core Wallet copy');
+  assert.ok(!/Core Wallet escrow|b\u1ea3o ch\u1ee9ng V\u00ed Core/i.test(floatingTypes), 'floatingNotification.ts defaults must not contain Core Wallet copy');
 
   const floatingAnn = readRepo('src/components/FloatingAnnouncement.tsx');
   assert.ok(floatingAnn.includes('sanitizeWalletOffAnnouncement'), 'FloatingAnnouncement must sanitize cached Core Wallet messages when Wallet OFF');

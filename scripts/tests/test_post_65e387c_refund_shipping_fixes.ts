@@ -365,12 +365,12 @@ async function main() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer sess_buyer_phys' },
           body: JSON.stringify({
-            items: [{ product_id: 'sp_phys_mkt', quantity: 1, variant_id: 'v_black', variant_name: 'Màu Đen' }],
+            items: [{ product_id: 'sp_phys_mkt', quantity: 1, variant_id: 'v_black', variant_name: 'Black' }],
             payment_preference: 'CORE',
-            shipping_name: 'Trần Minh Quân',
+            shipping_name: 'Tran Minh Quan',
             shipping_phone: '0912345678',
-            shipping_address: '88 Nguyễn Huệ, Quận 1, TP.HCM',
-            shipping_note: 'Giao giờ hành chính',
+            shipping_address: '88 Nguy\u1ec5n Hu\u1ec7, Qu\u1eadn 1, TP.HCM',
+            shipping_note: 'Deliver during business hours',
             shipping_carrier: 'GHTK',
             shipping_fee: 27000,
           }),
@@ -396,7 +396,7 @@ async function main() {
       const mktRow: any = sqlite.prepare('SELECT * FROM seller_orders WHERE id = ?').get(mktPhysOrderId);
       assert.equal(mktRow.status, 'PROCESSING');
       assert.equal(mktRow.tracking_code, null, 'Paid physical order must start with NULL tracking_code');
-      assert.equal(mktRow.shipping_address, '88 Nguyễn Huệ, Quận 1, TP.HCM');
+      assert.equal(mktRow.shipping_address, '88 Nguy\u1ec5n Hu\u1ec7, Qu\u1eadn 1, TP.HCM');
       assert.equal(mktRow.price_core, 172000);
 
       // Valid Platform physical order via POST /api/orders/create
@@ -412,10 +412,10 @@ async function main() {
             productId: 'sprod_phys_plat',
             quantity: 1,
             orderType: 'physical',
-            shippingName: 'Lê Hoàng Nam',
+            shippingName: 'Le Hoang Nam',
             shippingPhone: '0934567890',
-            shippingAddress: '25 Lý Thường Kiệt, Hoàn Kiếm, Hà Nội',
-            shippingNote: 'Gọi trước 15 phút',
+            shippingAddress: '25 L\u00fd Th\u01b0\u1eddng Ki\u1ec7t, Ho\u00e0n Ki\u1ebfm, H\u00e0 N\u1ed9i',
+            shippingNote: 'Call 15 minutes before delivery',
             carrier: 'GHTK',
             shippingFee: 22000,
           }),
@@ -442,7 +442,7 @@ async function main() {
       assert.ok(projMkt, 'Marketplace physical order must appear in Full D1 Archive');
       assert.equal(projMkt.shippingFee, 22000);
       assert.equal(projMkt.shippingPhone, '0912345678');
-      assert.equal(projMkt.shippingAddress, '88 Nguyễn Huệ, Quận 1, TP.HCM');
+      assert.equal(projMkt.shippingAddress, '88 Nguy\u1ec5n Hu\u1ec7, Qu\u1eadn 1, TP.HCM');
 
       const myOrdersRes = await mySellerOrdersApi.onRequestGet({
         request: new Request('https://shop.test/api/my-seller-orders?page=1&limit=10', {
@@ -452,7 +452,7 @@ async function main() {
       } as any);
       assert.equal(myOrdersRes.status, 200);
       const myOrdersJson: any = await myOrdersRes.json();
-      assert.equal(myOrdersJson.orders[0].shipping_address, '88 Nguyễn Huệ, Quận 1, TP.HCM');
+      assert.equal(myOrdersJson.orders[0].shipping_address, '88 Nguy\u1ec5n Hu\u1ec7, Qu\u1eadn 1, TP.HCM');
     });
 
     await step('R51.2b: POST/GET /api/shipping/order/:id handles unconfigured (202), carrier 502, timeout 504 + anti-duplicate lock + late webhook heal, and confirmed 201', async () => {
@@ -479,8 +479,8 @@ async function main() {
         webhookSecret: 'sample_webhook_secret_post_65e387c',
         senderName: 'Kho Universal Mall',
         senderPhone: '0900000099',
-        senderProvince: 'Hà Nội',
-        senderDistrict: 'Cầu Giấy',
+        senderProvince: 'H\u00e0 N\u1ed9i',
+        senderDistrict: 'C\u1ea7u Gi\u1ea5y',
       });
 
       // 2) Carrier returns 500 error -> 502 CARRIER_API_ERROR, tracking_code stays NULL
@@ -550,7 +550,7 @@ async function main() {
             partner_id: mktPhysOrderCode,
             label_id: 'S999.SG.261207.888888',
             status_id: 2,
-            reason: 'Bưu tá đã nhận hàng tại kho',
+            reason: 'Courier received package at warehouse',
           }),
         }),
         env: baseEnv,
@@ -624,7 +624,7 @@ async function main() {
         ) VALUES (
           'ORD-ADM-SHIP-1', 'ORD-ADM-SHIP-1', 'mem_buyer_phys', 'mem_buyer_phys', 'buyer_phys@test.local', 'buyer_phys@test.local',
           'Buyer Phys', '0912345678', 'sprod_phys_plat', 'Chuot Gaming Pro', 'physical', 1, 120000, 120000, 22000, 142000,
-          'wallet', 'PAID', 'PENDING', 'PROCESSING', '15 Trần Phú, Ba Đình, Hà Nội'
+          'wallet', 'PAID', 'PENDING', 'PROCESSING', '15 Tr\u1ea7n Ph\u00fa, Ba \u0110\u00ecnh, H\u00e0 N\u1ed9i'
         );
       `);
 
@@ -635,7 +635,7 @@ async function main() {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Key': TEST_ADMIN_KEY },
           body: JSON.stringify({
-            carrier: 'Giao Hàng Nhanh (GHN)',
+            carrier: 'Giao H\u00e0ng Nhanh (GHN)',
             trackingCode: 'GHN-ADM-9001',
             status: 'SHIPPING',
             shipping_op_id: 'adship_503_1',
@@ -653,7 +653,7 @@ async function main() {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Key': TEST_ADMIN_KEY },
           body: JSON.stringify({
-            carrier: 'Giao Hàng Nhanh (GHN)',
+            carrier: 'Giao H\u00e0ng Nhanh (GHN)',
             trackingCode: '   ',
             status: 'SHIPPING',
             shipping_op_id: 'adship_400_1',
@@ -670,10 +670,10 @@ async function main() {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Key': TEST_ADMIN_KEY },
           body: JSON.stringify({
-            carrier: 'Giao Hàng Nhanh (GHN)',
+            carrier: 'Giao H\u00e0ng Nhanh (GHN)',
             trackingCode: 'GHN-ADM-9001',
             status: 'SHIPPING',
-            shippingNote: 'Bọc chống sốc 2 lớp',
+            shippingNote: 'Double-layer shockproof wrap',
             expectedStatus: 'PROCESSING',
             shipping_op_id: 'adship_ok_1',
           }),
@@ -716,7 +716,7 @@ async function main() {
             'Content-Type': 'application/json',
             'X-Shipping-Secret': 'sample_webhook_secret_post_65e387c',
           },
-          body: JSON.stringify({ OrderCode: 'GHN-ADM-9001', Status: 'delivered', Description: 'Đã giao cho khách' }),
+          body: JSON.stringify({ OrderCode: 'GHN-ADM-9001', Status: 'delivered', Description: 'Delivered to customer' }),
         }),
         env: baseEnv,
       } as any);
@@ -729,7 +729,7 @@ async function main() {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Key': TEST_ADMIN_KEY },
           body: JSON.stringify({
-            carrier: 'Giao Hàng Nhanh (GHN)',
+            carrier: 'Giao H\u00e0ng Nhanh (GHN)',
             trackingCode: 'GHN-ADM-9001',
             status: 'SHIPPING',
             expectedStatus: 'PROCESSING',

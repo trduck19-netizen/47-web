@@ -1,7 +1,7 @@
 /**
  * scripts/tests/test_ch0_harness_upgrades.ts
  *
- * Suite #84: Verification suite for Chặng 0 (Mẫu 1) Harness Upgrades:
+ * Suite #84: Verification suite for Phase 0 (Template 1) Harness Upgrades:
  * 1. `scripts/run-smart-tests.mjs` + `package.json` (`test:quiet`, `test:smart`, `test:ch0-harness`)
  * 2. `scripts/check-lean-budgets.cjs` (`_worker.js` `> 8.20 MiB` & `+35 KB` jump warnings, `10.00 MB` hard limit)
  * 3. `scripts/check-hardcoded-i18n.cjs` + `scripts/i18n-baseline.json` (100% src TSX/JSX one-way ratchet + `IN_SCOPE_UI_FILES`)
@@ -91,7 +91,7 @@ async function runCase(name: string, fn: () => void | Promise<void>) {
 }
 
 async function main() {
-  console.log('=== Suite #84: Chặng 0 Harness Upgrades Verification ===');
+  console.log('=== Suite #84: Phase 0 Harness Upgrades Verification ===');
 
   // 1. Smart Test Runner
   await runCase('1. run-smart-tests parses all package.json suites and registers test:quiet, test:smart & test:ch0-harness', () => {
@@ -271,8 +271,8 @@ async function main() {
         'export function SampleEol() {',
         '  return (',
         '    <input',
-        '      placeholder="Dán link trực tiếp (https://example.com)"',
-        '      title="Nhập liên kết"',
+        '      placeholder="D\u00e1n link tr\u1ef1c ti\u1ebfp (https://example.com)"',
+        '      title="Nh\u1eadp li\u00ean k\u1ebft"',
         '    />',
         '  );',
         '}',

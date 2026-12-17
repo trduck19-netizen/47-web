@@ -1,5 +1,5 @@
 /**
- * Suite #95 — Chặng 5 Đợt 5.1: Cloudflare R2 Digital File Delivery, Signed URL 15m, CAS Download Limit & SemVer Releases
+ * Suite #95 — Phase 5 Wave 5.1: Cloudflare R2 Digital File Delivery, Signed URL 15m, CAS Download Limit & SemVer Releases
  * Runs on real `createProdSchemaD1Harness()` + in-memory mock `R2Bucket` (0 network, 0 paid bindings).
  */
 import assert from 'node:assert/strict';

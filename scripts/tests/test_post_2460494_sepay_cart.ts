@@ -717,29 +717,29 @@ async function runSuite() {
     // Live APPROVED seller product + REJECTED seller product + live store product
     sqlite
       .prepare(
-        "INSERT INTO seller_products (id, seller_id, name, cover_url, price_core, status) VALUES ('sprod_live', 'sel_live', 'Gói Tài Khoản Thật', 'https://cdn.example.com/live-seller-cover.webp', 80000, 'APPROVED')"
+        "INSERT INTO seller_products (id, seller_id, name, cover_url, price_core, status) VALUES ('sprod_live', 'sel_live', 'Real Account Pack', 'https://cdn.example.com/live-seller-cover.webp', 80000, 'APPROVED')"
       )
       .run();
     sqlite
       .prepare(
-        "INSERT INTO seller_products (id, seller_id, name, cover_url, price_core, status) VALUES ('sprod_rejected', 'sel_live', 'Gói Bị Từ Chối', 'https://placehold.co/600x600/ff0000/fff', 30000, 'REJECTED')"
+        "INSERT INTO seller_products (id, seller_id, name, cover_url, price_core, status) VALUES ('sprod_rejected', 'sel_live', 'Rejected Pack', 'https://placehold.co/600x600/ff0000/fff', 30000, 'REJECTED')"
       )
       .run();
     sqlite
       .prepare(
-        "INSERT INTO store_products (id, title, current_price, is_active, cover_image_url) VALUES ('sp_live_store', 'Thẻ Game Chính Hãng', 50000, 1, 'https://cdn.example.com/live-store-cover.webp')"
+        "INSERT INTO store_products (id, title, current_price, is_active, cover_image_url) VALUES ('sp_live_store', 'Official Game Card', 50000, 1, 'https://cdn.example.com/live-store-cover.webp')"
       )
       .run();
 
     // Seed cart_items with stale 600x600 covers + rejected product + deleted product
     sqlite
       .prepare(
-        "INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, cover_url) VALUES ('ci_1', 'buyer_cart_1', 'sprod_live', 'sel_live', 'Gói Tài Khoản Thật', 80000, 1, 'https://placehold.co/600x600?text=600+x+600')"
+        "INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, cover_url) VALUES ('ci_1', 'buyer_cart_1', 'sprod_live', 'sel_live', 'Real Account Pack', 80000, 1, 'https://placehold.co/600x600?text=600+x+600')"
       )
       .run();
     sqlite
       .prepare(
-        "INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, cover_url) VALUES ('ci_2', 'buyer_cart_1', 'sprod_rejected', 'sel_live', 'Gói Bị Từ Chối', 30000, 1, 'https://placehold.co/600x600/ff0000/fff')"
+        "INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, cover_url) VALUES ('ci_2', 'buyer_cart_1', 'sprod_rejected', 'sel_live', 'Rejected Pack', 30000, 1, 'https://placehold.co/600x600/ff0000/fff')"
       )
       .run();
     sqlite
@@ -749,7 +749,7 @@ async function runSuite() {
       .run();
     sqlite
       .prepare(
-        "INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, cover_url) VALUES ('ci_4', 'buyer_cart_1', 'sp_live_store', 'official', 'Thẻ Game Chính Hãng', 50000, 2, 'https://placehold.co/600x600')"
+        "INSERT INTO cart_items (id, user_id, product_id, seller_id, product_name, price_core, quantity, cover_url) VALUES ('ci_4', 'buyer_cart_1', 'sp_live_store', 'official', 'Official Game Card', 50000, 2, 'https://placehold.co/600x600')"
       )
       .run();
 
@@ -821,7 +821,7 @@ async function runSuite() {
           },
           {
             productId: 'sprod_test_2',
-            productName: 'Gói Test 10 Ảnh Muse E2E',
+            productName: 'G\u00f3i Test 10 \u1ea2nh Muse E2E',
             priceCore: 15000,
             sellerId: 'sel_live',
             sellerName: 'Live Seller',

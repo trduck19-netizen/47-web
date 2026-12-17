@@ -34,6 +34,7 @@ import {
   fetchJsonApiAdapter,
   fetchRssAtomAdapter,
   fetchWpRestAdapter,
+  foldVietnameseAscii,
   inferReportCategory,
   parseConnectorConfig,
   parseVietnameseAmountVnd,
@@ -73,8 +74,10 @@ export function parseAdminVnListingLinks(html: string, maxItems: number): string
  * Parse admin.vn detail HTML into normalized report (reads exact .button-copy[data-value], category, source link).
  */
 export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportInput | null {
-  // Strictly slice before the "Người tố cáo" (Victim/Reporter) sidebar so reporter info is NEVER indexed as scammer!
-  const mainHtml = html.split(/scammer-information_sidebar|>\s*Người tố cáo\s*</i)[0] || html;
+  // Strictly slice before the Reporter sidebar so reporter info is NEVER indexed as scammer!
+  const mainHtml =
+    html.split(/(?:scammer-information_sidebar|>\s*(?:Ng\u01b0\u1eddi\s+t\u1ed1\s+c\u00e1o|Nguoi\s+to\s+cao|Reporter)\s*<)/i)[0] ||
+    html;
   const titleMatch = mainHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = stripHtmlTags(titleMatch ? titleMatch[1] : '').slice(0, 180);
 
@@ -84,7 +87,7 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
     /class="[^"]*information-item_title[^"]*"[^>]*>([\s\S]*?)<\/div>[\s\S]{0,280}?class="[^"]*information-item_value[^"]*"[^>]*>([\s\S]*?)<\/div>/gi
   );
   for (const m of itemMatches) {
-    const k = stripHtmlTags(m[1]).toLowerCase().replace(/:$/, '').trim();
+    const k = foldVietnameseAscii(stripHtmlTags(m[1]).toLowerCase().replace(/:$/, '').trim());
     const rawValHtml = m[2];
     const copyVal = (rawValHtml.match(/data-value=["']([^"']+)["']/i) || [])[1];
     const v = (copyVal ? copyVal.trim() : stripHtmlTags(rawValHtml)).trim();
@@ -102,19 +105,19 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
   let categoryRaw = '';
 
   for (const [k, v] of Object.entries(pairs)) {
-    if (/người tố cáo|phốt bởi/i.test(k)) continue;
-    if (/chủ\s*tk|chủ\s*tài\s*khoản/i.test(k) || (/tên|họ tên/i.test(k) && !accusedName)) {
-      // Check if phone/ID is inside parentheses e.g. "Lê trung nhân (0912345678)"
+    if (/nguoi to cao|phot boi|reporter/i.test(k)) continue;
+    if (/chu\s*tk|chu\s*tai\s*khoan|account\s*holder/i.test(k) || (/ten|ho ten|full\s*name/i.test(k) && !accusedName)) {
+      // Check if phone/ID is inside parentheses e.g. "Le trung nhan (0912345678)"
       const parenPhone = v.match(/\(\s*((?:0|\+?84)[35789]\d{8})\s*\)/);
       if (parenPhone) identifiers.push({ idType: 'PHONE', value: parenPhone[1] });
       const cleanOwner = v.replace(/\([^)]*\)/g, '').trim();
       if (cleanOwner && !/\*/.test(cleanOwner)) accusedName = cleanOwner;
-    } else if (/ngân hàng/i.test(k)) {
-      if (!/ngân hàng khác/i.test(v)) bankName = v;
-    } else if (/số tài khoản|stk/i.test(k) && !/\*/.test(v)) {
+    } else if (/ngan hang|bank/i.test(k)) {
+      if (!/ngan hang khac|other bank/i.test(foldVietnameseAscii(v))) bankName = v;
+    } else if (/so tai khoan|stk|account\s*number/i.test(k) && !/\*/.test(v)) {
       const digits = v.replace(/[^\d]/g, '');
       if (digits.length >= 6) bankAccount = digits;
-    } else if (/số điện thoại|sđt/i.test(k) && !/\*/.test(v)) {
+    } else if (/so dien thoai|sdt|phone/i.test(k) && !/\*/.test(v)) {
       identifiers.push({ idType: 'PHONE', value: v });
     } else if (/facebook/i.test(k)) {
       identifiers.push({ idType: 'FACEBOOK', value: v });
@@ -124,9 +127,9 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
       identifiers.push({ idType: 'TELEGRAM', value: v });
     } else if (/website|web/i.test(k)) {
       identifiers.push({ idType: 'WEBSITE', value: v });
-    } else if (/hạng mục/i.test(k)) {
+    } else if (/hang muc|category/i.test(k)) {
       categoryRaw = v;
-    } else if (/số tiền|chiếm đoạt|giá trị/i.test(k)) {
+    } else if (/so tien|chiem doat|gia tri|amount|loss/i.test(k)) {
       const parsedAmt = parseVietnameseAmountVnd(v);
       if (parsedAmt > 0) amountVnd = parsedAmt;
     }
@@ -156,13 +159,13 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
   if (identifiers.length === 0) return null;
 
   const slugId = url.split('/').pop()?.replace(/\.html$/i, '') || url;
-  const rawDesc = pairs['nội dung'] || pairs['nội dung tố cáo'] || '';
+  const rawDesc = pairs['noi dung'] || pairs['noi dung to cao'] || pairs['content'] || pairs['description'] || '';
   const descText = rawDesc
-    ? `${rawDesc}\n\nNguồn trích dẫn đối chiếu: ${url}`
-    : `${title || slugId} — Trích dẫn hồ sơ công khai từ admin.vn (${url})`;
+    ? `${rawDesc}\n\nSource reference URL: ${url}`
+    : `${title || slugId} — Public report citation from admin.vn (${url})`;
 
   let incidentDate: string | null = null;
-  const dateRaw = pairs['ngày tố cáo'] || pairs['ngày đăng'] || pairs['thời gian'] || '';
+  const dateRaw = pairs['ngay to cao'] || pairs['ngay dang'] || pairs['thoi gian'] || pairs['date'] || '';
   const dmyMatch = (dateRaw || bodyText).match(/\b(\d{2})\/(\d{2})\/(202\d)\b/);
   if (dmyMatch) {
     incidentDate = `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
@@ -173,7 +176,7 @@ export function parseAdminVnDetailHtml(url: string, html: string): UpsertReportI
     sourceExternalId: `admin_vn:${slugId}`,
     sourceUrl: url,
     category: inferReportCategory(`${categoryRaw}\n${title}\n${descText}`, identifiers),
-    title: title || `Hồ sơ tố cáo từ admin.vn (${slugId})`,
+    title: title || `Scam report from admin.vn (${slugId})`,
     accusedName,
     amountVnd,
     incidentDate,
@@ -207,7 +210,7 @@ export function parseAdminVietnamHtml(baseUrl: string, html: string, maxItems: n
       sourceUrl: link,
       category: inferReportCategory(text, ext.identifiers),
       title: text.slice(0, 140),
-      description: 'Trích dẫn chỉ mục tra cứu từ adminvietnam.vn. Xem bài gốc tại nguồn đối chiếu.',
+      description: 'Lookup index citation from adminvietnam.vn. See the original source for full details.',
       status: 'APPROVED',
       sourceVerification: 'SOURCE_VERIFIED',
       identifiers: ext.identifiers,
@@ -261,10 +264,10 @@ export function parseAdminVietnamBootstrapJson(payload: any, maxItems: number): 
       sourceExternalId: `adminvietnam:json_${idSlug}`,
       sourceUrl: r.code ? `https://adminvietnam.vn/scammer-detail?code=${encodeURIComponent(String(r.code))}` : 'https://adminvietnam.vn/scam-reports',
       category: inferReportCategory(`${title}\n${desc}`, identifiers),
-      title: title.slice(0, 180) || `Cảnh báo từ adminvietnam.vn (${idSlug})`,
+      title: title.slice(0, 180) || `Alert from adminvietnam.vn (${idSlug})`,
       accusedName: String(r.accusedName || r.scammerName || r.ownerName || '').trim() || null,
       amountVnd: typeof r.money === 'number' ? r.money : parseVietnameseAmountVnd(String(r.amount || r.money || 0)),
-      description: desc.slice(0, 2000) || 'Trích dẫn chỉ mục tra cứu từ adminvietnam.vn.',
+      description: desc.slice(0, 2000) || 'Lookup index citation from adminvietnam.vn.',
       status: isVerified ? 'APPROVED' : 'PENDING',
       sourceVerification: isVerified ? 'SOURCE_VERIFIED' : 'SOURCE_UNVERIFIED',
       identifiers,
@@ -293,8 +296,8 @@ export function parseCheckscamComVnHtml(baseUrl: string, html: string, maxItems:
       sourceExternalId: `checkscam_com_vn:${path.replace(/^\/(?:canh-bao|ho-so)\//, '').slice(0, 120)}`,
       sourceUrl: new URL(path, baseUrl).toString(),
       category: inferReportCategory(text, ext.identifiers),
-      title: text.slice(0, 160) || 'Cảnh báo từ checkscam.com.vn',
-      description: `Tổng hợp đối chiếu từ checkscam.com.vn (${path}).`,
+      title: text.slice(0, 160) || 'Alert from checkscam.com.vn',
+      description: `Aggregated reference from checkscam.com.vn (${path}).`,
       status: 'APPROVED',
       sourceVerification: 'SOURCE_VERIFIED',
       identifiers: ext.identifiers,
@@ -320,7 +323,7 @@ export function extractCheckscamComVnCaseLinks(html: string, maxItems: number): 
 
 /**
  * Parse checkscam.com.vn /ho-so/SC-YYYY-NNNNNN detail page:
- * Strictly separates "Đã kiểm duyệt" (APPROVED + SOURCE_VERIFIED) vs "Chờ duyệt" (PENDING + SOURCE_UNVERIFIED),
+ * Strictly separates Verified (APPROVED + SOURCE_VERIFIED) vs Pending Review (PENDING + SOURCE_UNVERIFIED),
  * and splits unmasked identifiers vs masked hints (e.g. VPBank 901*****868).
  */
 export function parseCheckscamComVnCaseDetailHtml(
@@ -332,10 +335,11 @@ export function parseCheckscamComVnCaseDetailHtml(
   const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   const title = stripHtmlTags(h1Match ? h1Match[1] : '').slice(0, 200);
   const cleanText = stripHtmlTags(html);
+  const foldedClean = foldVietnameseAscii(cleanText);
 
   const isPendingUnverified =
-    /Hồ sơ đang chờ kiểm duyệt|Hồ sơ chưa được kiểm duyệt|\bChờ duyệt\b/i.test(cleanText) &&
-    !/\bĐã kiểm duyệt\b[\s\S]{0,160}?(?:STK|Số điện thoại|Zalo|Website|Telegram|Facebook|bị tố)/i.test(cleanText);
+    /ho so dang cho kiem duyet|ho so chua duoc kiem duyet|\bcho duyet\b|\bpending review\b/i.test(foldedClean) &&
+    !/\bda kiem duyet\b[\s\S]{0,160}?(?:stk|so dien thoai|zalo|website|telegram|facebook|bi to|phone)/i.test(foldedClean);
 
   if (isPendingUnverified && !includePendingAsUnverified) {
     return null;
@@ -344,6 +348,7 @@ export function parseCheckscamComVnCaseDetailHtml(
   // Slice main case section to avoid footer/sidebar noise
   const mainStart = cleanText.indexOf(caseId);
   const mainSlice = mainStart >= 0 ? cleanText.slice(mainStart, mainStart + 3500) : cleanText.slice(0, 4500);
+  const foldedSlice = foldVietnameseAscii(mainSlice);
 
   const ext = extractIdentifiersAndHintsFromText(`${title}\n${mainSlice}`, {
     excludeHosts: ['checkscam.com.vn'],
@@ -352,19 +357,23 @@ export function parseCheckscamComVnCaseDetailHtml(
     return null;
   }
 
-  const lossMatch = mainSlice.match(/Thiệt\s*hại\s*([0-9][0-9.,]*\s*(?:tỷ|ty|triệu|trieu|tr|k|đ|vnđ|vnd)?)/i);
+  const lossMatch = foldedSlice.match(/(?:thiet\s*hai|loss)\s*([0-9][0-9.,]*\s*(?:ty|trieu|tr|k|vnd|d)?)/i);
   const amountVnd = lossMatch ? parseVietnameseAmountVnd(lossMatch[1]) : ext.detectedAmountVnd;
 
-  const formMatch = mainSlice.match(/Hình\s*thức\s*([^\n]{3,80}?)(?:\s+Sản\s*phẩm|\s+Thiệt\s*hại)/i);
-  const prodMatch = mainSlice.match(/Sản\s*phẩm\s*([^\n]{2,90}?)(?:\s+Thiệt\s*hại|\s+Ngày\s*gửi)/i);
+  const formMatch = mainSlice.match(
+    /(?:H\u00ecnh\s*th\u1ee9c|Hinh\s*thuc|Method)\s*([^\n]{3,80}?)(?:\s+(?:S\u1ea3n\s*ph\u1ea9m|San\s*pham|Product)|\s+(?:Thi\u1ec7t\s*h\u1ea1i|Thiet\s*hai|Loss))/i
+  );
+  const prodMatch = mainSlice.match(
+    /(?:S\u1ea3n\s*ph\u1ea9m|San\s*pham|Product)\s*([^\n]{2,90}?)(?:\s+(?:Thi\u1ec7t\s*h\u1ea1i|Thiet\s*hai|Loss)|\s+(?:Ng\u00e0y\s*g\u1eedi|Ngay\s*gui|Date))/i
+  );
   const summaryParts = [
     isPendingUnverified
-      ? '[Nguồn ngoài đang chờ duyệt - Chưa kết luận]'
-      : '[Đã kiểm duyệt bởi checkscam.com.vn]',
-    formMatch ? `Hình thức: ${formMatch[1].trim()}.` : '',
-    prodMatch ? `Sản phẩm/Giao dịch: ${prodMatch[1].trim()}.` : '',
-    ext.maskedHints.length > 0 ? `Định danh ghi nhận (che một phần): ${ext.maskedHints.map((h) => h.maskedDisplay).join(', ')}.` : '',
-    `Đối chiếu hồ sơ gốc tại: ${url}`,
+      ? '[External source pending moderation - Unverified]'
+      : '[Verified by checkscam.com.vn]',
+    formMatch ? `Method: ${formMatch[1].trim()}.` : '',
+    prodMatch ? `Product/Transaction: ${prodMatch[1].trim()}.` : '',
+    ext.maskedHints.length > 0 ? `Recorded identifiers (partially masked): ${ext.maskedHints.map((h) => h.maskedDisplay).join(', ')}.` : '',
+    `Original case reference: ${url}`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -374,7 +383,7 @@ export function parseCheckscamComVnCaseDetailHtml(
     sourceExternalId: `checkscam_com_vn:${caseId}`,
     sourceUrl: url,
     category: inferReportCategory(`${title}\n${formMatch?.[1] || ''}`, ext.identifiers),
-    title: title || `Hồ sơ ${caseId} từ checkscam.com.vn`,
+    title: title || `Case ${caseId} from checkscam.com.vn`,
     accusedName: ext.detectedAccusedName,
     amountVnd,
     description: summaryParts,
@@ -697,10 +706,10 @@ export async function syncExternalGdvsFromSource(
           gdvCode,
           displayName: name,
           avatarUrl: c.avatar || c.serviceImage || null,
-          serviceCategory: /free fire|game|liên quân/i.test(String(c.dichVu || '')) ? 'GAME_ACCOUNT' : 'MULTI_SERVICE',
+          serviceCategory: /free fire|game|lien quan/i.test(foldVietnameseAscii(String(c.dichVu || ''))) ? 'GAME_ACCOUNT' : 'MULTI_SERVICE',
           tier: fund >= 10_000_000 ? 'DIAMOND' : fund >= 3_000_000 ? 'GOLD' : 'SILVER',
           insuranceFundVnd: fund,
-          bioVi: `GDV đối chiếu từ adminvietnam.vn (${c.dichVu || 'Đa dịch vụ'}). Quỹ bảo hiểm lưu ký tại nguồn gốc.`,
+          bioVi: `Verified escrow profile synced from adminvietnam.vn (${c.dichVu || 'Multi-service'}). Insurance fund held at origin source.`,
           bioEn: `Verified escrow profile synced from adminvietnam.vn (${c.dichVu || 'Multi-service'}). Insurance fund held at origin source.`,
           sourceKey: 'ADMINVIETNAM_VN',
           sourceUrl: c.code ? `https://adminvietnam.vn/profile?code=${encodeURIComponent(String(c.code))}` : 'https://adminvietnam.vn/gdv',
@@ -745,7 +754,9 @@ export async function syncExternalGdvsFromSource(
         .bind(gdvCode)
         .first<{ id: string }>();
 
-      const fundMatch = clean.match(/(?:Quỹ\s*bảo\s*hiểm|Số\s*tiền\s*bảo\s*hiểm)\s*[:\-]?\s*([0-9][0-9.,]*\s*(?:triệu|tr|đ|vnđ)?)/i);
+      const fundMatch = foldVietnameseAscii(clean).match(
+        /(?:quy\s*bao\s*hiem|so\s*tien\s*bao\s*hiem|insurance\s*fund)\s*[:\-]?\s*([0-9][0-9.,]*\s*(?:trieu|tr|vnd|d)?)/i
+      );
       const fund = fundMatch ? parseVietnameseAmountVnd(fundMatch[1]) : 0;
 
       await upsertTrustedAdmin(
@@ -757,7 +768,7 @@ export async function syncExternalGdvsFromSource(
           serviceCategory: 'MULTI_SERVICE',
           tier: fund >= 10_000_000 ? 'DIAMOND' : fund >= 3_000_000 ? 'GOLD' : 'SILVER',
           insuranceFundVnd: fund,
-          bioVi: 'GDV đối chiếu từ danh sách bảo hiểm admin.vn. Quỹ bảo hiểm lưu ký tại nguồn gốc.',
+          bioVi: 'Verified escrow profile synced from admin.vn. Insurance fund held at origin source.',
           bioEn: 'Verified escrow profile synced from admin.vn. Insurance fund held at origin source.',
           sourceKey: 'ADMIN_VN',
           sourceUrl: pUrl,
@@ -807,7 +818,7 @@ export async function syncExternalDraftWarnings(
         `[Draft from ${sourceKey}] ${titleVi.slice(0, 170)}`,
         summaryVi.slice(0, 450),
         `Synced draft reference from ${sourceUrl}`,
-        `${contentVi.slice(0, 6000)}\n\nNguồn tham khảo gốc: ${sourceUrl}`,
+        `${contentVi.slice(0, 6000)}\n\nOriginal reference: ${sourceUrl}`,
         `${contentVi.slice(0, 6000)}\n\nOriginal reference: ${sourceUrl}`,
         sourceKey,
         sourceUrl

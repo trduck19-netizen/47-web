@@ -398,13 +398,13 @@ async function main() {
         ['GHTK', '88 Cau Giay, Ha Noi', 22000],
         ['GHTK', '88 Le Loi, District 1, Ho Chi Minh', 22000],
         ['GHTK', '88 Le Loi, District 1, HCMC', 22000],
-        ['GHTK', '88 Lê Lợi, Q.1, TP. HCM', 22000],
+        ['GHTK', '88 L\u00ea L\u1ee3i, Q.1, TP. HCM', 22000],
         ['GHTK', '88 Le Loi, TP-HCM', 22000],
         ['GHTK', '123 Tran Hung Dao, Ca Mau', 32000],
         ['GHTK', '123 Tran Hung Dao, Ha-Giang', 32000],
-        ['GHTK', '123 Tran Hung Dao, TP. Điện-Biên', 32000],
+        ['GHTK', '123 Tran Hung Dao, TP. \u0110i\u1ec7n-Bi\u00ean', 32000],
         ['VTP', '123 Le Loi, TP Ca Mau', 38000],
-        ['VTP', '123 Le Loi, Cà-Mau', 38000],
+        ['VTP', '123 Le Loi, C\u00e0-Mau', 38000],
       ] as const) {
         assert.equal(shippingService.calculateFee(carrier, addr), expected, `Client calculateFee(${carrier}, ${addr})`);
         assert.equal(computeAuthoritativeStandardShippingFee(carrier, addr), expected, `Backend standardFee(${carrier}, ${addr})`);

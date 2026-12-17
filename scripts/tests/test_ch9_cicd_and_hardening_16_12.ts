@@ -1,5 +1,5 @@
 /**
- * Suite #115 — Wave 1: Chặng 9 CI/CD Auto-Rollback, 5 Limit Reliefs, Locale Pack Split & Fail-Closed Guard
+ * Suite #115 — Wave 1: Phase 9 CI/CD Auto-Rollback, 5 Limit Reliefs, Locale Pack Split & Fail-Closed Guard
  *
  * Verifies:
  * 1. scripts/verify-pages-release.mjs: ipv4first, 7/8/40-char build ID matching, CLI retries, 401 auth_me_unauth.
@@ -45,7 +45,7 @@ async function step(name: string, fn: () => void | Promise<void>) {
 }
 
 async function run() {
-  console.log('\n=== Suite #115: Wave 1 — Chặng 9 CI/CD, 5 Limit Reliefs & Fail-Closed Guard ===');
+  console.log('\n=== Suite #115: Wave 1 — Phase 9 CI/CD, 5 Limit Reliefs & Fail-Closed Guard ===');
 
   await step('verify-pages-release.mjs fixes 7/8/40-char build ID matching, ipv4first, retries & 401 probe', () => {
     const src = readRepo('scripts/verify-pages-release.mjs');

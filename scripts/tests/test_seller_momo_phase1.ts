@@ -1,5 +1,5 @@
 /**
- * Automated Regression & Security Test Suite for Per-Seller Direct MoMo Gateway (Đợt 1 — 0066_seller_momo_v1)
+ * Automated Regression & Security Test Suite for Per-Seller Direct MoMo Gateway (Wave 1 — 0066_seller_momo_v1)
  * Covers:
  * 1. Migration 0066 DDL in d1_service.ts & verify-and-apply-d1-migrations.mjs + Rule 10.2 Fail-Closed AES-256-GCM
  * 2. Official MoMo API v2 canonical HMAC-SHA256 signing & createMomoPaymentSession (mock fetch + timeout fallback)

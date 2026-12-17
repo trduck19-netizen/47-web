@@ -1,5 +1,5 @@
 /**
- * Suite #97 — Chặng 5 Đợt 5.3: Hybrid Semantic Search (@cf/baai/bge-m3 + Vectorize topK: 24 + D1 RRF),
+ * Suite #97 — Phase 5 Wave 5.3: Hybrid Semantic Search (@cf/baai/bge-m3 + Vectorize topK: 24 + D1 RRF),
  * LEXICAL_ONLY graceful fallback ($0), Vector deleteByIds cleanup & PII-scrubbed Zero-Result Demand Stats
  */
 import assert from 'node:assert/strict';

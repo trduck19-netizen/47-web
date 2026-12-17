@@ -518,7 +518,7 @@ async function run() {
     request: new Request(`https://test.local/api/admin/seller-vouchers/${badId}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'REJECT', admin_note: 'Vi phạm quy tắc giá sàn' }),
+      body: JSON.stringify({ action: 'REJECT', admin_note: 'Violated floor-price policy' }),
     }),
     params: { id: badId },
     env,

@@ -301,7 +301,7 @@ async function main() {
   check('pricing_invalid_cost_reason', invalidCost.antiLossReason, 'INVALID_SUPPLIER_COST');
 
   // =========================================================================
-  // PART 5: D1 Migration 0050_supplier_connectors_v1 Position, Schema & Sửa Nhỏ 1
+  // PART 5: D1 Migration 0050_supplier_connectors_v1 Position, Schema & Minor Fix 1
   // =========================================================================
   const d1Source = fs.readFileSync(
     path.resolve(process.cwd(), 'functions/services/d1_service.ts'),
@@ -388,7 +388,7 @@ async function main() {
   );
 
   // =========================================================================
-  // PART 6: Admin API Auth, Selective Projection & Scope Registration (Mảnh 2)
+  // PART 6: Admin API Auth, Selective Projection & Scope Registration (Slice 2)
   // =========================================================================
   const storeState = {
     suppliers: [] as any[],
@@ -574,7 +574,7 @@ async function main() {
           if (!sup) return { success: true, meta: { changes: 0 } };
           rowObj = { id: binds[0], supplier_id: supId, entry_type: entryType, external_order_ref: ref, cost_core: binds[3] };
         }
-        // Enforce Sửa nhỏ 1: UNIQUE(supplier_id, external_order_ref, entry_type)
+        // Enforce Minor Fix 1: UNIQUE(supplier_id, external_order_ref, entry_type)
         const dup = storeState.ledger.some(
           (r) => r.supplier_id === supId && r.external_order_ref === ref && r.entry_type === entryType
         );
@@ -757,7 +757,7 @@ async function main() {
   check('scopes_registered_supplier_fulfillment_manage', apiKeysModSource.includes("'SUPPLIER_FULFILLMENT_MANAGE'"), true);
 
   // =========================================================================
-  // PART 7: PA2 Webhook Dispatch, Retry, Seller-Orders WaitUntil & Inventory Push (Mảnh 3)
+  // PART 7: PA2 Webhook Dispatch, Retry, Seller-Orders WaitUntil & Inventory Push (Slice 3)
   // =========================================================================
   const whRawSecret = 'whsec_test_partner_secret_123456';
   const whEncSecret = await encryptSupplierSecret(whRawSecret, apiEnv);
@@ -836,7 +836,7 @@ async function main() {
   check('pa2_inventory_push_unauth_401', invPushUnauth.status, 401);
 
   // =========================================================================
-  // PART 8: PA1 Sync, Credit Race Guard, Atomic Refund + Sửa Nhỏ 1, Affiliate Postback (Mảnh 4)
+  // PART 8: PA1 Sync, Credit Race Guard, Atomic Refund + Minor Fix 1, Affiliate Postback (Slice 4)
   // =========================================================================
   const supId = createJson.supplier.id;
   const syncRes = await syncExternalSupplierCatalog(statefulDb, apiEnv, supId, {
@@ -881,7 +881,7 @@ async function main() {
   check('pa1_credit_race_second_rejected', raceFailedExceeded, 1);
   check('pa1_credit_used_equals_70000', storeState.suppliers[0].credit_used_core, 70000);
 
-  // Idempotency guard test (Nhóm 2b): calling reserveSupplierCreditAtomic TWICE for the same (supplier_id, external_order_ref)
+  // Idempotency guard test (Group 2b): calling reserveSupplierCreditAtomic TWICE for the same (supplier_id, external_order_ref)
   // even when remaining credit limit (30,000 >= 20,000) could fit another debit MUST NOT deduct credit twice!
   const idemFirst = await reserveSupplierCreditAtomic(statefulDb, {
     supplierId: supId,
@@ -918,7 +918,7 @@ async function main() {
   // Reset back the extra 10,000 used by idempotency check so the refund check below still asserts clean restoration to 0
   storeState.suppliers[0].credit_used_core -= 10000;
 
-  // Atomic refundSupplierOrder + Sửa Nhỏ 1 test: ORDER_DEBIT + REFUND_CREDIT share external_order_ref 'EXT-ORD-999'
+  // Atomic refundSupplierOrder + Minor Fix 1 test: ORDER_DEBIT + REFUND_CREDIT share external_order_ref 'EXT-ORD-999'
   const refund1 = await refundSupplierOrder(statefulDb, {
     orderTable: 'orders',
     orderId: 'ord_sup_01',
@@ -934,7 +934,7 @@ async function main() {
   check('pa1_refund_buyer_credited_once', storeState.members[0].balance, 170000);
   check('pa1_refund_credit_restored_to_0', storeState.suppliers[0].credit_used_core, 0);
 
-  // Verify Sửa nhỏ 1: BOTH ORDER_DEBIT and REFUND_CREDIT rows exist for EXT-ORD-999!
+  // Verify Minor Fix 1: BOTH ORDER_DEBIT and REFUND_CREDIT rows exist for EXT-ORD-999!
   const sameRefEntries = storeState.ledger.filter((r) => r.external_order_ref === 'EXT-ORD-999');
   check(
     'pa1_sua_nho_1_debit_and_refund_same_ref_both_saved',
@@ -1011,7 +1011,7 @@ async function main() {
   );
 
   // =========================================================================
-  // PART 9: Bilingual Symmetry & Rule 9 Single-Screen Check (Mảnh 5)
+  // PART 9: Bilingual Symmetry & Rule 9 Single-Screen Check (Slice 5)
   // =========================================================================
   const viJson = {
     ...JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'src/locales/vi.json'), 'utf8')),
