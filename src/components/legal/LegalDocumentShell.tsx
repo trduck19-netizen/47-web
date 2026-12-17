@@ -107,10 +107,17 @@ function normalizeSearch(input: string): string {
     .trim();
 }
 
+function resolveCanonicalAcceptanceKey(storageKey: string): string {
+  return storageKey.startsWith('wcg_') ? `pine_${storageKey.slice(4)}` : storageKey;
+}
+
 function readStoredAcceptance(storageKey: string): StoredAcceptance | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(storageKey);
+    const canonicalKey = resolveCanonicalAcceptanceKey(storageKey);
+    const raw =
+      localStorage.getItem(canonicalKey) ||
+      (canonicalKey !== storageKey ? localStorage.getItem(storageKey) : null);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed.version === 'string' && typeof parsed.acceptedAt === 'string') {
@@ -537,7 +544,11 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
       serverRecorded,
     };
     try {
-      localStorage.setItem(storageKey, JSON.stringify(record));
+      const canonicalKey = resolveCanonicalAcceptanceKey(storageKey);
+      localStorage.setItem(canonicalKey, JSON.stringify(record));
+      if (canonicalKey !== storageKey) {
+        localStorage.removeItem(storageKey);
+      }
     } catch {}
     setStoredAcceptance(record);
     setIsSubmittingAcceptance(false);

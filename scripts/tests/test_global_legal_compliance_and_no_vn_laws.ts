@@ -461,6 +461,15 @@ async function main() {
       const bodyCustom: any = await resCustom.json();
       assert.equal(bodyCustom.data.version, 'v3.1', 'Explicit custom version v3.1 must be preserved');
       assert.equal(bodyCustom.data.effectiveDate, '2027-01-01', 'Explicit custom effectiveDate must be preserved');
+
+      const shellSrc = fs.readFileSync(
+        path.join(REPO_ROOT, 'src/components/legal/LegalDocumentShell.tsx'),
+        'utf8'
+      );
+      assert.ok(
+        shellSrc.includes('resolveCanonicalAcceptanceKey') && shellSrc.includes("`pine_${storageKey.slice(4)}`"),
+        'LegalDocumentShell must persist/read acceptance under canonical pine_* key so index.html wcg_->pine_ migration preserves acceptance across F5 reload'
+      );
     }
   );
 
