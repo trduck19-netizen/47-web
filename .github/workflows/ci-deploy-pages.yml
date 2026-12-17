@@ -51,10 +51,11 @@ jobs:
       - name: Run Rule 10 security scan (zero secrets)
         run: npm run check:rule10
 
-      - name: Run i18n, English-first guard, locale parity, log hygiene, report integrity & pre-commit guardrails
+      - name: Run i18n, English-first guard, legal-neutrality guard, locale parity, log hygiene, report integrity & pre-commit guardrails
         run: |
           npm run check:i18n
           npm run check:no-vietnamese
+          npm run check:legal-neutrality
           npm run check:locale-parity
           npm run check:utf8-logs
           npm run check:report-integrity

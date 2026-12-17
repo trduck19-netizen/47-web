@@ -226,10 +226,16 @@ async function run() {
     true
   );
 
-  const ragMomo = await retrieveKnowledgeChunks(db as any, 'thanh to\u00e1n Direct SePay MoMo ph\u00ed s\u00e0n bao nhi\u00eau?', { lang: 'vi', topK: 4 });
+  const ragDirectGateway = await retrieveKnowledgeChunks(
+    db as any,
+    'thanh to\u00e1n Direct Seller Gateway ph\u00ed s\u00e0n bao nhi\u00eau?',
+    { lang: 'vi', topK: 4 }
+  );
   check(
-    'Step 4: RAG retrieves Direct SePay / MoMo 0% commission payment policy',
-    ragMomo.hits.some((h) => /momo/i.test(`${h.title} ${h.excerpt}`) && /0%|direct/i.test(`${h.title} ${h.excerpt}`)),
+    'Step 4: RAG retrieves Verified Direct Seller Gateway 0% commission payment policy',
+    ragDirectGateway.hits.some(
+      (h) => /direct.*gateway|gateway/i.test(`${h.title} ${h.excerpt}`) && /0%|commission/i.test(`${h.title} ${h.excerpt}`)
+    ),
     true
   );
 

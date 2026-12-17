@@ -1592,7 +1592,7 @@ export async function updateAdminOrderShippingAuthoritative(
           cleanTracking,
           ctx.recipientName || 'Customer',
           ctx.recipientPhone || '0000000000',
-          ctx.recipientAddress || 'Vietnam',
+          ctx.recipientAddress || 'Not provided',
           500 * Math.max(1, ctx.quantity),
           ctx.shippingFee,
           mappedShipRowStatus,

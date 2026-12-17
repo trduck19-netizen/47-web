@@ -11,6 +11,8 @@
  * 5. `schema/d1_prod_schema.sql` is missing or contains `INSERT INTO` row data leaks.
  * 6. `scripts/check-rule10-secrets.cjs` detects any hardcoded secret/token.
  * 7. `scripts/check-release-report-integrity.mjs` catches RC-4 cold-review count mismatches or uncited live probe claims.
+ * 8. `scripts/check-no-vietnamese.mjs` detects any Vietnamese diacritic outside the 7 allowlisted VI locale packs.
+ * 9. `scripts/check-legal-neutrality.mjs` detects any Vietnam-specific laws/decrees/MOIT/agency lock-in in legal/SEO/locales.
  */
 
 import fs from 'node:fs';
@@ -165,6 +167,21 @@ export function runPreCommitGuard(options = {}) {
     summary.noVietnameseGuard = noVi.status === 0 ? 'PASS' : 'FAIL';
     if (noVi.status !== 0) {
       errors.push(`English-first guard (check:no-vietnamese) failed:\n${(noVi.stdout || '') + (noVi.stderr || '')}`);
+    }
+  }
+
+  // 9. EU & Global Legal Neutrality Guard (zero Vietnam-specific laws/decrees/MOIT/agency lock-in)
+  const skipLegalNeutralityProcess = Boolean(options.skipLegalNeutralityProcess);
+  const legalNeutralityScript = path.join(rootDir, 'scripts', 'check-legal-neutrality.mjs');
+  if (!skipLegalNeutralityProcess && fs.existsSync(legalNeutralityScript)) {
+    const ln = spawnSync(process.execPath, [legalNeutralityScript, '--summary'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    summary.legalNeutralityGuard = ln.status === 0 ? 'PASS' : 'FAIL';
+    if (ln.status !== 0) {
+      errors.push(`Legal neutrality guard (check:legal-neutrality) failed:\n${(ln.stdout || '') + (ln.stderr || '')}`);
     }
   }
 

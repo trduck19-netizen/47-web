@@ -1,11 +1,13 @@
 /**
- * Universal Mall — Bilingual Support Center & FAQ Knowledge Base (5 Categories, 18 Practical Q&As)
+ * Universal Mall — Global Support Center & FAQ Knowledge Base (5 Categories, 18 Practical Q&As)
  *
- * Strictly reflects live Universal Mall workflows:
- * - Multi-industry shopping (Physical + Digital AUTO_VAULT + Licensed Games/Utilities)
- * - Trust Score (70/75 initial), Scam Risk (SAFE/CAUTION/HIGH/BLOCKED), 2-tier Shopee Vouchers
- * - 48h digital / 168h physical escrow, GHTK/GHN/Viettel Post, Direct SePay/MoMo 0%, Daily Billing
- * - User AI API Keys (wcg_ai_usr_*), On-platform Live Support Chat & Hotline
+ * Strictly reflects live Universal Mall workflows & international commerce/privacy safeguards:
+ * - Multi-industry shopping (Physical + Digital AUTO_VAULT + Licensed Digital Products & Utilities)
+ * - Trust Score (70/75 initial, 5 tiers), Scam Risk (SAFE/CAUTION/HIGH/BLOCKED), 2-tier Voucher stacking
+ * - 48h digital / 168h physical escrow, supported regional/international logistics partners,
+ *   Verified Direct Seller Gateways (0% platform commission), Daily Billing (Trust >= 60)
+ * - User AI API Keys (wcg_ai_usr_*), global data-subject rights, Notice-and-Action reporting,
+ *   On-platform Live Support Chat & Hotline
  */
 
 import { interpolateLegalTokens, type LegalBrandVars, type LegalLang } from './legalTypes';
@@ -49,195 +51,171 @@ interface RawSupportCategorySpec {
   }>;
 }
 
+function makeBilingualCategory(spec: {
+  id: SupportCategoryGroup['id'];
+  title: string;
+  subtitle: string;
+  items: Array<{ id: string; q: string; a: string }>;
+}): RawSupportCategorySpec {
+  return {
+    id: spec.id,
+    titleVi: spec.title,
+    titleEn: spec.title,
+    subtitleVi: spec.subtitle,
+    subtitleEn: spec.subtitle,
+    items: spec.items.map((item) => ({
+      id: item.id,
+      qVi: item.q,
+      qEn: item.q,
+      aVi: item.a,
+      aEn: item.a,
+    })),
+  };
+}
+
 const RAW_SUPPORT_CATEGORIES: RawSupportCategorySpec[] = [
-  {
+  makeBilingualCategory({
     id: 'buyers',
-    titleVi: 'For Buyers',
-    titleEn: 'For Buyers',
-    subtitleVi: 'Choosing verified shops, instant 0s Vault delivery, and 2-tier voucher stacking.',
-    subtitleEn: 'Choosing verified shops, instant 0s Vault delivery, and 2-tier voucher stacking.',
+    title: 'For Buyers',
+    subtitle: 'Choosing verified shops, instant 0s Vault delivery, and 2-tier voucher stacking.',
     items: [
       {
         id: 'buyer-safe-shop',
-        qVi: 'How do I verify a Seller’s trustworthiness before placing an order?',
-        qEn: 'How do I verify a Seller’s trustworthiness before placing an order?',
-        aVi: 'Every product and store page displays the Seller’s Trust Score (0–100), verified buyer reviews, live stock count, and Scam Risk status. Prefer TRUSTED/DIAMOND stores and always review warranty terms before checkout.',
-        aEn: 'Every product and store page displays the Seller’s Trust Score (0–100), verified buyer reviews, live stock count, and Scam Risk status. Prefer TRUSTED/DIAMOND stores and always review warranty terms before checkout.',
+        q: 'How do I verify a Seller’s trustworthiness before placing an order?',
+        a: 'Every product and store page displays the Seller’s Trust Score (0-100), verified buyer reviews, live real stock count, and Scam Risk status. Prefer TRUSTED/DIAMOND stores and always review upfront pricing and warranty terms before checkout.',
       },
       {
         id: 'buyer-receive-code',
-        qVi: 'Where do I receive purchased digital codes, license keys, or accounts?',
-        qEn: 'Where do I receive purchased digital codes, license keys, or accounts?',
-        aVi: 'For automated digital items (AUTO_VAULT), credentials decrypt and appear instantly (0s) inside "My Code Vault / Orders" right after payment. For manual items, track progress and keep all chat/proof inside the on-platform Messaging Center.',
-        aEn: 'For automated digital items (AUTO_VAULT), credentials decrypt and appear instantly (0s) inside "My Code Vault / Orders" right after payment. For manual items, track progress and keep all chat/proof inside the on-platform Messaging Center.',
+        q: 'Where do I receive purchased digital codes, license keys, or accounts?',
+        a: 'For automated digital items (AUTO_VAULT), credentials decrypt via AES-256-GCM and appear instantly (0s) with zero shipping fee inside "My Code Vault / Orders" right after payment. For manual items, track progress and keep all chat and proof inside the on-platform Messaging Center.',
       },
       {
         id: 'buyer-voucher-stack',
-        qVi: 'How does Voucher stacking work on {brandName}?',
-        qEn: 'How does Voucher stacking work on {brandName}?',
-        aVi: 'We follow Shopee-style 2-tier stacking: each order can combine up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store Voucher) simultaneously.',
-        aEn: 'We follow Shopee-style 2-tier stacking: each order can combine up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store Voucher) simultaneously.',
+        q: 'How does Voucher stacking work on {brandName}?',
+        a: 'We support 2-tier voucher stacking: each order can combine up to one (1) Free-Shipping Voucher plus one (1) eligible Order Discount Voucher (Platform or Store Voucher) simultaneously, calculated independently without dropping below zero.',
       },
       {
         id: 'buyer-direct-vs-escrow',
-        qVi: 'How does {coreUnitName} Wallet checkout differ from a Seller’s Direct SePay / MoMo?',
-        qEn: 'How does {coreUnitName} Wallet checkout differ from a Seller’s Direct SePay / MoMo?',
-        aVi: '{coreUnitName} Wallet checkouts route through platform escrow (48h digital / 168h physical protection). Direct SePay/MoMo settles directly to the Seller (0% platform commission), where the Seller handles direct refunds while the platform audits proof and enforces Trust penalties if violated.',
-        aEn: '{coreUnitName} Wallet checkouts route through platform escrow (48h digital / 168h physical protection). Direct SePay/MoMo settles directly to the Seller (0% platform commission), where the Seller handles direct refunds while the platform audits proof and enforces Trust penalties if violated.',
+        q: 'How does {coreUnitName} Wallet checkout differ from a Verified Direct Seller Gateway?',
+        a: '{coreUnitName} Wallet checkouts route through platform escrow (48h digital / 168h physical protection). Verified Direct Seller Gateways settle directly to the Seller via supported payment gateways or instant bank/QR rails (0% platform commission), where the Seller handles direct refunds while the platform audits proof and enforces Trust penalties if violated.',
       },
     ],
-  },
-  {
+  }),
+  makeBilingualCategory({
     id: 'sellers',
-    titleVi: 'Sellers & Store Setup',
-    titleEn: 'Sellers & Store Setup',
-    subtitleVi: 'Opening your store, AUTO_VAULT uploads, 2-layer AI moderation, and growth tools.',
-    subtitleEn: 'Opening your store, AUTO_VAULT uploads, 2-layer AI moderation, and growth tools.',
+    title: 'Sellers & Store Setup',
+    subtitle: 'Opening your store, AUTO_VAULT uploads, 2-Layer AI Moderation, and growth tools.',
     items: [
       {
         id: 'seller-open-store',
-        qVi: 'How do I open a store and publish my first product?',
-        qEn: 'How do I open a store and publish my first product?',
-        aVi: 'Click "Open a Store" (/en/seller), complete your storefront profile, choose Physical or Digital product type, fill in an honest title, price, real stock, clear images, and warranty terms, then publish.',
-        aEn: 'Click "Open a Store" (/en/seller), complete your storefront profile, choose Physical or Digital product type, fill in an honest title, price, real stock, clear images, and warranty terms, then publish.',
+        q: 'How do I open a store and publish my first product?',
+        a: 'Click "Open a Store" (/en/seller), complete your verified storefront identity and contact profile, choose Physical or Digital product type, enter an accurate title, total upfront price, real stock, clear images, and warranty terms, then publish.',
       },
       {
         id: 'seller-ai-moderation',
-        qVi: 'Why might a new listing be held for review under 2-Layer AI Moderation?',
-        qEn: 'Why might a new listing be held for review under 2-Layer AI Moderation?',
-        aVi: 'Every listing passes through our 2-layer AI filter checking banned goods (Article 09) and off-platform contact steering (phone/Zalo/Telegram). Keep copy accurate with real stock and no external payment links for fast approval.',
-        aEn: 'Every listing passes through our 2-layer AI filter checking banned goods (Article 09) and off-platform contact steering (phone/Zalo/Telegram). Keep copy accurate with real stock and no external payment links for fast approval.',
+        q: 'Why might a new listing be held for review under 2-Layer AI Moderation?',
+        a: 'Every listing passes through our 2-Layer AI Moderation pipeline checking prohibited goods and safety rules (Article 09) as well as off-platform steering (phone numbers or external messaging apps). Keep copy accurate with real stock and no external payment links for fast approval; held listings receive a written Statement of Reasons and human-review appeal option.',
       },
       {
         id: 'seller-autovault-direct',
-        qVi: 'How do I load AUTO_VAULT digital stock and enable 0% Direct SePay / MoMo?',
-        qEn: 'How do I load AUTO_VAULT digital stock and enable 0% Direct SePay / MoMo?',
-        aVi: 'Inside Seller Portal (/en/seller), open Code Vault to upload digital lines (automatically encrypted via AES-256-GCM and synced to real inventory). To accept 0% commission direct payments, configure your verified SePay or MoMo webhook inside Seller Payment Settings.',
-        aEn: 'Inside Seller Portal (/en/seller), open Code Vault to upload digital lines (automatically encrypted via AES-256-GCM and synced to real inventory). To accept 0% commission direct payments, configure your verified SePay or MoMo webhook inside Seller Payment Settings.',
+        q: 'How do I load AUTO_VAULT digital stock and enable a 0% Verified Direct Seller Gateway?',
+        a: 'Inside Seller Portal (/en/seller), open Code Vault to upload digital items (automatically encrypted via AES-256-GCM and synced to real inventory). To accept 0% platform commission direct payments, configure your verified payment gateway or instant bank/QR webhook inside Seller Payment Settings.',
       },
       {
         id: 'seller-affiliate-vouchers',
-        qVi: 'How do Inter-Shop Affiliate reselling and Store Vouchers work?',
-        qEn: 'How do Inter-Shop Affiliate reselling and Store Vouchers work?',
-        aVi: 'Inter-Shop Affiliate lets approved stores resell partner products with up to a 500% markup cap and automatic pause-on-loss protection. You can also create Store Vouchers inside Seller Portal to boost conversions.',
-        aEn: 'Inter-Shop Affiliate lets approved stores resell partner products with up to a 500% markup cap and automatic pause-on-loss protection. You can also create Store Vouchers inside Seller Portal to boost conversions.',
+        q: 'How do Inter-Shop Affiliate reselling and Store Vouchers work?',
+        a: 'Inter-Shop Affiliate lets approved stores resell partner products with up to a 500% markup cap and automatic pause-on-loss protection. You can also create Store Vouchers inside Seller Portal to run transparent promotions.',
       },
     ],
-  },
-  {
+  }),
+  makeBilingualCategory({
     id: 'orders_disputes',
-    titleVi: 'Orders, Shipping & Disputes',
-    titleEn: 'Orders, Shipping & Disputes',
-    subtitleVi: '48h/168h escrow, GHTK/GHN/Viettel Post tracking, and dispute refund workflow.',
-    subtitleEn: '48h/168h escrow, GHTK/GHN/Viettel Post tracking, and dispute refund workflow.',
+    title: 'Orders, Shipping & Disputes',
+    subtitle: '48h/168h escrow, live shipment tracking with supported logistics partners, and dispute refund workflow.',
     items: [
       {
         id: 'order-escrow-window',
-        qVi: 'When do the 48-hour and 168-hour escrow protection windows start?',
-        qEn: 'When do the 48-hour and 168-hour escrow protection windows start?',
-        aVi: 'For digital products, the 48-hour hold begins when credentials deliver to your Vault. For physical goods, the 168-hour (7-day) window starts once the courier marks the parcel delivered. Seller payout stays locked throughout this window.',
-        aEn: 'For digital products, the 48-hour hold begins when credentials deliver to your Vault. For physical goods, the 168-hour (7-day) window starts once the courier marks the parcel delivered. Seller payout stays locked throughout this window.',
+        q: 'When do the 48-hour and 168-hour escrow protection windows start?',
+        a: 'For digital products, the 48-hour hold (configurable 24-72h by warranty) begins when credentials deliver to your Vault. For physical goods, the 168-hour (7-day) window starts once the carrier marks the parcel delivered. Seller payout stays locked throughout this window.',
       },
       {
         id: 'order-shipping-tracking',
-        qVi: 'Where can I track GHTK, GHN, or Viettel Post shipments for physical orders?',
-        qEn: 'Where can I track GHTK, GHN, or Viettel Post shipments for physical orders?',
-        aVi: 'Open Orders in your Account dashboard to view tracking numbers and live carrier milestones synced automatically from GHTK, GHN, and Viettel Post webhooks.',
-        aEn: 'Open Orders in your Account dashboard to view tracking numbers and live carrier milestones synced automatically from GHTK, GHN, and Viettel Post webhooks.',
+        q: 'Where can I track physical shipments from supported logistics partners?',
+        a: 'Open Orders in your Account dashboard to view tracking numbers and live transit milestones synced automatically via webhooks from our supported regional and international logistics partners.',
       },
       {
         id: 'order-video-proof',
-        qVi: 'What evidence should I prepare if an order is defective or not as described?',
-        qEn: 'What evidence should I prepare if an order is defective or not as described?',
-        aVi: 'Record continuous, unedited video: all 6 parcel sides, shipping label, and unboxing for physical orders; or full screen video from opening your Code Vault through first login/activation with system clock and error shown for digital items.',
-        aEn: 'Record continuous, unedited video: all 6 parcel sides, shipping label, and unboxing for physical orders; or full screen video from opening your Code Vault through first login/activation with system clock and error shown for digital items.',
+        q: 'What evidence should I prepare if an order is defective or not as described?',
+        a: 'Record continuous, unedited video: all 6 parcel sides, shipping label, and unboxing for physical orders; or full screen video from opening your Code Vault through first login/activation with system clock and error shown for digital items.',
       },
       {
         id: 'order-open-dispute',
-        qVi: 'When should I open a dispute and how long does a refund take?',
-        qEn: 'When should I open a dispute and how long does a refund take?',
-        aVi: 'Open a dispute within the 48h/168h escrow window if undelivered, invalid, or unresolved in order chat. Escrow release freezes immediately for admin audit; verified claims refund 100% back to your {coreUnitName} Wallet.',
-        aEn: 'Open a dispute within the 48h/168h escrow window if undelivered, invalid, or unresolved in order chat. Escrow release freezes immediately for admin audit; verified claims refund 100% back to your {coreUnitName} Wallet.',
+        q: 'When should I open a dispute and how long does a refund take?',
+        a: 'Open a dispute within the 48h/168h escrow window if undelivered, invalid, or unresolved in order chat. Escrow release freezes immediately for admin audit with a written Statement of Reasons; verified claims refund 100% back to your {coreUnitName} Wallet, with internal appeal and out-of-court dispute settlement available if contested.',
       },
     ],
-  },
-  {
+  }),
+  makeBilingualCategory({
     id: 'wallet_payments',
-    titleVi: '{coreUnitName} Wallet, Payments & Payouts',
-    titleEn: '{coreUnitName} Wallet, Payments & Payouts',
-    subtitleVi: 'Instant 0s VietQR top-ups, automated reconciliation, seller withdrawals, and Daily Billing.',
-    subtitleEn: 'Instant 0s VietQR top-ups, automated reconciliation, seller withdrawals, and Daily Billing.',
+    title: '{coreUnitName} Wallet, Payments & Payouts',
+    subtitle: 'Instant top-ups via supported payment rails, automated reconciliation, seller withdrawals, and Daily Billing.',
     items: [
       {
         id: 'wallet-topup',
-        qVi: 'How long does a VietQR / SePay {coreUnitName} Wallet top-up take to credit?',
-        qEn: 'How long does a VietQR / SePay {coreUnitName} Wallet top-up take to credit?',
-        aVi: 'Reconciliation runs automatically 24/7. Transfer the exact amount with the exact memo shown on your Wallet QR code to credit within seconds (0–30s). If the transfer memo was omitted, message Live Support with your receipt.',
-        aEn: 'Reconciliation runs automatically 24/7. Transfer the exact amount with the exact memo shown on your Wallet QR code to credit within seconds (0–30s). If the transfer memo was omitted, message Live Support with your receipt.',
+        q: 'How long does an instant bank/QR or payment gateway {coreUnitName} Wallet top-up take to credit?',
+        a: 'Reconciliation runs automatically 24/7 across supported payment gateways and instant bank/QR rails. Transfer the exact amount in supported settlement currencies with the exact payment reference shown on your Wallet deposit screen to credit within seconds (0-30s). If the reference was omitted, message Live Support with your receipt.',
       },
       {
         id: 'wallet-seller-payout',
-        qVi: 'How do Seller bank withdrawals work and what is the security review threshold?',
-        qEn: 'How do Seller bank withdrawals work and what is the security review threshold?',
-        aVi: 'Once escrowed funds become available, Sellers request withdrawals to their verified bank account. Requests of 500 {coreUnitName} or more pass through administrative security review before bank settlement.',
-        aEn: 'Once escrowed funds become available, Sellers request withdrawals to their verified bank account. Requests of 500 {coreUnitName} or more pass through administrative security review before bank settlement.',
+        q: 'How do Seller withdrawals work and what is the security review threshold?',
+        a: 'Once escrowed funds become available, Sellers request withdrawals to their verified payout account. Requests of 500 {coreUnitName} or more pass through administrative security and AML review before settlement.',
       },
       {
         id: 'wallet-daily-billing',
-        qVi: 'What is required to use Recurring / Daily Postpaid Billing?',
-        qEn: 'What is required to use Recurring / Daily Postpaid Billing?',
-        aVi: 'Postpaid Daily Billing (POSTPAID_DAILY) requires a minimum Buyer Trust Score of 60. Automated pre-expiry reminders fire via In-app alerts, Chat, and Telegram so you can renew before suspension.',
-        aEn: 'Postpaid Daily Billing (POSTPAID_DAILY) requires a minimum Buyer Trust Score of 60. Automated pre-expiry reminders fire via In-app alerts, Chat, and Telegram so you can renew before suspension.',
+        q: 'What is required to use Recurring / Daily Postpaid Billing?',
+        a: 'Postpaid Daily Billing (POSTPAID_DAILY) requires a minimum Buyer Trust Score of 60. Automated pre-expiry reminders fire via In-app alerts, on-platform Messaging Center, configured notification bots, and signed HMAC Webhooks so you can renew before suspension.',
       },
     ],
-  },
-  {
+  }),
+  makeBilingualCategory({
     id: 'account_security',
-    titleVi: 'Account, Security & AI API Keys',
-    titleEn: 'Account, Security & AI API Keys',
-    subtitleVi: 'Account hygiene, personal AI API keys (wcg_ai_usr_*), and Scam Risk appeals.',
-    subtitleEn: 'Account hygiene, personal AI API keys (wcg_ai_usr_*), and Scam Risk appeals.',
+    title: 'Account, Privacy, Safety & AI API Keys',
+    subtitle: 'Account hygiene, global data-subject rights, personal AI API keys (wcg_ai_usr_*), illegal content reporting, and appeals.',
     items: [
       {
         id: 'sec-keep-safe',
-        qVi: 'How do I protect my account and avoid off-platform scams?',
-        qEn: 'How do I protect my account and avoid off-platform scams?',
-        aVi: 'Use a unique strong password, secure your email, never share login tokens or OTPs, and reject any invitation to pay privately via Zalo/Telegram for discounted off-platform deals.',
-        aEn: 'Use a unique strong password, secure your email, never share login tokens or OTPs, and reject any invitation to pay privately via Zalo/Telegram for discounted off-platform deals.',
+        q: 'How do I protect my account, exercise privacy rights, and avoid off-platform scams?',
+        a: 'Use a unique strong password, secure your email, never share login tokens or OTPs, and reject any invitation to pay privately via external messaging apps for off-platform deals. To exercise global data-subject rights (access, rectification, machine-readable data export, erasure once orders and balances settle, opt-out, or GPC/DNT preferences), submit a verified request via Live Support Chat or our Privacy Contact for a response within 03 business days.',
       },
       {
         id: 'sec-ai-api-keys',
-        qVi: 'What safety limits protect Personal AI API Keys (wcg_ai_usr_*)?',
-        qEn: 'What safety limits protect Personal AI API Keys (wcg_ai_usr_*)?',
-        aVi: 'Personal AI keys disable wallet spend by default, store only SHA-256 hashes server-side, and cap access at 3 devices and 600 req/min. Enabling wallet scope requires an explicit daily spend cap and can be revoked in one click.',
-        aEn: 'Personal AI keys disable wallet spend by default, store only SHA-256 hashes server-side, and cap access at 3 devices and 600 req/min. Enabling wallet scope requires an explicit daily spend cap and can be revoked in one click.',
+        q: 'What safety limits protect Personal AI API Keys (wcg_ai_usr_*)?',
+        a: 'Personal AI keys disable wallet spend by default, store only SHA-256 hashes server-side, and cap access at 3 devices (configurable by the key owner) and 600 req/min. Enabling wallet scope requires an interactive authenticated web session and an explicit daily spend cap, and keys can be revoked in one click.',
       },
       {
         id: 'sec-scam-risk-appeal',
-        qVi: 'What should I do if my store or account receives an inaccurate Scam Risk flag?',
-        qEn: 'What should I do if my store or account receives an inaccurate Scam Risk flag?',
-        aVi: 'Open "Live Support Chat" below and submit proof of legitimate ownership/resolution. Administrators will audit and clear/expire the report (EXPIRE) with a full audit log, immediately recalculating your shop risk score.',
-        aEn: 'Open "Live Support Chat" below and submit proof of legitimate ownership/resolution. Administrators will audit and clear/expire the report (EXPIRE) with a full audit log, immediately recalculating your shop risk score.',
+        q: 'How do I report illegal or abusive content or appeal a Scam Risk or moderation decision?',
+        a: 'To submit a Notice-and-Action report for illegal goods, unsafe items, IP infringement, or abusive messages/reviews, or to appeal an inaccurate Scam Risk flag or automated moderation decision, open "Live Support Chat" below with the listing/chat ID and supporting proof. Impacted users receive a written Statement of Reasons, impartial human-reviewed appeal (cleared risk flags record EXPIRE and recalculate scores immediately), and access to independent out-of-court dispute settlement.',
       },
     ],
-  },
+  }),
 ];
 
 const RAW_QUICK_STEPS_EN: Array<{ step: string; title: string; desc: string }> = [
   {
     step: '01',
     title: 'Verify Shop & Live Inventory',
-    desc: 'Check Seller Trust Score, Scam Risk badge, and real buyer reviews before placing your order.',
+    desc: 'Check Seller Trust Score, Scam Risk badge, and verified buyer reviews before placing your order.',
   },
   {
     step: '02',
     title: 'Pay Safely via Protected Channels',
-    desc: 'Use {coreUnitName} Wallet (48h digital / 168h physical escrow) or Direct SePay / MoMo (COD coming soon).',
+    desc: 'Use {coreUnitName} Wallet (48h digital / 168h physical escrow) or a Verified Direct Seller Gateway across supported payment rails (COD expanding for supported zones).',
   },
   {
     step: '03',
     title: 'Receive Instantly & Stay Protected',
-    desc: 'Access 0s codes in your Vault or track courier parcels; keep all chat and disputes on-platform.',
+    desc: 'Access 0s codes in your Vault or track shipments from supported logistics partners; keep all chat and disputes on-platform.',
   },
 ];
 

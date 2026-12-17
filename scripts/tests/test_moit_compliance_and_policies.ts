@@ -1,6 +1,6 @@
 /**
- * Automated Verification Suite for Vietnam MOIT E-Commerce Compliance,
- * Legal Entity SSOT Parity, 6 Independent Policy Pages & Anti-Fake MOIT Badge Guard.
+ * Automated Verification Suite for Global E-Commerce Regulatory Compliance Seal,
+ * Legal Entity SSOT Parity, 6 Independent Policy Pages & Anti-Fake Compliance Seal Guard.
  *
  * Run: npm run test:moit-policies
  */
@@ -64,17 +64,17 @@ function createMockD1(sqlite: DatabaseSync) {
 const SAMPLE_SSOT_VARS: LegalBrandVars = {
   brandName: 'Pine Universal Mall',
   coreUnitName: 'Core',
-  hotline: '0900.000.001',
+  hotline: '+1-800-555-0199',
   supportEmail: 'legal.sample@example.com',
-  zaloUrl: 'https://zalo.me/0900000001',
+  zaloUrl: '',
   telegramUrl: 'https://t.me/example',
   siteUrl: 'https://universal-mall-shop.pages.dev',
-  legalEntityName: 'CONG TY TNHH MAU UNIVERSAL MALL',
-  taxCode: '0109999999',
-  businessLicenseIssuer: 'So KH&DT TP. Ho Chi Minh',
-  businessLicenseDate: '05/12/2026',
-  legalAddress: '123 Duong Mau, Quan 1, TP. Ho Chi Minh',
-  legalRepresentative: 'Nguyen Van Mau',
+  legalEntityName: 'UNIVERSAL MALL SAMPLE COMMERCE LLC',
+  taxCode: 'REG-2026-999999',
+  businessLicenseIssuer: 'Official Corporate Affairs Registry',
+  businessLicenseDate: '2026-12-05',
+  legalAddress: '123 Commerce Plaza, Suite 400, Central Business District',
+  legalRepresentative: 'Alex Morgan',
 };
 
 const FORBIDDEN_BRAND_STRINGS = [
@@ -95,7 +95,7 @@ async function runTest(name: string, fn: () => void | Promise<void>) {
 }
 
 async function main() {
-  console.log('\n=== MOIT Compliance, Legal SSOT, 6 Independent Policy Pages & Anti-Fake Logo Guard Suite ===\n');
+  console.log('\n=== Regulatory Compliance Seal, Legal SSOT, 6 Independent Policy Pages & Anti-Fake Seal Guard Suite ===\n');
 
   await runTest('T1: All 5 new Commerce Policies VI/EN symmetry, real Universal Mall specs & SSOT offline HTML', () => {
     assert.equal(ALL_COMMERCE_POLICY_TYPES.length, 5);
@@ -128,7 +128,7 @@ async function main() {
 
       const offlineVi = buildCommercePolicyOfflineHtml(policyType, 'vi', viDoc, {
         ...SAMPLE_SSOT_VARS,
-        legalEntityName: 'CONG TY <script>alert(1)</script> MAU',
+        legalEntityName: 'SAMPLE <script>alert(1)</script> COMMERCE LLC',
       });
       assert.ok(!offlineVi.includes('<script>alert(1)</script>'), `XSS not escaped in ${policyType}`);
       assert.ok(offlineVi.includes(spec.canonicalPathVi));
@@ -151,13 +151,13 @@ async function main() {
 
     const rawInput = {
       brandName: 'Pine Universal Mall',
-      legalEntityName: '  CONG TY TNHH DEMO <b>1</b>  ',
-      taxCode: '0101234567',
-      businessLicenseIssuer: 'So KH&DT Ha Noi',
-      businessLicenseDate: '05/12/2026',
-      legalAddress: '100 Duong Demo, Ha Noi',
-      legalRepresentative: 'Tran Van Demo',
-      supportHotline: '0900.000.001',
+      legalEntityName: '  SAMPLE COMMERCE DEMO <b>1</b>  ',
+      taxCode: 'REG-2026-123456',
+      businessLicenseIssuer: 'Official Business Registry Authority',
+      businessLicenseDate: '2026-12-05',
+      legalAddress: '100 Commerce Avenue, Metro Center',
+      legalRepresentative: 'Jordan Taylor',
+      supportHotline: '+1-800-555-0199',
       supportEmail: 'demo@example.com',
     };
 
@@ -180,55 +180,64 @@ async function main() {
     assert.ok(filingCopy.includes(clientNorm.supportEmail));
   });
 
-  await runTest('T3: Strict Anti-Fake MOIT Badge Guard (fail-closed + zero unofficial BCT assets in repo)', () => {
-    // 1. Default config MUST NOT render any MOIT badge
+  await runTest('T3: Strict Anti-Fake Compliance Seal Guard (HTTPS-only public registry URL, fail-closed, zero unofficial assets)', () => {
+    // 1. Default config MUST NOT render any compliance seal badge
     assert.equal(serverShouldRenderMoit(SERVER_DEFAULT_BRAND), false);
     assert.equal(clientShouldRenderMoit(CLIENT_DEFAULT_BRAND), false);
 
-    // 2. Accepts official online.gov.vn (https/http) and rejects spoofed/non-MOIT/unsafe URLs
-    assert.equal(serverIsValidMoitUrl('https://online.gov.vn/Home/WebDetails/12345'), true);
-    assert.equal(clientIsValidMoitUrl('https://www.online.gov.vn/Home/WebDetails/12345'), true);
-    assert.equal(serverIsValidMoitUrl('http://online.gov.vn/Home/WebDetails/12345'), true);
-    assert.equal(serverIsValidMoitUrl('ftp://online.gov.vn/Home/WebDetails/12345'), false);
-    assert.equal(serverIsValidMoitUrl('https://fake-online.gov.vn.evil.com/badge'), false);
-    assert.equal(clientIsValidMoitUrl('https://example.com/online.gov.vn'), false);
+    // 2. Accepts valid public HTTPS regulatory registry URLs and rejects HTTP/private/local/unsafe URLs
+    assert.equal(serverIsValidMoitUrl('https://registry.example.gov/verify/12345'), true);
+    assert.equal(clientIsValidMoitUrl('https://registry.example.gov/verify/12345'), true);
+    assert.equal(serverIsValidMoitUrl('https://verify.commerce-authority.org/entity/54321'), true);
+    assert.equal(clientIsValidMoitUrl('https://verify.commerce-authority.org/entity/54321'), true);
+    assert.equal(serverIsValidMoitUrl('http://registry.example.gov/verify/12345'), false);
+    assert.equal(clientIsValidMoitUrl('http://registry.example.gov/verify/12345'), false);
+    assert.equal(serverIsValidMoitUrl('ftp://registry.example.gov/verify/12345'), false);
+    assert.equal(serverIsValidMoitUrl('https://localhost/verify/12345'), false);
+    assert.equal(clientIsValidMoitUrl('https://localhost/verify/12345'), false);
+    assert.equal(serverIsValidMoitUrl('https://127.0.0.1/verify/12345'), false);
+    assert.equal(clientIsValidMoitUrl('https://127.0.0.1/verify/12345'), false);
+    assert.equal(serverIsValidMoitUrl('https://192.168.1.1/verify/12345'), false);
+    assert.equal(clientIsValidMoitUrl('https://192.168.1.1/verify/12345'), false);
+    assert.equal(serverIsValidMoitUrl('https://user:pass@registry.example.gov/verify/12345'), false);
+    assert.equal(clientIsValidMoitUrl('https://intranet/verify/12345'), false);
     assert.equal(clientIsValidMoitUrl('javascript:alert(1)'), false);
 
     // 3. Rejects inline SVG / fake self-drawn logo even when status is NOTIFIED
     const svgAttempt = serverNormalizeBrand({
       moitStatus: 'NOTIFIED',
-      moitVerificationUrl: 'https://online.gov.vn/Home/WebDetails/99999',
+      moitVerificationUrl: 'https://registry.example.gov/verify/99999',
       moitBadgeImageUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
     });
     assert.equal(svgAttempt.moitBadgeImageUrl, '');
     assert.equal(serverShouldRenderMoit(svgAttempt), false);
     assert.equal(clientShouldRenderMoit(svgAttempt), false);
 
-    // 4. Rejects missing verification URL when NOTIFIED
-    const noUrlAttempt = normalizeBrandIdentityClient({
+    // 4. Rejects insecure / non-public verification URL when NOTIFIED
+    const invalidUrlAttempt = normalizeBrandIdentityClient({
       moitStatus: 'NOTIFIED',
-      moitVerificationUrl: 'https://evil.example.com/fake',
-      moitBadgeImageUrl: '/api/homepage-images/official-bct.webp',
+      moitVerificationUrl: 'http://insecure.example.com/fake',
+      moitBadgeImageUrl: '/api/homepage-images/official-seal.webp',
     });
-    assert.equal(noUrlAttempt.moitVerificationUrl, '');
-    assert.equal(clientShouldRenderMoit(noUrlAttempt), false);
+    assert.equal(invalidUrlAttempt.moitVerificationUrl, '');
+    assert.equal(clientShouldRenderMoit(invalidUrlAttempt), false);
 
     // 5. Accepts ONLY when ALL 3 fail-closed conditions pass
     const validOfficial = serverNormalizeBrand({
       moitStatus: 'REGISTERED',
-      moitVerificationUrl: 'https://online.gov.vn/Home/WebDetails/54321',
-      moitBadgeImageUrl: '/api/homepage-images/official-moit-registered.webp',
+      moitVerificationUrl: 'https://registry.example.gov/verify/54321',
+      moitBadgeImageUrl: '/api/homepage-images/official-compliance-seal.webp',
     });
     assert.equal(serverShouldRenderMoit(validOfficial), true);
     assert.equal(clientShouldRenderMoit(validOfficial), true);
 
-    // 6. Verify public/ has ZERO fake BCT logo files
+    // 6. Verify public/ has ZERO unofficial government seal image files
     const publicFiles = fs.readdirSync(path.join(REPO_ROOT, 'public'));
     for (const f of publicFiles) {
       const lower = f.toLowerCase();
       assert.ok(
         !lower.includes('bocongthuong') && !lower.includes('salenoti') && !lower.includes('dathongbao') && !lower.includes('dadangky'),
-        `Found forbidden unofficial MOIT asset in public/: ${f}`
+        `Found forbidden unofficial compliance seal asset in public/: ${f}`
       );
     }
   });
@@ -255,7 +264,7 @@ async function main() {
     }
   });
 
-  await runTest('T5: Legal APIs (terms-config & terms-acceptance) support all 5 new MOIT policy types', async () => {
+  await runTest('T5: Legal APIs (terms-config & terms-acceptance) support all 5 independent commerce policy types', async () => {
     const sqlite = new DatabaseSync(':memory:');
     sqlite.exec(`
       CREATE TABLE system_settings (key TEXT PRIMARY KEY, value TEXT);
@@ -282,11 +291,11 @@ async function main() {
       );
     `);
 
-    const jwtSecret = 'test_moit_policy_acceptance_secret_32bytes';
-    const token = await createSignedToken('usr_moit_1', jwtSecret);
+    const jwtSecret = 'test_commerce_policy_acceptance_secret_32bytes';
+    const token = await createSignedToken('usr_policy_1', jwtSecret);
     sqlite
       .prepare("INSERT INTO members (id, username, display_name, email, role, status, session_token) VALUES (?, ?, ?, ?, 'USER', 'ACTIVE', ?)")
-      .run('usr_moit_1', 'moitbuyer', 'MOIT Buyer', 'buyer.moit@example.com', token);
+      .run('usr_policy_1', 'policybuyer', 'Policy Buyer', 'buyer.policy@example.com', token);
 
     const db = createMockD1(sqlite);
 
@@ -312,7 +321,7 @@ async function main() {
         request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-acceptance', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ doc_type: docType, version: 'v2.0', lang: 'vi' }),
+          body: JSON.stringify({ doc_type: docType, version: 'v3.0', lang: 'vi' }),
         }),
         env: { DB: db, JWT_SECRET: jwtSecret },
       } as any);
@@ -402,7 +411,7 @@ async function main() {
     }
   });
 
-  console.log(`\n🎉 ALL ${passed}/7 MOIT COMPLIANCE & 6 POLICY PAGES TESTS PASSED!\n`);
+  console.log(`\n🎉 ALL ${passed}/7 COMPLIANCE SEAL & 6 POLICY PAGES TESTS PASSED!\n`);
 }
 
 main().catch((err) => {

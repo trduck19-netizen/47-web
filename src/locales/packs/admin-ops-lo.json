@@ -2020,7 +2020,7 @@
     "tabDocs": "Postbacks & ເອກະສານ HMAC",
     "searchPlaceholder": "ຊອກຫາດ້ວຍຊື່, ລະຫັດ ຫຼື URL...",
     "filterAllModes": "ໂໝດທັງໝົດ",
-    "modePostpaid": "ສິນເຊື່ອຈ່າຍເງິນຫຼັງ (0 VND)",
+    "modePostpaid": "ສິນເຊື່ອຈ່າຍຫຼັງ (0 ລ່ວງໜ້າ)",
     "modeAffiliate": "ພັນທະມິດ Postback",
     "modePrepaid": "ກອງຈ່າຍລ່ວງໜ້າ",
     "colSupplierInfo": "ຜູ້ສະໜອງ & URL",

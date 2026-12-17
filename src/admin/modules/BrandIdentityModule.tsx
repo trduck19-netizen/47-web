@@ -722,7 +722,7 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
             </label>
           </div>
 
-          {/* Card 4: Legal Entity SSOT (Footer + 6 Policy Pages + MOIT Filing Parity) */}
+          {/* Card 4: Business Registration SSOT (Footer + 6 Policy Pages + Official Filing Parity) */}
           <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2 min-w-0">
@@ -826,7 +826,7 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
               </div>
             </div>
 
-            {/* MOIT 5-field Checklist + 1-Click Filing Copy Box */}
+            {/* Official Registration 5-Field Checklist + 1-Click Filing Copy Box */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
@@ -864,7 +864,7 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
             </div>
           </div>
 
-          {/* Card 5: Anti-Fake MOIT Badge Guard (Fail-Closed OFF by Default) */}
+          {/* Card 5: Official Regulatory Compliance Seal Guard (Fail-Closed OFF by Default) */}
           <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/50 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2 min-w-0">
@@ -933,7 +933,7 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
                     maxLength={250}
                     value={form.moitVerificationUrl}
                     onChange={(e) => setForm((p) => ({ ...p, moitVerificationUrl: e.target.value }))}
-                    placeholder="https://online.gov.vn/Home/WebDetails/..."
+                    placeholder="https://registry.example.gov/verify/12345"
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-mono text-slate-900 dark:text-white focus:border-blue-500 outline-none"
                   />
                   {form.moitVerificationUrl.trim().length > 0 && !moitUrlValid && (

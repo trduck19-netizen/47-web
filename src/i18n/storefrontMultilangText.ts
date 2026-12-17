@@ -1008,12 +1008,12 @@ export const STOREFRONT_TEXT = {
     ru: 'Безопасность и правила',
   },
   accountSecurityDesc: {
-    vi: '48h/168h Escrow Guarantee • G1/G234 Compliant',
-    en: '48h/168h Escrow Guarantee • G1/G234 Compliant',
-    zh: '48h/168h 交易担保 • 符合 G1/G234 规范',
-    lo: 'ຄ້ຳປະກັນ 48/168 ຊມ • ມາດຕະຖານ G1/G234',
-    th: 'รับประกันเอสโครว์ 48/168 ชม. • มาตรฐาน G1/G234',
-    ru: 'Эскроу-защита 48ч/168ч • Стандарт G1/G234',
+    vi: '48h/168h Escrow Guarantee • Verified Marketplace',
+    en: '48h/168h Escrow Guarantee • Verified Marketplace',
+    zh: '48h/168h 交易担保 • 官方认证交易平台',
+    lo: 'ຄ້ຳປະກັນ 48/168 ຊມ • ຕະຫຼາດທີ່ຢືນຢັນແລ້ວ',
+    th: 'รับประกันเอสโครว์ 48/168 ชม. • ตลาดซื้อขายที่ผ่านการยืนยัน',
+    ru: 'Эскроу-защита 48ч/168ч • Проверенный маркетплейс',
   },
   accountProtectedBadge: {
     vi: 'Protected',

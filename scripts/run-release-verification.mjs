@@ -604,6 +604,22 @@ function main() {
       ...(localeParityMeta || {}),
     };
 
+    // 5b (Suite #126). EU & Global Legal Neutrality Guard (0 VN laws/decrees/MOIT/agency lock-in)
+    console.log('5b/10 Running check:legal-neutrality (Suite #126 guard)...');
+    const legalNeutrality = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:legal-neutrality'],
+      logFile: 'legal_neutrality_check.log',
+      exitLabel: 'LEGAL_NEUTRALITY_EXIT',
+    });
+    checks.legalNeutrality = {
+      status: legalNeutrality.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: legalNeutrality.exitCode,
+      logFile: legalNeutrality.logFile,
+      dirtyFiles: legalNeutrality.dirtyFilesAfter,
+      finishedAt: legalNeutrality.finishedAt,
+    };
+
     // 6. Lean budgets check (+ canonical metrics)
     console.log('6/10 Running check:lean...');
     const lean = runAndLog({
@@ -710,7 +726,7 @@ function main() {
     console.log('10/10 Running UTF-8 Log Guard on generated logs...');
     const utf8StartedAt = new Date().toISOString();
     const utf8LogPath = path.join(OUT_DOCS_DIR, 'utf8_log_guard.log');
-    const extraGateLogs = ['locale_parity_check.log', 'report_integrity_check.log']
+    const extraGateLogs = ['locale_parity_check.log', 'legal_neutrality_check.log', 'report_integrity_check.log']
       .map((name) => path.join(OUT_DOCS_DIR, name))
       .filter((p) => fs.existsSync(p));
     const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, extraGateLogs, {
@@ -858,6 +874,7 @@ function main() {
     if (rule10.exitCode !== 0) failures.push('rule10');
     if (i18n.exitCode !== 0) failures.push('i18n');
     if (localeParity.exitCode !== 0) failures.push('localeParity');
+    if (legalNeutrality.exitCode !== 0) failures.push('legalNeutrality');
     if (lean.exitCode !== 0) failures.push('lean');
     if (checks.fullTestSuite.status === 'failed') failures.push('fullTestSuite');
     if (checks.cartRiskBrowser.status === 'failed') failures.push('cartRiskBrowser');

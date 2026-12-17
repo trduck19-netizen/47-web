@@ -1,6 +1,7 @@
 /**
  * Universal Mall — Shared Legal Document Types & XSS-Safe Offline HTML Builder
- * Reused by Terms of Service (22 Articles), Seller Rules (8 Sections), and Privacy Policy (9 Sections).
+ * Reused by Terms of Service (22 Articles), Seller Rules (8 Sections), Privacy Policy (9 Sections),
+ * and the 5 Independent Commerce Policies.
  */
 
 export type LegalLang = 'vi' | 'en';
@@ -130,7 +131,7 @@ export function escapeLegalHtml(raw: string): string {
 
 /**
  * Generates a clean, self-contained, XSS-escaped offline printable HTML document
- * for any Universal Mall legal policy (Terms, Seller Rules, Privacy Policy).
+ * for any Universal Mall legal policy (Terms, Seller Rules, Privacy Policy, and Independent Commerce Policies).
  */
 export function buildLegalOfflineHtml(
   lang: LegalLang,

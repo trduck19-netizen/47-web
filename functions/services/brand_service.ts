@@ -41,14 +41,14 @@ export interface BrandIdentityConfig {
   themeAccent: BrandThemeAccent;
   currencyMode: BrandCurrencyMode;
   syncOfficialStoreName: boolean;
-  // Single Source of Truth (SSOT) for Corporate Legal Profile (exact match across Footer = Policies = Filings)
+  // Business Registration SSOT (exact match across Footer = Policies = Official Filings)
   legalEntityName: string;
   taxCode: string;
   businessLicenseIssuer: string;
   businessLicenseDate: string;
   legalAddress: string;
   legalRepresentative: string;
-  // Ministry of Industry and Trade Badge Guard (OFF BY DEFAULT — strictly prohibited to display self-made badge before online.gov.vn approval)
+  // Official Regulatory Compliance Seal Guard (OFF BY DEFAULT — fail-closed until verified HTTPS portal URL & official raster seal are configured)
   moitStatus: BrandMoitStatus;
   moitVerificationUrl: string;
   moitBadgeImageUrl: string;
@@ -89,15 +89,54 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
 const VALID_ACCENTS: BrandThemeAccent[] = ['orange', 'blue', 'red', 'green', 'purple'];
 const VALID_MOIT_STATUSES: BrandMoitStatus[] = ['NONE', 'NOTIFIED', 'REGISTERED'];
 
+/**
+ * Strict fail-closed HTTPS-only public regulatory verification URL validator.
+ * Rejects non-HTTPS schemes, embedded credentials, localhost/.local/.internal domains,
+ * IPv4/IPv6 literals, private/link-local hosts, and bare single-label hostnames.
+ */
 export function isValidMoitVerificationUrl(raw?: string | null): boolean {
   if (typeof raw !== 'string') return false;
   const trimmed = raw.trim();
-  if (!trimmed) return false;
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return false;
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const host = parsed.hostname.toLowerCase();
-    return host === 'online.gov.vn' || host.endsWith('.online.gov.vn');
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    const rawHost = parsed.hostname.toLowerCase();
+    if (!rawHost || rawHost.endsWith('.') || rawHost.includes('..')) return false;
+    // Reject IPv6 literals (bracketed or raw)
+    if (rawHost.startsWith('[') || rawHost.endsWith(']') || rawHost.includes(':')) return false;
+    // Reject localhost, local, internal, and non-public suffixes
+    if (
+      rawHost === 'localhost' ||
+      rawHost.endsWith('.localhost') ||
+      rawHost.endsWith('.local') ||
+      rawHost.endsWith('.internal') ||
+      rawHost.endsWith('.lan') ||
+      rawHost.endsWith('.home.arpa')
+    ) {
+      return false;
+    }
+    // Reject bare single-label hostnames without a dot
+    if (!rawHost.includes('.')) return false;
+    // Reject all IPv4 literals (WHATWG URL normalizes decimal/hex/octal IPs to dotted quad)
+    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(rawHost)) return false;
+    const labels = rawHost.split('.');
+    if (
+      labels.some(
+        (label) =>
+          !label ||
+          label.length > 63 ||
+          !/^[a-z0-9-]+$/.test(label) ||
+          label.startsWith('-') ||
+          label.endsWith('-')
+      )
+    ) {
+      return false;
+    }
+    const tld = labels[labels.length - 1];
+    if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/.test(tld)) return false;
+    return true;
   } catch {
     return false;
   }
@@ -109,7 +148,7 @@ export function shouldRenderMoitBadge(brand?: Partial<BrandIdentityConfig> | nul
   if (!approvedStatus) return false;
   if (!isValidMoitVerificationUrl(brand.moitVerificationUrl)) return false;
   const img = String(brand.moitBadgeImageUrl || '').trim();
-  if (!img || /^javascript:/i.test(img) || img.startsWith('data:image/svg+xml')) return false;
+  if (!img || /^javascript:/i.test(img) || /^data:image\/svg\+xml/i.test(img)) return false;
   return img.startsWith('https://') || img.startsWith('http://') || img.startsWith('/') || img.startsWith('data:image/');
 }
 
@@ -299,7 +338,7 @@ export function normalizeBrandIdentity(
     src.moitBadgeImageUrl !== undefined
       ? sanitizeAssetUrl(src.moitBadgeImageUrl, '')
       : (base.moitBadgeImageUrl || '');
-  const moitBadgeImageUrl = rawMoitImg.startsWith('data:image/svg+xml') ? '' : rawMoitImg;
+  const moitBadgeImageUrl = /^data:image\/svg\+xml/i.test(rawMoitImg) ? '' : rawMoitImg;
 
   return {
     brandName,

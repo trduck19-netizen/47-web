@@ -408,7 +408,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
           </nav>
         </div>
 
-        {/* TIER 1.5: 6 Independent MOIT Commerce Policy Pages Strip */}
+        {/* TIER 1.5: 6 Independent Commerce Policy Pages Strip */}
         <nav
           aria-label={t('mall.footer.commercePoliciesNavAria')}
           className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-2"

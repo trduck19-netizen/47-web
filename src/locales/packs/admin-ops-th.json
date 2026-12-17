@@ -2020,7 +2020,7 @@
     "tabDocs": "Postback และเอกสาร HMAC",
     "searchPlaceholder": "ค้นหาตามชื่อ รหัส หรือ URL...",
     "filterAllModes": "ทุกโหมด",
-    "modePostpaid": "เครดิตแบบรายเดือน (0 VND)",
+    "modePostpaid": "เครดิตแบบรายเดือน (0 ล่วงหน้า)",
     "modeAffiliate": "Postback พันธมิตร",
     "modePrepaid": "ยามแบบเติมเงิน",
     "colSupplierInfo": "ซัพพลายเออร์และ URL",

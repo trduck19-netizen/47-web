@@ -483,7 +483,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       ? `Digital Store & 24/7 Automated Commerce | ${brandName}`
       : `Digital Marketplace & Instant 0s Delivery 24/7 | ${brandName}`;
     let description = isViStoreRoute
-      ? 'Buy and sell authentic software, digital accounts, gift codes, and digital utilities with 24/7 automated VietQR / SePay checkout.'
+      ? 'Buy and sell authentic software, digital accounts, gift codes, and digital utilities with 24/7 automated instant payment checkout.'
       : 'Shop verified software, AI tools, license keys, gift cards, and digital services with 0s automated delivery on ' + brandName + '.';
     let canonical = `${storePrefix}/store`;
     let ogImage = '/og-image.jpg';
@@ -513,12 +513,10 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "@type": "Store",
         "name": `Store - ${brandName}`,
         "description": isViStoreRoute
-          ? "24/7 automated digital goods and utilities storefront via SePay."
+          ? "24/7 automated digital goods and utilities storefront."
           : "Automated 24/7 digital goods and services marketplace.",
         "url": `${origin}${storePrefix}/store`,
-        "priceRange": "10.000 VND - 500.000 VND",
-        "paymentAccepted": "Bank Transfer (SePay), MoMo Direct",
-        "currenciesAccepted": "VND"
+        "paymentAccepted": "Instant Bank/QR Transfer, Digital Wallet, Crypto, Verified Direct Seller Gateways"
       },
       {
         "@context": "https://schema.org",
@@ -593,7 +591,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/dieu-khoan' || pathname === '/vi/dieu-khoan/' || pathname === '/vi/terms' || pathname === '/vi/terms/') {
     const title = `${pinnedTitles.termsVi} | ${brandName}`;
-    const description = `Official Terms of Service for ${brandName}: 48h/168h escrow protection, ${coreUnit} Wallet, Direct SePay/MoMo, 0 VND Peer Trade, Reputation Score, Scam Risk alerts, prohibited items, and dispute resolution.`;
+    const description = `Official Terms of Service for ${brandName}: 48h/168h escrow protection, ${coreUnit} Wallet, verified direct seller gateways, Zero-Fee Peer Trade, Trust Score, Scam Risk alerts, prohibited items, and dispute resolution.`;
     const termsViSchema = [
       {
         "@context": "https://schema.org",
@@ -625,10 +623,10 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
           },
           {
             "@type": "Question",
-            "name": "Does the 0 VND Peer-to-Peer Direct Trade zone hold escrow funds?",
+            "name": "Does the Zero-Fee Peer-to-Peer Direct Trade zone hold escrow funds?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. The 0 VND Direct Trade zone charges zero platform fees and does not hold funds in escrow; both parties settle directly with atomic item reservation and mutual confirmation."
+              "text": "No. The Zero-Fee Direct Trade zone charges zero platform fees and does not hold funds in escrow; both parties settle directly with atomic item reservation and mutual confirmation."
             }
           }
         ]
@@ -645,7 +643,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const canonTermsPath = isEnPrefixedTerms ? '/en/dieu-khoan' : '/dieu-khoan';
     const homeTermsHref = isEnPrefixedTerms ? `${origin}/en/` : `${origin}/`;
     const title = `${pinnedTitles.termsEn} | ${brandName}`;
-    const description = `Official Terms of Service of ${brandName}: 48h/168h multi-tier escrow, ${coreUnit} Wallet, Direct SePay/MoMo, Zero-Fee Direct Peer Trading, Trust Score, Scam Risk, prohibited items & dispute resolution.`;
+    const description = `Official Terms of Service of ${brandName}: 48h/168h multi-tier escrow, ${coreUnit} Wallet, verified direct seller gateways, Zero-Fee Direct Peer Trading, Trust Score, Scam Risk, prohibited items & dispute resolution.`;
     const termsEnSchema = [
       {
         "@context": "https://schema.org",
@@ -680,7 +678,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             "name": "Does Zero-Fee Direct Peer Trading hold escrow funds?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No. Zero-Fee Direct Peer Trading charges 0 VND platform fees and is strictly non-custodial; buyers and sellers settle directly off-platform with atomic item hold and two-way confirmation."
+              "text": "No. Zero-Fee Direct Peer Trading charges zero platform fees and is strictly non-custodial; buyers and sellers settle directly off-platform with atomic item hold and two-way confirmation."
             }
           }
         ]
@@ -713,7 +711,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/quy-dinh-nguoi-ban' || pathname === '/vi/quy-dinh-nguoi-ban/' || pathname === '/vi/rules' || pathname === '/vi/rules/') {
     const title = `${pinnedTitles.sellerRulesVi} | ${brandName}`;
-    const description = `Official Seller Rules on ${brandName}: real inventory, AES-256-GCM AUTO_VAULT code delivery, GHTK/GHN/Viettel Post shipping, 48h/168h escrow, 0% Direct SePay/MoMo, Reputation Score 75, and 4-tier enforcement.`;
+    const description = `Official Seller Rules on ${brandName}: real inventory, AES-256-GCM AUTO_VAULT code delivery, integrated shipping carriers, 48h/168h escrow, 0% verified direct seller gateways, Trust Score 75, and 4-tier enforcement.`;
     const rulesViSchema = [
       {
         "@context": "https://schema.org",
@@ -742,7 +740,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPrefixedRules = pathname.startsWith('/en/');
     const canonRulesPath = isEnPrefixedRules ? '/en/quy-dinh-nguoi-ban' : '/quy-dinh-nguoi-ban';
     const title = `${pinnedTitles.sellerRulesEn} | ${brandName}`;
-    const description = `Official Seller Rules on ${brandName}: real inventory standards, AES-256-GCM AUTO_VAULT, GHTK/GHN/Viettel Post fulfillment, 48h/168h escrow, Direct SePay/MoMo 0%, Trust Score 75 & 4-level sanctions.`;
+    const description = `Official Seller Rules on ${brandName}: real inventory standards, AES-256-GCM AUTO_VAULT, integrated shipping carrier fulfillment, 48h/168h escrow, 0% verified direct seller gateways, Trust Score 75 & 4-level sanctions.`;
     const rulesEnSchema = [
       {
         "@context": "https://schema.org",
@@ -772,7 +770,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/trung-tam-ho-tro' || pathname === '/vi/trung-tam-ho-tro/'
   ) {
     const title = `${pinnedTitles.supportVi} | ${brandName}`;
-    const description = `24/7 Support Center and FAQ for ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, Direct SePay/MoMo, and live support chat.`;
+    const description = `24/7 Support Center and FAQ for ${brandName}: 0s Code Vault, 48h/168h escrow, integrated shipping carriers, ${coreUnit} Wallet, verified direct seller gateways, and live support chat.`;
     const supportViSchema = [
       {
         "@context": "https://schema.org",
@@ -831,7 +829,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPrefixedSupport = pathname.startsWith('/en/');
     const canonSupportPath = isEnPrefixedSupport ? '/en/ho-tro' : '/ho-tro';
     const title = `${pinnedTitles.supportEn} | ${brandName}`;
-    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, SePay/MoMo, and live support chat.`;
+    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, integrated shipping carriers, ${coreUnit} Wallet, supported instant payment gateways, and live support chat.`;
     const supportEnSchema = [
       {
         "@context": "https://schema.org",
@@ -877,7 +875,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/bao-mat' || pathname === '/vi/bao-mat/' || pathname === '/vi/privacy' || pathname === '/vi/privacy/') {
     const title = `${pinnedTitles.privacyVi} | ${brandName}`;
-    const description = `Personal Data Protection and Privacy Policy for ${brandName}: server-peppered PBKDF2 password hashing, AES-256-GCM code vault, SHA-256 Scam Risk hashing, and hashed-only API keys on Cloudflare Edge.`;
+    const description = `Global Privacy & Data Protection Policy for ${brandName}: data subject rights, AES-256-GCM AUTO_VAULT, server-side peppered passwords, SHA-256+Pepper Scam Risk, hash-only API keys, and 72h incident notice on Cloudflare Edge.`;
     const privacyViSchema = [
       {
         "@context": "https://schema.org",
@@ -906,7 +904,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPrefixedPrivacy = pathname.startsWith('/en/');
     const canonPrivacyPath = isEnPrefixedPrivacy ? '/en/bao-mat' : '/bao-mat';
     const title = `${pinnedTitles.privacyEn} | ${brandName}`;
-    const description = `Privacy Policy of ${brandName} under Decree 13/2023/ND-CP & PDPL 2025: server-side peppered passwords, AES-256-GCM AUTO_VAULT, SHA-256+Pepper Scam Risk, and hash-only API keys on Cloudflare Edge.`;
+    const description = `Global Privacy & Data Protection Policy of ${brandName}: data subject rights, AES-256-GCM AUTO_VAULT, server-side peppered passwords, SHA-256+Pepper Scam Risk, hash-only API keys, and 72h incident notice on Cloudflare Edge.`;
     const privacyEnSchema = [
       {
         "@context": "https://schema.org",
@@ -933,7 +931,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/pricing-policy' || pathname === '/vi/pricing-policy/'
   ) {
     const title = `Transparent Pricing & Fee Policy | ${brandName}`;
-    const description = `Transparent VND and ${coreUnit} Wallet pricing policy (1 ${coreUnit} = 1 VND), 2-tier vouchers, GHTK/GHN/Viettel Post shipping fees, and seller fee schedule on ${brandName}.`;
+    const description = `Transparent multi-currency and ${coreUnit} Wallet pricing policy, 2-tier vouchers, integrated shipping carrier fees, and seller fee schedule on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-gia`, "inLanguage": "vi-VN" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Pricing Policy", "item": `${origin}/vi/chinh-sach-gia` }] }
@@ -950,7 +948,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPref = pathname.startsWith('/en/');
     const canonPath = isEnPref ? '/en/chinh-sach-gia' : '/chinh-sach-gia';
     const title = `Pricing & Fee Schedule Policy | ${brandName}`;
-    const description = `Transparent VND & ${coreUnit} Wallet (1 ${coreUnit} = 1 VND) pricing, two-tier Shopee-style vouchers, shipping fees, and seller fee structure on ${brandName}.`;
+    const description = `Transparent multi-currency & ${coreUnit} Wallet pricing, two-tier Shopee-style vouchers, integrated shipping carrier fees, and seller fee structure on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Pricing Policy", "item": `${origin}${canonPath}` }] }
@@ -963,7 +961,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/payment-policy' || pathname === '/vi/payment-policy/'
   ) {
     const title = `Payment & Transaction Security Policy | ${brandName}`;
-    const description = `Guide to payment methods on ${brandName}: ${coreUnit} Wallet, instant VietQR / SePay reconciliation, MoMo Direct, and 48h/168h escrow protection.`;
+    const description = `Guide to payment methods on ${brandName}: ${coreUnit} Wallet, supported instant payment gateways, verified direct seller gateways, and 48h/168h escrow protection.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-thanh-toan`, "inLanguage": "vi-VN" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}/vi/chinh-sach-thanh-toan` }] }
@@ -980,7 +978,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPref = pathname.startsWith('/en/');
     const canonPath = isEnPref ? '/en/chinh-sach-thanh-toan' : '/chinh-sach-thanh-toan';
     const title = `Payment & Transaction Security Policy | ${brandName}`;
-    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, VietQR / SePay instant bank transfer, MoMo Direct, and 48h/168h escrow safety (COD coming soon).`;
+    const description = `Official payment methods on ${brandName}: ${coreUnit} Wallet, supported instant payment gateways, verified direct seller gateways, and 48h/168h escrow safety (COD coming soon).`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}${canonPath}` }] }
@@ -993,7 +991,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/delivery-refund-policy' || pathname === '/vi/delivery-refund-policy/'
   ) {
     const title = `Delivery, Fulfillment & Refund Policy | ${brandName}`;
-    const description = `0-second automated digital code delivery (AUTO_VAULT), GHTK/GHN/Viettel Post physical shipping, 48h/168h escrow protection, and refund eligibility on ${brandName}.`;
+    const description = `0-second automated digital code delivery (AUTO_VAULT), integrated shipping carrier physical fulfillment, 48h/168h escrow protection, and refund eligibility on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "vi-VN" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Delivery & Refunds", "item": `${origin}/vi/chinh-sach-cung-cap-hoan-tien` }] }
@@ -1010,7 +1008,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPref = pathname.startsWith('/en/');
     const canonPath = isEnPref ? '/en/chinh-sach-cung-cap-hoan-tien' : '/chinh-sach-cung-cap-hoan-tien';
     const title = `Fulfillment, Delivery & Refund Policy | ${brandName}`;
-    const description = `Instant 0s AUTO_VAULT digital delivery, GHTK/GHN/Viettel Post physical shipping, 48h/168h escrow windows, and transparent refund conditions on ${brandName}.`;
+    const description = `Instant 0s AUTO_VAULT digital delivery, integrated shipping carrier physical fulfillment, 48h/168h escrow windows, and transparent refund conditions on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}${canonPath}`, "inLanguage": "en-US" },
       { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${isEnPref ? '/en/' : '/'}` }, { "@type": "ListItem", "position": 2, "name": "Delivery & Refund Policy", "item": `${origin}${canonPath}` }] }
@@ -1200,7 +1198,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   if (pathname.startsWith('/en/') && pathname !== '/en/' && pathname !== '/en/seller' && !pathname.startsWith('/en/seller/')) {
     return {
       title: `${brandName} - ${brand.taglineEn}`,
-      description: `${brandName} — ${brand.taglineEn}. Official digital goods marketplace, instant 0s delivery & direct SePay/MoMo checkout.`,
+      description: `${brandName} — ${brand.taglineEn}. Official digital goods marketplace, instant 0s delivery & verified instant payment gateways.`,
       canonicalPath: pathname.replace(/\/$/, '') || '/en/',
       ogImage: '/og-image.jpg',
     };
@@ -1310,24 +1308,24 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const EXTRA_LANG_SEO_COPY: Record<string, { tagline: string; description: string }> = {
       zh: {
         tagline: '官方多行业电子商务平台',
-        description: `${brandName} — 官方多行业电子商务平台。正品多品类购物、数字服务，支持 VietQR 0 秒即时付款及 ${coreUnit} 钱包结算。`,
+        description: `${brandName} — 官方多行业电子商务平台。正品多品类购物、数字服务，支持多种即时支付方式及 ${coreUnit} 钱包结算。`,
       },
       lo: {
         tagline: 'ຕະຫຼາດອີຄອມເມີຊຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ',
-        description: `${brandName} — ຕະຫຼາດອີຄອມເມີຊຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ. ຊື້ສິນຄ້າຫຼາຍໝວດໝູ່, ບໍລິການດິຈິຕອນ, ຊຳລະເງິນທັນທີ 0 ວິນາທີຜ່ານ VietQR ແລະ ກະເປົາເງິນ ${coreUnit}.`,
+        description: `${brandName} — ຕະຫຼາດອີຄອມເມີຊຫຼາຍອຸດສາຫະກຳຢ່າງເປັນທາງການ. ຊື້ສິນຄ້າຫຼາຍໝວດໝູ່, ບໍລິການດິຈິຕອນ, ຊຳລະເງິນທັນທີ 0 ວິນາທີຜ່ານຊ່ອງທາງທີ່ຮອງຮັບ ແລະ ກະເປົາເງິນ ${coreUnit}.`,
       },
       th: {
         tagline: 'ตลาดอีคอมเมิร์ซหลากหลายอุตสาหกรรมอย่างเป็นทางการ',
-        description: `${brandName} — ตลาดอีคอมเมิร์ซหลากหลายอุตสาหกรรมอย่างเป็นทางการ ช้อปสินค้าหลากหลายหมวดหมู่ บริการดิจิทัล ชำระเงินทันที 0 วินาทีผ่าน VietQR และกระเป๋าเงิน ${coreUnit}`,
+        description: `${brandName} — ตลาดอีคอมเมิร์ซหลากหลายอุตสาหกรรมอย่างเป็นทางการ ช้อปสินค้าหลากหลายหมวดหมู่ บริการดิจิทัล ชำระเงินทันที 0 วินาทีผ่านช่องทางชำระเงินที่รองรับและกระเป๋าเงิน ${coreUnit}`,
       },
       ru: {
         tagline: 'Официальный многоотраслевой маркетплейс',
-        description: `${brandName} — официальный многоотраслевой маркетплейс. Покупки в разных категориях, цифровые услуги, мгновенная оплата за 0 с через VietQR и кошелёк ${coreUnit}.`,
+        description: `${brandName} — официальный многоотраслевой маркетплейс. Покупки в разных категориях, цифровые услуги, мгновенная оплата за 0 с через поддерживаемые платёжные шлюзы и кошелёк ${coreUnit}.`,
       },
     };
     const extraLangSeo = EXTRA_LANG_SEO_COPY[targetHtmlLang] || {
       tagline: brand.taglineEn,
-      description: `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`,
+      description: `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s payment gateways & ${coreUnit} wallet checkout.`,
     };
     const subSlug = pathname.toLowerCase().replace(new RegExp(`^/${targetHtmlLang}/?`), '').replace(/\/+$/, '');
     const EXTRA_SUBPAGE_LABELS: Record<string, Record<string, string>> = {
@@ -1498,7 +1496,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             "name": `What payment methods does ${brandName} support?`,
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": `Orders support direct VietQR / SePay and MoMo checkout with verified store transparency on ${brandName}.`
+              "text": `Orders support ${coreUnit} Wallet, supported instant payment gateways, and verified direct seller gateways with full store transparency on ${brandName}.`
             }
           }
         ]

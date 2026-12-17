@@ -93,7 +93,7 @@ export function buildAllPlatformKnowledgeChunks() {
     });
   };
 
-  // 1. Five MOIT Commerce Policies (pricing, payment, delivery_refund, complaint, service_restrictions)
+  // 1. Five Independent Commerce Policies (pricing, payment, delivery_refund, complaint, service_restrictions)
   for (const policyType of ALL_COMMERCE_POLICY_TYPES) {
     const meta = COMMERCE_POLICIES_CATALOG[policyType];
     const docVi = buildCommercePolicyDocument(policyType, 'vi', DEFAULT_BRAND_VARS);

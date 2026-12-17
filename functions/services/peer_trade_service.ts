@@ -1613,7 +1613,7 @@ export async function createPeerListing(
   }
   const areaLabel = sanitizeShortText(body?.area_label, 80);
   if (areaLabel.length < 2) {
-    return { ok: false, status: 400, error_code: 'INVALID_AREA', error: 'Please enter a public area (e.g., District 1, Ho Chi Minh City).' };
+    return { ok: false, status: 400, error_code: 'INVALID_AREA', error: 'Please enter a public area (e.g., Central District / Downtown).' };
   }
   const deliveryCheck = validateDeliveryOptions(body?.delivery_options || ['MEETUP']);
   if (!deliveryCheck.ok) {

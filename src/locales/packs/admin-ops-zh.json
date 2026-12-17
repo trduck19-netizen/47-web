@@ -2020,7 +2020,7 @@
     "tabDocs": "回发和 HMAC 文档",
     "searchPlaceholder": "按名称、代码或 URL 搜索...",
     "filterAllModes": "所有模式",
-    "modePostpaid": "后付费信用 (0 VND)",
+    "modePostpaid": "后付费信用 (0 预付)",
     "modeAffiliate": "会员回发",
     "modePrepaid": "预付费卫士",
     "colSupplierInfo": "供应商及网址",

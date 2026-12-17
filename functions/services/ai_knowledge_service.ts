@@ -6,7 +6,7 @@
  * - Full corpus (~80 bilingual policy/FAQ chunks) lives in D1 `ai_knowledge_chunks`
  *   populated by offline `scripts/sync-ai-knowledge-to-d1.mjs` and editable via Admin CRUD.
  * - Regular D1 table (NO FTS5 shadow tables polluting `schema/d1_prod_schema.sql`).
- * - Vietnamese-aware normalization (`NFKD` + strip marks + `\u0111 -> d`) + curated e-commerce
+ * - Diacritic-aware normalization (`NFKD` + strip marks + `\u0111 -> d`) + curated e-commerce
  *   VI/EN synonym expansion + BM25/title/phrase hybrid scoring (< 2 ms in-isolate cache).
  * - Strict relative-path storefront citation allowlist so every citation URL passes Step 8.
  * - Prompt injection scanning on every Admin KB write (defense against KB poisoning).
@@ -95,10 +95,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     title_vi: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
     title_en: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
     content_vi:
-      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via GHTK, GHN, and Viettel Post.',
+      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via integrated shipping carriers with live tracking.',
     content_en:
-      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via GHTK, GHN, and Viettel Post.',
-    keywords_ascii: 'escrow bao chung 48h 168h auto_vault tu ma giao ma hang so hang vat ly van chuyen ghtk ghn viettel post hoan tien bao hanh',
+      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via integrated shipping carriers with live tracking.',
+    keywords_ascii: 'escrow bao chung 48h 168h auto_vault tu ma giao ma hang so hang vat ly van chuyen carrier courier shipping tracking hoan tien bao hanh',
     priority: 95,
     is_active: true,
     is_custom: false,
@@ -113,13 +113,13 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-2',
     canonical_path_vi: '/chinh-sach-thanh-toan',
     canonical_path_en: '/en/payment-policy',
-    title_vi: 'Core Wallet, VietQR SePay & MoMo Payment Rules',
-    title_en: 'Core Wallet, VietQR SePay & MoMo Payment Rules',
+    title_vi: 'Core Wallet, Instant Payment Gateways & Direct Seller Gateway Rules',
+    title_en: 'Core Wallet, Instant Payment Gateways & Direct Seller Gateway Rules',
     content_vi:
-      'Pending VietQR/MoMo orders (PENDING_PAYMENT) expire after 15 minutes. MoMo supports orders from 1,000 VND upward; orders under 1,000 VND use Core Wallet or VietQR SePay. Seller Direct SePay/MoMo carries 0% platform fee with direct seller refund responsibility.',
+      'Pending payment orders (PENDING_PAYMENT) expire automatically after 15 minutes if unpaid. Supported instant bank/QR and e-wallet gateways follow provider minimum order thresholds, while smaller balances can settle via Core Wallet. Verified Direct Seller Gateways carry 0% platform fee with direct seller refund responsibility.',
     content_en:
-      'Pending VietQR/MoMo orders (PENDING_PAYMENT) expire after 15 minutes. MoMo supports orders from 1,000 VND upward; orders under 1,000 VND use Core Wallet or VietQR SePay. Seller Direct SePay/MoMo carries 0% platform fee with direct seller refund responsibility.',
-    keywords_ascii: 'thanh toan payment vi core vietqr sepay momo 15 phut 1000d nap tien pending_payment direct 0%',
+      'Pending payment orders (PENDING_PAYMENT) expire automatically after 15 minutes if unpaid. Supported instant bank/QR and e-wallet gateways follow provider minimum order thresholds, while smaller balances can settle via Core Wallet. Verified Direct Seller Gateways carry 0% platform fee with direct seller refund responsibility.',
+    keywords_ascii: 'thanh toan payment vi core instant qr bank wallet gateway 15 phut nap tien pending_payment direct 0%',
     priority: 95,
     is_active: true,
     is_custom: false,
@@ -137,9 +137,9 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     title_vi: 'Transparent Pricing & 2-Tier Voucher Stacking',
     title_en: 'Transparent Pricing & 2-Tier Voucher Stacking',
     content_vi:
-      'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping is 0 VND; physical courier fees are itemized transparently before checkout.',
+      'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping has zero shipping fee; physical carrier fees are itemized transparently before checkout.',
     content_en:
-      'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping is 0 VND; physical courier fees are itemized transparently before checkout.',
+      'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping has zero shipping fee; physical carrier fees are itemized transparently before checkout.',
     keywords_ascii: 'gia price fee phi ship voucher ma giam gia freeship 2 tang cong don khuyen mai',
     priority: 90,
     is_active: true,
@@ -179,9 +179,9 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     title_vi: 'Seller Rules: Real Inventory, 2-Layer AI Mod, Trust Score & No Off-Platform Deals',
     title_en: 'Seller Rules: Real Inventory, 2-Layer AI Mod, Trust Score & No Off-Platform Deals',
     content_vi:
-      'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, Zalo, Telegram, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
+      'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, external messaging apps, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
     content_en:
-      'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, Zalo, Telegram, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
+      'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, external messaging apps, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
     keywords_ascii: 'gian hang nguoi ban seller ton kho that ai kiem duyet trust score lien shop affiliate scam risk ngoai san',
     priority: 88,
     is_active: true,

@@ -1063,7 +1063,7 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
             </section>
           )}
 
-          {/* Unified SSOT Legal Entity Block — exact character-for-character match with Footer & MOIT Filing */}
+          {/* Unified Business Registration SSOT Block — exact character-for-character match with Footer & Official Filings */}
           <LegalEntityIdentityBlock
             variant="policy-page"
             fallbackEntityName={doc.legalEntityName}

@@ -366,7 +366,7 @@
     "akDocTgEx4": "Example 4: Ban & Restrict Members (ban_member / restrict_member)",
     "akDocTgEx5": "Example 5: Post News / Giftcodes / Alerts to Group (POST /api/telegram/notify)",
     "akDocTgEx6": "Example 6: Notify Game Followers via Telegram DM (POST /api/telegram/notify-followers)",
-    "akDocTgEx6Desc": "Send new giftcode alerts directly via Telegram DM to users who linked the bot and follow the game (active hours: 09:00–22:00 VN; queued automatically overnight).",
+    "akDocTgEx6Desc": "Send new giftcode alerts directly via Telegram DM to users who linked the bot and follow the game (active hours: 09:00–22:00 UTC+7; queued automatically overnight).",
     "akDocTgEx7": "Example 7: Flush Queue & Send Overnight Digest (POST /api/telegram/send-pending-digest)",
     "akDocTgEx7Desc": "Bundles all overnight queued codes (outside 09:00–22:00) into a single digest message per follower to avoid notification spam.",
     "akDocUniBannerTitle": "⚡ Multi-Scope API:",

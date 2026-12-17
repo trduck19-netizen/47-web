@@ -132,12 +132,12 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     defaultProductType: 'digital',
     suggestedSpecsVi: [
       { label: 'Format', placeholder: 'e.g. HD Video + PDF / EPUB Ebook + Workbook' },
-      { label: 'Content Language', placeholder: 'e.g. English / Vietnamese / Bilingual' },
+      { label: 'Content Language', placeholder: 'e.g. English / Multilingual' },
       { label: 'Access Duration', placeholder: 'e.g. Lifetime access + updates' },
     ],
     suggestedSpecsEn: [
       { label: 'Format', placeholder: 'e.g. HD Video + PDF / EPUB Ebook + Workbook' },
-      { label: 'Content Language', placeholder: 'e.g. English / Vietnamese / Bilingual' },
+      { label: 'Content Language', placeholder: 'e.g. English / Multilingual' },
       { label: 'Access Duration', placeholder: 'e.g. Lifetime access + updates' },
     ],
   },
@@ -149,12 +149,12 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     defaultProductType: 'digital',
     suggestedSpecsVi: [
       { label: 'Issuer', placeholder: 'e.g. Steam / Apple / Grab / Garena' },
-      { label: 'Redemption Region', placeholder: 'e.g. Global / Vietnam / Regional' },
+      { label: 'Redemption Region', placeholder: 'e.g. Global / Regional' },
       { label: 'Validity', placeholder: 'e.g. 6 months from delivery' },
     ],
     suggestedSpecsEn: [
       { label: 'Issuer', placeholder: 'e.g. Steam / Apple / Grab / Garena' },
-      { label: 'Redemption Region', placeholder: 'e.g. Global / Vietnam / Regional' },
+      { label: 'Redemption Region', placeholder: 'e.g. Global / Regional' },
       { label: 'Validity', placeholder: 'e.g. 6 months from delivery' },
     ],
   },
@@ -166,12 +166,12 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     defaultProductType: 'digital',
     suggestedSpecsVi: [
       { label: 'Pass / Tier Type', placeholder: 'e.g. Streaming VIP / Music / QR Event Ticket' },
-      { label: 'Region', placeholder: 'e.g. Global / Vietnam' },
+      { label: 'Region', placeholder: 'e.g. Global / Regional' },
       { label: 'Delivery Speed', placeholder: 'e.g. Instant 0s 24/7' },
     ],
     suggestedSpecsEn: [
       { label: 'Pass / Tier Type', placeholder: 'e.g. Streaming VIP / Music / QR Event Ticket' },
-      { label: 'Region', placeholder: 'e.g. Global / Vietnam' },
+      { label: 'Region', placeholder: 'e.g. Global / Regional' },
       { label: 'Delivery Speed', placeholder: 'e.g. Instant 0s 24/7' },
     ],
   },
@@ -201,13 +201,13 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     suggestedSpecsVi: [
       { label: 'Brand', placeholder: 'e.g. Local Brand / Uniqlo' },
       { label: 'Material', placeholder: 'e.g. 100% Combed Cotton' },
-      { label: 'Origin', placeholder: 'e.g. Vietnam' },
+      { label: 'Origin', placeholder: 'e.g. Country / Region of Origin' },
       { label: 'Care Instructions', placeholder: 'e.g. Machine wash cold' },
     ],
     suggestedSpecsEn: [
       { label: 'Brand', placeholder: 'e.g. Local Brand / Uniqlo' },
       { label: 'Material', placeholder: 'e.g. 100% Combed Cotton' },
-      { label: 'Origin', placeholder: 'e.g. Vietnam' },
+      { label: 'Origin', placeholder: 'e.g. Country / Region of Origin' },
       { label: 'Care Instructions', placeholder: 'e.g. Machine wash cold' },
     ],
   },
@@ -259,13 +259,13 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
       { label: 'Material', placeholder: 'e.g. 304 Stainless Steel / Oak' },
       { label: 'Dimensions', placeholder: 'e.g. 40 x 30 x 15 cm' },
       { label: 'Power / Voltage', placeholder: 'e.g. 220V - 1200W' },
-      { label: 'Origin', placeholder: 'e.g. Japan / Vietnam' },
+      { label: 'Origin', placeholder: 'e.g. Country / Region of Origin' },
     ],
     suggestedSpecsEn: [
       { label: 'Material', placeholder: 'e.g. 304 Stainless Steel / Oak' },
       { label: 'Dimensions', placeholder: 'e.g. 40 x 30 x 15 cm' },
       { label: 'Power / Voltage', placeholder: 'e.g. 220V - 1200W' },
-      { label: 'Origin', placeholder: 'e.g. Japan / Vietnam' },
+      { label: 'Origin', placeholder: 'e.g. Country / Region of Origin' },
     ],
   },
   {
@@ -277,13 +277,13 @@ export const SELLER_INDUSTRY_OPTIONS: readonly SellerIndustryOption[] = [
     suggestedSpecsVi: [
       { label: 'Net Weight', placeholder: 'e.g. 500g' },
       { label: 'Ingredients', placeholder: 'e.g. 100% Wood-roasted Cashews' },
-      { label: 'Origin', placeholder: 'e.g. Da Lat, Vietnam' },
+      { label: 'Origin', placeholder: 'e.g. Producer Region / Country' },
       { label: 'Expiry', placeholder: 'e.g. 12 months' },
     ],
     suggestedSpecsEn: [
       { label: 'Net Weight', placeholder: 'e.g. 500g' },
       { label: 'Ingredients', placeholder: 'e.g. 100% Wood-roasted Cashews' },
-      { label: 'Origin', placeholder: 'e.g. Da Lat, Vietnam' },
+      { label: 'Origin', placeholder: 'e.g. Producer Region / Country' },
       { label: 'Expiry', placeholder: 'e.g. 12 months' },
     ],
   },

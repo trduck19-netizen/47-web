@@ -12,15 +12,15 @@ export interface LegalEntityIdentityBlockProps {
 }
 
 /**
- * Single Source of Truth (SSOT) Legal Entity Display Block.
- * Renders identical, character-for-character Company Name, Tax ID / Business License,
+ * Business Registration SSOT Legal Entity Display Block.
+ * Renders identical, character-for-character Company Name, Tax ID / Registration No.,
  * Registered Address, Phone, and Email across the website Footer AND every Policy / Support page,
- * matching the exact text copied into the Vietnam MOIT (online.gov.vn) filing form.
+ * matching the exact text copied into official regulatory filing portals.
  *
- * Anti-Fake MOIT Badge Guard:
- * NEVER renders any unofficial or lookalike government seal. Only renders an official badge
+ * Official Regulatory Compliance Seal Guard:
+ * NEVER renders any unofficial or lookalike compliance seal. Only renders an official seal
  * when `shouldRenderMoitBadge(brand)` passes all 3 fail-closed checks (approved status,
- * verified `online.gov.vn` link, and official non-SVG uploaded image).
+ * valid public HTTPS verification URL, and official non-SVG raster image).
  */
 export const LegalEntityIdentityBlock: React.FC<LegalEntityIdentityBlockProps> = ({
   variant,

@@ -118,7 +118,7 @@ async function main() {
     assert.ok(htmlVi.includes('/quy-dinh-nguoi-ban'));
   });
 
-  await runTest('T2: Privacy Policy (9 sections VI/EN symmetry, Decree 13/2023 & PDPL 2025, XSS-safe export)', () => {
+  await runTest('T2: Privacy Policy (9 sections VI/EN symmetry, Global Privacy & Data Protection Pillars, XSS-safe export)', () => {
     const viDoc = buildPrivacyPolicyDocument('vi', DEFAULT_VARS);
     const enDoc = buildPrivacyPolicyDocument('en', DEFAULT_VARS);
 
@@ -141,7 +141,13 @@ async function main() {
       assert.ok(!lower.includes(forbidden), `Forbidden reference in Privacy Policy: ${forbidden}`);
     }
     assert.ok(!serialized.includes('{brandName}') && !serialized.includes('{hotline}'));
-    assert.ok(serialized.includes('AES-256-GCM') && serialized.includes('SHA-256') && serialized.includes('13/2023'));
+    assert.ok(serialized.includes('AES-256-GCM') && serialized.includes('SHA-256'));
+    assert.ok(serialized.includes('72'), 'Privacy Policy must cover 72-hour incident notification');
+    assert.ok(
+      lower.includes('portability') && lower.includes('erasure'),
+      'Privacy Policy must cover global data subject rights (portability & erasure)'
+    );
+    assert.ok(!serialized.includes('13/2023'), 'Privacy Policy must not hardcode Vietnam Decree 13/2023');
 
     const htmlEn = buildPrivacyPolicyOfflineHtml('en', enDoc, DEFAULT_VARS);
     assert.ok(htmlEn.includes('lang="en"') && htmlEn.includes('/en/bao-mat'));
