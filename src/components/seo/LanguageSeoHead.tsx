@@ -26,12 +26,12 @@ export function buildLanguageSeoUrls(params: {
   const rawPath = path || currentPathname || '/';
   const stripped = rawPath.replace(/^\/(?:vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
   const cleanPath = stripped ? (stripped.startsWith('/') ? stripped : `/${stripped}`) : '/';
-
   // Product routes map reciprocally between EN `/product/:id` and non-EN `/{lang}/san-pham/:id`
-  // (matching functions/_worker.ts:2948-2957 and strictly excluding /san-pham-cam-ban).
+  // (matching functions/_worker.ts and strictly excluding /san-pham-cam-ban).
   const productRelMatch = !/^\/san-pham-cam-ban(?:\/|$)/i.test(cleanPath)
     ? /^\/(?:san-pham|product)\/([^/?#]+)\/?$/i.exec(cleanPath)
     : null;
+  const isFeaturesPath = /^\/(?:features|tinh-nang-san)$/i.test(cleanPath);
 
   const buildLocalizedPath = (code: string): string => {
     if (productRelMatch) {
@@ -39,6 +39,11 @@ export function buildLanguageSeoUrls(params: {
       return !code || code === DEFAULT_LANGUAGE
         ? `/product/${pidSeg}`
         : `/${code}/san-pham/${pidSeg}`;
+    }
+    if (isFeaturesPath) {
+      if (!code || code === DEFAULT_LANGUAGE) return '/features';
+      if (code === 'vi') return '/vi/tinh-nang-san';
+      return `/${code}/features`;
     }
     if (!code || code === DEFAULT_LANGUAGE) return cleanPath;
     return cleanPath === '/' ? `/${code}/` : `/${code}${cleanPath}`;
@@ -49,10 +54,10 @@ export function buildLanguageSeoUrls(params: {
   // Canonicalize `/en/product/:id` -> `/product/:id` (matching SSR SEO-01), while preserving `/en/*` on non-product routes
   const canonicalPath =
     !productRelMatch && activeCode === 'en' && hasExplicitEnPrefix
-      ? (cleanPath === '/' ? '/en/' : `/en${cleanPath}`)
+      ? (isFeaturesPath ? '/en/features' : cleanPath === '/' ? '/en/' : `/en${cleanPath}`)
       : buildLocalizedPath(activeCode);
 
-  const defaultPath = productRelMatch ? `/product/${productRelMatch[1]}` : cleanPath;
+  const defaultPath = buildLocalizedPath(DEFAULT_LANGUAGE);
   const alternates: Array<{ hreflang: string; href: string }> = SEO_HREFLANG_CODES.map((code) => ({
     hreflang: code,
     href: `${origin}${buildLocalizedPath(code)}`,

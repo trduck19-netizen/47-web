@@ -1546,13 +1546,13 @@ export async function refundSupplierOrder(
         .prepare(`
           UPDATE digital_file_grants
           SET status = 'REVOKED', updated_at = ?
-          WHERE order_id = ? AND status = 'ACTIVE' AND ${guardExistsSql}
+          WHERE order_id = ? AND status != 'REVOKED' AND ${guardExistsSql}
         `)
         .bind(nowIso, params.orderId, params.orderId)
     );
   }
 
-  // Final batch step: transition order status to REFUNDED_SUPPLIER_ERROR (matches at most once)
+  // Final batch step: transition order status to REFUNDED_SUPPLIER_ERROR (matches at most once) & wipe codes/grants
   const orderUpdateIdx = statements.length;
   if (tableName === 'orders') {
     statements.push(

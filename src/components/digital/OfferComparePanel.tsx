@@ -58,8 +58,8 @@ export const OfferComparePanel: React.FC<OfferComparePanelProps> = ({
         </span>
       </div>
 
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
-        <table className="table-fixed w-full border-collapse text-left text-xs">
+      <div className="rounded-lg border border-border bg-card overflow-x-auto">
+        <table className="table-fixed w-full min-w-[440px] sm:min-w-0 border-collapse text-left text-xs">
           <thead className="bg-muted/50 border-b border-border text-[10px] uppercase text-muted-foreground">
             <tr>
               <th className="w-[30%] px-2.5 py-2 font-semibold">{t('digitalFeatures.offerCompare.colShop')}</th>

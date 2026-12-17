@@ -256,7 +256,7 @@ export const SellerRemoteMcpCard: React.FC<SellerRemoteMcpCardProps> = ({
             aria-expanded={expanded}
             className="self-start sm:self-center px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
           >
-            <span>{expanded ? t('agentHitl.collapseBtn') : t('agentHitl.viewHistoryBtn')}</span>
+            <span>{expanded ? t('agentHitl.collapseBtn') : t('sellerApiKeysExt.expandConfigBtn')}</span>
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
         )}

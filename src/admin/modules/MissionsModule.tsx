@@ -674,16 +674,16 @@ export const MissionsModule: React.FC = () => {
                 <button
                   onClick={() => setMissionFilterStatus('ACTIVE')}
                   className={`px-2 py-0.5 rounded-md font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
-                    missionFilterStatus === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-400 shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                    missionFilterStatus === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 shadow-xs' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                   {t('admOpsBExt.ms_filterActive', { count: missions.filter((m) => m.status === 'ACTIVE').length })}
                 </button>
                 <button
                   onClick={() => setMissionFilterStatus('CLOSED')}
                   className={`px-2 py-0.5 rounded-md font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
-                    missionFilterStatus === 'CLOSED' ? 'bg-slate-700/50 text-slate-300 shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                    missionFilterStatus === 'CLOSED' ? 'bg-slate-200 text-slate-800 dark:bg-slate-700/50 dark:text-slate-300 shadow-xs' : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
@@ -778,7 +778,7 @@ export const MissionsModule: React.FC = () => {
               <table className="w-full text-left text-xs table-fixed">
                 <thead className="bg-muted/50 border-b border-border/80 text-muted-foreground font-semibold">
                   <tr>
-                    <th className="w-10 text-center py-2.5 px-2">
+                    <th className="w-[4%] text-center py-2.5 px-2">
                       <input
                         type="checkbox"
                         checked={isAllMissionsSelected}
@@ -790,9 +790,9 @@ export const MissionsModule: React.FC = () => {
                         title={t('admOpsBExt.ms_selectAllTitle')}
                       />
                     </th>
-                    <th className="w-[36%] py-2.5 px-3">{t('admOpsBExt.ms_colMissionChannel')}</th>
+                    <th className="w-[34%] py-2.5 px-3">{t('admOpsBExt.ms_colMissionChannel')}</th>
                     <th className="w-[14%] py-2.5 px-3">{t('admOpsBExt.ms_colReward')}</th>
-                    <th className="w-[22%] py-2.5 px-3">{t('admOpsBExt.ms_colProgressQuota')}</th>
+                    <th className="w-[20%] py-2.5 px-3">{t('admOpsBExt.ms_colProgressQuota')}</th>
                     <th className="w-[18%] py-2.5 px-3 text-center">{t('admOpsBExt.ms_colToggleWeb')}</th>
                     <th className="w-[10%] py-2.5 pr-3 pl-1 text-right">{t('admOpsBExt.ms_colActions')}</th>
                   </tr>
@@ -827,7 +827,7 @@ export const MissionsModule: React.FC = () => {
                           }`}
                         >
                           {/* 1. Checkbox */}
-                          <td className="w-10 text-center py-2.5 px-2">
+                          <td className="w-[4%] text-center py-2.5 px-2">
                             <input
                               type="checkbox"
                               checked={isSelected}
@@ -837,7 +837,7 @@ export const MissionsModule: React.FC = () => {
                           </td>
 
                           {/* 2. Mission & Target Channel */}
-                          <td className="w-[36%] py-2.5 px-3 overflow-hidden">
+                          <td className="w-[34%] py-2.5 px-3 overflow-hidden">
                             <div className="space-y-1">
                               <span
                                 className="font-bold text-foreground text-xs sm:text-sm block truncate"
@@ -846,7 +846,7 @@ export const MissionsModule: React.FC = () => {
                                 {m.title}
                               </span>
                               <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground flex-wrap">
-                                <span className="px-1.5 py-0.5 rounded bg-muted/80 text-[9px] uppercase font-mono tracking-tight text-slate-300">
+                                <span className="px-1.5 py-0.5 rounded bg-muted/80 text-[9px] uppercase font-mono tracking-tight text-slate-700 dark:text-slate-300">
                                   {m.task_type}
                                 </span>
                                 {m.target_channel_url && (
@@ -861,7 +861,7 @@ export const MissionsModule: React.FC = () => {
                                     <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                                   </a>
                                 )}
-                                <span className="text-slate-400 font-medium">
+                                <span className="text-slate-600 dark:text-slate-400 font-medium">
                                   {m.review_mode === 'AI_AUTO'
                                     ? t('admOpsBExt.ms_modeAiAuto')
                                     : m.review_mode === 'AI_ASSISTED'
@@ -876,17 +876,17 @@ export const MissionsModule: React.FC = () => {
                           <td className="w-[14%] py-2.5 px-3 whitespace-nowrap overflow-hidden">
                             {m.reward_type === 'CODE' ? (
                               <div>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 font-semibold text-[10px]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold text-[10px]">
                                   <Gift className="w-3 h-3 shrink-0" />
                                   {t('admOpsBExt.ms_rewardCodeBadge')}
                                 </span>
                                 <span className="text-[10px] text-muted-foreground block mt-0.5 font-mono">
-                                  {t('admOpsBExt.ms_poolStock')} <strong className="text-amber-300 font-bold">{m.available_codes_count ?? stats?.available_codes ?? 0}</strong> {t('admOpsBExt.ms_codesUnit')}
+                                  {t('admOpsBExt.ms_poolStock')} <strong className="text-amber-700 dark:text-amber-300 font-bold">{m.available_codes_count ?? stats?.available_codes ?? 0}</strong> {t('admOpsBExt.ms_codesUnit')}
                                 </span>
                               </div>
                             ) : (
                               <div>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-semibold text-[10px]">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-semibold text-[10px]">
                                   <Wallet className="w-3 h-3 shrink-0" />
                                   +{formatCurrency(Number(m.reward_value) || 0)}
                                 </span>
@@ -896,21 +896,21 @@ export const MissionsModule: React.FC = () => {
                           </td>
 
                           {/* 4. Progress & Quota */}
-                          <td className="w-[22%] py-2.5 px-3 overflow-hidden">
+                          <td className="w-[20%] py-2.5 px-3 overflow-hidden">
                             <div className="space-y-1 text-[11px]">
-                              <div className="flex items-center gap-1.5 text-[10px] text-slate-300 font-medium flex-wrap">
+                              <div className="flex items-center gap-1.5 text-[10px] text-slate-700 dark:text-slate-300 font-medium flex-wrap">
                                 <span className="inline-flex items-center gap-0.5" title={t('admOpsBExt.ms_statViewsTitle')}>
-                                  <Eye className="w-3 h-3 text-cyan-400" />
+                                  <Eye className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
                                   <strong>{viewsCount}</strong>
                                 </span>
                                 <span>•</span>
                                 <span className="inline-flex items-center gap-0.5" title={t('admOpsBExt.ms_statParticipantsTitle')}>
-                                  <Users className="w-3 h-3 text-indigo-400" />
+                                  <Users className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
                                   <strong>{participantsCount}</strong>
                                 </span>
                                 <span>•</span>
                                 <span className="inline-flex items-center gap-0.5" title={t('admOpsBExt.ms_statSubmissionsTitle')}>
-                                  <FileText className="w-3 h-3 text-amber-400" />
+                                  <FileText className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                                   <strong>{totalSubmissions}</strong>
                                 </span>
                                 <span>•</span>
@@ -941,8 +941,8 @@ export const MissionsModule: React.FC = () => {
                                 disabled={isToggling}
                                 className={`group inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-50 ${
                                   m.status === 'ACTIVE'
-                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30'
-                                    : 'bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 hover:text-slate-200'
+                                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30'
+                                    : 'bg-slate-200 text-slate-700 border border-slate-300 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200'
                                 }`}
                                 title={
                                   m.status === 'ACTIVE'
@@ -954,7 +954,7 @@ export const MissionsModule: React.FC = () => {
                                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                 ) : m.status === 'ACTIVE' ? (
                                   <>
-                                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                    <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
                                     <Eye className="w-3.5 h-3.5" />
                                     <span>{t('admOpsBExt.ms_statusOpen')}</span>
                                   </>
@@ -987,7 +987,7 @@ export const MissionsModule: React.FC = () => {
                               </button>
                               <button
                                 onClick={() => handleDeleteMission(m.id)}
-                                className="p-1.5 rounded-lg hover:bg-rose-500/20 text-muted-foreground hover:text-rose-400 transition-colors cursor-pointer"
+                                className="p-1.5 rounded-lg hover:bg-rose-500/20 text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                                 title={t('admOpsBExt.ms_deleteMissionTitle')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1058,15 +1058,15 @@ export const MissionsModule: React.FC = () => {
 
           {/* Submissions Table */}
           <div className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
-            <table className="w-full text-left text-xs">
+            <table className="w-full table-fixed text-left text-xs">
               <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colSubmitterTime')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colMission')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colProofLink')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colAiRec')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colStatusReward')}</th>
-                  <th className="p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
+                  <th className="w-[18%] p-3.5">{t('admOpsBExt.ms_colSubmitterTime')}</th>
+                  <th className="w-[18%] p-3.5">{t('admOpsBExt.ms_colMission')}</th>
+                  <th className="w-[22%] p-3.5">{t('admOpsBExt.ms_colProofLink')}</th>
+                  <th className="w-[18%] p-3.5">{t('admOpsBExt.ms_colAiRec')}</th>
+                  <th className="w-[14%] p-3.5">{t('admOpsBExt.ms_colStatusReward')}</th>
+                  <th className="w-[10%] p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -1079,50 +1079,51 @@ export const MissionsModule: React.FC = () => {
                 ) : (
                   submissions.map((sub) => (
                     <tr key={sub.id} className="hover:bg-muted/20 transition-colors">
-                      <td className="p-3.5 whitespace-nowrap">
-                        <strong className="text-foreground block">{sub.user_name || t('admOpsBExt.ms_memberFallback')}</strong>
-                        <span className="text-[11px] text-muted-foreground block">{sub.user_email}</span>
-                        <span className="text-[10px] text-slate-500 font-mono">
+                      <td className="p-3.5 overflow-hidden">
+                        <strong className="text-foreground block truncate" title={sub.user_name || t('admOpsBExt.ms_memberFallback')}>{sub.user_name || t('admOpsBExt.ms_memberFallback')}</strong>
+                        <span className="text-[11px] text-muted-foreground block truncate" title={sub.user_email}>{sub.user_email}</span>
+                        <span className="text-[10px] text-slate-600 dark:text-slate-500 font-mono block truncate">
                           {new Date(sub.created_at).toLocaleString(localeTag)}
                         </span>
                       </td>
 
-                      <td className="p-3.5 min-w-[150px]">
-                        <span className="font-semibold text-foreground block line-clamp-1">
+                      <td className="p-3.5 overflow-hidden">
+                        <span className="font-semibold text-foreground block truncate" title={sub.mission_title || sub.mission_id}>
                           {sub.mission_title || sub.mission_id}
                         </span>
-                        <span className="text-[10px] text-muted-foreground block">
+                        <span className="text-[10px] text-muted-foreground block truncate">
                           {t('admOpsBExt.ms_resubmitCount', { count: sub.resubmission_count })}
                         </span>
                       </td>
 
-                      <td className="p-3.5 min-w-[200px]">
+                      <td className="p-3.5 overflow-hidden">
                         <a
                           href={sub.proof_link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary hover:underline font-mono break-all inline-flex items-center gap-1"
+                          className="text-primary hover:underline font-mono inline-flex items-center gap-1 max-w-full"
+                          title={sub.proof_link}
                         >
-                          <span className="line-clamp-1">{sub.proof_link}</span>
+                          <span className="truncate">{sub.proof_link}</span>
                           <ExternalLink className="w-3 h-3 shrink-0" />
                         </a>
                         {sub.proof_note && (
-                          <span className="text-[11px] text-muted-foreground block mt-0.5">
+                          <span className="text-[11px] text-muted-foreground block mt-0.5 truncate" title={sub.proof_note}>
                             {t('admOpsBExt.ms_notePrefix', { note: sub.proof_note })}
                           </span>
                         )}
                       </td>
 
-                      <td className="p-3.5 min-w-[160px]">
+                      <td className="p-3.5 overflow-hidden">
                         {sub.ai_recommendation ? (
                           <div className="space-y-1">
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-block ${
                                 sub.ai_recommendation === 'APPROVE'
-                                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                  ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
                                   : sub.ai_recommendation === 'REJECT'
-                                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                                  : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+                                  ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-500/30'
+                                  : 'bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30'
                               }`}
                             >
                               {sub.ai_recommendation === 'APPROVE'
@@ -1132,7 +1133,7 @@ export const MissionsModule: React.FC = () => {
                                 : t('admOpsBExt.ms_aiRecHuman')}
                             </span>
                             {sub.ai_reason && (
-                              <p className="text-[11px] text-slate-300 line-clamp-2 leading-tight">
+                              <p className="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-2 leading-tight" title={sub.ai_reason}>
                                 {sub.ai_reason}
                               </p>
                             )}
@@ -1142,11 +1143,11 @@ export const MissionsModule: React.FC = () => {
                         )}
                       </td>
 
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="p-3.5 overflow-hidden">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold block w-fit ${
                             sub.status === 'APPROVED'
-                              ? 'bg-emerald-500/20 text-emerald-400'
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                               : sub.status === 'REJECTED'
                               ? 'bg-rose-500/20 text-rose-400'
                               : 'bg-amber-500/20 text-amber-400'
@@ -1265,13 +1266,13 @@ export const MissionsModule: React.FC = () => {
 
           {/* List of Codes in Pool */}
           <div className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
-            <table className="w-full text-left text-xs">
+            <table className="w-full table-fixed text-left text-xs">
               <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colCode')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colStatus')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colClaimedBy')}</th>
-                  <th className="p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
+                  <th className="w-[38%] p-3.5">{t('admOpsBExt.ms_colCode')}</th>
+                  <th className="w-[18%] p-3.5">{t('admOpsBExt.ms_colStatus')}</th>
+                  <th className="w-[30%] p-3.5">{t('admOpsBExt.ms_colClaimedBy')}</th>
+                  <th className="w-[14%] p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -1284,25 +1285,25 @@ export const MissionsModule: React.FC = () => {
                 ) : (
                   poolCodes.map((c) => (
                     <tr key={c.id} className="hover:bg-muted/20">
-                      <td className="p-3.5 font-mono font-bold text-foreground select-all">
+                      <td className="p-3.5 font-mono font-bold text-foreground select-all truncate" title={c.code_content}>
                         {c.code_content}
                       </td>
                       <td className="p-3.5">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             c.status === 'AVAILABLE'
-                              ? 'bg-emerald-500/20 text-emerald-400'
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
                               : 'bg-muted text-muted-foreground'
                           }`}
                         >
                           {c.status === 'AVAILABLE' ? t('admOpsBExt.ms_poolAvailable') : t('admOpsBExt.ms_poolClaimed')}
                         </span>
                       </td>
-                      <td className="p-3.5 text-muted-foreground">
+                      <td className="p-3.5 text-muted-foreground overflow-hidden">
                         {c.claimed_by_user_id ? (
                           <div>
-                            <span className="text-foreground block">{c.claimed_by_user_id}</span>
-                            <span className="text-[10px]">{c.claimed_at}</span>
+                            <span className="text-foreground block truncate" title={c.claimed_by_user_id}>{c.claimed_by_user_id}</span>
+                            <span className="text-[10px] block truncate">{c.claimed_at}</span>
                           </div>
                         ) : (
                           '—'
@@ -1311,13 +1312,14 @@ export const MissionsModule: React.FC = () => {
                       <td className="p-3.5 text-right">
                         {c.status === 'AVAILABLE' && (
                           <button
+                            type="button"
                             onClick={async () => {
                               if (await appConfirm(t('admOpsBExt.ms_confirmDeletePoolCode'), { tone: 'danger' })) {
                                 await missionService.deleteRewardCode(c.id);
                                 loadPoolCodes(selectedPoolMissionId);
                               }
                             }}
-                            className="text-rose-400 hover:underline text-[11px]"
+                            className="text-rose-600 dark:text-rose-400 hover:underline text-[11px] cursor-pointer"
                           >
                             {t('admOpsBExt.ms_btnDelete')}
                           </button>
@@ -1339,12 +1341,12 @@ export const MissionsModule: React.FC = () => {
         <div className="space-y-6">
           {/* Generated Raw Key Popup Alert */}
           {generatedRawKey && (
-            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 space-y-2 animate-fade-in">
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 space-y-2 animate-fade-in">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <Key className="w-4 h-4" />
                 <span>{t('admOpsBExt.ms_keyBannerTitle')}</span>
               </div>
-              <p className="text-xs text-amber-200/80">
+              <p className="text-xs text-amber-700 dark:text-amber-200/80">
                 {t('admOpsBExt.ms_keyBannerDesc')}
               </p>
               <div className="flex items-center gap-2 max-w-xl">
@@ -1352,7 +1354,7 @@ export const MissionsModule: React.FC = () => {
                   type="text"
                   readOnly
                   value={generatedRawKey}
-                  className="w-full px-3 py-2 rounded-xl bg-black/40 border border-amber-500/40 text-amber-200 font-mono text-xs select-all focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-amber-50 dark:bg-black/40 border border-amber-500/40 text-amber-900 dark:text-amber-200 font-mono text-xs select-all focus:outline-none"
                 />
                 <button
                   onClick={async () => {
@@ -1408,16 +1410,16 @@ export const MissionsModule: React.FC = () => {
 
           {/* AI Keys List */}
           <div className="overflow-x-auto rounded-2xl border border-border/80 bg-card">
-            <table className="w-full text-left text-xs">
+            <table className="w-full table-fixed text-left text-xs">
               <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold">
                 <tr>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyName')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyPrefix')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyScope')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colStatus')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyLastUsed')}</th>
-                  <th className="p-3.5">{t('admOpsBExt.ms_colKeyCreated')}</th>
-                  <th className="p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
+                  <th className="w-[18%] p-3.5">{t('admOpsBExt.ms_colKeyName')}</th>
+                  <th className="w-[16%] p-3.5">{t('admOpsBExt.ms_colKeyPrefix')}</th>
+                  <th className="w-[14%] p-3.5">{t('admOpsBExt.ms_colKeyScope')}</th>
+                  <th className="w-[12%] p-3.5">{t('admOpsBExt.ms_colStatus')}</th>
+                  <th className="w-[16%] p-3.5">{t('admOpsBExt.ms_colKeyLastUsed')}</th>
+                  <th className="w-[14%] p-3.5">{t('admOpsBExt.ms_colKeyCreated')}</th>
+                  <th className="w-[10%] p-3.5 text-right">{t('admOpsBExt.ms_colActionShort')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -1430,14 +1432,14 @@ export const MissionsModule: React.FC = () => {
                 ) : (
                   aiKeys.map((k) => (
                     <tr key={k.id} className="hover:bg-muted/20">
-                      <td className="p-3.5 font-bold text-foreground">{k.key_name}</td>
-                      <td className="p-3.5 font-mono text-primary-light">{k.key_prefix}</td>
+                      <td className="p-3.5 font-bold text-foreground truncate" title={k.key_name}>{k.key_name}</td>
+                      <td className="p-3.5 font-mono text-primary-light truncate" title={k.key_prefix}>{k.key_prefix}</td>
                       <td className="p-3.5">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             k.scope === 'REVIEW_ONLY'
-                              ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                              : 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+                              ? 'bg-blue-500/20 text-blue-700 dark:text-blue-400 border border-blue-500/30'
+                              : 'bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30'
                           }`}
                         >
                           {k.scope === 'REVIEW_ONLY' ? t('admOpsBExt.ms_scopeReviewBadge') : t('admOpsBExt.ms_scopeFullBadge')}
@@ -1445,26 +1447,28 @@ export const MissionsModule: React.FC = () => {
                       </td>
                       <td className="p-3.5">
                         <button
+                          type="button"
                           onClick={() => handleToggleAiKey(k.id, k.is_active)}
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
                             k.is_active === 1
-                              ? 'bg-emerald-500/20 text-emerald-400'
-                              : 'bg-rose-500/20 text-rose-400'
+                              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-rose-500/20 text-rose-700 dark:text-rose-400'
                           }`}
                         >
                           {k.is_active === 1 ? t('admOpsBExt.ms_keyActive') : t('admOpsBExt.ms_keyDisabled')}
                         </button>
                       </td>
-                      <td className="p-3.5 text-muted-foreground">
+                      <td className="p-3.5 text-muted-foreground truncate">
                         {k.last_used_at ? new Date(k.last_used_at).toLocaleString(localeTag) : t('admOpsBExt.ms_neverUsed')}
                       </td>
-                      <td className="p-3.5 text-muted-foreground">
+                      <td className="p-3.5 text-muted-foreground truncate">
                         {new Date(k.created_at).toLocaleDateString(localeTag)}
                       </td>
                       <td className="p-3.5 text-right">
                         <button
+                          type="button"
                           onClick={() => handleDeleteAiKey(k.id)}
-                          className="text-rose-400 hover:underline text-[11px]"
+                          className="text-rose-600 dark:text-rose-400 hover:underline text-[11px] cursor-pointer"
                         >
                           {t('admOpsBExt.ms_btnDelete')}
                         </button>
@@ -1514,14 +1518,14 @@ export const MissionsModule: React.FC = () => {
               {t('admOpsBExt.ms_auditTitle')}
             </h3>
             <div className="overflow-x-auto rounded-2xl border border-border/80 bg-card max-h-96">
-              <table className="w-full text-left text-xs">
+              <table className="w-full table-fixed text-left text-xs">
                 <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground font-semibold sticky top-0">
                   <tr>
-                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditTime')}</th>
-                    <th className="p-3.5">{t('admOpsBExt.ms_colMission')}</th>
-                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditAction')}</th>
-                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditActor')}</th>
-                    <th className="p-3.5">{t('admOpsBExt.ms_colAuditDetails')}</th>
+                    <th className="w-[18%] p-3.5">{t('admOpsBExt.ms_colAuditTime')}</th>
+                    <th className="w-[20%] p-3.5">{t('admOpsBExt.ms_colMission')}</th>
+                    <th className="w-[16%] p-3.5">{t('admOpsBExt.ms_colAuditAction')}</th>
+                    <th className="w-[16%] p-3.5">{t('admOpsBExt.ms_colAuditActor')}</th>
+                    <th className="w-[30%] p-3.5">{t('admOpsBExt.ms_colAuditDetails')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -1534,17 +1538,17 @@ export const MissionsModule: React.FC = () => {
                   ) : (
                     auditLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-muted/20">
-                        <td className="p-3.5 whitespace-nowrap text-muted-foreground font-mono text-[11px]">
+                        <td className="p-3.5 truncate text-muted-foreground font-mono text-[11px]" title={new Date(log.created_at).toLocaleString(localeTag)}>
                           {new Date(log.created_at).toLocaleString(localeTag)}
                         </td>
-                        <td className="p-3.5 font-semibold text-foreground">{log.mission_title || log.mission_id}</td>
-                        <td className="p-3.5">
+                        <td className="p-3.5 font-semibold text-foreground truncate" title={log.mission_title || log.mission_id}>{log.mission_title || log.mission_id}</td>
+                        <td className="p-3.5 truncate">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-foreground">
                             {log.action}
                           </span>
                         </td>
-                        <td className="p-3.5 font-mono text-primary-light">{log.actor}</td>
-                        <td className="p-3.5 text-muted-foreground">{log.details}</td>
+                        <td className="p-3.5 font-mono text-primary-light truncate" title={log.actor}>{log.actor}</td>
+                        <td className="p-3.5 text-muted-foreground truncate" title={log.details}>{log.details}</td>
                       </tr>
                     ))
                   )}

@@ -660,7 +660,8 @@
     "testPingBtn": "测试 Ping",
     "testPingBusy": "测试中...",
     "testPingOk": "MCP 正常 ({ms}ms)",
-    "testPingFailed": "Ping 失败: {reason}"
+    "testPingFailed": "Ping 失败: {reason}",
+    "expandConfigBtn": "展开配置"
   },
   "sellerUniversalQr": {
     "tabLabel": "全球通用二维码",

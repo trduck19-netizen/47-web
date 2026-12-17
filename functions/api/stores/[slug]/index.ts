@@ -142,22 +142,57 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .bind(seller.id)
         .first<{ count: number }>()
         .catch(() => ({ count: 0 })),
-      env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+      env.DB.prepare(
+        `SELECT seller_id, is_enabled, admin_locked, bank_name, account_number, account_holder,
+                payment_prefix, fee_debt_core,
+                CASE WHEN webhook_key_hash IS NOT NULL AND webhook_key_hash != '' THEN '1' ELSE '' END AS webhook_key_hash
+         FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1`
+      )
         .bind(seller.id)
         .first<SellerSepayConfigRow>()
         .catch(() => null),
-      env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+      env.DB.prepare(
+        `SELECT seller_id, is_active, admin_locked, partner_code, environment, fee_debt_core,
+                CASE WHEN access_key_encrypted IS NOT NULL AND access_key_encrypted != '' THEN '1' ELSE '' END AS access_key_encrypted,
+                CASE WHEN secret_key_encrypted IS NOT NULL AND secret_key_encrypted != '' THEN '1' ELSE '' END AS secret_key_encrypted
+         FROM seller_momo_config WHERE seller_id = ? LIMIT 1`
+      )
         .bind(seller.id)
         .first<SellerMomoConfigRow>()
         .catch(() => null),
       getMarketplaceConfig(env.DB),
       readPlatformWalletEnabledStrict(env.DB),
       isAffiliateDirectSettlementEnabled(env.DB),
-      env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+      env.DB.prepare(
+        `SELECT seller_id, is_active, admin_locked, provider, accepted_currencies, settlement_currency,
+                min_order_usd, environment, x402_wallet_address, x402_network,
+                CASE WHEN api_key_encrypted IS NOT NULL AND api_key_encrypted != '' THEN '1' ELSE '' END AS api_key_encrypted,
+                CASE WHEN ipn_secret_encrypted IS NOT NULL AND ipn_secret_encrypted != '' THEN '1' ELSE '' END AS ipn_secret_encrypted,
+                CASE WHEN public_key_encrypted IS NOT NULL AND public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted
+         FROM seller_crypto_config WHERE seller_id = ? LIMIT 1`
+      )
         .bind(seller.id)
         .first<SellerCryptoConfigRow>()
-        .catch(() => null),
-      env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+        .catch(() =>
+          env.DB.prepare(
+            `SELECT seller_id, is_active, admin_locked, provider, accepted_currencies, settlement_currency,
+                    min_order_usd, environment,
+                    CASE WHEN api_key_encrypted IS NOT NULL AND api_key_encrypted != '' THEN '1' ELSE '' END AS api_key_encrypted,
+                    CASE WHEN ipn_secret_encrypted IS NOT NULL AND ipn_secret_encrypted != '' THEN '1' ELSE '' END AS ipn_secret_encrypted,
+                    CASE WHEN public_key_encrypted IS NOT NULL AND public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted
+             FROM seller_crypto_config WHERE seller_id = ? LIMIT 1`
+          )
+            .bind(seller.id)
+            .first<SellerCryptoConfigRow>()
+            .catch(() => null)
+        ),
+      env.DB.prepare(
+        `SELECT seller_id, is_active, admin_locked, provider_mode, app_id, settlement_currency, environment,
+                CASE WHEN private_key_encrypted IS NOT NULL AND private_key_encrypted != '' THEN '1' ELSE '' END AS private_key_encrypted,
+                CASE WHEN public_key_encrypted IS NOT NULL AND public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted,
+                CASE WHEN webhook_secret_encrypted IS NOT NULL AND webhook_secret_encrypted != '' THEN '1' ELSE '' END AS webhook_secret_encrypted
+         FROM seller_alipay_config WHERE seller_id = ? LIMIT 1`
+      )
         .bind(seller.id)
         .first<SellerAlipayConfigRow>()
         .catch(() => null),
@@ -208,6 +243,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           AND sp_res.deleted_at IS NULL
           AND sp_res.status = 'APPROVED'
           AND COALESCE(sp_res.is_paused, 0) = 0
+        LIMIT 200
       `)
         .bind(seller.id)
         .all<any>()
@@ -226,22 +262,28 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const supUqrCurrenciesMap = new Map<string, string[]>();
     const supPaymentPrefsMap = new Map<string, SellerPaymentCountryPrefs | null>();
 
+    const chunkIds = (ids: string[], size = 50): string[][] => {
+      const out: string[][] = [];
+      for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+      return out;
+    };
+
     const allPayeeLookupIds = Array.from(new Set<string>([seller.id, ...supplierIds]));
-    if (allPayeeLookupIds.length > 0) {
-      const ph = allPayeeLookupIds.map(() => '?').join(', ');
+    for (const chunk of chunkIds(allPayeeLookupIds, 50)) {
+      const ph = chunk.map(() => '?').join(', ');
       const [uqrCurRes, prefRowsRes] = await Promise.all([
         env.DB.prepare(
           `SELECT seller_id, settlement_currency FROM seller_qr_gateways
            WHERE seller_id IN (${ph}) AND is_enabled = 1 AND COALESCE(admin_locked, 0) = 0`
         )
-          .bind(...allPayeeLookupIds)
+          .bind(...chunk)
           .all<{ seller_id?: string; settlement_currency?: string }>()
           .catch(() => ({ results: [] })),
         env.DB.prepare(
           `SELECT id, payment_country_mode, payment_country_primary, payment_country_admin_lock
            FROM sellers WHERE id IN (${ph}) AND deleted_at IS NULL`
         )
-          .bind(...allPayeeLookupIds)
+          .bind(...chunk)
           .all<SellerPaymentCountryPrefs & { id?: string }>()
           .catch(() => ({ results: [] })),
       ]);
@@ -258,21 +300,71 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
 
-    if (supplierIds.length > 0) {
-      await Promise.all(
-        supplierIds.map(async (supId) => {
-          const [sCfg, mCfg, cCfg, aCfg] = await Promise.all([
-            env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerSepayConfigRow>().catch(() => null),
-            env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerMomoConfigRow>().catch(() => null),
-            env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerCryptoConfigRow>().catch(() => null),
-            env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1').bind(supId).first<SellerAlipayConfigRow>().catch(() => null),
-          ]);
-          supSepayMap.set(supId, sCfg || null);
-          supMomoMap.set(supId, mCfg || null);
-          supCryptoMap.set(supId, cCfg || null);
-          supAlipayMap.set(supId, aCfg || null);
-        })
-      );
+    for (const supChunk of chunkIds(supplierIds, 50)) {
+      const ph = supChunk.map(() => '?').join(', ');
+      const [sepayBatch, momoBatch, cryptoBatch, alipayBatch] = await Promise.all([
+        env.DB.prepare(
+          `SELECT seller_id, is_enabled, admin_locked, bank_name, account_number, account_holder,
+                  payment_prefix, fee_debt_core,
+                  CASE WHEN webhook_key_hash IS NOT NULL AND webhook_key_hash != '' THEN '1' ELSE '' END AS webhook_key_hash
+           FROM seller_sepay_configs WHERE seller_id IN (${ph})`
+        )
+          .bind(...supChunk)
+          .all<SellerSepayConfigRow>()
+          .catch(() => ({ results: [] })),
+        env.DB.prepare(
+          `SELECT seller_id, is_active, admin_locked, partner_code, environment, fee_debt_core,
+                  CASE WHEN access_key_encrypted IS NOT NULL AND access_key_encrypted != '' THEN '1' ELSE '' END AS access_key_encrypted,
+                  CASE WHEN secret_key_encrypted IS NOT NULL AND secret_key_encrypted != '' THEN '1' ELSE '' END AS secret_key_encrypted
+           FROM seller_momo_config WHERE seller_id IN (${ph})`
+        )
+          .bind(...supChunk)
+          .all<SellerMomoConfigRow>()
+          .catch(() => ({ results: [] })),
+        env.DB.prepare(
+          `SELECT seller_id, is_active, admin_locked, provider, accepted_currencies, settlement_currency,
+                  min_order_usd, environment, x402_wallet_address, x402_network,
+                  CASE WHEN api_key_encrypted IS NOT NULL AND api_key_encrypted != '' THEN '1' ELSE '' END AS api_key_encrypted,
+                  CASE WHEN ipn_secret_encrypted IS NOT NULL AND ipn_secret_encrypted != '' THEN '1' ELSE '' END AS ipn_secret_encrypted,
+                  CASE WHEN public_key_encrypted IS NOT NULL AND public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted
+           FROM seller_crypto_config WHERE seller_id IN (${ph})`
+        )
+          .bind(...supChunk)
+          .all<SellerCryptoConfigRow>()
+          .catch(() =>
+            env.DB.prepare(
+              `SELECT seller_id, is_active, admin_locked, provider, accepted_currencies, settlement_currency,
+                      min_order_usd, environment,
+                      CASE WHEN api_key_encrypted IS NOT NULL AND api_key_encrypted != '' THEN '1' ELSE '' END AS api_key_encrypted,
+                      CASE WHEN ipn_secret_encrypted IS NOT NULL AND ipn_secret_encrypted != '' THEN '1' ELSE '' END AS ipn_secret_encrypted,
+                      CASE WHEN public_key_encrypted IS NOT NULL AND public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted
+               FROM seller_crypto_config WHERE seller_id IN (${ph})`
+            )
+              .bind(...supChunk)
+              .all<SellerCryptoConfigRow>()
+              .catch(() => ({ results: [] }))
+          ),
+        env.DB.prepare(
+          `SELECT seller_id, is_active, admin_locked, provider_mode, app_id, settlement_currency, environment,
+                  CASE WHEN private_key_encrypted IS NOT NULL AND private_key_encrypted != '' THEN '1' ELSE '' END AS private_key_encrypted,
+                  CASE WHEN public_key_encrypted IS NOT NULL AND public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted,
+                  CASE WHEN webhook_secret_encrypted IS NOT NULL AND webhook_secret_encrypted != '' THEN '1' ELSE '' END AS webhook_secret_encrypted
+           FROM seller_alipay_config WHERE seller_id IN (${ph})`
+        )
+          .bind(...supChunk)
+          .all<SellerAlipayConfigRow>()
+          .catch(() => ({ results: [] })),
+      ]);
+      for (const supId of supChunk) {
+        if (!supSepayMap.has(supId)) supSepayMap.set(supId, null);
+        if (!supMomoMap.has(supId)) supMomoMap.set(supId, null);
+        if (!supCryptoMap.has(supId)) supCryptoMap.set(supId, null);
+        if (!supAlipayMap.has(supId)) supAlipayMap.set(supId, null);
+      }
+      for (const r of sepayBatch?.results || []) if (r?.seller_id) supSepayMap.set(String(r.seller_id), r);
+      for (const r of momoBatch?.results || []) if (r?.seller_id) supMomoMap.set(String(r.seller_id), r);
+      for (const r of cryptoBatch?.results || []) if (r?.seller_id) supCryptoMap.set(String(r.seller_id), r);
+      for (const r of alipayBatch?.results || []) if (r?.seller_id) supAlipayMap.set(String(r.seller_id), r);
     }
 
     let resellerOwnerCoreBalance = 0;
@@ -526,7 +618,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           let pubAcc: Record<string, any> = {};
           try { pubAcc = JSON.parse(g.public_account_json || '{}'); } catch {}
           const curr = String(g.settlement_currency || 'VND').toUpperCase();
-          const exp = ['VND', 'IDR', 'KRW', 'JPY', 'KHR'].includes(curr) ? 0 : 2;
+          const exp = ['VND', 'IDR', 'KRW', 'JPY', 'KHR', 'LAK'].includes(curr) ? 0 : 2;
           return {
             id: g.id,
             provider_code: g.provider_code,

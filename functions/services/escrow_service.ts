@@ -120,7 +120,11 @@ export async function recordEscrowHold(
     const isPhys = String(params.productType || '').toLowerCase() === 'physical';
     const mConfig = await getMarketplaceConfig(db);
     const holdFeePct = isPhys ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct;
-    const holdHours = isPhys ? 168 : (params.warrantyHours || 48);
+    const rawWarranty =
+      params.warrantyHours !== undefined && params.warrantyHours !== null && Number.isFinite(Number(params.warrantyHours))
+        ? Math.max(0, Math.min(8760, Math.floor(Number(params.warrantyHours))))
+        : 48;
+    const holdHours = isPhys ? 168 : rawWarranty;
     const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
     const feeRateDesc = `${holdFeePct}% commission fee`;
 
@@ -842,11 +846,10 @@ export async function resolveAdminDispute(
             .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, replacement_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'COMPLETED')`)
             .bind(note || `Buyer refund per dispute resolution (${disputePayChannel} order)`, nowIso, nowIso, order.id),
         ];
-
         if (hasDigitalFileGrantsTbl) {
           directBatch.push(
             db
-              .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status = 'ACTIVE'`)
+              .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
               .bind(nowIso, order.id)
           );
         }
@@ -942,6 +945,7 @@ export async function resolveAdminDispute(
             .prepare(`
               UPDATE seller_disputes
               SET status = ?,
+                  seller_replacement_code = NULL,
                   resolved_by = ?,
                   resolution_note = ?,
                   updated_at = ?
@@ -966,7 +970,7 @@ export async function resolveAdminDispute(
           };
         }
 
-        // Reverse sponsored ROAS attribution after atomic refund commit (digital_file_grants already revoked inside directBatch)
+        // Reverse sponsored ROAS attribution after atomic refund + R2 grant revocation commit
         await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
         return {
@@ -1046,11 +1050,10 @@ export async function resolveAdminDispute(
               `)
               .bind(nowIso, order.id),
       ];
-
       if (hasDigitalFileGrantsTbl) {
         escrowBatch.push(
           db
-            .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status = 'ACTIVE'`)
+            .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
             .bind(nowIso, order.id)
         );
       }
@@ -1130,6 +1133,7 @@ export async function resolveAdminDispute(
           .prepare(`
             UPDATE seller_disputes
             SET status = ?,
+                seller_replacement_code = NULL,
                 resolved_by = ?,
                 resolution_note = ?,
                 updated_at = ?
@@ -1149,7 +1153,7 @@ export async function resolveAdminDispute(
         };
       }
 
-      // Reverse sponsored ROAS attribution after atomic refund commit (digital_file_grants already revoked inside escrowBatch)
+      // Reverse sponsored ROAS attribution after atomic refund + R2 grant revocation commit
       await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
       return {

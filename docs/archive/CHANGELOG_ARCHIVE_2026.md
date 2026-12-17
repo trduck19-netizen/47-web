@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #611)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #612)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -30,6 +30,7 @@
 | **Release `#609` (`a384d728`)** | Dec 16, 2026 | Wave P0 (`0107`, Suite `#107`: Create/Rotate `raw_key` Copy, 1-Tap MCP Copy & default `1`-device cap `1..50`) + Phase 8 Universal QR Payment Core `v1.2 Final` (`0108`, Suite `#108`: 8 native `0-npm` QR standards, 4 engines, 21-currency `BigInt` FX, global `THAI_SLIP_OCR` anti-replay, Q2 Kill Switch & Universal-QR-Only Checkout/Topbar, `108/108` suites, `docs/bao_cao_p0_device_limit_va_ch8_universal_qr_16_12.md`). |
 | **Release `#610` (`31c5faf0`)** | Dec 16, 2026 | 10 SSOT Digital Categories (`5x2`), `CountryFlagSvg.tsx` (`22` countries + `EU` + `GLOBAL`), `CF-IPCountry` `$0` geo soft-boost (`?__geo=` sharding on both SSR `cfCache` blocks, `0` `/api/sync-lite` geo leaks), anti-spoofing `MANUAL` flag lock (`0109`, `109/109`), `payeeSellerId` sync, `18` lazy locale packs, Suite `#109` (`109/109` PASS, `docs/bao_cao_danh_muc_so_va_quoc_gia_thanh_toan_16_12.md`). |
 | **Release `#611` (`26c2faa4`)** | Dec 16, 2026 | Discord Bot `P0-HOTFIX` (`8c2b88de`: paid-only decryption, 2-step hold release preserving DM fallback, `boundSellerId` & `admin_locked`), `P0.5` parity (`4e299771`), full `13 P1 + 6 P2` sitewide UI fixes (`z-[68]` profile modal, Light Mode contrast, mobile Admin topbar & 24 locale packs), Suite `#110` (`110/110` PASS, `docs/bao_cao_va_toan_bo_loi_16_12.md`). |
+| **Release `#612` (`6428232d`)** | Dec 16, 2026 | Universal QR `v1.2` Security Hardening (currency/cross-gateway webhook guards, Thai slip currency/time checks before burning `transRef`, UTF-8 `64 KiB` RAM cap & sanitized `500`), 3 UI polishes (`ProductDetailModal` & `MultiLineAnalyticsChart`), expanded Suite `#108` (`8/8`, `110/110` PASS, `docs/bao_cao_va_bao_mat_universal_qr_v1_2_16_12.md`). |
 
 ---
 

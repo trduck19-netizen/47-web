@@ -1054,7 +1054,7 @@ async function finalizeWizardOrderAndPay(params: {
 
   const tracksFiniteStockQuantity =
     prod.category_mode === 'PHYSICAL' ||
-    ((prod.category_mode === 'MANUAL_SERVICE' || prod.category_mode === 'REMOTE_MCP') && prod.stock_quantity > 0);
+    (prod.category_mode === 'MANUAL_SERVICE' && prod.stock_quantity > 0);
 
   // Determine voucher slot if shop voucher applied
   let voucherNextSlot = 0;
@@ -2603,25 +2603,26 @@ export async function handleTelegramSlipPhotoUpload(params: {
     return { handled: true, action: 'photo_slip_gateway_unavailable' };
   }
 
-  // Enforce max 5 OCR verification attempts per intent (fail-closed, matching verify-qr-slip.ts)
+  // Enforce max 5 OCR verification attempts per intent (atomic RETURNING, fail-closed on D1 errors, matching verify-qr-slip.ts)
   const MAX_SLIP_OCR_ATTEMPTS_PER_INTENT = 5;
   const ocrKey = `qr_ocr:${intent.id}`;
   const nowSec = Math.floor(Date.now() / 1000);
-  await db
+  const attemptRow = await db
     .prepare(
       `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
        VALUES (?, 'SLIP_OCR_INTENT', 1, 0, ?)
        ON CONFLICT(ip_address, action_type) DO UPDATE SET
          attempts = ip_rate_limits.attempts + 1,
-         last_attempt = excluded.last_attempt`
+         last_attempt = excluded.last_attempt
+       RETURNING attempts`
     )
     .bind(ocrKey, nowSec)
-    .run();
-  const attemptRow = await db
-    .prepare("SELECT attempts FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'SLIP_OCR_INTENT' LIMIT 1")
-    .bind(ocrKey)
     .first<{ attempts?: number }>();
-  if (!attemptRow || Number(attemptRow.attempts || 0) > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
+  if (!attemptRow || typeof attemptRow.attempts !== 'number') {
+    await senders.sendMessage(chatId, tBot(lang, 'slipInvalidOrRejected', { reason: 'Verification service temporarily unavailable' }));
+    return { handled: true, action: 'photo_slip_rate_limit_unavailable' };
+  }
+  if (Number(attemptRow.attempts) > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
     await senders.sendMessage(chatId, tBot(lang, 'slipInvalidOrRejected', { reason: 'Too many attempts (max 5)' }));
     return { handled: true, action: 'photo_slip_rate_limited' };
   }
@@ -2742,6 +2743,7 @@ export async function handleTelegramSlipPhotoUpload(params: {
       )
       .bind(ocrResult.amountMinorThb, ocrResult.transRef, nowIso, intent.id)
       .run();
+    await clearCheckoutWizardSession(db, seller.id, chatId);
     await senders.sendMessage(chatId, tBot(lang, 'slipUnderpaid'));
     return { handled: true, action: 'photo_slip_underpaid' };
   }

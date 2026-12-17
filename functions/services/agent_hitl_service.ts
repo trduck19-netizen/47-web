@@ -919,6 +919,17 @@ export async function handleUserAiApprovalsRoute(
           db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_product_update') END`),
         ]);
       } catch {
+        const currentApr = await db
+          .prepare('SELECT status FROM agent_action_approvals WHERE id = ? LIMIT 1')
+          .bind(approvalId)
+          .first<{ status?: string }>()
+          .catch(() => null);
+        if (currentApr && currentApr.status !== 'PENDING') {
+          return jsonRes(
+            { success: false, code: 'APPROVAL_CONFLICT', error: 'Approval state changed concurrently.' },
+            409
+          );
+        }
         const prodExists = await db
           .prepare(
             'SELECT id, is_affiliate, origin_product_id FROM seller_products WHERE id = ? AND seller_id = ? AND deleted_at IS NULL LIMIT 1'

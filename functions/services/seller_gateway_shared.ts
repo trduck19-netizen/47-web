@@ -885,16 +885,16 @@ export async function settleDirectGatewayOrders(
   const walletGate = await readPlatformWalletEnabledStrict(db);
   const walletEnabled = walletGate.enabled === true;
 
-  // CRITICAL-04: Never settle direct gateway orders if parent order carries a platform voucher/discount
+  // CRITICAL-04: Never settle direct gateway orders if parent order is PAYING_CORE or carries a platform voucher/discount
   if (parentOrderId) {
     const parentVoucherRow = await db
-      .prepare('SELECT platform_voucher_code, platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1')
+      .prepare('SELECT status, platform_voucher_code, platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1')
       .bind(parentOrderId)
-      .first<{ platform_voucher_code?: string | null; platform_discount_core?: number | null }>()
-      .catch(() => null);
+      .first<{ status?: string | null; platform_voucher_code?: string | null; platform_discount_core?: number | null }>();
     if (
       parentVoucherRow &&
-      (String(parentVoucherRow.platform_voucher_code || '').trim() !== '' ||
+      (String(parentVoucherRow.status || '').toUpperCase() === 'PAYING_CORE' ||
+        String(parentVoucherRow.platform_voucher_code || '').trim() !== '' ||
         Number(parentVoucherRow.platform_discount_core || 0) > 0)
     ) {
       return {
@@ -940,9 +940,29 @@ export async function settleDirectGatewayOrders(
       : buildDirectAffiliateHoldStmts(db, co, sellerId, paymentMethod, actorTag, nowIso);
     let orderSettled = false;
 
+    const parentSafeGuardStmt = parentOrderId
+      ? db
+          .prepare(`
+            SELECT CASE
+              WHEN NOT EXISTS (
+                SELECT 1 FROM seller_parent_orders
+                WHERE id = ?
+                  AND (
+                    UPPER(COALESCE(status, '')) = 'PAYING_CORE'
+                    OR TRIM(COALESCE(platform_voucher_code, '')) <> ''
+                    OR COALESCE(platform_discount_core, 0) > 0
+                  )
+              )
+              THEN 1
+              ELSE json('{"bad_invariant')
+            END
+          `)
+          .bind(parentOrderId)
+      : null;
+
     const runOrderBatch = async (stmts: D1PreparedStatement[]): Promise<boolean> => {
       try {
-        await db.batch(stmts);
+        await db.batch(parentSafeGuardStmt ? [parentSafeGuardStmt, ...stmts] : stmts);
         return true;
       } catch (err: any) {
         const msg = String(err?.message || err || '');
@@ -1009,10 +1029,12 @@ export async function settleDirectGatewayOrders(
       let remoteMcpSku = '';
       let remoteMcpLeaseHours = 0;
       let originProductId = '';
+      let prodWarrantyHoursFallback: number | undefined;
       if (co.product_id) {
         const prodModeRow = await db
           .prepare(`
             SELECT sp.fulfillment_mode, sp.origin_product_id, sp.sku, sp.billing_mode, sp.billing_interval_hours,
+                   sp.warranty_hours, sp.warranty_type,
                    sp_orig.fulfillment_mode AS orig_fulfillment_mode,
                    dc.delivery_mode AS digital_delivery_mode
             FROM seller_products sp
@@ -1027,6 +1049,8 @@ export async function settleDirectGatewayOrders(
             sku?: string;
             billing_mode?: string;
             billing_interval_hours?: number;
+            warranty_hours?: number | null;
+            warranty_type?: string | null;
             orig_fulfillment_mode?: string;
             digital_delivery_mode?: string;
           }>()
@@ -1041,7 +1065,17 @@ export async function settleDirectGatewayOrders(
           remoteMcpLeaseHours = Math.max(0, Number(prodModeRow?.billing_interval_hours || 0));
         }
         originProductId = String(prodModeRow?.origin_product_id || '').trim();
+        if (prodModeRow?.warranty_hours !== null && prodModeRow?.warranty_hours !== undefined && Number.isFinite(Number(prodModeRow.warranty_hours))) {
+          prodWarrantyHoursFallback = Math.max(0, Math.min(8760, Math.floor(Number(prodModeRow.warranty_hours))));
+        } else {
+          const wtUpper = String(prodModeRow?.warranty_type || '').toUpperCase().trim();
+          if (wtUpper === 'NONE' || wtUpper === '0H') prodWarrantyHoursFallback = 0;
+        }
       }
+      const orderWithWarranty = {
+        contract_snapshot_json: co.contract_snapshot_json,
+        warranty_hours: co.warranty_hours ?? prodWarrantyHoursFallback,
+      };
       if (!reservedCode && !isManualService && !isR2File && affDirect.isDirectAffiliate && originProductId) {
         const originSellerForCode = affDirect.supplierSellerId || String(co.supplier_seller_id || '').trim();
         if (originSellerForCode) {
@@ -1069,7 +1103,7 @@ export async function settleDirectGatewayOrders(
         const latestRelease = targetProductId
           ? await getLatestActiveReleaseForProduct(db, targetProductId)
           : null;
-        const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
+        const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
         const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         if (latestRelease) {
           const grantPrepared = prepareIssueDigitalFileGrantStatement({
@@ -1175,7 +1209,7 @@ export async function settleDirectGatewayOrders(
       } else if (isRemoteMcp) {
         // Wave 4.5 2-Phase Transaction:
         // Phase 1: Atomic D1 CAS lock PENDING_PAYMENT -> PAID + pending_manual_code = 1 BEFORE network fetch
-        const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
+        const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
         const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         orderSettled = await runOrderBatch([
           db
@@ -1264,7 +1298,7 @@ export async function settleDirectGatewayOrders(
           }
         }
       } else if (isManualService) {
-        const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
+        const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
         const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
         orderSettled = await runOrderBatch([
           db
@@ -1351,7 +1385,7 @@ export async function settleDirectGatewayOrders(
         }
 
         if (keyMissingOrFailed) {
-          const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
+          const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
           orderSettled = await runOrderBatch([
             db
@@ -1385,7 +1419,7 @@ export async function settleDirectGatewayOrders(
             settledCount++;
           }
         } else {
-          const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
+          const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
           const triedCodeIds = new Set<string>();
           let activeCode = reservedCode;

@@ -660,7 +660,8 @@
     "testPingBtn": "ทดสอบ Ping",
     "testPingBusy": "กำลัง Ping...",
     "testPingOk": "MCP ปกติ ({ms}ms)",
-    "testPingFailed": "Ping ล้มเหลว: {reason}"
+    "testPingFailed": "Ping ล้มเหลว: {reason}",
+    "expandConfigBtn": "เปิดการตั้งค่า"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR สากล",

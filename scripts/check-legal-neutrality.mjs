@@ -41,6 +41,7 @@ const LEGAL_DATA_FILES = [
 const LEGAL_SEO_AND_KB_FILES = [
   'functions/routes/seo_entity_resolvers.ts',
   'functions/services/ai_knowledge_service.ts',
+  'functions/api/legal/terms-config.ts',
   'scripts/sync-ai-knowledge-to-d1.mjs',
 ];
 
@@ -65,6 +66,7 @@ const ROOT_LOCALE_FILES = [
   'src/locales/ru.json',
 ];
 const LOCALE_PACKS_DIR = 'src/locales/packs';
+const FUNCTIONS_LOCALES_DIR = 'functions/locales';
 
 // All non-ASCII patterns use Unicode escapes so this script passes `check:no-vietnamese` with 0 hits.
 // Boundary helpers for Unicode words (since JS `\b` only recognizes ASCII [A-Za-z0-9_]).
@@ -380,6 +382,7 @@ const ALLOWED_LOCALE_GEO_LEAF_KEYS = new Set([
   'trmArchitectureHint',
   'ordCarrierVnpost',
   'langVi',
+  'langName_vi',
   'vietnamese',
   'vi',
 ]);
@@ -410,6 +413,7 @@ function isStrictLegalFile(relPath) {
     relPath.startsWith('src/data/') ||
     relPath === 'functions/routes/seo_entity_resolvers.ts' ||
     relPath === 'functions/services/ai_knowledge_service.ts' ||
+    relPath === 'functions/api/legal/terms-config.ts' ||
     relPath === 'scripts/sync-ai-knowledge-to-d1.mjs'
   );
 }
@@ -648,6 +652,7 @@ function collectScopeFiles(rootDir, scope = 'all') {
     if (scope === 'all') {
       for (const f of ROOT_LOCALE_FILES) addIfExists(f);
       addDirFiles(LOCALE_PACKS_DIR, /\.json$/);
+      addDirFiles(FUNCTIONS_LOCALES_DIR, /\.json$/);
     }
   } else {
     // Explicit comma-separated custom paths (supports isolated synthetic temp fixtures)

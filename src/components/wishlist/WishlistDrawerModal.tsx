@@ -23,8 +23,9 @@ import {
 } from '../../services/digitalFeaturesService';
 import { cartService } from '../../services/cartService';
 import type { UserProfile } from '../../types/game';
-import { formatCore } from '../../utils/textUtils';
+import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { pickBilingualRecordField } from '../../i18n/storefrontMultilangText';
 
 interface WishlistDrawerModalProps {
@@ -45,6 +46,9 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   onNavigateDetail,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
+  const formatAmount = (amount: number) =>
+    platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
   const pickLocaleText = (enText: string, viText: string) =>
     pickBilingualRecordField(language, viText, enText);
   const [items, setItems] = useState<WishlistRecord[]>([]);
@@ -299,7 +303,7 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
                           </div>
                           <div className="text-[11px] text-muted-foreground">
                             {rule.seller_name} • {rule.condition_type}
-                            {rule.target_price_core ? ` ≤ ${Number(rule.target_price_core).toLocaleString()} Core` : ''}
+                            {rule.target_price_core ? ` ≤ ${formatAmount(Number(rule.target_price_core))}` : ''}
                           </div>
                         </div>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground shrink-0">
@@ -406,7 +410,7 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
                     </h5>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-xs font-bold text-primary font-mono">
-                        {formatCore(price)}
+                        {formatAmount(price)}
                       </span>
                       {meta.category && (
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">

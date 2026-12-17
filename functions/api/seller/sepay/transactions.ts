@@ -7,6 +7,7 @@ import {
   hasOrderGatewayPayeeColumn,
   resolveDirectAffiliateOrderSettlement,
 } from '../../../services/seller_gateway_shared';
+import { readWarrantyHoursFromOrderSnapshot } from '../../../services/contract_sla_service';
 
 interface Env {
   DB: D1Database;
@@ -419,7 +420,31 @@ export const handleResolveSellerSepayTx = async (
         effectiveCodeProductId = stockCode.product_id ? String(stockCode.product_id) : lookupProductId;
       }
 
-      const holdUntil = new Date(Date.now() + (Number(order.warranty_hours) || 48) * 3600 * 1000).toISOString();
+      let prodWarrantyFallback: number | undefined;
+      if (order.product_id) {
+        const prodWarRow = await env.DB.prepare('SELECT warranty_hours, warranty_type FROM seller_products WHERE id = ? LIMIT 1')
+          .bind(order.product_id)
+          .first<{ warranty_hours?: number | null; warranty_type?: string | null }>()
+          .catch(() => null);
+        if (
+          prodWarRow?.warranty_hours !== null &&
+          prodWarRow?.warranty_hours !== undefined &&
+          Number.isFinite(Number(prodWarRow.warranty_hours))
+        ) {
+          prodWarrantyFallback = Math.max(0, Math.min(8760, Math.floor(Number(prodWarRow.warranty_hours))));
+        } else {
+          const wtUpper = String(prodWarRow?.warranty_type || '').toUpperCase().trim();
+          if (wtUpper === 'NONE' || wtUpper === '0H') prodWarrantyFallback = 0;
+        }
+      }
+      const holdHours = readWarrantyHoursFromOrderSnapshot(
+        {
+          contract_snapshot_json: order.contract_snapshot_json,
+          warranty_hours: order.warranty_hours ?? prodWarrantyFallback,
+        },
+        48
+      );
+      const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
       const stmts: D1PreparedStatement[] = [
         env.DB.prepare(
           pickedCodeId

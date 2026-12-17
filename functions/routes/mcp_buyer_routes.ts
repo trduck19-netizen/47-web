@@ -644,7 +644,13 @@ export async function handleBuyerMcpRequest(
                     s.mcp_quarantined_until AS seller_mcp_quarantined_until
              FROM seller_products sp
              INNER JOIN sellers s ON s.id = sp.seller_id
-             WHERE sp.id = ? AND sp.deleted_at IS NULL AND s.deleted_at IS NULL
+             WHERE sp.id = ?
+               AND sp.deleted_at IS NULL
+               AND s.deleted_at IS NULL
+               AND UPPER(COALESCE(sp.status, '')) IN ('APPROVED', 'ACTIVE')
+               AND COALESCE(sp.is_paused, 0) = 0
+               AND UPPER(COALESCE(s.status, '')) IN ('ACTIVE', 'TRIAL')
+               AND COALESCE(s.fraud_banned, 0) = 0
                ${scopedSeller ? 'AND sp.seller_id = ?' : ''}
              LIMIT 1`
           )
@@ -793,7 +799,7 @@ export async function handleBuyerMcpRequest(
 
         const product = await db
           .prepare(
-            `SELECT sp.*, s.id AS s_id, s.slug AS seller_slug, s.name AS seller_name,
+            `SELECT sp.*, s.id AS s_id, s.owner_member_id AS seller_owner_member_id, s.slug AS seller_slug, s.name AS seller_name,
                     s.status AS seller_status, s.is_vacation AS seller_is_vacation,
                     COALESCE(s.reputation_score, 75) AS seller_reputation_score,
                     s.bank_name AS seller_bank_name, s.bank_account AS seller_bank_account,
@@ -808,6 +814,16 @@ export async function handleBuyerMcpRequest(
           .first<any>();
 
         if (!product) return toolErr('PRODUCT_NOT_FOUND', 'Product not found');
+        if (String(product.seller_owner_member_id || '') === String(member.id)) {
+          return toolErr('SELF_PURCHASE_FORBIDDEN', 'Sellers cannot purchase their own products via MCP', { http_status: 403 });
+        }
+        if (Number(product.is_affiliate || 0) === 1 || Boolean(product.origin_product_id)) {
+          return toolErr(
+            'AFFILIATE_MCP_USE_WEB_CHECKOUT',
+            'Affiliate/reseller listings require standard web checkout for multi-party settlement.',
+            { http_status: 409 }
+          );
+        }
         if (String(product.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
           return toolErr(
             'EXTERNAL_LISTING_REDIRECT_ONLY',
@@ -949,6 +965,32 @@ export async function handleBuyerMcpRequest(
           );
         }
 
+        // Per-buyer pending checkout cap (fail-closed anti-DoS stock-lock guard)
+        const nowIso = new Date().toISOString();
+        let pendingCheckoutsRow: { cnt?: number } | null;
+        try {
+          pendingCheckoutsRow = await db
+            .prepare(
+              `SELECT COUNT(DISTINCT COALESCE(parent_order_id, id)) AS cnt
+               FROM seller_orders
+               WHERE buyer_member_id = ?
+                 AND status = 'PENDING_PAYMENT'
+                 AND deleted_at IS NULL
+                 AND (expires_at IS NULL OR expires_at > ?)`
+            )
+            .bind(member.id, nowIso)
+            .first<{ cnt?: number }>();
+        } catch {
+          return toolErr('PENDING_ORDER_CHECK_UNAVAILABLE', 'Unable to verify active pending checkout quota', { http_status: 503 });
+        }
+        if (Number(pendingCheckoutsRow?.cnt || 0) >= 5) {
+          return toolErr(
+            'TOO_MANY_PENDING_ORDERS',
+            'Maximum 5 active pending checkouts allowed per buyer. Please complete or cancel an existing order first.',
+            { http_status: 429 }
+          );
+        }
+
         // Stock check: AUTO_VAULT counts strictly from seller_codes (origin_product_id fallback, never Math.max with cached stock_quantity)
         const isAutoVaultDigital =
           String(product.product_type || 'digital').toLowerCase() !== 'physical' &&
@@ -996,7 +1038,6 @@ export async function handleBuyerMcpRequest(
         const parentOrderCode = `P${orderCode}`;
         const transferContent = `${prefix} ${shopQrGroupCode}`;
         const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-        const nowIso = new Date().toISOString();
 
         // Reserve 1 code per unit inside db.batch() for ALL AUTO_VAULT digital orders (qty === 1 and qty > 1)
         const shouldReserveCodes = isAutoVaultDigital;
@@ -1051,6 +1092,22 @@ export async function handleBuyerMcpRequest(
           );
         }
 
+        const isFiniteQtyProduct =
+          String(product.product_type || 'digital').toLowerCase() === 'physical' ||
+          String(product.fulfillment_mode || '').toUpperCase() === 'MANUAL_SERVICE';
+        if (isFiniteQtyProduct) {
+          batchStmts.push(
+            db
+              .prepare(
+                `UPDATE seller_products
+                 SET stock_quantity = stock_quantity - ?, updated_at = ?
+                 WHERE id = ? AND seller_id = ? AND deleted_at IS NULL AND stock_quantity >= ?`
+              )
+              .bind(quantity, nowIso, product.id, product.seller_id, quantity),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_stock_invariant') END`)
+          );
+        }
+
         batchStmts.push(
           db
             .prepare(
@@ -1071,13 +1128,14 @@ export async function handleBuyerMcpRequest(
             )
         );
 
-        const baseUnitPrice = Math.floor(totalCore / quantity);
+        const baseUnitCore = Math.floor(totalCore / quantity);
+        const remainderCore = totalCore - baseUnitCore * quantity;
         const childOrderIds: string[] = [];
         const buyerDisplayName = member.display_name || member.username || member.email || 'Buyer';
         for (let i = 0; i < quantity; i++) {
           const childOrderId = generateId('sord');
           const childOrderCode = quantity === 1 ? orderCode : `${orderCode}-${i + 1}`;
-          const childPriceCore = i === quantity - 1 ? totalCore - baseUnitPrice * (quantity - 1) : baseUnitPrice;
+          const childPriceCore = baseUnitCore + (i < remainderCore ? 1 : 0);
           const lockedCodeId = shouldReserveCodes ? reservedCodeIds[i] || null : null;
           childOrderIds.push(childOrderId);
 
@@ -1153,13 +1211,14 @@ export async function handleBuyerMcpRequest(
             msg.includes('incomplete input') ||
             msg.includes('malformed JSON')
           ) {
+            const hasStockConstraint = reservedCodeIds.length > 0 || isFiniteQtyProduct;
             return toolErr(
-              reservedCodeIds.length > 0
+              hasStockConstraint
                 ? rfqApplied
                   ? 'RFQ_STOCK_OR_LIMIT_CONFLICT'
                   : 'STOCK_OR_LIMIT_CONFLICT'
                 : 'WALLET_DAILY_LIMIT_EXCEEDED',
-              reservedCodeIds.length > 0
+              hasStockConstraint
                 ? rfqApplied
                   ? 'RFQ stock reservation or daily spend limit conflict occurred concurrently'
                   : 'Stock reservation or daily spend limit conflict occurred concurrently'
@@ -1395,14 +1454,27 @@ export async function handleBuyerMcpRequest(
       if (toolName === 'request_product_trial') {
         const productId = String(args.product_id || '').trim();
         if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
-        if (scopedSeller) {
-          const scopedProduct = await db
-            .prepare('SELECT id, seller_id FROM seller_products WHERE id = ? AND deleted_at IS NULL LIMIT 1')
-            .bind(productId)
-            .first<{ id: string; seller_id: string }>();
-          if (!scopedProduct || String(scopedProduct.seller_id || '') !== String(scopedSeller.id)) {
-            return toolErr('PRODUCT_NOT_FOUND', 'Product not found in this store', { http_status: 404 });
-          }
+        const trialProd = await db
+          .prepare(
+            `SELECT sp.id, sp.seller_id, s.status AS seller_status,
+                    COALESCE(s.reputation_score, 75) AS seller_reputation_score
+             FROM seller_products sp
+             INNER JOIN sellers s ON s.id = sp.seller_id
+             WHERE sp.id = ? AND sp.deleted_at IS NULL AND s.deleted_at IS NULL
+             LIMIT 1`
+          )
+          .bind(productId)
+          .first<{ id: string; seller_id: string; seller_status?: string; seller_reputation_score?: number }>();
+        if (scopedSeller && (!trialProd || String(trialProd.seller_id) !== String(scopedSeller.id))) {
+          return toolErr('SELLER_SCOPE_MISMATCH', 'Product does not belong to the scoped seller store', { http_status: 403 });
+        }
+        const trialKeyMinTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
+        if (trialKeyMinTrust > 0 && !sandbox && trialProd && Number(trialProd.seller_reputation_score ?? 75) < trialKeyMinTrust) {
+          return toolErr(
+            'SELLER_TRUST_SCORE_BELOW_KEY_MIN',
+            `Seller reputation ${Number(trialProd.seller_reputation_score ?? 75)} is below API key min_seller_trust_score (${trialKeyMinTrust})`,
+            { http_status: 403 }
+          );
         }
         if (sandbox) {
           return {
@@ -1484,14 +1556,19 @@ export async function handleBuyerMcpRequest(
         if (!qRes.ok || !qRes.quote) {
           return toolErr(qRes.code || 'BUNDLE_QUOTE_FAILED', qRes.error || 'Failed to quote bundle', { http_status: qRes.status });
         }
-        const q = qRes.quote;
+        const q = qRes.quote as any;
+        const quoteId = String(q.quote_id || q.id || '').trim();
+        const lines: any[] = Array.isArray(q.units) ? q.units : Array.isArray(q.items) ? q.items : [];
+        if (!quoteId || lines.length === 0) {
+          return toolErr('EMPTY_BUNDLE_QUOTE', 'Bundle quote produced no valid unit lines');
+        }
         if (scopedSeller && String(q.seller_id) !== String(scopedSeller.id)) {
           return toolErr('SELLER_SCOPE_MISMATCH', 'Bundle does not belong to the scoped seller store', { http_status: 403 });
         }
 
         const bundleSeller = await db
           .prepare(
-            `SELECT id, slug, name, status, is_vacation, COALESCE(reputation_score, 75) AS reputation_score
+            `SELECT id, owner_member_id, slug, name, status, is_vacation, COALESCE(reputation_score, 75) AS reputation_score
              FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1`
           )
           .bind(q.seller_id)
@@ -1499,6 +1576,9 @@ export async function handleBuyerMcpRequest(
           .catch(() => null);
         if (!bundleSeller || String(bundleSeller.status || '').toUpperCase() !== 'ACTIVE' || Number(bundleSeller.is_vacation || 0) === 1) {
           return toolErr('SELLER_UNAVAILABLE', 'Seller store is not active or is on vacation');
+        }
+        if (String(bundleSeller.owner_member_id || '') === String(member.id)) {
+          return toolErr('SELF_PURCHASE_FORBIDDEN', 'Sellers cannot purchase their own bundles via MCP', { http_status: 403 });
         }
         const bundleKeyMinTrust = Math.max(0, Math.min(100, Number(keyRecord?.min_seller_trust_score || 0)));
         if (bundleKeyMinTrust > 0 && Number(bundleSeller.reputation_score ?? 75) < bundleKeyMinTrust) {
@@ -1531,7 +1611,6 @@ export async function handleBuyerMcpRequest(
           }
         }
 
-        const lines: any[] = Array.isArray(q.items) ? q.items : [];
         let consumedBundleApprovalId: string | null = null;
         if (keyRecord) {
           const hitlGate = await evaluateBuyerOrderHitlGate({
@@ -1541,7 +1620,7 @@ export async function handleBuyerMcpRequest(
             sellerId: String(q.seller_id),
             sellerName: String(bundleSeller.name || bundleSeller.slug || q.seller_id),
             productId: campaignId,
-            productName: String((q as any).campaign_name || campaignId),
+            productName: String(q.campaign_name || campaignId),
             quantity: Math.max(1, lines.length),
             totalCore: totalPayableCore,
             selections: lines.map((l: any) => ({
@@ -1585,7 +1664,10 @@ export async function handleBuyerMcpRequest(
         }
 
         const parentOrderId = generateId('bpord');
-        const parentCode = `PB${Date.now().toString().slice(-6)}`;
+        const randBytes = new Uint8Array(3);
+        crypto.getRandomValues(randBytes);
+        const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        const parentCode = `PB${Date.now().toString().slice(-6)}${randHex}`;
         const nowIso = new Date().toISOString();
         const expIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
         const stmts: D1PreparedStatement[] = [];
@@ -1620,7 +1702,24 @@ export async function handleBuyerMcpRequest(
           );
         }
 
+        // Atomically convert bundle quote and enforce campaign quota inside db.batch()
         stmts.push(
+          db
+            .prepare(
+              `UPDATE digital_bundle_quotes
+               SET status = 'CONVERTED', parent_order_id = ?, updated_at = ?
+               WHERE id = ? AND buyer_member_id = ? AND status = 'OPEN' AND expires_at > ?`
+            )
+            .bind(parentOrderId, nowIso, quoteId, member.id, nowIso),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bundle_quote_state') END`),
+          db
+            .prepare(
+              `UPDATE digital_bundle_campaigns
+               SET used_count = used_count + 1, updated_at = ?
+               WHERE id = ? AND status = 'ACTIVE' AND (total_quota IS NULL OR used_count < total_quota)`
+            )
+            .bind(nowIso, campaignId),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bundle_campaign_quota') END`),
           db
             .prepare(
               `INSERT INTO seller_parent_orders (
@@ -1668,20 +1767,30 @@ export async function handleBuyerMcpRequest(
             pickedCodeIds.add(lockedCodeId);
           }
 
+          const linePriceCore = Math.max(
+            1,
+            Math.round(Number(ln.allocated_price_core ?? ln.final_line_core ?? ln.unit_price_core ?? 0))
+          );
+          const lineDiscountCore = Math.max(
+            0,
+            Math.round(Number(ln.allocated_discount_core ?? ln.discount_core ?? 0))
+          );
+
           stmts.push(
             db
               .prepare(
                 `INSERT INTO seller_orders (
-                   id, order_code, parent_order_id, buyer_member_id, buyer_email,
+                   id, order_code, parent_order_id, shop_qr_group_code, buyer_member_id, buyer_email,
                    seller_id, gateway_payee_seller_id, product_id, product_name, game_slug,
                    code_id, price_core, discount_core, bundle_campaign_id, bundle_quote_id,
                    status, payment_method, payment_channel, product_type, expires_at, created_at, updated_at
-                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'universal-digital', ?, ?, ?, ?, ?, 'PENDING_PAYMENT', 'QR_SEPAY', 'DIRECT_SEPAY', 'digital', ?, ?, ?)`
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'universal-digital', ?, ?, ?, ?, ?, 'PENDING_PAYMENT', 'QR_SEPAY', 'DIRECT_SEPAY', 'digital', ?, ?, ?)`
               )
               .bind(
                 childId,
                 `${parentCode}-${i + 1}`,
                 parentOrderId,
+                parentCode,
                 member.id,
                 member.email || null,
                 q.seller_id,
@@ -1689,10 +1798,10 @@ export async function handleBuyerMcpRequest(
                 ln.product_id,
                 ln.product_title || ln.product_id,
                 lockedCodeId,
-                ln.final_line_core ?? ln.unit_price_core,
-                ln.discount_core ?? 0,
+                linePriceCore,
+                lineDiscountCore,
                 campaignId,
-                q.id,
+                quoteId,
                 expIso,
                 nowIso,
                 nowIso
@@ -1715,8 +1824,13 @@ export async function handleBuyerMcpRequest(
           await db.batch(stmts);
         } catch (bundleErr: any) {
           const msg = String(bundleErr?.message || '');
-          if (msg.includes('bad_approval_replay') || msg.includes('malformed JSON')) {
-            return toolErr('BUNDLE_ORDER_CONFLICT', 'Order failed atomic approval, spend limit, or stock lock invariant');
+          if (
+            msg.includes('bad_approval_replay') ||
+            msg.includes('bad_bundle_') ||
+            msg.includes('bad_invariant') ||
+            msg.includes('malformed JSON')
+          ) {
+            return toolErr('BUNDLE_ORDER_CONFLICT', 'Order failed atomic approval, quote, spend limit, or stock lock invariant');
           }
           throw bundleErr;
         }
@@ -1725,7 +1839,7 @@ export async function handleBuyerMcpRequest(
           parent_order_id: parentOrderId,
           order_ids: childIds,
           campaign_id: campaignId,
-          quote_id: q.id,
+          quote_id: quoteId,
           total_payable_core: totalPayableCore,
           status: 'PENDING_PAYMENT',
         };
@@ -1794,7 +1908,7 @@ export async function handleBuyerMcpRequest(
             payment_method: r.payment_method,
             payment_channel: r.payment_channel,
             delivered_code: isRefunded ? null : r.delivered_code || null,
-            has_r2_download: Number(r.has_r2_download || 0) === 1,
+            has_r2_download: !isRefunded && Number(r.has_r2_download || 0) === 1,
             tracking_code: r.tracking_code || null,
             shipping_carrier: r.shipping_carrier || null,
             reported_at: r.reported_at || null,

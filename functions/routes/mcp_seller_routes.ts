@@ -21,11 +21,11 @@ import { insertSecurityAuditLog, verifyStoreApiAccess } from '../services/store_
 import { encryptCode, getMarketplaceConfig, hashCode } from '../services/marketplace_service';
 import { bumpCatalogEpoch } from '../services/cache_service';
 import { checkProductTextAgainstScamReports, runDeterministicProductRules } from '../services/gemini_ai_service';
+import { enforceSellerNotExpired, resolveSellerEffectiveQuotas } from '../services/seller_lifecycle_service';
+import { normalizeWarrantyHours } from '../services/contract_sla_service';
 import { extractUserAiKeyFromRequest } from '../services/user_ai_api_service';
 import { validateAndClassifyExternalUrl } from '../services/external_link_service';
 import { configureSellerProductRfq } from '../services/auto_rfq_service';
-import { resolveSellerEffectiveQuotas } from '../services/seller_lifecycle_service';
-import { normalizeWarrantyHours } from '../services/contract_sla_service';
 import {
   createSellerDisputeCodeHitlApproval,
   createSellerVoucherHitlApproval,
@@ -507,8 +507,11 @@ export async function executeSellerMcpToolDirect(params: {
         return toolErr('SCOPE_ORDERS_ONLY', 'ORDERS scoped key cannot mutate products, vouchers, or vault codes');
       }
       if (
-        (scope === 'PRODUCTS' || scope === 'CODES') &&
+        scope === 'PRODUCTS' &&
         [
+          'push_vault_codes',
+          'seller_sync_vault_codes',
+          'list_orders',
           'fulfill_manual_order',
           'get_shop_dashboard_summary',
           'list_customer_messages',
@@ -517,10 +520,28 @@ export async function executeSellerMcpToolDirect(params: {
           'respond_dispute',
         ].includes(toolName)
       ) {
-        return toolErr('SCOPE_PRODUCTS_ONLY', `${scope} scoped key cannot access order, dispute, or messaging operations`);
+        return toolErr('SCOPE_PRODUCTS_ONLY', 'PRODUCTS scoped key cannot access vault codes, orders, disputes, or messaging operations');
       }
-      if (scope === 'CODES' && toolName === 'manage_vouchers' && voucherAction !== 'list') {
-        return toolErr('SCOPE_CODES_ONLY', 'CODES scoped key cannot create or toggle vouchers');
+      if (
+        scope === 'CODES' &&
+        ([
+          'create_product',
+          'update_product',
+          'seller_upsert_product',
+          'seller_dynamic_pricing',
+          'seller_affiliate_auto_resell',
+          'seller_configure_rfq',
+          'list_orders',
+          'fulfill_manual_order',
+          'get_shop_dashboard_summary',
+          'list_customer_messages',
+          'reply_customer_message',
+          'list_disputes',
+          'respond_dispute',
+        ].includes(toolName) ||
+          (toolName === 'manage_vouchers' && voucherAction !== 'list'))
+      ) {
+        return toolErr('SCOPE_CODES_ONLY', 'CODES scoped key can only inspect products/trust status and push vault codes');
       }
 
       if (toolName === 'get_shop_trust_status') {
@@ -820,6 +841,13 @@ export async function executeSellerMcpToolDirect(params: {
       }
 
       if (toolName === 'create_product' || (toolName === 'seller_upsert_product' && !args.product_id)) {
+        const expCheck = await enforceSellerNotExpired(db, seller as any, env as any);
+        if (!expCheck.allowed) {
+          return toolErr(expCheck.code || 'SELLER_TRIAL_EXPIRED', expCheck.error || 'Store subscription has expired', {
+            http_status: expCheck.httpStatus || 403,
+          });
+        }
+
         const name = String(args.name || '').trim().slice(0, 120);
         const priceCore = Math.round(Number(args.price_core || 0));
         const rawMode = String(args.fulfillment_mode || '').trim().toUpperCase();
@@ -845,14 +873,14 @@ export async function executeSellerMcpToolDirect(params: {
           return toolErr('INVALID_PRODUCT', 'Product name and price_core (>= 1000) are required');
         }
 
-        const sellerStatusUpperCreate = String(seller.status || '').toUpperCase().trim();
-        if (sellerStatusUpperCreate === 'TRIAL' || sellerStatusUpperCreate === 'DORMANT') {
-          const marketplaceConfig = await getMarketplaceConfig(db);
-          const effectiveQuotas = resolveSellerEffectiveQuotas(seller, 0, marketplaceConfig);
-          if (effectiveQuotas.max_order_price_core > 0 && priceCore > effectiveQuotas.max_order_price_core) {
+        const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
+        if (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') {
+          const mpConfig = await getMarketplaceConfig(db);
+          const quotas = resolveSellerEffectiveQuotas(seller as any, 0, mpConfig);
+          if (quotas.max_order_price_core > 0 && priceCore > quotas.max_order_price_core) {
             return toolErr(
               'TRIAL_PRICE_CAP_EXCEEDED',
-              `Trial stores may set a maximum price of ${effectiveQuotas.max_order_price_core}`,
+              `Trial store price_core (${priceCore}) exceeds max_order_price_core (${quotas.max_order_price_core})`,
               { http_status: 400 }
             );
           }
@@ -862,7 +890,7 @@ export async function executeSellerMcpToolDirect(params: {
         let externalPlatformClean: string | null = null;
         let externalDomainClean: string | null = null;
         if (fulfillmentMode === 'EXTERNAL_LINK') {
-          if (sellerStatusUpperCreate === 'TRIAL' || sellerStatusUpperCreate === 'DORMANT') {
+          if (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') {
             const extCountRow = await db
               .prepare("SELECT COUNT(*) as c FROM seller_products WHERE seller_id = ? AND UPPER(COALESCE(fulfillment_mode, '')) = 'EXTERNAL_LINK' AND deleted_at IS NULL")
               .bind(seller.id)
@@ -907,12 +935,12 @@ export async function executeSellerMcpToolDirect(params: {
           name,
           description: description || null,
         });
-        if (createScamMatch.unavailable) {
-          return toolErr('SCAM_SCREENING_UNAVAILABLE', 'Scam screening is temporarily unavailable', { http_status: 503 });
+        if (createScamMatch?.unavailable) {
+          return toolErr('SCAM_SCREENING_UNAVAILABLE', 'Scam risk screening is temporarily unavailable', { http_status: 503 });
         }
-        if (createScamMatch.matched) {
+        if (createScamMatch?.matched) {
           return toolErr(
-            'SCAM_TEXT_REJECTED',
+            'SCAM_CONTENT_REJECTED',
             createScamMatch.rejectReasonCombined || 'Product content matched scam risk warning signals',
             { http_status: 400 }
           );
@@ -1025,13 +1053,20 @@ export async function executeSellerMcpToolDirect(params: {
       }
 
       if (toolName === 'update_product' || (toolName === 'seller_upsert_product' && args.product_id)) {
+        const expCheck = await enforceSellerNotExpired(db, seller as any, env as any);
+        if (!expCheck.allowed) {
+          return toolErr(expCheck.code || 'SELLER_TRIAL_EXPIRED', expCheck.error || 'Store subscription has expired', {
+            http_status: expCheck.httpStatus || 403,
+          });
+        }
+
         const productId = String(args.product_id || '').trim();
         if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
         const existing = await db
           .prepare(
             `SELECT id, seller_id, name, price_core, is_paused, description, status, product_type,
                     fulfillment_mode, delivery_type, external_url, external_platform, external_domain,
-                    warranty_hours, warranty_type, is_affiliate, origin_product_id, buyer_note_prompt
+                    warranty_hours, warranty_type, is_affiliate, origin_product_id, buyer_note_prompt, resell_map_price
              FROM seller_products
              WHERE id = ? AND seller_id = ? AND deleted_at IS NULL
              LIMIT 1`
@@ -1040,50 +1075,23 @@ export async function executeSellerMcpToolDirect(params: {
           .first<any>();
         if (!existing) return toolErr('PRODUCT_NOT_FOUND', 'Product not found in this store');
 
-        const isAffiliateListing = Number(existing.is_affiliate || 0) === 1 || Boolean(existing.origin_product_id);
-        if (
-          isAffiliateListing &&
-          (args.price_core !== undefined || args.fulfillment_mode !== undefined || args.external_url !== undefined)
-        ) {
-          return toolErr(
-            'AFFILIATE_LISTING_LOCKED_FIELDS',
-            'Cannot directly edit price or fulfillment mode of a resold affiliate product',
-            { http_status: 403 }
-          );
-        }
-
         const nextName = args.name !== undefined ? String(args.name).trim().slice(0, 120) : existing.name;
         const nextPrice = args.price_core !== undefined ? Math.round(Number(args.price_core)) : Number(existing.price_core);
         const nextPaused = args.is_paused !== undefined ? (args.is_paused ? 1 : 0) : Number(existing.is_paused || 0);
         const nextDesc = args.description !== undefined ? String(args.description).trim().slice(0, 2000) : existing.description;
+        const existingWarrantyHours = normalizeWarrantyHours(
+          existing.warranty_hours,
+          String(existing.warranty_type || '').toUpperCase() === 'NONE' ? 0 : 24
+        );
         const nextWarrantyHours =
-          args.warranty_hours !== undefined
-            ? normalizeWarrantyHours(args.warranty_hours, 24)
-            : normalizeWarrantyHours(existing.warranty_hours, 24);
-        const nextWarrantyType =
-          args.warranty_hours !== undefined
-            ? nextWarrantyHours === 0
-              ? 'NONE'
-              : `${nextWarrantyHours}H`
-            : existing.warranty_type || (nextWarrantyHours === 0 ? 'NONE' : `${nextWarrantyHours}H`);
+          args.warranty_hours !== undefined ? normalizeWarrantyHours(args.warranty_hours, existingWarrantyHours) : existingWarrantyHours;
+        const nextWarrantyType = nextWarrantyHours === 0 ? 'NONE' : `${nextWarrantyHours}H`;
 
-        if (!nextName || nextPrice < 1000) return toolErr('INVALID_PRODUCT', 'Invalid name or price_core (< 1000)');
-
-        const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
-        if (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') {
-          if (args.price_core !== undefined) {
-            const marketplaceConfig = await getMarketplaceConfig(db);
-            const effectiveQuotas = resolveSellerEffectiveQuotas(seller, 0, marketplaceConfig);
-            if (effectiveQuotas.max_order_price_core > 0 && nextPrice > effectiveQuotas.max_order_price_core) {
-              return toolErr(
-                'TRIAL_PRICE_CAP_EXCEEDED',
-                `Trial stores may set a maximum price of ${effectiveQuotas.max_order_price_core}`,
-                { http_status: 400 }
-              );
-            }
-          }
+        if (!nextName || !Number.isFinite(nextPrice) || nextPrice < 1000) {
+          return toolErr('INVALID_PRODUCT', 'Invalid name or price_core (< 1000)');
         }
 
+        const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
         const existingMode = String(existing.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
         const reqMode = args.fulfillment_mode !== undefined ? String(args.fulfillment_mode).trim().toUpperCase() : existingMode;
         const nextMode =
@@ -1098,6 +1106,42 @@ export async function executeSellerMcpToolDirect(params: {
                   : reqMode === 'REMOTE_MCP'
                     ? 'REMOTE_MCP'
                     : 'AUTO_VAULT';
+
+        // Affiliate listing lock & MAP floor enforcement (mirroring REST PUT /api/seller/products/:id)
+        const isAffiliateListing = Number(existing.is_affiliate || 0) === 1 || Boolean(existing.origin_product_id);
+        const priceChanged = nextPrice !== Number(existing.price_core);
+        if (isAffiliateListing) {
+          const modeChanged = args.fulfillment_mode !== undefined && nextMode !== existingMode;
+          const extUrlChanged =
+            args.external_url !== undefined &&
+            String(args.external_url || '').trim() !== String(existing.external_url || '').trim();
+          if ((args.price_core !== undefined && priceChanged) || modeChanged || extUrlChanged) {
+            return toolErr(
+              'AFFILIATE_LISTING_LOCKED',
+              'Affiliate resold listing price, fulfillment mode, and external URL cannot be mutated via update_product (use supplier-synced pricing/MAP controls)',
+              { http_status: 403 }
+            );
+          }
+          const mapFloor = Number(existing.resell_map_price || 0);
+          if (mapFloor > 0 && nextPrice < mapFloor) {
+            return toolErr('MAP_FLOOR_VIOLATION', `Price ${nextPrice} violates supplier MAP floor (${mapFloor})`, { http_status: 400 });
+          }
+        }
+
+        // Trial / Dormant price cap
+        if (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') {
+          if (args.price_core !== undefined || priceChanged) {
+            const mpConfig = await getMarketplaceConfig(db);
+            const quotas = resolveSellerEffectiveQuotas(seller as any, 0, mpConfig);
+            if (quotas.max_order_price_core > 0 && nextPrice > quotas.max_order_price_core) {
+              return toolErr(
+                'TRIAL_PRICE_CAP_EXCEEDED',
+                `Trial store price_core (${nextPrice}) exceeds max_order_price_core (${quotas.max_order_price_core})`,
+                { http_status: 400 }
+              );
+            }
+          }
+        }
 
         let nextExtUrl: string | null = existing.external_url || null;
         let nextExtPlatform: string | null = existing.external_platform || null;
@@ -1141,12 +1185,13 @@ export async function executeSellerMcpToolDirect(params: {
           nextExtDomain = null;
         }
 
+        // Content moderation & scam risk screening (matching REST PUT /api/seller/products/:id)
         const editRuleOutcome = runDeterministicProductRules({
           name: nextName,
-          description: nextDesc || null,
+          description: nextDesc || '',
           priceCore: nextPrice,
-          productType: String(existing.product_type || 'digital'),
-          fulfillmentMode: nextMode,
+          productType: String(existing.product_type || 'digital') === 'physical' ? 'physical' : 'digital',
+          fulfillmentMode: nextMode as any,
           externalPlatform: nextExtPlatform,
         });
         if (!editRuleOutcome.passed || editRuleOutcome.hardReject) {
@@ -1165,12 +1210,12 @@ export async function executeSellerMcpToolDirect(params: {
           description: nextDesc || null,
           buyerNotePrompt: existing.buyer_note_prompt || null,
         });
-        if (editScamMatch.unavailable) {
-          return toolErr('SCAM_SCREENING_UNAVAILABLE', 'Scam screening is temporarily unavailable', { http_status: 503 });
+        if (editScamMatch?.unavailable) {
+          return toolErr('SCAM_SCREENING_UNAVAILABLE', 'Scam risk screening is temporarily unavailable', { http_status: 503 });
         }
-        if (editScamMatch.matched) {
+        if (editScamMatch?.matched) {
           return toolErr(
-            'SCAM_TEXT_REJECTED',
+            'SCAM_CONTENT_REJECTED',
             editScamMatch.rejectReasonCombined || 'Product content matched scam risk warning signals',
             { http_status: 400 }
           );
@@ -1178,7 +1223,7 @@ export async function executeSellerMcpToolDirect(params: {
 
         if (
           (sellerStatusUpper === 'TRIAL' || sellerStatusUpper === 'DORMANT') &&
-          (nextPrice !== Number(existing.price_core) || nextName !== existing.name || nextDesc !== existing.description)
+          (priceChanged || nextName !== existing.name || nextDesc !== existing.description)
         ) {
           nextStatus = 'PENDING_REVIEW';
         }
@@ -1190,11 +1235,11 @@ export async function executeSellerMcpToolDirect(params: {
               id: productId,
               name: nextName,
               price_core: nextPrice,
+              warranty_hours: nextWarrantyHours,
+              warranty_type: nextWarrantyType,
               is_paused: nextPaused === 1,
               status: nextStatus,
               fulfillment_mode: nextMode,
-              warranty_hours: nextWarrantyHours,
-              warranty_type: nextWarrantyType,
               external_platform: nextExtPlatform,
               external_domain: nextExtDomain,
             },
@@ -1460,7 +1505,7 @@ export async function executeSellerMcpToolDirect(params: {
           return toolErr('INVALID_CODES_PAYLOAD', 'product_id and non-empty codes array are required');
         }
         if (rawList.length > 200) {
-          return toolErr('CODES_LIMIT_EXCEEDED', 'At most 200 codes may be pushed per request', { http_status: 400 });
+          return toolErr('TOO_MANY_CODES', 'Maximum 200 codes per push_vault_codes request', { http_status: 400 });
         }
 
         const product = await db
@@ -1645,9 +1690,13 @@ export async function executeSellerMcpToolDirect(params: {
           .bind(nextStatus, note, tracking, carrier, orderId, seller.id)
           .run();
         if (Number(updRes?.meta?.changes || 0) !== 1) {
-          return toolErr('INVALID_ORDER_STATE', 'Order status changed concurrently and cannot be fulfilled', {
+          return toolErr('ORDER_STATE_CONFLICT', 'Order status changed concurrently and cannot be fulfilled', {
             http_status: 409,
           });
+        }
+
+        if (nextStatus === 'DELIVERED') {
+          await evaluateAndSyncSellerMcpTrust(db, seller.id, { actorIp: clientIp }).catch(() => {});
         }
 
         return {
@@ -1730,8 +1779,8 @@ export async function executeSellerMcpToolDirect(params: {
             .first<{ cnt?: number }>();
         } catch {
           return toolErr(
-            'MCP_TRUST_CHECK_UNAVAILABLE',
-            'Unable to verify customer reply rate limit; reply blocked fail-closed.',
+            'RATE_LIMIT_CHECK_UNAVAILABLE',
+            'Unable to verify seller reply rate limit; reply blocked fail-closed.',
             { http_status: 503 }
           );
         }

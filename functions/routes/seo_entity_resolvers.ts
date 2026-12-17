@@ -25,6 +25,7 @@ export interface SeoPageMetaResult {
   canonicalPath: string;
   ogImage: string;
   extraLdJson?: any;
+  robots?: string;
 }
 
 export interface SeoResolveParams {
@@ -523,6 +524,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       description: fallbackDesc,
       canonicalPath: fallbackCanonical,
       ogImage: '/og-image.jpg',
+      robots: 'noindex, follow',
       extraLdJson: [
         {
           '@context': 'https://schema.org',
@@ -870,7 +872,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/trung-tam-ho-tro' || pathname === '/vi/trung-tam-ho-tro/'
   ) {
     const title = `${pinnedTitles.supportVi} | ${brandName}`;
-    const description = `24/7 Support Center and FAQ for ${brandName}: 0s Code Vault, 48h/168h escrow, integrated shipping carriers, ${coreUnit} Wallet, verified direct seller gateways, and live support chat.`;
+    const description = `24/7 Support Center and FAQ for ${brandName}: 0s automated delivery, 48h/168h escrow, integrated shipping carriers, ${coreUnit} Wallet, verified direct seller gateways, and live support chat.`;
     const supportViSchema = [
       {
         "@context": "https://schema.org",
@@ -897,7 +899,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             "name": "Where do I receive purchased digital codes or accounts?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Automated digital products (AUTO_VAULT) are decrypted and delivered instantly (0s) into your Code Vault / Orders immediately after payment."
+              "text": "Automated digital products (AUTO_VAULT) are decrypted and delivered instantly (0s) into your Order History immediately after payment."
             }
           },
           {
@@ -905,7 +907,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             "name": "When does the 48-hour or 168-hour escrow protection window start?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The 48-hour window starts upon code delivery into the Code Vault for digital goods, and the 168-hour (7-day) window starts upon carrier delivery confirmation for physical goods."
+              "text": "The 48-hour window starts upon code delivery into Order History for digital goods, and the 168-hour (7-day) window starts upon carrier delivery confirmation for physical goods."
             }
           }
         ]
@@ -929,7 +931,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const isEnPrefixedSupport = pathname.startsWith('/en/');
     const canonSupportPath = isEnPrefixedSupport ? '/en/ho-tro' : '/ho-tro';
     const title = `${pinnedTitles.supportEn} | ${brandName}`;
-    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s Code Vault, 48h/168h escrow, integrated shipping carriers, ${coreUnit} Wallet, supported instant payment gateways, and live support chat.`;
+    const description = `24/7 Support Center and searchable FAQ for buyers and sellers on ${brandName}: 0s automated delivery, 48h/168h escrow, integrated shipping carriers, ${coreUnit} Wallet, supported instant payment gateways, and live support chat.`;
     const supportEnSchema = [
       {
         "@context": "https://schema.org",
@@ -956,7 +958,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             "name": "Where do I receive purchased digital codes or accounts?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Automated digital items (AUTO_VAULT) decrypt and appear instantly inside My Code Vault / Orders right after payment."
+              "text": "Automated digital items (AUTO_VAULT) decrypt and appear instantly inside My Orders / Order History right after payment."
             }
           },
           {
@@ -1334,6 +1336,43 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     return { title, description, canonicalPath: '/en/', ogImage: '/og-image.jpg', extraLdJson: enHomeSchema };
   }
 
+  // Dedicated Platform Features & AI MCP Onboarding pages (/features, /en/features, /vi/tinh-nang-san, /vi/features, /tinh-nang-san, /{zh,th,lo,ru}/features)
+  const lowerFeaturesPath = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const localizedFeaturesMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?(?:features|tinh-nang-san)$/i.exec(lowerFeaturesPath);
+  if (localizedFeaturesMatch) {
+    const langSeg = (localizedFeaturesMatch[1] || '').toLowerCase();
+    const isViFeatures = langSeg === 'vi' || lowerFeaturesPath === '/tinh-nang-san';
+    const canonicalPath = isViFeatures
+      ? '/vi/tinh-nang-san'
+      : langSeg === 'en'
+        ? '/en/features'
+        : langSeg
+          ? `/${langSeg}/features`
+          : '/features';
+    const FEATURES_TITLE_BY_LANG: Record<string, string> = {
+      zh: `平台核心功能与 AI 代理接入 (MCP) | ${brandName}`,
+      th: `ฟีเจอร์แพลตฟอร์มและการเชื่อมต่อ AI Agent (MCP) | ${brandName}`,
+      lo: `ຄຸນສົມບັດແພລດຟອມ ແລະ AI Agent (MCP) | ${brandName}`,
+      ru: `Возможности платформы и подключение ИИ-агентов (MCP) | ${brandName}`,
+    };
+    const title = FEATURES_TITLE_BY_LANG[langSeg] || `Platform Features & AI Agent Onboarding (MCP) | ${brandName}`;
+    return {
+      title,
+      description: `Explore ${brandName} capabilities: 0s automated delivery, Universal QR Payment Core (9 standards / 22 currencies), Telegram & Discord sales bots, and Buyer/Seller MCP servers.`,
+      canonicalPath,
+      ogImage: '/og-image.jpg',
+      extraLdJson: [
+        {
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          "name": title,
+          "url": `${origin}${canonicalPath}`,
+          "inLanguage": targetBcp47,
+        },
+      ],
+    };
+  }
+
   if (isViPath && pathname !== '/vi' && pathname !== '/vi/') {
     return {
       title: `${brandName} - ${brand.taglineVi}`,
@@ -1443,6 +1482,19 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         rules: '卖家运营规范',
         'quy-dinh-nguoi-ban': '卖家运营规范',
         features: '平台核心功能',
+        'tinh-nang-san': '平台核心功能',
+        'san-pham-cam-ban': '禁售商品清单',
+        'prohibited-items': '禁售商品清单',
+        'chinh-sach-gia': '定价政策',
+        'pricing-policy': '定价政策',
+        'chinh-sach-thanh-toan': '支付政策',
+        'payment-policy': '支付政策',
+        'chinh-sach-cung-cap-hoan-tien': '交付与退款政策',
+        'delivery-refund-policy': '交付与退款政策',
+        'chinh-sach-khieu-nai': '投诉与争议政策',
+        'complaint-policy': '投诉与争议政策',
+        'dieu-kien-han-che-cung-cap': '服务限制条件',
+        'service-restrictions': '服务限制条件',
       },
       th: {
         store: 'ตลาดสินค้าดิจิทัลทางการ',
@@ -1458,6 +1510,19 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         rules: 'กฎเกณฑ์ผู้ขาย',
         'quy-dinh-nguoi-ban': 'กฎเกณฑ์ผู้ขาย',
         features: 'ฟีเจอร์แพลตฟอร์ม',
+        'tinh-nang-san': 'ฟีเจอร์แพลตฟอร์ม',
+        'san-pham-cam-ban': 'รายการสินค้าต้องห้าม',
+        'prohibited-items': 'รายการสินค้าต้องห้าม',
+        'chinh-sach-gia': 'นโยบายราคา',
+        'pricing-policy': 'นโยบายราคา',
+        'chinh-sach-thanh-toan': 'นโยบายการชำระเงิน',
+        'payment-policy': 'นโยบายการชำระเงิน',
+        'chinh-sach-cung-cap-hoan-tien': 'นโยบายการส่งมอบและคืนเงิน',
+        'delivery-refund-policy': 'นโยบายการส่งมอบและคืนเงิน',
+        'chinh-sach-khieu-nai': 'นโยบายการร้องเรียน',
+        'complaint-policy': 'นโยบายการร้องเรียน',
+        'dieu-kien-han-che-cung-cap': 'ข้อจำกัดการให้บริการ',
+        'service-restrictions': 'ข้อจำกัดการให้บริการ',
       },
       lo: {
         store: 'ຮ້ານຄ້າດິຈິຕອນທາງການ',
@@ -1473,6 +1538,19 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         rules: 'ກົດລະບຽບຜູ້ຂາຍ',
         'quy-dinh-nguoi-ban': 'ກົດລະບຽບຜູ້ຂາຍ',
         features: 'ຄຸນສົມບັດແພລດຟອມ',
+        'tinh-nang-san': 'ຄຸນສົມບັດແພລດຟອມ',
+        'san-pham-cam-ban': 'ລາຍການສິນຄ້າຕ້ອງຫ້າມ',
+        'prohibited-items': 'ລາຍການສິນຄ້າຕ້ອງຫ້າມ',
+        'chinh-sach-gia': 'ນະໂຍບາຍລາຄາ',
+        'pricing-policy': 'ນະໂຍບາຍລາຄາ',
+        'chinh-sach-thanh-toan': 'ນະໂຍບາຍການຊຳລະເງິນ',
+        'payment-policy': 'ນະໂຍບາຍການຊຳລະເງິນ',
+        'chinh-sach-cung-cap-hoan-tien': 'ນະໂຍບາຍການຈັດສົ່ງ ແລະ ຄືນເງິນ',
+        'delivery-refund-policy': 'ນະໂຍບາຍການຈັດສົ່ງ ແລະ ຄືນເງິນ',
+        'chinh-sach-khieu-nai': 'ນະໂຍບາຍການຮ້ອງທຸກ',
+        'complaint-policy': 'ນະໂຍບາຍການຮ້ອງທຸກ',
+        'dieu-kien-han-che-cung-cap': 'ຂໍ້ຈຳກັດການໃຫ້ບໍລິການ',
+        'service-restrictions': 'ຂໍ້ຈຳກັດການໃຫ້ບໍລິການ',
       },
       ru: {
         store: 'Официальный цифровой маркет',
@@ -1488,6 +1566,19 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         rules: 'Правила для продавцов',
         'quy-dinh-nguoi-ban': 'Правила для продавцов',
         features: 'Возможности платформы',
+        'tinh-nang-san': 'Возможности платформы',
+        'san-pham-cam-ban': 'Запрещённые товары',
+        'prohibited-items': 'Запрещённые товары',
+        'chinh-sach-gia': 'Ценовая политика',
+        'pricing-policy': 'Ценовая политика',
+        'chinh-sach-thanh-toan': 'Платёжная политика',
+        'payment-policy': 'Платёжная политика',
+        'chinh-sach-cung-cap-hoan-tien': 'Политика доставки и возврата',
+        'delivery-refund-policy': 'Политика доставки и возврата',
+        'chinh-sach-khieu-nai': 'Политика рассмотрения споров',
+        'complaint-policy': 'Политика рассмотрения споров',
+        'dieu-kien-han-che-cung-cap': 'Ограничения предоставления услуг',
+        'service-restrictions': 'Ограничения предоставления услуг',
       },
     };
     const subKey = subSlug.split('/')[0] || '';
@@ -1580,7 +1671,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
             "name": `How does instant 0s delivery work on ${brandName}?`,
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Automated digital products (AUTO_VAULT) decrypt and deliver directly into your Code Vault / Orders immediately after payment."
+              "text": "Automated digital products (AUTO_VAULT) decrypt and deliver directly into your Order History immediately after payment."
             }
           },
           {

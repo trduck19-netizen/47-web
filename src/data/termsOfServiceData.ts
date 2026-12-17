@@ -576,7 +576,7 @@ export function buildTermsOfflineHtml(
   vars: TermsBrandVars
 ): string {
   const isEn = lang === 'en';
-  const canonicalUrl = `${vars.siteUrl.replace(/\/$/, '')}${isEn ? '/en/dieu-khoan' : '/dieu-khoan'}`;
+  const canonicalUrl = `${vars.siteUrl.replace(/\/$/, '')}${isEn ? '/dieu-khoan' : '/vi/dieu-khoan'}`;
   const articlesHtml = doc.articles
     .map(
       (art) => `

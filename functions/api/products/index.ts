@@ -1,5 +1,4 @@
-import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth, hasScope } from '../../services/mission_service';
-import { ensureMarketplaceSchema, ensureSchemaUpgrades } from '../../services/d1_service';
+import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
 import {
   evaluateAdminHolidayGate,
   getMarketplaceConfig,
@@ -25,8 +24,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         { status: 500, headers: CORS_HEADERS }
       );
     }
-
-    await ensureSchemaUpgrades(env.DB);
 
     const url = new URL(request.url);
     const industryId = url.searchParams.get('industry_id') || url.searchParams.get('industry') || '';
@@ -150,12 +147,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           SELECT COUNT(*) as total 
           FROM seller_products sp
           INNER JOIN sellers s ON sp.seller_id = s.id
-          WHERE sp.status = 'APPROVED' AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
+          WHERE sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
         `).first<any>().catch(() => ({ total: 0 }));
         const sTotal = Number(sCountRow?.total || 0);
 
         if (sTotal > 0) {
-          await ensureMarketplaceSchema(env.DB);
           const mConfig = await getMarketplaceConfig(env.DB);
           const adminHolidayGate = evaluateAdminHolidayGate(mConfig);
           const { results: sResults } = await env.DB.prepare(`
@@ -164,7 +160,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               COALESCE(sp.product_type, 'digital') AS product_type,
               sp.original_price_core AS original_price, sp.price_core AS current_price,
               0 AS discount_percent,
-              CASE WHEN sp.product_type = 'physical' THEN 999 ELSE COALESCE(sc_agg.available_codes, 0) END AS stock_quantity,
+              CASE
+                WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' OR UPPER(COALESCE(sp.fulfillment_mode, '')) = 'MANUAL_SERVICE'
+                  THEN COALESCE(sp.stock_quantity, 0)
+                ELSE COALESCE(sc_agg.available_codes, 0)
+              END AS stock_quantity,
               sp.cover_url AS thumbnail_url,
               sp.cover_url AS cover_image_url,
               sp.cover_url AS game_icon_url,
@@ -197,8 +197,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 SUM(CASE WHEN status = 'SOLD' AND deleted_at IS NULL THEN 1 ELSE 0 END) AS sold_codes
               FROM seller_codes
               GROUP BY product_id
-            ) sc_agg ON sp.id = sc_agg.product_id
-            WHERE sp.status = 'APPROVED' AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
+            ) sc_agg ON COALESCE(NULLIF(sp.origin_product_id, ''), sp.id) = sc_agg.product_id
+            WHERE sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
             ORDER BY sp.created_at DESC
             LIMIT ? OFFSET ?
           `).bind(limit, offset).all<any>();

@@ -977,7 +977,7 @@ export async function validateSellerVoucherForItems(
 
     // Check first-time store buyer restriction (`first_shop_order_only = 1`, fail-closed on D1 read error)
     if (Number(vRow.first_shop_order_only || 0) === 1) {
-      let prevOrder: any;
+      let prevOrder: any = null;
       try {
         prevOrder = await db
           .prepare(`

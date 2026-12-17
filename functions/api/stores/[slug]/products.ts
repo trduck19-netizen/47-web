@@ -150,7 +150,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .all<any>();
 
     const rawRows = products.results || [];
-    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts in <= 80-param chunks (D1 caps bind params at 100)
+    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts in <= 50-param chunks (strictly under D1's 100 bind-param cap)
     const r2DeliveryModeByProd = new Map<string, string>();
     const activeReleaseCountByProd = new Map<string, number>();
     if (rawRows.length > 0) {
@@ -158,9 +158,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         new Set(rawRows.map((p: any) => String(p.origin_product_id || p.id || '').trim()).filter(Boolean))
       );
       if (targetProdIds.length > 0) {
+        const chunkSize = Math.min(D1_IN_PARAM_CHUNK_SIZE, 50);
         const chunks: string[][] = [];
-        for (let i = 0; i < targetProdIds.length; i += D1_IN_PARAM_CHUNK_SIZE) {
-          chunks.push(targetProdIds.slice(i, i + D1_IN_PARAM_CHUNK_SIZE));
+        for (let i = 0; i < targetProdIds.length; i += chunkSize) {
+          chunks.push(targetProdIds.slice(i, i + chunkSize));
         }
         await Promise.all(
           chunks.map(async (chunk) => {

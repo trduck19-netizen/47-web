@@ -1049,7 +1049,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
           type="button"
           onClick={fetchKeys}
           className="ml-auto p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-          aria-label="Refresh"
+          aria-label={t('common.refresh')}
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-indigo-500' : ''}`} />
         </button>

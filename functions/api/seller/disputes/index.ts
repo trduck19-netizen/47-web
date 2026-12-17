@@ -95,12 +95,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         Number(row.is_affiliate_order || 0) === 1 &&
         Boolean(row.supplier_seller_id) &&
         String(row.supplier_seller_id) !== String(seller.id);
-      const isRefunded = String(row.order_status || '').toUpperCase() === 'REFUNDED';
+      const ordStatusUpper = String(row.order_status || '').toUpperCase().trim();
+      const isRefunded =
+        ordStatusUpper === 'REFUNDED' ||
+        ordStatusUpper === 'RESOLVED_REFUNDED' ||
+        ordStatusUpper === 'REFUNDED_SUPPLIER_ERROR';
       if (isReadOnlyCaller || isAffiliateReseller || isRefunded) {
         return {
           ...row,
           delivered_code: null,
           order_replacement_code: null,
+          seller_replacement_code: null,
           code_masked: true,
         };
       }

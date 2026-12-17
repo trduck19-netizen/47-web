@@ -235,9 +235,9 @@ export const PackageManagerSection: React.FC<PackageManagerSectionProps> = ({
                   <span className="font-mono font-bold text-emerald-400 block">
                     {formatCore(pkg.price, language)}
                   </span>
-                  {pkg.original_price && pkg.original_price > pkg.price && (
+                  {Number(pkg.original_price || 0) > Number(pkg.price || 0) && (
                     <span className="font-mono text-[10px] text-muted-foreground line-through block">
-                      {formatCore(pkg.original_price, language)}
+                      {formatCore(Number(pkg.original_price || 0), language)}
                     </span>
                   )}
                 </div>

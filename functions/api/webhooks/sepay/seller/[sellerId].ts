@@ -218,8 +218,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .catch(() => {});
     }
 
-    // SEC-05: Enforce admin_locked strictly AFTER rate-limit + constant-time signature verification (no pre-auth state oracle / alert flood / lock-reason leak)
+    // SEC-05: Enforce admin_locked strictly AFTER rate-limit + constant-time signature verification (no pre-auth state oracle / lock-reason leak)
     if (Number(cfg.admin_locked) === 1) {
+      try {
+        const { dispatchBillingAlert } = await import('../../../../services/billing_service');
+        await dispatchBillingAlert(env.DB, env as any, {
+          sellerId,
+          eventType: 'sepay_gateway_issue',
+          webhookEventName: 'billing.sepay_gateway_issue',
+          title: 'Direct SePay Gateway Locked',
+          message: 'SePay Webhook delivered a transaction, but this store\'s SePay gateway is temporarily locked by an administrator.',
+          payloadData: { http_status: 403, reason: 'ADMIN_LOCKED' },
+        });
+      } catch {}
       return new Response(
         JSON.stringify({
           success: false,
@@ -270,7 +281,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Seller SePay Webhook error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Error processing store SePay Webhook.' }),
+      JSON.stringify({ success: false, error: 'Internal server error processing store SePay Webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -660,7 +660,8 @@
     "testPingBtn": "Test Ping",
     "testPingBusy": "Pinging...",
     "testPingOk": "MCP OK ({ms}ms)",
-    "testPingFailed": "Ping failed: {reason}"
+    "testPingFailed": "Ping failed: {reason}",
+    "expandConfigBtn": "Configure"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR Global",

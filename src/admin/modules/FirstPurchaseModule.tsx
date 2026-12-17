@@ -599,43 +599,43 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full table-fixed text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border text-muted-foreground font-semibold">
-                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColOrderId')}</th>
-                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColTime')}</th>
-                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColAccount')}</th>
-                  <th className="py-2.5 px-3">{t('admGrowthExt.fpColPackage')}</th>
-                  <th className="py-2.5 px-3 text-right">{t('admGrowthExt.fpColOrigPrice')}</th>
-                  <th className="py-2.5 px-3 text-right">{t('admGrowthExt.fpColDiscount')}</th>
-                  <th className="py-2.5 px-3 text-right">{t('admGrowthExt.fpColPaid')}</th>
-                  <th className="py-2.5 px-3 text-center">{t('admGrowthExt.fpColActions')}</th>
+                  <th className="w-[14%] py-2.5 px-3">{t('admGrowthExt.fpColOrderId')}</th>
+                  <th className="w-[14%] py-2.5 px-3">{t('admGrowthExt.fpColTime')}</th>
+                  <th className="w-[18%] py-2.5 px-3">{t('admGrowthExt.fpColAccount')}</th>
+                  <th className="w-[20%] py-2.5 px-3">{t('admGrowthExt.fpColPackage')}</th>
+                  <th className="w-[9%] py-2.5 px-3 text-right">{t('admGrowthExt.fpColOrigPrice')}</th>
+                  <th className="w-[9%] py-2.5 px-3 text-right">{t('admGrowthExt.fpColDiscount')}</th>
+                  <th className="w-[9%] py-2.5 px-3 text-right">{t('admGrowthExt.fpColPaid')}</th>
+                  <th className="w-[7%] py-2.5 px-3 text-center">{t('admGrowthExt.fpColActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {filteredOrders.map((ord) => (
                   <tr key={ord.order_id} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-2.5 px-3 font-mono font-bold text-foreground">
+                    <td className="py-2.5 px-3 font-mono font-bold text-foreground truncate" title={ord.order_id}>
                       {ord.order_id}
                     </td>
-                    <td className="py-2.5 px-3 text-muted-foreground whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-muted-foreground truncate" title={formatFullDateTime(ord.created_at, language)}>
                       {formatFullDateTime(ord.created_at, language)}
                     </td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-medium text-foreground">{ord.buyer_email || '—'}</div>
-                      <div className="text-[10px] text-muted-foreground font-mono">{ord.member_id}</div>
+                    <td className="py-2.5 px-3 overflow-hidden">
+                      <div className="font-medium text-foreground truncate" title={ord.buyer_email || '—'}>{ord.buyer_email || '—'}</div>
+                      <div className="text-[10px] text-muted-foreground font-mono truncate" title={ord.member_id}>{ord.member_id}</div>
                     </td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-bold text-foreground">{ord.product_title}</div>
-                      <div className="text-[10px] text-muted-foreground font-mono">{ord.product_id}</div>
+                    <td className="py-2.5 px-3 overflow-hidden">
+                      <div className="font-bold text-foreground truncate" title={ord.product_title}>{ord.product_title}</div>
+                      <div className="text-[10px] text-muted-foreground font-mono truncate" title={ord.product_id}>{ord.product_id}</div>
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono text-muted-foreground line-through">
+                    <td className="py-2.5 px-3 text-right font-mono text-muted-foreground line-through truncate">
                       {formatNumber(ord.original_price || ord.unit_price)} Core
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-bold text-rose-400">
+                    <td className="py-2.5 px-3 text-right font-mono font-bold text-rose-600 dark:text-rose-400 truncate">
                       -{formatNumber(ord.discount_amount || 0)} Core
                     </td>
-                    <td className="py-2.5 px-3 text-right font-mono font-extrabold text-emerald-400">
+                    <td className="py-2.5 px-3 text-right font-mono font-extrabold text-emerald-600 dark:text-emerald-400 truncate">
                       {formatNumber(ord.price_paid || ord.unit_price)} Core
                     </td>
                     <td className="py-2.5 px-3 text-center">
@@ -644,6 +644,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
                         onClick={() => handleOpenResetModalForOrder(ord)}
                         className="p-1.5 rounded-lg bg-muted/60 hover:bg-secondary/20 hover:text-secondary text-muted-foreground border border-border/80 transition-all cursor-pointer active:scale-90"
                         title={t('admGrowthExt.fpResetOrderBtnTitle')}
+                        aria-label={t('admGrowthExt.fpResetOrderBtnTitle')}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                       </button>
@@ -667,32 +668,32 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full table-fixed text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-border text-muted-foreground font-semibold">
-                  <th className="py-2 px-3">{t('admGrowthExt.fpColTime')}</th>
-                  <th className="py-2 px-3">{t('admGrowthExt.fpAuditColAdmin')}</th>
-                  <th className="py-2 px-3">{t('admGrowthExt.fpAuditColMember')}</th>
-                  <th className="py-2 px-3">{t('admGrowthExt.fpColPackage')}</th>
-                  <th className="py-2 px-3">{t('admGrowthExt.fpAuditColReason')}</th>
+                  <th className="w-[18%] py-2 px-3">{t('admGrowthExt.fpColTime')}</th>
+                  <th className="w-[14%] py-2 px-3">{t('admGrowthExt.fpAuditColAdmin')}</th>
+                  <th className="w-[22%] py-2 px-3">{t('admGrowthExt.fpAuditColMember')}</th>
+                  <th className="w-[22%] py-2 px-3">{t('admGrowthExt.fpColPackage')}</th>
+                  <th className="w-[24%] py-2 px-3">{t('admGrowthExt.fpAuditColReason')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
                 {resetLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="py-2 px-3 text-muted-foreground font-mono whitespace-nowrap">
+                    <td className="py-2 px-3 text-muted-foreground font-mono truncate" title={formatFullDateTime(log.reset_at, language)}>
                       {formatFullDateTime(log.reset_at, language)}
                     </td>
-                    <td className="py-2 px-3 font-semibold text-foreground">
+                    <td className="py-2 px-3 font-semibold text-foreground truncate" title={log.admin_username}>
                       {log.admin_username}
                     </td>
-                    <td className="py-2 px-3 font-mono text-secondary">
+                    <td className="py-2 px-3 font-mono text-secondary truncate" title={log.member_email || log.member_id}>
                       {log.member_email || log.member_id}
                     </td>
-                    <td className="py-2 px-3 text-foreground font-medium">
+                    <td className="py-2 px-3 text-foreground font-medium truncate" title={log.product_title || log.product_id}>
                       {log.product_title || log.product_id}
                     </td>
-                    <td className="py-2 px-3 text-muted-foreground">
+                    <td className="py-2 px-3 text-muted-foreground truncate" title={log.reason}>
                       {log.reason}
                     </td>
                   </tr>

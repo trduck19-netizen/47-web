@@ -11,7 +11,8 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatCore } from '../../utils/textUtils';
+import { useBrand } from '../../context/BrandContext';
+import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
 import { getClientTrustTier } from '../../utils/trustTier';
 import {
@@ -55,6 +56,9 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
   onCloseMobile,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
+  const formatAmount = (amount: number) =>
+    platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
 
   if (!conversation) return null;
 
@@ -212,7 +216,7 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
                   </div>
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <span className="text-[11px] font-bold text-[#ee4d2d] dark:text-orange-400">
-                      {formatCore(Number(ord.price_core || 0), language)}
+                      {formatAmount(Number(ord.price_core || 0))}
                     </span>
                     {canSendCards && onSendOrderCard && (
                       <button
@@ -285,7 +289,7 @@ export const ConversationContextPanel: React.FC<ConversationContextPanelProps> =
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="text-[11px] font-bold text-[#ee4d2d] dark:text-orange-400 truncate">
-                            {formatCore(Number(prod.price_core || 0), language)}
+                            {formatAmount(Number(prod.price_core || 0))}
                           </span>
                           <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-slate-500 dark:text-slate-400 group-hover/ctxprod:text-[#ee4d2d] shrink-0">
                             <ExternalLink className="w-2.5 h-2.5" />

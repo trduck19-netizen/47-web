@@ -865,9 +865,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               headers.set('Access-Control-Expose-Headers', 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Sync-Cache, X-Server-Time, X-Build-Id');
 
               if (cache && cacheKey) {
-                // KNOWN_ISSUES §1.C.2: never hand `CDN-Cache-Control: no-store` to the Cache API copy.
+                // KNOWN_ISSUES §1.C.2: never hand `CDN-Cache-Control: no-store` or `Vary` to the Cache API copy.
                 const edgeHeaders = new Headers(headers);
                 edgeHeaders.delete('CDN-Cache-Control');
+                edgeHeaders.delete('Vary');
                 edgeHeaders.set('Cache-Control', SYNC_PUBLIC_CLIENT_CACHE_CONTROL);
                 ctx.waitUntil(cache.put(cacheKey, new Response(responseText, { status: response.status, headers: edgeHeaders })));
               }
@@ -2395,6 +2396,22 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/san-gia/' ||
         pathname === '/en/san-gia' ||
         pathname === '/en/san-gia/' ||
+        pathname === '/store' ||
+        pathname === '/store/' ||
+        pathname === '/features' ||
+        pathname === '/features/' ||
+        pathname === '/tinh-nang-san' ||
+        pathname === '/tinh-nang-san/' ||
+        pathname === '/platform-solutions' ||
+        pathname === '/platform-solutions/' ||
+        pathname === '/giai-phap-san' ||
+        pathname === '/giai-phap-san/' ||
+        pathname === '/utilities' ||
+        pathname === '/utilities/' ||
+        pathname === '/giveaways' ||
+        pathname === '/giveaways/' ||
+        pathname === '/telegram' ||
+        pathname === '/telegram/' ||
         (pathname.startsWith('/san-pham/') && pathname.length > '/san-pham/'.length) ||
         (pathname.startsWith('/product/') && pathname.length > '/product/'.length) ||
         pathname.startsWith('/gian-hang/') ||
@@ -2543,7 +2560,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
         const seoEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
         const safeGeo = resolveSafeGeoCountry(request);
-        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${seoEpoch}${url.pathname}?__geo=${safeGeo.country || 'NONE'}`, { method: 'GET' });
+        const seoCacheQs = new URLSearchParams();
+        seoCacheQs.set('__geo', safeGeo.country || 'NONE');
+        for (const k of ['gw', 'giveaway', 'event', 'id']) {
+          const val = url.searchParams.get(k);
+          if (val) seoCacheQs.set(k, val.slice(0, 120));
+        }
+        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${seoEpoch}${url.pathname}?${seoCacheQs.toString()}`, { method: 'GET' });
         const isHead = request.method === 'HEAD';
         if (cfCache) {
           try {
@@ -2665,8 +2688,16 @@ export default {};
       }
 
       const assetResponse = await env.ASSETS.fetch(request);
-      if (assetResponse.status === 404 && request.method === 'GET' && !pathname.match(/\.[a-zA-Z0-9]+$/)) {
-        return await renderSeoHtml(request, env, pathname);
+      if (assetResponse.status === 404 && (request.method === 'GET' || request.method === 'HEAD') && !pathname.match(/\.[a-zA-Z0-9]+$/)) {
+        const fallbackRes = await renderSeoHtml(request, env, pathname);
+        if (request.method === 'HEAD') {
+          return new Response(null, {
+            status: fallbackRes.status,
+            statusText: fallbackRes.statusText,
+            headers: fallbackRes.headers,
+          });
+        }
+        return fallbackRes;
       }
       return assetResponse;
     } catch (err: any) {
@@ -2742,6 +2773,9 @@ function getStaticPolicySitemapEntries(BASE_URL: string): SitemapEntry[] {
     { loc: `${BASE_URL}/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/vi/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/en/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/san-pham-cam-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/san-pham-cam-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/san-pham-cam-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/vi/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/en/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
@@ -2760,6 +2794,8 @@ function getStaticPolicySitemapEntries(BASE_URL: string): SitemapEntry[] {
     { loc: `${BASE_URL}/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/vi/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-17' },
     { loc: `${BASE_URL}/en/ads`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/features`, priority: '0.8', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/tinh-nang-san`, priority: '0.8', changefreq: 'weekly', lastmod: '2026-12-17' },
   ];
 }
 
@@ -2915,12 +2951,23 @@ async function renderSeoHtml(
       .replace(/\u2028/g, '\\u2028')
       .replace(/\u2029/g, '\\u2029');
 
+  const inferOgImageMimeType = (imageUrl: string): string => {
+    const cleanPath = String(imageUrl || '').split('?')[0].split('#')[0].toLowerCase();
+    if (cleanPath.endsWith('.webp')) return 'image/webp';
+    if (cleanPath.endsWith('.png')) return 'image/png';
+    if (cleanPath.endsWith('.svg')) return 'image/svg+xml';
+    if (cleanPath.endsWith('.gif')) return 'image/gif';
+    if (cleanPath.endsWith('.avif')) return 'image/avif';
+    return 'image/jpeg';
+  };
+
   const replaceTitleAndMeta = (
     title: string,
     description: string,
     canonicalPath: string,
     ogImage: string,
-    extraLdJson?: any
+    extraLdJson?: any,
+    robotsDirective?: string
   ) => {
     const safeTitle = escapeHtmlAttr(title);
     const safeDescription = escapeHtmlAttr(description);
@@ -2929,7 +2976,9 @@ async function renderSeoHtml(
     const rawOgImage = ogImage.startsWith('http')
       ? ogImage
       : `${origin}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
-    const fullOgImage = escapeHtmlAttr(sanitizeSsrUrl(rawOgImage, `${origin}/og-image.jpg`));
+    const resolvedOgImageUrl = sanitizeSsrUrl(rawOgImage, `${origin}/og-image.jpg`);
+    const fullOgImage = escapeHtmlAttr(resolvedOgImageUrl);
+    const ogImageMime = inferOgImageMimeType(resolvedOgImageUrl);
     const safeOgLocale = escapeHtmlAttr(targetOgLocale);
 
     // 1. Title
@@ -2941,6 +2990,19 @@ async function renderSeoHtml(
       () => `<meta name="description" content="${safeDescription}">`
     );
 
+    // 2b. Optional robots override (e.g. noindex, follow on unresolved product Soft-404s)
+    if (robotsDirective) {
+      const safeRobots = escapeHtmlAttr(robotsDirective);
+      if (/<meta\s+name="robots"\s+content=".*?"\s*\/?>/i.test(html)) {
+        html = html.replace(
+          /<meta\s+name="robots"\s+content=".*?"\s*\/?>/i,
+          () => `<meta name="robots" content="${safeRobots}">`
+        );
+      } else {
+        html = html.replace('</head>', () => `    <meta name="robots" content="${safeRobots}">\n  </head>`);
+      }
+    }
+
     // 3. Canonical & 6-language hreflang alternate tags (en + x-default -> unprefixed EN, vi -> /vi/*, zh/lo/th/ru -> /{lang}/*)
     // Product routes map reciprocally between EN `/product/:id` and non-EN `/{lang}/san-pham/:id` (never matching /san-pham-cam-ban)
     const cleanCanonPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
@@ -2948,17 +3010,20 @@ async function renderSeoHtml(
     const productRelMatch = !/^\/san-pham-cam-ban(?:\/|$)/i.test(baseRelPath)
       ? /^\/(?:san-pham|product)\/([^/?#]+)\/?$/i.exec(baseRelPath)
       : null;
+    const isFeaturesRelPath = /^\/(?:features|tinh-nang-san)\/?$/i.test(baseRelPath);
     const buildLangHref = (code: string): string => {
+      let candidate: string;
       if (productRelMatch) {
         const pidSeg = productRelMatch[1];
-        const candidate =
-          code === 'en' ? `${origin}/product/${pidSeg}` : `${origin}/${code}/san-pham/${pidSeg}`;
-        return escapeHtmlAttr(sanitizeSsrUrl(candidate, `${origin}/`));
+        candidate = code === 'en' ? `${origin}/product/${pidSeg}` : `${origin}/${code}/san-pham/${pidSeg}`;
+      } else if (isFeaturesRelPath) {
+        candidate = code === 'en' ? `${origin}/features` : code === 'vi' ? `${origin}/vi/tinh-nang-san` : `${origin}/${code}/features`;
+      } else {
+        candidate =
+          code === 'en'
+            ? `${origin}${baseRelPath}`
+            : `${origin}${baseRelPath === '/' ? `/${code}/` : `/${code}${baseRelPath}`}`;
       }
-      const candidate =
-        code === 'en'
-          ? `${origin}${baseRelPath}`
-          : `${origin}${baseRelPath === '/' ? `/${code}/` : `/${code}${baseRelPath}`}`;
       return escapeHtmlAttr(sanitizeSsrUrl(candidate, `${origin}/`));
     };
     const enHref = buildLangHref('en');
@@ -2989,7 +3054,7 @@ async function renderSeoHtml(
 
     const ogImageBlock = `<meta property="og:image" content="${fullOgImage}">\n` +
       `    <meta property="og:image:secure_url" content="${fullOgImage}">\n` +
-      `    <meta property="og:image:type" content="image/jpeg">\n` +
+      `    <meta property="og:image:type" content="${ogImageMime}">\n` +
       `    <meta property="og:image:width" content="1200">\n` +
       `    <meta property="og:image:height" content="630">\n` +
       `    <meta property="og:image:alt" content="${safeTitle}">`;
@@ -3053,7 +3118,7 @@ async function renderSeoHtml(
     storefrontPathOverride,
   });
   if (seoMeta) {
-    replaceTitleAndMeta(seoMeta.title, seoMeta.description, seoMeta.canonicalPath, seoMeta.ogImage, seoMeta.extraLdJson);
+    replaceTitleAndMeta(seoMeta.title, seoMeta.description, seoMeta.canonicalPath, seoMeta.ogImage, seoMeta.extraLdJson, seoMeta.robots);
   }
 
   const ssrHeaders: Record<string, string> = {

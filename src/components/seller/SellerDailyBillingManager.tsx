@@ -17,8 +17,9 @@ import {
   Webhook,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useBrand } from '../../context/BrandContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
-import { formatCore } from '../../utils/textUtils';
+import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import type { ThemePresetPalette } from './sellerPortalTheme';
 
 interface SellerDailyBillingManagerProps {
@@ -44,6 +45,9 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
   onNavigateTab,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
+  const formatAmount = (amount: number) =>
+    platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
   const [subTab, setSubTab] = useState<'subscriptions' | 'settings' | 'logs'>('subscriptions');
   const [loading, setLoading] = useState<boolean>(true);
   const [savingSettings, setSavingSettings] = useState<boolean>(false);
@@ -437,7 +441,7 @@ export const SellerDailyBillingManager: React.FC<SellerDailyBillingManagerProps>
                       </td>
                       <td className="px-3 py-2.5 align-top">
                         <div className="font-bold text-[#ee4d2d] truncate">
-                          {formatCore(Number(sub.unit_price_core || 0), language)}
+                          {formatAmount(Number(sub.unit_price_core || 0))}
                         </div>
                         <div className="text-[10px] text-muted-foreground truncate mt-0.5">
                           {sub.billing_mode === 'POSTPAID_DAILY' ? t('sellerBilling.modePostpaid') : t('sellerBilling.modePrepaid')} ·{' '}

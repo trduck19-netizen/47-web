@@ -622,12 +622,12 @@ export async function handleSellerProductReleasesRoute(
       return jsonRes({ success: false, code: 'RELEASE_NOT_FOUND', error: 'Release not found.' }, 404);
     }
 
-    let activeGrantRow: { cnt: number } | null;
+    let activeGrantRow: { cnt?: number } | null;
     try {
       activeGrantRow = await db
         .prepare(`SELECT COUNT(*) AS cnt FROM digital_file_grants WHERE release_id = ? AND status = 'ACTIVE'`)
         .bind(releaseId)
-        .first<{ cnt: number }>();
+        .first<{ cnt?: number }>();
     } catch {
       return jsonRes(
         {

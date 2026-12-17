@@ -660,7 +660,8 @@
     "testPingBtn": "ທົດສອບ Ping",
     "testPingBusy": "ກໍາລັງ Ping...",
     "testPingOk": "MCP ປົກກະຕິ ({ms}ms)",
-    "testPingFailed": "Ping ລົ້ມເຫລວ: {reason}"
+    "testPingFailed": "Ping ລົ້ມເຫລວ: {reason}",
+    "expandConfigBtn": "ເປີດການຕັ້ງຄ່າ"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR ສາກົນ",

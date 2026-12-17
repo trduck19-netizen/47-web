@@ -324,13 +324,14 @@ export async function evaluateAndSyncSellerMcpTrust(
       )
       .bind(sellerId)
       .first<{ cnt?: number }>();
-  } catch {
+  } catch (trustErr) {
+    console.error('[MCP Trust Gate] D1 read failed — failing closed:', trustErr);
     return {
       eligible: false,
       quarantined: quarantineActive,
       quarantinedUntil: quarantineActive ? String(seller.mcp_quarantined_until) : null,
       reasonCode: 'MCP_TRUST_CHECK_UNAVAILABLE',
-      reputationScore: Number(seller.reputation_score || 0),
+      reputationScore: Number(seller.reputation_score ?? 0),
       distinctQualifyingBuyers: 0,
       recentTrustedReports24h: 0,
     };

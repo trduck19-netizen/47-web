@@ -179,7 +179,7 @@ for (const rel of filesToScan) {
   }
   // Skip binary files containing NUL bytes
   if (buf.includes(0)) continue;
-  const text = buf.toString('utf8');
+  const text = buf.toString('utf8').normalize('NFC');
   if (!VI_DIACRITIC_RE.test(text)) continue;
 
   const lines = text.split(/\r?\n/);

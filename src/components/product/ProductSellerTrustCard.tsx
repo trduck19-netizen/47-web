@@ -34,6 +34,10 @@ export const ProductSellerTrustCard: React.FC<ProductSellerTrustCardProps> = ({
 }) => {
   const [avatarFailed, setAvatarFailed] = useState(false);
 
+  React.useEffect(() => {
+    setAvatarFailed(false);
+  }, [sellerAvatarUrl]);
+
   const cleanName = String(sellerName || '').trim();
   const cleanSlug = String(sellerSlug || '').trim();
   if (!cleanName && !cleanSlug) return null;

@@ -451,15 +451,15 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
           <div className="bg-card border border-border/80 rounded-2xl overflow-hidden shadow-cyber-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full table-fixed text-left text-xs">
                 <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground uppercase text-[10px] font-bold">
                   <tr>
-                    <th className="p-3.5">{t('admGrowthExt.emlColEmail')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlColPrefs')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlColGames')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlColStatus')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlColSubDate')}</th>
-                    <th className="p-3.5 text-right">{t('admGrowthExt.emlColActions')}</th>
+                    <th className="w-[24%] p-3.5">{t('admGrowthExt.emlColEmail')}</th>
+                    <th className="w-[22%] p-3.5">{t('admGrowthExt.emlColPrefs')}</th>
+                    <th className="w-[22%] p-3.5">{t('admGrowthExt.emlColGames')}</th>
+                    <th className="w-[12%] p-3.5">{t('admGrowthExt.emlColStatus')}</th>
+                    <th className="w-[12%] p-3.5">{t('admGrowthExt.emlColSubDate')}</th>
+                    <th className="w-[8%] p-3.5 text-right">{t('admGrowthExt.emlColActions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-mono">
@@ -472,7 +472,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                   ) : (
                     filteredSubs.map((sub) => (
                       <tr key={sub.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="p-3.5 font-bold text-foreground font-sans">
+                        <td className="p-3.5 font-bold text-foreground font-sans truncate" title={sub.email}>
                           {sub.email}
                           {sub.userId && (
                             <span className="ml-1.5 text-[9px] px-1.5 py-0.2 rounded bg-secondary/15 text-secondary border border-secondary/30">
@@ -483,17 +483,17 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                         <td className="p-3.5 font-sans">
                           <div className="flex flex-wrap gap-1">
                             {sub.notifyFollowedCodes && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-bold">
                                 {t('admGrowthExt.emlBadgeCodeGame')}
                               </span>
                             )}
                             {sub.notifyGiveaways && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-bold">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-bold">
                                 {t('admGrowthExt.emlBadgeGiveaway')}
                               </span>
                             )}
                             {sub.notifySales && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 font-bold">
                                 {t('admGrowthExt.emlBadgeSale')}
                               </span>
                             )}
@@ -507,7 +507,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                               {sub.subscribedGames.map((slug) => (
                                 <span
                                   key={slug}
-                                  className="text-[10px] px-1.5 py-0.2 rounded bg-muted border border-border text-slate-300"
+                                  className="text-[10px] px-1.5 py-0.2 rounded bg-muted border border-border text-slate-700 dark:text-slate-300"
                                 >
                                   {slug}
                                 </span>
@@ -517,22 +517,24 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                         </td>
                         <td className="p-3.5 font-sans">
                           {sub.isActive ? (
-                            <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
                               {t('admGrowthExt.emlStatusActive')}
                             </span>
                           ) : (
                             <span className="text-[10px] text-muted-foreground">{t('admGrowthExt.emlStatusUnsub')}</span>
                           )}
                         </td>
-                        <td className="p-3.5 text-slate-400 text-[11px]">
+                        <td className="p-3.5 text-slate-600 dark:text-slate-400 text-[11px] truncate">
                           {sub.createdAt ? new Date(sub.createdAt).toLocaleDateString(localeTag) : '-'}
                         </td>
                         <td className="p-3.5 text-right font-sans">
                           <button
+                            type="button"
                             onClick={() => handleDeleteSub(sub.id, sub.email)}
-                            className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 transition-all cursor-pointer"
                             title={t('admGrowthExt.emlDeleteSubTitle')}
+                            aria-label={t('admGrowthExt.emlDeleteSubTitle')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -918,15 +920,15 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
           <div className="bg-card border border-border/80 rounded-2xl overflow-hidden shadow-cyber-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full table-fixed text-left text-xs">
                 <thead className="bg-muted/40 border-b border-border/80 text-muted-foreground uppercase text-[10px] font-bold">
                   <tr>
-                    <th className="p-3.5">{t('admGrowthExt.emlLogColTime')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlLogColType')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlLogColSubject')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlLogColRecipients')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlLogColSuccess')}</th>
-                    <th className="p-3.5">{t('admGrowthExt.emlLogColStatus')}</th>
+                    <th className="w-[18%] p-3.5">{t('admGrowthExt.emlLogColTime')}</th>
+                    <th className="w-[14%] p-3.5">{t('admGrowthExt.emlLogColType')}</th>
+                    <th className="w-[34%] p-3.5">{t('admGrowthExt.emlLogColSubject')}</th>
+                    <th className="w-[11%] p-3.5">{t('admGrowthExt.emlLogColRecipients')}</th>
+                    <th className="w-[11%] p-3.5">{t('admGrowthExt.emlLogColSuccess')}</th>
+                    <th className="w-[12%] p-3.5">{t('admGrowthExt.emlLogColStatus')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 font-mono text-[11px]">
@@ -939,27 +941,27 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
                   ) : (
                     logs.map((log) => (
                       <tr key={log.id} className="hover:bg-muted/20 transition-colors">
-                        <td className="p-3.5 text-slate-400">
+                        <td className="p-3.5 text-slate-600 dark:text-slate-400 truncate">
                           {log.createdAt ? new Date(log.createdAt).toLocaleString(localeTag) : '-'}
                         </td>
-                        <td className="p-3.5 font-sans font-bold">
+                        <td className="p-3.5 font-sans font-bold truncate">
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted border border-border">
                             {log.type}
                           </span>
                         </td>
-                        <td className="p-3.5 font-sans text-foreground font-bold max-w-xs truncate">
+                        <td className="p-3.5 font-sans text-foreground font-bold truncate" title={log.subject}>
                           {log.subject}
                         </td>
-                        <td className="p-3.5 text-slate-300">{log.recipientCount}</td>
-                        <td className="p-3.5 text-emerald-400 font-bold">{log.successCount}</td>
+                        <td className="p-3.5 text-slate-700 dark:text-slate-300">{log.recipientCount}</td>
+                        <td className="p-3.5 text-emerald-700 dark:text-emerald-400 font-bold">{log.successCount}</td>
                         <td className="p-3.5 font-sans">
                           {log.status === 'SENT' ? (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
                               {t('admGrowthExt.emlLogStatusSent')}
                             </span>
                           ) : (
                             <span
-                              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30 cursor-help"
+                              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 cursor-help"
                               title={log.errorMessage || t('admGrowthExt.emlLogErrFallback')}
                             >
                               {t('admGrowthExt.emlLogStatusFailed')}

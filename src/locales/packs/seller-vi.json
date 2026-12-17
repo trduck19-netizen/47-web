@@ -660,7 +660,8 @@
     "testPingBtn": "Thử Ping",
     "testPingBusy": "Đang ping...",
     "testPingOk": "MCP OK ({ms}ms)",
-    "testPingFailed": "Ping lỗi: {reason}"
+    "testPingFailed": "Ping lỗi: {reason}",
+    "expandConfigBtn": "Mở cấu hình"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR Quốc Tế",

@@ -336,7 +336,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const dispute = await env.DB
       .prepare(`
-        SELECT sd.*, s.name as seller_name, so.order_code, so.product_name, so.price_core, so.delivered_code, so.status as order_status
+        SELECT sd.*, s.name as seller_name, so.order_code, so.product_name, so.price_core,
+               so.status as order_status, so.delivered_code, so.replacement_code as order_replacement_code
         FROM seller_disputes sd
         JOIN sellers s ON sd.seller_id = s.id
         JOIN seller_orders so ON sd.order_id = so.id
@@ -354,18 +355,23 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const orderStatusUpper = String(dispute.order_status || '').trim().toUpperCase();
     const disputeStatusUpper = String(dispute.status || '').trim().toUpperCase();
     const isRefunded =
-      isRefundedOrderStatus(dispute.order_status) ||
+      isRefundedOrderStatus(orderStatusUpper) ||
       isRefundedOrderStatus(disputeStatusUpper) ||
       disputeStatusUpper === 'RESOLVED_BUYER_REFUND' ||
-      disputeStatusUpper === 'RESOLVED_DIRECT_REFUND';
+      disputeStatusUpper === 'RESOLVED_DIRECT_REFUND' ||
+      orderStatusUpper === 'CANCELLED' ||
+      orderStatusUpper === 'CANCELED';
 
     const safeDispute = isRefunded
       ? {
           ...dispute,
           delivered_code: null,
+          order_replacement_code: null,
           seller_replacement_code: null,
+          code_masked: true,
         }
       : dispute;
 

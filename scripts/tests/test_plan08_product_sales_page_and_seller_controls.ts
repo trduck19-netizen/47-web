@@ -760,15 +760,19 @@ async function run() {
     );
 
     const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+    const routeActionsSrc = fs.readFileSync(path.join(root, 'src/hooks/useAppRouteAndProductActions.ts'), 'utf8');
     assert.ok(
-      appSrc.includes('onOpenAuthFromProduct={openAuthModalFromProductPage}'),
-      'Product Sales Page must use openAuthModalFromProductPage to restore page focus without stacking duplicate modal on auth return'
+      appSrc.includes('onOpenAuthFromProduct={openAuthModalFromProductPage}') &&
+        (appSrc.includes('restoreFocusRequest={productRestoreFocusReq}') ||
+          appSrc.includes('productRestoreFocusRequest={productRestoreFocusReq}')),
+      'Product Sales Page must use openAuthModalFromProductPage and wire productRestoreFocusReq to restore page focus without stacking duplicate modal on auth return'
     );
-    const authHandlersSrc = fs.readFileSync(path.join(root, 'src/hooks/useAppRouteAndProductActions.ts'), 'utf8');
-    const pageHandlerIdx = authHandlersSrc.indexOf('const openAuthModalFromProductPage');
+    const pageHandlerIdx = routeActionsSrc.indexOf('const openAuthModalFromProductPage');
     assert.ok(
-      pageHandlerIdx > 0 && !authHandlersSrc.slice(pageHandlerIdx, pageHandlerIdx + 600).includes('setSelectedProduct('),
-      'openAuthModalFromProductPage must never call setSelectedProduct (prevents modal stacking on page mode)'
+      pageHandlerIdx > 0 &&
+        !routeActionsSrc.slice(pageHandlerIdx, pageHandlerIdx + 600).includes('setSelectedProduct(') &&
+        routeActionsSrc.includes('if (!isDedicatedProductPageActive())'),
+      'openAuthModalFromProductPage must never call setSelectedProduct and handleAuthModal* must guard !isDedicatedProductPageActive() to prevent modal stacking on page mode'
     );
     const appLines = appSrc.split(/\r?\n/).length;
     const workerLines = fs.readFileSync(path.join(root, 'functions/_worker.ts'), 'utf8').split(/\r?\n/).length;

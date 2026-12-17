@@ -763,7 +763,9 @@ async function run() {
         env,
         ctx
       );
-      assert.equal(lockedBadSigWh.status, 401);
+      assert.equal(lockedBadSigWh.status, 401, 'Locked gateway must still reject unsigned probes with 401 before revealing lock status');
+      const lockedBadSigText = await lockedBadSigWh.text();
+      assert.equal(lockedBadSigText.includes('Risk review'), false, 'Locked QR webhook 401 must never leak admin_lock_reason');
 
       const lockedValidSig = await hmacHex('SHA-256', MOOTA_SECRET, lockedPayload);
       const lockedWh = await workerEntry.fetch(
@@ -776,7 +778,9 @@ async function run() {
         ctx
       );
       assert.equal(lockedWh.status, 403);
-      assert.equal(((await lockedWh.json()) as any).code, 'GATEWAY_DISABLED_OR_LOCKED');
+      const lockedWhJson = (await lockedWh.json()) as any;
+      assert.equal(lockedWhJson.code, 'GATEWAY_DISABLED_OR_LOCKED');
+      assert.equal(JSON.stringify(lockedWhJson).includes('Risk review'), false, 'Locked QR webhook 403 must never leak admin_lock_reason');
 
       // RAM bad-sig flood shield (> 8 fails/60s -> 429 with 0 D1 writes)
       let tripped429 = false;

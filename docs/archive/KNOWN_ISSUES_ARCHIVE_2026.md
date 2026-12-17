@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-436)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-437)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -10,7 +10,7 @@
 
 ---
 
-## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-436)
+## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-437)
 
 | Issue Range | Domain Focus | Permanent Engineering Invariants Distilled |
 | :--- | :--- | :--- |
@@ -22,6 +22,7 @@
 | **`ISSUE-426` – `ISSUE-434`** | Direct Crypto/Alipay, Modularization, Master Plan Waves 1–3, Full 6-Language Packs & Dual-Mode Discord Bot (`0106`) | Reset legacy secrets when switching crypto providers; route inter-shop SePay queries via `COALESCE(gateway_payee_seller_id, seller_id)`; preserve `src/App.tsx <= 1,500` lines and `functions/_worker.ts <= 3,600` lines; standardize session token on `pine_auth_token`; store new 6-language keys inside lazy domain packs (`src/locales/packs/*.json`) so `th-*.js < 650 KiB`; verify SePay Platform SaaS webhook secrets in constant time at Edge RAM; verify `X402_DIRECT` `eth_chainId` and seller payee ownership; use Lucide SVG icons instead of Unicode dingbats; minify `dist/_worker.js <= 8.20 MiB`; use real `seller_products` columns (`buyer_note_prompt`, `billing_mode`, `variants_json`) and `FxMinorConversionResult.amountMinor`; never exempt `/api/webhooks/discord/*` from D1 Billing Kill Switch; verify Ed25519 via Web Crypto with `0` D1 writes on spoofed signatures. |
 | **`ISSUE-435`** | Wave P0 Device Limit (`0107`) & Phase 8 Universal QR (`0108`) | Keep `\/?$` on `sepay\|momo\|crypto\|alipay` (preserving `POST /api/seller/sepay/pay-debt` for `USER_API_KEY`) and apply `(\/\|$)` only to `qr-gateways`; exempt `POST /api/mcp/seller` from raw REST path checks; include `universal_qr_gateways` across `multi.ts`/Topbar/Checkout/CartDrawer when Platform Wallet is OFF; use global `'THAI_SLIP_OCR'` anti-replay namespace and keep `0108` `CHECK` + partial unique index `idx_qr_intents_pending_exact_amt`. |
 | **`ISSUE-436`** | 10 SSOT Digital Categories & SVG Payment Country Flags (`0109`, `31c5faf0`) | Shard `?__geo=` across both SSR `cfCache` blocks with `Cache-Control: private, no-cache`; compute payment country flags strictly from `payeeSellerId`; split `sellerProductSanitizers.ts` (`_worker.js <= +15 KiB`); exempt persistent `localStorage` keys from `index.html` `wcg_->pine_` migration loop (or write directly to `pine_*`); keep legacy physical categories out of `other-digital` and use `flex-wrap` filter pills. |
+| **`ISSUE-437`** | Discord Bot Hotfix (`8c2b88de`), `P0.5` Closure & Full `13 P1 + 6 P2` UI-FIX (`26c2faa4`) | Enforce paid status before Discord code decryption, split hold release into 2 `UPDATE`s preserving DM fallback, lock `boundSellerId` & `admin_locked`; keep Storefront `z-index` ladder (`65 < 68 < 70`), override `html.light header` on dark shells, keep compact `LanguageSelector` `whitespace-nowrap shrink-0`, and never synthesize retired `/game_icons/<slug>.webp` fallbacks. |
 
 ---
 

@@ -28,7 +28,7 @@
 | **`PLAN-06`** | **MCP `2025-03-26` Power-Ups, HITL Write Guards, Static OpenAPI 3.1 & Hardened Outbound Event Webhooks** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `d207612c` + `9ed88fb4` (Migration `0113`, Suite `#128`, `130/130` PASS, live `build_id=9ed88fb4`) | `45-75 mins` *(4 Waves)* |
 | **`PLAN-07`** | **Seller Telegram Bot Traditional In-Chat Direct Checkout & 6-Language Support (`vi, en, zh, th, lo, ru`)** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `2cb324ee` + `f2a7a905` + `9ed88fb4` (Migration `0114`, Suite `#129`, `130/130` PASS, live `build_id=9ed88fb4`) | `50-80 mins` *(4 Waves)* |
 | **`PLAN-08`** | **Dedicated SEO Product Sales Page (`/san-pham/:id`), Seller Content/Warranty Controls & Default `AUTO_VAULT` Codes** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `d07d5e2e` + `f2a7a905` + `27434b0b` + `9ed88fb4` (Migration `0115`, Suite `#130`, `130/130` PASS, live `build_id=9ed88fb4`) | `60-90 mins` *(4 Waves)* |
-| **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution)** | `[ ] READY_TO_RUN` | Covers all 9 layers (`HEAD=9ed88fb4`, incl. `PLAN-04..08` & Migrations `0113..0115`); full spec at `docs/plans/plan_09_full_codebase_9layer_audit_and_fix.md` | `45-75 mins` *(4 Phases)* |
+| **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution)** | `[x] COMPLETED (4e86347a, 2c83f73d)` | Executed all 4 Cloud phases (`4e86347a` Wave A, `2c83f73d` Wave B, Suite `#131` `8/8`, `132/132` PASS, TS `524 -> 519`, `npm audit --omit=dev = 0`, report `docs/report_plan09_full_9layer_audit_18_12.md`) | `45-75 mins` *(4 Phases)* |
 
 ---
 
@@ -138,26 +138,26 @@
 
 ---
 
-## 7. Details for `PLAN-09`: Full-Repository 9-Layer Code Audit & Remediation (`[ ] READY_TO_RUN`)
+## 7. Details for `PLAN-09`: Full-Repository 9-Layer Code Audit & Remediation (`[x] COMPLETED`)
 
-- **Status:** `[ ] READY_TO_RUN` *(Full Cloud-ready technical blueprint, baseline metrics, 3-round critique & verification protocol stored at [`docs/plans/plan_09_full_codebase_9layer_audit_and_fix.md`](plans/plan_09_full_codebase_9layer_audit_and_fix.md))*
-- **Target Execution Environment:** Designed specifically for **Antigravity Cloud** (zero local Wrangler OAuth dependency; pushes green commits to `origin/main` to trigger GitHub Actions CI auto-deploy + live `X-Build-Id` verification).
+- **Status:** `[x] COMPLETED (4e86347a, 2c83f73d)` *(Full Cloud-ready technical blueprint stored at [`docs/plans/plan_09_full_codebase_9layer_audit_and_fix.md`](plans/plan_09_full_codebase_9layer_audit_and_fix.md); findings ledger at [`docs/audit_9layer_findings_plan09.md`](audit_9layer_findings_plan09.md); full 6-item English report at [`docs/report_plan09_full_9layer_audit_18_12.md`](report_plan09_full_9layer_audit_18_12.md))*
+- **Target Execution Environment:** Executed autonomously on **Antigravity Cloud** (zero local Wrangler OAuth dependency; verified commits pushed to `origin/main` for GitHub Actions CI test, D1 migrate-verify, Cloudflare Pages auto-deploy, and live `X-Build-Id` + browser verification).
 - **9 Audit Layers Covered:**
-  1. Static Types (`tsc:ratchet <= 524`), React Hooks (`check:hooks`), and silent `catch` blocks on financial/order/webhook paths.
+  1. Static Types (`tsc:ratchet 524 -> 519`, `perFileDiffZeroPassed=true`), React Hooks (`check:hooks=0`), and silent `catch` blocks on financial/order/webhook paths.
   2. D1 Schema parity (`schema/d1_prod_schema.sql`, Migrations `0113..0115`), atomic `db.batch()` entry/exit guards, `CHECK`/`UNIQUE` safety, and query projection/indexing.
-  3. Edge Security (`P0/P1` priority): Auth/RBAC/IDOR, payment & bot webhook signature/currency/amount/timestamp/dedup, SSRF + DNS (`ssrf_service.ts`), AI/MCP Prompt Injection + HITL, SQLi/XSS/CSP parity, `check:rule10`.
+  3. Edge Security (`P0/P1` priority): Auth/RBAC/IDOR, payment & bot webhook signature/currency/amount/timestamp/dedup, SSRF + DNS (`ssrf_service.ts`), AI/MCP Prompt Injection + HITL, SQLi/XSS/CSP parity, `check:rule10=0`.
   4. Business Logic & Edge Cases: pending order expiry, `REFUNDED` code/R2 revocation, `platformWalletEnabled=false`, Telegram 64B `callback_data` & 3500-char chunking, `AUTO_VAULT` AES-256-GCM atomicity, strict `warranty_hours = 0`.
-  5. 6-Language i18n & English-First Codebase (`check:i18n`, `check:locale-parity`, `check:no-vietnamese`, `telegram-bot-*.json`).
+  5. 6-Language i18n & English-First Codebase (`check:i18n=0/0`, `check:locale-parity=0`, `check:no-vietnamese=0`, `telegram-bot-*.json`).
   6. UI/UX, Responsive (`1366x768` & `390x844`), Light/Dark contrast, `<AccessibleModalShell>`, and honest scope reporting on headless vs PC visual checks.
-  7. Performance & Lean Budgets (`check:lean`, `dist/_worker.js`, `AdminApp.js <= 600 KB`, `public/openapi/*.json`, `ETag`/`Cache-Control`).
-  8. SEO, Routes & Policy Compliance (`/san-pham/:id` SSR/JSON-LD without colliding with `/san-pham-cam-ban`, `/sitemap.xml`, `/llms.txt`, `/.well-known/ucp`, 6 MOIT policy links).
-  9. Dependencies (`npm audit --omit=dev`, never `--force`) & CI/Guardrails (`check:guardrails`, `check:utf8-logs`, `check:report-integrity`).
+  7. Performance & Lean Budgets (`check:lean 9/9`, `dist/_worker.js=6.14 MiB`, `AdminApp=224.14 KiB < 600 KiB`, `public/openapi/*.json`, `ETag`/`Cache-Control`).
+  8. SEO, Routes & Global Policy Compliance (`/san-pham/:id` SSR/JSON-LD without colliding with `/san-pham-cam-ban`, `/sitemap.xml`, `/llms.txt`, `/.well-known/ucp`, neutral global legal `v3.0`).
+  9. Dependencies (`npm audit --omit=dev = 0 vulnerabilities`, never `--force`) & CI/Guardrails (`check:guardrails`, `check:utf8-logs`, `check:report-integrity`, `check:legal-neutrality`).
 - **Execution Checklist:**
-  - [ ] **Phase 0 (Baseline):** Sync `origin/main` and capture all automated gate outputs before editing.
-  - [ ] **Phase 1 (9-Layer Read-Only Audit):** Produce evidence-backed ledger `docs/audit_9layer_findings_plan09.md` (`P0/P1/P2/P3` with `file:line` + repro).
-  - [ ] **Phase 2 — Wave A (`P0/P1` Security, D1 & Logic Fixes):** Patch all verified `P0/P1` defects + add regression Suite `#131` (`scripts/tests/test_plan09_full_audit_remediation.ts`).
-  - [ ] **Phase 2 — Wave B (`P1/P2` Static, UI, i18n, SEO & Lean Fixes):** Patch verified `P1/P2` defects while keeping `tsc <= 524` (`perFileDiffZeroPassed=true`).
-  - [ ] **Phase 3 (Gates, Report & Push):** Pass all gates, write `docs/report_plan09_full_9layer_audit_<dd_mm>.md`, update `CHANGELOG.md` / `KNOWN_ISSUES.md` / `SHARED_PLANS.md`, and `git push origin main` for CI auto-deploy.
+  - [x] **Phase 0 (Baseline):** Synced `origin/main` (`3f44f50e`) and captured all 14 baseline gate outputs prior to editing.
+  - [x] **Phase 1 (9-Layer Read-Only Audit):** Produced evidence-backed ledger `docs/audit_9layer_findings_plan09.md` (`P0/P1/P2/P3` with `file:line` + repro across all 9 layers).
+  - [x] **Phase 2 — Wave A (`4e86347a` — `P0/P1` Security, D1 & Logic Fixes):** Patched all verified Wave A findings (`56` files) + added regression Suite `#131` (`scripts/tests/test_plan09_full_audit_remediation.ts`), verified by 3x adversarial critique (`critic-wave-a`).
+  - [x] **Phase 2 — Wave B (`2c83f73d` — `P1/P2` Static, UI, i18n, SEO & Lean Fixes):** Patched all verified Wave B findings (`74` files), expanded Suite `#131` (`8/8`), ratcheted `tsc` `524 -> 519` (`perFileDiffZeroPassed=true`), eliminated all 3 prod `npm audit` advisories (`0 vulnerabilities`), verified by 3x adversarial critique (`critic-wave-b`), and passed `132/132` test suites (`failed=0`).
+  - [x] **Phase 3 (Gates, Multi-Method Visual QA, Report & Push):** Passed all automated gates + local multi-method visual QA (Headless Chrome 158 `16/16` + `/browser` `12/12`), published `docs/report_plan09_full_9layer_audit_18_12.md`, rotated `CHANGELOG.md` (`#632`) & `KNOWN_ISSUES.md` (`ISSUE-457`), and pushed `origin/main` for CI auto-deploy.
 
 ---
 

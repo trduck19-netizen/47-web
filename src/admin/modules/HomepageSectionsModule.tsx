@@ -827,7 +827,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         );
         showAdminToast('success', t('homepageSectionsModule.uploadSuccess'));
       } else {
-        showAdminToast('error', data?.error || t('homepageSectionsModule.uploadFailed'));
+        showAdminToast('error', data?.error || t('homepageSectionsModule.uploadFailed', { error: `HTTP ${res.status}` }));
       }
     } catch (err: any) {
       showAdminToast('error', err?.message || t('homepageSectionsModule.uploadConnectionError'));
@@ -876,7 +876,7 @@ export const HomepageSectionsModule: React.FC<HomepageSectionsModuleProps> = ({ 
         setMirrorUrlInput('');
         showAdminToast('success', t('homepageSectionsModule.mirrorSuccess'));
       } else {
-        showAdminToast('error', data?.error || t('homepageSectionsModule.mirrorFailed'));
+        showAdminToast('error', data?.error || t('homepageSectionsModule.mirrorFailed', { error: `HTTP ${res.status}` }));
       }
     } catch (err: any) {
       showAdminToast('error', err?.message || t('homepageSectionsModule.mirrorConnectionError'));

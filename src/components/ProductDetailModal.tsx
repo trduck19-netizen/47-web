@@ -1202,7 +1202,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         {isPageMode && (
           <nav
             data-testid="product-sales-breadcrumb"
-            aria-label="Breadcrumb"
+            aria-label={t('mall.breadcrumb.backHome')}
             className="px-3 sm:px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 flex-wrap"
           >
             <button

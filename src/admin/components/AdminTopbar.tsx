@@ -163,7 +163,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
           </button>
 
           {isNotificationOpen && (
-            <div className="absolute right-0 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in duration-100 z-50">
+            <div className="fixed inset-x-3 top-14 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in fade-in duration-100 z-50">
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-900 dark:text-white">
                   {t('admShellExt.sysNotifTitle')}

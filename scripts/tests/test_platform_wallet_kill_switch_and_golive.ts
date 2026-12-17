@@ -1629,7 +1629,7 @@ async function main() {
     assert.equal(riskyDormantRes.status, 201);
     assert.equal(((await riskyDormantRes.json()) as any).status, 'PENDING');
 
-    // 10c: Dynamic /sitemap.xml includes /gian-hang/, /en/gian-hang/, /store?pkg=, /san-gia, and 6 locales (en/zh/lo/th/ru)
+    // 10c: Dynamic /sitemap.xml includes /gian-hang/, /en/gian-hang/, /product/:id, /san-gia, and 6 locales (en/zh/lo/th/ru)
     const sitemapRes = await workerEntry.fetch(
       new Request('https://universal-mall-shop.pages.dev/sitemap.xml', { method: 'GET' }),
       {

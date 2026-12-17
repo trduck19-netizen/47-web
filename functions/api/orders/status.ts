@@ -251,6 +251,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             paymentStatus: order.payment_status || 'REFUNDED',
             deliveredCodes: [],
             totalAmount: order.total_amount,
+            paidAt: order.paid_at,
+            sepayTransactionId: order.sepay_transaction_id,
           },
         }),
         {

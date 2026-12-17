@@ -215,7 +215,7 @@ export async function verifyStoreApiAccess(
         .bind(apiKey.id)
         .first<{ recent_calls: number }>();
     } catch (rateErr: any) {
-      if (!/no such table/i.test(String(rateErr?.message || ''))) {
+      if (!/no such table:\s*seller_api_call_logs/i.test(String(rateErr?.message || rateErr || ''))) {
         console.error('[Store API Key RateLimit D1 Error]', rateErr);
         return {
           authorized: false,
@@ -251,7 +251,7 @@ export async function verifyStoreApiAccess(
       };
     }
 
-    // Fail-closed: Block Store API Key if store owner account is BANNED/SUSPENDED (HIGH-05 + ST-01)
+    // Fail-closed: Block Store API Key if store owner account is BANNED/SUSPENDED or D1 owner check fails (HIGH-05 + ST-01)
     if (seller.owner_member_id) {
       let ownerRow: { status?: string } | null = null;
       try {
@@ -260,7 +260,7 @@ export async function verifyStoreApiAccess(
           .bind(seller.owner_member_id)
           .first<{ status?: string }>();
       } catch (ownerErr: any) {
-        if (!/no such table/i.test(String(ownerErr?.message || ''))) {
+        if (!/no such table:\s*members/i.test(String(ownerErr?.message || ownerErr || ''))) {
           console.error('[Store API Key Owner Status D1 Error]', ownerErr);
           return {
             authorized: false,
@@ -634,7 +634,7 @@ export async function verifyStoreApiAccess(
         .bind(appAuth.id)
         .first<{ recent_calls: number }>();
     } catch (rateErr: any) {
-      if (!/no such table/i.test(String(rateErr?.message || ''))) {
+      if (!/no such table:\s*seller_api_call_logs/i.test(String(rateErr?.message || rateErr || ''))) {
         console.error('[Third-Party Token RateLimit D1 Error]', rateErr);
         return {
           authorized: false,
@@ -678,7 +678,7 @@ export async function verifyStoreApiAccess(
           .bind(seller.owner_member_id)
           .first<{ status?: string }>();
       } catch (ownerErr: any) {
-        if (!/no such table/i.test(String(ownerErr?.message || ''))) {
+        if (!/no such table:\s*members/i.test(String(ownerErr?.message || ownerErr || ''))) {
           console.error('[Third-Party Token Owner Status D1 Error]', ownerErr);
           return {
             authorized: false,

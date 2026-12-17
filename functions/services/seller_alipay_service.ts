@@ -983,7 +983,7 @@ interface ParsedAlipayWebhookEvent {
   orderRef: string;
   gatewayTransId: string;
   normalizedState: 'PAID' | 'PENDING' | 'FAILED' | 'IGNORED';
-  currencyForeign: 'CNY' | 'USD';
+  currencyForeign: string;
   paidMinorUnits: number;
   rawStatus: string;
 }
@@ -999,7 +999,7 @@ function parseAlipayWebhookPayload(
     const obj = evt.data?.object || {};
     const orderRef = String(obj.client_reference_id || obj.metadata?.order_ref || '').trim().toUpperCase();
     const gatewayTransId = String(obj.payment_intent || obj.id || evt.id || `STAL_${Date.now()}`).trim();
-    const currencyForeign = String(obj.currency || 'cny').toUpperCase() === 'USD' ? 'USD' : 'CNY';
+    const currencyForeign = String(obj.currency || '').trim().toUpperCase();
     const paidMinorUnits = Math.max(
       0,
       Math.round(Number(obj.amount_total ?? obj.amount_received ?? obj.amount ?? 0))
@@ -1040,7 +1040,7 @@ function parseAlipayWebhookPayload(
       .toUpperCase();
     const gatewayTransId = String(body.paymentId || body.acquirerInfo?.referenceTransactionId || `ANT_${Date.now()}`).trim();
     const amtObj = body.paymentAmount || body.order?.orderAmount || {};
-    const currencyForeign = String(amtObj.currency || 'CNY').toUpperCase() === 'USD' ? 'USD' : 'CNY';
+    const currencyForeign = String(amtObj.currency || '').trim().toUpperCase();
     const paidMinorUnits = Math.max(0, Math.round(Number(amtObj.value || 0)));
 
     let normalizedState: ParsedAlipayWebhookEvent['normalizedState'] = 'PENDING';
@@ -1384,8 +1384,7 @@ export async function processAlipayIpnWebhook(params: {
     const parentStatusRow = await db
       .prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
       .bind(parentOrderId)
-      .first<{ status?: string }>()
-      .catch(() => null);
+      .first<{ status?: string }>();
     if (parentStatusRow && String(parentStatusRow.status || '').toUpperCase() === 'PAYING_CORE') {
       const payingCoreNote = 'Order is currently paying via Core Wallet (PAYING_CORE); blocked duplicate Alipay settlement.';
       await recordAlipayTx({

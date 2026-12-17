@@ -1,4 +1,5 @@
 import type { Env, SitemapEntry } from './route_types';
+import { getCatalogEpoch } from '../services/cache_service';
 
 export function parseDateMs(val: any): number {
   if (!val) return 0;
@@ -57,7 +58,8 @@ export async function handleDynamicSitemap(
 
   const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
-  const cacheKey = new Request(`https://universal-mall-shop.pages.dev/__edge_cache_v/${buildTag}/sitemap.xml`, { method: 'GET' });
+  const catalogEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
+  const cacheKey = new Request(`https://universal-mall-shop.pages.dev/__edge_cache_v/${buildTag}/${catalogEpoch}/sitemap.xml`, { method: 'GET' });
 
   // 1. Check Cloudflare Edge Cache unless fresh regeneration is requested
   if (cfCache && !forceFresh) {
@@ -74,7 +76,7 @@ export async function handleDynamicSitemap(
   // 2. Check Worker isolate memory (RAM cache)
   const gScope = globalThis as any;
   const now = Date.now();
-  const ramCacheTag = `${buildTag}:commerce`;
+  const ramCacheTag = `${buildTag}:${catalogEpoch}:commerce`;
   if (!forceFresh && gScope.__wcg_sitemap_xml && gScope.__wcg_sitemap_tag === ramCacheTag && (now - (gScope.__wcg_sitemap_time || 0) < 30 * 60 * 1000)) {
     const cachedXml = String(gScope.__wcg_sitemap_xml);
     const res = new Response(isHead ? null : cachedXml, {
@@ -149,10 +151,10 @@ export async function generateDynamicSitemapXml(
     try {
       const [gwRes, sellersRes, sellerProductsRes] = await Promise.allSettled([
         env.DB.prepare(
-          "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') AND COALESCE(is_active, 1) = 1 ORDER BY COALESCE(updated_at, start_time, created_at) DESC LIMIT 500"
+          "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') AND COALESCE(is_active, 1) = 1 ORDER BY COALESCE(updated_at, start_time, created_at) DESC LIMIT 200"
         ).all<any>().catch(async () =>
           await env.DB!.prepare(
-            "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') LIMIT 500"
+            "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') ORDER BY COALESCE(updated_at, start_time, created_at) DESC LIMIT 200"
           ).all<any>()
         ),
 

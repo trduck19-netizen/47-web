@@ -29,7 +29,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatCore } from '../../utils/textUtils';
+import { useBrand } from '../../context/BrandContext';
+import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
 import { PeerOfferChatCard } from '../peer-market/PeerOfferChatCard';
 import {
@@ -167,6 +168,9 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
   externalDraft = null,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
+  const formatAmount = (amount: number) =>
+    platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
   const [draft, setDraft] = useState<string>('');
   const [actionFeedback, setActionFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const [showReportBox, setShowReportBox] = useState<boolean>(false);
@@ -847,7 +851,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                                   isOwn ? 'text-amber-200' : 'text-[#ee4d2d] dark:text-orange-400'
                                 }`}
                               >
-                                {formatCore(Number(meta.product.price_core || 0), language)}
+                                {formatAmount(Number(meta.product.price_core || 0))}
                               </span>
                               <span
                                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold shrink-0 transition ${
@@ -882,7 +886,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                             </div>
                             <div className="text-[11px] truncate opacity-90">{meta.order.product_name}</div>
                             <div className="text-[10px] font-bold opacity-85">
-                              {formatCore(Number(meta.order.price_core || 0), language)} · {meta.order.status}
+                              {formatAmount(Number(meta.order.price_core || 0))} · {meta.order.status}
                             </div>
                           </div>
                         </div>
@@ -1107,7 +1111,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                           {prod.name}
                         </div>
                         <div className="text-[11px] font-bold text-[#ee4d2d] dark:text-orange-400">
-                          {formatCore(Number(prod.price_core || 0), language)}
+                          {formatAmount(Number(prod.price_core || 0))}
                         </div>
                       </div>
                     </button>
@@ -1160,7 +1164,7 @@ export const ChatThreadPane: React.FC<ChatThreadPaneProps> = ({
                 <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                   {attachedItem.type === 'order'
                     ? `${t('messaging.orderTag')} #${attachedItem.item.order_code} · ${attachedItem.item.product_name}`
-                    : `${attachedItem.item.name} · ${formatCore(Number(attachedItem.item.price_core || 0), language)}`}
+                    : `${attachedItem.item.name} · ${formatAmount(Number(attachedItem.item.price_core || 0))}`}
                 </span>
               </div>
               <button

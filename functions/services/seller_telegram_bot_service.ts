@@ -45,8 +45,8 @@ import {
   upsertSellerSourcingConfig,
 } from './seller_sourcing_bot_service';
 import { signDownloadGrantUrl } from './r2_digital_delivery_service';
+import { normalizeWarrantyHours, readWarrantyHoursFromOrderSnapshot } from './contract_sla_service';
 import { releaseSellerVoucherRedemptionsByOrder } from './voucher_helper';
-import { normalizeWarrantyHours } from './contract_sla_service';
 import {
   BotProductCategoryMode,
   ProductInChatEligibility,
@@ -970,7 +970,7 @@ export async function telegramSendMessage(
   replyMarkup?: Record<string, any>,
   fetchImpl: typeof fetch = fetch
 ) {
-  return callSellerTelegramApi(
+  const firstRes = await callSellerTelegramApi(
     botToken,
     'sendMessage',
     {
@@ -982,6 +982,29 @@ export async function telegramSendMessage(
     },
     fetchImpl
   );
+  if (
+    !firstRes.ok &&
+    /can't parse entities|unsupported start tag|unexpected end tag|parse_mode/i.test(String(firstRes.description || ''))
+  ) {
+    const plainFallback = htmlText
+      .replace(/<\/?[a-z][^>]*>/gi, '')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&')
+      .slice(0, 4000);
+    return callSellerTelegramApi(
+      botToken,
+      'sendMessage',
+      {
+        chat_id: String(chatId),
+        text: plainFallback,
+        disable_web_page_preview: true,
+        ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      },
+      fetchImpl
+    );
+  }
+  return firstRes;
 }
 
 export async function telegramSendPhoto(
@@ -4604,9 +4627,7 @@ export async function processSellerTelegramUpdate(params: {
       const cancelRes = orderId
         ? await cancelTelegramBotPendingOrder(db, seller.id, tgUserId, orderId)
         : { ok: false, cancelled: false, reason: 'ORDER_NOT_FOUND' };
-      if (cancelRes.cancelled) {
-        await clearCheckoutWizardSession(db, seller.id, tgChatId);
-      }
+      await clearCheckoutWizardSession(db, seller.id, tgChatId);
       await telegramSendMessage(
         botToken,
         tgChatId,
@@ -4741,8 +4762,8 @@ export async function processSellerTelegramUpdate(params: {
                       spr.file_name, spr.version
                FROM digital_file_grants dfg
                LEFT JOIN seller_product_releases spr ON spr.id = dfg.release_id
-               WHERE dfg.order_id = ?
-               ORDER BY CASE WHEN dfg.status = 'ACTIVE' THEN 0 ELSE 1 END, dfg.created_at DESC
+               WHERE dfg.order_id = ? AND dfg.status = 'ACTIVE'
+               ORDER BY dfg.created_at DESC
                LIMIT 1`
             )
             .bind(o.id)
@@ -4756,16 +4777,23 @@ export async function processSellerTelegramUpdate(params: {
             if (rawCode.startsWith('R2_GRANT:')) {
               const parsedGrantId = rawCode.slice('R2_GRANT:'.length).trim();
               if (parsedGrantId && !seenGrantIds.has(parsedGrantId)) {
-                seenGrantIds.add(parsedGrantId);
-                grantRows.push({
-                  id: parsedGrantId,
-                  order_id: o.id,
-                  max_downloads: 5,
-                  download_count: 0,
-                  status: 'ACTIVE',
-                  file_name: null,
-                  version: null,
-                });
+                const revokedCheck = await db
+                  .prepare("SELECT status FROM digital_file_grants WHERE id = ? LIMIT 1")
+                  .bind(parsedGrantId)
+                  .first<{ status?: string }>()
+                  .catch(() => null);
+                if (!revokedCheck || String(revokedCheck.status || '').toUpperCase() === 'ACTIVE') {
+                  seenGrantIds.add(parsedGrantId);
+                  grantRows.push({
+                    id: parsedGrantId,
+                    order_id: o.id,
+                    max_downloads: 5,
+                    download_count: 0,
+                    status: 'ACTIVE',
+                    file_name: null,
+                    version: null,
+                  });
+                }
               }
             }
           }
@@ -5041,7 +5069,8 @@ export async function processSellerTelegramUpdate(params: {
       const row = orderId
         ? await db
             .prepare(
-              `SELECT so.id, so.order_code, so.product_name, so.status, so.created_at, sp.warranty_hours
+              `SELECT so.id, so.order_code, so.product_name, so.status, so.created_at,
+                      so.contract_snapshot_json, sp.warranty_hours, sp.warranty_type
                FROM seller_telegram_bot_orders stbo
                JOIN seller_orders so ON so.id = stbo.order_id
                LEFT JOIN seller_products sp ON sp.id = so.product_id
@@ -5082,7 +5111,17 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_report_ineligible' };
       }
 
-      const warrantyHours = normalizeWarrantyHours(row.warranty_hours, 24);
+      const rawTypeUpper = String(row.warranty_type || '').toUpperCase().trim();
+      const rawHoursFallback =
+        row.warranty_hours !== null && row.warranty_hours !== undefined && row.warranty_hours !== ''
+          ? normalizeWarrantyHours(row.warranty_hours, 24)
+          : rawTypeUpper === 'NONE' || rawTypeUpper === '0H'
+            ? 0
+            : 24;
+      const warrantyHours = readWarrantyHoursFromOrderSnapshot(
+        { contract_snapshot_json: row.contract_snapshot_json, warranty_hours: rawHoursFallback },
+        24
+      );
       if (warrantyHours === 0) {
         const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
         await telegramSendMessage(
@@ -5154,7 +5193,7 @@ export async function processSellerTelegramUpdate(params: {
         ? await db
             .prepare(
               `SELECT so.id, so.order_code, so.product_name, so.status, so.code_id, so.created_at,
-                      sc.batch_id, sp.warranty_hours
+                      so.contract_snapshot_json, sc.batch_id, sp.warranty_hours, sp.warranty_type
                FROM seller_telegram_bot_orders stbo
                JOIN seller_orders so ON so.id = stbo.order_id
                LEFT JOIN seller_codes sc ON sc.id = so.code_id
@@ -5171,8 +5210,18 @@ export async function processSellerTelegramUpdate(params: {
         return { handled: true, action: 'cb_report_missing' };
       }
 
-      // P1-2: Re-enforce warranty window in Step 2 (prevents clicking old inline report buttons after expiry)
-      const warrantyHours = normalizeWarrantyHours(row.warranty_hours, 24);
+      // P1-2: Re-enforce warranty window in Step 2 (prevents clicking old inline report buttons after expiry or on 0h no-warranty items)
+      const rawTypeUpper2 = String(row.warranty_type || '').toUpperCase().trim();
+      const rawHoursFallback2 =
+        row.warranty_hours !== null && row.warranty_hours !== undefined && row.warranty_hours !== ''
+          ? normalizeWarrantyHours(row.warranty_hours, 24)
+          : rawTypeUpper2 === 'NONE' || rawTypeUpper2 === '0H'
+            ? 0
+            : 24;
+      const warrantyHours = readWarrantyHoursFromOrderSnapshot(
+        { contract_snapshot_json: row.contract_snapshot_json, warranty_hours: rawHoursFallback2 },
+        24
+      );
       if (warrantyHours === 0) {
         const contactHint = bot.support_contact ? `\n📞 ${escapeTelegramHtml(bot.support_contact)}` : '';
         await telegramSendMessage(

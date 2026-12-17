@@ -2025,7 +2025,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
-          <button onClick={() => setErrorMsg('')}><X className="w-4 h-4" /></button>
+          <button type="button" aria-label={t('common.close')} onClick={() => setErrorMsg('')} className="cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
       )}
       {successMsg && (
@@ -2034,7 +2034,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg('')}><X className="w-4 h-4" /></button>
+          <button type="button" aria-label={t('common.close')} onClick={() => setSuccessMsg('')} className="cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -3648,7 +3648,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     <tr key={w.id} className="hover:bg-muted/20">
                       <td className="p-3 font-semibold">{new Date(w.created_at).toLocaleString(localeTag)}</td>
                       <td className="p-3 font-bold font-mono text-primary text-sm">
-                        {Number(w.amount_core).toLocaleString(localeTag)} Core
+                        {formatSellerAmount(Number(w.amount_core || 0))}
                       </td>
                       <td className="p-3">
                         <div className="font-semibold truncate">{w.bank_name}</div>
@@ -3715,7 +3715,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       </td>
                       <td className="p-3 font-bold font-mono">
                         <span className={l.amount_core >= 0 ? 'text-emerald-500' : 'text-destructive'}>
-                          {l.amount_core >= 0 ? `+${Number(l.amount_core).toLocaleString(localeTag)}` : Number(l.amount_core).toLocaleString(localeTag)} Core
+                          {l.amount_core >= 0 ? `+${formatSellerAmount(Number(l.amount_core || 0))}` : formatSellerAmount(Number(l.amount_core || 0))}
                         </span>
                       </td>
                       <td className="p-3 font-mono text-[11px]">
@@ -3762,7 +3762,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         <div className="p-3.5 bg-muted/40 rounded-xl space-y-1.5 text-xs">
           <div className="text-muted-foreground">{t('sellerCenterExt.currentAvailableBalanceLabel')}</div>
           <div className="text-xl font-black text-emerald-500">
-            {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(localeTag)} Core
+            {formatSellerAmount(Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0))}
           </div>
           <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
             {t('sellerCenterExt.beneficiaryAccountLabel')} <span className="font-bold text-foreground">{sellerData?.bank_name}</span> - <span className="font-mono font-bold text-foreground">{sellerData?.bank_account}</span> ({sellerData?.bank_account_name})
@@ -4321,7 +4321,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     <span>{t('sellerApiKeysExt.copyPromptBtn')}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 text-[11px] font-mono overflow-x-auto max-w-full whitespace-pre-wrap leading-relaxed">
+                <pre
+                  style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}
+                  className="p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 text-[11px] font-mono overflow-x-auto max-w-full whitespace-pre-wrap leading-relaxed"
+                >
                   {buildSellerAiPromptSample()}
                 </pre>
               </div>

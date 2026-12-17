@@ -1540,8 +1540,7 @@ export async function processCryptoIpnWebhook(params: {
     const parentStatusRow = await db
       .prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
       .bind(parentOrderId)
-      .first<{ status?: string }>()
-      .catch(() => null);
+      .first<{ status?: string }>();
     if (parentStatusRow && String(parentStatusRow.status || '').toUpperCase() === 'PAYING_CORE') {
       const payingCoreNote = 'Order is currently paying via Core Wallet (PAYING_CORE); blocked duplicate Crypto settlement.';
       await recordCryptoTx({

@@ -1740,7 +1740,7 @@ async function main() {
           { sellerId: 'seller_79_main' }
         )
       );
-      assert.equal(lockedBadSigWebhook.status, 401);
+      assert.equal(lockedBadSigWebhook.status, 401, 'Locked Crypto gateway must reject unsigned webhook with 401');
       const lockedBadSigBody = await lockedBadSigWebhook.text();
       assert.equal(lockedBadSigBody.includes('Audit lock'), false, 'Locked webhook must never leak admin_lock_reason');
 

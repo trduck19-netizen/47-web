@@ -157,12 +157,16 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
   const isOfficialStore = String(sp.seller_id || '').trim() === 'seller_universal_mall' && resolvedSellerStatus === 'ACTIVE';
   const isSellerVerified = !isOfficialStore && resolvedSellerStatus === 'ACTIVE';
 
-  const resolvedWarrantyHours = normalizeWarrantyHours(sp.warranty_hours, 24);
   const rawWarrantyTypeClean = String(sp.warranty_type || '').trim();
+  const rawWarrantyTypeUpper = rawWarrantyTypeClean.toUpperCase();
+  const resolvedWarrantyHours = normalizeWarrantyHours(
+    sp.warranty_hours,
+    rawWarrantyTypeUpper === 'NONE' || rawWarrantyTypeUpper === '0H' ? 0 : 24
+  );
   const resolvedWarrantyType =
     resolvedWarrantyHours === 0
       ? 'NONE'
-      : rawWarrantyTypeClean && rawWarrantyTypeClean.toUpperCase() !== 'NONE' && rawWarrantyTypeClean.toUpperCase() !== '0H'
+      : rawWarrantyTypeClean && rawWarrantyTypeUpper !== 'NONE' && rawWarrantyTypeUpper !== '0H'
         ? rawWarrantyTypeClean
         : `${resolvedWarrantyHours}H`;
   const resolvedWarrantyPolicyText =

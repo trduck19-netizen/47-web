@@ -1980,14 +1980,10 @@ export async function checkAndExpireSellerOrdersD1(
 
       const isPhysicalOrd = String(ord.product_type || '').toLowerCase() === 'physical';
       const effectiveFulfillment = String(ord.origin_fulfillment_mode || ord.listing_fulfillment_mode || 'AUTO_VAULT').toUpperCase();
-      const isFiniteStockDigitalOrd =
-        !isPhysicalOrd &&
-        (effectiveFulfillment === 'MANUAL_SERVICE' ||
-          effectiveFulfillment === 'MANUAL' ||
-          effectiveFulfillment === 'REMOTE_MCP');
+      const isManualServiceOrd = !isPhysicalOrd && effectiveFulfillment === 'MANUAL_SERVICE';
       const isAffiliateListing = Number(ord.listing_is_affiliate || 0) === 1 && Boolean(ord.listing_origin_product_id);
       const stockTargetProductId =
-        isPhysicalOrd || isFiniteStockDigitalOrd
+        isPhysicalOrd || isManualServiceOrd
           ? (isAffiliateListing ? String(ord.listing_origin_product_id) : String(ord.product_id || ''))
           : '';
       const sellerOwnerMemberId = ord.seller_owner_member_id ? String(ord.seller_owner_member_id).trim() : '';
@@ -2184,7 +2180,7 @@ export async function checkAndExpireSellerOrdersD1(
                 UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
                 OR ${directPendingBareExpr}
               )
-          `).bind(parentId).first<{ paid_count?: number }>().catch(() => ({ paid_count: 0 }));
+          `).bind(parentId).first<{ paid_count?: number }>();
 
           if (Number(paidSiblings?.paid_count || 0) > 0) {
             await db.prepare(`
@@ -2193,12 +2189,14 @@ export async function checkAndExpireSellerOrdersD1(
               WHERE id = ? AND status IN ('PENDING_PAYMENT', 'PARTIALLY_PAID')
             `).bind(parentId).run().catch(() => {});
           } else {
-            await db.prepare(`
+            const expRes = await db.prepare(`
               UPDATE seller_parent_orders
               SET status = 'EXPIRED', updated_at = datetime('now')
               WHERE id = ? AND status = 'PENDING_PAYMENT'
-            `).bind(parentId).run().catch(() => {});
-            await restoreExpiredBundleQuoteIfAny(db, parentId);
+            `).bind(parentId).run();
+            if (Number((expRes as any)?.meta?.changes || 0) === 1) {
+              await restoreExpiredBundleQuoteIfAny(db, parentId);
+            }
           }
         }
       }

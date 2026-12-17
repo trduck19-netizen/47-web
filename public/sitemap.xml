@@ -13,6 +13,12 @@
     <priority>0.95</priority>
   </url>
   <url>
+    <loc>https://universal-mall-shop.pages.dev/vi/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
     <loc>https://universal-mall-shop.pages.dev/zh/</loc>
     <lastmod>2026-12-17</lastmod>
     <changefreq>daily</changefreq>
@@ -20,12 +26,6 @@
   </url>
   <url>
     <loc>https://universal-mall-shop.pages.dev/th/</loc>
-    <lastmod>2026-12-17</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.95</priority>
-  </url>
-  <url>
-    <loc>https://universal-mall-shop.pages.dev/vi/</loc>
     <lastmod>2026-12-17</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
@@ -244,6 +244,12 @@
     <loc>https://universal-mall-shop.pages.dev/en/ho-tro-truc-tuyen</loc>
     <lastmod>2026-12-17</lastmod>
     <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://universal-mall-shop.pages.dev/san-pham-cam-ban</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>

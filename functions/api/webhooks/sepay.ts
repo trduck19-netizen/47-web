@@ -776,7 +776,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Server error processing webhook: ' + (err?.message || String(err)),
+        error: 'Internal server error processing webhook.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

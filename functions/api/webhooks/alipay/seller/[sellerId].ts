@@ -66,7 +66,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Seller Alipay Webhook GET error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Error verifying Alipay webhook.' }),
+      JSON.stringify({ success: false, error: 'Internal server error verifying Alipay webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -264,7 +264,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     console.error('[Seller Alipay Webhook POST error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Error processing Alipay IPN.' }),
+      JSON.stringify({ success: false, error: 'Internal server error processing Alipay IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

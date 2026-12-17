@@ -529,9 +529,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       { status: 201, headers: HEADERS }
     );
   } catch (err: any) {
-    console.error('[Deal Hunter Webhook Error]', err);
+    console.error('[Deal Hunter Postback Webhook error]', err);
     return new Response(
-      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: 'Error processing Deal Hunter Postback.' }),
+      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: 'Internal server error processing Deal Hunter Postback.' }),
       { status: 500, headers: HEADERS }
     );
   }

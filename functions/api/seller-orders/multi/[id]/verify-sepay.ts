@@ -233,8 +233,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     );
   } catch (err: any) {
+    console.error('[Verify SePay error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Failed to verify SePay payment.' }),
+      JSON.stringify({ success: false, error: 'Failed to verify SePay payment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

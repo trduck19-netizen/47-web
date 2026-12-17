@@ -34,9 +34,16 @@ export function sanitizeImageUrl(url?: string | null): string {
   return normalizePhysicalDefaultUrl(trimmed);
 }
 
+const EXEMPT_GAME_ICON_SLUGS = new Set([
+  'physical-default',
+  'hiep-khach-hanh',
+  'shadow-fight-4-arena-vtc-game',
+]);
+
 /**
- * Only constructs `/game_icons/${slug}.webp` when slug is a valid non-empty string;
- * otherwise returns the fallback directly so URLs never contain "undefined".
+ * Only constructs `/game_icons/${slug}.webp` for the 3 exempt commercial slugs that exist
+ * in Cloudflare Pages static assets; otherwise returns `fallback` directly so browsers never
+ * issue HTTP 410 Gone requests for retired legacy game icons.
  */
 export function safeGameIconUrl(
   slug?: string | null,
@@ -45,10 +52,10 @@ export function safeGameIconUrl(
   if (typeof slug !== 'string') return fallback;
   const clean = slug.trim();
   const lowerClean = clean.toLowerCase();
-  if (!clean || INVALID_TOKENS.has(lowerClean) || lowerClean === 'universal-digital' || lowerClean === 'digital_service') {
+  if (!clean || INVALID_TOKENS.has(lowerClean) || !EXEMPT_GAME_ICON_SLUGS.has(lowerClean)) {
     return fallback;
   }
-  return `/game_icons/${clean}.webp`;
+  return normalizePhysicalDefaultUrl(`/game_icons/${lowerClean}.webp`);
 }
 
 const EXTERNAL_APPLE_ICON_HOST_RE = /^https?:\/\/is\d+-ssl\.mzstatic\.com\//i;
@@ -68,7 +75,7 @@ export function applyImageFallback(
 
 /**
  * Normalizes game icon URLs:
- * - If icon_url points to external Apple CDN (mzstatic.com) and slug is valid -> prefer local `/game_icons/<slug>.webp`.
+ * - If icon_url points to external Apple CDN (mzstatic.com) and slug is one of the 3 exempt slugs -> prefer local `/game_icons/<slug>.webp`.
  * - Otherwise return the sanitized URL or `safeGameIconUrl(slug, fallback)`.
  */
 export function resolveGameIconUrl(
@@ -77,14 +84,14 @@ export function resolveGameIconUrl(
   fallback: string = '/package-placeholder.svg'
 ): string {
   const cleanUrl = sanitizeImageUrl(iconUrl);
-  const cleanSlug = typeof slug === 'string' ? slug.trim() : '';
+  const cleanSlug = typeof slug === 'string' ? slug.trim().toLowerCase() : '';
   if (
     cleanUrl &&
     EXTERNAL_APPLE_ICON_HOST_RE.test(cleanUrl) &&
     cleanSlug &&
-    !INVALID_TOKENS.has(cleanSlug.toLowerCase())
+    EXEMPT_GAME_ICON_SLUGS.has(cleanSlug)
   ) {
-    return `/game_icons/${cleanSlug}.webp`;
+    return normalizePhysicalDefaultUrl(`/game_icons/${cleanSlug}.webp`);
   }
   return cleanUrl || safeGameIconUrl(cleanSlug, fallback);
 }
@@ -100,7 +107,7 @@ export function resolveProductCoverImage(
   if (!product || typeof product !== 'object') return fallback;
 
   const isPhysical = product.product_type === 'physical';
-  const cleanGameSlug = typeof product.game_slug === 'string' ? product.game_slug.trim() : '';
+  const cleanGameSlug = typeof product.game_slug === 'string' ? product.game_slug.trim().toLowerCase() : '';
   const candidates = [
     product.cover_image_url,
     Array.isArray(product.product_images) ? product.product_images[0] : '',
@@ -121,9 +128,9 @@ export function resolveProductCoverImage(
       if (
         EXTERNAL_APPLE_ICON_HOST_RE.test(clean) &&
         cleanGameSlug &&
-        !INVALID_TOKENS.has(cleanGameSlug.toLowerCase())
+        EXEMPT_GAME_ICON_SLUGS.has(cleanGameSlug)
       ) {
-        return `/game_icons/${cleanGameSlug}.webp`;
+        return normalizePhysicalDefaultUrl(`/game_icons/${cleanGameSlug}.webp`);
       }
       return clean;
     }

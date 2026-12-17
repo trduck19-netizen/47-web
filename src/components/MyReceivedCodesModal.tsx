@@ -636,6 +636,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
         label: t('sfViewsExt.orderHistory_statusRefunded'),
         cls: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
       },
+      RESOLVED_REFUNDED: {
+        label: t('sfViewsExt.orderHistory_statusRefunded'),
+        cls: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+      },
+      REFUNDED_SUPPLIER_ERROR: {
+        label: t('sfViewsExt.orderHistory_statusRefunded'),
+        cls: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+      },
       CANCELLED: {
         label: t('sfViewsExt.orderHistory_statusCancelled'),
         cls: 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
@@ -1854,6 +1862,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setReportingOrder(null)}
+                  aria-label={t('common.close')}
                   className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1938,6 +1947,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setRatingOrder(null)}
+                  aria-label={t('common.close')}
                   className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -2032,6 +2042,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDisputeOrder(null)}
+                  aria-label={t('common.close')}
                   className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />

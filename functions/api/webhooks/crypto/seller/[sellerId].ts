@@ -66,7 +66,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Seller Crypto Webhook GET error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Error verifying Crypto webhook.' }),
+      JSON.stringify({ success: false, error: 'Internal server error verifying Crypto webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -248,7 +248,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     console.error('[Seller Crypto Webhook POST error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Error processing Crypto IPN.' }),
+      JSON.stringify({ success: false, error: 'Internal server error processing Crypto IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

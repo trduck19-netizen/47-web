@@ -31,7 +31,7 @@ import path from 'node:path';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 import { resolveSyncedUrlForLanguage, tStatic } from '../../src/context/LanguageContext';
 import { cartService, MemoryCartStorage } from '../../src/services/cartService';
-import { resolveGameIconUrl, resolveProductCoverImage } from '../../src/utils/safeImageUrl';
+import { resolveGameIconUrl, resolveProductCoverImage, safeGameIconUrl } from '../../src/utils/safeImageUrl';
 import * as adminWalletTxApi from '../../functions/api/admin/wallets/transactions';
 import { createSignedToken } from '../../functions/services/auth_service';
 
@@ -382,20 +382,24 @@ async function run() {
   // -------------------------------------------------------------------------
   // Bug #8 — Storefront image resilience, eager top-6 cards, Apple CDN normalization & coa-tinh-the-atlan WebP
   // -------------------------------------------------------------------------
-  await step('Bug #8: safeImageUrl normalizes Apple CDN icons, coa-tinh-the-atlan.webp exists & storefront images have onError', () => {
+  await step('Bug #8: safeImageUrl normalizes Apple CDN icons for exempt slugs, blocks retired 410 slugs & storefront images have onError', () => {
     assert.equal(
       resolveGameIconUrl(
         'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/aa/bb/AppIcon.png/256x256bb.jpg',
-        'idle-heroes-ky-nguyen-anh-hung'
+        'hiep-khach-hanh'
       ),
-      '/game_icons/idle-heroes-ky-nguyen-anh-hung.webp'
+      '/game_icons/hiep-khach-hanh.webp'
     );
     assert.equal(
       resolveProductCoverImage({
-        game_slug: 'idle-heroes-ky-nguyen-anh-hung',
+        game_slug: 'hiep-khach-hanh',
         game_icon_url: 'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/aa/bb/AppIcon.png/256x256bb.jpg',
       }),
-      '/game_icons/idle-heroes-ky-nguyen-anh-hung.webp'
+      '/game_icons/hiep-khach-hanh.webp'
+    );
+    assert.equal(
+      safeGameIconUrl('idle-heroes-ky-nguyen-anh-hung'),
+      '/package-placeholder.svg'
     );
 
     // Verify active commercial public/game_icons/hiep-khach-hanh*.webp exist and have valid RIFF/WEBP magic bytes

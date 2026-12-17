@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Decrypt secrets & verify signature in constant time (0 D1 writes on failure)
+    // 3. Decrypt secrets & verify signature in constant time BEFORE checking enabled/lock state (0 D1 writes on failure)
     const creds = await decryptGatewayCredentialsJson(gateway.credentials_encrypted, env.MARKETPLACE_CODE_KEY);
     const verified = await verifyAndParseUniversalQrWebhook({
       request,

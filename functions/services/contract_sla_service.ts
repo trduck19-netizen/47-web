@@ -518,8 +518,8 @@ export async function handleSellerDisputeQuickResolveRoute(
       .prepare(
         `UPDATE seller_disputes
          SET status = 'RESOLVED_DIRECT_REFUND',
-             seller_replacement_code = NULL,
              resolution_action = 'CONFIRM_DIRECT_REFUND',
+             seller_replacement_code = NULL,
              evidence_json = ?,
              resolved_by = ?,
              resolution_note = ?,
@@ -549,7 +549,7 @@ export async function handleSellerDisputeQuickResolveRoute(
         .prepare(
           `UPDATE digital_file_grants
            SET status = 'REVOKED', updated_at = ?
-           WHERE order_id = ? AND status = 'ACTIVE'`
+           WHERE order_id = ? AND status != 'REVOKED'`
         )
         .bind(nowIso, dispute.order_id)
     );

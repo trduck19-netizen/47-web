@@ -21,6 +21,7 @@ import {
   persistRemoteMcpDeliveredCodeWithRetry,
   resolveDirectAffiliateOrderSettlement,
 } from './seller_gateway_shared';
+import { readWarrantyHoursFromOrderSnapshot } from './contract_sla_service';
 import {
   ORDER_EPOCH_COALESCE_WINDOW_MS,
   bumpCatalogEpochCoalesced,
@@ -787,8 +788,7 @@ export async function settleDirectSepayTransfer(
         'SELECT status, platform_voucher_code, COALESCE(platform_discount_core, 0) AS platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1'
       )
       .bind(parentOrderId)
-      .first<{ status?: string; platform_voucher_code?: string | null; platform_discount_core?: number }>()
-      .catch(() => null);
+      .first<{ status?: string; platform_voucher_code?: string | null; platform_discount_core?: number }>();
     if (parentRow && String(parentRow.status || '').toUpperCase() === 'PAYING_CORE') {
       await recordSellerTx({
         status: 'DUPLICATE_PAYMENT',
@@ -979,11 +979,13 @@ export async function settleDirectSepayTransfer(
       let remoteMcpSku = '';
       let remoteMcpLeaseHours = 0;
       let originProductId = '';
+      let prodWarrantyHoursFallback: number | undefined;
 
       if (co.product_id) {
         const prodModeRow = await db
           .prepare(`
             SELECT sp.fulfillment_mode, sp.origin_product_id, sp.sku, sp.billing_mode, sp.billing_interval_hours,
+                   sp.warranty_hours, sp.warranty_type,
                    sp_orig.fulfillment_mode AS orig_fulfillment_mode,
                    dc.delivery_mode AS digital_delivery_mode
             FROM seller_products sp
@@ -998,14 +1000,16 @@ export async function settleDirectSepayTransfer(
             sku?: string;
             billing_mode?: string;
             billing_interval_hours?: number;
+            warranty_hours?: number | null;
+            warranty_type?: string | null;
             orig_fulfillment_mode?: string;
             digital_delivery_mode?: string;
           }>()
           .catch(async () =>
             await db
-              .prepare('SELECT fulfillment_mode, origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
+              .prepare('SELECT fulfillment_mode, origin_product_id, warranty_hours, warranty_type FROM seller_products WHERE id = ? LIMIT 1')
               .bind(co.product_id)
-              .first<{ fulfillment_mode?: string; origin_product_id?: string }>()
+              .first<{ fulfillment_mode?: string; origin_product_id?: string; warranty_hours?: number | null; warranty_type?: string | null }>()
               .catch(() => null)
           );
         const effMode = String((prodModeRow as any)?.orig_fulfillment_mode || prodModeRow?.fulfillment_mode || '').toUpperCase();
@@ -1018,7 +1022,17 @@ export async function settleDirectSepayTransfer(
           remoteMcpLeaseHours = Math.max(0, Number((prodModeRow as any)?.billing_interval_hours || 0));
         }
         originProductId = String(prodModeRow?.origin_product_id || '').trim();
+        if (prodModeRow?.warranty_hours !== null && prodModeRow?.warranty_hours !== undefined && Number.isFinite(Number(prodModeRow.warranty_hours))) {
+          prodWarrantyHoursFallback = Math.max(0, Math.min(8760, Math.floor(Number(prodModeRow.warranty_hours))));
+        } else {
+          const wtUpper = String(prodModeRow?.warranty_type || '').toUpperCase().trim();
+          if (wtUpper === 'NONE' || wtUpper === '0H') prodWarrantyHoursFallback = 0;
+        }
       }
+      const orderWithWarranty = {
+        contract_snapshot_json: co.contract_snapshot_json,
+        warranty_hours: co.warranty_hours ?? prodWarrantyHoursFallback,
+      };
       if (!reservedCode && !isManualService && !isR2File && !isRemoteMcp && affDirect.isDirectAffiliate && originProductId) {
         const originSellerForCode = affDirect.supplierSellerId || String(co.supplier_seller_id || '').trim();
         if (originSellerForCode) {
@@ -1035,8 +1049,8 @@ export async function settleDirectSepayTransfer(
       if (isR2File) {
         const targetR2ProdId = originProductId || String(co.product_id || '');
         const latestRel = targetR2ProdId ? await getLatestActiveReleaseForProduct(db, targetR2ProdId) : null;
-        const holdHours = Number(co.warranty_hours) || 24;
-        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+        const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
+        const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         if (latestRel) {
           const grantPrepared = prepareIssueDigitalFileGrantStatement({
             db,
@@ -1111,8 +1125,8 @@ export async function settleDirectSepayTransfer(
           );
         }
       } else if (isRemoteMcp) {
-        const holdHours = Number(co.warranty_hours) || 24;
-        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+        const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 24);
+        const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         remoteMcpTargets.push({
           orderId: String(co.id),
           orderCode: String(co.order_code || ''),
@@ -1148,8 +1162,8 @@ export async function settleDirectSepayTransfer(
             .bind(co.id)
         );
       } else if (isManualService) {
-        const holdHours = Number(co.warranty_hours) || 48;
-        const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+        const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 48);
+        const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         settlementStatements.push(
           db
             .prepare(`
@@ -1223,8 +1237,8 @@ export async function settleDirectSepayTransfer(
               .bind(co.id)
           );
         } else {
-          const holdHours = Number(co.warranty_hours) || 48;
-          const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
+          const holdHours = readWarrantyHoursFromOrderSnapshot(orderWithWarranty, 48);
+          const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
           settlementStatements.push(
             db
               .prepare(`
@@ -1355,7 +1369,7 @@ export async function settleDirectSepayTransfer(
         WHERE parent_order_id = seller_parent_orders.id AND deleted_at IS NULL
           AND status NOT IN ('PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING')
       ) THEN 'PARTIALLY_PAID' ELSE 'PAID' END, updated_at = ?
-      WHERE id = ?
+      WHERE id = ? AND UPPER(COALESCE(status, '')) <> 'PAYING_CORE'
     `).bind(nowIso, parentOrderId));
   }
 
@@ -1365,10 +1379,28 @@ export async function settleDirectSepayTransfer(
       ? `Settled (+${excessAmount.toLocaleString('en-US')} VND excess over ${requiredAmount.toLocaleString('en-US')} VND). Seller may handle excess refund if needed.`
       : `Received full ${amount.toLocaleString('en-US')} VND via store Direct SePay (${pendingOrders.length} order(s), platform fee: ${totalFeeCore} Core).`;
 
-  // The NOT NULL status constraints abort the whole batch if another writer won the
-  // transfer or changed an order after the initial read.
+  // The NOT NULL status constraints and parent entry guard abort the whole batch if another writer won
+  // the transfer, locked PAYING_CORE, or mutated an order after the initial read.
+  const parentAtomicGuardStmts: D1PreparedStatement[] = parentOrderId
+    ? [
+        db
+          .prepare(`
+            SELECT CASE WHEN NOT EXISTS (
+              SELECT 1 FROM seller_parent_orders
+              WHERE id = ?
+                AND (
+                  UPPER(COALESCE(status, '')) = 'PAYING_CORE'
+                  OR TRIM(COALESCE(platform_voucher_code, '')) <> ''
+                  OR COALESCE(platform_discount_core, 0) > 0
+                )
+            ) THEN 1 ELSE json('{"bad_invariant') END
+          `)
+          .bind(parentOrderId),
+      ]
+    : [];
   try {
     await db.batch([
+      ...parentAtomicGuardStmts,
       prepareSellerTx({
         status: anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS',
         exceptionCode: anyManualCode ? 'PAID_WAITING_MANUAL_CODE' : isOverpaid ? 'OVERPAID' : null,

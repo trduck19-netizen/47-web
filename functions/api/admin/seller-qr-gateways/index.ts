@@ -6,6 +6,7 @@
 import { logAdminAudit } from '../../../services/d1_service';
 import { getFxRates } from '../../../services/fx_rate_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { invalidateSellerPaymentCountryCache } from '../../../services/payment_country_service';
 import {
   type SellerQrGatewayRow,
   invalidateSellerUniversalQrCache,
@@ -117,8 +118,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .bind(adminLocked, lockReason, nowIso, gatewayId)
       .run();
 
-    // Immediately evict seller RAM cache so locked webhooks stop with 0 delay
+    // Immediately evict seller RAM cache & payment-country/catalog cache so locked webhooks & flags sync with 0 delay
     invalidateSellerUniversalQrCache(existing.seller_id);
+    const sellerSlugRow = await env.DB.prepare('SELECT slug FROM sellers WHERE id = ? LIMIT 1')
+      .bind(existing.seller_id)
+      .first<{ slug?: string }>()
+      .catch(() => null);
+    await invalidateSellerPaymentCountryCache(context, request, env, sellerSlugRow?.slug || null).catch(() => {});
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'admin',

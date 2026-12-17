@@ -291,8 +291,10 @@ export function isSafeExternalUrl(urlStr: string): boolean {
   try {
     const parsed = new URL(urlStr);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (parsed.username || parsed.password) return false;
 
-    let host = parsed.hostname.toLowerCase().trim();
+    let host = parsed.hostname.toLowerCase().trim().replace(/\.+$/, '');
+    if (!host) return false;
     if (host.startsWith('[') && host.endsWith(']')) {
       host = host.slice(1, -1);
     }
@@ -303,9 +305,12 @@ export function isSafeExternalUrl(urlStr: string): boolean {
       host === '::1' ||
       host === '0:0:0:0:0:0:0:1' ||
       host.endsWith('.local') ||
+      host.endsWith('.localdomain') ||
       host.endsWith('.internal') ||
       host.endsWith('.localhost') ||
+      host.endsWith('.arpa') ||
       host === 'metadata.google.internal' ||
+      host === 'metadata.goog' ||
       host === 'instance-data'
     ) {
       return false;

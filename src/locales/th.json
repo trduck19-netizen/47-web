@@ -440,7 +440,7 @@
     "direct_supplier_payee": "ชำระเงินโดยตรงไปยังผู้จัดจำหน่ายต้นทาง: {payee_seller_name}"
   },
   "orders": {
-    "title": "คำสั่งซื้อและคลังโค้ด",
+    "title": "คำสั่งซื้อของฉัน",
     "orderId": "รหัสคำสั่งซื้อ",
     "createdAt": "เวลาสั่งซื้อ",
     "statusCompleted": "เสร็จสิ้น",
