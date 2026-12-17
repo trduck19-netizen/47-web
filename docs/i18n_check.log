@@ -3,13 +3,13 @@
 > node scripts/check-hardcoded-i18n.cjs
 
 🛡️  [I18N GUARD SCANNER] Running automated sitewide i18n scanner (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...
-   Timestamp: 2026-12-17T12:38:50.530Z
-   [LOCALE_KEY_PARITY] vi=5760 en=5760 matched=5760/5760 missingInEn=0 missingInVi=0
+   Timestamp: 2026-12-17T15:16:42.112Z
+   [LOCALE_KEY_PARITY] vi=5763 en=5763 matched=5763/5763 missingInEn=0 missingInVi=0
    [STRICT I18N SCOPE] IN_SCOPE_UI_FILES: 175/175 files (violations=0)
    [SITEWIDE RATCHET src/**/*.{tsx,jsx}] Scanned 200 files | Debt files: 0 | Total violations: 0 / Baseline cap: 0 | Regressions: 0
 ✅ [I18N SCANNER PASSED] IN_SCOPE 175/175 clean (0 errors) & Sitewide 200 files passed ratchet (0/0 violations, 0 regressions).
 
 
 ---
-VERIFIED_SHA=8dc0a116 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T12:38:50.123Z FINISHED_AT=2026-12-17T12:38:50.969Z
+VERIFIED_SHA=720630d2 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T15:16:41.167Z FINISHED_AT=2026-12-17T15:16:43.203Z
 I18N_EXIT=0

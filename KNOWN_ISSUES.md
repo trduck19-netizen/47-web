@@ -2,7 +2,7 @@
 
 > **MANDATORY WARNING FOR AI AGENTS & DEVELOPERS**:
 > 1. **READ SECTION 1 FIRST**: Section 1 distills all non-negotiable engineering invariants across 4 technical domains learned from 390+ real bug fixes.
-> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-432` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-434` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -37,7 +37,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-453 -> ISSUE-434)
+## 2. RECENT ACTIVE ISSUES (ISSUE-454 -> ISSUE-435)
+
+### ISSUE-454: `PLAN-04` + `PLAN-05` + `ABA_PAYWAY` Hotfix (`fb5c540d` -> `720630d2`, Entry 629, Suites `#116`/`#126`/`#127`) — `ABA_PAYWAY` `requireCurrency: true`, `dedup_v1_preserved` & `sections-v2-` ETag, Non-Overlapping Raw-Key Modal + `flex-wrap` Mobile Tabs & `900s` `fullTestSuite` Ceiling (2026-12-17)
+- **Root Cause & Mandatory Guardrails**:
+  1. *`ABA_PAYWAY` strict currency & `homepage-sections` D1 reconciliation (`seller_universal_qr_service.ts`, `homepageSections.ts`, `homepage-sections.ts`)*: Never fall back to `gateway.settlement_currency` when `ABA_PAYWAY` omits `currency` (`requireCurrency: true`, `missingCurrency: true`, `verified: true`); whenever `homepage_sections` changes default shortcut visibility, stamp `dedup_v1_preserved` in `validateHomepageSectionsPayload` so untouched legacy D1 payloads reconcile once without clobbering Admin edits, and bump `ETag` (`W/"sections-v2-${currentEpoch}"`, updating `test_catalog_epoch_sync.ts`).
+  2. *Seller `#/api-keys` Rule 10 RAM-only key, mobile layout & 127-suite timeout (`SellerCenterView.tsx`, `scripts/run-release-verification.mjs`)*: Keep `sessionActiveRawKey` strictly in React RAM (never `localStorage`/`sessionStorage`), generate `X-Device-Id` via `crypto.getRandomValues`, use `wcg_sk_` (never `pine_sk_`), lay out raw-key `<input>` + `Copy Key` button with `flex flex-col sm:flex-row sm:items-center gap-2` (never `absolute right-1.5` over `pr-24`), and use `flex-wrap` on the 3 connect-method tabs so `Prompt AI` never clips on `390x844` mobile; keep `run-release-verification.mjs` `fullTestSuite` `timeoutMs >= 900000` for `127+` suites on Windows.
 
 ### ISSUE-453: Post-Release Audit of `0a34f805` (`86c8061b` -> `8dc0a116`, Entry 628, Suites `#124`–`#125`) — Defeat `html.light header a:first-child` & `--header-bg` Bleed on ECHOID Login, Grid Track `minmax(0, 1fr)` Mobile Overflow, `/bao-mat` Route & Gitignore-Aware Secret-Safe `check-no-vietnamese.mjs` (2026-12-17)
 - **Root Cause & Mandatory Guardrails**:
@@ -134,11 +139,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *`USER_API_KEY` regex & raw-path exemption for `/api/mcp/seller` (`functions/services/store_api_service.ts`)*: Changing `\/?$` to `(\/|$)` globally across `sepay|momo|crypto|alipay` accidentally blocked `POST /api/seller/sepay/pay-debt` (breaking `Suite #60`). **Mandatory Rule**: Keep `\/?$` for `sepay|momo|crypto|alipay` and apply `(\/|$)` exclusively to `qr-gateways`; exempt `POST /api/mcp/seller` from raw REST path checks so `mcp_seller_routes.ts` enforces per-tool scopes (`READ_ONLY`/`PRODUCTS`/`ORDERS`/`CODES`), and prioritize `X-Device-Id` (Q1) for the default `1`-device cap (`1..50`).
   2. *End-to-end `Universal-QR-Only` parity when Platform Wallet is OFF (`multi.ts`, `SellerPortalApp.tsx`, `SellerPortalTopbar.tsx`, `SellerCenterView.tsx`, `ProductCheckoutModal.tsx`, `CartDrawerModal.tsx`)*: Every direct-gateway check — from `multi.ts` (`DIRECT_UNIVERSAL_QR`), Seller Topbar/Dashboard banners, to `pickDirectFallback` + payment selector + `pw.noGatewayTitle` guards in both `ProductCheckoutModal` and `CartDrawerModal` — MUST include `universal_qr_gateways` alongside `sepay`/`momo`/`crypto`/`alipay`. Always use global namespace `'THAI_SLIP_OCR'` for EasySlip/SlipOK cross-shop anti-replay, and keep Migration `0108`'s `CHECK(preset_code)` + Partial Unique Index `idx_qr_intents_pending_exact_amt`.
-
-### ISSUE-434: Dual-Mode Serverless Discord Sales Bot (`0106`, `7ac4206b`, Entry 608) — Real `seller_products` Columns (`buyer_note_prompt`, `billing_mode`, `variants_json`), `FxMinorConversionResult.amountMinor`, Never Exempt Discord Webhooks from D1 Kill Switch & Pack 6-Language Keys in `src/locales/packs/` (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *Exact `seller_products` & `FxMinorConversionResult` fields (`seller_discord_bot_service.ts`, `schema/d1_prod_schema.sql`, `fx_rate_service.ts`)*: On D1 `47webdanganh`, `seller_products` uses `buyer_note_prompt`, `billing_mode`, and `variants_json` (NO `requires_buyer_note`, `billing_model`, or `product_variants` table); `convertVndToMinorUnits()` returns `amountMinor` (NOT `minorUnits`). Every new service must run unit tests on `createProdSchemaD1Harness()` (returns `{ db, raw }`, close via `raw.close()`) with `0` new TS errors on `tsc:ratchet`.
-  2. *Discord HTTP Interactions security & bundle budget (`platform.ts`, `seller/[botPublicId].ts`, `SellerDiscordBotManager.tsx`, `src/locales/packs/*.json`)*: **NEVER** exempt `/api/webhooks/discord/*` from the D1 Billing Kill Switch (`d1_billing_guard_service.ts`); verify Ed25519 via native Web Crypto (`Uint8Array<ArrayBuffer>`) with `0` D1 writes on spoofed signatures (`checkEdgeRamAuthRateLimit` + Mode 2 5m RAM cache / 60s negative cache); always answer `PING (type: 1)` with `200 { type: 1 }` even while `PENDING_APPROVAL`/`is_enabled=0`, while `type 2/3/5` check live D1 `approval_status`/`admin_locked` (`0s` global lockout); and put all new 6-language UI keys in `src/locales/packs/{seller,admin-ops,admin-growth}-{lang}.json` (preserving `ALL_SELLER_TABS.length === 17`).
 
 ---
 

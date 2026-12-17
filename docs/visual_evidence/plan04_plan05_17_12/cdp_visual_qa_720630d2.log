@@ -1,0 +1,18 @@
+=== HEADLESS CHROME CDP VISUAL & INTERACTIVE QA (720630d2) ===
+Note: chrome-devtools MCP is not connected in this session; running transparent Headless Chrome CDP fallback per GEMINI.md section 1.
+Scope Part A: Live production https://universal-mall-shop.pages.dev (X-Build-Id: 720630d2) for Storefront PLAN-04 + Guest Order History (real StorefrontTheme SSOT Dark & Light).
+Scope Part B: Exact verified dist/ artifact (720630d2) on local preview + read-only fixture API for authenticated Order History (PLAN-04, incl. Refunded zero-code proof) & Seller Portal #/api-keys (PLAN-05, incl. zero modal input/button overlap & zero mobile tab clipping).
+[PASS] live_storefront_vi_desktop_dark: darkSurface=true(rgb(15, 23, 42)) shortcuts=4 sparkle=1 lightning=0 orderHistory=true dupMsg=false allPacks=false faq=true moit=true overflow=0 errs=0/0/0 shot=01_live_storefront_vi_desktop_dark.webp(65.6KB)
+[PASS] live_storefront_vi_desktop_light: lightSurface=rgb(255, 255, 255) overflow=0 broken=0 shot=02_live_storefront_vi_desktop_light.webp(65.9KB)
+[PASS] live_order_history_vi_desktop_interact: opened=true top=126px guestCard=true tabs=3 billingTab=true missionsTab=true closed=true shots=05_live_order_history_vi_desktop_light.webp(26.3KB),06_live_order_history_vi_desktop_dark.webp(26.2KB)
+[PASS] live_storefront_en_desktop_dark: darkSurface=rgb(15, 23, 42) lang=en shortcuts=4 orderHistory=true faq=true overflow=0 errs=0/0/0 shot=03_live_storefront_en_desktop_dark.webp(64.8KB)
+[PASS] live_order_history_en_and_f5_persist: enModalOpened=true enTitle=true afterReloadPath=/ afterReloadLang=en shortcuts=4 shot=07_live_order_history_en_desktop_dark.webp(25.7KB)
+[PASS] live_storefront_vi_mobile_dark: darkSurface=rgb(15, 23, 42) shortcuts=4 overflow=0 broken=0 errs=0/0/0 shot=04_live_storefront_vi_mobile_dark.webp(36.9KB)
+[PASS] live_storefront_en_mobile_dark: darkSurface=rgb(15, 23, 42) lang=en shortcuts=4 overflow=0 broken=0
+[PASS] dist_seller_ai_connect_vi_desktop_light_unblurred: sidebar=true overflow=0 broken=0 shot=09_dist_seller_ai_connect_vi_desktop_light.webp(61.5KB)
+[PASS] dist_seller_ai_connect_vi_desktop_dark_and_interact: compactHitl=true tiersOk=true modalGap=8px liveKeyInMcp=true restWcgSk=true pineSk=false promptLlms=true advToggle=false->true sidebar=true overflow=0 shots=08_dist_seller_ai_connect_vi_desktop_dark.webp(62KB),14_dist_seller_created_key_modal_vi_light.webp(28.7KB)
+[PASS] dist_seller_ai_connect_en_desktop_and_f5: sidebar=true overflow=0 reloadHash=#/api-keys reloadCard=true shot=10_dist_seller_ai_connect_en_desktop_dark.webp(58.4KB)
+[PASS] dist_seller_ai_connect_vi_mobile_dark: all3TabsInViewport=true overflow=0 broken=0 shot=11_dist_seller_ai_connect_vi_mobile_dark.webp(30KB)
+[PASS] dist_order_history_auth_and_refunded_zero_code: kpiCards=4 r2Btn=true masked=true revealed=true loadMore=true refundedVisible=true refundedCodeLeak=false shots=12_dist_order_history_auth_vi_desktop_dark.webp(32.7KB),13_dist_order_history_auth_vi_desktop_light.webp(33.1KB),15_dist_order_history_refunded_vi_desktop_dark.webp(30.4KB)
+=== SUMMARY: PASSED=12/12 FAILED=0 SHOTS=15 MAX_SHOT_KB=65.9 ALL_UNDER_350KB=true ===
+CDP_VISUAL_QA_PLAN04_PLAN05_EXIT=0
