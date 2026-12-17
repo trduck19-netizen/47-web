@@ -307,7 +307,7 @@ export async function launchCdpBrowser(width = 1366, height = 768) {
   );
 
   let port = null;
-  const deadline = Date.now() + 25000;
+  const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
     try {
       const raw = await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8');

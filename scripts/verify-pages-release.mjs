@@ -92,9 +92,13 @@ async function waitForEdgePropagation(expectedHeader, retries, retryDelayMs) {
   if (retries <= 1) return;
   const targets = [
     'https://universal-mall-shop.pages.dev/api/brand',
+    'https://universal-mall-shop.pages.dev/api/health',
     'https://admin-universal-mall.pages.dev/api/brand',
+    'https://admin-universal-mall.pages.dev/api/health',
   ];
-  for (let attempt = 1; attempt <= retries; attempt += 1) {
+  const maxAttempts = Math.max(retries + 2, 4);
+  let consecutiveClean = 0;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const checks = await Promise.all(
       targets.map(async (baseUrl) => {
         try {
@@ -113,9 +117,15 @@ async function waitForEdgePropagation(expectedHeader, retries, retryDelayMs) {
       })
     );
     if (checks.every((c) => c.ok)) {
-      return;
+      consecutiveClean += 1;
+      if (consecutiveClean >= 2) {
+        return;
+      }
+      await sleepMs(Math.min(retryDelayMs || 3000, 5000));
+      continue;
     }
-    if (attempt < retries) {
+    consecutiveClean = 0;
+    if (attempt < maxAttempts) {
       await sleepMs(retryDelayMs);
     }
   }
@@ -144,86 +154,6 @@ export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
     { name: 'shop_health', url: 'https://universal-mall-shop.pages.dev/api/health' },
     { name: 'admin_health', url: 'https://admin-universal-mall.pages.dev/api/health' },
   ];
-
-  const pageResults = await Promise.all(
-    pageTargets.map(async ({ url, allowed, expectedLang }) => {
-      try {
-        const response = await fetch(url, {
-          redirect: 'manual',
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-          signal: AbortSignal.timeout(12_000),
-        });
-        const build = response.headers.get('x-build-id')?.toLowerCase() ?? null;
-        let htmlLang = null;
-        let langOk = true;
-        if (expectedLang) {
-          const html = await response.text();
-          const match = html.match(/<html\b[^>]*\blang=["']([^"']+)["']/i);
-          htmlLang = match ? match[1].toLowerCase() : null;
-          langOk = htmlLang === expectedLang;
-        } else {
-          await response.body?.cancel();
-        }
-        const ok = allowed.includes(response.status) && isBuildIdMatch(build, expectedHeader) && langOk;
-        return { url, http: response.status, build, expected: expectedHeader, htmlLang, expectedLang, ok };
-      } catch (error) {
-        return { url, expected: expectedHeader, expectedLang, error: error.name, ok: false };
-      }
-    })
-  );
-
-  const healthResults = [];
-  const healthSampleSummaries = [];
-
-  for (const { name, url } of healthTargets) {
-    const samples = [];
-    let lastBuild = null;
-    let lastStatus = 0;
-    let allOk = true;
-    for (let i = 1; i <= 5; i += 1) {
-      try {
-        const t0 = Date.now();
-        const response = await fetch(`${url}?_probe=${i}&_sha=${expectedHeader}`, {
-          redirect: 'manual',
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-          signal: AbortSignal.timeout(12_000),
-        });
-        const wallMs = Date.now() - t0;
-        const build = response.headers.get('x-build-id')?.toLowerCase() ?? null;
-        const json = await response.json().catch(() => ({}));
-        const sampleOk =
-          response.status === 200 &&
-          json?.ok === true &&
-          json?.d1_ok === true &&
-          isBuildIdMatch(build, expectedHeader) &&
-          typeof json?.d1_ms === 'number';
-        lastBuild = build;
-        lastStatus = response.status;
-        if (!sampleOk) allOk = false;
-        samples.push({ sample: i, http: response.status, build, d1_ok: Boolean(json?.d1_ok), d1_ms: json?.d1_ms ?? null, wall_ms: wallMs, ok: sampleOk });
-      } catch (error) {
-        allOk = false;
-        samples.push({ sample: i, error: error.name, ok: false });
-      }
-    }
-    const d1Nums = samples.map((s) => s.d1_ms).filter((n) => typeof n === 'number');
-    const minD1Ms = d1Nums.length ? Math.min(...d1Nums) : null;
-    const maxD1Ms = d1Nums.length ? Math.max(...d1Nums) : null;
-    healthResults.push({
-      url,
-      http: lastStatus,
-      build: lastBuild,
-      expected: expectedHeader,
-      d1_ok: allOk,
-      d1_ms_min: minD1Ms,
-      d1_ms_max: maxD1Ms,
-      d1_ms_samples: d1Nums,
-      ok: allOk,
-    });
-    healthSampleSummaries.push({ name, url, d1_ms_min: minD1Ms, d1_ms_max: maxD1Ms, samples });
-  }
 
   const extraContracts = [
     {
@@ -277,40 +207,158 @@ export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
     },
   ];
 
-  const contractResults = await Promise.all(
-    extraContracts.map(async (item) => {
-      try {
-        const t0 = Date.now();
-        const res = await fetch(item.url, {
-          method: item.method,
-          redirect: 'manual',
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-          signal: AbortSignal.timeout(12_000),
-        });
-        const ms = Date.now() - t0;
-        const build = res.headers.get('x-build-id')?.toLowerCase() ?? null;
-        const body = await res.text();
-        const buildOk = !item.expectBuild || isBuildIdMatch(build, expectedHeader);
-        const ok = res.status === item.expectedHttp && buildOk && item.checkFn(res, body);
-        return {
-          name: item.name,
-          url: item.url,
-          http: res.status,
-          ms,
-          build,
-          expected: item.expectBuild ? expectedHeader : null,
-          allow: res.headers.get('allow'),
-          robots: res.headers.get('x-robots-tag'),
-          ok,
-        };
-      } catch (error) {
-        return { name: item.name, url: item.url, error: error.name, ok: false };
-      }
-    })
-  );
+  async function executeVerificationSweep() {
+    let hasNonBuildFailure = false;
+    let hasStaleBuildFailure = false;
 
-  const results = [...pageResults, ...healthResults, ...contractResults];
+    const pageResults = await Promise.all(
+      pageTargets.map(async ({ url, allowed, expectedLang }) => {
+        try {
+          const response = await fetch(url, {
+            redirect: 'manual',
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' },
+            signal: AbortSignal.timeout(12_000),
+          });
+          const build = response.headers.get('x-build-id')?.toLowerCase() ?? null;
+          let htmlLang = null;
+          let langOk = true;
+          if (expectedLang) {
+            const html = await response.text();
+            const match = html.match(/<html\b[^>]*\blang=["']([^"']+)["']/i);
+            htmlLang = match ? match[1].toLowerCase() : null;
+            langOk = htmlLang === expectedLang;
+          } else {
+            await response.body?.cancel();
+          }
+          const statusOk = allowed.includes(response.status);
+          const buildOk = isBuildIdMatch(build, expectedHeader);
+          const ok = statusOk && buildOk && langOk;
+          if (!ok) {
+            if (statusOk && langOk && !buildOk) hasStaleBuildFailure = true;
+            else hasNonBuildFailure = true;
+          }
+          return { url, http: response.status, build, expected: expectedHeader, htmlLang, expectedLang, ok };
+        } catch (error) {
+          hasNonBuildFailure = true;
+          return { url, expected: expectedHeader, expectedLang, error: error.name, ok: false };
+        }
+      })
+    );
+
+    const healthResults = [];
+    const healthSampleSummaries = [];
+
+    for (const { name, url } of healthTargets) {
+      const samples = [];
+      let lastBuild = null;
+      let lastStatus = 0;
+      let allOk = true;
+      for (let i = 1; i <= 5; i += 1) {
+        try {
+          const t0 = Date.now();
+          const response = await fetch(`${url}?_probe=${i}&_sha=${expectedHeader}`, {
+            redirect: 'manual',
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' },
+            signal: AbortSignal.timeout(12_000),
+          });
+          const wallMs = Date.now() - t0;
+          const build = response.headers.get('x-build-id')?.toLowerCase() ?? null;
+          const json = await response.json().catch(() => ({}));
+          const payloadHealthy =
+            response.status === 200 &&
+            json?.ok === true &&
+            json?.d1_ok === true &&
+            typeof json?.d1_ms === 'number';
+          const buildOk = isBuildIdMatch(build, expectedHeader);
+          const sampleOk = payloadHealthy && buildOk;
+          lastBuild = build;
+          lastStatus = response.status;
+          if (!sampleOk) {
+            allOk = false;
+            if (payloadHealthy && !buildOk) hasStaleBuildFailure = true;
+            else hasNonBuildFailure = true;
+          }
+          samples.push({ sample: i, http: response.status, build, d1_ok: Boolean(json?.d1_ok), d1_ms: json?.d1_ms ?? null, wall_ms: wallMs, ok: sampleOk });
+        } catch (error) {
+          allOk = false;
+          hasNonBuildFailure = true;
+          samples.push({ sample: i, error: error.name, ok: false });
+        }
+      }
+      const d1Nums = samples.map((s) => s.d1_ms).filter((n) => typeof n === 'number');
+      const minD1Ms = d1Nums.length ? Math.min(...d1Nums) : null;
+      const maxD1Ms = d1Nums.length ? Math.max(...d1Nums) : null;
+      healthResults.push({
+        url,
+        http: lastStatus,
+        build: lastBuild,
+        expected: expectedHeader,
+        d1_ok: allOk,
+        d1_ms_min: minD1Ms,
+        d1_ms_max: maxD1Ms,
+        d1_ms_samples: d1Nums,
+        ok: allOk,
+      });
+      healthSampleSummaries.push({ name, url, d1_ms_min: minD1Ms, d1_ms_max: maxD1Ms, samples });
+    }
+
+    const contractResults = await Promise.all(
+      extraContracts.map(async (item) => {
+        try {
+          const t0 = Date.now();
+          const res = await fetch(item.url, {
+            method: item.method,
+            redirect: 'manual',
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' },
+            signal: AbortSignal.timeout(12_000),
+          });
+          const ms = Date.now() - t0;
+          const build = res.headers.get('x-build-id')?.toLowerCase() ?? null;
+          const body = await res.text();
+          const statusAndBodyOk = res.status === item.expectedHttp && item.checkFn(res, body);
+          const buildOk = !item.expectBuild || isBuildIdMatch(build, expectedHeader);
+          const ok = statusAndBodyOk && buildOk;
+          if (!ok) {
+            if (statusAndBodyOk && item.expectBuild && !buildOk) hasStaleBuildFailure = true;
+            else hasNonBuildFailure = true;
+          }
+          return {
+            name: item.name,
+            url: item.url,
+            http: res.status,
+            ms,
+            build,
+            expected: item.expectBuild ? expectedHeader : null,
+            allow: res.headers.get('allow'),
+            robots: res.headers.get('x-robots-tag'),
+            ok,
+          };
+        } catch (error) {
+          hasNonBuildFailure = true;
+          return { name: item.name, url: item.url, error: error.name, ok: false };
+        }
+      })
+    );
+
+    const results = [...pageResults, ...healthResults, ...contractResults];
+    const exit = Number(results.some((row) => !row.ok));
+    const onlyStaleBuildFailure = exit !== 0 && hasStaleBuildFailure && !hasNonBuildFailure;
+    return { results, healthSampleSummaries, exit, onlyStaleBuildFailure };
+  }
+
+  let sweep = null;
+  for (let sweepAttempt = 1; sweepAttempt <= retries; sweepAttempt += 1) {
+    sweep = await executeVerificationSweep();
+    if (sweep.exit === 0 || !sweep.onlyStaleBuildFailure || sweepAttempt >= retries) {
+      break;
+    }
+    await sleepMs(retryDelayMs);
+  }
+
+  const { results, healthSampleSummaries, exit } = sweep;
   const outLines = [];
   for (const row of results) outLines.push(JSON.stringify(row));
   for (const summary of healthSampleSummaries) {
@@ -330,7 +378,6 @@ export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
     admin_d1_ms_samples: (adminSummary?.samples || []).map((s) => s.d1_ms),
   };
   outLines.push(`VERIFY_PAGES_CANONICAL_METRICS=${JSON.stringify(canonicalMetrics)}`);
-  const exit = Number(results.some((row) => !row.ok));
   outLines.push(`VERIFIED_AT_UTC=${verifiedAtUtc}`);
   outLines.push(`EXPECTED_BUILD_ID=${expectedHeader}`);
   outLines.push(`PRODUCTION_VERIFY_EXIT=${exit}`);
