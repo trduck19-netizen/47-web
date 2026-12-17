@@ -26,6 +26,7 @@ interface QuickChatWidgetProps {
   currentUser: any;
   unreadCount: number;
   isOpen: boolean;
+  hideMobileFab?: boolean;
   pendingIntent: QuickChatIntent | null;
   onSetOpen: (open: boolean) => void;
   onClearIntent: () => void;
@@ -40,6 +41,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
   currentUser,
   unreadCount,
   isOpen,
+  hideMobileFab = false,
   pendingIntent,
   onSetOpen,
   onClearIntent,
@@ -172,7 +174,7 @@ export const QuickChatWidget: React.FC<QuickChatWidgetProps> = ({
 
   if (!isOpen) {
     return (
-      <div className="fixed bottom-[76px] sm:bottom-4 right-3 sm:right-4 z-40">
+      <div className={`fixed bottom-[76px] sm:bottom-4 right-3 sm:right-4 z-40 ${hideMobileFab ? 'hidden lg:block' : ''}`}>
         <button
           type="button"
           onClick={() => onSetOpen(true)}

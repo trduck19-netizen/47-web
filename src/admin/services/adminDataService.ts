@@ -657,8 +657,8 @@ class AdminDataService {
             isActive: true,
             type: 'BRANDING',
             extraData: {
-              logoUrl: '/logo.png',
-              avatarUrl: '/logo.png',
+              logoUrl: '/logo.webp',
+              avatarUrl: '/logo.webp',
               backgroundUrl: '',
               backgroundStyle: 'ambient',
               backgroundOpacity: 0.35,
@@ -4220,17 +4220,16 @@ class AdminDataService {
       : 'Pine Universal Mall';
 
     const bLogo = item?.extraData?.logoUrl?.trim();
-    const effectiveLogo =
-      bLogo && bLogo !== '/logo.png'
-        ? bLogo
-        : footerLogo && footerLogo !== '/logo.png'
-        ? footerLogo
-        : bLogo || footerLogo || '/logo.png';
+    const normalizedBLogo = bLogo && bLogo !== '/logo.png' ? bLogo : '';
+    const normalizedFooterLogo = footerLogo && footerLogo !== '/logo.png' ? footerLogo : '';
+    const effectiveLogo = normalizedBLogo || normalizedFooterLogo || '/logo.webp';
+    const rawAvatar = item?.extraData?.avatarUrl?.trim();
+    const effectiveAvatar = rawAvatar && rawAvatar !== '/logo.png' ? rawAvatar : '/logo.webp';
 
     if (item && item.extraData) {
       return {
         logoUrl: effectiveLogo,
-        avatarUrl: item.extraData.avatarUrl || '/logo.png',
+        avatarUrl: effectiveAvatar,
         backgroundUrl: item.extraData.backgroundUrl || defaultBg,
         backgroundStyle: item.extraData.backgroundStyle || 'ambient',
         backgroundOpacity: item.extraData.backgroundOpacity ?? 0.35,
@@ -4244,7 +4243,7 @@ class AdminDataService {
     }
     return {
       logoUrl: effectiveLogo,
-      avatarUrl: '/logo.png',
+      avatarUrl: '/logo.webp',
       backgroundUrl: defaultBg,
       backgroundStyle: 'ambient',
       backgroundOpacity: 0.35,

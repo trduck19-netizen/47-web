@@ -1112,7 +1112,8 @@
     "back": "ກັບຄືນໄປບ່ອນ",
     "save": "ບັນທຶກ",
     "all": "ທັງໝົດ",
-    "currencyVND": "VND"
+    "currencyVND": "VND",
+    "refresh": "ໂຫຼດຄືນໃໝ່"
   },
   "homepageSectionsModule": {
     "title": "ຮູບແບບໜ້າຫຼັກ ແລະການສະແດງພາກ",
@@ -1649,7 +1650,8 @@
     "connectionErrorToast": "ການເຊື່ອມຕໍ່ຜິດພາດ",
     "cannotConnectServer": "ບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໄດ້",
     "customerDefaultName": "ລູກຄ້າ",
-    "moderationNotice": "ການທົບທວນຄືນຈະຖືກກວດສອບກ່ອນທີ່ຈະປາກົດຢູ່ໃນຫນ້າສາທາລະນະ."
+    "moderationNotice": "ການທົບທວນຄືນຈະຖືກກວດສອບກ່ອນທີ່ຈະປາກົດຢູ່ໃນຫນ້າສາທາລະນະ.",
+    "starsLabel": "{count} ດາວ"
   },
   "aiApiKeys": {
     "tabTitle": "ລະຫັດ API AI ຂອງຂ້ອຍ",

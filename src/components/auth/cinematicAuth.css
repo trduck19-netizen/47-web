@@ -311,16 +311,23 @@
   -webkit-backdrop-filter: blur(20px);
   clip-path: circle(3% at calc(100% - 42px) 42px);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
   transition:
     clip-path 0.7s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.35s ease;
+    opacity 0.35s ease,
+    visibility 0s linear 0.7s;
 }
 
 .cinematic-auth-mobile-menu[data-open='true'] {
   clip-path: circle(150% at calc(100% - 42px) 42px);
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition:
+    clip-path 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.35s ease,
+    visibility 0s linear 0s;
 }
 
 .cinematic-auth-mobile-item {

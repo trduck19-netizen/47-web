@@ -606,7 +606,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
               type: 'FOOTER',
               extraData: {
                 brandTitle: currentSiteTitle,
-                brandLogo: footerLogoUrl.trim() || currentLogoUrl || '/logo.png',
+                brandLogo: footerLogoUrl.trim() || currentLogoUrl || '/logo.webp',
                 badge1Text: footerBadge1Text.trim() || 'Cloudflare Pages & D1',
                 badge1Visible: footerBadge1Visible,
                 badge2Text: footerBadge2Text.trim() || '24/7 Realtime Sync',
@@ -940,7 +940,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             !isLegacyOrEmpty(footerBrandTitle)
               ? footerBrandTitle.trim()
               : allSiteTitle,
-          brandLogo: footerLogoUrl.trim() || allLogoUrl || '/logo.png',
+          brandLogo: footerLogoUrl.trim() || allLogoUrl || '/logo.webp',
           badge1Text: footerBadge1Text.trim() || 'Cloudflare Pages & D1',
           badge1Visible: footerBadge1Visible,
           badge2Text: footerBadge2Text.trim() || '24/7 Realtime Sync',
@@ -1852,7 +1852,7 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                       type="text"
                       value={footerLogoUrl}
                       onChange={(e) => setFooterLogoUrl(e.target.value)}
-                      placeholder={logoUrl || '/logo.png'}
+                      placeholder={logoUrl || '/logo.webp'}
                       className="flex-1 rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white font-mono"
                     />
                     {logoUrl && footerLogoUrl !== logoUrl && (
@@ -1960,12 +1960,13 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                       <img
-                        src={footerLogoUrl || logoUrl || '/logo.png'}
+                        src={footerLogoUrl || logoUrl || '/logo.webp'}
                         alt="Logo"
                         className="w-full h-full object-cover"
                         onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          if (target.src !== '/logo.png') target.src = '/logo.png';
+                          const target = e.currentTarget;
+                          target.onerror = null;
+                          target.src = '/logo.webp';
                         }}
                       />
                     </div>

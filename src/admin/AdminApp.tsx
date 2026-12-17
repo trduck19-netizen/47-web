@@ -259,7 +259,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
               displayName: data.user.displayName || data.user.username || 'Admin',
               email: data.user.email || '',
               role: 'SUPER_ADMIN',
-              avatar: data.user.avatar_url || '/logo.png',
+              avatar: data.user.avatar_url || '/logo.webp',
               permissions: [
                 'ALL_PERMISSIONS',
                 'GAMES_MANAGE',

@@ -509,7 +509,9 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     p.startsWith('/api/seller/billing/') ||
     p.startsWith('/api/admin/seller-sepay/billing') ||
     p.startsWith('/api/cron/') ||
-    (m === 'POST' && /^\/api\/seller-orders\/multi\/[^/]+\/gateway-init$/.test(p))
+    (m === 'POST' && /^\/api\/seller-orders\/multi\/[^/]+\/gateway-init$/.test(p)) ||
+    (m === 'POST' && /^\/api\/seller\/(?:momo|crypto|alipay)\/test-connection$/.test(p)) ||
+    (m === 'POST' && /^\/api\/seller\/qr-gateways\/[^/]+\/test-preview$/.test(p))
   ) {
     return false;
   }
@@ -524,9 +526,17 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     '/api/seller/media',
     '/api/seller/vouchers',
     '/api/seller/sepay',
+    '/api/seller/momo',
+    '/api/seller/crypto',
+    '/api/seller/alipay',
+    '/api/seller/qr-gateways',
     '/api/admin/seller-products',
     '/api/admin/sellers',
     '/api/admin/seller-sepay',
+    '/api/admin/seller-momo',
+    '/api/admin/seller-crypto',
+    '/api/admin/seller-alipay',
+    '/api/admin/seller-qr-gateways',
     '/api/admin/affiliate',
     '/api/seller/affiliate/inventory-push',
     '/api/seller/affiliate/listings',

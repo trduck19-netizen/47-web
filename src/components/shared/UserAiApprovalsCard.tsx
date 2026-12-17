@@ -133,7 +133,7 @@ export const UserAiApprovalsCard: React.FC<UserAiApprovalsCardProps> = ({
             disabled={loading}
             onClick={loadApprovals}
             className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
-            aria-label={t('common.refresh') || 'Refresh'}
+            aria-label={t('common.refresh')}
           >
             <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>

@@ -1112,7 +1112,8 @@
     "back": "返回",
     "save": "保存",
     "all": "全部",
-    "currencyVND": "VND"
+    "currencyVND": "VND",
+    "refresh": "刷新"
   },
   "homepageSectionsModule": {
     "title": "主页布局和部分显示",
@@ -1649,7 +1650,8 @@
     "connectionErrorToast": "连接错误",
     "cannotConnectServer": "无法连接到服务器",
     "customerDefaultName": "客户",
-    "moderationNotice": "评论在公开出现在页面上之前将经过审核。"
+    "moderationNotice": "评论在公开出现在页面上之前将经过审核。",
+    "starsLabel": "{count} 星"
   },
   "aiApiKeys": {
     "tabTitle": "我的 AI API 密钥",

@@ -2727,39 +2727,39 @@ async function readPlatformWalletEnabledForBootstrap(db?: D1Database): Promise<b
 
 function getStaticPolicySitemapEntries(BASE_URL: string): SitemapEntry[] {
   return [
-    { loc: `${BASE_URL}/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/vi/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' },
-    { loc: `${BASE_URL}/en/ads`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-05' },
+    { loc: `${BASE_URL}/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/dieu-khoan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/quy-dinh-nguoi-ban`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/bao-mat`, priority: '0.6', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/ho-tro`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/ho-tro-truc-tuyen`, priority: '0.7', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/chinh-sach-gia`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/chinh-sach-thanh-toan`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/chinh-sach-cung-cap-hoan-tien`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/chinh-sach-khieu-nai`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/dieu-kien-han-che-cung-cap`, priority: '0.7', changefreq: 'monthly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/vi/quang-cao`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-17' },
+    { loc: `${BASE_URL}/en/ads`, priority: '0.75', changefreq: 'weekly', lastmod: '2026-12-17' },
   ];
 }
 
@@ -2851,11 +2851,28 @@ async function renderSeoHtml(
   const targetOgLocale = OG_LOCALE_BY_LANG[targetHtmlLang] || 'en_US';
   const targetBcp47 = BCP47_BY_LANG[targetHtmlLang] || 'en-US';
 
+  const escapeHtmlAttr = (val: unknown): string =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/[\r\n\0]+/g, ' ');
+
+  const safeBrandNameAttr = escapeHtmlAttr(brandName);
+  const safeShortNameAttr = escapeHtmlAttr(shortName);
   html = html
     .replace(/<html\b([^>]*?)\blang="[^"]*"/i, `<html$1lang="${targetHtmlLang}"`)
-    .replace(/<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i, `<meta name="apple-mobile-web-app-title" content="${shortName}" />`)
-    .replace(/<meta\s+property="og:site_name"\s+content=".*?"\s*\/?>/i, `<meta property="og:site_name" content="${brandName}" />`)
-    .replace(/alt="Pine Universal Mall Logo"/gi, `alt="${brandName} Logo"`);
+    .replace(
+      /<meta\s+name="apple-mobile-web-app-title"\s+content=".*?"\s*\/?>/i,
+      () => `<meta name="apple-mobile-web-app-title" content="${safeShortNameAttr}" />`
+    )
+    .replace(
+      /<meta\s+property="og:site_name"\s+content=".*?"\s*\/?>/i,
+      () => `<meta property="og:site_name" content="${safeBrandNameAttr}" />`
+    )
+    .replace(/alt="Pine Universal Mall Logo"/gi, () => `alt="${safeBrandNameAttr} Logo"`);
   if (isEnglishPath) {
     if (!/<html\b[^>]*\btranslate="no"/i.test(html)) {
       html = html.replace(/<html\b/i, '<html translate="no"');
@@ -2877,15 +2894,6 @@ async function renderSeoHtml(
   if (html.includes('</head>')) {
     html = html.replace('</head>', `    ${inlineBrandScript}\n  </head>`);
   }
-
-  const escapeHtmlAttr = (val: unknown): string =>
-    String(val ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-      .replace(/[\r\n\0]+/g, ' ');
 
   const sanitizeSsrUrl = (rawUrl: string, fallbackUrl: string): string => {
     const trimmed = String(rawUrl || '').trim();
@@ -2934,9 +2942,19 @@ async function renderSeoHtml(
     );
 
     // 3. Canonical & 6-language hreflang alternate tags (en + x-default -> unprefixed EN, vi -> /vi/*, zh/lo/th/ru -> /{lang}/*)
+    // Product routes map reciprocally between EN `/product/:id` and non-EN `/{lang}/san-pham/:id` (never matching /san-pham-cam-ban)
     const cleanCanonPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
     const baseRelPath = cleanCanonPath.replace(/^\/(vi|en|zh|lo|th|ru)(?=\/|$)/i, '') || '/';
+    const productRelMatch = !/^\/san-pham-cam-ban(?:\/|$)/i.test(baseRelPath)
+      ? /^\/(?:san-pham|product)\/([^/?#]+)\/?$/i.exec(baseRelPath)
+      : null;
     const buildLangHref = (code: string): string => {
+      if (productRelMatch) {
+        const pidSeg = productRelMatch[1];
+        const candidate =
+          code === 'en' ? `${origin}/product/${pidSeg}` : `${origin}/${code}/san-pham/${pidSeg}`;
+        return escapeHtmlAttr(sanitizeSsrUrl(candidate, `${origin}/`));
+      }
       const candidate =
         code === 'en'
           ? `${origin}${baseRelPath}`

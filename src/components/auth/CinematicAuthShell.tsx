@@ -80,6 +80,14 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
   const prefersReducedMotion = usePrefersReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const hamburgerBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = mobileDrawerRef.current as (HTMLDivElement & { inert?: boolean }) | null;
+    if (el) {
+      el.inert = !mobileMenuOpen;
+    }
+  }, [mobileMenuOpen]);
 
   const langPrefix = getStorefrontLangPrefix(language);
   const accentHex = BRAND_ACCENT_HEX_MAP[brand.themeAccent] || BRAND_ACCENT_HEX_MAP.orange;
@@ -109,18 +117,52 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
     { label: t('cinematicAuth.navTerms'), href: `${langPrefix}/dieu-khoan` },
   ];
 
-  // Close mobile overlay on Escape and restore focus to hamburger trigger
+  const suppressEnclosingDialogCancelUntilRef = useRef<number>(0);
+
+  // Close mobile overlay on Escape without dismissing any enclosing <dialog> (e.g. AuthModal's AccessibleModalShell)
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    const enclosingDialog = mobileDrawerRef.current?.closest('dialog') || null;
+    if (!mobileMenuOpen && !enclosingDialog) return;
+
+    const dismissDrawer = () => {
+      suppressEnclosingDialogCancelUntilRef.current =
+        (typeof performance !== 'undefined' ? performance.now() : Date.now()) + 200;
+      setMobileMenuOpen(false);
+      hamburgerBtnRef.current?.focus();
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!mobileMenuOpen) return;
       if (e.key === 'Escape') {
+        e.preventDefault();
         e.stopPropagation();
-        setMobileMenuOpen(false);
-        hamburgerBtnRef.current?.focus();
+        e.stopImmediatePropagation?.();
+        dismissDrawer();
       }
     };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+
+    const onDialogCancel = (e: Event) => {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (mobileMenuOpen || now <= suppressEnclosingDialogCancelUntilRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation?.();
+        if (mobileMenuOpen) {
+          dismissDrawer();
+        }
+      }
+    };
+
+    if (mobileMenuOpen) {
+      window.addEventListener('keydown', onKeyDown, true);
+    }
+    enclosingDialog?.addEventListener('cancel', onDialogCancel, true);
+    return () => {
+      if (mobileMenuOpen) {
+        window.removeEventListener('keydown', onKeyDown, true);
+      }
+      enclosingDialog?.removeEventListener('cancel', onDialogCancel, true);
+    };
   }, [mobileMenuOpen]);
 
   const closeMobileMenu = () => {
@@ -255,12 +297,14 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
 
       {/* Fullscreen Mobile Navigation Overlay */}
       <div
+        ref={mobileDrawerRef}
         id="cinematic-auth-mobile-drawer"
         role="dialog"
         aria-modal="true"
         aria-hidden={!mobileMenuOpen}
         aria-label={t('cinematicAuth.mobileMenuLabel')}
         data-open={mobileMenuOpen ? 'true' : 'false'}
+        {...(!mobileMenuOpen ? ({ inert: '' } as Record<string, unknown>) : {})}
         className="cinematic-auth-mobile-menu"
         onClick={(e) => {
           if (e.target === e.currentTarget) closeMobileMenu();
@@ -272,6 +316,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
               <button
                 key={`mob-${item.label}-${idx}`}
                 type="button"
+                tabIndex={mobileMenuOpen ? 0 : -1}
                 style={{ '--item-idx': idx } as React.CSSProperties}
                 onClick={() => {
                   closeMobileMenu();
@@ -285,6 +330,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
               <a
                 key={`mob-${item.label}-${idx}`}
                 href={item.href || '/'}
+                tabIndex={mobileMenuOpen ? 0 : -1}
                 style={{ '--item-idx': idx } as React.CSSProperties}
                 onClick={() => setMobileMenuOpen(false)}
                 className="cinematic-auth-mobile-item text-xl font-light tracking-widest uppercase text-white hover:text-[var(--brand-accent)] py-2 border-b border-white/15"
@@ -304,6 +350,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
           {onPrimaryNavAction && primaryNavActionLabel && (
             <button
               type="button"
+              tabIndex={mobileMenuOpen ? 0 : -1}
               style={{ '--item-idx': resolvedNavLinks.length + 1 } as React.CSSProperties}
               onClick={() => {
                 closeMobileMenu();

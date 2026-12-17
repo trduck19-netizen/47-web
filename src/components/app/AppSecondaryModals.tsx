@@ -477,6 +477,7 @@ export const AppSecondaryModals: React.FC<AppSecondaryModalsProps> = ({
             currentUser={currentUser}
             unreadCount={unreadMessagesCount}
             isOpen={isQuickChatOpen}
+            hideMobileFab={mallSubView === 'product-detail'}
             pendingIntent={pendingQuickChatIntent}
             onSetOpen={onSetQuickChatOpen}
             onClearIntent={onClearPendingQuickChatIntent}

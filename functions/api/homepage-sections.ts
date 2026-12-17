@@ -3,7 +3,6 @@ import { ensureSchemaUpgrades, logAdminAudit } from '../services/d1_service';
 import { getCatalogEpoch, matchesIfNoneMatch } from '../services/cache_service';
 import { getPublicReadDb, resolveCanonicalDbKey } from '../services/d1_read_replica_service';
 import {
-  HOMEPAGE_SECTIONS_REGISTRY,
   mergeHomepageSectionsConfig,
   validateHomepageSectionsPayload,
 } from '../../src/config/homepageSections';
@@ -215,7 +214,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     await logAdminAudit(env.DB, {
       actorName: auth.adminName || 'Admin',
-      actorEmail: auth.adminEmail || auth.adminId || '',
+      actorEmail: auth.adminId || auth.adminName || '',
       action: 'UPDATE_HOMEPAGE_SECTIONS',
       targetId: 'homepage_sections',
       ipAddress: request.headers.get('cf-connecting-ip') || '127.0.0.1',

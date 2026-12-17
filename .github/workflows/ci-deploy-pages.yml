@@ -29,7 +29,7 @@ jobs:
   test-and-build:
     name: Test & Clean Build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     outputs:
       build_id: ${{ steps.build_meta.outputs.build_id }}
 
@@ -58,6 +58,7 @@ jobs:
           npm run check:legal-neutrality
           npm run check:locale-parity
           npm run check:utf8-logs
+          npm run check:log-hygiene
           npm run check:report-integrity
           npm run check:guardrails
 
@@ -326,6 +327,10 @@ jobs:
           verify_site "https://universal-mall-shop.pages.dev"
           verify_site "https://admin-universal-mall.pages.dev"
 
+          # Official post-release verification gate (2-sweep edge drain across /api/brand + /api/health, 401 auth_me_unauth, 405 upload, sitemaps, 5x D1 /api/health, X-Build-Id parity)
+          # Run BEFORE single-shot HTML header & /api/news?status=DRAFT probes so Cloudflare edge isolates finish draining first (CI-06).
+          node scripts/verify-pages-release.mjs "${EXPECTED_BUILD_ID}" --retries=6 --retry-delay-ms=5000
+
           verify_html_headers "https://universal-mall-shop.pages.dev/" "standard"
           verify_html_headers "https://universal-mall-shop.pages.dev/en/" "standard"
           verify_html_headers "https://admin-universal-mall.pages.dev/admin" "standard"
@@ -338,9 +343,6 @@ jobs:
             echo "::error::Expected HTTP 410 Gone on retired /api/news?status=DRAFT, got ${draft_status}"
             exit 1
           fi
-
-          # Official post-release verification gate (401 auth_me_unauth, 405 upload, sitemaps, 5x D1 /api/health, X-Build-Id parity)
-          node scripts/verify-pages-release.mjs "${EXPECTED_BUILD_ID}" --retries=6 --retry-delay-ms=5000
 
           echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID}, verify-pages-release, HTML security headers, and read-only API checks verified on both domains."
 

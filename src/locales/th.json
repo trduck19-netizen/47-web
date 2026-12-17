@@ -1112,7 +1112,8 @@
     "back": "ย้อนกลับ",
     "save": "บันทึก",
     "all": "ทั้งหมด",
-    "currencyVND": "ดอง"
+    "currencyVND": "ดอง",
+    "refresh": "รีเฟรช"
   },
   "homepageSectionsModule": {
     "title": "เค้าโครงหน้าแรกและการแสดงส่วน",
@@ -1649,7 +1650,8 @@
     "connectionErrorToast": "ข้อผิดพลาดในการเชื่อมต่อ",
     "cannotConnectServer": "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้",
     "customerDefaultName": "ลูกค้า",
-    "moderationNotice": "บทวิจารณ์จะถูกกลั่นกรองก่อนที่จะปรากฏต่อสาธารณะบนเพจ"
+    "moderationNotice": "บทวิจารณ์จะถูกกลั่นกรองก่อนที่จะปรากฏต่อสาธารณะบนเพจ",
+    "starsLabel": "{count} ดาว"
   },
   "aiApiKeys": {
     "tabTitle": "คีย์ AI API ของฉัน",

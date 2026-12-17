@@ -28,16 +28,13 @@ import {
   Sliders,
   Sparkles,
   X,
-  FileText,
   AlertTriangle,
   PauseCircle,
   PlayCircle,
-  Layers,
   Code2,
   Key,
   Terminal,
   ExternalLink,
-  Lock,
   Check,
   Share2,
   QrCode,
@@ -55,7 +52,7 @@ import { getActiveBrandIdentity, mapPlatformWalletErrorCode } from '../../utils/
 import { formatCore, formatCurrencyVND, stripAccents, hasVietnameseDiacritics } from '../../utils/textUtils';
 import { getStorefrontLocaleTag, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
 import { resolveProductCoverImage, PHYSICAL_DEFAULT_IMAGE_URL } from '../../utils/safeImageUrl';
-import { Game } from '../../types/game';
+import type { GameItem } from '../../types/game';
 import { parseSafeJsonArray, resolveSellerProductStockCount } from '../../config/sellerIndustries';
 import { SellerAffiliateManager, ResellSettingsModal } from './SellerAffiliateManager';
 import { SellerSepayManager } from './SellerSepayManager';
@@ -63,7 +60,6 @@ import { SellerStorefrontStudio } from './SellerStorefrontStudio';
 import { SellerProductEditorModal } from './SellerProductEditorModal';
 import { SellerVouchersManager } from './SellerVouchersManager';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
-import { lazyWithRetry } from '../../utils/lazyWithRetry';
 const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredManager'));
 const SellerDigitalBundlesPanel = lazyWithRetry(() =>
   import('./SellerDigitalBundlesPanel').then((m) => ({ default: m.SellerDigitalBundlesPanel }))
@@ -129,7 +125,7 @@ export interface SellerPortalContextSnapshot {
 interface SellerCenterViewProps {
   currentUser: any;
   onOpenLogin: () => void;
-  games: Game[];
+  games: GameItem[];
   onNavigateHome: () => void;
   portalMode?: boolean;
   initialBootstrap?: SellerPortalContextSnapshot;
@@ -142,8 +138,8 @@ interface SellerCenterViewProps {
 export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   currentUser,
   onOpenLogin,
-  games,
-  onNavigateHome,
+  games: _games,
+  onNavigateHome: _onNavigateHome,
   portalMode = false,
   initialBootstrap,
   controlledTab,
@@ -255,6 +251,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [codes, setCodes] = useState<any[]>([]);
   const [loadingCodes, setLoadingCodes] = useState<boolean>(false);
   const [showAddCodesModal, setShowAddCodesModal] = useState<boolean>(false);
+  const [isSubmittingAddCodes, setIsSubmittingAddCodes] = useState<boolean>(false);
   const [revealedCode, setRevealedCode] = useState<{ id: string; code: string } | null>(null);
 
   // Orders State
@@ -264,6 +261,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [resolvingOrder, setResolvingOrder] = useState<any>(null);
   const [resolveType, setResolveType] = useState<'REPLACE_CODE' | 'REFUND_CORE'>('REPLACE_CODE');
   const [resolveNote, setResolveNote] = useState<string>('');
+  const [isSubmittingResolveOrder, setIsSubmittingResolveOrder] = useState<boolean>(false);
 
   // Subaccounts State
   const [subaccounts, setSubaccounts] = useState<any[]>([]);
@@ -307,7 +305,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [regPhone, setRegPhone] = useState<string>('');
   const [regBankName, setRegBankName] = useState<string>('');
   const [regBankAccount, setRegBankAccount] = useState<string>('');
-  const [regBankAccountName, setRegBankAccountName] = useState<string>('');
+  const [regBankAccountName] = useState<string>('');
   const [regDescription, setRegDescription] = useState<string>('');
   const [regSupportHours, setRegSupportHours] = useState<string>('08:00 - 22:00');
   const [regWarranty, setRegWarranty] = useState<string>('');
@@ -1090,8 +1088,9 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   // Handle Add Codes
   const handleAddCodes = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedProductId || !rawCodesText.trim()) return;
+    if (!selectedProductId || !rawCodesText.trim() || isSubmittingAddCodes) return;
     setErrorMsg('');
+    setIsSubmittingAddCodes(true);
     try {
       const res = await fetch(`/api/seller/products/${selectedProductId}/codes`, {
         method: 'POST',
@@ -1110,6 +1109,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       }
     } catch {
       setErrorMsg(t('sellerCenterExt.serverConnectError'));
+    } finally {
+      setIsSubmittingAddCodes(false);
     }
   };
 
@@ -1155,7 +1156,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   // Handle Resolve Order Dispute
   const handleResolveOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resolvingOrder) return;
+    if (!resolvingOrder || isSubmittingResolveOrder) return;
+    setIsSubmittingResolveOrder(true);
     try {
       const res = await fetch(`/api/seller/orders/${resolvingOrder.id}/resolve-report`, {
         method: 'POST',
@@ -1177,6 +1179,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       }
     } catch {
       setErrorMsg(t('sellerCenterExt.serverConnectError'));
+    } finally {
+      setIsSubmittingResolveOrder(false);
     }
   };
 
@@ -1556,7 +1560,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     }
   };
 
-  const handleRevokeApiKey = async (keyId: string, keyName: string) => {
+  const handleRevokeApiKey = async (keyId: string, _keyName: string) => {
     if (!(await appConfirm(t('sellerApiKeys.revokeConfirm'), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/seller/api-keys/${keyId}`, {
@@ -1608,7 +1612,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     }
   };
 
-  const handleRevokeApp = async (authId: string, appName: string) => {
+  const handleRevokeApp = async (authId: string, _appName: string) => {
     if (!(await appConfirm(t('sellerApiKeys.revokeAppConfirm'), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/seller/apps/${authId}`, {
@@ -2904,7 +2908,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         </td>
                         <td className="p-3 text-right font-bold text-foreground">
                           <div>{formatSellerAmount(p.price_core)}</div>
-                          {p.original_price_core && (
+                          {Number(p.original_price_core || 0) > Number(p.price_core || 0) && (
                             <div className="text-[10px] text-muted-foreground line-through">
                               {formatSellerAmount(p.original_price_core)}
                             </div>
@@ -3087,7 +3091,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </div>
           }
         >
-          <SellerSponsoredManager onNotify={(msg) => setSuccessMsg(msg)} />
+          <SellerSponsoredManager onNotify={(msg: string) => setSuccessMsg(msg)} />
         </React.Suspense>
       )}
 
@@ -3446,7 +3450,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           {d.product_name}
                         </div>
                         <div className="text-[10px] text-amber-500 font-semibold mt-0.5">
-                          {Number(d.price_core).toLocaleString(localeTag)} Core
+                          {formatSellerAmount(Number(d.price_core || 0))}
                         </div>
                       </td>
 
@@ -3732,73 +3736,84 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         </div>
       )}
 
-      {/* Modal: Withdrawal Request (§8) */}
-      {showWithdrawModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-base font-bold flex items-center gap-2">
-                <Coins className="w-5 h-5 text-primary" /> {t('sellerCenterExt.withdrawModalTitle')}
-              </h4>
-              <button onClick={() => setShowWithdrawModal(false)}><X className="w-4 h-4" /></button>
-            </div>
+      {/* Modal: Withdrawal Request (§8 — AccessibleModalShell Top Layer) */}
+      <AccessibleModalShell
+        isOpen={showWithdrawModal}
+        onClose={() => setShowWithdrawModal(false)}
+        disableDismiss={isSubmittingWithdraw}
+        labelledBy="seller-withdraw-modal-title"
+        panelClassName="w-full max-w-sm max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <h4 id="seller-withdraw-modal-title" className="text-base font-bold flex items-center gap-2">
+            <Coins className="w-5 h-5 text-primary" /> {t('sellerCenterExt.withdrawModalTitle')}
+          </h4>
+          <button
+            type="button"
+            onClick={() => setShowWithdrawModal(false)}
+            disabled={isSubmittingWithdraw}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
+            aria-label={t('common.close')}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-            <div className="p-3.5 bg-muted/40 rounded-xl space-y-1.5 text-xs">
-              <div className="text-muted-foreground">{t('sellerCenterExt.currentAvailableBalanceLabel')}</div>
-              <div className="text-xl font-black text-emerald-500">
-                {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(localeTag)} Core
-              </div>
-              <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
-                {t('sellerCenterExt.beneficiaryAccountLabel')} <span className="font-bold text-foreground">{sellerData?.bank_name}</span> - <span className="font-mono font-bold text-foreground">{sellerData?.bank_account}</span> ({sellerData?.bank_account_name})
-              </div>
-            </div>
-
-            <form onSubmit={handleRequestWithdraw} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">{t('sellerCenterExt.withdrawAmountLabel')}</label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  max={Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0)}
-                  value={withdrawAmount}
-                  onChange={(e) => setWithdrawAmount(e.target.value)}
-                  placeholder={t('sellerCenterExt.withdrawAmountPlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono font-bold text-base focus:outline-none focus:border-primary"
-                />
-                <span className="text-[10px] text-muted-foreground mt-1 block">
-                  {t('sellerCenterExt.withdrawExchangeHint', {
-                    amount: formatCurrency(parseInt(withdrawAmount || '0', 10)),
-                  })}
-                </span>
-              </div>
-
-              <div className="p-2.5 bg-primary/10 border border-primary/20 rounded-xl text-[11px] text-primary">
-                {t('sellerCenterExt.withdrawThresholdNote', {
-                  threshold: financeData?.config?.withdraw_approval_threshold_core || 500,
-                })}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowWithdrawModal(false)}
-                  className="px-4 py-2 rounded-xl border border-border font-semibold hover:bg-muted"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingWithdraw}
-                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50"
-                >
-                  {isSubmittingWithdraw ? t('sellerCenterExt.submittingBtn') : t('sellerCenterExt.confirmPayoutBtn')}
-                </button>
-              </div>
-            </form>
+        <div className="p-3.5 bg-muted/40 rounded-xl space-y-1.5 text-xs">
+          <div className="text-muted-foreground">{t('sellerCenterExt.currentAvailableBalanceLabel')}</div>
+          <div className="text-xl font-black text-emerald-500">
+            {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(localeTag)} Core
+          </div>
+          <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
+            {t('sellerCenterExt.beneficiaryAccountLabel')} <span className="font-bold text-foreground">{sellerData?.bank_name}</span> - <span className="font-mono font-bold text-foreground">{sellerData?.bank_account}</span> ({sellerData?.bank_account_name})
           </div>
         </div>
-      )}
+
+        <form onSubmit={handleRequestWithdraw} className="space-y-4 text-xs">
+          <div>
+            <label className="block font-semibold mb-1">{t('sellerCenterExt.withdrawAmountLabel')}</label>
+            <input
+              type="number"
+              required
+              min={1}
+              max={Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0)}
+              value={withdrawAmount}
+              onChange={(e) => setWithdrawAmount(e.target.value)}
+              placeholder={t('sellerCenterExt.withdrawAmountPlaceholder')}
+              className="w-full px-3 py-2 rounded-xl border border-border bg-background font-mono font-bold text-base focus:outline-none focus:border-primary"
+            />
+            <span className="text-[10px] text-muted-foreground mt-1 block">
+              {t('sellerCenterExt.withdrawExchangeHint', {
+                amount: formatCurrency(parseInt(withdrawAmount || '0', 10)),
+              })}
+            </span>
+          </div>
+
+          <div className="p-2.5 bg-primary/10 border border-primary/20 rounded-xl text-[11px] text-primary">
+            {t('sellerCenterExt.withdrawThresholdNote', {
+              threshold: financeData?.config?.withdraw_approval_threshold_core || 500,
+            })}
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowWithdrawModal(false)}
+              disabled={isSubmittingWithdraw}
+              className="px-4 py-2 rounded-xl border border-border font-semibold hover:bg-muted cursor-pointer disabled:opacity-50"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingWithdraw}
+              className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50 cursor-pointer"
+            >
+              {isSubmittingWithdraw ? t('sellerCenterExt.submittingBtn') : t('sellerCenterExt.confirmPayoutBtn')}
+            </button>
+          </div>
+        </form>
+      </AccessibleModalShell>
 
       {/* Tab 6: Storefront Branding Studio & Staff Subaccounts (§6.5) */}
       {activeTab === 'settings' && (
@@ -4330,30 +4345,39 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-[720px] xl:min-w-0 w-full text-left text-xs border-collapse">
+                <table className="table-fixed min-w-[760px] lg:min-w-0 w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colName')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colPrefix')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colScope')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-center">{t('sellerApiKeysExt.colDevices')}</th>
-                      <th className="py-2.5 px-3 font-semibold">{t('sellerApiKeys.colLastUsed')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colCalls')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-center">{t('sellerApiKeys.colStatus')}</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">{t('sellerApiKeys.colActions')}</th>
+                      <th className="w-[15%] py-2.5 px-3 font-semibold overflow-hidden truncate" title={t('sellerApiKeys.colName')}>{t('sellerApiKeys.colName')}</th>
+                      <th className="w-[13%] py-2.5 px-3 font-semibold overflow-hidden truncate" title={t('sellerApiKeys.colPrefix')}>{t('sellerApiKeys.colPrefix')}</th>
+                      <th className="w-[11%] py-2.5 px-3 font-semibold overflow-hidden truncate" title={t('sellerApiKeys.colScope')}>{t('sellerApiKeys.colScope')}</th>
+                      <th className="w-[8%] py-2.5 px-3 font-semibold text-center overflow-hidden truncate" title={t('sellerApiKeysExt.colDevices')}>{t('sellerApiKeysExt.colDevices')}</th>
+                      <th className="w-[14%] py-2.5 px-3 font-semibold overflow-hidden truncate" title={t('sellerApiKeys.colLastUsed')}>{t('sellerApiKeys.colLastUsed')}</th>
+                      <th className="w-[8%] py-2.5 px-3 font-semibold text-right overflow-hidden truncate" title={t('sellerApiKeys.colCalls')}>{t('sellerApiKeys.colCalls')}</th>
+                      <th className="w-[9%] py-2.5 px-3 font-semibold text-center overflow-hidden truncate" title={t('sellerApiKeys.colStatus')}>{t('sellerApiKeys.colStatus')}</th>
+                      <th className="w-[22%] py-2.5 px-3 font-semibold text-right overflow-hidden truncate" title={t('sellerApiKeys.colActions')}>{t('sellerApiKeys.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
-                    {apiKeys.map((k) => (
+                    {apiKeys.map((k) => {
+                      const lastUsedLabel = k.last_used_at
+                        ? new Date(k.last_used_at).toLocaleString(localeTag)
+                        : t('sellerApiKeys.neverUsed');
+                      return (
                       <tr key={k.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                        <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">{k.name}</td>
-                        <td className="py-3 px-3">
-                          <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono font-bold text-primary text-[11px]">
+                        <td className="py-3 px-3 overflow-hidden font-bold text-slate-900 dark:text-white">
+                          <div className="truncate" title={k.name}>{k.name}</div>
+                        </td>
+                        <td className="py-3 px-3 overflow-hidden">
+                          <code
+                            className="inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono font-bold text-primary text-[11px]"
+                            title={k.key_prefix}
+                          >
                             {k.key_prefix}
                           </code>
                         </td>
-                        <td className="py-3 px-3">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                        <td className="py-3 px-3 overflow-hidden">
+                          <span className={`inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded text-[10px] font-semibold ${
                             k.scope === 'FULL' ? 'bg-primary/10 text-primary border border-primary/20' :
                             k.scope === 'READ_ONLY' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
                             k.scope === 'PRODUCTS' || k.scope === 'PRODUCTS_ONLY' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20' :
@@ -4367,7 +4391,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                              t('sellerApiKeys.scopeOrders')}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-center font-mono font-bold text-slate-900 dark:text-white">
+                        <td className="py-3 px-3 overflow-hidden text-center font-mono font-bold text-slate-900 dark:text-white">
                           <button
                             type="button"
                             onClick={() => openKeyDevicesModal(k)}
@@ -4377,24 +4401,28 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                             {Number(k.connected_devices || 0)}/{Number(k.max_devices || 1)}
                           </button>
                         </td>
-                        <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
-                          {k.last_used_at ? new Date(k.last_used_at).toLocaleString(localeTag) : t('sellerApiKeys.neverUsed')}
+                        <td className="py-3 px-3 overflow-hidden text-slate-500 dark:text-slate-400">
+                          <div className="truncate" title={lastUsedLabel}>
+                            {lastUsedLabel}
+                          </div>
                         </td>
-                        <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
-                          {Number(k.call_count ?? k.calls_count ?? 0).toLocaleString(localeTag)}
+                        <td className="py-3 px-3 overflow-hidden text-right font-mono font-bold text-slate-900 dark:text-white">
+                          <div className="truncate" title={Number(k.call_count ?? k.calls_count ?? 0).toLocaleString(localeTag)}>
+                            {Number(k.call_count ?? k.calls_count ?? 0).toLocaleString(localeTag)}
+                          </div>
                         </td>
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-3 px-3 overflow-hidden text-center">
                           {k.is_active ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
+                            <span className="inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
                               {t('sellerApiKeys.statusActive')}
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[10px] font-bold">
+                            <span className="inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[10px] font-bold">
                               {t('sellerApiKeys.statusRevoked')}
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-3 text-right">
+                        <td className="py-3 px-3 overflow-hidden text-right">
                           {k.is_active ? (
                             <div className="flex items-center justify-end gap-1.5 flex-wrap">
                               <button
@@ -4432,7 +4460,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           )}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -4640,15 +4669,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         }}
       />
 
-      {/* Modal: Confirm Product Deletion (In-app dialog replacing window.confirm) */}
-      {pendingDeleteProduct && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="seller-delete-product-title"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-          <div className="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      {/* Modal: Confirm Product Deletion (AccessibleModalShell Top Layer replacing window.confirm) */}
+      <AccessibleModalShell
+        isOpen={Boolean(pendingDeleteProduct)}
+        onClose={() => setPendingDeleteProduct(null)}
+        disableDismiss={Boolean(pendingDeleteProduct && deletingProductId === pendingDeleteProduct.id)}
+        labelledBy="seller-delete-product-title"
+        panelClassName="w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-500/40 shadow-2xl space-y-4"
+      >
+        {pendingDeleteProduct && (
+          <>
             <div className="flex items-center justify-between gap-2">
               <h3 id="seller-delete-product-title" className="text-base font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
                 <Trash2 className="w-5 h-5 shrink-0" />
@@ -4658,7 +4688,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 type="button"
                 onClick={() => setPendingDeleteProduct(null)}
                 disabled={deletingProductId === pendingDeleteProduct.id}
-                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
                 aria-label={t('common.close')}
               >
                 <X className="w-4 h-4" />
@@ -4692,20 +4722,32 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
 
-      {/* Modal: Update Tracking Number / Manual Service Handover */}
-      {fulfillingOrder && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      {/* Modal: Update Tracking Number / Manual Service Handover (AccessibleModalShell Top Layer) */}
+      <AccessibleModalShell
+        isOpen={Boolean(fulfillingOrder)}
+        onClose={() => setFulfillingOrder(null)}
+        disableDismiss={submittingFulfill}
+        labelledBy="seller-fulfill-order-title"
+        panelClassName="w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4"
+      >
+        {fulfillingOrder && (
+          <>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold flex items-center gap-2">
+              <h3 id="seller-fulfill-order-title" className="text-base font-bold flex items-center gap-2">
                 <Truck className="w-5 h-5 text-primary" />
                 <span>{t('sellerProductEditor.fulfillModalTitle')}</span>
               </h3>
-              <button type="button" onClick={() => setFulfillingOrder(null)}>
+              <button
+                type="button"
+                onClick={() => setFulfillingOrder(null)}
+                disabled={submittingFulfill}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
+                aria-label={t('common.close')}
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -4780,7 +4822,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setFulfillingOrder(null)}
-                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold cursor-pointer"
+                  disabled={submittingFulfill}
+                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {t('common.close')}
                 </button>
@@ -4793,105 +4836,134 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 </button>
               </div>
             </form>
-          </div>
+          </>
+        )}
+      </AccessibleModalShell>
+
+      {/* Modal: Import Codes Into Inventory (AccessibleModalShell Top Layer) */}
+      <AccessibleModalShell
+        isOpen={showAddCodesModal}
+        onClose={() => {
+          setErrorMsg('');
+          setShowAddCodesModal(false);
+        }}
+        disableDismiss={isSubmittingAddCodes}
+        labelledBy="seller-add-codes-title"
+        panelClassName="w-full max-w-lg max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <h3 id="seller-add-codes-title" className="text-base font-bold">{t('sellerCenterExt.restockModalTitle')}</h3>
+          <button
+            type="button"
+            onClick={() => { setErrorMsg(''); setShowAddCodesModal(false); }}
+            disabled={isSubmittingAddCodes}
+            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
+            aria-label={t('common.close')}
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
-      )}
 
-      {/* Modal: Import Codes Into Inventory */}
-      {showAddCodesModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">{t('sellerCenterExt.restockModalTitle')}</h3>
-              <button onClick={() => { setErrorMsg(''); setShowAddCodesModal(false); }}><X className="w-5 h-5" /></button>
+        {errorMsg && (
+          <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleAddCodes} className="space-y-4 text-xs">
+          <p className="text-muted-foreground">
+            {t('sellerCenterExt.restockModalDesc')}
+          </p>
+
+          <textarea
+            rows={8}
+            required
+            value={rawCodesText}
+            onChange={(e) => setRawCodesText(e.target.value)}
+            placeholder="CODE123&#10;GIFTCODE456&#10;VIP999"
+            className="w-full font-mono px-3.5 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:border-primary whitespace-pre overflow-x-auto"
+          />
+
+          <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-foreground">
+                {t('sellerCenterExt.restockPreviewCount', { count: parsedCodesPreview.length })}
+              </span>
+              {parsedCodesPreview.length > 0 && (
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                  {t('sellerCenterExt.restockUniqueCount', { count: new Set(parsedCodesPreview).size })}
+                </span>
+              )}
             </div>
-
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleAddCodes} className="space-y-4 text-xs">
-              <p className="text-muted-foreground">
-                {t('sellerCenterExt.restockModalDesc')}
-              </p>
-
-              <textarea
-                rows={8}
-                required
-                value={rawCodesText}
-                onChange={(e) => setRawCodesText(e.target.value)}
-                placeholder="CODE123&#10;GIFTCODE456&#10;VIP999"
-                className="w-full font-mono px-3.5 py-2.5 rounded-xl border border-border bg-background focus:outline-none focus:border-primary whitespace-pre overflow-x-auto"
-              />
-
-              <div className="p-3 rounded-xl bg-muted/40 border border-border space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-foreground">
-                    {t('sellerCenterExt.restockPreviewCount', { count: parsedCodesPreview.length })}
+            {parsedCodesPreview.length > 0 && (
+              <div className="max-h-24 overflow-y-auto flex flex-wrap gap-1.5">
+                {parsedCodesPreview.slice(0, 30).map((codeItem, idx) => (
+                  <span
+                    key={`${idx}_${codeItem}`}
+                    className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] text-foreground"
+                  >
+                    {idx + 1}. {codeItem}
                   </span>
-                  {parsedCodesPreview.length > 0 && (
-                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                      {t('sellerCenterExt.restockUniqueCount', { count: new Set(parsedCodesPreview).size })}
-                    </span>
-                  )}
-                </div>
-                {parsedCodesPreview.length > 0 && (
-                  <div className="max-h-24 overflow-y-auto flex flex-wrap gap-1.5">
-                    {parsedCodesPreview.slice(0, 30).map((codeItem, idx) => (
-                      <span
-                        key={`${idx}_${codeItem}`}
-                        className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] text-foreground"
-                      >
-                        {idx + 1}. {codeItem}
-                      </span>
-                    ))}
-                    {parsedCodesPreview.length > 30 && (
-                      <span className="text-[11px] text-muted-foreground self-center">
-                        +{parsedCodesPreview.length - 30} ...
-                      </span>
-                    )}
-                  </div>
+                ))}
+                {parsedCodesPreview.length > 30 && (
+                  <span className="text-[11px] text-muted-foreground self-center">
+                    +{parsedCodesPreview.length - 30} ...
+                  </span>
                 )}
               </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddCodesModal(false)}
-                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm"
-                >
-                  {t('sellerCenterExt.depositCodesNowBtn')}
-                </button>
-              </div>
-            </form>
+            )}
           </div>
-        </div>
-      )}
 
-      {/* Modal: Resolve Order Error Report (§6.3) */}
-      {resolvingOrder && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => { setErrorMsg(''); setShowAddCodesModal(false); }}
+              disabled={isSubmittingAddCodes}
+              className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmittingAddCodes}
+              className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {isSubmittingAddCodes ? t('common.loading') : t('sellerCenterExt.depositCodesNowBtn')}
+            </button>
+          </div>
+        </form>
+      </AccessibleModalShell>
+
+      {/* Modal: Resolve Order Error Report (§6.3 — AccessibleModalShell Top Layer) */}
+      <AccessibleModalShell
+        isOpen={Boolean(resolvingOrder)}
+        onClose={() => setResolvingOrder(null)}
+        disableDismiss={isSubmittingResolveOrder}
+        labelledBy="seller-resolve-order-title"
+        panelClassName="w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4"
+      >
+        {resolvingOrder && (
+          <>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-destructive flex items-center gap-2">
+              <h3 id="seller-resolve-order-title" className="text-base font-bold text-destructive flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5" /> {t('sellerCenterExt.resolveOrderModalTitle')}
               </h3>
-              <button onClick={() => setResolvingOrder(null)}><X className="w-5 h-5" /></button>
+              <button
+                type="button"
+                onClick={() => setResolvingOrder(null)}
+                disabled={isSubmittingResolveOrder}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
+                aria-label={t('common.close')}
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
               <div>{t('sellerCenterExt.orderLabel')} <strong>{resolvingOrder.order_code}</strong></div>
               <div>{t('sellerCenterExt.productLabel')} <strong>{resolvingOrder.product_name}</strong></div>
-              <div>{t('sellerCenterExt.priceLabel')} <strong>{resolvingOrder.price_core} Core</strong></div>
+              <div>{t('sellerCenterExt.priceLabel')} <strong>{formatSellerAmount(Number(resolvingOrder.price_core || 0))}</strong></div>
               <div>{t('sellerCenterExt.buyerReasonLabel')} <span className="text-destructive font-semibold">{resolvingOrder.report_reason === 'expired' ? t('sellerCenterExt.reportReasonExpired') : t('sellerCenterExt.reportReasonCannotRedeem')}</span></div>
               {resolvingOrder.report_note && <div>{t('sellerCenterExt.noteLabel')} {resolvingOrder.report_note}</div>}
             </div>
@@ -4906,10 +4978,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   payChannelUpper.includes('DIRECT_MOMO') ||
                   payChannelUpper.includes('DIRECT_CRYPTO') ||
                   payChannelUpper.includes('DIRECT_ALIPAY') ||
+                  payChannelUpper.includes('DIRECT_UNIVERSAL_QR') ||
+                  payChannelUpper.includes('UNIVERSAL_QR') ||
                   payChannelUpper.includes('QR_SEPAY') ||
                   payChannelUpper.includes('MOMO') ||
                   payChannelUpper.includes('CRYPTO_DIRECT') ||
-                  payChannelUpper.includes('ALIPAY_DIRECT');
+                  payChannelUpper.includes('CRYPTO_USDT') ||
+                  payChannelUpper.includes('ALIPAY_DIRECT') ||
+                  payChannelUpper.includes('ALIPAY') ||
+                  payChannelUpper.includes('ZALOPAY_DIRECT') ||
+                  payChannelUpper.includes('VNPAY_DIRECT');
                 const hideRefundCore = !platformWalletEnabled && isDirectGatewayOrder;
                 return (
                   <div className="space-y-1.5">
@@ -4918,7 +4996,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setResolveType('REPLACE_CODE')}
-                        className={`p-3 rounded-xl border text-center font-bold ${
+                        className={`p-3 rounded-xl border text-center font-bold cursor-pointer ${
                           resolveType === 'REPLACE_CODE'
                             ? 'bg-primary/10 border-primary text-primary'
                             : 'border-border bg-background'
@@ -4930,7 +5008,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setResolveType('REFUND_CORE')}
-                          className={`p-3 rounded-xl border text-center font-bold ${
+                          className={`p-3 rounded-xl border text-center font-bold cursor-pointer ${
                             resolveType === 'REFUND_CORE'
                               ? 'bg-destructive/10 border-destructive text-destructive'
                               : 'border-border bg-background'
@@ -4964,38 +5042,52 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setResolvingOrder(null)}
-                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
+                  disabled={isSubmittingResolveOrder}
+                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {t('common.close')}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-destructive text-white font-bold shadow-sm"
+                  disabled={isSubmittingResolveOrder}
+                  className="px-5 py-2 rounded-xl bg-destructive text-white font-bold shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {t('sellerCenterExt.confirmResolutionBtn')}
+                  {isSubmittingResolveOrder ? t('sellerCenterExt.submittingBtn') : t('sellerCenterExt.confirmResolutionBtn')}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
 
-      {/* Modal: Respond to Marketplace Dispute (§B) */}
-      {respondingDispute && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4 animate-scale-in">
+      {/* Modal: Respond to Marketplace Dispute (§B — AccessibleModalShell Top Layer) */}
+      <AccessibleModalShell
+        isOpen={Boolean(respondingDispute)}
+        onClose={() => setRespondingDispute(null)}
+        disableDismiss={isSubmittingDisputeResp}
+        labelledBy="seller-respond-dispute-title"
+        panelClassName="w-full max-w-md max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl text-slate-900 dark:text-slate-100 space-y-4 animate-scale-in"
+      >
+        {respondingDispute && (
+          <>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
+              <h3 id="seller-respond-dispute-title" className="text-base font-bold flex items-center gap-2 text-foreground">
                 <ShieldAlert className="w-5 h-5 text-primary" /> {t('sellerCenterExt.respondDisputeModalTitle')}
               </h3>
-              <button onClick={() => setRespondingDispute(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
+              <button
+                type="button"
+                onClick={() => setRespondingDispute(null)}
+                disabled={isSubmittingDisputeResp}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer disabled:opacity-50"
+                aria-label={t('common.close')}
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
               <div>{t('sellerCenterExt.disputeIdLabel')} <strong className="font-mono text-primary-light">{respondingDispute.id}</strong></div>
-              <div>{t('sellerCenterExt.orderLabel')} <strong className="font-mono">{respondingDispute.order_code}</strong> ({Number(respondingDispute.price_core).toLocaleString(localeTag)} Core)</div>
+              <div>{t('sellerCenterExt.orderLabel')} <strong className="font-mono">{respondingDispute.order_code}</strong> ({formatSellerAmount(Number(respondingDispute.price_core || 0))})</div>
               <div>{t('sellerCenterExt.packageLabel')} <strong>{respondingDispute.product_name}</strong></div>
               <div>{t('sellerCenterExt.customerLabel')} <strong>{respondingDispute.buyer_username || t('sellerCenterExt.customerFallback')}</strong></div>
               <div>{t('sellerCenterExt.disputeReasonLabel')} <span className="text-destructive font-semibold">
@@ -5043,22 +5135,23 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setRespondingDispute(null)}
-                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold"
+                  disabled={isSubmittingDisputeResp}
+                  className="px-4 py-2 rounded-xl border border-border hover:bg-muted font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {t('common.close')}
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingDisputeResp}
-                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50 transition-opacity"
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm disabled:opacity-50 transition-opacity cursor-pointer"
                 >
                   {isSubmittingDisputeResp ? t('sellerCenterExt.submittingBtn') : t('sellerCenterExt.submitResponseBtn')}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModalShell>
 
       {/* Modal: Create New API Key (AccessibleModalShell Top Layer) */}
       <AccessibleModalShell

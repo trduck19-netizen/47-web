@@ -56,6 +56,7 @@ import {
 } from '../../i18n/storefrontMultilangText';
 import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from '../../hooks/useShopRiskCheck';
 import { useBrand } from '../../context/BrandContext';
+import type { ProductRestoreFocusRequest } from '../../utils/authReturnContext';
 import { groupStoreProductsByGame } from '../../utils/productPackageUtils';
 import { getLocalizedSellerIndustryLabel } from '../../config/sellerIndustries';
 import { presentStorefrontProductCard } from '../../utils/productCardPresenter';
@@ -180,6 +181,8 @@ interface UniversalMallViewProps {
   onDirectCheckout?: (product: StoreProduct, packageVariant?: ProductPackageVariant | null, quantity?: number) => void;
   pageProduct?: StoreProduct | null;
   pageProductLoading?: boolean;
+  restoreFocusRequest?: ProductRestoreFocusRequest | null;
+  onRestoreFocusApplied?: () => void;
   onOpenAuthFromProduct?: (ctx?: { product: any; packageId: string | null; triggerSlot: any; descExpanded?: boolean }) => void;
   onNavigateToProductPage?: (product: StoreProduct) => void;
   onOpenShareProduct?: (product: StoreProduct, e?: React.MouseEvent) => void;
@@ -325,6 +328,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   onDirectCheckout,
   pageProduct,
   pageProductLoading = false,
+  restoreFocusRequest,
+  onRestoreFocusApplied,
   onOpenAuthFromProduct,
   onNavigateToProductPage,
   onOpenShareProduct,
@@ -4203,8 +4208,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 {subView === 'account' && t('mall.breadcrumb.account')}
                 {subView === 'missions' && t('mall.breadcrumb.missions')}
                 {subView === 'telegram' && t('mall.breadcrumb.telegram')}
-                {subView === 'terms' && t('mall.breadcrumb.terms')}
-                {subView === 'privacy' && t('mall.breadcrumb.privacy')}
               </span>
             </div>
           </div>
@@ -4275,6 +4278,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 displayMode="page"
                 product={pageProduct}
                 currentUser={currentUser}
+                restoreFocusRequest={restoreFocusRequest}
+                onRestoreFocusApplied={onRestoreFocusApplied}
                 onOpenAuth={onOpenAuthFromProduct}
                 onOpenShare={onOpenShareProduct}
                 onFindSimilar={onFindSimilar}
@@ -5099,6 +5104,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           shopBrand.name;
 
         return (
+          <div className={subView === 'product-detail' ? 'pb-[68px] lg:pb-0' : undefined}>
           <MallFooter
             isDark={isShopeeDark}
             shopBrand={shopBrand}
@@ -5185,6 +5191,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             }}
             onOpenDownloadApp={onOpenDownloadApp}
           />
+          </div>
         );
       })()}
 

@@ -27,26 +27,40 @@ export function buildLanguageSeoUrls(params: {
   const stripped = rawPath.replace(/^\/(?:vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
   const cleanPath = stripped ? (stripped.startsWith('/') ? stripped : `/${stripped}`) : '/';
 
+  // Product routes map reciprocally between EN `/product/:id` and non-EN `/{lang}/san-pham/:id`
+  // (matching functions/_worker.ts:2948-2957 and strictly excluding /san-pham-cam-ban).
+  const productRelMatch = !/^\/san-pham-cam-ban(?:\/|$)/i.test(cleanPath)
+    ? /^\/(?:san-pham|product)\/([^/?#]+)\/?$/i.exec(cleanPath)
+    : null;
+
   const buildLocalizedPath = (code: string): string => {
+    if (productRelMatch) {
+      const pidSeg = productRelMatch[1];
+      return !code || code === DEFAULT_LANGUAGE
+        ? `/product/${pidSeg}`
+        : `/${code}/san-pham/${pidSeg}`;
+    }
     if (!code || code === DEFAULT_LANGUAGE) return cleanPath;
     return cleanPath === '/' ? `/${code}/` : `/${code}${cleanPath}`;
   };
 
   const activeCode = /^(vi|en|zh|lo|th|ru)$/i.test(language) ? language.toLowerCase() : DEFAULT_LANGUAGE;
   const hasExplicitEnPrefix = /^\/en(?:\/|$)/i.test(currentPathname || rawPath);
+  // Canonicalize `/en/product/:id` -> `/product/:id` (matching SSR SEO-01), while preserving `/en/*` on non-product routes
   const canonicalPath =
-    activeCode === 'en' && hasExplicitEnPrefix
+    !productRelMatch && activeCode === 'en' && hasExplicitEnPrefix
       ? (cleanPath === '/' ? '/en/' : `/en${cleanPath}`)
       : buildLocalizedPath(activeCode);
 
+  const defaultPath = productRelMatch ? `/product/${productRelMatch[1]}` : cleanPath;
   const alternates: Array<{ hreflang: string; href: string }> = SEO_HREFLANG_CODES.map((code) => ({
     hreflang: code,
     href: `${origin}${buildLocalizedPath(code)}`,
   }));
-  alternates.push({ hreflang: 'x-default', href: `${origin}${cleanPath}` });
+  alternates.push({ hreflang: 'x-default', href: `${origin}${defaultPath}` });
 
   return {
-    cleanPath,
+    cleanPath: defaultPath,
     canonicalHref: `${origin}${canonicalPath}`,
     alternates,
   };
@@ -75,7 +89,7 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
-    // 1. Update document.title from active language & Brand SSOT (preserving unread count prefix if present)
+    // 1. Update document.title from active language & Brand SSOT (single authoritative writer for unread prefix)
     const brandTaglineOverride = pickCmsLocaleOverride(language, brand.taglineVi, brand.taglineEn);
     const localizedHomeTitle = t('mall.pageTitles.home');
     const baseTitle =
@@ -85,9 +99,11 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
         : localizedHomeTitle && localizedHomeTitle !== 'home'
           ? localizedHomeTitle
           : `${brand.brandName} - ${brand.taglineEn}`);
-    const unreadPrefixMatch = document.title.match(/^(\(\d+\+?\)\s+)/);
+    const explicitUnreadPrefix = title ? title.match(/^(\(\d+\+?\)\s+)/)?.[1] || '' : '';
+    const fallbackDocUnreadPrefix = !title ? document.title.match(/^(\(\d+\+?\)\s+)/)?.[1] || '' : '';
+    const activeUnreadPrefix = explicitUnreadPrefix || fallbackDocUnreadPrefix;
     const cleanBaseTitle = baseTitle.replace(/^\(\d+\+?\)\s+/, '');
-    document.title = unreadPrefixMatch ? `${unreadPrefixMatch[1]}${cleanBaseTitle}` : cleanBaseTitle;
+    document.title = activeUnreadPrefix ? `${activeUnreadPrefix}${cleanBaseTitle}` : cleanBaseTitle;
 
     // 2. Update meta description
     const localizedHomeDesc = t('mall.pageTitles.homeMetaDesc');

@@ -27,7 +27,7 @@
       "type": "FOOTER",
       "extraData": {
         "brandTitle": "Pine Universal Mall",
-        "brandLogo": "/logo.png",
+        "brandLogo": "/logo.webp",
         "badge1Text": "Cloudflare Pages & D1",
         "badge1Visible": false,
         "badge2Text": "24/7 Realtime Sync",
@@ -88,8 +88,8 @@
       "isActive": true,
       "type": "BRANDING",
       "extraData": {
-        "logoUrl": "/logo.png",
-        "avatarUrl": "/logo.png",
+        "logoUrl": "/logo.webp",
+        "avatarUrl": "/logo.webp",
         "backgroundUrl": "",
         "backgroundStyle": "ambient",
         "backgroundOpacity": 0.35,

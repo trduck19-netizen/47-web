@@ -1,4 +1,5 @@
-import { ensureMarketplaceSchema } from '../../../services/d1_service';
+import { getCatalogEpoch, matchesIfNoneMatch } from '../../../services/cache_service';
+import { getPublicReadDb } from '../../../services/d1_read_replica_service';
 
 interface Env {
   DB: D1Database;
@@ -7,9 +8,13 @@ interface Env {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, If-None-Match',
+  'Access-Control-Expose-Headers': 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Build-Id',
   'Content-Type': 'application/json; charset=utf-8',
 };
+
+const MAX_STORE_PRODUCTS_LIMIT = 200;
+const D1_IN_PARAM_CHUNK_SIZE = 80;
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -17,14 +22,63 @@ export const onRequestOptions: PagesFunction = async () => {
 
 // GET: Public store product listing (§6.1: never expose real stock counts)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { env, params } = context;
+  const { request, env, params } = context;
   try {
-    await ensureMarketplaceSchema(env.DB);
+    const readDb = getPublicReadDb(env) || env.DB;
+    if (!readDb) {
+      return new Response(
+        JSON.stringify({ success: false, error: 'D1 Database is not configured.' }),
+        { status: 500, headers: CORS_HEADERS }
+      );
+    }
+
     const slug = (params.slug as string || '').toLowerCase().trim();
+    const reqHeaders = request?.headers;
+    const urlObj = request?.url ? new URL(request.url) : null;
+    const rawLimitParam = urlObj?.searchParams.get('limit') ?? null;
+    const parsedLimit = rawLimitParam !== null ? Number.parseInt(rawLimitParam, 10) : MAX_STORE_PRODUCTS_LIMIT;
+    const effectiveLimit = Number.isFinite(parsedLimit)
+      ? Math.max(1, Math.min(MAX_STORE_PRODUCTS_LIMIT, parsedLimit))
+      : MAX_STORE_PRODUCTS_LIMIT;
+
+    const hasIfNoneMatch = Boolean(reqHeaders?.get('If-None-Match'));
+    const explicitBypass = Boolean(urlObj?.searchParams.has('fresh') || urlObj?.searchParams.has('nocache'));
+    const bypassCache =
+      explicitBypass ||
+      (!hasIfNoneMatch && Boolean(reqHeaders?.get('Cache-Control')?.includes('no-cache')));
+    const currentEpoch = await getCatalogEpoch(
+      readDb,
+      bypassCache ? { bypassMicroCache: true } : undefined
+    );
+    const etag = `W/"store-prods-${encodeURIComponent(slug)}-${effectiveLimit}-${currentEpoch}"`;
+    const publicCacheControl = bypassCache
+      ? 'no-cache, no-store, must-revalidate'
+      : 'public, max-age=15, stale-while-revalidate=60';
+
+    if (!bypassCache && matchesIfNoneMatch(reqHeaders?.get('If-None-Match') ?? null, etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ...CORS_HEADERS,
+          'Cache-Control': publicCacheControl,
+          'ETag': etag,
+          'X-Catalog-Epoch': currentEpoch,
+          'X-Cache-Status': 'NOT-MODIFIED',
+        },
+      });
+    }
+
+    const responseCacheHeaders = {
+      ...CORS_HEADERS,
+      'Cache-Control': publicCacheControl,
+      'ETag': etag,
+      'X-Catalog-Epoch': currentEpoch,
+      'X-Cache-Status': bypassCache ? 'BYPASS' : 'DYNAMIC',
+    };
 
     let seller: any = null;
     try {
-      seller = await env.DB
+      seller = await readDb
         .prepare(
           "SELECT id, name, slug, avatar_url, COALESCE(reputation_score, 100) AS reputation_score, status, is_vacation FROM sellers WHERE slug = ? AND deleted_at IS NULL LIMIT 1"
         )
@@ -32,7 +86,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         .first<any>();
     } catch (err: any) {
       if (!/avatar_url|reputation_score/i.test(String(err?.message || ''))) throw err;
-      seller = await env.DB
+      seller = await readDb
         .prepare(
           "SELECT id, name, slug, NULL AS avatar_url, 100 AS reputation_score, status, is_vacation FROM sellers WHERE slug = ? AND deleted_at IS NULL LIMIT 1"
         )
@@ -55,11 +109,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           products: [],
           message: 'Store is currently on vacation.',
         }),
-        { status: 200, headers: CORS_HEADERS }
+        { status: 200, headers: responseCacheHeaders }
       );
     }
 
-    const products = await env.DB
+    const products = await readDb
       .prepare(`
         SELECT 
           sp.id, sp.seller_id, sp.game_slug, sp.game_name,
@@ -90,12 +144,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         LEFT JOIN sellers s_orig ON sp.origin_seller_id = s_orig.id
         WHERE sp.seller_id = ? AND sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL
         ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC
+        LIMIT ?
       `)
-      .bind(seller.id)
+      .bind(seller.id, effectiveLimit)
       .all<any>();
 
     const rawRows = products.results || [];
-    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts (0 N+1, safe if tables absent in minimal fixtures)
+    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts in <= 80-param chunks (D1 caps bind params at 100)
     const r2DeliveryModeByProd = new Map<string, string>();
     const activeReleaseCountByProd = new Map<string, number>();
     if (rawRows.length > 0) {
@@ -103,27 +158,35 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         new Set(rawRows.map((p: any) => String(p.origin_product_id || p.id || '').trim()).filter(Boolean))
       );
       if (targetProdIds.length > 0) {
-        const ph = targetProdIds.map(() => '?').join(', ');
-        const [dcRes, relRes] = await Promise.all([
-          env.DB.prepare(
-            `SELECT product_id, delivery_mode FROM seller_product_digital_configs WHERE product_id IN (${ph})`
-          )
-            .bind(...targetProdIds)
-            .all<{ product_id: string; delivery_mode?: string }>()
-            .catch(() => ({ results: [] })),
-          env.DB.prepare(
-            `SELECT product_id, COUNT(*) AS cnt FROM seller_product_releases WHERE product_id IN (${ph}) AND status = 'ACTIVE' GROUP BY product_id`
-          )
-            .bind(...targetProdIds)
-            .all<{ product_id: string; cnt: number }>()
-            .catch(() => ({ results: [] })),
-        ]);
-        for (const row of dcRes?.results || []) {
-          if (row?.product_id) r2DeliveryModeByProd.set(String(row.product_id), String(row.delivery_mode || '').toUpperCase());
+        const chunks: string[][] = [];
+        for (let i = 0; i < targetProdIds.length; i += D1_IN_PARAM_CHUNK_SIZE) {
+          chunks.push(targetProdIds.slice(i, i + D1_IN_PARAM_CHUNK_SIZE));
         }
-        for (const row of relRes?.results || []) {
-          if (row?.product_id) activeReleaseCountByProd.set(String(row.product_id), Number(row.cnt || 0));
-        }
+        await Promise.all(
+          chunks.map(async (chunk) => {
+            const ph = chunk.map(() => '?').join(', ');
+            const [dcRes, relRes] = await Promise.all([
+              readDb.prepare(
+                `SELECT product_id, delivery_mode FROM seller_product_digital_configs WHERE product_id IN (${ph})`
+              )
+                .bind(...chunk)
+                .all<{ product_id: string; delivery_mode?: string }>()
+                .catch(() => ({ results: [] })),
+              readDb.prepare(
+                `SELECT product_id, COUNT(*) AS cnt FROM seller_product_releases WHERE product_id IN (${ph}) AND status = 'ACTIVE' GROUP BY product_id`
+              )
+                .bind(...chunk)
+                .all<{ product_id: string; cnt: number }>()
+                .catch(() => ({ results: [] })),
+            ]);
+            for (const row of dcRes?.results || []) {
+              if (row?.product_id) r2DeliveryModeByProd.set(String(row.product_id), String(row.delivery_mode || '').toUpperCase());
+            }
+            for (const row of relRes?.results || []) {
+              if (row?.product_id) activeReleaseCountByProd.set(String(row.product_id), Number(row.cnt || 0));
+            }
+          })
+        );
       }
     }
 
@@ -228,7 +291,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         is_vacation: false,
         products: safeProducts,
       }),
-      { status: 200, headers: CORS_HEADERS }
+      { status: 200, headers: responseCacheHeaders }
     );
   } catch (err: any) {
     return new Response(

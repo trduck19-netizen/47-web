@@ -149,10 +149,10 @@ export async function generateDynamicSitemapXml(
     try {
       const [gwRes, sellersRes, sellerProductsRes] = await Promise.allSettled([
         env.DB.prepare(
-          "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') AND COALESCE(is_active, 1) = 1"
+          "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') AND COALESCE(is_active, 1) = 1 ORDER BY COALESCE(updated_at, start_time, created_at) DESC LIMIT 500"
         ).all<any>().catch(async () =>
           await env.DB!.prepare(
-            "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED')"
+            "SELECT id, created_at, updated_at, start_time FROM giveaways WHERE UPPER(COALESCE(status, 'ACTIVE')) NOT IN ('DELETED', 'ENDED', 'PAUSED', 'CLOSED') LIMIT 500"
           ).all<any>()
         ),
 
@@ -237,8 +237,15 @@ export async function generateDynamicSitemapXml(
     const pTime = parseDateMs(pRow?.updated_at);
     if (pTime > latestMarketplaceTime) latestMarketplaceTime = pTime;
     const pLastmod = formatDate(pTime, todayStr);
+    const encodedPid = encodeURIComponent(pId);
     sellerProductUrls.push({
-      loc: `${BASE_URL}/store?pkg=${encodeURIComponent(pId)}`,
+      loc: `${BASE_URL}/product/${encodedPid}`,
+      lastmod: pLastmod,
+      changefreq: 'daily',
+      priority: '0.8',
+    });
+    sellerProductUrls.push({
+      loc: `${BASE_URL}/vi/san-pham/${encodedPid}`,
       lastmod: pLastmod,
       changefreq: 'daily',
       priority: '0.75',

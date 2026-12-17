@@ -73,3 +73,7 @@
 
 /
   Cache-Control: public, max-age=0, must-revalidate
+
+/openapi/*
+  Cache-Control: public, max-age=300
+  Access-Control-Allow-Origin: *

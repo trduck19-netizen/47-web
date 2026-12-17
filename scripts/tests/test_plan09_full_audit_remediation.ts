@@ -1,10 +1,10 @@
 /**
- * Suite #132 — PLAN-09 Full-Site 9-Layer Audit Remediation (Wave A P0/P1 + Wave B Extension Point)
+ * Suite #132 — PLAN-09 Full-Site 9-Layer Audit Remediation (Wave A P0/P1 + Wave B Perf/SEO/UI/i18n/CI)
  *
  * Uses `createProdSchemaD1Harness()` backed by real production DDL (`schema/d1_prod_schema.sql`)
  * with 100% `finally` cleanup (`raw.close()`). Zero invented SQLite column names.
  *
- * Wave A Coverage:
+ * Wave A Coverage (T1..T6):
  *  - T1 (SEC-01 & SEC-07): `/api/sync` sensitive key guard (GET & POST), `temporary-token.ts`
  *    short-secret 503 + hash-only storage, unauth `push_real_event` `BUY_PRODUCT` 401.
  *  - T2 (SEC-05 & SEC-12a): All 6 locked/disabled webhook receivers (`sepay`, `qr`, `momo`,
@@ -29,12 +29,29 @@
  *    double-restock guard; `warranty_hours = 0` preserved across MCP, `/llms.txt`, and Telegram
  *    `rp:`/`rpr:`; `bw:start:` `AWAIT_SLIP` lock & `x:` session clear; `r:` multi-qty + `R2_FILE` `dl:`;
  *    legacy callbacks `<= 64B` UTF-8.
+ *
+ * Wave B Coverage (T7..T10):
+ *  - T7 (PERF-01 & PERF-02): 125 `R2_FILE` store products under strict `<= 100` D1 bind-param cap,
+ *    0 DDL calls on GET, `?limit=` clamping, catalog-epoch `ETag` + `304`, and epoch invalidation.
+ *  - T8 (SEO-01..04 & I18N-01a): Canonical product paths, reciprocal 6-lang + `x-default` `hreflang`,
+ *    `R2_FILE` active/archived JSON-LD availability, `products` slug fallback, zero-price title,
+ *    `/san-pham-cam-ban` exclusion, dynamic & static sitemaps, `/openapi/*` headers, neutral legal links.
+ *  - T9 (UI-01..07, BIZ-01 FE, BIZ-05 FE, I18N-02/03): `/logo.webp` + `onerror = null`, 3-status
+ *    refunded masking in `MyReceivedCodesModal`, `ProductDetailModal` currency/sticky/z-index/SPA title,
+ *    `SellerCenterView` `AccessibleModalShell` + direct gateways + `table-fixed`, `CinematicAuthShell`
+ *    `visibility: hidden` + `inert`, `ProductReviewsSection` + 6-lang `starsLabel` & `common.refresh`.
+ *  - T10 (CI-01..06): Zero `@capacitor/*`/`@types/*` in `dependencies`, `ci-docs-guardrails.yml`,
+ *    `ci-deploy-pages.yml` `timeout-minutes: 25` + `check:log-hygiene` + `verify-pages-release` order,
+ *    and `run-release-verification.mjs` `VITE_GOOGLE_CLIENT_ID` + `noVietnamese`/`hooks`/`guardrails`.
  */
 
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 
+import worker from '../../functions/_worker';
 import * as syncApi from '../../functions/api/sync';
 import * as tempTokenApi from '../../functions/api/admin/temporary-token';
 import * as sepayWebhookApi from '../../functions/api/webhooks/sepay/seller/[sellerId]';
@@ -51,6 +68,8 @@ import * as orderStatusApi from '../../functions/api/orders/status';
 import * as disputeApi from '../../functions/api/seller-orders/[id]/dispute';
 import * as sellerProductsIndexApi from '../../functions/api/seller/products/index';
 import * as sellerProductsIdApi from '../../functions/api/seller/products/[id]';
+import * as storeProductsPublicApi from '../../functions/api/stores/[slug]/products';
+import * as productDetailPublicApi from '../../functions/api/products/[id]';
 
 import {
   createSignedToken,
@@ -58,6 +77,14 @@ import {
   hashPasswordPBKDF2,
   verifyTemporaryAuditToken,
 } from '../../functions/services/auth_service';
+import {
+  bumpCatalogEpoch,
+  resetCatalogEpochMicroCacheForTests,
+  shouldBumpCatalogEpoch,
+} from '../../functions/services/cache_service';
+import { DEFAULT_BRAND_IDENTITY } from '../../functions/services/brand_service';
+import { resolveSeoEntityMetadata } from '../../functions/routes/seo_entity_resolvers';
+import { buildLanguageSeoUrls } from '../../src/components/seo/LanguageSeoHead';
 import { computeSha256 } from '../../functions/services/mission_service';
 import { encryptCode, hashCode } from '../../functions/services/marketplace_service';
 import {
@@ -103,6 +130,10 @@ import {
   resetSellerTelegramSchemaCacheForTest,
   type SellerTelegramBotRow,
 } from '../../functions/services/seller_telegram_bot_service';
+
+const REPO_ROOT = process.cwd();
+const readRepoFile = (relPath: string): string =>
+  fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 
 const ORIGIN = 'https://universal-mall-shop.pages.dev';
 const TEST_JWT_SECRET = 'synthetic_plan09_jwt_secret_key_for_regression_suite_01';
@@ -2481,18 +2512,865 @@ async function runT6(): Promise<void> {
 }
 
 // ============================================================================
-// WAVE B REGRESSION ASSERTIONS EXTENSION POINT
-// (Append Wave B T7+ checks here without modifying T1..T6 above.)
+// WAVE B REGRESSION ASSERTIONS (T7..T10)
 // ============================================================================
 
+// ============================================================================
+// T7: PERF-01 & PERF-02 — 125 R2_FILE products under <=100 D1 bind-param cap, 0 DDL, ETag/304 & epoch bump
+// ============================================================================
+async function runT7(): Promise<void> {
+  await runStep(
+    'T7 (PERF-01 & PERF-02): 125 R2_FILE products pass strict <=100 D1 bind-param cap with 0 DDL on GET, ?limit= clamp, ETag/304 & epoch invalidation',
+    async () => {
+      await withProdDb(async (db, raw) => {
+        const nowIso = new Date().toISOString();
+        const sellerId = 'sel_p09_perf';
+        const storeSlug = 'shop-p09-perf';
+
+        raw
+          .prepare(
+            `INSERT INTO members (id, username, full_name, email, password_hash, role, balance, status, created_at)
+             VALUES ('mem_p09_perf', 'p09perf', 'Perf Owner', 'perf@test.local', 'h', 'USER', 0, 'ACTIVE', ?)`
+          )
+          .run(nowIso);
+        raw
+          .prepare(
+            `INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score, is_vacation, created_at, updated_at)
+             VALUES (?, 'mem_p09_perf', 'Perf 125 Store', ?, 'ACTIVE', 98, 0, ?, ?)`
+          )
+          .run(sellerId, storeSlug, nowIso, nowIso);
+        raw
+          .prepare(
+            `INSERT OR REPLACE INTO system_settings (key, value, updated_at)
+             VALUES ('wcg_catalog_epoch_v1', '1799000000001', ?)`
+          )
+          .run(nowIso);
+
+        // Seed 125 active R2_FILE products + digital configs + active releases
+        const insertProd = raw.prepare(
+          `INSERT INTO seller_products (
+             id, seller_id, game_slug, name, cover_url, price_core, stock_quantity,
+             status, is_paused, product_type, fulfillment_mode, created_at, updated_at
+           ) VALUES (?, ?, 'software', ?, '/logo.webp', 49000, 0, 'APPROVED', 0, 'digital', 'R2_FILE', ?, ?)`
+        );
+        const insertCfg = raw.prepare(
+          `INSERT INTO seller_product_digital_configs (product_id, seller_id, delivery_mode, warranty_hours, created_at, updated_at)
+           VALUES (?, ?, 'R2_FILE', 24, ?, ?)`
+        );
+        const insertRel = raw.prepare(
+          `INSERT INTO seller_product_releases (
+             id, product_id, seller_id, version, file_name, r2_key, content_type,
+             file_size_bytes, sha256_hex, status, created_at, updated_at
+           ) VALUES (?, ?, ?, '1.0.0', 'pkg.zip', ?, 'application/zip', 1024, 'deadbeef', 'ACTIVE', ?, ?)`
+        );
+
+        raw.exec('BEGIN');
+        try {
+          for (let i = 1; i <= 125; i++) {
+            const pid = `sp_p09_r2_${String(i).padStart(3, '0')}`;
+            insertProd.run(pid, sellerId, `R2 Asset #${i}`, nowIso, nowIso);
+            insertCfg.run(pid, sellerId, nowIso, nowIso);
+            insertRel.run(`rel_p09_perf_${i}`, pid, sellerId, `releases/${sellerId}/${pid}.zip`, nowIso, nowIso);
+          }
+          raw.exec('COMMIT');
+        } catch (err) {
+          raw.exec('ROLLBACK');
+          throw err;
+        }
+
+        // Wrap DB to strictly enforce Cloudflare D1's <=100 bound-param limit and count DDL statements
+        let maxBindParams = 0;
+        let ddlCalls = 0;
+        const auditedDb = {
+          prepare(sql: string) {
+            if (/^\s*CREATE\s+TABLE\b/i.test(sql) || /^\s*ALTER\s+TABLE\b/i.test(sql)) {
+              ddlCalls += 1;
+            }
+            const baseStmt = db.prepare(sql);
+            return {
+              ...baseStmt,
+              bind(...args: unknown[]) {
+                if (args.length > 100) {
+                  throw new Error(`D1_ERROR: too many SQL bound parameters (${args.length} > 100)`);
+                }
+                if (args.length > maxBindParams) maxBindParams = args.length;
+                return baseStmt.bind(...args);
+              },
+            };
+          },
+          batch: (stmts: any[]) => db.batch(stmts),
+          exec(sql: string) {
+            if (/\bCREATE\s+TABLE\b|\bALTER\s+TABLE\b/i.test(sql)) ddlCalls += 1;
+            return db.exec(sql);
+          },
+        } as unknown as D1Database;
+
+        const env: any = { DB: auditedDb };
+        resetCatalogEpochMicroCacheForTests(auditedDb);
+
+        // 7a. GET /api/stores/:slug/products (all 125 active R2_FILE products)
+        const listRes = await storeProductsPublicApi.onRequestGet({
+          params: { slug: storeSlug },
+          request: new Request(`${ORIGIN}/api/stores/${storeSlug}/products`, { method: 'GET' }),
+          env,
+        } as any);
+        assert.equal(listRes.status, 200, 'GET /api/stores/:slug/products must return 200 for 125 products');
+        assert.equal(ddlCalls, 0, 'GET /api/stores/:slug/products must execute 0 DDL statements');
+        assert.ok(maxBindParams <= 100, `Bound params must stay <= 100, got ${maxBindParams}`);
+        assert.equal(
+          listRes.headers.get('Cache-Control'),
+          'public, max-age=15, stale-while-revalidate=60',
+          'Store products GET must emit public SWR Cache-Control'
+        );
+        const listEtag = listRes.headers.get('ETag');
+        assert.ok(listEtag && listEtag.startsWith('W/"store-prods-'), `Expected weak ETag, got ${listEtag}`);
+
+        const listJson: any = await listRes.json();
+        assert.equal(listJson.products.length, 125, 'All 125 active R2_FILE products must be returned');
+        assert.equal(
+          listJson.products.every((p: any) => p.has_stock === true),
+          true,
+          'Every active R2_FILE product across chunked IN queries must report has_stock === true'
+        );
+
+        // 7b. ?limit=20 clamping + distinct ETag + 304 Not Modified on If-None-Match
+        const limitedRes = await storeProductsPublicApi.onRequestGet({
+          params: { slug: storeSlug },
+          request: new Request(`${ORIGIN}/api/stores/${storeSlug}/products?limit=20`, { method: 'GET' }),
+          env,
+        } as any);
+        assert.equal(limitedRes.status, 200);
+        const limitedJson: any = await limitedRes.json();
+        assert.equal(limitedJson.products.length, 20, '?limit=20 must clamp returned products to 20');
+        const limitedEtag = limitedRes.headers.get('ETag');
+        assert.notEqual(limitedEtag, listEtag, 'Different ?limit= must produce distinct ETags');
+
+        const list304Res = await storeProductsPublicApi.onRequestGet({
+          params: { slug: storeSlug },
+          request: new Request(`${ORIGIN}/api/stores/${storeSlug}/products`, {
+            method: 'GET',
+            headers: { 'If-None-Match': listEtag! },
+          }),
+          env,
+        } as any);
+        assert.equal(list304Res.status, 304, 'Matching If-None-Match on store products must return 304');
+
+        // 7c. GET /api/products/:id — 0 DDL, ETag + Cache-Control, 304, and epoch bump invalidation
+        ddlCalls = 0;
+        const targetId = 'sp_p09_r2_001';
+        const prodRes = await productDetailPublicApi.onRequestGet({
+          params: { id: targetId },
+          request: new Request(`${ORIGIN}/api/products/${targetId}`, { method: 'GET' }),
+          env,
+        } as any);
+        assert.equal(prodRes.status, 200, 'GET /api/products/:id must return 200');
+        assert.equal(ddlCalls, 0, 'GET /api/products/:id must execute 0 DDL statements');
+        assert.equal(
+          prodRes.headers.get('Cache-Control'),
+          'public, max-age=15, stale-while-revalidate=60',
+          'Product detail GET must emit public SWR Cache-Control'
+        );
+        const prodEtag1 = prodRes.headers.get('ETag');
+        assert.ok(prodEtag1 && prodEtag1.startsWith('W/"product-'), `Expected product ETag, got ${prodEtag1}`);
+
+        const prod304Res = await productDetailPublicApi.onRequestGet({
+          params: { id: targetId },
+          request: new Request(`${ORIGIN}/api/products/${targetId}`, {
+            method: 'GET',
+            headers: { 'If-None-Match': prodEtag1! },
+          }),
+          env,
+        } as any);
+        assert.equal(prod304Res.status, 304, 'Matching If-None-Match on /api/products/:id must return 304');
+
+        // Bump catalog epoch -> ETag must rotate & old If-None-Match must return 200 (cache invalidated)
+        await bumpCatalogEpoch(auditedDb, 'test_plan09_t7');
+        resetCatalogEpochMicroCacheForTests(auditedDb);
+        const prodAfterBumpRes = await productDetailPublicApi.onRequestGet({
+          params: { id: targetId },
+          request: new Request(`${ORIGIN}/api/products/${targetId}`, {
+            method: 'GET',
+            headers: { 'If-None-Match': prodEtag1! },
+          }),
+          env,
+        } as any);
+        assert.equal(prodAfterBumpRes.status, 200, 'Old ETag must return 200 after catalog epoch bump');
+        const prodEtag2 = prodAfterBumpRes.headers.get('ETag');
+        assert.ok(prodEtag2 && prodEtag2 !== prodEtag1, 'ETag must change after catalog epoch bump');
+
+        // 7d. Round 1 MAJOR #2: shouldBumpCatalogEpoch covers non-SePay gateway mutations & excludes read-only probes
+        for (const [method, routePath] of [
+          ['PUT', '/api/seller/momo'],
+          ['PUT', '/api/seller/crypto'],
+          ['PUT', '/api/seller/alipay'],
+          ['POST', '/api/seller/qr-gateways'],
+          ['PATCH', '/api/admin/seller-qr-gateways'],
+        ] as const) {
+          assert.equal(
+            shouldBumpCatalogEpoch(routePath, method),
+            true,
+            `shouldBumpCatalogEpoch must return true for ${method} ${routePath}`
+          );
+        }
+        for (const [method, probePath] of [
+          ['POST', '/api/seller/momo/test-connection'],
+          ['POST', '/api/seller/qr-gateways/gw1/test-preview'],
+        ] as const) {
+          assert.equal(
+            shouldBumpCatalogEpoch(probePath, method),
+            false,
+            `shouldBumpCatalogEpoch must return false for read-only probe ${method} ${probePath}`
+          );
+        }
+      });
+    }
+  );
+}
+
+// ============================================================================
+// T8: SEO-01, SEO-02, SEO-03, SEO-04 SSR & I18N-01a — Canonical, hreflang, R2 availability, sitemaps, headers, legal links
+// ============================================================================
+async function runT8(): Promise<void> {
+  await runStep(
+    'T8 (SEO-01..04 & I18N-01a): Canonical product paths, reciprocal 6-lang hreflang, R2 active/archived JSON-LD availability, products slug fallback, zero-price title, /san-pham-cam-ban exclusion, sitemaps, _headers & neutral legal links',
+    async () => {
+      await withProdDb(async (db, raw) => {
+        const nowIso = new Date().toISOString();
+        const indexHtmlTemplate = readRepoFile('index.html');
+
+        raw
+          .prepare(
+            `INSERT INTO members (id, username, full_name, email, password_hash, role, balance, status, created_at)
+             VALUES ('mem_p09_seo', 'p09seo', 'SEO Owner', 'seo@test.local', 'h', 'USER', 0, 'ACTIVE', ?)`
+          )
+          .run(nowIso);
+        raw
+          .prepare(
+            `INSERT INTO sellers (id, owner_member_id, name, slug, status, reputation_score, created_at, updated_at)
+             VALUES ('sel_p09_seo', 'mem_p09_seo', 'SEO Global Shop', 'seo-global-shop', 'ACTIVE', 95, ?, ?)`
+          )
+          .run(nowIso, nowIso);
+
+        // Seed active R2_FILE product, archived R2_FILE product, zero-price product, and standalone products table item
+        raw
+          .prepare(
+            `INSERT INTO seller_products (
+               id, seller_id, game_slug, name, description, cover_url, price_core, stock_quantity,
+               status, is_paused, product_type, fulfillment_mode, created_at, updated_at
+             ) VALUES
+             ('sp_p09_r2_live', 'sel_p09_seo', 'software', 'Universal Design Kit', 'Pro Figma + ZIP', '/logo.webp', 199000, 0, 'APPROVED', 0, 'digital', 'R2_FILE', ?, ?),
+             ('sp_p09_r2_arch', 'sel_p09_seo', 'software', 'Archived Kit', 'No active release', '/logo.webp', 99000, 0, 'APPROVED', 0, 'digital', 'R2_FILE', ?, ?),
+             ('sp_p09_zero', 'sel_p09_seo', 'digital', 'Free Starter Guide', 'Complimentary asset', '/logo.webp', 0, 10, 'APPROVED', 0, 'digital', 'MANUAL', ?, ?)`
+          )
+          .run(nowIso, nowIso, nowIso, nowIso, nowIso, nowIso);
+
+        raw
+          .prepare(
+            `INSERT INTO seller_product_digital_configs (product_id, seller_id, delivery_mode, warranty_hours, created_at, updated_at) VALUES
+             ('sp_p09_r2_live', 'sel_p09_seo', 'R2_FILE', 24, ?, ?),
+             ('sp_p09_r2_arch', 'sel_p09_seo', 'R2_FILE', 24, ?, ?)`
+          )
+          .run(nowIso, nowIso, nowIso, nowIso);
+
+        raw
+          .prepare(
+            `INSERT INTO seller_product_releases (
+               id, product_id, seller_id, version, file_name, r2_key, content_type,
+               file_size_bytes, sha256_hex, status, created_at, updated_at
+             ) VALUES
+             ('rel_seo_live', 'sp_p09_r2_live', 'sel_p09_seo', '1.0.0', 'kit.zip', 'r/kit.zip', 'application/zip', 2048, 'aa11', 'ACTIVE', ?, ?),
+             ('rel_seo_arch', 'sp_p09_r2_arch', 'sel_p09_seo', '1.0.0', 'old.zip', 'r/old.zip', 'application/zip', 2048, 'bb22', 'ARCHIVED', ?, ?)`
+          )
+          .run(nowIso, nowIso, nowIso, nowIso);
+
+        raw
+          .prepare(
+            `INSERT INTO products (
+               id, title, slug, industry_id, product_type, original_price, current_price,
+               stock_quantity, thumbnail_url, description, is_active, created_at, updated_at
+             ) VALUES ('plat_p09_1', 'Mechanical Pro 75%', 'mech-pro-75-p09', 'electronics', 'physical',
+               1200000, 990000, 5, '/logo.webp', 'Hot-swap keyboard', 1, ?, ?)`
+          )
+          .run(nowIso, nowIso);
+
+        const ssrEnv: any = {
+          DB: db,
+          SITE_URL: ORIGIN,
+          ASSETS: {
+            fetch: async () =>
+              new Response(indexHtmlTemplate, {
+                status: 200,
+                headers: { 'Content-Type': 'text/html; charset=utf-8' },
+              }),
+          },
+        };
+        const pinnedTitles = {
+          viHomeTitle: 'Universal Mall',
+          enHomeTitle: 'Universal Mall',
+          viStoreTitle: 'Store',
+          enStoreTitle: 'Store',
+          viGiveawaysTitle: 'Giveaways',
+          enGiveawaysTitle: 'Giveaways',
+          brandName: DEFAULT_BRAND_IDENTITY.brandName,
+        };
+
+        // 8a. Canonical paths across /product/:id, /en/product/:id, /vi/san-pham/:id, /?pkg=:id, /vi/?pkg=:id
+        const cases: Array<{
+          url: string;
+          pathname: string;
+          lang: string;
+          bcp47: string;
+          isVi: boolean;
+          isEn: boolean;
+          expectedCanonical: string;
+        }> = [
+          {
+            url: `${ORIGIN}/product/sp_p09_r2_live`,
+            pathname: '/product/sp_p09_r2_live',
+            lang: 'en',
+            bcp47: 'en-US',
+            isVi: false,
+            isEn: true,
+            expectedCanonical: '/product/sp_p09_r2_live',
+          },
+          {
+            url: `${ORIGIN}/en/product/sp_p09_r2_live`,
+            pathname: '/en/product/sp_p09_r2_live',
+            lang: 'en',
+            bcp47: 'en-US',
+            isVi: false,
+            isEn: true,
+            expectedCanonical: '/product/sp_p09_r2_live',
+          },
+          {
+            url: `${ORIGIN}/vi/san-pham/sp_p09_r2_live`,
+            pathname: '/vi/san-pham/sp_p09_r2_live',
+            lang: 'vi',
+            bcp47: 'vi-VN',
+            isVi: true,
+            isEn: false,
+            expectedCanonical: '/vi/san-pham/sp_p09_r2_live',
+          },
+          {
+            url: `${ORIGIN}/?pkg=sp_p09_r2_live`,
+            pathname: '/',
+            lang: 'en',
+            bcp47: 'en-US',
+            isVi: false,
+            isEn: true,
+            expectedCanonical: '/product/sp_p09_r2_live',
+          },
+          {
+            url: `${ORIGIN}/vi/?pkg=sp_p09_r2_live`,
+            pathname: '/vi/',
+            lang: 'vi',
+            bcp47: 'vi-VN',
+            isVi: true,
+            isEn: false,
+            expectedCanonical: '/vi/san-pham/sp_p09_r2_live',
+          },
+        ];
+
+        for (const c of cases) {
+          const meta = await resolveSeoEntityMetadata({
+            request: new Request(c.url),
+            env: ssrEnv,
+            pathname: c.pathname,
+            origin: ORIGIN,
+            brand: DEFAULT_BRAND_IDENTITY,
+            targetHtmlLang: c.lang,
+            targetBcp47: c.bcp47,
+            isViPath: c.isVi,
+            isEnglishPath: c.isEn,
+            isNonViPath: !c.isVi,
+            pinnedTitles,
+          });
+          assert.ok(meta, `SEO metadata must resolve for ${c.url}`);
+          assert.equal(meta!.canonicalPath, c.expectedCanonical, `Canonical mismatch for ${c.url}`);
+          const prodLd = (meta!.extraLdJson || []).find((x: any) => x?.['@type'] === 'Product');
+          assert.ok(prodLd, `Product JSON-LD required for ${c.url}`);
+          assert.equal(
+            prodLd.offers?.availability,
+            'https://schema.org/InStock',
+            'Active R2_FILE release must emit https://schema.org/InStock'
+          );
+        }
+
+        // Archived R2_FILE release -> OutOfStock
+        const archMeta = await resolveSeoEntityMetadata({
+          request: new Request(`${ORIGIN}/product/sp_p09_r2_arch`),
+          env: ssrEnv,
+          pathname: '/product/sp_p09_r2_arch',
+          origin: ORIGIN,
+          brand: DEFAULT_BRAND_IDENTITY,
+          targetHtmlLang: 'en',
+          targetBcp47: 'en-US',
+          isViPath: false,
+          isEnglishPath: true,
+          isNonViPath: true,
+          pinnedTitles,
+        });
+        assert.ok(archMeta);
+        const archLd = (archMeta!.extraLdJson || []).find((x: any) => x?.['@type'] === 'Product');
+        assert.equal(
+          archLd?.offers?.availability,
+          'https://schema.org/OutOfStock',
+          'Archived R2_FILE product with 0 active releases must emit OutOfStock'
+        );
+
+        // 8b. Worker SSR HTML reciprocal 6-lang + x-default hreflang on /product/:id, /en/product/:id, /vi/san-pham/:id
+        for (const ssrPath of ['/product/sp_p09_r2_live', '/en/product/sp_p09_r2_live', '/vi/san-pham/sp_p09_r2_live']) {
+          const ssrRes = await worker.fetch(new Request(`${ORIGIN}${ssrPath}`, { method: 'GET' }), ssrEnv, noopCtx);
+          assert.equal(ssrRes.status, 200, `Worker SSR must return 200 for ${ssrPath}`);
+          const html = await ssrRes.text();
+          assert.ok(
+            html.includes(`hreflang="en" href="${ORIGIN}/product/sp_p09_r2_live"`),
+            `SSR ${ssrPath} missing reciprocal en hreflang`
+          );
+          assert.ok(
+            html.includes(`hreflang="x-default" href="${ORIGIN}/product/sp_p09_r2_live"`),
+            `SSR ${ssrPath} missing x-default hreflang`
+          );
+          for (const nonEnLang of ['vi', 'zh', 'th', 'lo', 'ru']) {
+            assert.ok(
+              html.includes(`hreflang="${nonEnLang}" href="${ORIGIN}/${nonEnLang}/san-pham/sp_p09_r2_live"`),
+              `SSR ${ssrPath} missing reciprocal ${nonEnLang} hreflang`
+            );
+          }
+        }
+
+        // 8c. Standalone `products` table fallback resolves by slug
+        const slugFallbackMeta = await resolveSeoEntityMetadata({
+          request: new Request(`${ORIGIN}/product/mech-pro-75-p09`),
+          env: ssrEnv,
+          pathname: '/product/mech-pro-75-p09',
+          origin: ORIGIN,
+          brand: DEFAULT_BRAND_IDENTITY,
+          targetHtmlLang: 'en',
+          targetBcp47: 'en-US',
+          isViPath: false,
+          isEnglishPath: true,
+          isNonViPath: true,
+          pinnedTitles,
+        });
+        assert.ok(
+          slugFallbackMeta && slugFallbackMeta.title.includes('Mechanical Pro 75%'),
+          'products table fallback must resolve by slug'
+        );
+
+        // 8d. Zero-price product title has no "0" price token and no duplicate brand name
+        const zeroMeta = await resolveSeoEntityMetadata({
+          request: new Request(`${ORIGIN}/product/sp_p09_zero`),
+          env: ssrEnv,
+          pathname: '/product/sp_p09_zero',
+          origin: ORIGIN,
+          brand: DEFAULT_BRAND_IDENTITY,
+          targetHtmlLang: 'en',
+          targetBcp47: 'en-US',
+          isViPath: false,
+          isEnglishPath: true,
+          isNonViPath: true,
+          pinnedTitles,
+        });
+        assert.ok(zeroMeta);
+        assert.equal(
+          /\b0\s*(?:VND|Core|USD|\$)/i.test(zeroMeta!.title),
+          false,
+          `Zero-price title must not include a 0 price token: ${zeroMeta!.title}`
+        );
+        const brandOccurrences = zeroMeta!.title.split(DEFAULT_BRAND_IDENTITY.brandName).length - 1;
+        assert.equal(brandOccurrences, 1, `Zero-price title must not duplicate brand name: ${zeroMeta!.title}`);
+
+        // 8e. /san-pham-cam-ban is NOT treated as a product slug
+        for (const prohibitedPath of ['/san-pham-cam-ban', '/vi/san-pham-cam-ban']) {
+          const bannedRes = await worker.fetch(
+            new Request(`${ORIGIN}${prohibitedPath}`, { method: 'GET' }),
+            ssrEnv,
+            noopCtx
+          );
+          assert.equal(bannedRes.status, 200);
+          const bannedHtml = await bannedRes.text();
+          assert.equal(
+            bannedHtml.includes('/product/san-pham-cam-ban'),
+            false,
+            `${prohibitedPath} must never be canonicalized as a product route`
+          );
+        }
+
+        // 8f. Dynamic /sitemap.xml emits /product/:id & /vi/san-pham/:id (NOT /store?pkg=)
+        const smRes = await worker.fetch(new Request(`${ORIGIN}/sitemap.xml`, { method: 'GET' }), ssrEnv, noopCtx);
+        assert.equal(smRes.status, 200);
+        const smXml = await smRes.text();
+        assert.ok(smXml.includes(`${ORIGIN}/product/sp_p09_r2_live`), 'Dynamic sitemap must emit /product/:id');
+        assert.ok(smXml.includes(`${ORIGIN}/vi/san-pham/sp_p09_r2_live`), 'Dynamic sitemap must emit /vi/san-pham/:id');
+        assert.equal(smXml.includes('/store?pkg='), false, 'Dynamic sitemap must not emit legacy /store?pkg= URLs');
+
+        // 8g. Static public/sitemap.xml pruned of retired legacy URLs
+        const staticSitemap = readRepoFile('public/sitemap.xml');
+        for (const retiredPattern of ['/game/', '/news/', '/danh-sach-game-a-z', '/su-kien', '/the-loai/']) {
+          assert.equal(
+            staticSitemap.includes(retiredPattern),
+            false,
+            `public/sitemap.xml must not contain retired pattern ${retiredPattern}`
+          );
+        }
+
+        // 8h. public/_headers sets /openapi/* CORS + Cache-Control
+        const headersFile = readRepoFile('public/_headers');
+        assert.ok(
+          /\/openapi\/\*\r?\n(?:[ \t]+.+\r?\n)*?[ \t]+Cache-Control:\s*public,\s*max-age=300/m.test(headersFile),
+          'public/_headers must set Cache-Control: public, max-age=300 on /openapi/*'
+        );
+        assert.ok(
+          /\/openapi\/\*\r?\n(?:[ \t]+.+\r?\n)*?[ \t]+Access-Control-Allow-Origin:\s*\*/m.test(headersFile),
+          'public/_headers must set Access-Control-Allow-Origin: * on /openapi/*'
+        );
+
+        // 8i. I18N-01a: termsOfServiceData.ts & supportCenterData.ts have 0 hardcoded /en/bao-mat, /en/ho-tro, /en/seller
+        for (const legalRel of ['src/data/termsOfServiceData.ts', 'src/data/supportCenterData.ts']) {
+          const content = readRepoFile(legalRel);
+          for (const hardcoded of ['/en/bao-mat', '/en/ho-tro', '/en/seller']) {
+            assert.equal(
+              content.includes(hardcoded),
+              false,
+              `${legalRel} must not contain hardcoded ${hardcoded}`
+            );
+          }
+        }
+
+        // 8j. Round 1 MAJOR #1: SPA buildLanguageSeoUrls mirrors SSR reciprocal hreflang & canonical rules
+        const spaEnProd = buildLanguageSeoUrls({
+          language: 'en',
+          origin: ORIGIN,
+          path: '/product/sp_1',
+          currentPathname: '/product/sp_1',
+        });
+        assert.equal(spaEnProd.canonicalHref, `${ORIGIN}/product/sp_1`);
+        assert.equal(
+          spaEnProd.alternates.find((a) => a.hreflang === 'en')?.href,
+          `${ORIGIN}/product/sp_1`
+        );
+        assert.equal(
+          spaEnProd.alternates.find((a) => a.hreflang === 'x-default')?.href,
+          `${ORIGIN}/product/sp_1`
+        );
+        assert.equal(
+          spaEnProd.alternates.find((a) => a.hreflang === 'vi')?.href,
+          `${ORIGIN}/vi/san-pham/sp_1`
+        );
+
+        const spaEnPrefixedProd = buildLanguageSeoUrls({
+          language: 'en',
+          origin: ORIGIN,
+          path: '/en/product/sp_1',
+          currentPathname: '/en/product/sp_1',
+        });
+        assert.equal(
+          spaEnPrefixedProd.canonicalHref,
+          `${ORIGIN}/product/sp_1`,
+          '/en/product/sp_1 must canonicalize to /product/sp_1'
+        );
+
+        const spaViProd = buildLanguageSeoUrls({
+          language: 'vi',
+          origin: ORIGIN,
+          path: '/vi/san-pham/sp_1',
+          currentPathname: '/vi/san-pham/sp_1',
+        });
+        assert.equal(spaViProd.canonicalHref, `${ORIGIN}/vi/san-pham/sp_1`);
+        assert.equal(
+          spaViProd.alternates.find((a) => a.hreflang === 'en')?.href,
+          `${ORIGIN}/product/sp_1`
+        );
+        assert.equal(
+          spaViProd.alternates.find((a) => a.hreflang === 'x-default')?.href,
+          `${ORIGIN}/product/sp_1`
+        );
+        assert.equal(
+          spaViProd.alternates.find((a) => a.hreflang === 'vi')?.href,
+          `${ORIGIN}/vi/san-pham/sp_1`
+        );
+
+        const spaProhibited = buildLanguageSeoUrls({
+          language: 'vi',
+          origin: ORIGIN,
+          path: '/vi/san-pham-cam-ban',
+          currentPathname: '/vi/san-pham-cam-ban',
+        });
+        assert.equal(
+          spaProhibited.canonicalHref,
+          `${ORIGIN}/vi/san-pham-cam-ban`,
+          '/vi/san-pham-cam-ban must NOT be rewritten as a product route'
+        );
+        assert.equal(
+          spaProhibited.alternates.find((a) => a.hreflang === 'en')?.href,
+          `${ORIGIN}/san-pham-cam-ban`
+        );
+
+        const spaEnStore = buildLanguageSeoUrls({
+          language: 'en',
+          origin: ORIGIN,
+          path: '/en/store',
+          currentPathname: '/en/store',
+        });
+        assert.equal(
+          spaEnStore.canonicalHref,
+          `${ORIGIN}/en/store`,
+          'Non-product /en/store route must preserve explicit /en/ canonical prefix'
+        );
+      });
+    }
+  );
+}
+
+// ============================================================================
+// T9: UI-01..UI-07, BIZ-01 FE, BIZ-05 FE, I18N-02/03 Regression Guards
+// ============================================================================
+async function runT9(): Promise<void> {
+  await runStep(
+    'T9 (UI-01..07, BIZ-01/05 FE, I18N-02/03): Zero /logo.png fallbacks & anti-loop onerror, 3-status refund masking, ProductDetailModal/SellerCenterView/CinematicAuthShell/ProductReviewsSection & 6-lang locale guards',
+    () => {
+      // 9a. UI-01: 0 remaining '/logo.png' fallback assignments across src/admin/** & EmailSubscriptionModal.tsx
+      const walkTsFiles = (dirAbs: string): string[] => {
+        const out: string[] = [];
+        for (const ent of fs.readdirSync(dirAbs, { withFileTypes: true })) {
+          const full = path.join(dirAbs, ent.name);
+          if (ent.isDirectory()) {
+            out.push(...walkTsFiles(full));
+          } else if (/\.(?:ts|tsx)$/i.test(ent.name)) {
+            out.push(full);
+          }
+        }
+        return out;
+      };
+      const uiLogoTargets = [
+        ...walkTsFiles(path.join(REPO_ROOT, 'src/admin')),
+        path.join(REPO_ROOT, 'src/components/notification/EmailSubscriptionModal.tsx'),
+      ];
+      const logoFallbackRe = /(?:\|\||\?\?|:|\bsrc\s*=|\blogoUrl\s*:|\bavatarUrl\s*:)\s*['"]\/logo\.png['"]/;
+      for (const absFile of uiLogoTargets) {
+        const src = fs.readFileSync(absFile, 'utf8');
+        const rel = path.relative(REPO_ROOT, absFile);
+        assert.equal(
+          logoFallbackRe.test(src),
+          false,
+          `${rel} must not use missing '/logo.png' as a fallback or default asset`
+        );
+      }
+
+      // Anti-loop onerror = null before fallback reassignment
+      const cmsSrc = readRepoFile('src/admin/modules/ContentCMSModule.tsx');
+      assert.ok(
+        /onerror\s*=\s*null;[\s\S]{0,120}\.src\s*=\s*['"]\/logo\.webp['"]/.test(cmsSrc),
+        'ContentCMSModule.tsx must set onerror = null before reassigning fallback /logo.webp'
+      );
+      const emailModalSrc = readRepoFile('src/components/notification/EmailSubscriptionModal.tsx');
+      assert.ok(
+        /onerror\s*=\s*null;[\s\S]{0,120}\.src\s*=\s*['"]\/logo\.webp['"]/.test(emailModalSrc),
+        'EmailSubscriptionModal.tsx must set onerror = null before reassigning fallback /logo.webp'
+      );
+
+      // 9b. BIZ-01 FE & I18N-03: MyReceivedCodesModal.tsx masks all 3 refunded statuses & drops || 'Refresh'
+      const myCodesSrc = readRepoFile('src/components/MyReceivedCodesModal.tsx');
+      assert.ok(myCodesSrc.includes("'REFUNDED'"), 'MyReceivedCodesModal must handle REFUNDED');
+      assert.ok(myCodesSrc.includes("'RESOLVED_REFUNDED'"), 'MyReceivedCodesModal must handle RESOLVED_REFUNDED');
+      assert.ok(
+        myCodesSrc.includes("'REFUNDED_SUPPLIER_ERROR'"),
+        'MyReceivedCodesModal must handle REFUNDED_SUPPLIER_ERROR'
+      );
+      assert.equal(
+        myCodesSrc.includes("|| 'Refresh'"),
+        false,
+        "MyReceivedCodesModal must not fall back to hardcoded || 'Refresh'"
+      );
+      const approvalsCardSrc = readRepoFile('src/components/shared/UserAiApprovalsCard.tsx');
+      assert.equal(
+        approvalsCardSrc.includes("|| 'Refresh'"),
+        false,
+        "UserAiApprovalsCard must not fall back to hardcoded || 'Refresh'"
+      );
+
+      // 9c. UI-02, BIZ-05 FE, SEO-04 SPA & MAJOR #4/#5/#6: ProductDetailModal.tsx + App.tsx + useAppRouteAndProductActions.ts
+      const prodModalSrc = readRepoFile('src/components/ProductDetailModal.tsx');
+      const appTsxSrc = readRepoFile('src/App.tsx');
+      const routeHookSrc = readRepoFile('src/hooks/useAppRouteAndProductActions.ts');
+      assert.ok(
+        prodModalSrc.includes('!platformWalletEnabled ||'),
+        'ProductDetailModal must guard isVnd with !platformWalletEnabled ||'
+      );
+      assert.ok(prodModalSrc.includes('lg:top-[116px]'), 'ProductDetailModal page-mode sticky box must use lg:top-[116px]');
+      assert.ok(
+        prodModalSrc.includes('z-[38]'),
+        'ProductDetailModal mobile sticky CTA bar must sit at z-[38] (below QuickChatWidget z-40 & overlays z-50)'
+      );
+      assert.ok(
+        prodModalSrc.includes('bottom-[calc(53px+max(0.375rem,env(safe-area-inset-bottom,0px)))]'),
+        'ProductDetailModal mobile sticky CTA bar must align flush above mobile bottom nav with safe-area-inset-bottom'
+      );
+      assert.equal(
+        /document\.title\s*=/.test(prodModalSrc),
+        false,
+        'ProductDetailModal must NOT directly write document.title (single SSOT via App.tsx -> LanguageSeoHead)'
+      );
+      assert.ok(
+        appTsxSrc.includes('activeSeoTitle') && appTsxSrc.includes('<LanguageSeoHead'),
+        'App.tsx must drive unified document.title SSOT via activeSeoTitle -> <LanguageSeoHead />'
+      );
+      assert.ok(
+        appTsxSrc.includes('onOpenAuthFromProduct={openAuthModalFromProductPage}'),
+        'App.tsx must wire openAuthModalFromProductPage for page-mode focus restoration'
+      );
+      const pageAuthFnStart = routeHookSrc.indexOf('const openAuthModalFromProductPage =');
+      const pageAuthFnSlice = pageAuthFnStart >= 0 ? routeHookSrc.slice(pageAuthFnStart, pageAuthFnStart + 900) : '';
+      assert.ok(
+        pageAuthFnSlice.includes('pendingPageReturnRef') && !pageAuthFnSlice.includes('setSelectedProduct('),
+        'openAuthModalFromProductPage must capture page-mode focus return without stacking setSelectedProduct('
+      );
+      assert.ok(
+        routeHookSrc.includes('setProductRestoreFocusReq'),
+        'useAppRouteAndProductActions must dispatch setProductRestoreFocusReq on auth close/success'
+      );
+
+      // 9d. UI-03, UI-05, UI-06a, BIZ-05 FE & MAJOR #3 / MINOR #1/#3: SellerCenterView.tsx
+      const sellerCenterSrc = readRepoFile('src/components/seller/SellerCenterView.tsx');
+      assert.equal(
+        sellerCenterSrc.includes('fixed inset-0 z-50'),
+        false,
+        'SellerCenterView must have 0 legacy fixed inset-0 z-50 modals (migrated to AccessibleModalShell)'
+      );
+      assert.ok(
+        sellerCenterSrc.includes('AccessibleModalShell'),
+        'SellerCenterView must use AccessibleModalShell for Top Layer modals'
+      );
+      const scrollableModalMatches = sellerCenterSrc.match(/max-h-\[90dvh\]\s+overflow-y-auto/g) || [];
+      assert.ok(
+        scrollableModalMatches.length >= 6,
+        `All 6 migrated AccessibleModalShell modals in SellerCenterView must include max-h-[90dvh] overflow-y-auto (found ${scrollableModalMatches.length})`
+      );
+      assert.ok(
+        /Number\(p\.original_price_core\s*\|\|\s*0\)\s*>\s*Number\(p\.price_core\s*\|\|\s*0\)/.test(sellerCenterSrc),
+        'SellerCenterView must guard original_price_core > price_core to prevent stray 0 JSX leaks'
+      );
+      for (const gwCode of ["'UNIVERSAL_QR'", "'DIRECT_UNIVERSAL_QR'", "'ZALOPAY_DIRECT'", "'VNPAY_DIRECT'"]) {
+        assert.ok(
+          sellerCenterSrc.includes(gwCode),
+          `SellerCenterView isDirectGatewayOrder must include ${gwCode}`
+        );
+      }
+      assert.ok(
+        /table-fixed[\s\S]{0,80}w-full/.test(sellerCenterSrc),
+        'SellerCenterView API Keys table must apply table-fixed w-full'
+      );
+      const apiKeysHeaderSliceStart = sellerCenterSrc.indexOf("sellerApiKeys.colName");
+      const apiKeysHeaderSlice =
+        apiKeysHeaderSliceStart >= 0
+          ? sellerCenterSrc.slice(Math.max(0, apiKeysHeaderSliceStart - 120), apiKeysHeaderSliceStart + 1400)
+          : '';
+      const truncatedThMatches = apiKeysHeaderSlice.match(/<th\b[^>]*\btruncate\b/g) || [];
+      assert.ok(
+        truncatedThMatches.length >= 8,
+        `SellerCenterView API Keys table must apply truncate on all 8 <th> headers (found ${truncatedThMatches.length})`
+      );
+
+      // 9e. UI-04: CinematicAuthShell.tsx & cinematicAuth.css
+      const authShellTsx = readRepoFile('src/components/auth/CinematicAuthShell.tsx');
+      const authShellCss = readRepoFile('src/components/auth/cinematicAuth.css');
+      assert.ok(authShellCss.includes('visibility: hidden'), 'cinematicAuth.css must hide closed mobile drawer with visibility: hidden');
+      assert.ok(authShellCss.includes('visibility: visible'), 'cinematicAuth.css must reveal open mobile drawer with visibility: visible');
+      assert.ok(authShellTsx.includes('inert'), 'CinematicAuthShell.tsx must apply inert when mobile menu is closed');
+
+      // 9f. I18N-02 & I18N-03: ProductReviewsSection.tsx + 6 root locales parity
+      const reviewsSrc = readRepoFile('src/components/ProductReviewsSection.tsx');
+      assert.ok(
+        reviewsSrc.includes("productReviews.starsLabel"),
+        'ProductReviewsSection.tsx must use productReviews.starsLabel'
+      );
+      for (const lang of ['en', 'vi', 'zh', 'th', 'lo', 'ru']) {
+        const dict = JSON.parse(readRepoFile(`src/locales/${lang}.json`));
+        const starsLabel = dict?.productReviews?.starsLabel;
+        const refreshLabel = dict?.common?.refresh;
+        assert.ok(
+          typeof starsLabel === 'string' && starsLabel.includes('{count}'),
+          `src/locales/${lang}.json must define productReviews.starsLabel containing {count}`
+        );
+        assert.ok(
+          typeof refreshLabel === 'string' && refreshLabel.trim().length > 0,
+          `src/locales/${lang}.json must define non-empty common.refresh`
+        );
+      }
+    }
+  );
+}
+
+// ============================================================================
+// T10: CI-01..CI-06 Hygiene & Release Pipeline Guards
+// ============================================================================
+async function runT10(): Promise<void> {
+  await runStep(
+    'T10 (CI-01..CI-06): package.json dependency hygiene, ci-docs-guardrails.yml, ci-deploy-pages.yml timeout/hygiene/verify ordering & run-release-verification.mjs gates',
+    () => {
+      // 10a. CI-01: package.json dependencies has 0 @capacitor/* and 0 @types/*
+      const pkg = JSON.parse(readRepoFile('package.json'));
+      const prodDeps = Object.keys(pkg.dependencies || {});
+      assert.deepEqual(
+        prodDeps.filter((d) => d.startsWith('@capacitor/')),
+        [],
+        'package.json dependencies must contain 0 @capacitor/* packages'
+      );
+      assert.deepEqual(
+        prodDeps.filter((d) => d.startsWith('@types/')),
+        [],
+        'package.json dependencies must contain 0 @types/* packages'
+      );
+
+      // 10b. CI-02: .github/workflows/ci-docs-guardrails.yml exists & runs docs guardrails
+      const docsWfPath = path.join(REPO_ROOT, '.github/workflows/ci-docs-guardrails.yml');
+      assert.equal(fs.existsSync(docsWfPath), true, '.github/workflows/ci-docs-guardrails.yml must exist');
+      const docsWf = fs.readFileSync(docsWfPath, 'utf8');
+      assert.ok(docsWf.includes('check:rule10'), 'ci-docs-guardrails.yml must run check:rule10');
+      assert.ok(docsWf.includes('check:no-vietnamese'), 'ci-docs-guardrails.yml must run check:no-vietnamese');
+      assert.ok(docsWf.includes('check:legal-neutrality'), 'ci-docs-guardrails.yml must run check:legal-neutrality');
+
+      // 10c. CI-03, CI-04, CI-06: ci-deploy-pages.yml timeout-minutes: 25, check:log-hygiene, verify-pages-release BEFORE verify_html_headers call
+      const deployWf = readRepoFile('.github/workflows/ci-deploy-pages.yml');
+      assert.ok(
+        /test-and-build:[\s\S]{0,200}timeout-minutes:\s*25/.test(deployWf),
+        'ci-deploy-pages.yml test-and-build job must set timeout-minutes: 25'
+      );
+      assert.ok(deployWf.includes('npm run check:log-hygiene'), 'ci-deploy-pages.yml must run check:log-hygiene');
+      const verifyReleaseIdx = deployWf.indexOf('node scripts/verify-pages-release.mjs');
+      const verifyHeadersCallIdx = deployWf.indexOf('verify_html_headers "https://');
+      assert.ok(verifyReleaseIdx > 0 && verifyHeadersCallIdx > 0, 'Both verify-pages-release and verify_html_headers calls must exist');
+      assert.ok(
+        verifyReleaseIdx < verifyHeadersCallIdx,
+        'ci-deploy-pages.yml must run verify-pages-release.mjs BEFORE single-shot verify_html_headers probes'
+      );
+
+      // 10d. CI-05: run-release-verification.mjs allowlists VITE_GOOGLE_CLIENT_ID & runs noVietnamese, hooks, guardrails
+      const relVerifySrc = readRepoFile('scripts/run-release-verification.mjs');
+      assert.ok(
+        relVerifySrc.includes("'VITE_GOOGLE_CLIENT_ID'"),
+        'run-release-verification.mjs must allowlist VITE_GOOGLE_CLIENT_ID'
+      );
+      assert.ok(relVerifySrc.includes('noVietnamese'), 'run-release-verification.mjs must track noVietnamese gate');
+      assert.ok(relVerifySrc.includes('hooks'), 'run-release-verification.mjs must track hooks gate');
+      assert.ok(relVerifySrc.includes('guardrails'), 'run-release-verification.mjs must track guardrails gate');
+    }
+  );
+}
+
 async function main(): Promise<void> {
-  console.log('\n=== Suite #132: PLAN-09 Full-Site Audit Remediation (Wave A P0/P1) ===');
+  console.log('\n=== Suite #132: PLAN-09 Full-Site Audit Remediation (Wave A + Wave B) ===');
   await runT1();
   await runT2();
   await runT3();
   await runT4();
   await runT5();
   await runT6();
+  await runT7();
+  await runT8();
+  await runT9();
+  await runT10();
 
   console.log(`\nSuite #132 Summary: ${passed} passed, ${failed} failed`);
   if (failed > 0) {

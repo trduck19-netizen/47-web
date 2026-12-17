@@ -190,7 +190,7 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
 
 export const App: React.FC = () => {
   const { language, syncLanguageFromUrl, localeRenderNonce, isLocaleReady, t } = useLanguage();
-  const { platformWalletEnabled } = useBrand();
+  const { brand, platformWalletEnabled } = useBrand();
   const syncLanguageFromUrlRef = useRef(syncLanguageFromUrl);
   syncLanguageFromUrlRef.current = syncLanguageFromUrl;
   const tRef = useRef(t);
@@ -335,6 +335,7 @@ export const App: React.FC = () => {
   const {
     openAuthModalStandalone,
     openAuthModalFromProduct,
+    openAuthModalFromProductPage,
     handleUpdateUser,
     handleAuthModalSuccess,
     handleAuthModalClose,
@@ -987,7 +988,15 @@ export const App: React.FC = () => {
     );
   }
 
-  const activeSeoTitle = resolveMallSeoTitle(mallSubView, t);
+  const pageProductTitle =
+    mallSubView === 'product-detail' && pageProduct
+      ? String((pageProduct as any).title || (pageProduct as any).name || '').trim()
+      : '';
+  const activeSeoBrand =
+    String(brand?.brandName || branding.siteTitle || '').trim() || 'Universal Mall';
+  const activeSeoTitle = pageProductTitle
+    ? `${pageProductTitle} | ${activeSeoBrand}`
+    : resolveMallSeoTitle(mallSubView, t);
   const finalSeoTitle =
     unreadMessagesCount > 0 && chatSettings.tabBadgeEnabled
       ? `(${unreadMessagesCount}) ${activeSeoTitle}`
@@ -1033,7 +1042,9 @@ export const App: React.FC = () => {
           path={
             mallSubView === 'store-detail' && currentStoreSlug
               ? `/gian-hang/${currentStoreSlug}`
-              : getPathForMallSubView(mallSubView)
+              : mallSubView === 'product-detail' && pageProduct?.id
+                ? `/product/${encodeURIComponent(String(pageProduct.id))}`
+                : getPathForMallSubView(mallSubView)
           }
         />
 
@@ -1072,13 +1083,19 @@ export const App: React.FC = () => {
               onSelectProductById={handleSelectProductById}
               pageProduct={pageProduct}
               pageProductLoading={pageProductLoading}
-              onOpenAuthFromProduct={() => openAuthModalStandalone()}
+              restoreFocusRequest={productRestoreFocusReq}
+              onRestoreFocusApplied={() => setProductRestoreFocusReq(null)}
+              onOpenAuthFromProduct={openAuthModalFromProductPage}
               onNavigateToProductPage={handleNavigateToProductPage}
               onDirectCheckout={(prod: StoreProduct, pkg?: ProductPackageVariant | null, qty?: number) => {
                 setIsCartOpen(false);
                 if (!currentUser) {
                   if (mallSubView === 'product-detail') {
-                    openAuthModalStandalone();
+                    openAuthModalFromProductPage({
+                      product: prod,
+                      packageId: pkg?.id || null,
+                      triggerSlot: 'desktop-buy',
+                    });
                   } else {
                     openAuthModalFromProduct({
                       product: prod,

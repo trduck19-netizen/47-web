@@ -598,7 +598,7 @@ async function run() {
     });
     assert.ok(enMeta);
     assert.ok(enMeta!.title.includes('Claude Enterprise Seat'));
-    assert.equal(enMeta!.canonicalPath, '/en/product/sp_seo_plan08');
+    assert.equal(enMeta!.canonicalPath, '/product/sp_seo_plan08');
 
     // 6c. Fallback to store_products when ID not in seller_products
     const fallbackMeta = await resolveSeoEntityMetadata({
@@ -646,7 +646,7 @@ async function run() {
       pinnedTitles: createPinnedTitles(),
     });
     assert.ok(rootPkgMeta && rootPkgMeta.title.includes('Claude Enterprise Seat'), '/?pkg=:id must resolve seller_products');
-    assert.equal(rootPkgMeta!.canonicalPath, '/?pkg=sp_seo_plan08');
+    assert.equal(rootPkgMeta!.canonicalPath, '/product/sp_seo_plan08');
 
     const viRootPkgMeta = await resolveSeoEntityMetadata({
       request: new Request('https://universal-mall-shop.pages.dev/vi/?pkg=sp_seo_plan08'),
@@ -662,7 +662,7 @@ async function run() {
       pinnedTitles: createPinnedTitles(),
     });
     assert.ok(viRootPkgMeta && viRootPkgMeta.title.includes('Claude Enterprise Seat'), '/vi/?pkg=:id must resolve seller_products');
-    assert.equal(viRootPkgMeta!.canonicalPath, '/vi/?pkg=sp_seo_plan08');
+    assert.equal(viRootPkgMeta!.canonicalPath, '/vi/san-pham/sp_seo_plan08');
 
     // 6c-3. Malformed percent-encoding on /san-pham/%ZZ must NOT throw URIError (500)
     const malformedMeta = await resolveSeoEntityMetadata({
@@ -761,8 +761,14 @@ async function run() {
 
     const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
     assert.ok(
-      appSrc.includes('onOpenAuthFromProduct={() => openAuthModalStandalone()}'),
-      'Product Sales Page must use openAuthModalStandalone() to prevent stacking duplicate modal on auth return'
+      appSrc.includes('onOpenAuthFromProduct={openAuthModalFromProductPage}'),
+      'Product Sales Page must use openAuthModalFromProductPage to restore page focus without stacking duplicate modal on auth return'
+    );
+    const authHandlersSrc = fs.readFileSync(path.join(root, 'src/hooks/useAppRouteAndProductActions.ts'), 'utf8');
+    const pageHandlerIdx = authHandlersSrc.indexOf('const openAuthModalFromProductPage');
+    assert.ok(
+      pageHandlerIdx > 0 && !authHandlersSrc.slice(pageHandlerIdx, pageHandlerIdx + 600).includes('setSelectedProduct('),
+      'openAuthModalFromProductPage must never call setSelectedProduct (prevents modal stacking on page mode)'
     );
     const appLines = appSrc.split(/\r?\n/).length;
     const workerLines = fs.readFileSync(path.join(root, 'functions/_worker.ts'), 'utf8').split(/\r?\n/).length;

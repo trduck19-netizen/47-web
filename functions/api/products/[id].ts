@@ -1,5 +1,6 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
-import { ensureMarketplaceSchema } from '../../services/d1_service';
+import { getCatalogEpoch, matchesIfNoneMatch } from '../../services/cache_service';
+import { getPublicReadDb } from '../../services/d1_read_replica_service';
 import {
   normalizeCompatibilityTags,
   normalizeLicenseType,
@@ -7,8 +8,14 @@ import {
   normalizeWarrantyHours,
 } from '../../services/contract_sla_service';
 
+const PRODUCT_GET_CORS_HEADERS = {
+  ...CORS_HEADERS,
+  'Access-Control-Allow-Headers': `${CORS_HEADERS['Access-Control-Allow-Headers']}, If-None-Match`,
+  'Access-Control-Expose-Headers': 'ETag, X-Catalog-Epoch, X-Cache-Status, X-Build-Id',
+};
+
 export const onRequestOptions: PagesFunction = async () => {
-  return new Response(null, { status: 204, headers: CORS_HEADERS });
+  return new Response(null, { status: 204, headers: PRODUCT_GET_CORS_HEADERS });
 };
 
 /**
@@ -16,7 +23,6 @@ export const onRequestOptions: PagesFunction = async () => {
  * Returns a normalized payload compatible with both StoreProduct / ProductDetailModal and PublicStoreView.
  */
 async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Promise<any | null> {
-  await ensureMarketplaceSchema(db);
   const baseSelectTail = `
       (
         SELECT COUNT(*) FROM seller_codes sc
@@ -49,7 +55,9 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
       .bind(idOrSlug, idOrSlug)
       .first<any>();
   } catch (err: any) {
-    if (!/seller_kyc_tier|avatar_url|reputation_score/i.test(String(err?.message || ''))) throw err;
+    const msg = String(err?.message || '');
+    if (/no such table/i.test(msg)) return null;
+    if (!/seller_kyc_tier|avatar_url|reputation_score/i.test(msg)) throw err;
     sp = await db
       .prepare(
         `SELECT sp.*, s.slug AS seller_slug, s.name AS seller_name, s.status AS seller_status,
@@ -102,8 +110,22 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
     }
   } catch {}
 
+  const targetProdId = String(sp.origin_product_id || sp.id || '').trim() || String(sp.id);
   const spFulfillmentUpper = String(sp.fulfillment_mode || '').toUpperCase();
-  const isR2FileMode = spFulfillmentUpper === 'R2_FILE';
+  const digitalCfg = await db
+    .prepare(
+      `SELECT delivery_mode, trial_mode, trial_duration_seconds, trial_max_calls,
+              trial_daily_shop_quota, preview_r2_key, preview_file_name, preview_size_bytes
+       FROM seller_product_digital_configs
+       WHERE product_id = ?
+       LIMIT 1`
+    )
+    .bind(targetProdId)
+    .first<any>()
+    .catch(() => null);
+  const isR2FileMode =
+    spFulfillmentUpper === 'R2_FILE' ||
+    String(digitalCfg?.delivery_mode || '').toUpperCase() === 'R2_FILE';
   let latestR2Release: any = null;
   if (isR2FileMode) {
     latestR2Release = await db
@@ -113,21 +135,10 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
          WHERE product_id = ? AND status = 'ACTIVE'
          ORDER BY created_at DESC, rowid DESC LIMIT 1`
       )
-      .bind(sp.id)
+      .bind(targetProdId)
       .first<any>()
       .catch(() => null);
   }
-  const digitalCfg = await db
-    .prepare(
-      `SELECT delivery_mode, trial_mode, trial_duration_seconds, trial_max_calls,
-              trial_daily_shop_quota, preview_r2_key, preview_file_name, preview_size_bytes
-       FROM seller_product_digital_configs
-       WHERE product_id = ?
-       LIMIT 1`
-    )
-    .bind(sp.id)
-    .first<any>()
-    .catch(() => null);
   const rawTrialMode = String(digitalCfg?.trial_mode || 'NONE').trim().toUpperCase();
   const resolvedTrialMode =
     rawTrialMode === 'R2_PREVIEW' || rawTrialMode === 'REMOTE_MCP_TRIAL' ? rawTrialMode : 'NONE';
@@ -162,43 +173,66 @@ async function findSellerProductForPublic(db: D1Database, idOrSlug: string): Pro
 
   const paymentActiveGateways: string[] = [];
   if (spFulfillmentUpper !== 'EXTERNAL_LINK' && sp.seller_id) {
-    const [sepayRow, momoRow, cryptoRow, alipayRow, uqrRow] = await Promise.all([
+    const gatewayStmts = [
       db
         .prepare(
           'SELECT is_enabled, admin_locked, bank_name, account_number, webhook_key_hash FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1'
         )
-        .bind(sp.seller_id)
-        .first<any>()
-        .catch(() => null),
+        .bind(sp.seller_id),
       db
         .prepare(
           'SELECT is_active, admin_locked, partner_code, access_key_encrypted, secret_key_encrypted FROM seller_momo_config WHERE seller_id = ? LIMIT 1'
         )
-        .bind(sp.seller_id)
-        .first<any>()
-        .catch(() => null),
+        .bind(sp.seller_id),
       db
         .prepare(
           'SELECT is_active, admin_locked, provider, api_key_encrypted, x402_wallet_address FROM seller_crypto_config WHERE seller_id = ? LIMIT 1'
         )
-        .bind(sp.seller_id)
-        .first<any>()
-        .catch(() => null),
+        .bind(sp.seller_id),
       db
         .prepare(
           'SELECT is_active, admin_locked, private_key_encrypted FROM seller_alipay_config WHERE seller_id = ? LIMIT 1'
         )
-        .bind(sp.seller_id)
-        .first<any>()
-        .catch(() => null),
+        .bind(sp.seller_id),
       db
         .prepare(
           'SELECT COUNT(*) as cnt FROM seller_qr_gateways WHERE seller_id = ? AND is_enabled = 1 AND COALESCE(admin_locked, 0) = 0'
         )
-        .bind(sp.seller_id)
-        .first<{ cnt: number }>()
-        .catch(() => null),
-    ]);
+        .bind(sp.seller_id),
+    ];
+    let sepayRow: any = null;
+    let momoRow: any = null;
+    let cryptoRow: any = null;
+    let alipayRow: any = null;
+    let uqrRow: any = null;
+    if (typeof (db as any).batch === 'function') {
+      try {
+        const batchRes = await db.batch(gatewayStmts);
+        const hasSelectResults =
+          Array.isArray(batchRes) &&
+          batchRes.length === gatewayStmts.length &&
+          batchRes.every((entry: any) => Array.isArray(entry?.results));
+        if (hasSelectResults) {
+          sepayRow = batchRes[0]?.results?.[0] ?? null;
+          momoRow = batchRes[1]?.results?.[0] ?? null;
+          cryptoRow = batchRes[2]?.results?.[0] ?? null;
+          alipayRow = batchRes[3]?.results?.[0] ?? null;
+          uqrRow = batchRes[4]?.results?.[0] ?? null;
+        } else {
+          [sepayRow, momoRow, cryptoRow, alipayRow, uqrRow] = await Promise.all(
+            gatewayStmts.map((stmt) => stmt.first<any>().catch(() => null))
+          );
+        }
+      } catch {
+        [sepayRow, momoRow, cryptoRow, alipayRow, uqrRow] = await Promise.all(
+          gatewayStmts.map((stmt) => stmt.first<any>().catch(() => null))
+        );
+      }
+    } else {
+      [sepayRow, momoRow, cryptoRow, alipayRow, uqrRow] = await Promise.all(
+        gatewayStmts.map((stmt) => stmt.first<any>().catch(() => null))
+      );
+    }
     if (
       sepayRow &&
       Number(sepayRow.is_enabled) === 1 &&
@@ -369,41 +403,106 @@ async function findStoreProductForPublic(db: D1Database, idOrSlug: string): Prom
  * Product details with all variants, supporting products, seller_products, and store_products tables
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
+  const { request, params, env } = context;
   const idOrSlug = String(params.id || '').trim();
 
   try {
-    if (!env.DB) {
+    const readDb = getPublicReadDb(env) || env.DB;
+    if (!readDb) {
       return new Response(
         JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
-        { status: 500, headers: CORS_HEADERS }
+        { status: 500, headers: PRODUCT_GET_CORS_HEADERS }
       );
     }
 
-    const product = await env.DB.prepare(`
-      SELECT * FROM products
-      WHERE id = ? OR slug = ?
-      LIMIT 1
-    `).bind(idOrSlug, idOrSlug).first<any>();
+    const reqHeaders = request?.headers;
+    const urlObj = request?.url ? new URL(request.url) : null;
+    const hasIfNoneMatch = Boolean(reqHeaders?.get('If-None-Match'));
+    const explicitBypass = Boolean(urlObj?.searchParams.has('fresh') || urlObj?.searchParams.has('nocache'));
+    const bypassCache =
+      explicitBypass ||
+      (!hasIfNoneMatch && Boolean(reqHeaders?.get('Cache-Control')?.includes('no-cache')));
+    const currentEpoch = await getCatalogEpoch(
+      readDb,
+      bypassCache ? { bypassMicroCache: true } : undefined
+    );
+    const etag = `W/"product-${encodeURIComponent(idOrSlug)}-${currentEpoch}"`;
+    const publicCacheControl = bypassCache
+      ? 'no-cache, no-store, must-revalidate'
+      : 'public, max-age=15, stale-while-revalidate=60';
+
+    if (!bypassCache && matchesIfNoneMatch(reqHeaders?.get('If-None-Match') ?? null, etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ...PRODUCT_GET_CORS_HEADERS,
+          'Cache-Control': publicCacheControl,
+          'ETag': etag,
+          'X-Catalog-Epoch': currentEpoch,
+          'X-Cache-Status': 'NOT-MODIFIED',
+        },
+      });
+    }
+
+    const responseCacheHeaders = {
+      ...PRODUCT_GET_CORS_HEADERS,
+      'Cache-Control': publicCacheControl,
+      'ETag': etag,
+      'X-Catalog-Epoch': currentEpoch,
+      'X-Cache-Status': bypassCache ? 'BYPASS' : 'DYNAMIC',
+    };
+
+    let product: any = null;
+    try {
+      product = await readDb
+        .prepare(`
+          SELECT id, title, slug, industry_id, category_id, product_type,
+                 original_price, current_price, discount_percent, stock_quantity,
+                 thumbnail_url, images_json, description, specifications_json,
+                 brand_name, rating_avg, rating_count, sold_count, is_active,
+                 created_at, updated_at, weight_grams, warehouse_address
+          FROM products
+          WHERE id = ? OR slug = ?
+          LIMIT 1
+        `)
+        .bind(idOrSlug, idOrSlug)
+        .first<any>();
+    } catch (prodErr: any) {
+      const msg = String(prodErr?.message || '');
+      if (/no such table/i.test(msg)) {
+        product = null;
+      } else if (/no such column/i.test(msg)) {
+        product = await readDb
+          .prepare(`
+            SELECT * FROM products
+            WHERE id = ? OR slug = ?
+            LIMIT 1
+          `)
+          .bind(idOrSlug, idOrSlug)
+          .first<any>();
+      } else {
+        throw prodErr;
+      }
+    }
 
     if (!product) {
-      const sellerProduct = await findSellerProductForPublic(env.DB, idOrSlug);
+      const sellerProduct = await findSellerProductForPublic(readDb, idOrSlug);
       if (sellerProduct) {
         return new Response(
           JSON.stringify({ success: true, data: sellerProduct }),
-          { status: 200, headers: CORS_HEADERS }
+          { status: 200, headers: responseCacheHeaders }
         );
       }
-      const storeProduct = await findStoreProductForPublic(env.DB, idOrSlug);
+      const storeProduct = await findStoreProductForPublic(readDb, idOrSlug);
       if (storeProduct) {
         return new Response(
           JSON.stringify({ success: true, data: storeProduct }),
-          { status: 200, headers: CORS_HEADERS }
+          { status: 200, headers: responseCacheHeaders }
         );
       }
       return new Response(
         JSON.stringify({ success: false, message: 'Product not found.' }),
-        { status: 404, headers: CORS_HEADERS }
+        { status: 404, headers: PRODUCT_GET_CORS_HEADERS }
       );
     }
 
@@ -413,12 +512,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     try { specifications = JSON.parse(product.specifications_json || '{}'); } catch {}
 
     // Fetch product variants
-    const { results: variants } = await env.DB.prepare(`
-      SELECT id, sku, variant_name, attributes_json, price, original_price, stock_quantity, image_url, is_active
-      FROM product_variants
-      WHERE product_id = ? AND is_active = 1
-      ORDER BY price ASC
-    `).bind(product.id).all<any>();
+    const { results: variants } = await readDb
+      .prepare(`
+        SELECT id, sku, variant_name, attributes_json, price, original_price, stock_quantity, image_url, is_active
+        FROM product_variants
+        WHERE product_id = ? AND is_active = 1
+        ORDER BY price ASC
+      `)
+      .bind(product.id)
+      .all<any>()
+      .catch(() => ({ results: [] }));
 
     const parsedVariants = (variants || []).map((v: any) => {
       let attributes = {};
@@ -436,12 +539,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           variants: parsedVariants,
         },
       }),
-      { status: 200, headers: CORS_HEADERS }
+      { status: 200, headers: responseCacheHeaders }
     );
   } catch (error: any) {
     return new Response(
       JSON.stringify({ success: false, message: error?.message || 'Error loading product details.' }),
-      { status: 500, headers: CORS_HEADERS }
+      { status: 500, headers: PRODUCT_GET_CORS_HEADERS }
     );
   }
 };

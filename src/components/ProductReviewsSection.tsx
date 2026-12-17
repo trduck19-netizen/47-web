@@ -248,7 +248,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         <div
           role="alert"
           data-testid="product-reviews-error"
-          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-400"
+          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-700 dark:text-rose-400"
         >
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -357,13 +357,13 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                 </button>
               </div>
             ) : data?.hasReviewed ? (
-              <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-emerald-400 text-xs">
+              <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs">
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>{t('productReviews.alreadyReviewedNotice')}</span>
               </div>
             ) : !data?.hasPurchased ? (
-              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center gap-2 text-amber-300 text-xs">
-                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
+              <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center gap-2 text-amber-800 dark:text-amber-300 text-xs">
+                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
                   {t('productReviews.mustPurchaseNotice')}
                 </span>
@@ -383,7 +383,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                         onMouseEnter={() => setHoverRating(star)}
                         onMouseLeave={() => setHoverRating(null)}
                         className="p-1 text-slate-500 hover:text-amber-400 transition cursor-pointer"
-                        aria-label={`${star} sao`}
+                        aria-label={t('productReviews.starsLabel', { count: star })}
                       >
                         <Star
                           className={`w-5 h-5 ${
@@ -395,8 +395,8 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                       </button>
                     ))}
                   </div>
-                  <span className="text-xs font-bold text-amber-400 font-mono">
-                    {hoverRating ?? ratingInput} sao
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-400 font-mono">
+                    {t('productReviews.starsLabel', { count: hoverRating ?? ratingInput })}
                   </span>
                 </div>
 

@@ -1112,7 +1112,8 @@
     "back": "Back",
     "save": "Save",
     "all": "All",
-    "currencyVND": "VND"
+    "currencyVND": "VND",
+    "refresh": "Refresh"
   },
   "homepageSectionsModule": {
     "title": "Homepage Layout & Section Display",
@@ -1649,7 +1650,8 @@
     "connectionErrorToast": "Connection error",
     "cannotConnectServer": "Cannot connect to server",
     "customerDefaultName": "Customer",
-    "moderationNotice": "Reviews will be moderated before appearing publicly on the page."
+    "moderationNotice": "Reviews will be moderated before appearing publicly on the page.",
+    "starsLabel": "{count} stars"
   },
   "aiApiKeys": {
     "tabTitle": "My AI API Keys",

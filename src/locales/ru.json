@@ -1112,7 +1112,8 @@
     "back": "Назад",
     "save": "Сохранить",
     "all": "Все",
-    "currencyVND": "донг"
+    "currencyVND": "донг",
+    "refresh": "Обновить"
   },
   "homepageSectionsModule": {
     "title": "Макет домашней страницы и отображение разделов",
@@ -1649,7 +1650,8 @@
     "connectionErrorToast": "Ошибка подключения",
     "cannotConnectServer": "Не могу подключиться к серверу",
     "customerDefaultName": "Клиент",
-    "moderationNotice": "Отзывы будут модерироваться перед тем, как появиться на странице публично."
+    "moderationNotice": "Отзывы будут модерироваться перед тем, как появиться на странице публично.",
+    "starsLabel": "{count} зв."
   },
   "aiApiKeys": {
     "tabTitle": "Мои ключи AI API",

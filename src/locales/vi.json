@@ -1112,7 +1112,8 @@
     "back": "Quay lại",
     "save": "Lưu",
     "all": "Tất cả",
-    "currencyVND": "VNĐ"
+    "currencyVND": "VNĐ",
+    "refresh": "Làm mới"
   },
   "homepageSectionsModule": {
     "title": "Tùy Chỉnh Hiển Thị Trang Chủ",
@@ -1649,7 +1650,8 @@
     "connectionErrorToast": "Lỗi kết nối",
     "cannotConnectServer": "Không thể kết nối máy chủ",
     "customerDefaultName": "Khách hàng",
-    "moderationNotice": "Đánh giá sẽ qua kiểm duyệt công khai trước khi xuất hiện trên trang."
+    "moderationNotice": "Đánh giá sẽ qua kiểm duyệt công khai trước khi xuất hiện trên trang.",
+    "starsLabel": "{count} sao"
   },
   "aiApiKeys": {
     "tabTitle": "Khóa API cho AI của tôi",

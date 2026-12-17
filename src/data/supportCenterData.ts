@@ -109,7 +109,7 @@ const RAW_SUPPORT_CATEGORIES: RawSupportCategorySpec[] = [
       {
         id: 'seller-open-store',
         q: 'How do I open a store and publish my first product?',
-        a: 'Click "Open a Store" (/en/seller), complete your verified storefront identity and contact profile, choose Physical or Digital product type, enter an accurate title, total upfront price, real stock, clear images, and warranty terms, then publish.',
+        a: 'Click "Open a Store" (/seller), complete your verified storefront identity and contact profile, choose Physical or Digital product type, enter an accurate title, total upfront price, real stock, clear images, and warranty terms, then publish.',
       },
       {
         id: 'seller-ai-moderation',
@@ -119,7 +119,7 @@ const RAW_SUPPORT_CATEGORIES: RawSupportCategorySpec[] = [
       {
         id: 'seller-autovault-direct',
         q: 'How do I load AUTO_VAULT digital stock and enable a 0% Verified Direct Seller Gateway?',
-        a: 'Inside Seller Portal (/en/seller), open Code Vault to upload digital items (automatically encrypted via AES-256-GCM and synced to real inventory). To accept 0% platform commission direct payments, configure your verified payment gateway or instant bank/QR webhook inside Seller Payment Settings.',
+        a: 'Inside Seller Portal (/seller), open Code Vault to upload digital items (automatically encrypted via AES-256-GCM and synced to real inventory). To accept 0% platform commission direct payments, configure your verified payment gateway or instant bank/QR webhook inside Seller Payment Settings.',
       },
       {
         id: 'seller-affiliate-vouchers',

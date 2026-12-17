@@ -45,12 +45,10 @@ import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
 import { useModalEscape } from '../hooks/useModalEscape';
 import { AccessibleModalShell } from './ui/AccessibleModalShell';
 
-const LazyShippingTrackingModal = lazyWithRetry(
-  () =>
-    import('./shipping/ShippingTrackingModal').then((m) => ({
-      default: m.ShippingTrackingModal,
-    })),
-  'ShippingTrackingModal'
+const LazyShippingTrackingModal = lazyWithRetry(() =>
+  import('./shipping/ShippingTrackingModal').then((m) => ({
+    default: m.ShippingTrackingModal,
+  }))
 );
 
 type LegacyOrPrimaryTab = 'giveaways' | 'orders' | 'privates' | 'missions' | 'marketplace' | 'billing';
@@ -116,11 +114,16 @@ function maskDeliveryPayload(raw: string): string {
   return `${'•'.repeat(maskLen)}${tail}`;
 }
 
+function isRefundedOrderStatus(statusRaw: unknown): boolean {
+  const st = String(statusRaw || '').toUpperCase().trim();
+  return st === 'REFUNDED' || st === 'RESOLVED_REFUNDED' || st === 'REFUNDED_SUPPLIER_ERROR';
+}
+
 function classifyOrderStatusBucket(statusRaw: unknown): Exclude<StatusFilterKey, 'ALL'> {
   const st = String(statusRaw || '').toUpperCase().trim();
   if (st === 'PENDING_PAYMENT') return 'PENDING_PAYMENT';
   if (st === 'COMPLETED') return 'COMPLETED';
-  if (st === 'DISPUTED' || st === 'REPORTED' || st === 'REFUNDED' || st === 'CANCELLED') return 'ISSUES';
+  if (st === 'DISPUTED' || st === 'REPORTED' || isRefundedOrderStatus(st) || st === 'CANCELLED') return 'ISSUES';
   return 'IN_PROGRESS';
 }
 
@@ -220,7 +223,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
     const seen = new Set<string>();
     return ordersList.filter((o) => {
       if (!o) return false;
-      const key = String(o.id || o.orderCode || '').trim();
+      const key = String(o.id || (o as any).orderCode || '').trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -638,7 +641,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
         cls: 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
       },
     };
-    const info = map[st] || {
+    const badgeKey = isRefundedOrderStatus(st) ? 'REFUNDED' : st;
+    const info = map[badgeKey] || {
       label: st || 'PAID',
       cls: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
     };
@@ -731,8 +735,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                   type="button"
                   onClick={() => loadAll()}
                   className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer transition"
-                  aria-label={t('common.refresh') || 'Refresh'}
-                  title={t('common.refresh') || 'Refresh'}
+                  aria-label={t('common.refresh')}
+                  title={t('common.refresh')}
                 >
                   <RefreshCw className={`w-4 h-4 ${isLoadingMarketplace ? 'animate-spin' : ''}`} aria-hidden="true" />
                 </button>
@@ -930,7 +934,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                   <div className="space-y-3">
                     {filteredMarketplaceOrders.map((mOrder) => {
                       const statusUpper = String(mOrder.status || '').toUpperCase();
-                      const isRefunded = statusUpper === 'REFUNDED';
+                      const isRefunded = isRefundedOrderStatus(statusUpper);
                       const isPhysical =
                         String(mOrder.product_type || '').toLowerCase() === 'physical' ||
                         Boolean(mOrder.tracking_code) ||

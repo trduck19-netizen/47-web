@@ -56,16 +56,34 @@ export function useAppAuthModalHandlers({
   setCurrentUser,
 }: UseAppAuthModalHandlersParams) {
   const authReturnControllerRef = useRef(createAuthReturnController<StoreProduct>());
+  const pendingPageReturnRef = useRef<{ productId: string; triggerSlot: ProductAuthTriggerSlot } | null>(null);
   const restoreFocusNonceRef = useRef(0);
 
   const openAuthModalStandalone = useCallback(() => {
     authReturnControllerRef.current.clearForHeaderOrExternal();
+    pendingPageReturnRef.current = null;
     setProductRestoreFocusReq(null);
     setIsAuthModalOpen(true);
   }, [setIsAuthModalOpen, setProductRestoreFocusReq]);
 
+  const openAuthModalFromProductPage = useCallback(
+    (ctx?: { product: StoreProduct; packageId: string | null; triggerSlot: ProductAuthTriggerSlot; descExpanded?: boolean }) => {
+      authReturnControllerRef.current.clearForHeaderOrExternal();
+      pendingPageReturnRef.current = ctx?.product
+        ? {
+            productId: String(ctx.product.id || ''),
+            triggerSlot: ctx.triggerSlot || 'desktop-buy',
+          }
+        : null;
+      setProductRestoreFocusReq(null);
+      setIsAuthModalOpen(true);
+    },
+    [setIsAuthModalOpen, setProductRestoreFocusReq]
+  );
+
   const openAuthModalFromProduct = useCallback(
     (ctx?: { product: StoreProduct; packageId: string | null; triggerSlot: ProductAuthTriggerSlot; descExpanded?: boolean }) => {
+      pendingPageReturnRef.current = null;
       if (ctx?.product) {
         authReturnControllerRef.current.captureFromProduct({
           product: ctx.product,
@@ -138,6 +156,7 @@ export function useAppAuthModalHandlers({
       handleUpdateUser(u, { broadcast: false });
       const ctx = authReturnControllerRef.current.consumeOnSuccess();
       if (ctx?.source === 'product_detail') {
+        pendingPageReturnRef.current = null;
         restoreFocusNonceRef.current += 1;
         setSelectedProduct(ctx.product);
         setSelectedPackageIdParam(ctx.packageId);
@@ -145,6 +164,16 @@ export function useAppAuthModalHandlers({
         setProductRestoreFocusReq({
           productId: String(ctx.product?.id || ''),
           slot: ctx.triggerSlot,
+          nonce: restoreFocusNonceRef.current,
+          outcome: 'success',
+        });
+      } else if (pendingPageReturnRef.current) {
+        const pageCtx = pendingPageReturnRef.current;
+        pendingPageReturnRef.current = null;
+        restoreFocusNonceRef.current += 1;
+        setProductRestoreFocusReq({
+          productId: pageCtx.productId,
+          slot: pageCtx.triggerSlot,
           nonce: restoreFocusNonceRef.current,
           outcome: 'success',
         });
@@ -164,6 +193,7 @@ export function useAppAuthModalHandlers({
       }
       const ctx = authReturnControllerRef.current.consumeOnClose(reason);
       if (ctx?.source === 'product_detail') {
+        pendingPageReturnRef.current = null;
         restoreFocusNonceRef.current += 1;
         setSelectedProduct(ctx.product);
         setSelectedPackageIdParam(ctx.packageId);
@@ -171,6 +201,18 @@ export function useAppAuthModalHandlers({
         setProductRestoreFocusReq({
           productId: String(ctx.product?.id || ''),
           slot: ctx.triggerSlot,
+          nonce: restoreFocusNonceRef.current,
+          outcome: 'cancel',
+        });
+      } else if (reason === 'success') {
+        pendingPageReturnRef.current = null;
+      } else if (pendingPageReturnRef.current) {
+        const pageCtx = pendingPageReturnRef.current;
+        pendingPageReturnRef.current = null;
+        restoreFocusNonceRef.current += 1;
+        setProductRestoreFocusReq({
+          productId: pageCtx.productId,
+          slot: pageCtx.triggerSlot,
           nonce: restoreFocusNonceRef.current,
           outcome: 'cancel',
         });
@@ -182,6 +224,7 @@ export function useAppAuthModalHandlers({
   return {
     openAuthModalStandalone,
     openAuthModalFromProduct,
+    openAuthModalFromProductPage,
     handleUpdateUser,
     handleAuthModalSuccess,
     handleAuthModalClose,

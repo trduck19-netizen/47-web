@@ -4,9 +4,9 @@
  *
  * Cross-platform Node release verification runner (8-Gate Clean-Worktree + Build-Once Export).
  * - Executes verification gates inside a clean detached `git worktree` of `HEAD` (`DIRTY_FILES=0`).
- * - Passes ONLY explicitly allowlisted public frontend env (`VITE_TURNSTILE_SITE_KEY`) — never copies `.env*`.
+ * - Passes ONLY explicitly allowlisted public frontend env (`VITE_TURNSTILE_SITE_KEY`, `VITE_GOOGLE_CLIENT_ID`) — never copies `.env*`.
  * - Enforces strict `tscPass2 <= 1601` baseline (`baselineCurrentSha: 4b4e86c`) separately from raw `tscFullExitCode`.
- * - Runs Gate 8 (`utf8LogGuard`) AFTER Gates 1–7 finish writing logs into `OUT_DOCS_DIR`, writing its output to
+ * - Runs final UTF-8 & hygiene gate (`utf8LogGuard`) AFTER all prior gates finish writing logs into `OUT_DOCS_DIR`, writing its output to
  *   `utf8_log_guard.log` without self-scanning an in-flight file.
  * - Sets `finishedAt` & `timestamp = finishedAt` AFTER the final gate completes, and records explicit
  *   `status: 'passed' | 'failed' | 'skipped'` + exact `executedGatesCount` / `executedSuitesCount`.
@@ -31,7 +31,10 @@ export const TSC_PASS2_BASELINE_HISTORICAL = 1612;
 export const TSC_PASS2_BASELINE_CURRENT = 1601;
 export const TSC_PASS2_BASELINE_CURRENT_SHA = '4b4e86c';
 
-const ALLOWLISTED_PUBLIC_FRONTEND_ENV_KEYS = ['VITE_TURNSTILE_SITE_KEY'];
+export const ALLOWLISTED_PUBLIC_FRONTEND_ENV_KEYS = [
+  'VITE_TURNSTILE_SITE_KEY',
+  'VITE_GOOGLE_CLIENT_ID',
+];
 
 export function evaluateTscPass2Baseline(totalErrors, baseline = TSC_PASS2_BASELINE_CURRENT) {
   const deltaVsCurrentBaseline = totalErrors - baseline;
@@ -604,6 +607,22 @@ function main() {
       ...(localeParityMeta || {}),
     };
 
+    // 5a (PLAN-01 v2 / CI-05). English-First Codebase Guard (0 Vietnamese diacritics outside 8 VI locale packs)
+    console.log('5a/10 Running check:no-vietnamese...');
+    const noVietnamese = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:no-vietnamese'],
+      logFile: 'no_vietnamese_check.log',
+      exitLabel: 'NO_VIETNAMESE_EXIT',
+    });
+    checks.noVietnamese = {
+      status: noVietnamese.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: noVietnamese.exitCode,
+      logFile: noVietnamese.logFile,
+      dirtyFiles: noVietnamese.dirtyFilesAfter,
+      finishedAt: noVietnamese.finishedAt,
+    };
+
     // 5b (Suite #126). EU & Global Legal Neutrality Guard (0 VN laws/decrees/MOIT/agency lock-in)
     console.log('5b/10 Running check:legal-neutrality (Suite #126 guard)...');
     const legalNeutrality = runAndLog({
@@ -618,6 +637,22 @@ function main() {
       logFile: legalNeutrality.logFile,
       dirtyFiles: legalNeutrality.dirtyFilesAfter,
       finishedAt: legalNeutrality.finishedAt,
+    };
+
+    // 5c (CI-05). React Hooks AST Order Guard (0 hooks called after conditional return)
+    console.log('5c/10 Running check:hooks...');
+    const hooks = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:hooks'],
+      logFile: 'hooks_check.log',
+      exitLabel: 'HOOKS_EXIT',
+    });
+    checks.hooks = {
+      status: hooks.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: hooks.exitCode,
+      logFile: hooks.logFile,
+      dirtyFiles: hooks.dirtyFilesAfter,
+      finishedAt: hooks.finishedAt,
     };
 
     // 6. Lean budgets check (+ canonical metrics)
@@ -722,11 +757,34 @@ function main() {
       finishedAt: reportIntegrity.finishedAt,
     };
 
+    // 9b (CI-05). Pre-commit & memory compaction guardrails check
+    console.log('9b/10 Running check:guardrails...');
+    const guardrails = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:guardrails'],
+      logFile: 'guardrails_check.log',
+      exitLabel: 'GUARDRAILS_EXIT',
+    });
+    checks.guardrails = {
+      status: guardrails.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: guardrails.exitCode,
+      logFile: guardrails.logFile,
+      dirtyFiles: guardrails.dirtyFilesAfter,
+      finishedAt: guardrails.finishedAt,
+    };
+
     // 10. UTF-8 Log Guard on OUT_DOCS_DIR (AFTER prior gates finished writing logs; excludes utf8_log_guard.log while writing!)
     console.log('10/10 Running UTF-8 Log Guard on generated logs...');
     const utf8StartedAt = new Date().toISOString();
     const utf8LogPath = path.join(OUT_DOCS_DIR, 'utf8_log_guard.log');
-    const extraGateLogs = ['locale_parity_check.log', 'legal_neutrality_check.log', 'report_integrity_check.log']
+    const extraGateLogs = [
+      'locale_parity_check.log',
+      'no_vietnamese_check.log',
+      'legal_neutrality_check.log',
+      'hooks_check.log',
+      'report_integrity_check.log',
+      'guardrails_check.log',
+    ]
       .map((name) => path.join(OUT_DOCS_DIR, name))
       .filter((p) => fs.existsSync(p));
     const utf8Scan = scanDocsLogEncodings(OUT_DOCS_DIR, extraGateLogs, {
@@ -874,11 +932,14 @@ function main() {
     if (rule10.exitCode !== 0) failures.push('rule10');
     if (i18n.exitCode !== 0) failures.push('i18n');
     if (localeParity.exitCode !== 0) failures.push('localeParity');
+    if (noVietnamese.exitCode !== 0) failures.push('noVietnamese');
     if (legalNeutrality.exitCode !== 0) failures.push('legalNeutrality');
+    if (hooks.exitCode !== 0) failures.push('hooks');
     if (lean.exitCode !== 0) failures.push('lean');
     if (checks.fullTestSuite.status === 'failed') failures.push('fullTestSuite');
     if (checks.cartRiskBrowser.status === 'failed') failures.push('cartRiskBrowser');
     if (reportIntegrity.exitCode !== 0) failures.push('reportIntegrity');
+    if (guardrails.exitCode !== 0) failures.push('guardrails');
     if (!utf8FinalOk) failures.push('utf8LogGuard');
     if (!summaryHygiene.ok) {
       failures.push(`summaryLogHygiene (ansi=${summaryHygiene.ansiCount}, hostPaths=${summaryHygiene.hostPathCount})`);

@@ -557,7 +557,9 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
                               className="w-full h-full object-cover"
                               loading="lazy"
                               onError={(e) => {
-                                (e.target as HTMLImageElement).src = '/logo.png';
+                                const target = e.currentTarget;
+                                target.onerror = null;
+                                target.src = '/logo.webp';
                               }}
                             />
                           </div>

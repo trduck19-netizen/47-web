@@ -145,6 +145,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 }) => {
   const { t, language, formatCurrency } = useLanguage();
   const { platformWalletEnabled } = useBrand();
+  const isPageMode = displayMode === 'page';
   const riskBannerRef = useRef<HTMLDivElement | null>(null);
   const variantSectionRef = useRef<HTMLDivElement | null>(null);
   const [storeSyncVersion, setStoreSyncVersion] = useState(0);
@@ -579,15 +580,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     };
   }, [product?.id]);
 
-  // Scope manual-interaction listeners strictly to THIS ProductDetailModal <dialog> instance & restore nonce
-  // (respects genuinely fast clicks inside the newly mounted modal while ignoring events from a prior AuthModal dialog).
+  // Scope manual-interaction listeners strictly to THIS ProductDetailModal <dialog> or dedicated page container & restore nonce
+  // (respects genuinely fast clicks inside the newly mounted modal/page while ignoring events from a prior AuthModal dialog).
   useEffect(() => {
     userMovedFocusRef.current = false;
     if (!product || !isMatchingRestoreReq || typeof document === 'undefined') return;
 
-    const productDialog = document
-      .getElementById('product-detail-modal-title')
-      ?.closest('dialog');
+    const titleEl = document.getElementById('product-detail-modal-title');
+    const productDialog =
+      titleEl?.closest('dialog') ||
+      titleEl?.closest<HTMLElement>('[data-testid="product-sales-page"]') ||
+      null;
     if (!productDialog) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -654,13 +657,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         onRestoreFocusApplied?.();
         return;
       }
-      const productDialog = document
-        .getElementById('product-detail-modal-title')
-        ?.closest('dialog');
-      if (!productDialog || !productDialog.open) return;
+      const titleEl = document.getElementById('product-detail-modal-title');
+      const productDialog = titleEl?.closest('dialog');
+      const productContainer: HTMLElement | null = productDialog
+        ? (productDialog.open ? productDialog : null)
+        : titleEl?.closest<HTMLElement>('[data-testid="product-sales-page"]') || null;
+      if (!productContainer) return;
 
       for (const sel of selectors) {
-        const el = productDialog.querySelector<HTMLElement>(sel);
+        const el = productContainer.querySelector<HTMLElement>(sel);
         if (!el || (el as HTMLButtonElement).disabled) continue;
         const rects = el.getClientRects();
         if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
@@ -731,7 +736,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const isSoldVisible = isGlobalSoldEnabled && (product as any).show_sold_count !== false;
 
   const isPhysicalProduct = !isExternalLink && (product as any).product_type === 'physical';
-  const isVnd = isPhysicalProduct || dataService.getWebsiteBranding()?.currencyMode === 'VND' || (product as any)?.industry !== 'gaming';
+  const isVnd =
+    !platformWalletEnabled ||
+    isPhysicalProduct ||
+    dataService.getWebsiteBranding()?.currencyMode === 'VND' ||
+    (product as any)?.industry !== 'gaming';
   const formatPriceVal = (amount: number) => (isVnd ? formatCurrency(amount) : formatCore(amount, language));
 
   const currentPrice = selectedPackage.price;
@@ -1081,7 +1090,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const resolvedInfoTab = availableInfoTabs.some((tab) => tab.id === activeInfoTab)
     ? activeInfoTab
     : availableInfoTabs[0]?.id || 'warranty';
-  const isPageMode = displayMode === 'page';
 
   // P2-13: normalize snake_case + camelCase; platform-owned products (admin_store) always route to platform support
   const resolvedSellerId = String((product as any).seller_id || (product as any).sellerId || '').trim();
@@ -1300,7 +1308,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       {gameName}
                     </span>
                   )}
-                  {(product as any).is_affiliate && (product as any).show_supplier !== false && (product as any).supplier_name && (
+                  {Boolean((product as any).is_affiliate) && (product as any).show_supplier !== false && (product as any).supplier_name && (
                     <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-300 font-medium border border-slate-200 dark:border-slate-700">
                       <Store className="w-3 h-3 text-[#ee4d2d] shrink-0" aria-hidden="true" />
                       <span>{t('productDetailModal.resoldBy', { seller: (product as any).store_name || (product as any).seller_name || 'Shop', supplier: (product as any).supplier_name })}</span>
@@ -1509,8 +1517,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               )}
             </div>
 
-            {/* BLOCK 2: Sticky Buy Box (lg:col-span-7 lg:sticky lg:top-4) */}
-            <div data-testid="product-detail-purchase-panel" className="order-2 lg:col-span-7 space-y-4 lg:sticky lg:top-4">
+            {/* BLOCK 2: Sticky Buy Box (clears ~100px shopee-sticky-header in page mode) */}
+            <div
+              data-testid="product-detail-purchase-panel"
+              className={`order-2 lg:col-span-7 space-y-4 lg:sticky ${isPageMode ? 'lg:top-[116px]' : 'lg:top-4'}`}
+            >
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4">
                 {/* 1. Selected Package Header + Price / Discount / Flash Sale / Escalating Ladder + Rating/Sold */}
                 <div className="space-y-2.5">
@@ -2941,7 +2952,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           data-testid="mobile-sticky-cta-bar"
           className={
             isPageMode
-              ? 'fixed bottom-[56px] inset-x-0 z-[60] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
+              ? 'fixed bottom-[calc(53px+max(0.375rem,env(safe-area-inset-bottom,0px)))] sm:bottom-0 inset-x-0 z-[38] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-2 sm:pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
               : 'lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
           }
         >

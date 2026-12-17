@@ -115,7 +115,7 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
             displayName: res.user.displayName || res.user.username || identifier.trim() || 'Admin',
             email: res.user.email || '',
             role: 'SUPER_ADMIN',
-            avatar: res.user.avatar_url || '/logo.png',
+            avatar: res.user.avatar_url || '/logo.webp',
             permissions: [
               'ALL_PERMISSIONS',
               'GAMES_MANAGE',

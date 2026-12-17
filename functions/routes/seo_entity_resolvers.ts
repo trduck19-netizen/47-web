@@ -64,7 +64,26 @@ interface SeoResolvedProduct {
   coverImage: string;
   sellerName: string | null;
   sellerSlug: string | null;
-  source: 'seller_products' | 'store_products';
+  source: 'seller_products' | 'products' | 'store_products';
+}
+
+function safeNonNegativeNumber(val: unknown, fallback = 0): number {
+  const n = Number(val);
+  if (Number.isFinite(n)) return Math.max(0, n);
+  const fb = Number(fallback);
+  return Number.isFinite(fb) ? Math.max(0, fb) : 0;
+}
+
+function buildCanonicalProductPath(
+  productId: string,
+  langSeg: string
+): { canonicalPath: string; langPrefix: string } {
+  const normLang = String(langSeg || '').toLowerCase();
+  const encodedId = encodeURIComponent(productId);
+  if (normLang && normLang !== 'en' && /^(vi|zh|lo|th|ru)$/.test(normLang)) {
+    return { canonicalPath: `/${normLang}/san-pham/${encodedId}`, langPrefix: `/${normLang}` };
+  }
+  return { canonicalPath: `/product/${encodedId}`, langPrefix: '' };
 }
 
 async function resolveProductEntityForSeo(
@@ -74,27 +93,59 @@ async function resolveProductEntityForSeo(
   const cleanId = String(rawId || '').trim();
   if (!cleanId) return null;
 
-  const sp = await db
-    .prepare(
-      `SELECT sp.id, sp.name, sp.description, sp.price_core, sp.original_price_core,
-              sp.cover_url, sp.images_json, sp.category_name, sp.game_name,
-              sp.product_type, sp.fulfillment_mode, sp.stock_quantity,
-              s.name AS seller_name, s.slug AS seller_slug,
-              (SELECT COUNT(*) FROM seller_codes sc
-               WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
-                 AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL) AS code_stock_count
-       FROM seller_products sp
-       LEFT JOIN sellers s ON sp.seller_id = s.id
-       WHERE (sp.id = ? OR LOWER(sp.id) = LOWER(?))
-         AND UPPER(sp.status) IN ('APPROVED', 'ACTIVE')
-         AND COALESCE(sp.is_paused, 0) = 0
-         AND sp.deleted_at IS NULL
-         AND (s.id IS NULL OR (s.deleted_at IS NULL AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')))
-       LIMIT 1`
-    )
-    .bind(cleanId, cleanId)
-    .first<any>()
-    .catch(() => null);
+  let sp: any = null;
+  try {
+    sp = await db
+      .prepare(
+        `SELECT sp.id, sp.name, sp.description, sp.price_core, sp.original_price_core,
+                sp.cover_url, sp.images_json, sp.category_name, sp.game_name,
+                sp.product_type, sp.fulfillment_mode, sp.stock_quantity,
+                s.name AS seller_name, s.slug AS seller_slug,
+                (SELECT COUNT(*) FROM seller_codes sc
+                 WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
+                   AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL) AS code_stock_count,
+                CASE WHEN EXISTS (
+                  SELECT 1 FROM seller_product_releases spr
+                  WHERE spr.product_id = COALESCE(sp.origin_product_id, sp.id)
+                    AND spr.status = 'ACTIVE'
+                ) THEN 1 ELSE 0 END AS has_active_r2_release,
+                (SELECT delivery_mode FROM seller_product_digital_configs spdc
+                 WHERE spdc.product_id = COALESCE(sp.origin_product_id, sp.id)
+                 LIMIT 1) AS digital_delivery_mode
+         FROM seller_products sp
+         LEFT JOIN sellers s ON sp.seller_id = s.id
+         WHERE (sp.id = ? OR LOWER(sp.id) = LOWER(?))
+           AND UPPER(sp.status) IN ('APPROVED', 'ACTIVE')
+           AND COALESCE(sp.is_paused, 0) = 0
+           AND sp.deleted_at IS NULL
+           AND (s.id IS NULL OR (s.deleted_at IS NULL AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')))
+         LIMIT 1`
+      )
+      .bind(cleanId, cleanId)
+      .first<any>();
+  } catch {
+    sp = await db
+      .prepare(
+        `SELECT sp.id, sp.name, sp.description, sp.price_core, sp.original_price_core,
+                sp.cover_url, sp.images_json, sp.category_name, sp.game_name,
+                sp.product_type, sp.fulfillment_mode, sp.stock_quantity,
+                s.name AS seller_name, s.slug AS seller_slug,
+                (SELECT COUNT(*) FROM seller_codes sc
+                 WHERE sc.product_id = COALESCE(sp.origin_product_id, sp.id)
+                   AND sc.status = 'IN_STOCK' AND sc.deleted_at IS NULL) AS code_stock_count
+         FROM seller_products sp
+         LEFT JOIN sellers s ON sp.seller_id = s.id
+         WHERE (sp.id = ? OR LOWER(sp.id) = LOWER(?))
+           AND UPPER(sp.status) IN ('APPROVED', 'ACTIVE')
+           AND COALESCE(sp.is_paused, 0) = 0
+           AND sp.deleted_at IS NULL
+           AND (s.id IS NULL OR (s.deleted_at IS NULL AND UPPER(s.status) IN ('ACTIVE', 'TRIAL')))
+         LIMIT 1`
+      )
+      .bind(cleanId, cleanId)
+      .first<any>()
+      .catch(() => null);
+  }
 
   if (sp) {
     let coverImage = '';
@@ -109,27 +160,75 @@ async function resolveProductEntityForSeo(
       coverImage = String(sp.cover_url).trim();
     }
     const fMode = String(sp.fulfillment_mode || '').toUpperCase();
+    const isR2File =
+      fMode === 'R2_FILE' || String(sp.digital_delivery_mode || '').toUpperCase() === 'R2_FILE';
     const isManualOrPhysical =
       String(sp.product_type || '').toLowerCase() === 'physical' || fMode === 'MANUAL_SERVICE';
-    const stockQuantity =
-      fMode === 'EXTERNAL_LINK'
+    const stockQuantity = isR2File
+      ? Number(sp.has_active_r2_release || 0) > 0
+        ? 1
+        : 0
+      : fMode === 'EXTERNAL_LINK'
         ? 1
         : isManualOrPhysical
-          ? Math.max(0, Number(sp.stock_quantity ?? 0))
-          : Math.max(0, Number(sp.code_stock_count ?? sp.stock_quantity ?? 0));
+          ? safeNonNegativeNumber(sp.stock_quantity, 0)
+          : safeNonNegativeNumber(sp.code_stock_count ?? sp.stock_quantity, 0);
 
+    const price = safeNonNegativeNumber(sp.price_core, 0);
     return {
       id: String(sp.id),
       name: String(sp.name || ''),
       description: sp.description ? String(sp.description).trim() : '',
-      price: Math.max(0, Number(sp.price_core || 0)),
-      originalPrice: Math.max(0, Number(sp.original_price_core || sp.price_core || 0)),
+      price,
+      originalPrice: safeNonNegativeNumber(sp.original_price_core, price),
       stockQuantity,
       categoryName: String(sp.category_name || sp.game_name || '').trim(),
       coverImage: coverImage || '/og-image.jpg',
       sellerName: sp.seller_name ? String(sp.seller_name).trim() : null,
       sellerSlug: sp.seller_slug ? String(sp.seller_slug).trim() : null,
       source: 'seller_products',
+    };
+  }
+
+  // Fallback lookup on `products` table (matching /api/products/[id].ts)
+  const catalogProd = await db
+    .prepare(
+      `SELECT id, title, slug, industry_id, description, current_price, original_price,
+              stock_quantity, thumbnail_url, images_json, brand_name
+       FROM products
+       WHERE (id = ? OR slug = ?)
+         AND COALESCE(is_active, 1) = 1
+       LIMIT 1`
+    )
+    .bind(cleanId, cleanId)
+    .first<any>()
+    .catch(() => null);
+
+  if (catalogProd) {
+    let coverImage = '';
+    try {
+      const parsedImgs = JSON.parse(catalogProd.images_json || '[]');
+      if (Array.isArray(parsedImgs)) {
+        const firstImg = parsedImgs.find((u: unknown) => typeof u === 'string' && u.trim());
+        if (firstImg) coverImage = String(firstImg).trim();
+      }
+    } catch {}
+    if (!coverImage && catalogProd.thumbnail_url) {
+      coverImage = String(catalogProd.thumbnail_url).trim();
+    }
+    const price = safeNonNegativeNumber(catalogProd.current_price, 0);
+    return {
+      id: String(catalogProd.id),
+      name: String(catalogProd.title || ''),
+      description: catalogProd.description ? String(catalogProd.description).trim() : '',
+      price,
+      originalPrice: safeNonNegativeNumber(catalogProd.original_price, price),
+      stockQuantity: safeNonNegativeNumber(catalogProd.stock_quantity, 0),
+      categoryName: String(catalogProd.industry_id || '').trim(),
+      coverImage: coverImage || '/og-image.jpg',
+      sellerName: catalogProd.brand_name ? String(catalogProd.brand_name).trim() : null,
+      sellerSlug: null,
+      source: 'products',
     };
   }
 
@@ -147,13 +246,14 @@ async function resolveProductEntityForSeo(
 
   if (!legacy) return null;
 
+  const legacyPrice = safeNonNegativeNumber(legacy.current_price, 0);
   return {
     id: String(legacy.id),
     name: String(legacy.title || ''),
     description: legacy.description ? String(legacy.description).trim() : '',
-    price: Math.max(0, Number(legacy.current_price || 0)),
-    originalPrice: Math.max(0, Number(legacy.original_price || legacy.current_price || 0)),
-    stockQuantity: Math.max(0, Number(legacy.stock_quantity || 0)),
+    price: legacyPrice,
+    originalPrice: safeNonNegativeNumber(legacy.original_price, legacyPrice),
+    stockQuantity: safeNonNegativeNumber(legacy.stock_quantity, 0),
     categoryName: String(legacy.game_name || '').trim(),
     coverImage: String(legacy.cover_image_url || legacy.game_icon_url || '/og-image.jpg').trim(),
     sellerName: null,
@@ -172,14 +272,15 @@ function buildProductSeoResult(params: {
   isVi: boolean;
 }): SeoPageMetaResult {
   const { prod, canonicalPath, origin, brandName, coreUnit, langPrefix, isVi } = params;
+  const safePrice = safeNonNegativeNumber(prod.price, 0);
   const priceStr =
-    prod.price > 0
-      ? `${prod.price.toLocaleString(isVi ? 'vi-VN' : 'en-US')} ${coreUnit}`
-      : brandName;
-  const title = `${prod.name} — ${priceStr} | ${brandName}`;
+    safePrice > 0 ? `${safePrice.toLocaleString(isVi ? 'vi-VN' : 'en-US')} ${coreUnit}` : '';
+  const title = priceStr ? `${prod.name} — ${priceStr} | ${brandName}` : `${prod.name} | ${brandName}`;
   const rawDesc = prod.description
     ? prod.description.replace(/\s+/g, ' ').slice(0, 160)
-    : `${prod.name} — ${priceStr}${prod.sellerName ? ` (${prod.sellerName})` : ''} | ${brandName}`;
+    : priceStr
+      ? `${prod.name} — ${priceStr}${prod.sellerName ? ` (${prod.sellerName})` : ''} | ${brandName}`
+      : `${prod.name}${prod.sellerName ? ` (${prod.sellerName})` : ''} | ${brandName}`;
   const ogImage = prod.coverImage || '/og-image.jpg';
   const absoluteImg = ogImage.startsWith('http')
     ? ogImage
@@ -192,7 +293,7 @@ function buildProductSeoResult(params: {
     '@type': 'Offer',
     url: productUrl,
     priceCurrency: 'VND',
-    price: String(prod.price),
+    price: String(safePrice),
     availability:
       prod.stockQuantity > 0
         ? 'https://schema.org/InStock'
@@ -387,28 +488,26 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     : null;
   if (productRouteMatch) {
     const langSeg = productRouteMatch[1] ? productRouteMatch[1].toLowerCase() : '';
-    const routeSegment = productRouteMatch[2].toLowerCase();
     let rawProductId = String(productRouteMatch[3] || '').trim();
     try {
       rawProductId = decodeURIComponent(rawProductId).trim();
     } catch {
       // Keep raw token safely without throwing URIError on malformed percent-encoding
     }
-    const langPrefix = langSeg && langSeg !== 'en' ? `/${langSeg}` : langSeg === 'en' ? '/en' : '';
-    const fallbackCanonical = `${langPrefix}/${routeSegment}/${encodeURIComponent(rawProductId)}`;
+    const { canonicalPath: fallbackCanonical, langPrefix } = buildCanonicalProductPath(rawProductId, langSeg);
 
     if (env.DB && rawProductId) {
       try {
         const matchedProd = await resolveProductEntityForSeo(env.DB, rawProductId);
         if (matchedProd) {
-          const canonicalPath = `${langPrefix}/${routeSegment}/${encodeURIComponent(matchedProd.id)}`;
+          const { canonicalPath, langPrefix: resolvedLangPrefix } = buildCanonicalProductPath(matchedProd.id, langSeg);
           return buildProductSeoResult({
             prod: matchedProd,
             canonicalPath,
             origin,
             brandName,
             coreUnit,
-            langPrefix,
+            langPrefix: resolvedLangPrefix,
             isVi: langSeg === 'vi',
           });
         }
@@ -444,17 +543,17 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     : '';
   if (rootLangMatch && rootPkgParam && env.DB) {
     const rootLangSeg = rootLangMatch[1] ? rootLangMatch[1].toLowerCase() : '';
-    const rootPrefix = rootLangSeg ? `/${rootLangSeg}` : '';
     try {
       const matchedProd = await resolveProductEntityForSeo(env.DB, rootPkgParam);
       if (matchedProd) {
+        const { canonicalPath, langPrefix } = buildCanonicalProductPath(matchedProd.id, rootLangSeg);
         return buildProductSeoResult({
           prod: matchedProd,
-          canonicalPath: `${rootPrefix}/?pkg=${encodeURIComponent(matchedProd.id)}`,
+          canonicalPath,
           origin,
           brandName,
           coreUnit,
-          langPrefix: rootPrefix,
+          langPrefix,
           isVi: rootLangSeg === 'vi',
         });
       }
@@ -492,13 +591,14 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       try {
         const matchedProd = await resolveProductEntityForSeo(env.DB, pkgIdParam);
         if (matchedProd) {
+          const { canonicalPath, langPrefix } = buildCanonicalProductPath(matchedProd.id, storeLangSeg);
           return buildProductSeoResult({
             prod: matchedProd,
-            canonicalPath: `${storePrefix}/store?pkg=${encodeURIComponent(matchedProd.id)}`,
+            canonicalPath,
             origin,
             brandName,
             coreUnit,
-            langPrefix: storePrefix,
+            langPrefix,
             isVi: isViStoreRoute,
           });
         }
