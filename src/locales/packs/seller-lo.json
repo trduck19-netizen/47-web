@@ -404,6 +404,10 @@
     "theme_new_year_gala_season": "27 ທ.ວ. – 5 ມ.ກ.",
     "botLangEn": "ພາສາອັງກິດ (EN)",
     "botLangVi": "ພາສາຫວຽດນາມ (VI)",
+    "botLangZh": "ພາສາຈີນ (ZH)",
+    "botLangTh": "ພາສາໄທ (TH)",
+    "botLangLo": "ພາສາລາວ (LO)",
+    "botLangRu": "ພາສາຣັດເຊຍ (RU)",
     "tgSupportContactPlaceholder": "@shop_support",
     "tgChannelUrlPlaceholder": "https://t.me/your_shop_channel",
     "bundleDiscountFixed": "ລາຄາຄົງທີ່",
@@ -1375,5 +1379,19 @@
     "testSuccessMsg": "ສົ່ງທົດສອບສໍາເລັດ (HTTP {status} ໃນ {ms}ms).",
     "testFailMsg": "ສົ່ງທົດສອບລົ້ມເຫລວ ({error}).",
     "selectEventErr": "ກະລຸນາເລືອກຢ່າງໜ້ອຍ 1 ເຫດການ."
+  },
+  "sellerTelegramBotExt": {
+    "checkoutModeLabel": "ໂໝດສັ່ງຊື້ໃນ Telegram",
+    "checkoutModeHybrid": "ປະສົມ — ຊື້ໃນແຊັດກ່ອນ + Mini App",
+    "checkoutModeChatOnly": "ສະເພາະໃນແຊັດ — ຊ່ອນ Mini App",
+    "checkoutModeMiniAppOnly": "ສະເພາະ Mini App — ເປີດໜ້າຮ້ານ",
+    "checkoutModeHintHybrid": "ຜູ້ຊື້ສາມາດສັ່ງຊື້ໃນແຊັດໂດຍກົງ (ຕົວເລືອກ, ຈຳນວນ 1-20, ໝາຍເຫດ, ທີ່ຢູ່, ສ່ວນຫຼຸດ, ທຸກຊ່ອງທາງຊຳລະ) ຫຼື ເປີດ Mini App.",
+    "checkoutModeHintChatOnly": "ຮ້ານຄ້າບັອດແບບດັ້ງເດີມ 100% ໃນແຊັດ. ຊ່ອນປຸ່ມ Mini App ທັງໝົດ.",
+    "checkoutModeHintMiniAppOnly": "ນຳຜູ້ຊື້ໄປທີ່ Mini App ຮ້ານຄ້າເພື່ອຊຳລະເງິນ.",
+    "badgeChatWizard": "ຊື້ໃນແຊັດໂດຍກົງ",
+    "reasonInChatWizardReady": "ຮອງຮັບສັ່ງຊື້ໃນແຊັດໂດຍກົງ (ຕົວເລືອກ, ຈຳນວນ 1-20, ໝາຍເຫດ, ທີ່ຢູ່, ສ່ວນຫຼຸດ, ທຸກຊ່ອງທາງຊຳລະ)",
+    "reasonMiniAppOnlyMode": "ບັອດຕັ້ງເປັນໂໝດສະເພາະ Mini App",
+    "reasonExternalLink": "ລິ້ງພາຍນອກ — ສົ່ງຕໍ່ເທົ່ານັ້ນ",
+    "sixLangAutoDetectHint": "ກວດຈັບ 6 ພາສາອັດຕະໂນມັດ (EN/VI/ZH/TH/LO/RU) ເມື່ອກົດ /start; ປ່ຽນໄດ້ທຸກເວລາຜ່ານ /lang."
   }
 }

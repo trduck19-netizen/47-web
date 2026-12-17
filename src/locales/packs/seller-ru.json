@@ -404,6 +404,10 @@
     "theme_new_year_gala_season": "27 дек – 5 янв",
     "botLangEn": "Английский (EN)",
     "botLangVi": "Вьетнамский (VI)",
+    "botLangZh": "Китайский (ZH)",
+    "botLangTh": "Тайский (TH)",
+    "botLangLo": "Лаосский (LO)",
+    "botLangRu": "Русский (RU)",
     "tgSupportContactPlaceholder": "@shop_support",
     "tgChannelUrlPlaceholder": "https://t.me/your_shop_channel",
     "bundleDiscountFixed": "Фикс. цена",
@@ -1375,5 +1379,19 @@
     "testSuccessMsg": "Тест доставлен (HTTP {status} за {ms}ms).",
     "testFailMsg": "Ошибка теста ({error}).",
     "selectEventErr": "Выберите хотя бы одно событие."
+  },
+  "sellerTelegramBotExt": {
+    "checkoutModeLabel": "Режим оформления в Telegram",
+    "checkoutModeHybrid": "Гибрид — Чат в приоритете + Mini App",
+    "checkoutModeChatOnly": "Только в чате — скрыть Mini App",
+    "checkoutModeMiniAppOnly": "Только Mini App — переход в магазин",
+    "checkoutModeHintHybrid": "Покупатели оформляют заказ прямо в чате (варианты, 1–20 шт., заметки, адрес, промокоды, все шлюзы) или открывают Mini App.",
+    "checkoutModeHintChatOnly": "Классический магазин 100% внутри чата. Кнопки Mini App полностью скрыты.",
+    "checkoutModeHintMiniAppOnly": "Перенаправляет покупателей в Mini App магазина для оплаты.",
+    "badgeChatWizard": "Покупка в чате",
+    "reasonInChatWizardReady": "Доступна прямая покупка в чате (варианты, 1–20 шт., заметки, адрес, промокоды, все шлюзы)",
+    "reasonMiniAppOnlyMode": "Бот настроен на режим Только Mini App",
+    "reasonExternalLink": "Внешняя ссылка — только переход",
+    "sixLangAutoDetectHint": "Автоопределение 6 языков (EN/VI/ZH/TH/LO/RU) при /start; смена в любой момент через /lang."
   }
 }

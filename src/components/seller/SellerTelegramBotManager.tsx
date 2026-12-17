@@ -47,6 +47,21 @@ interface SellerTelegramBotManagerProps {
 }
 
 type ChannelFilter = 'all' | 'BOT_CHAT_DIRECT' | 'MINI_APP_REDIRECT' | 'HIDDEN';
+type SellerBotLang = 'vi' | 'en' | 'zh' | 'th' | 'lo' | 'ru';
+type SellerBotCheckoutMode = 'HYBRID_CHAT_FIRST' | 'CHAT_ONLY' | 'MINI_APP_ONLY';
+
+function normalizeUiBotLang(raw: unknown): SellerBotLang {
+  const s = String(raw || '').trim().toLowerCase().split(/[-_]/)[0];
+  if (s === 'vi' || s === 'en' || s === 'zh' || s === 'th' || s === 'lo' || s === 'ru') return s;
+  return 'en';
+}
+
+function normalizeUiCheckoutMode(raw: unknown): SellerBotCheckoutMode {
+  const u = String(raw || '').trim().toUpperCase();
+  if (u === 'CHAT_ONLY') return 'CHAT_ONLY';
+  if (u === 'MINI_APP_ONLY') return 'MINI_APP_ONLY';
+  return 'HYBRID_CHAT_FIRST';
+}
 
 interface BotProductRow {
   id: string;
@@ -57,8 +72,34 @@ interface BotProductRow {
   billing_mode: string;
   real_stock: number;
   bot_visible: boolean;
+  is_affiliate?: boolean;
   channel_mode: 'BOT_CHAT_DIRECT' | 'MINI_APP_REDIRECT' | 'HIDDEN';
   channel_reason: string;
+  in_chat_eligible?: boolean;
+  effective_channel_mode?: 'BOT_CHAT_DIRECT' | 'MINI_APP_REDIRECT' | 'HIDDEN';
+  in_chat_reason?: string;
+}
+
+function computeProductChannelForMode(
+  p: BotProductRow,
+  checkoutMode: SellerBotCheckoutMode
+): { mode: 'BOT_CHAT_DIRECT' | 'MINI_APP_REDIRECT' | 'HIDDEN'; reason: string } {
+  if (!p.bot_visible || p.channel_mode === 'HIDDEN') {
+    return { mode: 'HIDDEN', reason: 'HIDDEN_BY_SELLER' };
+  }
+  if (p.is_affiliate || p.channel_reason === 'AFFILIATE_PRODUCT') {
+    return { mode: 'MINI_APP_REDIRECT', reason: 'AFFILIATE_PRODUCT' };
+  }
+  if (String(p.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK') {
+    return { mode: 'MINI_APP_REDIRECT', reason: 'EXTERNAL_LINK_PRODUCT' };
+  }
+  if (String(p.billing_mode || 'ONE_TIME').toUpperCase() !== 'ONE_TIME') {
+    return { mode: 'MINI_APP_REDIRECT', reason: 'SUBSCRIPTION_BILLING' };
+  }
+  if (checkoutMode === 'MINI_APP_ONLY') {
+    return { mode: 'MINI_APP_REDIRECT', reason: 'BOT_MINI_APP_ONLY_MODE' };
+  }
+  return { mode: 'BOT_CHAT_DIRECT', reason: 'IN_CHAT_WIZARD_READY' };
 }
 
 export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> = ({
@@ -113,12 +154,15 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
   const [paymentReadiness, setPaymentReadiness] = useState<{
     sepay_ready: boolean;
     momo_ready: boolean;
+    universal_qr_ready?: boolean;
+    crypto_ready?: boolean;
+    alipay_ready?: boolean;
     core_wallet_supported: boolean;
   }>({ sepay_ready: false, momo_ready: false, core_wallet_supported: platformWalletEnabled });
 
   const [bot, setBot] = useState<any>(null);
   const [products, setProducts] = useState<BotProductRow[]>([]);
-  const [channelSummary, setChannelSummary] = useState({
+  const [_channelSummary, setChannelSummary] = useState({
     total: 0,
     bot_chat_direct: 0,
     mini_app_redirect: 0,
@@ -136,7 +180,8 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
   // Form fields
   const [botTokenInput, setBotTokenInput] = useState<string>('');
   const [isEnabled, setIsEnabled] = useState<boolean>(true);
-  const [defaultLang, setDefaultLang] = useState<'vi' | 'en'>('en');
+  const [defaultLang, setDefaultLang] = useState<SellerBotLang>('en');
+  const [checkoutMode, setCheckoutMode] = useState<SellerBotCheckoutMode>('HYBRID_CHAT_FIRST');
   const [welcomeVi, setWelcomeVi] = useState<string>('');
   const [welcomeEn, setWelcomeEn] = useState<string>('');
   const [supportContact, setSupportContact] = useState<string>('');
@@ -185,7 +230,8 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
 
       if (data.bot) {
         setIsEnabled(Boolean(data.bot.is_enabled));
-        setDefaultLang(data.bot.default_lang === 'vi' ? 'vi' : 'en');
+        setDefaultLang(normalizeUiBotLang(data.bot.lang_code || data.bot.default_lang));
+        setCheckoutMode(normalizeUiCheckoutMode(data.bot.checkout_mode));
         setWelcomeVi(String(data.bot.welcome_message_vi || ''));
         setWelcomeEn(String(data.bot.welcome_message_en || ''));
         setSupportContact(String(data.bot.support_contact || ''));
@@ -216,6 +262,8 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
       const payload: Record<string, any> = {
         is_enabled: isEnabled,
         default_lang: defaultLang,
+        lang_code: defaultLang,
+        checkout_mode: checkoutMode,
         welcome_message_vi: welcomeVi,
         welcome_message_en: welcomeEn,
         support_contact: supportContact,
@@ -365,18 +413,48 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
     setTimeout(() => setCopiedKey((cur) => (cur === key ? null : cur)), 1800);
   };
 
+  const productsWithEffectiveMode = useMemo(() => {
+    return products.map((p) => {
+      const eff = computeProductChannelForMode(p, checkoutMode);
+      return {
+        ...p,
+        display_channel_mode: eff.mode,
+        display_channel_reason: eff.reason,
+      };
+    });
+  }, [products, checkoutMode]);
+
+  const channelSummary = useMemo(() => {
+    return {
+      total: productsWithEffectiveMode.length,
+      bot_chat_direct: productsWithEffectiveMode.filter((p) => p.display_channel_mode === 'BOT_CHAT_DIRECT').length,
+      mini_app_redirect: productsWithEffectiveMode.filter((p) => p.display_channel_mode === 'MINI_APP_REDIRECT').length,
+      hidden: productsWithEffectiveMode.filter((p) => p.display_channel_mode === 'HIDDEN').length,
+    };
+  }, [productsWithEffectiveMode]);
+
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
-    return products.filter((p) => {
-      if (channelFilter !== 'all' && p.channel_mode !== channelFilter) return false;
+    return productsWithEffectiveMode.filter((p) => {
+      if (channelFilter !== 'all' && p.display_channel_mode !== channelFilter) return false;
       if (q && !p.name.toLowerCase().includes(q) && !p.id.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [products, channelFilter, productSearch]);
+  }, [productsWithEffectiveMode, channelFilter, productSearch]);
+
+  const hasAnyDirectGatewayReady =
+    paymentReadiness.sepay_ready ||
+    paymentReadiness.momo_ready ||
+    Boolean(paymentReadiness.universal_qr_ready) ||
+    Boolean(paymentReadiness.crypto_ready) ||
+    Boolean(paymentReadiness.alipay_ready);
 
   const getChannelReasonLabel = (reason: string): string => {
     const keyMap: Record<string, string> = {
       AUTO_VAULT_READY: 'sellerTelegramBot.reasonAutoVault',
+      IN_CHAT_WIZARD_READY: 'sellerTelegramBotExt.reasonInChatWizardReady',
+      BOT_MINI_APP_ONLY_MODE: 'sellerTelegramBotExt.reasonMiniAppOnlyMode',
+      EXTERNAL_LINK_PRODUCT: 'sellerTelegramBotExt.reasonExternalLink',
       HIDDEN_BY_SELLER: 'sellerTelegramBot.reasonHidden',
       AFFILIATE_PRODUCT: 'sellerTelegramBot.reasonAffiliate',
       PHYSICAL_PRODUCT: 'sellerTelegramBot.reasonPhysical',
@@ -637,7 +715,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
           </div>
         )}
 
-        {(!paymentReadiness.sepay_ready && !paymentReadiness.momo_ready) && (
+        {!hasAnyDirectGatewayReady && (
           <div className="mt-3 p-3 rounded-xl text-xs bg-amber-50 border border-amber-200 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
@@ -647,7 +725,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
             </span>
           </div>
         )}
-        {(!platformWalletEnabled || !paymentReadiness.core_wallet_supported) && (paymentReadiness.sepay_ready || paymentReadiness.momo_ready) && (
+        {(!platformWalletEnabled || !paymentReadiness.core_wallet_supported) && hasAnyDirectGatewayReady && (
           <div className="mt-3 p-3 rounded-xl text-xs bg-sky-50 border border-sky-200 text-sky-800 dark:bg-sky-500/10 dark:border-sky-500/30 dark:text-sky-300 flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{t('pw.botDirectNote')}</span>
@@ -844,38 +922,69 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                 id="seller-tg-lang"
                 disabled={!canEdit || Boolean(bot?.admin_locked)}
                 value={defaultLang}
-                onChange={(e) => setDefaultLang(e.target.value === 'vi' ? 'vi' : 'en')}
+                onChange={(e) => setDefaultLang(normalizeUiBotLang(e.target.value))}
                 className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
               >
                 <option value="en">{t('sellerPanelsExt.botLangEn')}</option>
                 <option value="vi">{t('sellerPanelsExt.botLangVi')}</option>
+                <option value="zh">{t('sellerPanelsExt.botLangZh')}</option>
+                <option value="th">{t('sellerPanelsExt.botLangTh')}</option>
+                <option value="lo">{t('sellerPanelsExt.botLangLo')}</option>
+                <option value="ru">{t('sellerPanelsExt.botLangRu')}</option>
               </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                {t('sellerTelegramBotExt.sixLangAutoDetectHint')}
+              </p>
             </div>
             <div>
-              <label htmlFor="seller-tg-owner-chat" className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                {t('sellerTelegramBot.ownerChatIdLabel')}
+              <label htmlFor="seller-tg-checkout-mode" className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                {t('sellerTelegramBotExt.checkoutModeLabel')}
               </label>
-              <div className="flex gap-1.5">
-                <input
-                  id="seller-tg-owner-chat"
-                  type="text"
-                  disabled={!canEdit || Boolean(bot?.admin_locked)}
-                  value={ownerChatId}
-                  onChange={(e) => setOwnerChatId(e.target.value)}
-                  placeholder="123456789"
-                  className="w-full min-w-0 px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
-                />
-                {canEdit && bot?.configured && !bot?.admin_locked && bot?.approval_status !== 'REJECTED' && (
-                  <button
-                    type="button"
-                    disabled={testingNotify}
-                    onClick={handleTestNotify}
-                    className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 shrink-0"
-                  >
-                    {testingNotify ? '...' : t('sellerTelegramBot.testBtn')}
-                  </button>
-                )}
-              </div>
+              <select
+                id="seller-tg-checkout-mode"
+                disabled={!canEdit || Boolean(bot?.admin_locked)}
+                value={checkoutMode}
+                onChange={(e) => setCheckoutMode(normalizeUiCheckoutMode(e.target.value))}
+                className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
+              >
+                <option value="HYBRID_CHAT_FIRST">{t('sellerTelegramBotExt.checkoutModeHybrid')}</option>
+                <option value="CHAT_ONLY">{t('sellerTelegramBotExt.checkoutModeChatOnly')}</option>
+                <option value="MINI_APP_ONLY">{t('sellerTelegramBotExt.checkoutModeMiniAppOnly')}</option>
+              </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                {checkoutMode === 'CHAT_ONLY'
+                  ? t('sellerTelegramBotExt.checkoutModeHintChatOnly')
+                  : checkoutMode === 'MINI_APP_ONLY'
+                    ? t('sellerTelegramBotExt.checkoutModeHintMiniAppOnly')
+                    : t('sellerTelegramBotExt.checkoutModeHintHybrid')}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="seller-tg-owner-chat" className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              {t('sellerTelegramBot.ownerChatIdLabel')}
+            </label>
+            <div className="flex gap-1.5">
+              <input
+                id="seller-tg-owner-chat"
+                type="text"
+                disabled={!canEdit || Boolean(bot?.admin_locked)}
+                value={ownerChatId}
+                onChange={(e) => setOwnerChatId(e.target.value)}
+                placeholder="123456789"
+                className="w-full min-w-0 px-3 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white disabled:opacity-60"
+              />
+              {canEdit && bot?.configured && !bot?.admin_locked && bot?.approval_status !== 'REJECTED' && (
+                <button
+                  type="button"
+                  disabled={testingNotify}
+                  onClick={handleTestNotify}
+                  className="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 shrink-0"
+                >
+                  {testingNotify ? '...' : t('sellerTelegramBot.testBtn')}
+                </button>
+              )}
             </div>
           </div>
 
@@ -1098,11 +1207,14 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                       </span>
                     </td>
                     <td className="px-3 py-2.5">
-                      {p.channel_mode === 'BOT_CHAT_DIRECT' ? (
+                      {p.display_channel_mode === 'BOT_CHAT_DIRECT' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                          <Zap className="w-3 h-3 shrink-0" /> {t('sellerTelegramBot.badgeChatBot')}
+                          <Zap className="w-3 h-3 shrink-0" />{' '}
+                          {p.display_channel_reason === 'IN_CHAT_WIZARD_READY'
+                            ? t('sellerTelegramBotExt.badgeChatWizard')
+                            : t('sellerTelegramBot.badgeChatBot')}
                         </span>
-                      ) : p.channel_mode === 'MINI_APP_REDIRECT' ? (
+                      ) : p.display_channel_mode === 'MINI_APP_REDIRECT' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">
                           <ShoppingBag className="w-3 h-3 shrink-0" /> {t('sellerTelegramBot.badgeMiniApp')}
                         </span>
@@ -1113,9 +1225,9 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
                       )}
                       <div
                         className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5"
-                        title={getChannelReasonLabel(p.channel_reason)}
+                        title={getChannelReasonLabel(p.display_channel_reason)}
                       >
-                        {getChannelReasonLabel(p.channel_reason)}
+                        {getChannelReasonLabel(p.display_channel_reason)}
                       </div>
                     </td>
                     <td className="px-3 py-2.5 text-right">

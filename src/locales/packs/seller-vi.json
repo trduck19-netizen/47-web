@@ -404,6 +404,10 @@
     "theme_new_year_gala_season": "27/12 – 05/01",
     "botLangEn": "Tiếng Anh (EN)",
     "botLangVi": "Tiếng Việt (VI)",
+    "botLangZh": "Tiếng Trung (ZH)",
+    "botLangTh": "Tiếng Thái (TH)",
+    "botLangLo": "Tiếng Lào (LO)",
+    "botLangRu": "Tiếng Nga (RU)",
     "tgSupportContactPlaceholder": "@ten_cskh_shop",
     "tgChannelUrlPlaceholder": "https://t.me/kenh_cua_shop",
     "bundleDiscountFixed": "Giá cố định",
@@ -1375,5 +1379,19 @@
     "testSuccessMsg": "Gửi thử thành công (HTTP {status} trong {ms}ms).",
     "testFailMsg": "Gửi thử thất bại ({error}).",
     "selectEventErr": "Vui lòng chọn ít nhất 1 sự kiện."
+  },
+  "sellerTelegramBotExt": {
+    "checkoutModeLabel": "Chế độ bán hàng trên Telegram",
+    "checkoutModeHybrid": "Kết hợp — Ưu tiên mua trong Chat + Mini App",
+    "checkoutModeChatOnly": "Chỉ bán trong Chat — Ẩn Mini App",
+    "checkoutModeMiniAppOnly": "Chỉ mở Mini App — Chuyển hướng truyền thống",
+    "checkoutModeHintHybrid": "Khách có thể mua trực tiếp trong Chat (phân loại, số lượng 1–20, ghi chú, địa chỉ giao hàng, voucher, mọi cổng thanh toán) hoặc mở Mini App.",
+    "checkoutModeHintChatOnly": "Gian hàng Bot truyền thống 100% trong hộp chat. Ẩn toàn bộ nút Mini App.",
+    "checkoutModeHintMiniAppOnly": "Chuyển hướng khách sang Mini App Cửa hàng để thanh toán.",
+    "badgeChatWizard": "Mua trong Chat",
+    "reasonInChatWizardReady": "Hỗ trợ đặt mua trực tiếp trong Chat (phân loại, SL 1–20, ghi chú, địa chỉ, voucher, mọi cổng thanh toán)",
+    "reasonMiniAppOnlyMode": "Bot đang ở chế độ Chỉ mở Mini App",
+    "reasonExternalLink": "Sản phẩm liên kết ngoài — chỉ chuyển hướng",
+    "sixLangAutoDetectHint": "Tự nhận diện 6 ngôn ngữ (EN/VI/ZH/TH/LO/RU) theo Telegram của khách khi bấm /start; đổi bất cứ lúc nào bằng /lang."
   }
 }

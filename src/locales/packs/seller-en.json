@@ -404,6 +404,10 @@
     "theme_new_year_gala_season": "Dec 27 – Jan 05",
     "botLangEn": "English (EN)",
     "botLangVi": "Vietnamese (VI)",
+    "botLangZh": "Chinese (ZH)",
+    "botLangTh": "Thai (TH)",
+    "botLangLo": "Lao (LO)",
+    "botLangRu": "Russian (RU)",
     "tgSupportContactPlaceholder": "@shop_support",
     "tgChannelUrlPlaceholder": "https://t.me/your_shop_channel",
     "bundleDiscountFixed": "Fixed Price",
@@ -1375,5 +1379,19 @@
     "testSuccessMsg": "Test event delivered (HTTP {status} in {ms}ms).",
     "testFailMsg": "Test event failed ({error}).",
     "selectEventErr": "Select at least one event to subscribe."
+  },
+  "sellerTelegramBotExt": {
+    "checkoutModeLabel": "Telegram Checkout Mode",
+    "checkoutModeHybrid": "Hybrid — Chat First + Mini App",
+    "checkoutModeChatOnly": "Chat Only — Hide Mini App",
+    "checkoutModeMiniAppOnly": "Mini App Only — Classic Redirect",
+    "checkoutModeHintHybrid": "Buyers can purchase directly inside Telegram Chat (variants, qty 1-20, notes, shipping, vouchers, all gateways) or open the Mini App.",
+    "checkoutModeHintChatOnly": "Traditional 100% in-chat bot storefront. Hides Store Mini App buttons everywhere in chat.",
+    "checkoutModeHintMiniAppOnly": "Redirects buyers to the Store Mini App for full catalog checkout.",
+    "badgeChatWizard": "In-Chat Wizard",
+    "reasonInChatWizardReady": "Eligible for direct in-chat checkout (variants, qty 1-20, note, address, vouchers, all gateways)",
+    "reasonMiniAppOnlyMode": "Bot is set to Mini App Only mode",
+    "reasonExternalLink": "External marketplace redirect only",
+    "sixLangAutoDetectHint": "Auto-detects buyer language (EN/VI/ZH/TH/LO/RU) on /start; buyers can switch anytime via /lang."
   }
 }

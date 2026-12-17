@@ -14,7 +14,10 @@ import {
 } from '../../../services/seller_gateway_shared';
 import { SellerSepayConfigRow, evaluateSellerQrEligibility } from '../../../services/seller_sepay_service';
 import { SellerMomoConfigRow, evaluateSellerMomoEligibility } from '../../../services/seller_momo_service';
+import { SellerCryptoConfigRow, evaluateSellerCryptoEligibility } from '../../../services/seller_crypto_service';
+import { SellerAlipayConfigRow, evaluateSellerAlipayEligibility } from '../../../services/seller_alipay_service';
 import {
+  SellerBotCheckoutMode,
   SellerBotLang,
   SellerTelegramBotRow,
   SellerTelegramServiceEnv,
@@ -28,9 +31,12 @@ import {
   isSafeHttpsUrl,
   listSellerProductsWithTelegramChannels,
   maskTelegramBotToken,
+  normalizeCheckoutMode,
+  normalizeSellerBotLang,
   sanitizeShortText,
   syncBotWebhookAndMenu,
   telegramGetMe,
+  toLegacyBotLang,
   validateTelegramBotTokenFormat,
 } from '../../../services/seller_telegram_bot_service';
 
@@ -50,7 +56,8 @@ function buildSafeSellerBotView(params: {
   origin: string;
 }) {
   const { seller, bot, origin } = params;
-  const lang: SellerBotLang = bot?.default_lang === 'en' ? 'en' : 'vi';
+  const lang: SellerBotLang = normalizeSellerBotLang(bot?.lang_code || bot?.default_lang, 'vi');
+  const checkoutMode: SellerBotCheckoutMode = normalizeCheckoutMode(bot?.checkout_mode);
   const miniAppUrl = buildSellerMiniAppUrl(origin, String(seller.slug || seller.id), lang);
   if (!bot) {
     return {
@@ -67,6 +74,8 @@ function buildSafeSellerBotView(params: {
       admin_locked: false,
       admin_lock_reason: null,
       default_lang: 'vi' as SellerBotLang,
+      lang_code: 'vi' as SellerBotLang,
+      checkout_mode: 'HYBRID_CHAT_FIRST' as SellerBotCheckoutMode,
       welcome_message_vi: '',
       welcome_message_en: '',
       support_contact: '',
@@ -98,6 +107,8 @@ function buildSafeSellerBotView(params: {
     admin_locked: Number(bot.admin_locked) === 1,
     admin_lock_reason: bot.admin_lock_reason || null,
     default_lang: lang,
+    lang_code: lang,
+    checkout_mode: checkoutMode,
     welcome_message_vi: bot.welcome_message_vi || '',
     welcome_message_en: bot.welcome_message_en || '',
     support_contact: bot.support_contact || '',
@@ -138,18 +149,44 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
     }
 
     const seller = storeAuth.seller;
-    const [policy, bot, products, sepayCfg, momoCfg, mConfig, custStats, watchStats, recentOrders] = await Promise.all([
+    const bot = await env.DB.prepare('SELECT * FROM seller_telegram_bots WHERE seller_id = ? LIMIT 1')
+      .bind(seller.id)
+      .first<SellerTelegramBotRow>();
+    const activeCheckoutMode = normalizeCheckoutMode(bot?.checkout_mode);
+
+    const [
+      policy,
+      products,
+      sepayCfg,
+      momoCfg,
+      cryptoCfg,
+      alipayCfg,
+      uqrCntRow,
+      mConfig,
+      custStats,
+      watchStats,
+      recentOrders,
+    ] = await Promise.all([
       getSellerTelegramBotGlobalPolicy(env.DB),
-      env.DB.prepare('SELECT * FROM seller_telegram_bots WHERE seller_id = ? LIMIT 1')
-        .bind(seller.id)
-        .first<SellerTelegramBotRow>(),
-      listSellerProductsWithTelegramChannels(env.DB, seller.id),
+      listSellerProductsWithTelegramChannels(env.DB, seller.id, activeCheckoutMode),
       env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
         .bind(seller.id)
         .first<SellerSepayConfigRow>(),
       env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
         .bind(seller.id)
         .first<SellerMomoConfigRow>(),
+      env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<SellerCryptoConfigRow>()
+        .catch(() => null),
+      env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<SellerAlipayConfigRow>()
+        .catch(() => null),
+      env.DB.prepare('SELECT COUNT(*) AS cnt FROM seller_qr_gateways WHERE seller_id = ? AND is_enabled = 1 AND admin_locked = 0')
+        .bind(seller.id)
+        .first<{ cnt: number }>()
+        .catch(() => ({ cnt: 0 })),
       getMarketplaceConfig(env.DB),
       env.DB.prepare(
         `SELECT COUNT(*) AS total_customers,
@@ -185,12 +222,29 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
       momoConfig: momoCfg,
       marketplaceConfig: mConfig,
     }).eligible;
+    const cryptoReady = evaluateSellerCryptoEligibility({
+      cryptoConfig: cryptoCfg,
+      marketplaceConfig: mConfig,
+    }).eligible;
+    const alipayReady = evaluateSellerAlipayEligibility({
+      alipayConfig: alipayCfg,
+      marketplaceConfig: mConfig,
+    }).eligible;
+    const universalQrReady = Number(uqrCntRow?.cnt || 0) > 0;
 
+    // Preserve legacy channel_summary from classifyProductTelegramChannel (Suite #57 contract),
+    // and expose checkout_mode-aware effective_channel_summary for PLAN-07 UI badges.
     const channelSummary = {
       total: products.length,
       bot_chat_direct: products.filter((p) => p.channel_mode === 'BOT_CHAT_DIRECT').length,
       mini_app_redirect: products.filter((p) => p.channel_mode === 'MINI_APP_REDIRECT').length,
       hidden: products.filter((p) => p.channel_mode === 'HIDDEN').length,
+    };
+    const effectiveChannelSummary = {
+      total: products.length,
+      bot_chat_direct: products.filter((p) => (p.effective_channel_mode || p.channel_mode) === 'BOT_CHAT_DIRECT').length,
+      mini_app_redirect: products.filter((p) => (p.effective_channel_mode || p.channel_mode) === 'MINI_APP_REDIRECT').length,
+      hidden: products.filter((p) => (p.effective_channel_mode || p.channel_mode) === 'HIDDEN').length,
     };
 
     const origin = new URL(request.url).origin;
@@ -209,10 +263,14 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
         payment_readiness: {
           sepay_ready: sepayReady,
           momo_ready: momoReady,
+          universal_qr_ready: universalQrReady,
+          crypto_ready: cryptoReady,
+          alipay_ready: alipayReady,
           core_wallet_supported: (await readPlatformWalletEnabledStrict(env.DB)).enabled,
         },
         bot: buildSafeSellerBotView({ seller, bot: bot || null, origin }),
         channel_summary: channelSummary,
+        effective_channel_summary: effectiveChannelSummary,
         products,
         stats: {
           total_customers: Number(custStats?.total_customers || 0),
@@ -307,7 +365,14 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
       );
     }
 
-    const defaultLang: SellerBotLang = body.default_lang === 'en' ? 'en' : 'vi';
+    const effectiveLang: SellerBotLang = normalizeSellerBotLang(
+      body.lang_code ?? body.default_lang ?? existing?.lang_code ?? existing?.default_lang,
+      'vi'
+    );
+    const defaultLangLegacy = toLegacyBotLang(effectiveLang);
+    const checkoutMode: SellerBotCheckoutMode = normalizeCheckoutMode(
+      body.checkout_mode ?? existing?.checkout_mode ?? 'HYBRID_CHAT_FIRST'
+    );
     const welcomeVi = sanitizeShortText(body.welcome_message_vi, 1200);
     const welcomeEn = sanitizeShortText(body.welcome_message_en, 1200);
     const supportContact = sanitizeShortText(body.support_contact, 200);
@@ -447,11 +512,11 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
          seller_id, bot_public_id, bot_token_encrypted, bot_token_hash, bot_token_prefix,
          bot_id, bot_username, bot_display_name, webhook_secret_encrypted, webhook_secret_hash,
          is_enabled, approval_status, approval_note, approved_by, approved_at, webhook_synced_at,
-         default_lang, welcome_message_vi, welcome_message_en,
+         default_lang, lang_code, checkout_mode, welcome_message_vi, welcome_message_en,
          support_contact, warranty_note_vi, warranty_note_en, channel_url,
          owner_notify_chat_id, notify_new_order, notify_low_stock,
          created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(seller_id) DO UPDATE SET
          bot_public_id = excluded.bot_public_id,
          bot_token_encrypted = excluded.bot_token_encrypted,
@@ -469,6 +534,8 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
          approved_at = excluded.approved_at,
          webhook_synced_at = excluded.webhook_synced_at,
          default_lang = excluded.default_lang,
+         lang_code = excluded.lang_code,
+         checkout_mode = excluded.checkout_mode,
          welcome_message_vi = excluded.welcome_message_vi,
          welcome_message_en = excluded.welcome_message_en,
          support_contact = excluded.support_contact,
@@ -497,7 +564,9 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
         approvedBy,
         approvedAt,
         webhookSyncedAt,
-        defaultLang,
+        defaultLangLegacy,
+        effectiveLang,
+        checkoutMode,
         welcomeVi,
         welcomeEn,
         supportContact,

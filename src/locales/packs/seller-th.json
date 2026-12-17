@@ -404,6 +404,10 @@
     "theme_new_year_gala_season": "27 ธ.ค. – 5 ม.ค.",
     "botLangEn": "ภาษาอังกฤษ (EN)",
     "botLangVi": "ภาษาเวียดนาม (VI)",
+    "botLangZh": "ภาษาจีน (ZH)",
+    "botLangTh": "ภาษาไทย (TH)",
+    "botLangLo": "ภาษาลาว (LO)",
+    "botLangRu": "ภาษารัสเซีย (RU)",
     "tgSupportContactPlaceholder": "@shop_support",
     "tgChannelUrlPlaceholder": "https://t.me/your_shop_channel",
     "bundleDiscountFixed": "ราคาคงที่",
@@ -1375,5 +1379,19 @@
     "testSuccessMsg": "ส่งทดสอบสำเร็จ (HTTP {status} ใน {ms}ms)",
     "testFailMsg": "ส่งทดสอบล้มเหลว ({error})",
     "selectEventErr": "เลือกอย่างน้อย 1 เหตุการณ์"
+  },
+  "sellerTelegramBotExt": {
+    "checkoutModeLabel": "โหมดสั่งซื้อผ่าน Telegram",
+    "checkoutModeHybrid": "ไฮบริด — ซื้อในแชทเป็นหลัก + Mini App",
+    "checkoutModeChatOnly": "เฉพาะในแชท — ซ่อนปุ่ม Mini App",
+    "checkoutModeMiniAppOnly": "เฉพาะ Mini App — เปิดหน้าร้านเต็มรูปแบบ",
+    "checkoutModeHintHybrid": "ลูกค้าสั่งซื้อในแชทได้โดยตรง (ตัวเลือก จำนวน 1-20 บันทึก ที่อยู่จัดส่ง โค้ดส่วนลด ทุกช่องทางชำระเงิน) หรือเปิด Mini App",
+    "checkoutModeHintChatOnly": "ร้านค้าบอทแบบดั้งเดิม 100% ในแชท ซ่อนปุ่ม Mini App ทั้งหมด",
+    "checkoutModeHintMiniAppOnly": "นำทางลูกค้าไปยัง Mini App ร้านค้าเพื่อชำระเงิน",
+    "badgeChatWizard": "ซื้อในแชทโดยตรง",
+    "reasonInChatWizardReady": "รองรับสั่งซื้อในแชท (ตัวเลือก จำนวน 1-20 บันทึก ที่อยู่ โค้ดส่วนลด ทุกช่องทางชำระเงิน)",
+    "reasonMiniAppOnlyMode": "บอทตั้งค่าเป็นโหมดเฉพาะ Mini App",
+    "reasonExternalLink": "ลิงก์ภายนอก — เปลี่ยนเส้นทางเท่านั้น",
+    "sixLangAutoDetectHint": "ตรวจจับภาษาผู้ซื้ออัตโนมัติ (EN/VI/ZH/TH/LO/RU) เมื่อกด /start และเปลี่ยนได้ตลอดด้วย /lang"
   }
 }

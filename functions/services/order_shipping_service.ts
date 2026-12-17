@@ -1173,6 +1173,22 @@ export async function createOrderCarrierShipmentAuthoritative(
   ]);
   const finalCtx = freshCtx || ctx;
 
+  if (finalCtx.source === 'MARKETPLACE' && finalCtx.sellerId && confirmedTracking) {
+    try {
+      const { notifySellerTelegramBotOrderShipped } = await import('./seller_telegram_bot_service');
+      await notifySellerTelegramBotOrderShipped(db, env as any, {
+        orderId: finalCtx.orderId,
+        sellerId: finalCtx.sellerId,
+        orderCode: finalCtx.orderCode,
+        productName: finalCtx.productTitle,
+        carrier: chosenCarrier,
+        trackingCode: confirmedTracking,
+      });
+    } catch {
+      // Non-blocking notification
+    }
+  }
+
   return {
     httpStatus: 201,
     body: {
@@ -1205,6 +1221,7 @@ export async function updateAdminOrderShippingAuthoritative(
     actorName?: string;
     actorEmail?: string;
     ipAddress?: string;
+    env?: any;
   }
 ): Promise<OrderShippingHttpResult> {
   const cleanTarget = String(params.targetId || '').trim();
@@ -1796,6 +1813,23 @@ export async function updateAdminOrderShippingAuthoritative(
     loadShippingOrderRowForContext(db, freshCtx),
     readShipCreateOpState(db, freshCtx.orderId),
   ]);
+
+  if (ctx.source === 'MARKETPLACE' && ctx.sellerId && cleanTracking && params.env) {
+    try {
+      const { notifySellerTelegramBotOrderShipped } = await import('./seller_telegram_bot_service');
+      await notifySellerTelegramBotOrderShipped(db, params.env, {
+        orderId: ctx.orderId,
+        sellerId: ctx.sellerId,
+        orderCode: ctx.orderCode,
+        productName: ctx.productTitle,
+        carrier: cleanCarrierLabel,
+        trackingCode: cleanTracking,
+        shippingNote: cleanNote || null,
+      });
+    } catch {
+      // Non-blocking notification
+    }
+  }
 
   return {
     httpStatus: 200,

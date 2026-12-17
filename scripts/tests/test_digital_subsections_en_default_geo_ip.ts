@@ -132,7 +132,10 @@ async function main() {
     const tgBotSrc = readRepo('src/components/seller/SellerTelegramBotManager.tsx');
     const tgEnIdx = tgBotSrc.indexOf('<option value="en">');
     const tgViIdx = tgBotSrc.indexOf('<option value="vi">');
-    assert.ok(tgBotSrc.includes("useState<'vi' | 'en'>('en')"), 'SellerTelegramBotManager defaults defaultLang to en');
+    assert.ok(
+      tgBotSrc.includes("useState<SellerBotLang>('en')") || tgBotSrc.includes("useState<'vi' | 'en'>('en')"),
+      'SellerTelegramBotManager defaults defaultLang to en'
+    );
     assert.ok(tgEnIdx !== -1 && tgViIdx !== -1 && tgEnIdx < tgViIdx, 'SellerTelegramBotManager places EN option before VI');
 
     // LegalDocumentShell & UserProfileModal seam parity

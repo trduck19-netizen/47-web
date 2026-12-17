@@ -211,6 +211,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
+      if (action === 'SHIPPING' && trackingCode) {
+        try {
+          const { notifySellerTelegramBotOrderShipped } = await import('../../../services/seller_telegram_bot_service');
+          await notifySellerTelegramBotOrderShipped(env.DB, env as any, {
+            orderId,
+            sellerId,
+            orderCode: order.order_code || orderId,
+            productName: order.product_name || 'Order',
+            carrier: carrier || order.shipping_carrier || 'Carrier',
+            trackingCode,
+            shippingNote: shippingNote || null,
+          });
+        } catch {
+          // Non-blocking notification; shipping status already committed to D1
+        }
+      }
+
       return new Response(
         JSON.stringify({
           success: true,

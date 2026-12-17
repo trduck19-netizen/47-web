@@ -13,6 +13,7 @@ import {
   escapeTelegramHtml,
   getSellerTelegramBotGlobalPolicy,
   listSellerProductsWithTelegramChannels,
+  normalizeCheckoutMode,
   syncBotWebhookAndMenu,
   telegramSendMessage,
 } from '../../../services/seller_telegram_bot_service';
@@ -114,7 +115,11 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         .bind(seller.id, productId, visible ? 1 : 0, nowIso)
         .run();
 
-      const products = await listSellerProductsWithTelegramChannels(env.DB, seller.id);
+      const products = await listSellerProductsWithTelegramChannels(
+        env.DB,
+        seller.id,
+        normalizeCheckoutMode(bot?.checkout_mode)
+      );
       const updated = products.find((p) => p.id === productId) || null;
       return new Response(
         JSON.stringify({
@@ -125,6 +130,12 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
             bot_chat_direct: products.filter((p) => p.channel_mode === 'BOT_CHAT_DIRECT').length,
             mini_app_redirect: products.filter((p) => p.channel_mode === 'MINI_APP_REDIRECT').length,
             hidden: products.filter((p) => p.channel_mode === 'HIDDEN').length,
+          },
+          effective_channel_summary: {
+            total: products.length,
+            bot_chat_direct: products.filter((p) => (p.effective_channel_mode || p.channel_mode) === 'BOT_CHAT_DIRECT').length,
+            mini_app_redirect: products.filter((p) => (p.effective_channel_mode || p.channel_mode) === 'MINI_APP_REDIRECT').length,
+            hidden: products.filter((p) => (p.effective_channel_mode || p.channel_mode) === 'HIDDEN').length,
           },
         }),
         { status: 200, headers: CORS_HEADERS }

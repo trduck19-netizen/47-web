@@ -353,6 +353,79 @@ function main() {
     }
   }
 
+  // Validate backend-only Seller Telegram Bot 6-language dictionaries in functions/locales/telegram-bot-{lang}.json
+  const backendLocalesDir = path.join(REPO_ROOT, 'functions', 'locales');
+  let backendTelegramBotSummary = null;
+  if (fs.existsSync(backendLocalesDir)) {
+    const refBotPath = path.join(backendLocalesDir, 'telegram-bot-vi.json');
+    if (fs.existsSync(refBotPath)) {
+      let refBotTree = null;
+      try {
+        refBotTree = readJsonCleanUtf8(refBotPath);
+      } catch (err) {
+        hasFailure = true;
+        console.error(`[FAIL] Reference backend bot locale telegram-bot-vi.json error: ${err.message}`);
+      }
+      if (refBotTree) {
+        const refLeaves = flattenLeaves(refBotTree);
+        const refMeta = new Map();
+        for (const [k, v] of refLeaves.entries()) {
+          const s = typeof v === 'string' ? v : String(v ?? '');
+          refMeta.set(k, { nonEmpty: typeof v === 'string' && v.trim().length > 0, ph: analyzePlaceholders(s) });
+        }
+        const botLangResults = {};
+        for (const lang of langs) {
+          const bPath = path.join(backendLocalesDir, `telegram-bot-${lang}.json`);
+          let bTree;
+          try {
+            bTree = readJsonCleanUtf8(bPath);
+          } catch (err) {
+            hasFailure = true;
+            botLangResults[lang] = { ok: false, error: err.message };
+            console.error(`[FAIL] [backend:telegram-bot/${lang}] ${err.message}`);
+            continue;
+          }
+          const bLeaves = flattenLeaves(bTree);
+          const bMissing = [];
+          const bExtra = [];
+          const bEmpty = [];
+          const bPhMismatch = [];
+          for (const [k, ref] of refMeta.entries()) {
+            if (!bLeaves.has(k)) { bMissing.push(k); continue; }
+            const tv = bLeaves.get(k);
+            if (typeof tv !== 'string' || (ref.nonEmpty && tv.trim().length === 0)) {
+              bEmpty.push(k);
+              continue;
+            }
+            const tph = analyzePlaceholders(tv);
+            if (tph.hasFreezeArtifact || (tph.malformed.length > 0 && ref.ph.malformed.length === 0) || tph.signature !== ref.ph.signature) {
+              bPhMismatch.push(k);
+            }
+          }
+          for (const k of bLeaves.keys()) {
+            if (!refMeta.has(k)) bExtra.push(k);
+          }
+          const bOk = bMissing.length === 0 && bExtra.length === 0 && bEmpty.length === 0 && bPhMismatch.length === 0;
+          if (!bOk) {
+            hasFailure = true;
+            console.error(
+              `[FAIL] [backend:telegram-bot/${lang}] leaves=${bLeaves.size}/${refLeaves.size} missing=${bMissing.length} extra=${bExtra.length} empty=${bEmpty.length} phMismatch=${bPhMismatch.length}`
+            );
+          }
+          botLangResults[lang] = {
+            ok: bOk,
+            leafCount: bLeaves.size,
+            missingCount: bMissing.length,
+            extraCount: bExtra.length,
+            emptyCount: bEmpty.length,
+            placeholderMismatchCount: bPhMismatch.length,
+          };
+        }
+        backendTelegramBotSummary = { referenceLeafCount: refLeaves.size, results: botLangResults };
+      }
+    }
+  }
+
   if (hasFailure) {
     process.exit(1);
   }
@@ -366,6 +439,7 @@ function main() {
         checkedLanguages: langs,
         results,
         packsSummary,
+        ...(backendTelegramBotSummary ? { backendTelegramBotSummary } : {}),
       },
       null,
       2

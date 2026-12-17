@@ -404,6 +404,10 @@
     "theme_new_year_gala_season": "12月27日 – 1月5日",
     "botLangEn": "英语 (EN)",
     "botLangVi": "越南语 (VI)",
+    "botLangZh": "中文 (ZH)",
+    "botLangTh": "泰语 (TH)",
+    "botLangLo": "老挝语 (LO)",
+    "botLangRu": "俄语 (RU)",
     "tgSupportContactPlaceholder": "@shop_support",
     "tgChannelUrlPlaceholder": "https://t.me/your_shop_channel",
     "bundleDiscountFixed": "一口价",
@@ -1375,5 +1379,19 @@
     "testSuccessMsg": "测试事件已送达（HTTP {status}，{ms}ms）。",
     "testFailMsg": "测试事件失败（{error}）。",
     "selectEventErr": "请至少选择一个事件。"
+  },
+  "sellerTelegramBotExt": {
+    "checkoutModeLabel": "Telegram 下单模式",
+    "checkoutModeHybrid": "混合模式 — 优先聊天直购 + Mini App",
+    "checkoutModeChatOnly": "纯聊天模式 — 隐藏 Mini App",
+    "checkoutModeMiniAppOnly": "仅 Mini App — 跳转商店结账",
+    "checkoutModeHintHybrid": "买家可直接在聊天中选购（规格、数量 1-20、备注、地址、优惠券与全部支付通道），或打开 Mini App。",
+    "checkoutModeHintChatOnly": "传统 100% 聊天机器人商店，在聊天中完全隐藏 Mini App 按钮。",
+    "checkoutModeHintMiniAppOnly": "引导买家前往商店 Mini App 完成结账。",
+    "badgeChatWizard": "聊天向导直购",
+    "reasonInChatWizardReady": "支持聊天内直接下单（规格、数量 1-20、备注、地址、优惠券、全部支付方式）",
+    "reasonMiniAppOnlyMode": "机器人已设为仅 Mini App 模式",
+    "reasonExternalLink": "外部链接商品 — 仅支持跳转",
+    "sixLangAutoDetectHint": "首次 /start 自动识别买家 6 种语言（EN/VI/ZH/TH/LO/RU），随时可通过 /lang 切换。"
   }
 }
