@@ -386,7 +386,7 @@ export function checkReleaseReportIntegrity(rootDir = process.cwd()) {
     }
   };
 
-  for (const entry of docEntries.filter((f) => /^bao_cao_.*\.md$/i.test(f)).sort()) {
+  for (const entry of docEntries.filter((f) => /^(?:bao_cao_|report_).*\.md$/i.test(f)).sort()) {
     const fullPath = path.join(docsDir, entry);
     if (!fs.statSync(fullPath).isFile()) continue;
     checkedReportFiles++;

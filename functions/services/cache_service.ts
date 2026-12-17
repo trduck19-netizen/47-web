@@ -527,6 +527,7 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     '/api/admin/seller-products',
     '/api/admin/sellers',
     '/api/admin/seller-sepay',
+    '/api/admin/seller-qr-gateways',
     '/api/admin/affiliate',
     '/api/seller/affiliate/inventory-push',
     '/api/seller/affiliate/listings',

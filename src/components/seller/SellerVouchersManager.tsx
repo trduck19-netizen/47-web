@@ -17,7 +17,8 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatCore } from '../../utils/textUtils';
+import { useBrand } from '../../context/BrandContext';
+import { formatCore, formatCurrencyVND } from '../../utils/textUtils';
 import { parseSafeJsonArray } from '../../config/sellerIndustries';
 import { useModalEscape } from '../../hooks/useModalEscape';
 
@@ -84,6 +85,9 @@ export const SellerVouchersManager: React.FC<SellerVouchersManagerProps> = ({
   onNotify,
 }) => {
   const { t, language } = useLanguage();
+  const { platformWalletEnabled } = useBrand();
+  const formatAmount = (amount: number) =>
+    platformWalletEnabled ? formatCore(amount, language) : formatCurrencyVND(amount, language);
   const [vouchers, setVouchers] = useState<any[]>([]);
   const [shopProducts, setShopProducts] = useState<Array<{ id: string; name: string; price_core: number; shop_category?: string }>>([]);
   const [policy, setPolicy] = useState<{ max_active_per_shop: number; max_percent_discount: number }>({
@@ -598,7 +602,7 @@ export const SellerVouchersManager: React.FC<SellerVouchersManagerProps> = ({
                       : 'bg-muted/50 text-foreground border-border hover:bg-muted'
                   }`}
                 >
-                  {p.name} ({formatCore(p.price_core, language)})
+                  {p.name} ({formatAmount(p.price_core)})
                 </button>
               );
             })}
@@ -832,15 +836,15 @@ export const SellerVouchersManager: React.FC<SellerVouchersManagerProps> = ({
                         <div>
                           {v.discount_type === 'PERCENT'
                             ? `-${v.discount_value}%`
-                            : `-${formatCore(v.discount_value, language)}`}
+                            : `-${formatAmount(v.discount_value)}`}
                         </div>
                         {v.discount_type === 'PERCENT' && Number(v.max_discount_core || 0) > 0 && (
                           <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
-                            {t('sellerVouchers.maxDiscountLabel')}: {formatCore(v.max_discount_core, language)}
+                            {t('sellerVouchers.maxDiscountLabel')}: {formatAmount(v.max_discount_core)}
                           </div>
                         )}
                         <div className="text-[10px] text-muted-foreground font-normal mt-0.5">
-                          {t('sellerVouchers.minOrderShort')}: {formatCore(v.min_order_core || 0, language)}
+                          {t('sellerVouchers.minOrderShort')}: {formatAmount(v.min_order_core || 0)}
                         </div>
                         <div className="text-[10px] text-muted-foreground font-normal">
                           {t('sellerVouchers.perUserLimitLabel')}: {v.per_user_limit || 1}

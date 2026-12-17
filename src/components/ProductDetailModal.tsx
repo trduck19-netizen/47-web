@@ -585,9 +585,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     userMovedFocusRef.current = false;
     if (!product || !isMatchingRestoreReq || typeof document === 'undefined') return;
 
-    const productDialog = document
-      .getElementById('product-detail-modal-title')
-      ?.closest('dialog');
+    const titleEl = document.getElementById('product-detail-modal-title');
+    const productDialog = (titleEl?.closest('dialog') || titleEl?.closest('[data-testid="product-sales-page"]')) as HTMLElement | null;
     if (!productDialog) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -654,13 +653,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         onRestoreFocusApplied?.();
         return;
       }
-      const productDialog = document
-        .getElementById('product-detail-modal-title')
-        ?.closest('dialog');
-      if (!productDialog || !productDialog.open) return;
+      const titleEl = document.getElementById('product-detail-modal-title');
+      const productDialog = titleEl?.closest('dialog') as HTMLDialogElement | null;
+      const productContainer = productDialog || (titleEl?.closest('[data-testid="product-sales-page"]') as HTMLElement | null);
+      if (!productContainer || (productDialog && !productDialog.open)) return;
 
       for (const sel of selectors) {
-        const el = productDialog.querySelector<HTMLElement>(sel);
+        const el = productContainer.querySelector<HTMLElement>(sel);
         if (!el || (el as HTMLButtonElement).disabled) continue;
         const rects = el.getClientRects();
         if (rects.length > 0 && (el.offsetWidth > 0 || el.offsetHeight > 0)) {
@@ -731,7 +730,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const isSoldVisible = isGlobalSoldEnabled && (product as any).show_sold_count !== false;
 
   const isPhysicalProduct = !isExternalLink && (product as any).product_type === 'physical';
-  const isVnd = isPhysicalProduct || dataService.getWebsiteBranding()?.currencyMode === 'VND' || (product as any)?.industry !== 'gaming';
+  const isVnd = !platformWalletEnabled || isPhysicalProduct || dataService.getWebsiteBranding()?.currencyMode === 'VND' || (product as any)?.industry !== 'gaming';
   const formatPriceVal = (amount: number) => (isVnd ? formatCurrency(amount) : formatCore(amount, language));
 
   const currentPrice = selectedPackage.price;
@@ -1194,7 +1193,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         {isPageMode && (
           <nav
             data-testid="product-sales-breadcrumb"
-            aria-label="Breadcrumb"
+            aria-label={t('mall.breadcrumb.backHome')}
             className="px-3 sm:px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 flex-wrap"
           >
             <button
@@ -2941,7 +2940,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           data-testid="mobile-sticky-cta-bar"
           className={
             isPageMode
-              ? 'fixed bottom-[56px] inset-x-0 z-[60] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
+              ? 'fixed bottom-[calc(58px+env(safe-area-inset-bottom,0px))] sm:bottom-0 inset-x-0 z-[60] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-2 shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
               : 'lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
           }
         >

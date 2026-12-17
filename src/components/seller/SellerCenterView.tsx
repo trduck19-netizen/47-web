@@ -63,7 +63,7 @@ import { SellerStorefrontStudio } from './SellerStorefrontStudio';
 import { SellerProductEditorModal } from './SellerProductEditorModal';
 import { SellerVouchersManager } from './SellerVouchersManager';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
-import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { useModalEscape } from '../../hooks/useModalEscape';
 const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredManager'));
 const SellerDigitalBundlesPanel = lazyWithRetry(() =>
   import('./SellerDigitalBundlesPanel').then((m) => ({ default: m.SellerDigitalBundlesPanel }))
@@ -264,6 +264,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [resolvingOrder, setResolvingOrder] = useState<any>(null);
   const [resolveType, setResolveType] = useState<'REPLACE_CODE' | 'REFUND_CORE'>('REPLACE_CODE');
   const [resolveNote, setResolveNote] = useState<string>('');
+
+  useModalEscape(showWithdrawModal, () => setShowWithdrawModal(false));
+  useModalEscape(Boolean(pendingDeleteProduct), () => setPendingDeleteProduct(null));
+  useModalEscape(Boolean(fulfillingOrder), () => setFulfillingOrder(null));
+  useModalEscape(showAddCodesModal, () => {
+    setErrorMsg('');
+    setShowAddCodesModal(false);
+  });
+  useModalEscape(Boolean(resolvingOrder), () => setResolvingOrder(null));
+  useModalEscape(Boolean(respondingDispute), () => setRespondingDispute(null));
 
   // Subaccounts State
   const [subaccounts, setSubaccounts] = useState<any[]>([]);
@@ -2021,7 +2031,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
-          <button onClick={() => setErrorMsg('')}><X className="w-4 h-4" /></button>
+          <button type="button" aria-label={t('common.close')} onClick={() => setErrorMsg('')} className="cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
       )}
       {successMsg && (
@@ -2030,7 +2040,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
-          <button onClick={() => setSuccessMsg('')}><X className="w-4 h-4" /></button>
+          <button type="button" aria-label={t('common.close')} onClick={() => setSuccessMsg('')} className="cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -2904,7 +2914,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                         </td>
                         <td className="p-3 text-right font-bold text-foreground">
                           <div>{formatSellerAmount(p.price_core)}</div>
-                          {p.original_price_core && (
+                          {Number(p.original_price_core || 0) > Number(p.price_core || 0) && (
                             <div className="text-[10px] text-muted-foreground line-through">
                               {formatSellerAmount(p.original_price_core)}
                             </div>
@@ -3446,7 +3456,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           {d.product_name}
                         </div>
                         <div className="text-[10px] text-amber-500 font-semibold mt-0.5">
-                          {Number(d.price_core).toLocaleString(localeTag)} Core
+                          {formatSellerAmount(Number(d.price_core || 0))}
                         </div>
                       </td>
 
@@ -3644,7 +3654,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     <tr key={w.id} className="hover:bg-muted/20">
                       <td className="p-3 font-semibold">{new Date(w.created_at).toLocaleString(localeTag)}</td>
                       <td className="p-3 font-bold font-mono text-primary text-sm">
-                        {Number(w.amount_core).toLocaleString(localeTag)} Core
+                        {formatSellerAmount(Number(w.amount_core || 0))}
                       </td>
                       <td className="p-3">
                         <div className="font-semibold truncate">{w.bank_name}</div>
@@ -3711,7 +3721,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       </td>
                       <td className="p-3 font-bold font-mono">
                         <span className={l.amount_core >= 0 ? 'text-emerald-500' : 'text-destructive'}>
-                          {l.amount_core >= 0 ? `+${Number(l.amount_core).toLocaleString(localeTag)}` : Number(l.amount_core).toLocaleString(localeTag)} Core
+                          {l.amount_core >= 0 ? `+${formatSellerAmount(Number(l.amount_core || 0))}` : formatSellerAmount(Number(l.amount_core || 0))}
                         </span>
                       </td>
                       <td className="p-3 font-mono text-[11px]">
@@ -3740,13 +3750,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               <h4 className="text-base font-bold flex items-center gap-2">
                 <Coins className="w-5 h-5 text-primary" /> {t('sellerCenterExt.withdrawModalTitle')}
               </h4>
-              <button onClick={() => setShowWithdrawModal(false)}><X className="w-4 h-4" /></button>
+              <button type="button" aria-label={t('common.close')} onClick={() => setShowWithdrawModal(false)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
 
             <div className="p-3.5 bg-muted/40 rounded-xl space-y-1.5 text-xs">
               <div className="text-muted-foreground">{t('sellerCenterExt.currentAvailableBalanceLabel')}</div>
               <div className="text-xl font-black text-emerald-500">
-                {Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0).toLocaleString(localeTag)} Core
+                {formatSellerAmount(Number(financeData?.balances?.available_core ?? sellerData?.available_balance_core ?? 0))}
               </div>
               <div className="pt-2 border-t border-border/60 text-[11px] text-muted-foreground">
                 {t('sellerCenterExt.beneficiaryAccountLabel')} <span className="font-bold text-foreground">{sellerData?.bank_name}</span> - <span className="font-mono font-bold text-foreground">{sellerData?.bank_account}</span> ({sellerData?.bank_account_name})
@@ -4306,7 +4316,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     <span>{t('sellerApiKeysExt.copyPromptBtn')}</span>
                   </button>
                 </div>
-                <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 text-[11px] font-mono overflow-x-auto max-w-full whitespace-pre-wrap leading-relaxed">
+                <pre
+                  style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}
+                  className="p-3.5 rounded-xl bg-slate-950 text-slate-100 border border-slate-800 text-[11px] font-mono overflow-x-auto max-w-full whitespace-pre-wrap leading-relaxed"
+                >
                   {buildSellerAiPromptSample()}
                 </pre>
               </div>
@@ -4705,7 +4718,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <Truck className="w-5 h-5 text-primary" />
                 <span>{t('sellerProductEditor.fulfillModalTitle')}</span>
               </h3>
-              <button type="button" onClick={() => setFulfillingOrder(null)}>
+              <button type="button" aria-label={t('common.close')} onClick={() => setFulfillingOrder(null)} className="cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -4803,7 +4816,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
           <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold">{t('sellerCenterExt.restockModalTitle')}</h3>
-              <button onClick={() => { setErrorMsg(''); setShowAddCodesModal(false); }}><X className="w-5 h-5" /></button>
+              <button type="button" aria-label={t('common.close')} onClick={() => { setErrorMsg(''); setShowAddCodesModal(false); }} className="cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
 
             {errorMsg && (
@@ -4885,13 +4898,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               <h3 className="text-base font-bold text-destructive flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5" /> {t('sellerCenterExt.resolveOrderModalTitle')}
               </h3>
-              <button onClick={() => setResolvingOrder(null)}><X className="w-5 h-5" /></button>
+              <button type="button" aria-label={t('common.close')} onClick={() => setResolvingOrder(null)} className="cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
               <div>{t('sellerCenterExt.orderLabel')} <strong>{resolvingOrder.order_code}</strong></div>
               <div>{t('sellerCenterExt.productLabel')} <strong>{resolvingOrder.product_name}</strong></div>
-              <div>{t('sellerCenterExt.priceLabel')} <strong>{resolvingOrder.price_core} Core</strong></div>
+              <div>{t('sellerCenterExt.priceLabel')} <strong>{formatSellerAmount(Number(resolvingOrder.price_core || 0))}</strong></div>
               <div>{t('sellerCenterExt.buyerReasonLabel')} <span className="text-destructive font-semibold">{resolvingOrder.report_reason === 'expired' ? t('sellerCenterExt.reportReasonExpired') : t('sellerCenterExt.reportReasonCannotRedeem')}</span></div>
               {resolvingOrder.report_note && <div>{t('sellerCenterExt.noteLabel')} {resolvingOrder.report_note}</div>}
             </div>
@@ -4988,14 +5001,14 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               <h3 className="text-base font-bold flex items-center gap-2 text-foreground">
                 <ShieldAlert className="w-5 h-5 text-primary" /> {t('sellerCenterExt.respondDisputeModalTitle')}
               </h3>
-              <button onClick={() => setRespondingDispute(null)} className="p-1 rounded hover:bg-muted text-muted-foreground">
+              <button type="button" aria-label={t('common.close')} onClick={() => setRespondingDispute(null)} className="p-1 rounded hover:bg-muted text-muted-foreground cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="text-xs bg-muted/60 p-3 rounded-xl space-y-1">
               <div>{t('sellerCenterExt.disputeIdLabel')} <strong className="font-mono text-primary-light">{respondingDispute.id}</strong></div>
-              <div>{t('sellerCenterExt.orderLabel')} <strong className="font-mono">{respondingDispute.order_code}</strong> ({Number(respondingDispute.price_core).toLocaleString(localeTag)} Core)</div>
+              <div>{t('sellerCenterExt.orderLabel')} <strong className="font-mono">{respondingDispute.order_code}</strong> ({formatSellerAmount(Number(respondingDispute.price_core || 0))})</div>
               <div>{t('sellerCenterExt.packageLabel')} <strong>{respondingDispute.product_name}</strong></div>
               <div>{t('sellerCenterExt.customerLabel')} <strong>{respondingDispute.buyer_username || t('sellerCenterExt.customerFallback')}</strong></div>
               <div>{t('sellerCenterExt.disputeReasonLabel')} <span className="text-destructive font-semibold">

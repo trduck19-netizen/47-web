@@ -917,6 +917,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                       <button
                         type="button"
                         onClick={() => setVariants(variants.filter((_, i) => i !== idx))}
+                        aria-label={t('common.delete')}
                         className="col-span-1 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 flex justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -981,6 +982,7 @@ export const SellerProductEditorModal: React.FC<SellerProductEditorModalProps> =
                       <button
                         type="button"
                         onClick={() => setSpecs(specs.filter((_, i) => i !== idx))}
+                        aria-label={t('common.delete')}
                         className="col-span-1 p-1.5 rounded-lg text-muted-foreground hover:text-destructive flex justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

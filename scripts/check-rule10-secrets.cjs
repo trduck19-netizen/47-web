@@ -18,6 +18,13 @@ const IGNORED_DIRS = new Set([
   'ios',
 ]);
 
+const IGNORED_FILE_BASENAMES = [
+  /^\.env(?:\..+)?$/i,
+  /^\.dev\.vars(?:\..+)?$/i,
+];
+
+const SAFE_PLACEHOLDER_RE = /^(?:wcg_sample_0{16,}|whsec_sample_0{16,}|wcg_(?:[a-z]+_)+CHANGE_ME|whsec_CHANGE_ME|YOUR_SELLER_API_KEY)$/;
+
 const BINARY_EXTS = new Set([
   '.png', '.jpg', '.jpeg', '.webp', '.gif', '.ico', '.svg', '.avif',
   '.woff', '.woff2', '.ttf', '.eot', '.otf',
@@ -35,12 +42,14 @@ function walkFiles(relStartDir) {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const ent of entries) {
       if (ent.isDirectory()) {
+        if (ent.name === 'scratch' && dir === ROOT_DIR) continue;
         if (!IGNORED_DIRS.has(ent.name)) {
           stack.push(path.join(dir, ent.name));
         }
         continue;
       }
       if (!ent.isFile()) continue;
+      if (IGNORED_FILE_BASENAMES.some((re) => re.test(ent.name))) continue;
       const ext = path.extname(ent.name).toLowerCase();
       if (BINARY_EXTS.has(ext)) continue;
       const abs = path.join(dir, ent.name);
@@ -55,23 +64,34 @@ function walkFiles(relStartDir) {
 const CHECKS = [
   {
     name: 'internal_api_key_pattern',
-    pattern: 'wcg_[a-z]+_[0-9a-f]{32}',
-    regex: /wcg_[a-z]+_[0-9a-f]{32}/,
+    pattern: 'wcg_(?:[a-z]+_)+[0-9a-fA-F]{24,}',
+    regex: /wcg_(?:[a-z]+_)+[0-9a-fA-F]{24,}/g,
+    dirs: ['functions', 'src'],
+  },
+  {
+    name: 'webhook_signing_secret_pattern',
+    pattern: 'whsec_[A-Za-z0-9_-]{24,}',
+    regex: /whsec_[A-Za-z0-9_-]{24,}/g,
     dirs: ['functions', 'src'],
   },
   {
     name: 'telegram_bot_token_pattern',
     pattern: '[0-9]{8,10}:[A-Za-z0-9_-]{35}',
-    regex: /[0-9]{8,10}:[A-Za-z0-9_-]{35}/,
+    regex: /[0-9]{8,10}:[A-Za-z0-9_-]{35}/g,
     dirs: ['functions', 'src'],
   },
   {
     name: 'private_key_block_pattern',
     pattern: 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY',
-    regex: /BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY/,
+    regex: /BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY/g,
     dirs: ['.'],
   },
 ];
+
+function redactSecretToken(token) {
+  if (!token || token.length <= 12) return '***REDACTED***';
+  return `${token.slice(0, 8)}***REDACTED***`;
+}
 
 const fileCache = new Map();
 function getLines(absPath) {
@@ -101,8 +121,20 @@ for (const chk of CHECKS) {
       seen.add(file.rel);
       const lines = getLines(file.abs);
       for (let i = 0; i < lines.length; i++) {
-        if (chk.regex.test(lines[i])) {
-          matches.push(`${file.rel}:${i + 1}:${lines[i]}`);
+        const lineText = lines[i];
+        chk.regex.lastIndex = 0;
+        const foundTokens = [];
+        let m;
+        while ((m = chk.regex.exec(lineText)) !== null) {
+          if (!SAFE_PLACEHOLDER_RE.test(m[0])) {
+            foundTokens.push(m[0]);
+          }
+        }
+        if (foundTokens.length > 0) {
+          const maskedLine = lineText.replace(chk.regex, (tok) =>
+            SAFE_PLACEHOLDER_RE.test(tok) ? tok : redactSecretToken(tok)
+          );
+          matches.push(`${file.rel}:${i + 1}:${maskedLine}`);
         }
       }
     }

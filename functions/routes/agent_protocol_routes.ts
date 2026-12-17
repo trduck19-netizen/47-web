@@ -226,10 +226,21 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
   const brandName = String(brand?.brandName || 'Universal Mall');
 
   const putEdgeCache = (res: Response) => {
-    // Never cache HEAD (empty-body) responses under GET cache keys to avoid 0-byte poisoning
+    // Never cache HEAD (empty-body) responses under GET cache keys to avoid 0-byte poisoning;
+    // strip Vary/Set-Cookie/CDN-Cache-Control from cached copy because cacheKey already isolates `_fmt=md`.
     if (method !== 'HEAD' && cfCache && ctx?.waitUntil) {
       try {
-        ctx.waitUntil(Promise.resolve(cfCache.put(cacheKey, res.clone())).catch(() => {}));
+        const cloned = res.clone();
+        const cacheHeaders = new Headers(cloned.headers);
+        cacheHeaders.delete('Vary');
+        cacheHeaders.delete('Set-Cookie');
+        cacheHeaders.delete('CDN-Cache-Control');
+        const cacheable = new Response(cloned.body, {
+          status: cloned.status,
+          statusText: cloned.statusText,
+          headers: cacheHeaders,
+        });
+        ctx.waitUntil(Promise.resolve(cfCache.put(cacheKey, cacheable)).catch(() => {}));
       } catch {}
     }
   };
@@ -275,6 +286,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
           refund_policies: ['REPLACE_ON_DEFECT', 'PRO_RATA_LEASE', 'FINAL_AFTER_REVEAL'],
           handlers: [
             { id: 'vietqr_direct', type: 'BANK_TRANSFER_VIETQR', label: 'Direct Seller VietQR / SePay' },
+            { id: 'universal_qr', type: 'UNIVERSAL_QR_CORE', label: 'Universal QR Payment Core (9 Standards / 22 Currencies)' },
             { id: 'momo_direct', type: 'EWALLET_MOMO', label: 'Direct Seller MoMo' },
             { id: 'crypto_direct', type: 'CRYPTO_DIRECT', label: 'Direct Seller Crypto' },
             { id: 'alipay_direct', type: 'ALIPAY_DIRECT', label: 'Direct Seller Alipay' },
@@ -344,7 +356,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       '',
       `- **10 Official Digital Categories:** Software & License Keys, AI & Pro Tools, API & Agent Resources, Source Code & Bots, Work Templates, Design & Media, Courses & Ebooks, Vouchers & Giftcards, Event Tickets & VIP, and Other Digital Goods.`,
       `- **0s Automated Delivery & Multi-Format Fulfillment:** Instant AES-256-GCM encrypted \`AUTO_VAULT\` codes, Cloudflare R2 digital file grants, Webhook provisioning, and Remote MCP access tokens.`,
-      `- **Global Direct-to-Shop Payments (Zero-Custody):** Universal QR Payment Core supporting 8 international standards (VietQR, PromptPay, SGQR/PayNow, KHQR, Pix BR Code, UPI, SEPA EPC, Swiss QR-bill) across 21 currencies with BigInt FX, plus Direct SePay, MoMo, Crypto (X402_DIRECT / NowPayments / Binance Pay), and Alipay.`,
+      `- **Global Direct-to-Shop Payments (Zero-Custody):** Universal QR Payment Core supporting 9 international standards (VietQR, PromptPay, SGQR/PayNow, KHQR, LAOQR, Pix BR Code, UPI, SEPA EPC, Swiss QR-bill) across 22 currencies with BigInt FX, plus Direct SePay, MoMo, Crypto (X402_DIRECT / NowPayments / Binance Pay), and Alipay.`,
       `- **Smart Payment Country Detection:** Automatic regional soft-boost (\`CF-IPCountry\`), crisp SVG country/global payment badges, and one-click country filter synced with checkout.`,
       `- **One-Tap Product Trial:** \`POST ${origin}/api/trials/products/{productId}\` issues short-lived R2 previews or Remote MCP trial tokens before buying.`,
       `- **Bounty Board (Auto-RFQ) & P2P Market:** Post unmet digital needs at \`/api/bounties\` so verified shops compete with offers; trade verified items on the P2P market.`,
@@ -417,20 +429,33 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
   }
 
   // 3. GET /stores/:slug/llms.txt | /gian-hang/:slug/llms.txt | Accept: text/markdown on /gian-hang/:slug
-  const rawSlug = decodeURIComponent(
-    storeLlmsMatch ? storeLlmsMatch[1] : storeMarkdownMatch?.[3] || storeMarkdownMatch?.[1] || ''
-  ).trim();
-  const store = await queryActiveStoreSummary(db, rawSlug);
-  if (!store) {
-    const notFoundRes = new Response(`# 404 Store Not Found\n\nStore \`${safeExcerpt(rawSlug, 80)}\` was not found or is inactive.\n`, {
-      status: 404,
+  const rawSlugEncoded = storeLlmsMatch ? storeLlmsMatch[1] : storeMarkdownMatch?.[3] || storeMarkdownMatch?.[1] || '';
+  let rawSlug = '';
+  try {
+    rawSlug = decodeURIComponent(rawSlugEncoded).trim();
+  } catch {
+    return new Response(isHead ? null : '# 400 Invalid Store Slug\n\nMalformed percent-encoding in store slug.\n', {
+      status: 400,
       headers: {
         'Content-Type': 'text/markdown; charset=utf-8',
-        'Cache-Control': 'public, max-age=60, s-maxage=60',
-        'X-Catalog-Epoch': epoch,
-        ...(isStoreMarkdownReq ? { Vary: 'Accept' } : {}),
+        'Cache-Control': 'no-store',
       },
     });
+  }
+  const store = await queryActiveStoreSummary(db, rawSlug);
+  if (!store) {
+    const notFoundRes = new Response(
+      isHead ? null : `# 404 Store Not Found\n\nStore \`${safeExcerpt(rawSlug, 80)}\` was not found or is inactive.\n`,
+      {
+        status: 404,
+        headers: {
+          'Content-Type': 'text/markdown; charset=utf-8',
+          'Cache-Control': 'public, max-age=60, s-maxage=60',
+          'X-Catalog-Epoch': epoch,
+          ...(isStoreMarkdownReq ? { Vary: 'Accept' } : {}),
+        },
+      }
+    );
     putEdgeCache(notFoundRes);
     return notFoundRes;
   }

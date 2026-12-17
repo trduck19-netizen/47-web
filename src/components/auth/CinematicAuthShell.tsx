@@ -261,6 +261,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
         aria-hidden={!mobileMenuOpen}
         aria-label={t('cinematicAuth.mobileMenuLabel')}
         data-open={mobileMenuOpen ? 'true' : 'false'}
+        {...(!mobileMenuOpen ? ({ inert: '' } as any) : {})}
         className="cinematic-auth-mobile-menu"
         onClick={(e) => {
           if (e.target === e.currentTarget) closeMobileMenu();

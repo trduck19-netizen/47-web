@@ -133,15 +133,20 @@ export function useAppAuthModalHandlers({
     [setCurrentUser]
   );
 
+  const isDedicatedProductPageActive = () =>
+    typeof window !== 'undefined' && /\/(?:(?:vi|en|zh|lo|th|ru)\/)?(?:san-pham|product)\/[^/?#]+/i.test(window.location.pathname) && !/\/san-pham-cam-ban(?:\/|$)/i.test(window.location.pathname);
+
   const handleAuthModalSuccess = useCallback(
     (u: UserProfile) => {
       handleUpdateUser(u, { broadcast: false });
       const ctx = authReturnControllerRef.current.consumeOnSuccess();
       if (ctx?.source === 'product_detail') {
         restoreFocusNonceRef.current += 1;
-        setSelectedProduct(ctx.product);
-        setSelectedPackageIdParam(ctx.packageId);
-        setSelectedProductDescExpanded(Boolean(ctx.descExpanded));
+        if (!isDedicatedProductPageActive()) {
+          setSelectedProduct(ctx.product);
+          setSelectedPackageIdParam(ctx.packageId);
+          setSelectedProductDescExpanded(Boolean(ctx.descExpanded));
+        }
         setProductRestoreFocusReq({
           productId: String(ctx.product?.id || ''),
           slot: ctx.triggerSlot,
@@ -165,9 +170,11 @@ export function useAppAuthModalHandlers({
       const ctx = authReturnControllerRef.current.consumeOnClose(reason);
       if (ctx?.source === 'product_detail') {
         restoreFocusNonceRef.current += 1;
-        setSelectedProduct(ctx.product);
-        setSelectedPackageIdParam(ctx.packageId);
-        setSelectedProductDescExpanded(Boolean(ctx.descExpanded));
+        if (!isDedicatedProductPageActive()) {
+          setSelectedProduct(ctx.product);
+          setSelectedPackageIdParam(ctx.packageId);
+          setSelectedProductDescExpanded(Boolean(ctx.descExpanded));
+        }
         setProductRestoreFocusReq({
           productId: String(ctx.product?.id || ''),
           slot: ctx.triggerSlot,

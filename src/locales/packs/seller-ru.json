@@ -660,7 +660,8 @@
     "testPingBtn": "Тест Ping",
     "testPingBusy": "Проверка...",
     "testPingOk": "MCP OK ({ms}ms)",
-    "testPingFailed": "Ошибка Ping: {reason}"
+    "testPingFailed": "Ошибка Ping: {reason}",
+    "expandConfigBtn": "Настроить"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR (Мир)",

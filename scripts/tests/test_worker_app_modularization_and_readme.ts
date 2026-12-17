@@ -269,7 +269,7 @@ async function main() {
       assert.ok(sitemapXml.includes('<?xml'), '/sitemap.xml must start with XML declaration');
       assert.ok(sitemapXml.includes('<urlset') && sitemapXml.includes('</urlset>'));
       assert.ok(sitemapXml.includes('/gian-hang/mod82-shop</loc>'), 'Dynamic sitemap must include seeded ACTIVE shop');
-      assert.ok(sitemapXml.includes('/store?pkg=prod_mod82_1</loc>'), 'Dynamic sitemap must include seeded APPROVED product');
+      assert.ok(sitemapXml.includes('/product/prod_mod82_1</loc>'), 'Dynamic sitemap must include seeded APPROVED product canonical URL');
 
       // 3b. /api/health -> 200 JSON
       const healthRes = await workerEntry.fetch(new Request(`${origin}/api/health`), env, ctx);

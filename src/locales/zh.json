@@ -1112,7 +1112,8 @@
     "back": "返回",
     "save": "保存",
     "all": "全部",
-    "currencyVND": "VND"
+    "currencyVND": "VND",
+    "refresh": "刷新"
   },
   "homepageSectionsModule": {
     "title": "主页布局和部分显示",

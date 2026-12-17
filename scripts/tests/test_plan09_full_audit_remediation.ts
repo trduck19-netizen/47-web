@@ -44,6 +44,10 @@ import { splitTelegramHtmlMessage } from '../../functions/services/telegram_bot_
 import { checkAndExpireSellerOrdersD1 } from '../../functions/services/d1_core_commerce_service';
 import { settleDirectSepayTransfer } from '../../functions/services/seller_sepay_service';
 import { processSellerTelegramUpdate } from '../../functions/services/seller_telegram_bot_service';
+import { shouldBumpCatalogEpoch } from '../../functions/services/cache_service';
+import { loadAllStoreProductsD1 } from '../../functions/services/d1_service';
+import { buildLanguageSeoUrls } from '../../src/components/seo/LanguageSeoHead';
+import { safeGameIconUrl } from '../../src/utils/safeImageUrl';
 
 const TEST_JWT_SECRET = 'synthetic_plan09_jwt_secret_key_32_chars_001';
 const TEST_PEPPER = 'synthetic_plan09_pepper_key_32_chars_00001';
@@ -1360,7 +1364,266 @@ async function main() {
       );
     });
 
-    console.log(`\nSuite #131 (PLAN-09 Wave A) PASSED: ${passed}/7 tests!`);
+    // ── T8: Wave B Regressions — Perf/Caching, SEO/Global Legal, AI Discovery & Image Safety (F-L7, F-L8, F-L6-05) ──
+    await test('T8: Wave B perf/caching, LAK exponent, paused/physical stock, v3.0 legal fallback, SEO hreflang/noindex, UCP & safeGameIconUrl', async () => {
+      // L7-04: Admin seller-qr-gateways mutation must bump catalog epoch
+      assert.equal(shouldBumpCatalogEpoch('/api/admin/seller-qr-gateways', 'PUT'), true);
+      assert.equal(shouldBumpCatalogEpoch('/api/admin/seller-qr-gateways', 'POST'), true);
+      assert.equal(shouldBumpCatalogEpoch('/api/admin/seller-qr-gateways', 'GET'), false);
+
+      // L7-01 / D1: GET /api/stores/:slug returns LAK currency_exponent=0 and projects non-secret fields for primary seller, supplier, and loadAllStoreProductsD1
+      sqlite
+        .prepare(
+          `INSERT INTO seller_qr_gateways (
+             id, seller_id, provider_code, preset_code, engine_type, display_label,
+             settlement_currency, match_mode, public_account_json, credentials_encrypted,
+             webhook_secret_hash, is_enabled, admin_locked, priority_order, created_at, updated_at
+           ) VALUES (
+             'gw_p09_lak', ?, 'LAOQR', '', 'LOCAL_EMVCO', 'LaoQR Direct',
+             'LAK', 'MEMO_AND_AMOUNT', '{"account_no":"010123456"}', 'ENC_CIPHERTEXT_MUST_NOT_LEAK',
+             'hash_must_not_leak', 1, 0, 10, ?, ?
+           )`
+        )
+        .run(sellerId, nowIso, nowIso);
+      sqlite
+        .prepare(
+          `INSERT OR REPLACE INTO seller_momo_config (
+             seller_id, shop_id, partner_code, access_key_encrypted, secret_key_encrypted, webhook_secret_hash, environment, is_active, admin_locked
+           ) VALUES
+             (?, ?, 'PARTNER_MAIN', 'ENC_PRIMARY_MOMO_SECRET', 'ENC_PRIMARY_MOMO_KEY', 'HASH_PRIMARY_MOMO', 'production', 1, 0),
+             (?, ?, 'PARTNER_SUP', 'ENC_SUPPLIER_MOMO_SECRET', 'ENC_SUPPLIER_MOMO_KEY', 'HASH_SUPPLIER_MOMO', 'production', 1, 0)`
+        )
+        .run(sellerId, sellerId, otherSellerId, otherSellerId);
+      sqlite
+        .prepare(
+          `INSERT OR REPLACE INTO seller_affiliate_listings (
+             id, partnership_id, supplier_seller_id, reseller_seller_id, supplier_product_id, reseller_product_id, status
+           ) VALUES ('aff_l_p09_1', 'part_p09_1', ?, ?, 'prod_p09_low_trust', 'prod_p09_aff', 'ACTIVE')`
+        )
+        .run(otherSellerId, sellerId);
+
+      // Spy on DB prepare calls to verify zero SELECT * on primary/supplier gateway config tables
+      const executedSqls: string[] = [];
+      const spyDb: any = {
+        prepare: (sql: string) => {
+          executedSqls.push(sql);
+          return db.prepare(sql);
+        },
+        batch: (stmts: any[]) => db.batch(stmts),
+        exec: (sql: string) => db.exec(sql),
+      };
+      const storeRes = await callWorker('https://universal-mall-shop.pages.dev/api/stores/plan09-store', { method: 'GET' }, { ...env, DB: spyDb });
+      assert.equal(storeRes.status, 200);
+      const storeBodyText = await storeRes.text();
+      for (const secretMarker of [
+        'ENC_CIPHERTEXT_MUST_NOT_LEAK',
+        'ENC_PRIMARY_MOMO_SECRET',
+        'ENC_SUPPLIER_MOMO_SECRET',
+        'HASH_PRIMARY_MOMO',
+        'HASH_SUPPLIER_MOMO',
+      ]) {
+        assert.ok(!storeBodyText.includes(secretMarker), `Storefront API must never leak ${secretMarker}`);
+      }
+      assert.ok(
+        !executedSqls.some((s) => /SELECT\s+\*\s+FROM\s+seller_(?:sepay_configs|momo_config|crypto_config|alipay_config)\b/i.test(s)),
+        'GET /api/stores/:slug must never execute SELECT * on seller payment credential tables'
+      );
+      const storeJson = JSON.parse(storeBodyText);
+      const uqrList = storeJson?.store?.universal_qr_gateways || storeJson?.universal_qr_gateways || [];
+      const lakGw = uqrList.find((g: any) => String(g.provider_code).toUpperCase() === 'LAOQR');
+      assert.ok(lakGw, 'Storefront API must expose enabled LAOQR gateway');
+      assert.equal(lakGw.currency_exponent, 0, 'LAK currency must report currency_exponent=0 (zero-decimal currency)');
+
+      // L7-08: loadAllStoreProductsD1 must also avoid SELECT * on gateway tables and never leak ciphertexts
+      const d1Sqls: string[] = [];
+      const d1SpyDb: any = {
+        prepare: (sql: string) => {
+          d1Sqls.push(sql);
+          return db.prepare(sql);
+        },
+        batch: (stmts: any[]) => db.batch(stmts),
+        exec: (sql: string) => db.exec(sql),
+      };
+      const catalogProducts = await loadAllStoreProductsD1(d1SpyDb, { skipSchemaCheck: true });
+      const catalogSerialized = JSON.stringify(catalogProducts);
+      assert.ok(!catalogSerialized.includes('ENC_PRIMARY_MOMO_SECRET') && !catalogSerialized.includes('ENC_SUPPLIER_MOMO_SECRET'));
+      assert.ok(
+        !d1Sqls.some((s) => /SELECT\s+\*\s+FROM\s+seller_(?:sepay_configs|momo_config|crypto_config|alipay_config)\b/i.test(s)),
+        'loadAllStoreProductsD1 must never execute SELECT * on seller payment credential tables'
+      );
+
+      // L7-03: GET /api/products filters out paused products and returns real stock_quantity for physical products
+      sqlite
+        .prepare(
+          `INSERT INTO seller_products (
+             id, seller_id, game_slug, game_name, name, cover_url, price_core, warranty_type, warranty_hours,
+             delivery_type, status, product_type, industry_id, fulfillment_mode, stock_quantity, is_paused, created_at, updated_at
+           ) VALUES
+             ('prod_p09_paused', ?, 'universal-digital', 'digital_service', 'Paused Hidden Item', '/package-placeholder.svg', 10000, '24H', 24, 'MANUAL', 'APPROVED', 'digital', 'digital_service', 'MANUAL_SERVICE', 5, 1, ?, ?),
+             ('prod_p09_phys', ?, 'universal-physical', 'electronics', 'Physical Mouse', '/package-placeholder.svg', 250000, 'NONE', 0, 'MANUAL', 'APPROVED', 'physical', 'electronics', 'PHYSICAL_SHIPPING', 7, 0, ?, ?)`
+        )
+        .run(sellerId, nowIso, nowIso, sellerId, nowIso, nowIso);
+      const prodsRes = await callWorker('https://universal-mall-shop.pages.dev/api/products?limit=100', { method: 'GET' }, env);
+      assert.equal(prodsRes.status, 200);
+      const prodsJson = (await prodsRes.json()) as any;
+      const prodsArr = Array.isArray(prodsJson?.data) ? prodsJson.data : [];
+      assert.ok(!prodsArr.some((p: any) => p.id === 'prod_p09_paused'), 'Paused seller product must be filtered out of GET /api/products');
+      const physProd = prodsArr.find((p: any) => p.id === 'prod_p09_phys');
+      assert.ok(physProd, 'Active physical seller product must appear in GET /api/products');
+      assert.equal(Number(physProd.stock_quantity), 7, 'Physical seller product must expose real stock_quantity=7');
+
+      // L8-01: Default /api/legal/terms-config fallback must match v3.0 / 2026-12-17
+      const termsRes = await callWorker('https://universal-mall-shop.pages.dev/api/legal/terms-config', { method: 'GET' }, env);
+      assert.equal(termsRes.status, 200);
+      const termsJson = (await termsRes.json()) as any;
+      assert.equal(termsJson?.data?.version, 'v3.0', 'Terms config fallback must default to v3.0');
+      assert.equal(termsJson?.data?.effectiveDate, '2026-12-17', 'Terms config fallback must default to 2026-12-17');
+
+      // L8-06 & D2: Malformed %ZZ in /gian-hang/:slug/llms.txt returns 400 (GET & HEAD); /llms.txt reflects 9 standards / 22 currencies; UCP advertises universal_qr; markdown cache copy strips Vary
+      const badLlmsGet = await callWorker('https://universal-mall-shop.pages.dev/gian-hang/%ZZ/llms.txt', { method: 'GET' }, env);
+      assert.equal(badLlmsGet.status, 400, 'Malformed percent-encoding on /gian-hang/%ZZ/llms.txt GET must return 400, not 500');
+      const badLlmsHead = await callWorker('https://universal-mall-shop.pages.dev/gian-hang/%ZZ/llms.txt', { method: 'HEAD' }, env);
+      assert.equal(badLlmsHead.status, 400, 'Malformed percent-encoding on /gian-hang/%ZZ/llms.txt HEAD must return 400');
+
+      const llmsRes = await callWorker('https://universal-mall-shop.pages.dev/llms.txt', { method: 'GET' }, env);
+      assert.equal(llmsRes.status, 200);
+      const llmsText = await llmsRes.text();
+      assert.ok(llmsText.includes('LAOQR'), '/llms.txt must list LAOQR among Universal QR standards');
+      assert.ok(llmsText.includes('22'), '/llms.txt must reflect 22 supported settlement currencies');
+
+      const ucpRes = await callWorker('https://universal-mall-shop.pages.dev/.well-known/ucp', { method: 'GET' }, env);
+      assert.equal(ucpRes.status, 200);
+      const ucpJson = (await ucpRes.json()) as any;
+      const ucpHandlers = Array.isArray(ucpJson?.ucp?.payment?.handlers) ? ucpJson.ucp.payment.handlers : [];
+      assert.ok(
+        ucpHandlers.some((h: any) => String(h.id || '').includes('universal_qr')),
+        '/.well-known/ucp must advertise universal_qr payment handler'
+      );
+
+      // D2: Verify putEdgeCache strips Vary from cached response while client receives Vary: Accept
+      const capturedCachePuts: Array<{ url: string; vary: string | null }> = [];
+      const origCaches = (globalThis as any).caches;
+      const pendingWaits: Promise<any>[] = [];
+      try {
+        (globalThis as any).caches = {
+          default: {
+            match: async () => undefined,
+            put: async (req: Request, res: Response) => {
+              capturedCachePuts.push({ url: req.url, vary: res.headers.get('Vary') });
+            },
+          },
+        };
+        const mdRes = await worker.fetch(
+          new Request('https://universal-mall-shop.pages.dev/gian-hang/plan09-store', {
+            method: 'GET',
+            headers: { Accept: 'text/markdown' },
+          }),
+          env,
+          { waitUntil: (p: Promise<any>) => pendingWaits.push(p), passThroughOnException: () => {} } as any
+        );
+        await Promise.all(pendingWaits);
+        assert.equal(mdRes.status, 200);
+        assert.equal(mdRes.headers.get('Vary'), 'Accept', 'Client markdown storefront response must keep Vary: Accept');
+        assert.ok(capturedCachePuts.length >= 1, 'Markdown storefront response must be cached in caches.default');
+        assert.equal(capturedCachePuts[0].vary, null, 'Cached markdown copy in caches.default must strip Vary header');
+      } finally {
+        (globalThis as any).caches = origCaches;
+      }
+
+      // L7-06 / L7-07 / L8-07 / D3 / D6: Strict ASSETS.fetch (200 ONLY for / and /index.html; 404 elsewhere)
+      const ssrShellHtml =
+        '<!doctype html><html><head><title>Universal Mall</title>' +
+        '<meta name="robots" content="index, follow" />' +
+        '<link rel="canonical" href="https://universal-mall-shop.pages.dev/" />' +
+        '</head><body>SPA</body></html>';
+      const ssrEnv = {
+        ...env,
+        ASSETS: {
+          fetch: async (input: RequestInfo | URL) => {
+            const reqUrl = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+            if (reqUrl.pathname === '/' || reqUrl.pathname === '/index.html') {
+              return new Response(ssrShellHtml, {
+                status: 200,
+                headers: { 'Content-Type': 'text/html; charset=utf-8' },
+              });
+            }
+            return new Response('Not Found', { status: 404 });
+          },
+        },
+      };
+
+      for (const headPath of ['/features', '/store', '/unlisted-spa-route']) {
+        const hRes = await callWorker(`https://universal-mall-shop.pages.dev${headPath}`, { method: 'HEAD' }, ssrEnv);
+        assert.equal(hRes.status, 200, `HEAD ${headPath} must return HTTP 200 even when static asset lookup 404s`);
+        assert.equal(await hRes.text(), '', `HEAD ${headPath} must return an empty body`);
+      }
+
+      const missingProdRes = await callWorker('https://universal-mall-shop.pages.dev/product/nonexistent_p09_sku', { method: 'GET' }, ssrEnv);
+      assert.equal(missingProdRes.status, 200);
+      const missingProdHtml = await missingProdRes.text();
+      const robotsTags = missingProdHtml.match(/<meta[^>]+name="robots"[^>]*>/gi) || [];
+      assert.equal(robotsTags.length, 1, 'Unresolved product page must replace existing robots meta with exactly 1 tag');
+      assert.ok(
+        /content="noindex, follow"/i.test(robotsTags[0]),
+        'Unresolved product sales page must emit noindex, follow meta robots to prevent Soft-404 indexing'
+      );
+
+      // D3: Bidirectional hreflang reciprocity on BOTH /product/:id <-> /vi/san-pham/:id AND /features <-> /vi/tinh-nang-san
+      const enProdSsr = await (await callWorker('https://universal-mall-shop.pages.dev/product/prod_p09_phys', { method: 'GET' }, ssrEnv)).text();
+      const viProdSsr = await (await callWorker('https://universal-mall-shop.pages.dev/vi/san-pham/prod_p09_phys', { method: 'GET' }, ssrEnv)).text();
+      assert.ok(enProdSsr.includes('hreflang="vi" href="https://universal-mall-shop.pages.dev/vi/san-pham/prod_p09_phys"'));
+      assert.ok(viProdSsr.includes('hreflang="en" href="https://universal-mall-shop.pages.dev/product/prod_p09_phys"'));
+      assert.ok(viProdSsr.includes('hreflang="x-default" href="https://universal-mall-shop.pages.dev/product/prod_p09_phys"'));
+
+      const enFeatSsr = await (await callWorker('https://universal-mall-shop.pages.dev/features', { method: 'GET' }, ssrEnv)).text();
+      const viFeatSsr = await (await callWorker('https://universal-mall-shop.pages.dev/vi/tinh-nang-san', { method: 'GET' }, ssrEnv)).text();
+      const viFeatAliasSsr = await (await callWorker('https://universal-mall-shop.pages.dev/vi/features', { method: 'GET' }, ssrEnv)).text();
+      assert.ok(enFeatSsr.includes('hreflang="vi" href="https://universal-mall-shop.pages.dev/vi/tinh-nang-san"'), '/features must link hreflang="vi" to /vi/tinh-nang-san');
+      assert.ok(enFeatSsr.includes('hreflang="zh" href="https://universal-mall-shop.pages.dev/zh/features"'), '/features must link hreflang="zh" to /zh/features');
+      assert.ok(viFeatSsr.includes('hreflang="en" href="https://universal-mall-shop.pages.dev/features"'), '/vi/tinh-nang-san must link hreflang="en" to /features');
+      assert.ok(viFeatSsr.includes('hreflang="x-default" href="https://universal-mall-shop.pages.dev/features"'), '/vi/tinh-nang-san must link x-default to /features');
+      assert.ok(viFeatSsr.includes('hreflang="th" href="https://universal-mall-shop.pages.dev/th/features"'), '/vi/tinh-nang-san must link hreflang="th" to /th/features');
+      assert.ok(viFeatAliasSsr.includes('rel="canonical" href="https://universal-mall-shop.pages.dev/vi/tinh-nang-san"'), '/vi/features must canonicalize to /vi/tinh-nang-san');
+
+      // L8-03 / D3: Reciprocal client LanguageSeoHead URLs (both directions for /product/:id and /features)
+      const seoEnProd = buildLanguageSeoUrls({
+        language: 'en',
+        origin: 'https://universal-mall-shop.pages.dev',
+        path: '/product/sp_p09_1',
+        currentPathname: '/product/sp_p09_1',
+      });
+      assert.equal(seoEnProd.canonicalHref, 'https://universal-mall-shop.pages.dev/product/sp_p09_1');
+      assert.equal(seoEnProd.alternates.find((a) => a.hreflang === 'vi')?.href, 'https://universal-mall-shop.pages.dev/vi/san-pham/sp_p09_1');
+      assert.equal(seoEnProd.alternates.find((a) => a.hreflang === 'th')?.href, 'https://universal-mall-shop.pages.dev/th/san-pham/sp_p09_1');
+      assert.equal(seoEnProd.alternates.find((a) => a.hreflang === 'x-default')?.href, 'https://universal-mall-shop.pages.dev/product/sp_p09_1');
+
+      const seoViProd = buildLanguageSeoUrls({
+        language: 'vi',
+        origin: 'https://universal-mall-shop.pages.dev',
+        path: '/vi/san-pham/sp_p09_1',
+        currentPathname: '/vi/san-pham/sp_p09_1',
+      });
+      assert.equal(seoViProd.canonicalHref, 'https://universal-mall-shop.pages.dev/vi/san-pham/sp_p09_1');
+      assert.equal(seoViProd.alternates.find((a) => a.hreflang === 'en')?.href, 'https://universal-mall-shop.pages.dev/product/sp_p09_1');
+
+      const seoViFeat = buildLanguageSeoUrls({
+        language: 'vi',
+        origin: 'https://universal-mall-shop.pages.dev',
+        path: '/vi/tinh-nang-san',
+        currentPathname: '/vi/tinh-nang-san',
+      });
+      assert.equal(seoViFeat.canonicalHref, 'https://universal-mall-shop.pages.dev/vi/tinh-nang-san');
+      assert.equal(seoViFeat.alternates.find((a) => a.hreflang === 'en')?.href, 'https://universal-mall-shop.pages.dev/features');
+      assert.equal(seoViFeat.alternates.find((a) => a.hreflang === 'vi')?.href, 'https://universal-mall-shop.pages.dev/vi/tinh-nang-san');
+      assert.equal(seoViFeat.alternates.find((a) => a.hreflang === 'zh')?.href, 'https://universal-mall-shop.pages.dev/zh/features');
+      assert.equal(seoViFeat.alternates.find((a) => a.hreflang === 'x-default')?.href, 'https://universal-mall-shop.pages.dev/features');
+
+      // L6-05: safeGameIconUrl blocks retired /game_icons/<slug>.webp synthesis while allowing exempt slugs
+      assert.equal(safeGameIconUrl('retired-legacy-game'), '/package-placeholder.svg');
+      assert.equal(safeGameIconUrl('physical-default'), '/game_icons/physical-default.webp?v=2');
+    });
+
+    console.log(`\nSuite #131 (PLAN-09 Wave A + Wave B) PASSED: ${passed}/8 tests!`);
   } finally {
     sqlite.close();
   }

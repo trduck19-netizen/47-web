@@ -141,7 +141,7 @@ export function buildLegalOfflineHtml(
 ): string {
   const isEn = lang === 'en';
   const normalizedPath = canonicalPathVi.startsWith('/') ? canonicalPathVi : `/${canonicalPathVi}`;
-  const canonicalUrl = `${vars.siteUrl.replace(/\/$/, '')}${isEn ? `/en${normalizedPath}` : normalizedPath}`;
+  const canonicalUrl = `${vars.siteUrl.replace(/\/$/, '')}${isEn ? normalizedPath : `/vi${normalizedPath}`}`;
 
   const articlesHtml = doc.articles
     .map(

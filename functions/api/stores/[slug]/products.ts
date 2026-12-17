@@ -90,31 +90,33 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         LEFT JOIN sellers s_orig ON sp.origin_seller_id = s_orig.id
         WHERE sp.seller_id = ? AND sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL
         ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC
+        LIMIT 200
       `)
       .bind(seller.id)
       .all<any>();
 
     const rawRows = products.results || [];
-    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts (0 N+1, safe if tables absent in minimal fixtures)
+    // Batch-resolve R2_FILE digital delivery modes and ACTIVE release counts (0 N+1, chunked <= 50 for D1 bind cap)
     const r2DeliveryModeByProd = new Map<string, string>();
     const activeReleaseCountByProd = new Map<string, number>();
     if (rawRows.length > 0) {
       const targetProdIds = Array.from(
         new Set(rawRows.map((p: any) => String(p.origin_product_id || p.id || '').trim()).filter(Boolean))
       );
-      if (targetProdIds.length > 0) {
-        const ph = targetProdIds.map(() => '?').join(', ');
+      for (let i = 0; i < targetProdIds.length; i += 50) {
+        const chunk = targetProdIds.slice(i, i + 50);
+        const ph = chunk.map(() => '?').join(', ');
         const [dcRes, relRes] = await Promise.all([
           env.DB.prepare(
             `SELECT product_id, delivery_mode FROM seller_product_digital_configs WHERE product_id IN (${ph})`
           )
-            .bind(...targetProdIds)
+            .bind(...chunk)
             .all<{ product_id: string; delivery_mode?: string }>()
             .catch(() => ({ results: [] })),
           env.DB.prepare(
             `SELECT product_id, COUNT(*) AS cnt FROM seller_product_releases WHERE product_id IN (${ph}) AND status = 'ACTIVE' GROUP BY product_id`
           )
-            .bind(...targetProdIds)
+            .bind(...chunk)
             .all<{ product_id: string; cnt: number }>()
             .catch(() => ({ results: [] })),
         ]);

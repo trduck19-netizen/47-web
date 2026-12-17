@@ -1476,15 +1476,15 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                           <span>{t('admOpsBExt.es_targetLabel')} <strong className="text-slate-900 dark:text-white">{schedule.target_name}</strong></span>
                         </span>
                       )}
-                      {schedule.type === 'FLASH_SALE_PRODUCT' && schedule.sale_price && (
+                      {schedule.type === 'FLASH_SALE_PRODUCT' && Number(schedule.sale_price || 0) > 0 && (
                         <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
                           <span>{t('admOpsBExt.es_salePriceLabel', { price: formatCurrency(schedule.sale_price) })}</span>
-                          {schedule.original_price && schedule.original_price > schedule.sale_price && (
+                          {Number(schedule.original_price || 0) > Number(schedule.sale_price || 0) && (
                             <span className="text-slate-500 dark:text-neutral-400 line-through text-[11px]">
                               {formatCurrency(schedule.original_price)}
                             </span>
                           )}
-                          {schedule.discount_percent && (
+                          {Number(schedule.discount_percent || 0) > 0 && (
                             <span className="bg-red-500/20 text-red-400 px-1 py-0.2 rounded text-[10px]">
                               -{schedule.discount_percent}%
                             </span>

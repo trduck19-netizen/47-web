@@ -41,6 +41,7 @@ import {
   type ReceivedCodesTab,
 } from './components/app/AppSecondaryModals';
 import {
+  buildProductSalesPagePath,
   clearProductModalHistoryUrl,
   extractGameFromUrl,
   extractGiveawayFromUrl,
@@ -987,11 +988,26 @@ export const App: React.FC = () => {
     );
   }
 
-  const activeSeoTitle = resolveMallSeoTitle(mallSubView, t);
+  const seoProduct: any = mallSubView === 'product-detail' ? pageProduct : selectedProduct;
+  const seoProductTitle = String(seoProduct?.title || seoProduct?.name || '').trim();
+  const activeSeoTitle = seoProductTitle
+    ? `${seoProductTitle} | ${branding.siteTitle?.trim() || 'Universal Mall'}`
+    : resolveMallSeoTitle(mallSubView, t);
   const finalSeoTitle =
     unreadMessagesCount > 0 && chatSettings.tabBadgeEnabled
       ? `(${unreadMessagesCount}) ${activeSeoTitle}`
       : activeSeoTitle;
+  const activeSeoDescription = seoProduct?.description
+    ? String(seoProduct.description).replace(/\s+/g, ' ').trim().slice(0, 160)
+    : mallSubView === 'deal-hunter'
+      ? t('dealHunter.seoDesc')
+      : t('mall.pageTitles.homeMetaDesc');
+  const activeSeoPath =
+    mallSubView === 'product-detail' && pageProduct?.id
+      ? buildProductSalesPagePath(pageProduct.id, language)
+      : mallSubView === 'store-detail' && currentStoreSlug
+        ? `/gian-hang/${currentStoreSlug}`
+        : getPathForMallSubView(mallSubView);
   const isMessagesAppShell = currentTab === 'mall' && mallSubView === 'messages';
 
   return (
@@ -1029,12 +1045,8 @@ export const App: React.FC = () => {
       <div className={`relative flex-1 flex flex-col w-full max-w-full ${isMessagesAppShell ? 'min-h-0 overflow-hidden' : ''}`}>
         <LanguageSeoHead
           title={finalSeoTitle}
-          description={mallSubView === 'deal-hunter' ? t('dealHunter.seoDesc') : t('mall.pageTitles.homeMetaDesc')}
-          path={
-            mallSubView === 'store-detail' && currentStoreSlug
-              ? `/gian-hang/${currentStoreSlug}`
-              : getPathForMallSubView(mallSubView)
-          }
+          description={activeSeoDescription}
+          path={activeSeoPath}
         />
 
         <main className={isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1'}>
@@ -1072,20 +1084,18 @@ export const App: React.FC = () => {
               onSelectProductById={handleSelectProductById}
               pageProduct={pageProduct}
               pageProductLoading={pageProductLoading}
-              onOpenAuthFromProduct={() => openAuthModalStandalone()}
+              productRestoreFocusRequest={productRestoreFocusReq}
+              onProductRestoreFocusApplied={() => setProductRestoreFocusReq(null)}
+              onOpenAuthFromProduct={openAuthModalFromProduct}
               onNavigateToProductPage={handleNavigateToProductPage}
               onDirectCheckout={(prod: StoreProduct, pkg?: ProductPackageVariant | null, qty?: number) => {
                 setIsCartOpen(false);
                 if (!currentUser) {
-                  if (mallSubView === 'product-detail') {
-                    openAuthModalStandalone();
-                  } else {
-                    openAuthModalFromProduct({
-                      product: prod,
-                      packageId: pkg?.id || null,
-                      triggerSlot: 'desktop-buy',
-                    });
-                  }
+                  openAuthModalFromProduct({
+                    product: prod,
+                    packageId: pkg?.id || null,
+                    triggerSlot: 'desktop-buy',
+                  });
                   showToast(t('toast.loginRequiredTitle'), t('toast.loginRequiredCheckoutDesc'), 'info');
                 } else {
                   setSelectedProduct(null);

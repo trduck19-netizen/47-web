@@ -26,8 +26,20 @@ export function buildLanguageSeoUrls(params: {
   const rawPath = path || currentPathname || '/';
   const stripped = rawPath.replace(/^\/(?:vi|en|zh|lo|th|ru)(?=\/|$)/i, '');
   const cleanPath = stripped ? (stripped.startsWith('/') ? stripped : `/${stripped}`) : '/';
+  const productDetailMatch = /^\/(?:san-pham|product)\/([^/?#]+)$/i.exec(cleanPath);
+  const isFeaturesPath = /^\/(?:features|tinh-nang-san)$/i.test(cleanPath);
 
   const buildLocalizedPath = (code: string): string => {
+    if (productDetailMatch) {
+      const prodIdSeg = productDetailMatch[1];
+      if (!code || code === DEFAULT_LANGUAGE) return `/product/${prodIdSeg}`;
+      return `/${code}/san-pham/${prodIdSeg}`;
+    }
+    if (isFeaturesPath) {
+      if (!code || code === DEFAULT_LANGUAGE) return '/features';
+      if (code === 'vi') return '/vi/tinh-nang-san';
+      return `/${code}/features`;
+    }
     if (!code || code === DEFAULT_LANGUAGE) return cleanPath;
     return cleanPath === '/' ? `/${code}/` : `/${code}${cleanPath}`;
   };
@@ -36,14 +48,18 @@ export function buildLanguageSeoUrls(params: {
   const hasExplicitEnPrefix = /^\/en(?:\/|$)/i.test(currentPathname || rawPath);
   const canonicalPath =
     activeCode === 'en' && hasExplicitEnPrefix
-      ? (cleanPath === '/' ? '/en/' : `/en${cleanPath}`)
+      ? (productDetailMatch
+          ? `/en/product/${productDetailMatch[1]}`
+          : isFeaturesPath
+            ? '/en/features'
+            : cleanPath === '/' ? '/en/' : `/en${cleanPath}`)
       : buildLocalizedPath(activeCode);
 
   const alternates: Array<{ hreflang: string; href: string }> = SEO_HREFLANG_CODES.map((code) => ({
     hreflang: code,
     href: `${origin}${buildLocalizedPath(code)}`,
   }));
-  alternates.push({ hreflang: 'x-default', href: `${origin}${cleanPath}` });
+  alternates.push({ hreflang: 'x-default', href: `${origin}${buildLocalizedPath(DEFAULT_LANGUAGE)}` });
 
   return {
     cleanPath,

@@ -760,9 +760,12 @@ async function run() {
     );
 
     const appSrc = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
+    const routeActionsSrc = fs.readFileSync(path.join(root, 'src/hooks/useAppRouteAndProductActions.ts'), 'utf8');
     assert.ok(
-      appSrc.includes('onOpenAuthFromProduct={() => openAuthModalStandalone()}'),
-      'Product Sales Page must use openAuthModalStandalone() to prevent stacking duplicate modal on auth return'
+      appSrc.includes('onOpenAuthFromProduct={openAuthModalFromProduct}') &&
+        appSrc.includes('productRestoreFocusRequest={productRestoreFocusReq}') &&
+        routeActionsSrc.includes('if (!isDedicatedProductPageActive())'),
+      'Product Sales Page must restore focus on auth return while guarding !isDedicatedProductPageActive() to prevent stacking a duplicate modal'
     );
     const appLines = appSrc.split(/\r?\n/).length;
     const workerLines = fs.readFileSync(path.join(root, 'functions/_worker.ts'), 'utf8').split(/\r?\n/).length;

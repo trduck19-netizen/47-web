@@ -408,8 +408,8 @@ export const SellerEventWebhookCard: React.FC<SellerEventWebhookCardProps> = ({ 
               <button
                 type="button"
                 onClick={() => void loadWebhook()}
-                className="p-1 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
-                aria-label="Refresh logs"
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+                aria-label={t('common.refresh')}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>

@@ -150,7 +150,9 @@ async function main() {
     assert.ok(!serialized.includes('13/2023'), 'Privacy Policy must not hardcode Vietnam Decree 13/2023');
 
     const htmlEn = buildPrivacyPolicyOfflineHtml('en', enDoc, DEFAULT_VARS);
-    assert.ok(htmlEn.includes('lang="en"') && htmlEn.includes('/en/bao-mat'));
+    const htmlVi = buildPrivacyPolicyOfflineHtml('vi', viDoc, DEFAULT_VARS);
+    assert.ok(htmlEn.includes('lang="en"') && htmlEn.includes(`${DEFAULT_VARS.siteUrl}/bao-mat`));
+    assert.ok(htmlVi.includes('lang="vi"') && htmlVi.includes(`${DEFAULT_VARS.siteUrl}/vi/bao-mat`));
   });
 
   await runTest('T3: Support Center (5 categories / 18 FAQs VI/EN parity & safe YouTube URL parser)', () => {

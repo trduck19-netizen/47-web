@@ -1112,7 +1112,8 @@
     "back": "Quay lại",
     "save": "Lưu",
     "all": "Tất cả",
-    "currencyVND": "VNĐ"
+    "currencyVND": "VNĐ",
+    "refresh": "Làm mới"
   },
   "homepageSectionsModule": {
     "title": "Tùy Chỉnh Hiển Thị Trang Chủ",

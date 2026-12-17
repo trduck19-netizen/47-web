@@ -747,8 +747,8 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                   type="button"
                   onClick={() => loadAll()}
                   className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer transition"
-                  aria-label={t('common.refresh') || 'Refresh'}
-                  title={t('common.refresh') || 'Refresh'}
+                  aria-label={t('common.refresh')}
+                  title={t('common.refresh')}
                 >
                   <RefreshCw className={`w-4 h-4 ${isLoadingMarketplace ? 'animate-spin' : ''}`} aria-hidden="true" />
                 </button>
@@ -1869,6 +1869,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setReportingOrder(null)}
+                  aria-label={t('common.close')}
                   className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -1953,6 +1954,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setRatingOrder(null)}
+                  aria-label={t('common.close')}
                   className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
@@ -2047,6 +2049,7 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDisputeOrder(null)}
+                  aria-label={t('common.close')}
                   className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                 >
                   <X className="w-4 h-4" />

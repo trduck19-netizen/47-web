@@ -273,7 +273,7 @@ export function buildProductSharePayload(
   return {
     title: product.title,
     subtitle: `${product.game_name} • ${discountLabel}`,
-    shareUrl: `${origin}/store#product=${product.id}`,
+    shareUrl: `${origin}${buildProductSalesPagePath(product.id, language || 'en')}`,
     itemType: 'product',
     imageUrl: resolveAbsoluteShareIcon(rawIcon, origin),
     badge: `${product.game_name} -${product.discount_percent}%`,

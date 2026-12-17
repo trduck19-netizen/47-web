@@ -87,7 +87,7 @@ const RAW_SUPPORT_CATEGORIES: RawSupportCategorySpec[] = [
       {
         id: 'buyer-receive-code',
         q: 'Where do I receive purchased digital codes, license keys, or accounts?',
-        a: 'For automated digital items (AUTO_VAULT), credentials decrypt via AES-256-GCM and appear instantly (0s) with zero shipping fee inside "My Code Vault / Orders" right after payment. For manual items, track progress and keep all chat and proof inside the on-platform Messaging Center.',
+        a: 'For automated digital items (AUTO_VAULT), credentials decrypt via AES-256-GCM and appear instantly (0s) with zero shipping fee inside "My Orders / Order History" right after payment. For manual items, track progress and keep all chat and proof inside the on-platform Messaging Center.',
       },
       {
         id: 'buyer-voucher-stack',
@@ -146,7 +146,7 @@ const RAW_SUPPORT_CATEGORIES: RawSupportCategorySpec[] = [
       {
         id: 'order-video-proof',
         q: 'What evidence should I prepare if an order is defective or not as described?',
-        a: 'Record continuous, unedited video: all 6 parcel sides, shipping label, and unboxing for physical orders; or full screen video from opening your Code Vault through first login/activation with system clock and error shown for digital items.',
+        a: 'Record continuous, unedited video: all 6 parcel sides, shipping label, and unboxing for physical orders; or full screen video from opening your Order History through first login/activation with system clock and error shown for digital items.',
       },
       {
         id: 'order-open-dispute',

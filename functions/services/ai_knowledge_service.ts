@@ -95,9 +95,9 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     title_vi: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
     title_en: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
     content_vi:
-      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via integrated shipping carriers with live tracking.',
+      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into Order History after payment. Physical parcels ship via integrated shipping carriers with live tracking.',
     content_en:
-      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via integrated shipping carriers with live tracking.',
+      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into Order History after payment. Physical parcels ship via integrated shipping carriers with live tracking.',
     keywords_ascii: 'escrow bao chung 48h 168h auto_vault tu ma giao ma hang so hang vat ly van chuyen carrier courier shipping tracking hoan tien bao hanh',
     priority: 95,
     is_active: true,

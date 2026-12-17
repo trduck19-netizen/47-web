@@ -180,6 +180,8 @@ interface UniversalMallViewProps {
   onDirectCheckout?: (product: StoreProduct, packageVariant?: ProductPackageVariant | null, quantity?: number) => void;
   pageProduct?: StoreProduct | null;
   pageProductLoading?: boolean;
+  productRestoreFocusRequest?: any;
+  onProductRestoreFocusApplied?: () => void;
   onOpenAuthFromProduct?: (ctx?: { product: any; packageId: string | null; triggerSlot: any; descExpanded?: boolean }) => void;
   onNavigateToProductPage?: (product: StoreProduct) => void;
   onOpenShareProduct?: (product: StoreProduct, e?: React.MouseEvent) => void;
@@ -325,6 +327,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   onDirectCheckout,
   pageProduct,
   pageProductLoading = false,
+  productRestoreFocusRequest,
+  onProductRestoreFocusApplied,
   onOpenAuthFromProduct,
   onNavigateToProductPage,
   onOpenShareProduct,
@@ -4275,6 +4279,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 displayMode="page"
                 product={pageProduct}
                 currentUser={currentUser}
+                restoreFocusRequest={productRestoreFocusRequest}
+                onRestoreFocusApplied={onProductRestoreFocusApplied}
                 onOpenAuth={onOpenAuthFromProduct}
                 onOpenShare={onOpenShareProduct}
                 onFindSimilar={onFindSimilar}

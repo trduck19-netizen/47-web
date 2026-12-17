@@ -184,8 +184,20 @@ jobs:
       - name: Verify Scam Risk Queue Consumer Worker /health BEFORE Pages uploads
         run: |
           set -euo pipefail
-          health_json=$(curl -fsSL --max-time 15 --connect-timeout 5 "https://scam-risk-queue-consumer.synqpe.workers.dev/health")
-          node -e "const j=JSON.parse(process.argv[1]); console.log('[Queue Worker Health]', JSON.stringify(j)); if (!j.ok || !j.supports_resume_expire_recompute || !j.supports_atomic_lease) process.exit(1);" "$health_json"
+          ok=0
+          for attempt in 1 2 3; do
+            health_json=$(curl -fsSL --max-time 15 --connect-timeout 5 "https://scam-risk-queue-consumer.synqpe.workers.dev/health") || health_json=""
+            if [ -n "$health_json" ] && node -e "const j=JSON.parse(process.argv[1]); console.log('[Queue Worker Health]', JSON.stringify(j)); if (!j.ok || !j.supports_resume_expire_recompute || !j.supports_atomic_lease) process.exit(1);" "$health_json"; then
+              ok=1
+              break
+            fi
+            echo "[Queue Worker Health] Attempt ${attempt}/3 failed, retrying in 5s..."
+            sleep 5
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error::Scam Risk Queue Consumer Worker /health check failed after 3 attempts"
+            exit 1
+          fi
 
       - name: Download verified dist artifact
         uses: actions/download-artifact@v4
@@ -298,28 +310,34 @@ jobs:
           verify_html_headers() {
             local url="$1"
             local mode="$2"
-            local hdrs
-            hdrs=$(curl -fsSL -D - -o /dev/null --max-time 15 --connect-timeout 5 "$url" | tr -d '\r')
-            local csp_cnt xfo hsts coop
-            csp_cnt=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "content-security-policy:" { c++ } END { print c+0 }')
-            xfo=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "x-frame-options:" { v=$2 } END { print v }')
-            hsts=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "strict-transport-security:" { $1=""; sub(/^ /,""); v=$0 } END { print v }')
-            coop=$(printf '%s\n' "$hdrs" | awk 'tolower($1) == "cross-origin-opener-policy:" { v=$2 } END { print v }')
-            echo "[HTML Headers] ${url} | mode=${mode} | csp_cnt=${csp_cnt} | xfo=${xfo:-<none>} | hsts=${hsts:-<none>} | coop=${coop:-<none>}"
-            if [ "$csp_cnt" -ne 1 ]; then
-              echo "::error::Expected exactly 1 Content-Security-Policy header on ${url}, got ${csp_cnt}"
+            local hdrs=""
+            local csp_cnt=0 xfo="" hsts="" coop=""
+            local passed=0
+
+            for attempt in 1 2 3; do
+              hdrs=$(curl -fsSL -D - -o /dev/null --max-time 15 --connect-timeout 5 "$url" | tr -d '\r') || hdrs=""
+              if [ -n "$hdrs" ]; then
+                csp_cnt=$(printf '%s\n' "$hdrs" | awk '/^HTTP\//{ c=0 } tolower($1) == "content-security-policy:" { c++ } END { print c+0 }')
+                xfo=$(printf '%s\n' "$hdrs" | awk '/^HTTP\//{ v="" } tolower($1) == "x-frame-options:" { v=$2 } END { print v }')
+                hsts=$(printf '%s\n' "$hdrs" | awk '/^HTTP\//{ v="" } tolower($1) == "strict-transport-security:" { $1=""; sub(/^ /,""); v=$0 } END { print v }')
+                coop=$(printf '%s\n' "$hdrs" | awk '/^HTTP\//{ v="" } tolower($1) == "cross-origin-opener-policy:" { v=$2 } END { print v }')
+                echo "[HTML Headers Attempt ${attempt}/3] ${url} | mode=${mode} | csp_cnt=${csp_cnt} | xfo=${xfo:-<none>} | hsts=${hsts:-<none>} | coop=${coop:-<none>}"
+                if [ "$csp_cnt" -eq 1 ]; then
+                  if [ "$mode" = "standard" ] && [ "$xfo" = "DENY" ] && [ -n "$hsts" ] && [ -n "$coop" ]; then
+                    passed=1
+                    break
+                  elif [ "$mode" = "bridge" ] && [ -z "$xfo" ]; then
+                    passed=1
+                    break
+                  fi
+                fi
+              fi
+              sleep 5
+            done
+
+            if [ "$passed" -ne 1 ]; then
+              echo "::error::HTML security headers verification failed for ${url} (mode=${mode}, csp_cnt=${csp_cnt}, xfo=${xfo:-<none>})"
               exit 1
-            fi
-            if [ "$mode" = "standard" ]; then
-              if [ "$xfo" != "DENY" ] || [ -z "$hsts" ] || [ -z "$coop" ]; then
-                echo "::error::Missing required standard HTML security headers on ${url}"
-                exit 1
-              fi
-            elif [ "$mode" = "bridge" ]; then
-              if [ -n "$xfo" ]; then
-                echo "::error::/sync-bridge must not emit X-Frame-Options (got ${xfo})"
-                exit 1
-              fi
             fi
           }
 
@@ -332,8 +350,15 @@ jobs:
           verify_html_headers "https://universal-mall-shop.pages.dev/sync-bridge" "bridge"
 
           # Read-only API check: retired /api/news?status=DRAFT must return HTTP 410 Gone (never exposing DRAFT articles)
-          draft_status=$(curl -sS -o /tmp/news_draft_check.json -w '%{http_code}' --max-time 15 --connect-timeout 5 "https://universal-mall-shop.pages.dev/api/news?status=DRAFT&nocache=1")
-          echo "[News Retired Check] GET /api/news?status=DRAFT -> HTTP ${draft_status}"
+          draft_status=""
+          for attempt in 1 2 3; do
+            draft_status=$(curl -sS -o /tmp/news_draft_check.json -w '%{http_code}' --max-time 15 --connect-timeout 5 "https://universal-mall-shop.pages.dev/api/news?status=DRAFT&nocache=1") || draft_status="000"
+            echo "[News Retired Check Attempt ${attempt}/3] GET /api/news?status=DRAFT -> HTTP ${draft_status}"
+            if [ "$draft_status" = "410" ]; then
+              break
+            fi
+            sleep 5
+          done
           if [ "$draft_status" != "410" ]; then
             echo "::error::Expected HTTP 410 Gone on retired /api/news?status=DRAFT, got ${draft_status}"
             exit 1

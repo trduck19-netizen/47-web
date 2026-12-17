@@ -5542,7 +5542,7 @@ export async function loadAllStoreProductsD1(
             SUM(CASE WHEN status = 'SOLD' AND deleted_at IS NULL THEN 1 ELSE 0 END) AS sold_codes
           FROM seller_codes
           GROUP BY product_id
-        ) sc_agg ON sp.id = sc_agg.product_id
+        ) sc_agg ON COALESCE(NULLIF(sp.origin_product_id, ''), sp.id) = sc_agg.product_id
         WHERE sp.status = 'APPROVED'
           AND COALESCE(sp.is_paused, 0) = 0
           AND sp.deleted_at IS NULL
@@ -5553,7 +5553,8 @@ export async function loadAllStoreProductsD1(
 
     const sepayConfigsPromise = db.prepare(`
         SELECT ssc.seller_id, ssc.is_enabled, ssc.admin_locked, ssc.bank_name, ssc.account_number,
-               ssc.webhook_key_hash, ssc.fee_debt_core,
+               CASE WHEN ssc.webhook_key_hash IS NOT NULL AND ssc.webhook_key_hash != '' THEN '1' ELSE '' END AS webhook_key_hash,
+               ssc.fee_debt_core,
                COALESCE(m.balance, 0) AS owner_core_balance
         FROM seller_sepay_configs ssc
         LEFT JOIN sellers s ON s.id = ssc.seller_id
@@ -5563,7 +5564,8 @@ export async function loadAllStoreProductsD1(
 
     const momoConfigsPromise = db.prepare(`
         SELECT smc.seller_id, smc.is_active, smc.admin_locked, smc.partner_code,
-               smc.access_key_encrypted, smc.secret_key_encrypted,
+               CASE WHEN smc.access_key_encrypted IS NOT NULL AND smc.access_key_encrypted != '' THEN '1' ELSE '' END AS access_key_encrypted,
+               CASE WHEN smc.secret_key_encrypted IS NOT NULL AND smc.secret_key_encrypted != '' THEN '1' ELSE '' END AS secret_key_encrypted,
                COALESCE(m.balance, 0) AS owner_core_balance
         FROM seller_momo_config smc
         LEFT JOIN sellers s ON s.id = smc.seller_id
@@ -5573,7 +5575,9 @@ export async function loadAllStoreProductsD1(
 
     const cryptoConfigsPromise = db.prepare(`
         SELECT scc.seller_id, scc.is_active, scc.admin_locked, scc.provider,
-               scc.api_key_encrypted, scc.ipn_secret_encrypted, scc.public_key_encrypted,
+               CASE WHEN scc.api_key_encrypted IS NOT NULL AND scc.api_key_encrypted != '' THEN '1' ELSE '' END AS api_key_encrypted,
+               CASE WHEN scc.ipn_secret_encrypted IS NOT NULL AND scc.ipn_secret_encrypted != '' THEN '1' ELSE '' END AS ipn_secret_encrypted,
+               CASE WHEN scc.public_key_encrypted IS NOT NULL AND scc.public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted,
                scc.x402_wallet_address, scc.x402_network,
                COALESCE(m.balance, 0) AS owner_core_balance
         FROM seller_crypto_config scc
@@ -5583,7 +5587,9 @@ export async function loadAllStoreProductsD1(
       `).all().catch(() =>
         db.prepare(`
           SELECT scc.seller_id, scc.is_active, scc.admin_locked, scc.provider,
-                 scc.api_key_encrypted, scc.ipn_secret_encrypted, scc.public_key_encrypted,
+                 CASE WHEN scc.api_key_encrypted IS NOT NULL AND scc.api_key_encrypted != '' THEN '1' ELSE '' END AS api_key_encrypted,
+                 CASE WHEN scc.ipn_secret_encrypted IS NOT NULL AND scc.ipn_secret_encrypted != '' THEN '1' ELSE '' END AS ipn_secret_encrypted,
+                 CASE WHEN scc.public_key_encrypted IS NOT NULL AND scc.public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted,
                  COALESCE(m.balance, 0) AS owner_core_balance
           FROM seller_crypto_config scc
           LEFT JOIN sellers s ON s.id = scc.seller_id
@@ -5594,7 +5600,10 @@ export async function loadAllStoreProductsD1(
 
     const alipayConfigsPromise = db.prepare(`
         SELECT sac.seller_id, sac.is_active, sac.admin_locked, sac.provider_mode,
-               sac.app_id, sac.private_key_encrypted, sac.public_key_encrypted, sac.webhook_secret_encrypted,
+               sac.app_id,
+               CASE WHEN sac.private_key_encrypted IS NOT NULL AND sac.private_key_encrypted != '' THEN '1' ELSE '' END AS private_key_encrypted,
+               CASE WHEN sac.public_key_encrypted IS NOT NULL AND sac.public_key_encrypted != '' THEN '1' ELSE '' END AS public_key_encrypted,
+               CASE WHEN sac.webhook_secret_encrypted IS NOT NULL AND sac.webhook_secret_encrypted != '' THEN '1' ELSE '' END AS webhook_secret_encrypted,
                COALESCE(m.balance, 0) AS owner_core_balance
         FROM seller_alipay_config sac
         LEFT JOIN sellers s ON s.id = sac.seller_id
@@ -5701,7 +5710,7 @@ export async function loadAllStoreProductsD1(
               SUM(CASE WHEN status = 'IN_STOCK' AND deleted_at IS NULL THEN 1 ELSE 0 END) AS available_codes,
               SUM(CASE WHEN status = 'SOLD' AND deleted_at IS NULL THEN 1 ELSE 0 END) AS sold_codes
             FROM seller_codes GROUP BY product_id
-          ) sc_agg ON sp.id = sc_agg.product_id
+          ) sc_agg ON COALESCE(NULLIF(sp.origin_product_id, ''), sp.id) = sc_agg.product_id
           WHERE sp.status = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0
             AND sp.deleted_at IS NULL AND s.deleted_at IS NULL AND s.status IN ('ACTIVE', 'TRIAL')
           ORDER BY COALESCE(sp.is_featured, 0) DESC, sp.created_at DESC
