@@ -482,19 +482,15 @@ async function run() {
   });
 
   // 3. Admin Dashboard legacy cleanup & 6-lang pack symmetry
-  await step('3. DashboardModule focuses on 4 real commerce KPIs & collapses Stage-1 legacy blocks in closed <details>', () => {
+  await step('3. DashboardModule focuses on 4 real commerce KPIs & completely removes retired Stage-1 legacy blocks', () => {
     const dashSrc = readRepo('src/admin/modules/DashboardModule.tsx');
     assert.ok(dashSrc.includes('data-testid="dashboard-primary-kpi-grid"'));
     assert.ok(dashSrc.includes('testId="dashboard-orders-stat-card"'));
     assert.ok(dashSrc.includes('testId="dashboard-wallet-balance-stat-card"'));
-    assert.ok(dashSrc.includes('data-testid="dashboard-legacy-archive-drawer"'));
-    const drawerStart = dashSrc.indexOf('data-testid="dashboard-legacy-archive-drawer"');
-    const gamesCardIdx = dashSrc.indexOf("t('admShellExt.dashStatGamesTitle')");
-    const giftcodesCardIdx = dashSrc.indexOf("t('admShellExt.dashStatGiftcodesTitle')");
-    const managedGamesIdx = dashSrc.indexOf("t('admShellExt.dashManagedGamesTitle')");
-    const pendingSubsIdx = dashSrc.indexOf("t('admShellExt.dashPendingSubsTitle')");
-    assert.ok(drawerStart > 0 && gamesCardIdx > drawerStart && giftcodesCardIdx > drawerStart && managedGamesIdx > drawerStart && pendingSubsIdx > drawerStart,
-      'All legacy Game/Free Giftcode blocks must sit inside the collapsed legacy archive drawer');
+    assert.equal(dashSrc.includes('data-testid="dashboard-legacy-archive-drawer"'), false, 'Retired legacy archive drawer must stay removed from DashboardModule');
+    assert.equal(dashSrc.includes("onNavigate('games')"), false);
+    assert.equal(dashSrc.includes("onNavigate('free-codes')"), false);
+    assert.equal(dashSrc.includes("onNavigate('giftcodes')"), false);
 
     for (const lang of ['en', 'vi', 'zh', 'th', 'lo', 'ru']) {
       const pack = JSON.parse(readRepo(`src/locales/packs/admin-core-${lang}.json`));

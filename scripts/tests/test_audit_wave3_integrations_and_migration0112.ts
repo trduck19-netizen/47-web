@@ -717,8 +717,7 @@ async function main() {
     assert.ok(toastSrc.includes("'warning'"), 'Toast.tsx must support warning type');
     assert.ok(adminAppSrc.includes("'warning'"), 'AdminApp.tsx toast state must support warning type');
 
-    const newsSrc = readRepoFile('src/admin/modules/NewsModule.tsx');
-    assert.ok(newsSrc.includes('getAdminAuthHeaders'), 'NewsModule must send getAdminAuthHeaders on crawl-article');
+    assert.equal(fs.existsSync(path.join(ROOT, 'src/admin/modules/NewsModule.tsx')), false, 'Retired NewsModule must stay deleted');
 
     const firstPurchaseSrc = readRepoFile('src/admin/modules/FirstPurchaseModule.tsx');
     assert.ok(firstPurchaseSrc.includes("includes('@')"), 'FirstPurchaseModule must separate memberEmail vs memberId');

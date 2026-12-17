@@ -355,7 +355,7 @@ async function run() {
     assert.ok(statSrc.includes('subtextTestId') && statSrc.includes('data-testid={subtextTestId}'));
 
     const dashSrc = readRepo('src/admin/modules/DashboardModule.tsx');
-    assert.ok(dashSrc.includes('subtextTestId="dashboard-giftcodes-scope-note"'));
+    assert.ok(!dashSrc.includes('dashboard-legacy-archive-drawer'), 'Retired legacy giftcode stat card removed from DashboardModule');
     const adminCoreEn = JSON.parse(readRepo('src/locales/packs/admin-core-en.json'));
     const adminCoreVi = JSON.parse(readRepo('src/locales/packs/admin-core-vi.json'));
     const allDashEn = JSON.stringify(adminCoreEn?.admShellExt || {});
@@ -365,9 +365,9 @@ async function run() {
   });
 
   // -------------------------------------------------------------------------
-  // Bug #7 — EN homepage news preview explicit 3-of-10 scope + semantic <a href> CTA
+  // Bug #7 — Homepage legacy news preview retired cleanly while preserving symmetric VI/EN keys
   // -------------------------------------------------------------------------
-  await step('Bug #7: Homepage news preview shows explicit 3-of-10 scope, semantic <a> CTA, and symmetric VI/EN keys', () => {
+  await step('Bug #7: Legacy homepage news preview retired cleanly and symmetric VI/EN keys preserved', () => {
     const vi = JSON.parse(readRepo('src/locales/vi.json'));
     const en = JSON.parse(readRepo('src/locales/en.json'));
     assert.equal(vi.mall.newsPreview.showingOfTotal, 'Hiển thị {shown} bài mới nhất trên {total} bài');
@@ -376,11 +376,7 @@ async function run() {
     assert.equal(en.mall.newsPreview.viewAllCount, 'View all {count} articles');
 
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
-    assert.ok(mallSrc.includes('data-testid="mall-news-preview-scope"'));
-    assert.ok(mallSrc.includes('data-testid="mall-news-view-all-link"'));
-    assert.ok(mallSrc.includes("t('mall.newsPreview.showingOfTotal'"));
-    assert.ok(mallSrc.includes("t('mall.newsPreview.viewAllCount'"));
-    assert.ok(mallSrc.includes('onSelectNewsSlug'));
+    assert.ok(/case 'news_section':\r?\n\s*return null;/.test(mallSrc), 'UniversalMallView must suppress retired news_section');
   });
 
   // -------------------------------------------------------------------------
@@ -402,11 +398,11 @@ async function run() {
       '/game_icons/idle-heroes-ky-nguyen-anh-hung.webp'
     );
 
-    // Verify public/game_icons/coa-tinh-the-atlan*.webp exist and have valid RIFF/WEBP magic bytes
+    // Verify active commercial public/game_icons/hiep-khach-hanh*.webp exist and have valid RIFF/WEBP magic bytes
     for (const rel of [
-      'public/game_icons/coa-tinh-the-atlan.webp',
-      'public/game_icons/coa-tinh-the-atlan-thumb.webp',
-      'public/game_icons/coa-tinh-the-atlan-thumb-256.webp',
+      'public/game_icons/hiep-khach-hanh.webp',
+      'public/game_icons/hiep-khach-hanh-thumb.webp',
+      'public/game_icons/hiep-khach-hanh-thumb-256.webp',
     ]) {
       const abs = path.join(REPO_ROOT, rel);
       assert.ok(fs.existsSync(abs), `Missing ${rel}`);

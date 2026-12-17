@@ -515,10 +515,8 @@ async function main() {
   check(
     'reg48_sync_upcoming_icon_metadata_consistent',
     JSON.stringify(syncNormalJson.upcomingGames) === JSON.stringify(syncNoCacheJson.upcomingGames) &&
-      syncNoCacheJson.upcomingGames?.[0]?.icon_verified === false &&
-      syncNoCacheJson.upcomingGames?.[0]?.icon_source === 'icon mẫu (chờ xác minh)' &&
-      syncNoCacheJson.upcomingGames?.[1]?.icon_verified === false &&
-      syncNoCacheJson.upcomingGames?.[1]?.icon_source === 'chưa xác minh',
+      Array.isArray(syncNoCacheJson.upcomingGames) &&
+      syncNoCacheJson.upcomingGames.length === 0,
     true
   );
 

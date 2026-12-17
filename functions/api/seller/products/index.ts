@@ -23,7 +23,6 @@ import {
   normalizeWarrantyHours,
 } from '../../../services/contract_sla_service';
 import { normalizeTrialMode } from '../../../services/product_trial_service';
-import fallbackGamesData from '../../../data/compact_games_fallback.json';
 import {
   resolveBackendIndustryMeta,
   parseSafeJsonArray,
@@ -383,18 +382,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .bind(String(body.game_slug).trim())
         .first<any>()
         .catch(() => null);
-      if (!legacyGame && Array.isArray(fallbackGamesData)) {
-        const found = (fallbackGamesData as any[]).find(
-          (g) => (g.slug || g.id) === body.game_slug || (g.slug || g.id) === String(body.game_slug).toLowerCase()
-        );
-        if (found) {
-          legacyGame = {
-            slug: found.slug || found.id,
-            name: found.name,
-            icon_url: found.icon_url || found.iconUrl || `/game_icons/${found.slug || found.id}.webp`,
-          };
-        }
-      }
     }
 
     const rawIndustrySlug = String(

@@ -132,7 +132,7 @@ async function main() {
     assert.equal(pubJson.games_omitted, true);
     assert.equal(pubJson.games_endpoint, '/api/games');
 
-    // 2. ?include_games=1 keeps full games list cleanly without colliding isolate cache
+    // 2. ?include_games=1 returns empty retired games[] cleanly without colliding isolate cache
     const fullRes = await syncApi.onRequestGet({
       request: new Request('https://universal-mall-shop.pages.dev/api/sync?include_games=1'),
       env: env as any,
@@ -141,9 +141,9 @@ async function main() {
     assert.equal(fullRes.status, 200);
     const fullJson: any = await fullRes.json();
     assert.equal(fullJson.games_omitted, false);
-    assert.ok(Array.isArray(fullJson.games) && fullJson.games.length >= 10);
+    assert.deepEqual(fullJson.games, []);
 
-    // 3. Authenticated Admin /api/sync keeps full games list with no-store
+    // 3. Authenticated Admin /api/sync keeps no-store and returns empty retired games[]
     const adminRes = await syncApi.onRequestGet({
       request: new Request('https://admin-universal-mall.pages.dev/api/sync', {
         headers: { Authorization: `Bearer ${TEST_MASTER_KEY}` },
@@ -155,7 +155,7 @@ async function main() {
     assert.ok((adminRes.headers.get('Cache-Control') || '').includes('no-store'));
     const adminJson: any = await adminRes.json();
     assert.equal(adminJson.games_omitted, false);
-    assert.ok(Array.isArray(adminJson.games) && adminJson.games.length >= 10);
+    assert.deepEqual(adminJson.games, []);
 
     harness.raw.close();
   });
@@ -761,11 +761,7 @@ async function main() {
       { ...env, ENABLE_LEGACY_GAME_PORTAL: 'true' } as any,
       makeCtx()
     );
-    assert.equal(gamesRes.status, 200);
-    const gamesJson: any = await gamesRes.json();
-    assert.equal(gamesJson.success, true);
-    assert.ok(Array.isArray(gamesJson.games) && gamesJson.games.length > 0, 'Legacy catalog page must contain games when flag enabled');
-    assert.equal(typeof gamesJson.hasMore, 'boolean');
+    assert.equal(gamesRes.status, 410, 'Retired /api/games permanently returns 410 Gone');
     (globalThis as any).__wcg_public_sync_cache = null;
     harness.raw.close();
   });

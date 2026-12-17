@@ -679,7 +679,7 @@ async function run() {
         'SSR HTML must strip T1 to null'
       );
 
-      // P0 regression: Second SSR cache block (/news/<slug>) MUST also shard by ?__geo= & never serve public s-maxage with __WCG_GEO__
+      // P0 regression: Second SSR cache block (/giveaways/<slug>) MUST also shard by ?__geo= & never serve public s-maxage with __WCG_GEO__
       const mockCacheMap = new Map<string, Response>();
       const prevCaches = (globalThis as any).caches;
       (globalThis as any).caches = {
@@ -698,7 +698,7 @@ async function run() {
       const testCtx: any = { waitUntil: (p: Promise<unknown>) => { bgTasks.push(Promise.resolve(p)); } };
       try {
         const newsDe1 = await workerEntry.fetch(
-          new Request(`${ORIGIN}/news/test-article`, { method: 'GET', headers: { Accept: 'text/html', 'CF-IPCountry': 'DE' } }),
+          new Request(`${ORIGIN}/giveaways/test-giveaway`, { method: 'GET', headers: { Accept: 'text/html', 'CF-IPCountry': 'DE' } }),
           env,
           testCtx
         );
@@ -711,7 +711,7 @@ async function run() {
 
         // Second hit for DE -> HIT with private, no-cache & no-store
         const newsDeHit = await workerEntry.fetch(
-          new Request(`${ORIGIN}/news/test-article`, { method: 'GET', headers: { Accept: 'text/html', 'CF-IPCountry': 'DE' } }),
+          new Request(`${ORIGIN}/giveaways/test-giveaway`, { method: 'GET', headers: { Accept: 'text/html', 'CF-IPCountry': 'DE' } }),
           env,
           testCtx
         );
@@ -722,7 +722,7 @@ async function run() {
 
         // Cross-country VN request (with lang pref cookie so it renders HTML rather than 302 redirecting) MUST NOT get DE's cached HTML!
         const newsVn = await workerEntry.fetch(
-          new Request(`${ORIGIN}/news/test-article`, { method: 'GET', headers: { Accept: 'text/html', Cookie: 'pine_lang_pref=en', 'CF-IPCountry': 'VN' } }),
+          new Request(`${ORIGIN}/giveaways/test-giveaway`, { method: 'GET', headers: { Accept: 'text/html', Cookie: 'pine_lang_pref=en', 'CF-IPCountry': 'VN' } }),
           env,
           testCtx
         );

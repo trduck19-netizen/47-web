@@ -2,7 +2,7 @@
  * Sync API Snapshot, Repair, Backfill & Admin Maintenance Action Handlers
  * Extracted from functions/api/sync.ts (Wave 2 — Chặng 10A modularization).
  */
-import { decodeHtmlEntities, isCodeExpired } from '../../src/utils/codeUtils';
+import { decodeHtmlEntities, isCodeExpired, SQL_JUNK_CODE_CONDITION } from '../../src/utils/codeUtils';
 import {
   ensureSchemaUpgrades,
   getMultipleSettingsD1,
@@ -12,11 +12,18 @@ import {
   setSettingD1,
 } from './d1_service';
 import { computeHash } from './auth_service';
-import { SQL_JUNK_CODE_CONDITION, invalidateGamesCatalogCache } from '../api/games';
 import { invalidateCatalogEdgeCache } from './cache_service';
-import fallbackGamesData from '../data/compact_games_fallback.json';
-import canonicalBackupState from '../data/compact_canonical_state.json';
-import type { SyncPostActionContext } from './sync_crawler_actions_service';
+
+export interface SyncPostActionContext {
+  context: any;
+  env: { DB?: D1Database; [k: string]: any };
+  request: Request;
+  body: any;
+  authResult: { authorized: boolean; actor: string; method: string; scopes: string[]; isSuperAdmin?: boolean };
+  authorized: boolean;
+  timestamp: string;
+  CORS_HEADERS: Record<string, string>;
+}
 
 export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostActionContext): Promise<Response | null> {
   const { context, env, request, body, authResult, authorized, timestamp, CORS_HEADERS } = ctx;
@@ -34,10 +41,10 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           'wcg_crawler_api_config_v1',
           'wcg_snapshots_history_v1',
         ]);
-        const currentGames = settings['wcg_admin_games_v5'] || fallbackGamesData;
-        const currentPendingGames = settings['wcg_crawler_pending_games_v1'] || canonicalBackupState.crawlerPendingGames;
-        const currentPendingCodes = settings['wcg_crawler_pending_codes_v1'] || canonicalBackupState.crawlerPendingCodes;
-        const currentUpcoming = settings['wcg_admin_upcoming_games_v1'] || canonicalBackupState.upcomingGames;
+        const currentGames = settings['wcg_admin_games_v5'] || [];
+        const currentPendingGames = settings['wcg_crawler_pending_games_v1'] || [];
+        const currentPendingCodes = settings['wcg_crawler_pending_codes_v1'] || [];
+        const currentUpcoming = settings['wcg_admin_upcoming_games_v1'] || [];
 
         const snapshotId = `snap_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
         const nowIso = new Date().toISOString();
@@ -55,7 +62,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             pendingCodes: currentPendingCodes,
             upcomingGames: currentUpcoming,
             customFreeCodes: settings['wcg_admin_custom_free_codes_v1'] || [],
-            crawlerApiConfig: settings['wcg_crawler_api_config_v1'] || canonicalBackupState.crawlerApiConfig,
+            crawlerApiConfig: settings['wcg_crawler_api_config_v1'] || null,
           },
         };
 
@@ -187,7 +194,6 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         if (Array.isArray(target.data.customFreeCodes)) await setSettingD1(env.DB, 'wcg_admin_custom_free_codes_v1', target.data.customFreeCodes);
         if (target.data.crawlerApiConfig) await setSettingD1(env.DB, 'wcg_crawler_api_config_v1', target.data.crawlerApiConfig);
 
-        invalidateGamesCatalogCache();
         return new Response(
           JSON.stringify({
             success: true,
@@ -304,7 +310,6 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
         }
 
-        invalidateGamesCatalogCache();
         await invalidateCatalogEdgeCache(context as any, request, env, [
           `https://universal-mall-shop.pages.dev/api/games?slug=${targetSlug}`,
           `https://universal-mall-shop.pages.dev/api/games?id=${targetSlug}`,
@@ -388,7 +393,6 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         // Clean test rows from deleted_records_history table
         await env.DB.prepare("DELETE FROM deleted_records_history WHERE id LIKE '%test%' OR record_id LIKE '%test%' OR record_slug LIKE '%test%'").run().catch(() => null);
 
-        invalidateGamesCatalogCache();
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
 
         return new Response(
@@ -452,7 +456,6 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           WHERE slug = ? OR slug = ? OR slug = ?
         `).bind(targetSlug, targetSlug.replace(/-mobile$/i, ''), `${targetSlug}-mobile`).run().catch(() => {});
 
-        invalidateGamesCatalogCache();
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
 
         return new Response(
@@ -638,7 +641,6 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const twoDGame: any = await env.DB.prepare("SELECT slug, name, publisher, release_date FROM games WHERE slug = 'cuu-am-chan-kinh-2d'").first();
 
         // Invalidate edge cache
-        invalidateGamesCatalogCache();
         (globalThis as any).__wcg_public_sync_cache = null;
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
 
@@ -1250,7 +1252,6 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           await setSettingD1(env.DB, 'wcg_admin_games_v5', updatedG);
         }
 
-        invalidateGamesCatalogCache();
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
 
         return new Response(

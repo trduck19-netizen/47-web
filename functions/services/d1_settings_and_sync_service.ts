@@ -647,23 +647,12 @@ function cloneSettingValue<T>(val: T): T {
 }
 
 export function getCanonicalSettingFallback<T = any>(key: string): T | null {
-  if (key === 'wcg_crawler_api_config_v1') return cloneSettingValue((canonicalBackupState.crawlerApiConfig || null) as unknown as T);
-  if (key === 'wcg_crawler_pending_games_v1') return cloneSettingValue((canonicalBackupState.crawlerPendingGames || []) as unknown as T);
-  if (key === 'wcg_crawler_pending_codes_v1') return cloneSettingValue((canonicalBackupState.crawlerPendingCodes || []) as unknown as T);
-  if (key === 'wcg_admin_upcoming_games_v1') {
-    const up = (canonicalBackupState.upcomingGames || []) as any[];
-    return cloneSettingValue(up as unknown as T);
-  }
   if (key === 'wcg_admin_content_v4') {
     return cloneSettingValue(((canonicalBackupState as any).content || []) as unknown as T);
   }
   if (key === 'wcg_growth_config_v1') {
     return cloneSettingValue(((canonicalBackupState as any).growthConfig || null) as unknown as T);
   }
-  if (key === 'wcg_news_articles_v1') {
-    return cloneSettingValue(((canonicalBackupState as any).newsArticles || null) as unknown as T);
-  }
-  if (key === 'wcg_crawler_stats_v1') return cloneSettingValue((canonicalBackupState.crawlerStats || null) as unknown as T);
   return null;
 }
 

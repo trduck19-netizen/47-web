@@ -602,7 +602,7 @@ async function main(): Promise<void> {
         { path: '/zh/store', lang: 'zh', ogLocale: 'zh_CN', expectedBaseRel: '/store' },
         { path: '/lo/dieu-khoan', lang: 'lo', ogLocale: 'lo_LA', expectedBaseRel: '/dieu-khoan' },
         { path: '/th/ads', lang: 'th', ogLocale: 'th_TH', expectedBaseRel: '/ads' },
-        { path: '/ru/news', lang: 'ru', ogLocale: 'ru_RU', expectedBaseRel: '/news' },
+        { path: '/ru/store', lang: 'ru', ogLocale: 'ru_RU', expectedBaseRel: '/store' },
       ];
 
       for (const tc of ssrCases) {

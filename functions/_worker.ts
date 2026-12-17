@@ -31,13 +31,6 @@ import * as adminTemporaryTokenApi from './api/admin/temporary-token';
 import * as adminHistoryApi from './api/admin/history';
 import * as realtimeEventsApi from './api/realtime-events';
 import * as metricsSyncedApi from './api/metrics/synced';
-import * as gamesApi from './api/games';
-import * as crawlArticleApi from './api/crawl-article';
-import * as gameIconApi from './api/game-icon';
-import * as uploadIconApi from './api/games/upload-icon';
-import * as ingestCodesApi from './api/crawler/ingest-codes';
-import * as ingestUpcomingGamesApi from './api/crawler/ingest-upcoming-games';
-import * as marketingApi from './api/crawler/marketing';
 import * as adminAutomationStatusApi from './api/admin/automation/status';
 import * as adminAutomationTestApi from './api/admin/automation/test';
 import * as adminAutomationConfigApi from './api/admin/automation/config';
@@ -110,7 +103,7 @@ import {
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { buildWcgGeoInlineScript, resolveEdgeGeoLanguageRedirect, resolveSafeGeoCountry } from './services/geo_language_service';
-import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, isLegacyGamePortalEnabled } from './services/legacy_gate_service';
+import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, requireAuthBeforeLegacyGone } from './services/legacy_gate_service';
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
 import { handleCh5Ch7Routes } from './routes/ch5_ch7_routes';
 import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
@@ -1036,53 +1029,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       }
 
       if (pathname === '/api/games') {
-        if (method === 'OPTIONS' && gamesApi.onRequestOptions) return await gamesApi.onRequestOptions(context);
-        if (!isLegacyGamePortalEnabled(env)) return buildLegacyPortalGoneResponse();
-        if (method === 'GET' && gamesApi.onRequestGet) {
-          const reqUrl = new URL(request.url);
-          const isNoCache = reqUrl.searchParams.has('nocache') ||
-                            reqUrl.searchParams.has('fresh') ||
-                            request.headers.get('Cache-Control')?.includes('no-cache') ||
-                            request.headers.get('Pragma')?.includes('no-cache');
-
-          // Edge Cache API: caches.default with cache key by full query string
-          if (!isNoCache && typeof caches !== 'undefined' && (caches as any).default) {
-            const cache = (caches as any).default;
-            const cacheKey = new Request(request.url, { method: 'GET' });
-
-            const cached = await cache.match(cacheKey);
-            if (cached) {
-              const res = new Response(cached.body, cached);
-              res.headers.set('CF-Edge-Cache-Status', 'HIT');
-              return res;
-            }
-
-            const response = await gamesApi.onRequestGet(context);
-            if (response.status === 200) {
-              const responseText = await response.text();
-              const headers = new Headers(response.headers);
-              // Cache at edge for 120s, stale-while-revalidate for 600s
-              headers.set('Cache-Control', 'public, max-age=60, s-maxage=120, stale-while-revalidate=600');
-
-              const cacheToPut = new Response(responseText, {
-                status: response.status,
-                headers,
-              });
-              ctx.waitUntil(cache.put(cacheKey, cacheToPut));
-
-              const resOut = new Response(responseText, {
-                status: response.status,
-                headers,
-              });
-              resOut.headers.set('CF-Edge-Cache-Status', 'MISS');
-              return resOut;
-            }
-            return response;
-          }
-
-          return await gamesApi.onRequestGet(context);
+        if (method === 'OPTIONS') {
+          return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
         }
-        if (method === 'OPTIONS' && gamesApi.onRequestOptions) return await gamesApi.onRequestOptions(context);
+        return buildLegacyPortalGoneResponse();
       }
 
       // 2. /api/stats
@@ -1904,43 +1854,31 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await adminAffiliateApi.handleAdminAffiliateRequest(context as any, subSegs);
       }
 
-      // 8d. /api/crawl-article (AI Article Crawler & Extractor)
-      if (pathname === '/api/crawl-article') {
-        return await crawlArticleApi.onRequest(context);
-      }
-
+      // 8d-8h. Retired Legacy Game Crawler, Article Extractor & Game Icon Endpoints (410 Gone; Auth-First 401 on admin/crawler routes)
       if (pathname === '/api/game-icon') {
-        if (method === 'OPTIONS') return await gameIconApi.onRequestOptions();
-        if (!isLegacyGamePortalEnabled(env)) return buildLegacyPortalGoneResponse();
-        return await gameIconApi.onRequestGet(context);
+        if (method === 'OPTIONS') {
+          return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+        }
+        return buildLegacyPortalGoneResponse();
       }
 
-      // 8e.1. /api/games/upload-icon (Official Game Icon Binary Upload & Store Verifier)
-      if (pathname === '/api/games/upload-icon') {
-        if (method === 'OPTIONS') return await uploadIconApi.onRequestOptions();
-        if (method === 'POST') return await uploadIconApi.onRequestPost(context);
-        return await uploadIconApi.onRequestGet(context);
-      }
-
-      // 8f. /api/crawler/ingest-codes (Muse Bot & External Giftcode Ingestion API)
-      if (pathname === '/api/crawler/ingest-codes') {
-        if (method === 'OPTIONS') return await ingestCodesApi.onRequestOptions(context);
-        if (method === 'POST') return await ingestCodesApi.onRequestPost(context);
-        return await ingestCodesApi.onRequestGet(context);
-      }
-
-      // 8g. /api/crawler/ingest-upcoming-games (Muse Bot Upcoming Games Ingestion API)
-      if (pathname === '/api/crawler/ingest-upcoming-games') {
-        if (method === 'OPTIONS') return await ingestUpcomingGamesApi.onRequestOptions();
-        if (method === 'POST') return await ingestUpcomingGamesApi.onRequestPost(context);
-        return await ingestUpcomingGamesApi.onRequestGet(context);
-      }
-
-      // 8h. /api/crawler/marketing (Muse Bot Marketing & FOMO Independent Audit API)
-      if (pathname === '/api/crawler/marketing') {
-        if (method === 'OPTIONS') return await marketingApi.onRequestOptions(context);
-        if (method === 'POST') return await marketingApi.onRequestPost(context);
-        return await marketingApi.onRequestGet(context);
+      if (
+        pathname === '/api/crawl-article' ||
+        pathname === '/api/games/upload-icon' ||
+        pathname === '/api/crawler/ingest-codes' ||
+        pathname === '/api/crawler/ingest-upcoming-games' ||
+        pathname === '/api/crawler/marketing'
+      ) {
+        if (method === 'OPTIONS') {
+          return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-API-Key, x-api-key' } });
+        }
+        if (
+          (method === 'GET' || method === 'HEAD') &&
+          (pathname === '/api/crawler/ingest-upcoming-games' || pathname === '/api/crawler/marketing')
+        ) {
+          return buildLegacyPortalGoneResponse();
+        }
+        return await requireAuthBeforeLegacyGone(request, env, 'admin');
       }
 
       // 9, 12–19. Notifications, Track Download, Missions, News, Events, API Keys, Telegram, Code Reports, Comments, Today Codes

@@ -2,18 +2,12 @@ import { getMultipleSettingsD1, loadAllStoreProductsD1 } from '../services/d1_se
 import { getCatalogEpoch, matchesIfNoneMatch } from '../services/cache_service';
 import { getPublicReadDb, resolveCanonicalDbKey } from '../services/d1_read_replica_service';
 import { BRAND_IDENTITY_SETTING_KEY, extractBrandFromSettingsMap } from '../services/brand_service';
-import fallbackGamesData from '../data/compact_games_fallback.json';
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
-import { DEFAULT_NEWS_ARTICLES as fallbackNewsArticles } from '../data/compact_seed_news';
-import { SEED_GAME_EVENTS } from '../../src/data/seedGameEvents';
-import { DEFAULT_UPCOMING_GAMES as fallbackUpcomingGames } from '../../src/types/game';
 import { DEFAULT_MARKETING_CONFIG } from '../../src/services/marketingService';
 import canonicalBackupState from '../data/compact_canonical_state.json';
-import { getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
-import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
+import { getActiveTombstonesMap } from '../services/soft_delete_service';
 import { projectGiveawayList } from '../services/giveaway_projection_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
-import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 import { resolveCanonicalProductCategory } from '../../src/config/digitalCategories';
 
 declare const __BUILD_ID__: string | undefined;
@@ -25,15 +19,8 @@ interface Env {
 }
 
 const SYNC_LITE_SETTING_KEYS = [
-  'wcg_admin_games_v5',
-  'wcg_admin_games_v4',
-  'wcg_admin_upcoming_games_v1',
-  'wcg_game_events_v1',
-  'wcg_deleted_game_events_v1',
   'wcg_admin_giveaways_v4',
   'wcg_deleted_giveaways',
-  'wcg_news_articles_v1',
-  'wcg_deleted_news_articles_v1',
   'wcg_admin_content_v4',
   BRAND_IDENTITY_SETTING_KEY,
   'wcg_marketing_config_v1',
@@ -42,15 +29,10 @@ const SYNC_LITE_SETTING_KEYS = [
   'wcg_admin_store_categories_v4',
   'wcg_admin_store_categories_v1',
   'wcg_deleted_store_products',
-  'wcg_disable_seed_events_v1',
 ];
 
 const DEFAULT_BYPASS_KEYS = [
-  'wcg_news_articles_v1',
-  'wcg_admin_upcoming_games_v1',
   'wcg_marketing_config_v1',
-  'wcg_game_events_v1',
-  'wcg_disable_seed_events_v1',
 ];
 
 const CORS_HEADERS = {
@@ -123,9 +105,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   // 0. Đọc Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất + Micro-TTL 3s trên Edge)
   const epochStart = Date.now();
-  const legacyEnabled = isLegacyGamePortalEnabled(env as any);
-  const legacySuffix = legacyEnabled ? '1' : '0';
-  const legacyEtagPart = legacyEnabled ? '-lg1' : '';
+  const legacySuffix = '0';
+  const legacyEtagPart = '';
   const currentEpoch = readDb ? await getCatalogEpoch(readDb, isNoCache ? { bypassMicroCache: true } : undefined) : '0';
   const epochMs = Date.now() - epochStart;
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
@@ -202,7 +183,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     const computePayload = async (): Promise<SyncLiteComputeResult> => {
       let d1Settings: Record<string, any> = {};
-      let tombstonesMap = new Map();
       let spList: any[] = [];
       let platformWalletEnabled = false;
       let d1DurationMs = 0;
@@ -217,14 +197,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           const val = await fn();
           return { val, ms: Date.now() - t0 };
         };
-        const effectiveKeys = legacyEnabled
-          ? SYNC_LITE_SETTING_KEYS
-          : SYNC_LITE_SETTING_KEYS.filter(
-              (k) =>
-                k !== 'wcg_admin_games_v5' &&
-                k !== 'wcg_admin_games_v4' &&
-                k !== 'wcg_admin_upcoming_games_v1'
-            );
+        const effectiveKeys = SYNC_LITE_SETTING_KEYS;
         const settingsTimedPromise = timed(() =>
           getMultipleSettingsD1(
             readDb,
@@ -247,87 +220,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         tombstonesMs = tombstonesRes.ms;
         settingsMs = settingsRes.ms;
         productsMs = storeProdsRes.ms;
-        tombstonesMap = tombstonesRes.val || new Map();
         d1Settings = settingsRes.val || {};
         spList = storeProdsRes.val || [];
         platformWalletEnabled = Boolean(walletGateRes.val?.ok && walletGateRes.val?.enabled === true);
       }
 
-    // 1. Games (chỉ trả về khi legacy portal bật; mặc định trả [])
-    const liteGames = legacyEnabled
-      ? (() => {
-          const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
-            ? d1Settings['wcg_admin_games_v5']
-            : (Array.isArray(d1Settings['wcg_admin_games_v4']) && d1Settings['wcg_admin_games_v4'].length > 0)
-              ? d1Settings['wcg_admin_games_v4']
-              : (fallbackGamesData as any[]);
-
-          const filteredGames = filterOutTombstones(rawGames, 'game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-          return filteredGames.map((g: any) => {
-            const slug = String(g.slug || g.id || '').trim().toLowerCase();
-            let icon = g.icon_url || g.iconUrl || '';
-            if (!icon || icon.includes('codemoi.net') || icon.includes('googleusercontent.com') || icon.startsWith('/game-icons')) {
-              icon = `/game_icons/${slug}.webp`;
-            }
-            const codesCount = typeof g.codes_count === 'number' ? g.codes_count : (typeof g.active_codes_count === 'number' ? g.active_codes_count : 0);
-            return {
-              id: g.id || slug,
-              name: g.name || slug,
-              slug: slug,
-              publisher: g.publisher || g.developer || '',
-              category: g.category || '',
-              rating: typeof g.rating === 'number' ? g.rating : 5,
-              icon_url: icon,
-              codes_count: codesCount,
-              is_hot: Boolean(g.is_hot),
-              is_new: Boolean(g.is_new),
-              is_featured: Boolean(g.is_featured),
-              platform: g.platform && g.platform !== 'Android, iOS, PC' ? g.platform : undefined,
-            };
-          });
-        })()
-      : [];
-
-    // 2. Upcoming Games (chỉ trả về khi legacy portal bật; mặc định trả [])
-    const upcomingGames = legacyEnabled
-      ? (() => {
-          const rawUpcoming = d1Settings['wcg_admin_upcoming_games_v1'];
-          const upcomingList = (Array.isArray(rawUpcoming) && rawUpcoming.length > 0) ? rawUpcoming : fallbackUpcomingGames;
-          const filteredUpcoming = filterOutTombstones(upcomingList, 'upcoming_game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-          return filteredUpcoming.map((ug: any) => ({
-            id: ug.id,
-            name: ug.name || '',
-            slug: ug.slug || '',
-            publisher: ug.publisher || '',
-            releaseDate: ug.releaseDate || '',
-            category: ug.category || '',
-            platform: ug.platform || 'PC, Mobile',
-            icon_url: ug.icon_url || ug.iconUrl || `/game_icons/${ug.slug || ug.id}.webp`,
-            bannerUrl: ug.bannerUrl || '',
-            description: ug.description || '',
-            subscribersCount: Number(ug.subscribersCount || 0),
-            status: ug.status || 'UPCOMING',
-            displayOrder: Number(ug.displayOrder || 0),
-            isLaunched: Boolean(ug.isLaunched),
-            isRolledOver: Boolean(ug.isRolledOver),
-          }));
-        })()
-      : [];
-
-    // 3. Active Game Events
-    const disableSeedEventsRaw = d1Settings['wcg_disable_seed_events_v1'];
-    const disableSeedEvents =
-      disableSeedEventsRaw === true ||
-      String(disableSeedEventsRaw ?? '').trim().toLowerCase() === 'true';
-    const rawEvents = d1Settings['wcg_game_events_v1'];
-    const eventsList =
-      Array.isArray(rawEvents) && rawEvents.length > 0
-        ? rawEvents
-        : disableSeedEvents
-          ? []
-          : SEED_GAME_EVENTS;
-    const delEventsSet = new Set(Array.isArray(d1Settings['wcg_deleted_game_events_v1']) ? d1Settings['wcg_deleted_game_events_v1'] : []);
-    const gameEvents = eventsList.filter((e: any) => e && e.id && !delEventsSet.has(e.id));
+    // 1-3. Legacy Games, Upcoming Games & Game Events retired (always empty arrays)
+    const liteGames: any[] = [];
+    const upcomingGames: any[] = [];
+    const gameEvents: any[] = [];
 
     // 4. Giveaways (Unified Public Allowlist Projection - A8)
     const rawGws = d1Settings['wcg_admin_giveaways_v4'];
@@ -340,30 +241,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       lean: true,
     });
 
-    // 5. News Articles (Unified Public Visibility Gating - A7: excludes DRAFT & future SCHEDULED)
-    const rawNews = d1Settings['wcg_news_articles_v1'];
-    const newsCandidates = (Array.isArray(rawNews) && rawNews.length > 0) ? rawNews : fallbackNewsArticles;
-    const delNewsSet = new Set(Array.isArray(d1Settings['wcg_deleted_news_articles_v1']) ? d1Settings['wcg_deleted_news_articles_v1'].map((id: any) => String(id)) : []);
-    const newsArticles = filterAndNormalizeNewsArticles(newsCandidates, {
-      deletedSet: delNewsSet,
-      isAdmin: false,
-      requestedStatus: 'PUBLISHED',
-    })
-      .slice(0, 6)
-      .map((a: any) => ({
-        id: a.id,
-        title: a.title,
-        slug: a.slug,
-        cover_url: a.cover_url || a.cover_image || a.cover_image_url || '',
-        cover_image: a.cover_image || a.cover_image_url || a.cover_url || '',
-        game_slug: a.game_slug || '',
-        game_name: a.game_name || '',
-        excerpt: a.excerpt || (a.content ? String(a.content).slice(0, 150) + '...' : ''),
-        category: a.category || 'Tin tức',
-        tag: a.tag || 'Hot',
-        published_at: a.published_at || a.created_at || new Date().toISOString(),
-        status: a.status || 'PUBLISHED',
-      }));
+    // 5. Legacy News Articles retired (always empty array)
+    const newsArticles: any[] = [];
 
     // 6. Content (Branding, announcements) + Unified Brand Identity SSOT
     const content = Array.isArray(d1Settings['wcg_admin_content_v4']) && d1Settings['wcg_admin_content_v4'].length > 0

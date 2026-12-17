@@ -15,6 +15,8 @@ const EXEMPT_COMMERCIAL_ICON_SLUGS = new Set<string>([
   'physical_goods',
   'universal-digital',
   'digital_service',
+  'hiep-khach-hanh',
+  'shadow-fight-4-arena-vtc-game',
 ]);
 
 export function isLegacyGamePortalEnabled(env?: { ENABLE_LEGACY_GAME_PORTAL?: unknown } | null): boolean {
@@ -139,7 +141,13 @@ export function handleLegacyUiCutover(pathname: string, method: string, env: any
     p === '/su-kien' ||
     p.startsWith('/su-kien/') ||
     p === '/upcoming' ||
-    p.startsWith('/upcoming/')
+    p.startsWith('/upcoming/') ||
+    p === '/sap-ra-mat' ||
+    p.startsWith('/sap-ra-mat/') ||
+    p === '/a-z' ||
+    p.startsWith('/a-z/') ||
+    p === '/muc-luc-a-z' ||
+    p.startsWith('/muc-luc-a-z/')
   ) {
     return buildLegacyPortalGoneResponse();
   }

@@ -192,7 +192,7 @@ async function run() {
     assert.ok(indexHtml.includes("document.documentElement.lang = isEnBoot ? 'en' : 'vi'"), 'index.html boot script must set html lang early');
 
     const workerSrc = readRepo('functions/_worker.ts');
-    assert.ok(workerSrc.includes("pathname === '/en/news'"), '_worker.ts must route /en/news through dynamic SSR shell');
+    assert.equal(workerSrc.includes("pathname === '/en/news'"), false, 'Retired /en/news must NOT enter dynamic SSR shell');
     assert.ok(workerSrc.includes("pathname === '/en/store'"), '_worker.ts must route /en/store through dynamic SSR shell');
     assert.ok(workerSrc.includes("'Content-Language': targetBcp47"), '_worker.ts must emit BCP-47 Content-Language header (vi-VN/en-US/zh-CN/lo-LA/th-TH/ru-RU)');
     assert.ok(workerSrc.includes('if (isEnglishPath)'), '_worker.ts must scope SSR notranslate to EN routes');
@@ -210,24 +210,16 @@ async function run() {
       'FloatingAnnouncement home_only must recognize all 6 storefront locale prefixes (/en, /vi, /zh, /lo, /th, /ru)'
     );
 
-    const newsSrc = readRepo('src/components/NewsView.tsx');
-    assert.ok(newsSrc.includes('if (!isNewsRoute) return;'), 'NewsView popstate listener must ignore non-news routes');
+    assert.equal(fs.existsSync(path.join(process.cwd(), 'src/components/NewsView.tsx')), false, 'Retired NewsView must stay deleted');
   });
 
   // -------------------------------------------------------------------------
-  // 2. §2 + §7(c) — Unified news count, localized EN pagination & homepage news thumbnails
+  // 2. §2 + §7(c) — Legacy News UI retired cleanly while preserving locale parity keys
   // -------------------------------------------------------------------------
-  await step('§2 & §7(c): Unified news SSOT count, localized pagination, homepage thumbnails & refined VI scope copy', () => {
+  await step('§2 & §7(c): Legacy News UI retired and locale keys preserved', () => {
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
-    assert.ok(mallSrc.includes('const [publishedNewsArticles, setPublishedNewsArticles]'), 'UniversalMallView must derive news count synchronously from newsService');
-    assert.ok(mallSrc.includes('<SafeNewsCover'), 'Homepage news cards must render SafeNewsCover thumbnail');
-    assert.equal(mallSrc.includes('fetch(`/api/news?limit=1'), false, 'Homepage must NOT split count between /api/news?limit=1 (10) and newsService (253)');
-
-    const newsSrc = readRepo('src/components/NewsView.tsx');
-    assert.ok(newsSrc.includes("t('news.paginationShowing'"), 'NewsView pagination must use i18n key news.paginationShowing');
-    assert.ok(newsSrc.includes("t('news.paginationFirst')"), 'NewsView pagination tooltips must use i18n keys');
-    assert.equal(newsSrc.includes('trong tổng số'), false, 'NewsView must NOT contain hardcoded Vietnamese pagination text');
-    assert.equal(newsSrc.includes('title="Trang đầu"'), false, 'NewsView must NOT contain hardcoded Vietnamese button titles');
+    assert.equal(mallSrc.includes('fetch(`/api/news?limit=1'), false, 'Homepage must NOT call retired /api/news');
+    assert.equal(fs.existsSync(path.join(process.cwd(), 'src/components/NewsView.tsx')), false);
 
     const vi = JSON.parse(readRepo('src/locales/vi.json'));
     const en = JSON.parse(readRepo('src/locales/en.json'));
@@ -938,8 +930,7 @@ async function run() {
     );
     assert.ok(dashSrc.includes("const d1WalletSummary = d1WalletState.status === 'ready' ? d1WalletState.summary : null;"));
 
-    const newsSrc = readRepo('src/components/NewsView.tsx');
-    assert.ok(newsSrc.includes("t('news.paginationShowingWithHero'"), 'NewsView pagination must clarify total including featured hero article');
+    assert.equal(fs.existsSync(path.join(process.cwd(), 'src/components/NewsView.tsx')), false);
 
     const appSrc = readRepo('src/App.tsx');
     assert.ok(appSrc.includes('popStateSeqRef') && appSrc.includes('waitBounded(fetchShopRiskBatches({ sellerKey: popSellerId }), 600)'));

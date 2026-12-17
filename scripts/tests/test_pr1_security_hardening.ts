@@ -25,8 +25,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { onRequestPost as sepayPost } from '../../functions/api/webhooks/sepay';
 import { onRequestPost as telegramPost } from '../../functions/api/telegram/webhook';
-import { onRequestGet as newsListGet } from '../../functions/api/news/index';
-import { onRequestGet as newsDetailGet } from '../../functions/api/news/[id]';
+import worker from '../../functions/_worker';
 import { onRequestGet as syncGet } from '../../functions/api/sync';
 import { onRequestGet as syncLiteGet } from '../../functions/api/sync-lite';
 import {
@@ -643,69 +642,29 @@ async function runTests() {
 
     const adminKey = 'sample_admin_api_key_for_test_123456';
     const newsEnv: any = { DB: db, ADMIN_API_KEY: adminKey, SYNC_SECRET: adminKey };
+    const noopCtx: any = { waitUntil: () => {}, passThroughOnException: () => {} };
 
-    // 1. Public GET /api/news?status=ALL & ?status=DRAFT -> ONLY art_pub + art_due (total = 2)
-    const pubAllRes = await newsListGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/news?status=ALL&nocache=1'),
-      env: newsEnv,
-    } as any);
-    const pubAllJson: any = await pubAllRes.json();
-    const pubIds = (pubAllJson.articles || []).map((a: any) => a.id).sort();
-    assert(pubAllJson.total === 2 && JSON.stringify(pubIds) === JSON.stringify(['art_due', 'art_pub']), 'A7.1 public /api/news?status=ALL returns only PUBLISHED + due SCHEDULED', { total: pubAllJson.total, pubIds });
+    // 1-3. Legacy /api/news & /api/news/:id permanently retired -> 410 Gone (never exposes drafts or future scheduled)
+    const pubAllRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/api/news?status=ALL&nocache=1'), newsEnv, noopCtx);
+    assert(pubAllRes.status === 410, 'A7.1 retired /api/news returns 410 Gone', { status: pubAllRes.status });
 
-    const pubDraftRes = await newsListGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/news?status=DRAFT&nocache=1'),
-      env: newsEnv,
-    } as any);
-    const pubDraftJson: any = await pubDraftRes.json();
-    assert(pubDraftJson.total === 2 && !(pubDraftJson.articles || []).some((a: any) => a.id === 'art_draft'), 'A7.2 public /api/news?status=DRAFT never exposes drafts', pubDraftJson.articles?.map((a: any) => a.id));
+    const detDraftRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/api/news/art-draft'), newsEnv, noopCtx);
+    assert(detDraftRes.status === 410, 'A7.3 retired /api/news/:id returns 410 Gone', { status: detDraftRes.status });
 
-    // 2. Public GET /api/news/:id for draft & future scheduled -> 404
-    const detDraftRes = await newsDetailGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/news/art-draft'),
-      params: { id: 'art-draft' },
-      env: newsEnv,
-    } as any);
-    const detFutureRes = await newsDetailGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/news/art-future'),
-      params: { id: 'art-future' },
-      env: newsEnv,
-    } as any);
-    const detDueRes = await newsDetailGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/news/art-due'),
-      params: { id: 'art-due' },
-      env: newsEnv,
-    } as any);
-    assert(detDraftRes.status === 404 && detFutureRes.status === 404, 'A7.3 public /api/news/:id hides draft & future scheduled with 404', { draft: detDraftRes.status, future: detFutureRes.status });
-    assert(detDueRes.status === 200, 'A7.3 public /api/news/:id allows due scheduled article', detDueRes.status);
-
-    // 3. Admin GET /api/news?status=ALL sees draft + future + published, with private no-store header
-    const admAllRes = await newsListGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/news?status=ALL', {
-        headers: { 'X-API-Key': adminKey },
-      }),
-      env: newsEnv,
-    } as any);
-    const admAllJson: any = await admAllRes.json();
-    assert(admAllJson.total === 5, 'A7.4 admin /api/news?status=ALL sees all 5 non-deleted articles', admAllJson.total);
-    assert((admAllRes.headers.get('Cache-Control') || '').includes('private') && (admAllRes.headers.get('Cache-Control') || '').includes('no-store'), 'A7.4 admin response sets private no-store cache header', admAllRes.headers.get('Cache-Control'));
-
-    // 4. Public /api/sync?key=wcg_news_articles_v1 and /api/sync-lite enforce the exact same rule
+    // 4. Public /api/sync?key=wcg_news_articles_v1 and /api/sync-lite return [] (never expose drafts or seed news)
     const syncNewsPubRes = await syncGet({
       request: new Request('https://universal-mall-shop.pages.dev/api/sync?key=wcg_news_articles_v1&fresh=1'),
       env: newsEnv,
     } as any);
     const syncNewsPubJson: any = await syncNewsPubRes.json();
-    const syncPubIds = (syncNewsPubJson.data || []).map((a: any) => a.id).sort();
-    assert(JSON.stringify(syncPubIds) === JSON.stringify(['art_due', 'art_pub']), 'A7.5 public /api/sync?key=wcg_news_articles_v1 excludes draft & future scheduled', syncPubIds);
+    assert(Array.isArray(syncNewsPubJson.data) && syncNewsPubJson.data.length === 0, 'A7.5 /api/sync?key=wcg_news_articles_v1 returns empty []', syncNewsPubJson.data);
 
     const syncLiteRes = await syncLiteGet({
       request: new Request('https://universal-mall-shop.pages.dev/api/sync-lite?fresh=1'),
       env: newsEnv,
     } as any);
     const syncLiteJson: any = await syncLiteRes.json();
-    const liteIds = (syncLiteJson.newsArticles || []).map((a: any) => a.id).sort();
-    assert(JSON.stringify(liteIds) === JSON.stringify(['art_due', 'art_pub']), 'A7.6 public /api/sync-lite excludes draft & future scheduled', liteIds);
+    assert(Array.isArray(syncLiteJson.newsArticles) && syncLiteJson.newsArticles.length === 0, 'A7.6 /api/sync-lite returns empty newsArticles []', syncLiteJson.newsArticles);
   }
 
   // ------------------------------------------------------------------
@@ -713,10 +672,10 @@ async function runTests() {
   // ------------------------------------------------------------------
   console.log('\n--- A8: Giveaway Public Projection ---');
   {
-    // 1. Static src/data/giveaways.json has zero codes_pool or claim_history
+    // 1. Static src/data/giveaways.json has zero codes_pool or claim_history (emptied [] under Option A)
     const staticGw = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/giveaways.json'), 'utf8'));
-    const hasStaticLeak = staticGw.some((g: any) => g.codes_pool !== undefined || g.claim_history !== undefined);
-    assert(!hasStaticLeak && staticGw.length > 0, 'A8.1 src/data/giveaways.json contains zero codes_pool/claim_history', { count: staticGw.length, hasStaticLeak });
+    const hasStaticLeak = Array.isArray(staticGw) && staticGw.some((g: any) => g.codes_pool !== undefined || g.claim_history !== undefined);
+    assert(Array.isArray(staticGw) && !hasStaticLeak, 'A8.1 src/data/giveaways.json contains zero codes_pool/claim_history', { count: staticGw.length, hasStaticLeak });
 
     const { db, raw } = createInMemoryD1();
     const adminKey = 'sample_sync_secret_key_for_test_123456';
@@ -783,7 +742,7 @@ async function runTests() {
     } as any);
     const fbGwJson: any = await fbGwRes.json();
     const fbHasPrivate = (fbGwJson.data || []).some((g: any) => 'codes_pool' in g || 'claim_history' in g);
-    assert(Array.isArray(fbGwJson.data) && fbGwJson.data.length > 0 && !fbHasPrivate, 'A8.3 fallback path projects strictly through public allowlist (0 codes_pool/claim_history)', { len: fbGwJson.data?.length, fbHasPrivate });
+    assert(Array.isArray(fbGwJson.data) && !fbHasPrivate, 'A8.3 fallback path projects strictly through public allowlist (0 codes_pool/claim_history)', { len: fbGwJson.data?.length, fbHasPrivate });
 
     // 4. Admin GET /api/sync?key=wcg_admin_giveaways_v4 retains codes_pool & real paused stock
     const admGwRes = await syncGet({

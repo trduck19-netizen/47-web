@@ -702,8 +702,7 @@ async function main() {
   await step('R54.6 [§8(a), §5, §6(b), §4]: No hardcoded 277, lazy crawler_sources.json, Rev badge separated, margin & KNOWN_ISSUES counters', async () => {
     const mallViewSrc = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(!mallViewSrc.includes('useState<number>(277)'), 'UniversalMallView.tsx must NOT hardcode initial newsCount 277');
-    assert.ok(mallViewSrc.includes('useState<number | null>(null)'), 'UniversalMallView.tsx must initialize newsCount to null');
-    assert.ok(mallViewSrc.includes('.title_en'), 'Homepage news card must prefer article.title_en on EN');
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/components/NewsView.tsx')), false, 'Retired NewsView must stay deleted');
 
     const adminDataSrc = readRepo('src/admin/services/adminDataService.ts');
     assert.ok(
@@ -713,8 +712,7 @@ async function main() {
     assert.ok(adminDataSrc.includes('loadDefaultCrawlerSourcesAsync'), 'adminDataService.ts must expose lazy loadDefaultCrawlerSourcesAsync');
     const syncHydrateCount = (adminDataSrc.match(/await this\.loadDefaultCrawlerSourcesAsync\(\)/g) || []).length;
     assert.ok(syncHydrateCount >= 2, `syncGameCrawlerSources & deleteGameCrawlerSources must hydrate defaults before filtering (found ${syncHydrateCount})`);
-    const gamesModSrc = readRepo('src/admin/modules/GamesModule.tsx');
-    assert.ok(gamesModSrc.includes('sourceHydrateSeqRef'), 'GamesModule.tsx must guard async crawler source hydration against stale modal switch');
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/admin/modules/GamesModule.tsx')), false, 'Retired GamesModule must stay deleted');
 
     const dfModSrc = readRepo('src/admin/modules/DigitalFeaturesModule.tsx');
     const nameCellMatch = dfModSrc.match(/<td className="px-3 py-2\.5 align-top">([\s\S]*?)<\/td>/);

@@ -27,23 +27,16 @@ import {
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 import { verifyToken, computeHash, verifyTemporaryAuditToken, isEdgeTokenRevoked } from '../services/auth_service';
-import { invalidateGamesCatalogCache, SQL_JUNK_CODE_CONDITION } from './games';
 import { invalidateCatalogEdgeCache } from '../services/cache_service';
 import { recordSoftDelete, isRecordTombstoned, getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
-import fallbackGamesData from '../data/compact_games_fallback.json';
-import fallbackCodesData from '../data/compact_fallback_codes.json';
 import fallbackUtilitiesData from '../../src/data/utilities.json';
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import fallbackStoreProductsData from '../../src/data/storeProducts.json';
-import { DEFAULT_NEWS_ARTICLES as fallbackNewsArticles } from '../data/compact_seed_news';
-import { SEED_GAME_EVENTS } from '../../src/data/seedGameEvents';
-import { DEFAULT_UPCOMING_GAMES as fallbackUpcomingGames } from '../../src/types/game';
 import { DEFAULT_MARKETING_CONFIG } from '../../src/services/marketingService';
 import { computeSha256, hasScope } from '../services/mission_service';
 import { timingSafeEqualStr } from '../services/security_utils';
 import canonicalBackupState from '../data/compact_canonical_state.json';
 import { isDummySepayApiKey, isUnverifiedSepayAccountNumber, DEFAULT_SEPAY_CONFIG } from './admin/sepay/config';
-import { filterAndNormalizeNewsArticles } from '../services/news_visibility_service';
 import { projectGiveawayList } from '../services/giveaway_projection_service';
 import {
   normalizePlatformOrderStates,
@@ -52,7 +45,6 @@ import {
   resolveSpecificPlatformPaymentMethod,
   resolveSpecificSellerPaymentMethod,
 } from '../services/order_status_service';
-import { handleSyncCrawlerPostActions } from '../services/sync_crawler_actions_service';
 import { handleSyncRepairAndMaintenancePostActions } from '../services/sync_repair_and_maintenance_service';
 
 function maskSepaySyncKey(token?: string | null): string {
@@ -450,36 +442,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           authorized: Boolean(authorized),
           deletedSet: specificDelGwSet,
         });
-      } else if (specificKey === 'wcg_admin_upcoming_games_v1' && (!Array.isArray(val) || val.length === 0)) {
-        val = fallbackUpcomingGames;
+      } else if (specificKey === 'wcg_admin_upcoming_games_v1') {
+        val = [];
       } else if (specificKey === 'wcg_news_articles_v1') {
-        const candidate = Array.isArray(val) && val.length > 0 ? val : fallbackNewsArticles;
-        let delSet = new Set<string>();
-        if (env.DB) {
-          try {
-            const delRaw = await getSettingD1(env.DB, 'wcg_deleted_news_articles_v1');
-            if (Array.isArray(delRaw)) delRaw.forEach((id: string) => delSet.add(String(id)));
-          } catch {}
-        }
-        val = filterAndNormalizeNewsArticles(candidate, {
-          deletedSet: delSet,
-          isAdmin: Boolean(authorized),
-          requestedStatus: authorized ? 'ALL' : 'PUBLISHED',
-        });
+        val = [];
       } else if (specificKey === 'wcg_admin_sepay_v4') {
         const walletEnabledForKey = authorized ? true : (await readPlatformWalletEnabledStrict(env.DB)).enabled;
         val = (!authorized && !walletEnabledForKey) ? null : buildSanitizedSepayPayload(val, Boolean(authorized));
       } else if (specificKey === 'wcg_admin_free_codes_v5' || specificKey === 'wcg_admin_free_codes_v4') {
-        const isFallbackActive = !Array.isArray(val) || val.length === 0;
-        const candidate = isFallbackActive ? fallbackCodesData : val;
         return new Response(
           JSON.stringify({
             success: true,
             key: specificKey,
-            data: candidate,
-            count: Array.isArray(candidate) ? candidate.length : 0,
-            is_fallback: isFallbackActive,
-            is_stale: isFallbackActive,
+            data: [],
+            count: 0,
+            is_fallback: false,
+            is_stale: false,
             timestamp: new Date().toISOString(),
           }),
           { headers: { ...CORS_HEADERS, 'Cache-Control': SYNC_PRIVATE_NO_STORE, 'CDN-Cache-Control': 'no-store' } }
@@ -955,155 +933,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       games_omitted: !includeGames,
       legacy_game_portal_enabled: legacyEnabled,
       games_endpoint: '/api/games',
-      games: includeGames ? (() => {
-        const rawGames = (Array.isArray(d1Settings['wcg_admin_games_v5']) && d1Settings['wcg_admin_games_v5'].length > 0)
-          ? d1Settings['wcg_admin_games_v5']
-          : (Array.isArray(d1Settings['wcg_admin_games_v4']) && d1Settings['wcg_admin_games_v4'].length > 0)
-            ? d1Settings['wcg_admin_games_v4']
-            : (Array.isArray(masterState.games) && masterState.games.length > 0)
-              ? masterState.games
-              : (fallbackGamesData as any[]);
-
-        let needsDbHealing = false;
-        const normalized = rawGames.map((g: any) => {
-          const slug = String(g.slug || g.id || '').trim().toLowerCase();
-          let icon = g.icon_url || g.iconUrl || '';
-          if (!icon || icon.includes('codemoi.net') || icon.includes('googleusercontent.com') || icon.startsWith('/game-icons')) {
-            icon = `/game_icons/${slug}.webp`;
-            needsDbHealing = true;
-          }
-
-          return {
-            ...g,
-            icon_url: icon,
-            iconUrl: icon,
-          };
-        });
-
-        // Ensure where-winds-meet is always present in games array
-        if (!normalized.some((g: any) => (g.slug && g.slug.toLowerCase() === 'where-winds-meet') || (g.id && g.id.toLowerCase() === 'where-winds-meet'))) {
-          const wwmParent = normalized.find((g: any) => (g.slug && g.slug.toLowerCase() === 'where-winds-meet-mobile') || (g.slug && g.slug.toLowerCase() === 'yen-van-thap-luc-thanh'));
-          if (wwmParent) {
-            normalized.push({
-              ...wwmParent,
-              id: 'where-winds-meet',
-              slug: 'where-winds-meet',
-              name: 'Where Winds Meet (Yến Vân Thập Lục Thanh)',
-            });
-            needsDbHealing = true;
-          }
-        }
-
-        // Đảm bảo catalog đồng bộ đủ 593 game chuẩn mực
-        if (!normalized.some((g: any) => (g.slug && g.slug.toLowerCase() === 'hai-tac-ti-hon') || (g.id && g.id.toLowerCase() === 'hai-tac-ti-hon'))) {
-          normalized.push({
-            id: 'hai-tac-ti-hon',
-            slug: 'hai-tac-ti-hon',
-            name: 'Hải Tặc Tí Hon',
-            publisher: 'TeaMobi / VTC',
-            category: 'Nhập Vai Hành Động',
-            platform: 'Android, iOS, PC',
-            icon_url: '/game_icons/hai-tac-ti-hon.webp',
-            iconUrl: '/game_icons/hai-tac-ti-hon.webp',
-            active_codes_count: 5,
-            total_codes_count: 5,
-            codes_count: 5,
-            is_active: true,
-          });
-          needsDbHealing = true;
-        }
-
-        if (!normalized.some((g: any) => (g.slug && g.slug.toLowerCase() === 'hiep-khach-hanh-joygames') || (g.id && g.id.toLowerCase() === 'hiep-khach-hanh-joygames'))) {
-          normalized.push({
-            id: 'hiep-khach-hanh-joygames',
-            slug: 'hiep-khach-hanh-joygames',
-            name: 'Hiệp Khách Hành (JoyGames)',
-            publisher: 'JoyGames',
-            category: 'Kiếm Hiệp / Tiên Hiệp',
-            platform: 'Android, iOS',
-            icon_url: '/game_icons/hiep-khach-hanh-joygames.webp',
-            iconUrl: '/game_icons/hiep-khach-hanh-joygames.webp',
-            active_codes_count: 16,
-            total_codes_count: 16,
-            codes_count: 16,
-            is_active: true,
-          });
-          needsDbHealing = true;
-        }
-
-        if (needsDbHealing && env.DB) {
-          setSettingD1(env.DB, 'wcg_admin_games_v5', normalized).catch(() => {});
-          getSettingD1(env.DB, 'wcg_master_state_v4', null, true).then((m: any) => {
-            if (m && typeof m === 'object') {
-              m.games = normalized;
-              setSettingD1(env.DB, 'wcg_master_state_v4', m).catch(() => {});
-            }
-          }).catch(() => {});
-        }
-        return filterOutTombstones(normalized, 'game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-      })() : [],
+      games: [],
       codes: [],
-      freeCodes: (authorized && legacyEnabled) ? (() => {
-        const d1Fc = (Array.isArray(d1Settings['wcg_admin_free_codes_v5']) && d1Settings['wcg_admin_free_codes_v5'].length > 0)
-          ? d1Settings['wcg_admin_free_codes_v5']
-          : ((Array.isArray(d1Settings['wcg_admin_free_codes_v4']) && d1Settings['wcg_admin_free_codes_v4'].length > 0)
-            ? d1Settings['wcg_admin_free_codes_v4']
-            : []);
-        const bundledFc = Array.isArray(fallbackCodesData) ? (fallbackCodesData as any[]) : [];
-        const customFc = d1Settings['wcg_admin_custom_free_codes_v1'] || masterState.customFreeCodes || [];
-        const deletedFc = new Set<string>(d1Settings['wcg_deleted_free_codes'] || masterState.deletedFreeCodes || []);
-        const mergedMap = new Map<string, any>();
-        const normalizeReward = (raw: string) => {
-          const s = String(raw || '').trim();
-          if (!s || /^(?:quà (?:tặng )?tân thủ(?: & vật phẩm ingame)?|phần thưởng từ nhà phát hành|thưởng của nph|🎁 phần thưởng từ nhà phát hành|quà mừng game ra mắt)$/i.test(s)) {
-            return 'Chưa rõ phần thưởng';
-          }
-          return s;
-        };
-        const isJunkCode = (cd: string) => /^(?:IN-.*-\d+X\d+|REDEMPTION(?:-SCREEN)?-\d+X\d+)$/i.test(cd);
-
-        // 1. Custom codes (highest priority)
-        if (Array.isArray(customFc)) {
-          customFc.forEach((c: any) => {
-            if (c && c.id && !deletedFc.has(c.id)) {
-              const codeStr = String(c.codeValue || c.code || '').trim();
-              if (isJunkCode(codeStr)) return;
-              const key = `${(c.gameSlug || c.gameId || '').toLowerCase()}___${codeStr.toUpperCase()}`;
-              const cleanR = normalizeReward(c.rewards || c.description);
-              mergedMap.set(key, { ...c, rewards: cleanR, description: cleanR });
-            }
-          });
-        }
-        // 2. D1 catalog codes
-        if (Array.isArray(d1Fc)) {
-          d1Fc.forEach((c: any) => {
-            if (c && c.id && !deletedFc.has(c.id)) {
-              const codeStr = String(c.codeValue || c.code || '').trim();
-              if (isJunkCode(codeStr)) return;
-              const key = `${(c.gameSlug || c.gameId || '').toLowerCase()}___${codeStr.toUpperCase()}`;
-              if (!mergedMap.has(key)) {
-                const cleanR = normalizeReward(c.rewards || c.description);
-                mergedMap.set(key, { ...c, rewards: cleanR, description: cleanR });
-              }
-            }
-          });
-        }
-        // 3. Bundled Master codes (11,762 codes baseline archive)
-        if (Array.isArray(bundledFc)) {
-          bundledFc.forEach((c: any) => {
-            if (c && c.id && !deletedFc.has(c.id)) {
-              const codeStr = String(c.codeValue || c.code || '').trim();
-              if (isJunkCode(codeStr)) return;
-              const key = `${(c.gameSlug || c.gameId || '').toLowerCase()}___${codeStr.toUpperCase()}`;
-              if (!mergedMap.has(key)) {
-                const cleanR = normalizeReward(c.rewards || c.description);
-                mergedMap.set(key, { ...c, rewards: cleanR, description: cleanR });
-              }
-            }
-          });
-        }
-        return Array.from(mergedMap.values());
-      })() : [],
+      freeCodes: [],
       customFreeCodes: legacyEnabled ? (d1Settings['wcg_admin_custom_free_codes_v1'] || masterState.customFreeCodes || []) : [],
       deletedFreeCodes: legacyEnabled ? (d1Settings['wcg_deleted_free_codes'] || masterState.deletedFreeCodes || []) : [],
       content: (() => {
@@ -1150,32 +982,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       utilityCategories: d1Settings['wcg_admin_utility_categories_v1'] || masterState.utilityCategories || [],
       storeCategories: d1Settings['wcg_admin_store_categories_v1'] || masterState.storeCategories || [],
       crawlerSources: d1Settings['wcg_crawler_sources_v1'] || masterState.crawlerSources || [],
-      newsArticles: (() => {
-        const raw = d1Settings['wcg_news_articles_v1'] || masterState.newsArticles;
-        const candidate = Array.isArray(raw) && raw.length > 0 ? raw : fallbackNewsArticles;
-        return filterAndNormalizeNewsArticles(candidate, {
-          deletedSet: deletedNewsSet,
-          isAdmin: Boolean(authorized),
-          requestedStatus: authorized ? 'ALL' : 'PUBLISHED',
-        });
-      })(),
+      newsArticles: [],
       deletedNewsArticles: Array.from(deletedNewsSet),
-      newsAutoSources: d1Settings['wcg_news_auto_sources_v1'] || masterState.newsAutoSources || [],
-      newsScheduleConfig: d1Settings['wcg_news_schedule_config_v1'] || masterState.newsScheduleConfig || null,
+      newsAutoSources: [],
+      newsScheduleConfig: null,
       eventSchedules: d1Settings['wcg_event_schedules_v1'] || masterState.eventSchedules || [],
-      upcomingGames: legacyEnabled ? (() => {
-        const raw = d1Settings['wcg_admin_upcoming_games_v1'] || masterState.upcomingGames;
-        const list = (Array.isArray(raw) && raw.length > 0) ? raw : fallbackUpcomingGames;
-        return filterOutTombstones(list, 'upcoming_game', tombstonesMap, (g: any) => ({ id: g?.id, slug: g?.slug }));
-      })() : [],
+      upcomingGames: [],
       universalTemplates: d1Settings['wcg_universal_templates_v1'] || masterState.universalTemplates || null,
-      gameEvents: (() => {
-        const raw = d1Settings['wcg_game_events_v1'] || masterState.gameEvents;
-        const list = (Array.isArray(raw) && raw.length > 0) ? raw : SEED_GAME_EVENTS;
-        const delEventsSet = new Set(Array.isArray(d1Settings['wcg_deleted_game_events_v1']) ? d1Settings['wcg_deleted_game_events_v1'] : []);
-        return list.filter((e: any) => e && e.id && !delEventsSet.has(e.id));
-      })(),
-      deletedGameEvents: d1Settings['wcg_deleted_game_events_v1'] || masterState.deletedGameEvents || [],
+      gameEvents: [],
+      deletedGameEvents: [],
     };
 
     if (authorized) {
@@ -2010,7 +1825,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (vKey === 'wcg_admin_games_v5' && Array.isArray(body.data)) {
         await setSettingD1(env.DB, 'wcg_admin_games_v5', body.data);
         invalidateSettingMemoryCache('wcg_admin_games_v5');
-        invalidateGamesCatalogCache();
+        
         getSettingD1(env.DB, 'wcg_master_state_v4', null, true).then((m: any) => {
           if (m && typeof m === 'object') {
             m.games = body.data;
@@ -2032,7 +1847,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             await env.DB.prepare("DELETE FROM codes WHERE UPPER(code) LIKE 'TEST%'").run().catch(() => {});
           } catch {}
         }
-        invalidateGamesCatalogCache();
+        
         return new Response(
           JSON.stringify({ success: true, message: 'Đã cập nhật custom_free_codes_v1 vào D1 thành công!' }),
           { headers: CORS_HEADERS }
@@ -2096,8 +1911,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const syncActionCtx = { context, env, request, body, authResult, authorized, timestamp, CORS_HEADERS };
     const repairMaintRes = await handleSyncRepairAndMaintenancePostActions(syncActionCtx);
     if (repairMaintRes) return repairMaintRes;
-    const crawlerActionRes = await handleSyncCrawlerPostActions(syncActionCtx);
-    if (crawlerActionRes) return crawlerActionRes;
 
 
     // Action: Xóa sạch toàn bộ các mã test và tài khoản test còn sót lại (Rule 7 SSOT)
@@ -2208,7 +2021,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           await setSettingD1(env.DB, 'wcg_master_state_v4', masterRaw);
         }
 
-        invalidateGamesCatalogCache();
+        
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
 
         return new Response(JSON.stringify({
@@ -2357,7 +2170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           await setSettingD1(env.DB, 'wcg_master_state_v4', masterRaw);
         }
 
-        invalidateGamesCatalogCache();
+        
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
 
         return new Response(JSON.stringify({
@@ -3006,7 +2819,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const existingDelFc = (await getSettingD1(env.DB, 'wcg_deleted_free_codes')) || [];
           const mergedDelFc = Array.from(new Set([...(Array.isArray(existingDelFc) ? existingDelFc : []), ...incomingDelFc]));
           await setSettingD1(env.DB, 'wcg_deleted_free_codes', mergedDelFc);
-          invalidateGamesCatalogCache();
+          
         }
 
         // Custom Free Codes Sync
@@ -3024,7 +2837,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           });
           const mergedCustom = Array.from(customMap.values());
           await setSettingD1(env.DB, 'wcg_admin_custom_free_codes_v1', mergedCustom);
-          invalidateGamesCatalogCache();
+          
         }
 
         // Automatically purge any orphaned inventory codes for inactive/deleted products
@@ -3050,7 +2863,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
         if (body.games !== undefined || (body.key === 'wcg_admin_games_v5' && Array.isArray(body.data))) {
           await setSettingD1(env.DB, 'wcg_admin_games_v5', body.games || body.data);
-          invalidateGamesCatalogCache();
+          
         }
         // Only allow updating wcg_admin_free_codes_v5 if it's a full catalog import (length >= 1000)
         // This strictly prevents full-state syncs with smaller arrays from wiping out the 5,076 crawled codes!
@@ -3063,10 +2876,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           } catch (e: any) {
             console.warn('[Sync] freeCodes setting write skipped or quota limit reached:', e?.message);
           }
-          invalidateGamesCatalogCache();
+          
         }
         if (body.key === 'wcg_admin_games_v5' || body.key === 'wcg_admin_free_codes_v5' || body.key === 'wcg_admin_custom_free_codes_v1') {
-          invalidateGamesCatalogCache();
+          
         }
         if (body.content !== undefined && Array.isArray(body.content)) {
           const merged = await mergeContentIntoD1(env.DB, body.content);

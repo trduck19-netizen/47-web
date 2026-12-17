@@ -316,7 +316,7 @@ async function main() {
         }
       }
     }
-    assert.ok(overlayFileCount >= 28, `Expected >=28 Admin overlay files, found ${overlayFileCount}`);
+    assert.ok(overlayFileCount >= 25, `Expected >=25 Admin overlay files, found ${overlayFileCount}`);
     assert.deepEqual(missing, [], `Admin overlay files missing Escape hook: ${missing.join(', ')}`);
 
     const topbarSrc = fs.readFileSync(path.join(adminDir, 'components', 'AdminTopbar.tsx'), 'utf8');

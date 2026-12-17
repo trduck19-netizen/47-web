@@ -75,25 +75,20 @@ async function run() {
     await step('1. Mega-file line budgets & Strangler-Facade export parity', () => {
       const d1Lines = countLines('functions/services/d1_service.ts');
       const syncLines = countLines('functions/api/sync.ts');
-      const crawlerLines = countLines('src/admin/modules/CrawlerModule.tsx');
 
       assert.ok(d1Lines <= 6500, `d1_service.ts (${d1Lines}) must be <= 6500 lines`);
       assert.ok(syncLines <= 3800, `sync.ts (${syncLines}) must be <= 3800 lines`);
-      assert.ok(crawlerLines <= 3800, `CrawlerModule.tsx (${crawlerLines}) must be <= 3800 lines`);
 
       for (const rel of [
         'functions/services/d1_core_commerce_service.ts',
         'functions/services/d1_settings_and_sync_service.ts',
-        'functions/services/sync_crawler_actions_service.ts',
         'functions/services/sync_repair_and_maintenance_service.ts',
-        'src/admin/modules/crawler/crawlerHelpers.ts',
-        'src/admin/modules/crawler/CrawlerHeaderAndSnapshots.tsx',
-        'src/admin/modules/crawler/CrawlerSecondaryTabs.tsx',
-        'src/admin/modules/crawler/CrawlerApiConsoleSection.tsx',
-        'src/admin/modules/crawler/CrawlerModals.tsx',
       ]) {
         assert.ok(fs.existsSync(path.join(ROOT, rel)), `Extracted module missing: ${rel}`);
       }
+      // Retired legacy crawler modules stay deleted
+      assert.equal(fs.existsSync(path.join(ROOT, 'src/admin/modules/CrawlerModule.tsx')), false);
+      assert.equal(fs.existsSync(path.join(ROOT, 'functions/services/sync_crawler_actions_service.ts')), false);
 
       // Facade re-export parity on d1_service.ts
       assert.equal(typeof d1Service.getSettingD1, 'function');
@@ -102,11 +97,6 @@ async function run() {
       assert.equal(typeof d1Service.syncProductStockCounter, 'function');
       assert.equal(typeof d1Service.loadAllStoreProductsD1, 'function');
       assert.equal(typeof d1Service.loadAllGiveawaysD1, 'function');
-
-      // CrawlerModule preserves >= 4 table-fixed w-full tables (Rule 9)
-      const crawlerSrc = fs.readFileSync(path.join(ROOT, 'src/admin/modules/CrawlerModule.tsx'), 'utf8');
-      const tableCount = (crawlerSrc.match(/<table\s+className="table-fixed w-full/g) || []).length;
-      assert.ok(tableCount >= 4, `CrawlerModule.tsx must keep >= 4 table-fixed w-full tables (got ${tableCount})`);
     });
 
     await step('2. Fail-closed financial D1 read/write error propagation (no silent .catch(() => null))', async () => {

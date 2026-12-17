@@ -566,12 +566,8 @@ async function run() {
       const gwViewSrc = fs.readFileSync(path.join(ROOT, 'src/components/GiveawaysView.tsx'), 'utf8');
       assert.ok(/import\s*\{[\s\S]*?\bPowerOff\b[\s\S]*?\}\s*from\s*'lucide-react'/.test(gwViewSrc));
 
-      const newsSrc = fs.readFileSync(path.join(ROOT, 'src/admin/modules/NewsModule.tsx'), 'utf8');
-      assert.ok(!newsSrc.includes('handleDelete(article.id)'), 'NewsModule must not call undefined handleDelete');
-      assert.ok(newsSrc.includes('handleDeleteArticle(article.id, article.title)'));
-
-      const crawlerSrc = fs.readFileSync(path.join(ROOT, 'src/admin/modules/CrawlerModule.tsx'), 'utf8');
-      assert.ok(!crawlerSrc.includes('fetchD1Data()'), 'CrawlerModule must not call undefined fetchD1Data');
+      assert.equal(fs.existsSync(path.join(ROOT, 'src/admin/modules/NewsModule.tsx')), false, 'Retired NewsModule must stay deleted');
+      assert.equal(fs.existsSync(path.join(ROOT, 'src/admin/modules/CrawlerModule.tsx')), false, 'Retired CrawlerModule must stay deleted');
 
       const adminDataSrc = fs.readFileSync(path.join(ROOT, 'src/admin/services/adminDataService.ts'), 'utf8');
       assert.ok(!adminDataSrc.includes('this.saveGame('), 'adminDataService must not call nonexistent saveGame');

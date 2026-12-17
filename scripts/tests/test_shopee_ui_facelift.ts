@@ -97,8 +97,7 @@ async function main(): Promise<void> {
       // Topbar harmonized with currentAccent (no hardcoded red bar clashing above teal header) & regression testids preserved
       assert.ok(mallSrc.includes('data-testid="mall-notifications-btn"'), 'Must preserve data-testid="mall-notifications-btn"');
       assert.ok(mallSrc.includes('data-testid="mall-mobile-bottom-nav"'), 'Must preserve data-testid="mall-mobile-bottom-nav"');
-      assert.ok(mallSrc.includes('data-testid="mall-news-preview-scope"'), 'Must preserve data-testid="mall-news-preview-scope"');
-      assert.ok(mallSrc.includes('data-testid="mall-news-view-all-link"'), 'Must preserve data-testid="mall-news-view-all-link"');
+      assert.ok(mallSrc.includes("case 'news_section':\n        return null;"), 'Retired news_section must stay suppressed');
 
       // Topbar slice strictly between UNIVERSAL MALL TOPBAR and shopee-sticky-header: outer Topbar bar has zero bg-[#ee4d2d] & uses currentAccent.headerGradient
       const topbarCommentIdx = mallSrc.indexOf('UNIVERSAL MALL TOPBAR');
@@ -673,31 +672,10 @@ async function main(): Promise<void> {
     assert.equal(pkgSlice.includes('Math.max(0, realStock)'), false, 'package count must not use realStock');
   });
 
-  await step('P2-16: /a-z icon fallback & routing to store only when the game has products (source contract)', () => {
+  await step('P2-16: Retired /a-z game directory and games188.json stay deleted', () => {
     const mallSrc = readRepoUtf8('src/components/mall/UniversalMallView.tsx');
-    const azIdx = mallSrc.indexOf("{subView === 'a-z' && (");
-    assert.ok(azIdx > 0);
-    const azSlice = mallSrc.slice(azIdx, mallSrc.indexOf('Hiện chưa có tựa game nào', azIdx));
-    assert.ok(azSlice.includes('onClick={() => handleOpenAzGame(g)}'), '/a-z click must use handleOpenAzGame');
-    assert.equal(azSlice.includes('handleFilterGameToStore(g.slug || g.id)'), false, '/a-z must not blindly route to empty /store#<slug>');
-    assert.ok(azSlice.includes("resolveGameIconUrl(g.icon_url || (g as any).iconUrl, g.slug, '')"), '/a-z icon must use resolveGameIconUrl');
-    assert.ok(azSlice.includes('<span aria-hidden="true">{azInitial}</span>'), '/a-z tile must render initial letter under the icon');
-    assert.ok(azSlice.includes('e.currentTarget.hidden = true;'), 'broken icon must hide to reveal the initial (no gray tile)');
-    assert.equal(/\.style\./.test(azSlice), false);
-
-    const handlerIdx = mallSrc.indexOf('const handleOpenAzGame');
-    const handlerSlice = mallSrc.slice(handlerIdx, handlerIdx + 600);
-    assert.ok(handlerSlice.includes('azStoreGameKeys.has(slug.toLowerCase())'));
-    assert.ok(handlerSlice.includes('handleFilterGameToStore(slug)'));
-    assert.ok(handlerSlice.includes("setSubView('giveaways')"), 'games without store products must open the giftcode hub');
-
-    // All local /game_icons/<slug>.webp referenced by the bundled A-Z fallback catalog must exist on disk
-    const fallbackGames = JSON.parse(readRepoUtf8('src/data/games188.json')) as Array<{ slug?: string; icon_url?: string }>;
-    const missing = fallbackGames
-      .map((g) => String(g.icon_url || ''))
-      .filter((u) => u.startsWith('/game_icons/'))
-      .filter((u) => !fs.existsSync(path.join(REPO_ROOT, 'public', u.split('?')[0])));
-    assert.deepEqual(missing.slice(0, 5), [], `A-Z fallback icons missing on disk (${missing.length})`);
+    assert.equal(mallSrc.includes("{subView === 'a-z' && ("), false, 'Retired /a-z subView must stay removed');
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/data/games188.json')), false, 'Retired games188.json must stay deleted');
   });
 
   console.log(`\n🎉 Suite #70 PASSED (${passed}/${passed} checks)!\n`);

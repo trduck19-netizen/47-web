@@ -26,15 +26,11 @@ import * as telegramManageApi from '../api/telegram/manage';
 import * as telegramUserApi from '../api/telegram/user';
 import * as telegramNotifyFollowersApi from '../api/telegram/notify-followers';
 import * as telegramSendPendingDigestApi from '../api/telegram/send-pending-digest';
-import * as codeReportsApi from '../api/code-reports';
 import * as adminCodeReportsApi from '../api/admin/code-reports/index';
 import * as adminCodeReportsResolveApi from '../api/admin/code-reports/[id]/resolve';
-import * as gameCommentsApi from '../api/games/[slug]/comments/index';
-import * as gameCommentsIdApi from '../api/games/[slug]/comments/[id]';
 import * as adminCommentsApi from '../api/admin/comments/index';
 import * as adminCommentsApproveApi from '../api/admin/comments/[id]/approve';
 import * as adminCommentsRejectApi from '../api/admin/comments/[id]/reject';
-import * as codesTodayApi from '../api/codes/today';
 import * as cartIndexApi from '../api/cart/index';
 import * as cartSyncApi from '../api/cart/sync';
 import * as cartItemsApi from '../api/cart/items/index';
@@ -51,7 +47,6 @@ import { handleOutboundProductRedirect } from '../api/out/[productId]';
 import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 import {
   buildLegacyPortalGoneResponse,
-  isLegacyGamePortalEnabled,
   requireAuthBeforeLegacyGone,
 } from '../services/legacy_gate_service';
 
@@ -257,10 +252,10 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
     return methodNotAllowedText();
   }
 
-  // 17. Feature 1: Code Reports API (1-Tap Giftcode Error Reports — Auth 401 before 410 per ISSUE-424)
+  // 17. Retired Legacy Code Reports API (Auth 401 before 410 per ISSUE-424)
   if (pathname === '/api/code-reports') {
-    if (method === 'OPTIONS') return await codeReportsApi.onRequestOptions(ctxAny);
-    if (method === 'POST') return await codeReportsApi.onRequestPost(ctxAny);
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+    if (method === 'POST') return await requireAuthBeforeLegacyGone(routeCtx.request, routeCtx.env, 'member');
     return methodNotAllowedText();
   }
 
@@ -278,25 +273,19 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
     return methodNotAllowedText();
   }
 
-  // 18. Feature 2: Game Comments & Community Reviews API
+  // 18. Retired Legacy Game Comments API (410 Gone; Auth 401 before 410 on writes)
   const matchGameComments = pathname.match(/^\/api\/games\/([^/]+)\/comments$/);
   if (matchGameComments) {
-    context.params = { ...(context.params || {}), slug: matchGameComments[1] };
-    if (method === 'OPTIONS') return await gameCommentsApi.onRequestOptions(ctxAny);
-    if (method === 'GET') {
-      if (!isLegacyGamePortalEnabled(routeCtx.env)) return buildLegacyPortalGoneResponse();
-      return await gameCommentsApi.onRequestGet(ctxAny);
-    }
-    if (method === 'POST') return await gameCommentsApi.onRequestPost(ctxAny);
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+    if (method === 'GET') return buildLegacyPortalGoneResponse();
+    if (method === 'POST') return await requireAuthBeforeLegacyGone(routeCtx.request, routeCtx.env, 'member');
     return methodNotAllowedText();
   }
 
   const matchGameCommentsId = pathname.match(/^\/api\/games\/([^/]+)\/comments\/([^/]+)$/);
   if (matchGameCommentsId) {
-    context.params = { ...(context.params || {}), slug: matchGameCommentsId[1], id: matchGameCommentsId[2] };
-    if (method === 'OPTIONS') return await gameCommentsIdApi.onRequestOptions(ctxAny);
-    if (method === 'PUT') return await gameCommentsIdApi.onRequestPut(ctxAny);
-    if (method === 'DELETE') return await gameCommentsIdApi.onRequestDelete(ctxAny);
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+    if (method === 'PUT' || method === 'DELETE') return await requireAuthBeforeLegacyGone(routeCtx.request, routeCtx.env, 'member');
     return methodNotAllowedText();
   }
 
@@ -322,13 +311,10 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
     return methodNotAllowedText();
   }
 
-  // 19. Feature 3: Daily Codes API (Mã Hôm Nay)
+  // 19. Retired Legacy Daily Codes API (410 Gone)
   if (pathname === '/api/codes/today') {
-    if (method === 'OPTIONS') return await codesTodayApi.onRequestOptions(ctxAny);
-    if (!isLegacyGamePortalEnabled(routeCtx.env)) {
-      return buildLegacyPortalGoneResponse();
-    }
-    if (method === 'GET') return await codesTodayApi.onRequestGet(ctxAny);
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' } });
+    if (method === 'GET' || method === 'HEAD') return buildLegacyPortalGoneResponse();
     return methodNotAllowedText();
   }
 

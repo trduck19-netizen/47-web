@@ -1362,7 +1362,7 @@ async function runAll() {
     assert(svcSrc.includes('getCachedServerDashboardStats') && svcSrc.includes('this.lastServerDashboardStats = json'), 'adminDataService must persist last verified server stats snapshot');
     assert(dashSrc.includes('adminDataService.getCachedServerDashboardStats()'), 'DashboardModule must hydrate from cached server snapshot on re-entry');
     assert(dashSrc.includes('Number.isFinite(Number(serverCatalog.totalCodes))') && !dashSrc.includes('Number(effectiveServerStats.stats.catalog?.totalCodes) > 0'), 'DashboardModule must preserve genuine 0 from server catalog');
-    assert(dashSrc.includes("const giftcodesDisplayValue: string | number = isCatalogLoading ? '...' : metrics.totalGiftcodes"), 'DashboardModule must avoid flashing stale local 2503 while first server fetch is loading');
+    assert(!dashSrc.includes('dashboard-legacy-archive-drawer'), 'DashboardModule must keep retired legacy games/free-giftcodes archive removed');
 
     // K1: UTF-8 Log Guard passes across ALL monitored release logs AND 84465ed deploy log is plain-UTF-8 grep-able!
     const utf8Scan = scanDocsLogEncodings(path.join(REPO_ROOT, 'docs'));

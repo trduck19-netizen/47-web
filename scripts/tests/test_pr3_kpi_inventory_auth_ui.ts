@@ -748,26 +748,18 @@ async function main() {
     assert.ok(src.includes('"action": "soft_delete"'), 'History docs must document soft_delete action');
   });
 
-  await test('B5.2: CrawlerModule has 0 LaTeX \\rightarrow literals and Rule 9 table-fixed w-full without min-w-[820/840px]', () => {
-    const src = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/CrawlerModule.tsx'), 'utf8');
-    assert.ok(!src.includes('\\rightarrow'), 'CrawlerModule must have 0 literal \\rightarrow');
-    assert.ok(!src.includes('min-w-[820px]'), 'CrawlerModule must remove min-w-[820px]');
-    assert.ok(!src.includes('min-w-[840px]'), 'CrawlerModule must remove min-w-[840px]');
-    const tableFixedMatches = src.match(/<table className="table-fixed w-full/g) || [];
-    assert.ok(tableFixedMatches.length >= 4, `Expected >= 4 table-fixed w-full tables in CrawlerModule, got ${tableFixedMatches.length}`);
+  await test('B5.2: Retired CrawlerModule stays deleted', () => {
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/admin/modules/CrawlerModule.tsx')), false);
   });
 
-  await test('B5.3: GamesModule Game Audit Logs table enforces Rule 9 table-fixed w-full summing to 100%', () => {
-    const src = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/GamesModule.tsx'), 'utf8');
-    assert.ok(src.includes('<table className="table-fixed w-full text-left text-xs">'), 'GamesModule audit logs table must use table-fixed w-full');
-    assert.ok(src.includes('w-[18%]') && src.includes('w-[16%]') && src.includes('w-[26%]') && src.includes('w-[14%]'), 'GamesModule audit logs widths must sum to 100%');
+  await test('B5.3: Retired GamesModule stays deleted', () => {
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/admin/modules/GamesModule.tsx')), false);
   });
 
   await test('B5.4: App.tsx & UniversalMallView.tsx have zero duplicate parent useModalEscape hooks', () => {
     const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/App.tsx'), 'utf8');
     const appHooks = appSrc.match(/useModalEscape\(/g) || [];
-    assert.equal(appHooks.length, 3, `Expected exactly 3 non-self-registered useModalEscape calls in App.tsx, found ${appHooks.length}`);
-    assert.ok(appSrc.includes('useModalEscape(isPlaygroundModalOpen'));
+    assert.equal(appHooks.length, 2, `Expected exactly 2 non-self-registered useModalEscape calls in App.tsx, found ${appHooks.length}`);
     assert.ok(appSrc.includes('useModalEscape(isWalletModalOpen'));
     assert.ok(appSrc.includes('useModalEscape(isQuickChatOpen'));
 

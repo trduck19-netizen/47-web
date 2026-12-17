@@ -29,7 +29,7 @@ import {
   resetSyncLiteInFlightForTests,
 } from '../../functions/api/sync-lite';
 import { onRequestGet as homepageSectionsGet } from '../../functions/api/homepage-sections';
-import { onRequestGet as gamesGet } from '../../functions/api/games';
+import worker from '../../functions/_worker';
 import { onRequestGet as metricsSyncedGet } from '../../functions/api/metrics/synced';
 import { getOrRefreshSnapshot } from '../../functions/services/snapshotService';
 import { logAdminAudit } from '../../functions/services/d1_service';
@@ -410,37 +410,18 @@ async function main(): Promise<void> {
     assert.ok(metricsRes.headers.get('Cache-Control')?.includes('s-maxage=5'));
   });
 
-  await step('Single-Flight + Read Replica on /api/games paginated SQL and login schema guard removal', async () => {
+  await step('Retired /api/games returns 410 Gone with 0 D1 reads and login schema guard removal', async () => {
     const { db, counts } = createCountingMockDb();
-    const goneRes = await gamesGet({
-      request: new Request('https://universal-mall-shop.pages.dev/api/games?page=1&limit=5'),
-      env: { DB: db },
-      waitUntil: () => {},
-    } as any);
+    const goneRes = await worker.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/games?page=1&limit=5'),
+      { DB: db } as any,
+      { waitUntil: () => {}, passThroughOnException: () => {} } as any
+    );
     assert.equal(goneRes.status, 410);
     const goneBody: any = await goneRes.json();
     assert.equal(goneBody.code, 'LEGACY_GAME_PORTAL_DISABLED');
-
-    const responses = await Promise.all(
-      Array.from({ length: 30 }, () =>
-        gamesGet({
-          request: new Request('https://universal-mall-shop.pages.dev/api/games?page=1&limit=5'),
-          env: { DB: db, ENABLE_LEGACY_GAME_PORTAL: 'true' },
-          waitUntil: () => {},
-        } as any)
-      )
-    );
-    assert.equal(responses.length, 30);
-    for (const res of responses) {
-      assert.equal(res.status, 200);
-      const body: any = await res.json();
-      assert.equal(body.success, true);
-      assert.equal(body.games?.[0]?.slug, 'test-rpg');
-    }
-    assert.equal(counts.gamesTotalCountReads, 1, `Expected 1 COUNT(*) query, got ${counts.gamesTotalCountReads}`);
-    assert.equal(counts.gamesListReads, 1, `Expected 1 paginated games list query, got ${counts.gamesListReads}`);
-    assert.equal(responses.filter((r) => r.headers.get('X-Single-Flight') === 'COALESCED').length, 29);
-    assert.ok(counts.withSessionConstraints.includes('first-unconstrained'));
+    assert.equal(counts.gamesTotalCountReads, 0, 'Retired /api/games must perform 0 D1 COUNT queries');
+    assert.equal(counts.gamesListReads, 0, 'Retired /api/games must perform 0 D1 list queries');
 
     const loginSrc = fs.readFileSync(path.join(process.cwd(), 'functions/api/auth/login.ts'), 'utf8');
     assert.equal(loginSrc.includes('ensureSchemaUpgrades'), false, 'login.ts hot path must not call ensureSchemaUpgrades');

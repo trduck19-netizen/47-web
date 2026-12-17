@@ -350,8 +350,8 @@ async function run() {
     // P1-3 & P2-3 UI wiring
     const mallView = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(
-      mallView.includes("if (activeStorefrontLang !== 'vi' && homeNewsArticles.length === 0)"),
-      'Non-VI homepage must suppress untranslated news_section'
+      /case 'news_section':\r?\n\s*return null;/.test(mallView),
+      'Homepage must completely suppress retired news_section across all locales'
     );
     assert.ok(
       mallView.includes("<h1 className=\"text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words\">"),

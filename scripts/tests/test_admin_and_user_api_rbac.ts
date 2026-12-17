@@ -80,7 +80,7 @@ import * as verifySepayApi from '../../functions/api/seller-orders/multi/[id]/ve
 import * as sellerSepayPayDebtApi from '../../functions/api/seller/sepay/pay-debt';
 import * as sellerWithdrawApi from '../../functions/api/seller/finance/withdraw';
 import * as sellerResolveReportApi from '../../functions/api/seller/orders/[id]/resolve-report';
-import * as gameCommentIdApi from '../../functions/api/games/[slug]/comments/[id]';
+import worker from '../../functions/_worker';
 import { handlePortalMessagingRequest } from '../../functions/api/messages/_router';
 import { handleSponsoredRequest } from '../../functions/api/sponsored/_router';
 
@@ -1374,41 +1374,25 @@ async function main() {
     );
     assert.equal(msgRes.status, 200, 'BUYER messages route must accept X-User-AI-Key with messages scope');
 
-    // P1 #7: SUPER_ADMIN personal API key does NOT inherit isAdmin bypass on games/[slug]/comments/[id]
-    const superPersRes = await userAiKeysIndexApi.onRequestPost({
-      request: new Request('https://universal-mall-shop.pages.dev/api/user/ai-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
-        body: JSON.stringify({ name: 'Super Reviews Key', scopes: ['reviews'] }),
+    // P1 #7: Legacy games/[slug]/comments/[id] permanently retired (Auth-First 401 -> 410 Gone)
+    const noopCtx60: any = { waitUntil: () => {}, passThroughOnException: () => {} };
+    const delCommentUnauth = await worker.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/games/test-game/comments/gcm_s60_1', {
+        method: 'DELETE',
       }),
       env,
-    });
-    const superPersJson: any = await superPersRes.json();
-    const superPersRaw = superPersJson.key.rawKey;
-    sqlite
-      .prepare(
-        `INSERT INTO game_comments (id, game_slug, user_id, user_name, rating, content, status, created_at)
-         VALUES ('gcm_s60_1', 'test-game', 'usr_s60_member', 'Member 60', 5, 'Nice game', 'APPROVED', datetime('now'))`
-      )
-      .run();
-    const delOtherComment = await gameCommentIdApi.onRequestDelete({
-      request: new Request('https://universal-mall-shop.pages.dev/api/games/test-game/comments/gcm_s60_1', {
-        method: 'DELETE',
-        headers: { 'X-User-AI-Key': superPersRaw },
-      }),
-      params: { slug: 'test-game', id: 'gcm_s60_1' },
-      env: { ...env, ENABLE_LEGACY_GAME_PORTAL: 'true' },
-    } as any);
-    assert.equal(delOtherComment.status, 403, 'Personal User API key of SUPER_ADMIN must NOT delete another user comment');
+      noopCtx60
+    );
+    assert.equal(delCommentUnauth.status, 401);
 
-    const delCommentGone = await gameCommentIdApi.onRequestDelete({
-      request: new Request('https://universal-mall-shop.pages.dev/api/games/test-game/comments/gcm_s60_1', {
+    const delCommentGone = await worker.fetch(
+      new Request('https://universal-mall-shop.pages.dev/api/games/test-game/comments/gcm_s60_1', {
         method: 'DELETE',
-        headers: { 'X-User-AI-Key': superPersRaw },
+        headers: { Authorization: `Bearer ${superToken}` },
       }),
-      params: { slug: 'test-game', id: 'gcm_s60_1' },
       env,
-    } as any);
+      noopCtx60
+    );
     assert.equal(delCommentGone.status, 410);
 
     // P2 #11: Blocked device in user_ai_api_devices returns 403 DEVICE_BLOCKED

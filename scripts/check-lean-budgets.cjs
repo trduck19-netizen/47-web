@@ -141,14 +141,14 @@ if (stage === 'pre' || stage === 'all') {
     const iconsBytes = getDirSizeBytes(iconsDir);
     const iconsMB = iconsBytes / (1024 * 1024);
 
-    console.log(`   📁 Kho ảnh Game Icons: ${iconFiles.length} files, dung lượng: ${formatMB(iconsBytes)}`);
-    if (iconsMB > 32.0) {
-      failures.push(`[Check 1 FAIL] public/game_icons (${formatMB(iconsBytes)}) vượt trần ngân sách cho phép (32.00 MB)!`);
-    } else if (iconsMB > 30.0) {
-      warnings.push(`[Check 1 WARN] public/game_icons (${formatMB(iconsBytes)}) đang tiệm cận trần ngân sách (> 30.00 MB).`);
+    console.log(`   📁 Kho ảnh Game Icons (commercial/exempt): ${iconFiles.length} files, dung lượng: ${formatMB(iconsBytes)}`);
+    if (iconsMB > 1.0) {
+      failures.push(`[Check 1 FAIL] public/game_icons (${formatMB(iconsBytes)}) vượt trần ngân sách cho phép (1.00 MB)!`);
+    } else if (iconsMB > 0.85) {
+      warnings.push(`[Check 1 WARN] public/game_icons (${formatMB(iconsBytes)}) đang tiệm cận trần ngân sách (> 0.85 MB).`);
       passCount++;
     } else {
-      console.log(`   ✅ [Check 1 PASS] Kho ảnh game_icons đạt chuẩn ngân sách (< 32.00 MB).`);
+      console.log(`   ✅ [Check 1 PASS] Kho ảnh game_icons đạt chuẩn ngân sách (< 1.00 MB).`);
       passCount++;
     }
 
@@ -233,20 +233,12 @@ if (stage === 'pre' || stage === 'all') {
   // Check 5: Dữ liệu tĩnh mới trong src/data/
   const dataDir = path.join(root, 'src', 'data');
   const APPROVED_DATA_FILES = [
-    'canonical_backup_state.json',
-    'crawled_codes_188.json',
-    'crawler_sources.json',
-    'defaultUpcomingGames.ts',
-    'games188.json',
     'giveaways.json',
     'industryPresetProducts.ts',
     'industryPresets.ts',
     'seedData.ts',
-    'seedGameEvents.ts',
-    'seedNews.ts',
     'storeProducts.json',
     'universalProducts.ts',
-    'update_sources.json',
     'utilities.json'
   ];
   if (fs.existsSync(dataDir)) {
@@ -290,11 +282,7 @@ if (stage === 'post' || stage === 'all') {
     if (fs.existsSync(distAssetsDir)) {
       const assets = fs.readdirSync(distAssetsDir);
       const jsChunks = assets.filter(f => f.endsWith('.js'));
-      const OFFLINE_CATALOG_WHITELIST = [
-        'CrawlerModule',
-        'seed-news-fallback',
-        'games-catalog-fallback'
-      ];
+      const OFFLINE_CATALOG_WHITELIST = [];
       let oversizedChunks = [];
       let adminAppChunk = null;
 

@@ -184,10 +184,10 @@ async function run() {
       workerSrc.includes('cache.put(cacheKey, cachedOut)'),
       '_worker.ts handleGameIconRequest must avoid teeing via .clone() on HEAD static cache.put'
     );
-    for (const icon of ['ananta.webp', 'bleach.webp', 'petit-planet.webp', 'palworld.webp', 'tougen-anki.webp']) {
+    for (const icon of ['physical-default.webp', 'hiep-khach-hanh.webp', 'shadow-fight-4-arena-vtc-game.webp']) {
       assert.ok(
         fs.existsSync(path.join(REPO_ROOT, 'public', 'game_icons', icon)),
-        `Expected public/game_icons/${icon} to exist`
+        `Expected active commercial public/game_icons/${icon} to exist`
       );
     }
   });
@@ -203,14 +203,12 @@ async function run() {
     );
 
     const appSrc = readRepo('src/App.tsx');
-    assert.ok(appSrc.includes("path === '/tin-tuc' || path.startsWith('/tin-tuc/')"), 'App.tsx must route /tin-tuc to news');
+    assert.equal(appSrc.includes("path === '/tin-tuc' || path.startsWith('/tin-tuc/')"), false, 'Retired /tin-tuc route removed from App.tsx');
     assert.ok(appSrc.includes("path === '/tien-ich' || path.startsWith('/tien-ich/')"), 'App.tsx must route /tien-ich to utilities');
     assert.ok(appSrc.includes("if (currentTab === 'admin') return;"), 'App.tsx must not clobber Admin pine_theme');
 
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(mallSrc.includes("subView === 'peer-market' && t('peerMarket.navLabel')"), 'UniversalMallView must render peer-market breadcrumb label');
-    assert.ok(mallSrc.includes("t('mall.upcomingPage.title'"), '/sap-ra-mat must use clean bilingual title');
-    assert.ok(mallSrc.includes("t('mall.azPage.title'"), '/a-z must use clean bilingual title');
     assert.equal(mallSrc.includes('Bản Ghi Chuẩn Web Chính'), false, 'Must remove internal dev copy Chuẩn Web Chính');
     assert.equal(mallSrc.includes('Không bịa mã'), false, 'Must remove internal dev copy Không bịa mã');
   });
@@ -309,10 +307,7 @@ async function run() {
     const widgetSrc = readRepo('src/admin/components/RecentBalanceChangesWidget.tsx');
     assert.equal(widgetSrc.includes('formatVnd('), false, 'RecentBalanceChangesWidget must use consistent Core unit without mixing ₫');
 
-    const crawlerSrc = readRepo('src/admin/modules/CrawlerModule.tsx');
-    assert.ok(crawlerSrc.includes("localStorage.getItem('pine_auth_token')"), 'CrawlerModule getSyncHeaders must read pine_auth_token');
-    assert.ok(crawlerSrc.includes('if (!hasSyncCredentials()) return;'), 'CrawlerModule must guard sync calls when credentials missing');
-    assert.equal(crawlerSrc.includes('486 game'), false, 'CrawlerModule must not hardcode stale 486 game count');
+    assert.equal(fs.existsSync(path.join(REPO_ROOT, 'src/admin/modules/CrawlerModule.tsx')), false, 'Retired CrawlerModule must stay deleted');
 
     const adminAppSrc = readRepo('src/admin/AdminApp.tsx');
     assert.ok(adminAppSrc.includes("window.addEventListener('storage', onStorage)"), 'AdminApp must sync pine_theme across tabs and route switches');

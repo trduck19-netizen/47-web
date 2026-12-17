@@ -471,7 +471,7 @@ async function main() {
           ])
         );
 
-      // SSR resolves /tin-tuc/:slug and /en/news/:slug to the actual article metadata
+      // Retired /tin-tuc/:slug returns null from resolveSeoEntityMetadata (handled as 410 Gone at Edge)
       const viArticle = await resolveSeoEntityMetadata({
         request: new Request(`${ORIGIN}/tin-tuc/huong-dan-mcp-wave4`),
         env,
@@ -486,7 +486,7 @@ async function main() {
         pinnedTitles: {},
         defaultImage: `${ORIGIN}/og-default.png`,
       });
-      assert.ok(viArticle && viArticle.title.includes('Hướng dẫn MCP Wave 4'), 'SSR resolves /tin-tuc/:slug title');
+      assert.ok(viArticle && !viArticle.title.includes('Hướng dẫn MCP Wave 4'), 'Retired /tin-tuc/:slug must not resolve legacy article metadata');
 
       // SSR resolves localized /zh/store & /th/san-gia with distinct non-homepage subpage titles
       const zhStore = await resolveSeoEntityMetadata({
@@ -606,10 +606,8 @@ async function main() {
       assert.ok(readRepo(f).includes('useModalEscape('), `${f} must wire useModalEscape`);
     }
 
-    // All 6 Admin Light Mode files have explicit Rule 9 Light/Dark surfaces
+    // All remaining active Admin Light Mode files have explicit Rule 9 Light/Dark surfaces
     for (const f of [
-      'src/admin/modules/crawler/CrawlerModals.tsx',
-      'src/admin/modules/UpcomingGamesSection.tsx',
       'src/admin/components/TemporaryAuditTokenManager.tsx',
       'src/admin/modules/VouchersModule.tsx',
       'src/admin/modules/PlatformLeadsModule.tsx',

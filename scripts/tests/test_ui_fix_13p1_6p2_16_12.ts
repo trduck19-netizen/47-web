@@ -32,15 +32,10 @@ check('P1-1: ProductCheckoutModal avoids duplicate no-gateway amber warning boxe
 check('P1-2: Zero /game_icons/ runtime fallback paths in Giveaways, Events, News, PrivateCodes & Dashboard', () => {
   const files = [
     'src/components/GiveawaysView.tsx',
-    'src/components/GameEventsList.tsx',
     'src/admin/modules/DashboardModule.tsx',
     'src/admin/modules/PrivateCodesModule.tsx',
-    'src/admin/modules/NewsModule.tsx',
-    'src/admin/modules/AdminGameEventsSubModule.tsx',
-    'src/services/newsService.ts',
     'src/admin/components/ui/SearchableGameSelect.tsx',
     'src/admin/modules/CodeInventoryModule.tsx',
-    'src/admin/modules/GamesModule.tsx',
   ];
   for (const rel of files) {
     const src = readRepo(rel);
@@ -125,11 +120,7 @@ check('P1-8/9/10: DataTable, SecurityLogs, Wallet & NewsModule enforce responsiv
 
   const walSrc = readRepo('src/admin/modules/WalletModule.tsx');
   assert.ok(walSrc.includes("width: '15%'") && walSrc.includes("width: '20%'"), 'WalletModule columns must declare explicit % widths summing 100%');
-
-  const newsSrc = readRepo('src/admin/modules/NewsModule.tsx');
-  assert.ok(newsSrc.includes('min-w-[880px] lg:min-w-0'), 'NewsModule table must prevent column crush on mobile');
-  assert.ok(newsSrc.includes('w-[17%]'), 'NewsModule actions column must be widened to 17% for 1366x768');
-  assert.ok(!newsSrc.includes('min-w-[200px] max-w-[260px]'), 'NewsModule title td must not conflict with table-fixed % width');
+  assert.equal(fs.existsSync(path.join(process.cwd(), 'src/admin/modules/NewsModule.tsx')), false, 'Retired NewsModule must stay deleted');
 });
 
 // 9. P1-11 & P1-12: EventSchedulerModule & ScamRiskModule explicit Light/Dark classes
@@ -185,12 +176,10 @@ check('P2-1..P2-6: Events, Utilities, Thai/Lao font stack, destructive token, 6-
 
   // Verify dingbat glyphs removed from cleaned Admin modules
   for (const rel of [
-    'src/admin/modules/AdminGameEventsSubModule.tsx',
     'src/admin/modules/EmailNotificationModule.tsx',
     'src/admin/modules/FirstPurchaseModule.tsx',
     'src/admin/modules/MissionsModule.tsx',
     'src/admin/modules/ContentCMSModule.tsx',
-    'src/admin/modules/CrawlerModule.tsx',
   ]) {
     const src = readRepo(rel);
     assert.equal(/[➔✕✓✔✦]/.test(src), false, `${rel} still contains raw Dingbat glyph`);

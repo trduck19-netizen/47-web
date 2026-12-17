@@ -370,12 +370,10 @@ async function main() {
       });
       assert.equal(vapidJwt.split('.').length, 3, 'VAPID signer cleanly strips PEM headers/newlines and signs ES256 JWT');
 
-      // 5g. Static checks for HTML escaping in device-limit emails & AbortSignal.timeout in crawler
+      // 5g. Static checks for HTML escaping in device-limit emails & retired crawler actions deletion
       const aiApiSrc = readRepo('functions/services/user_ai_api_service.ts');
       assert.ok(aiApiSrc.includes('escHtml('), 'user_ai_api_service escapes HTML in device-limit emails');
-      const crawlerSrc = readRepo('functions/services/sync_crawler_actions_service.ts');
-      const timeoutMatches = crawlerSrc.match(/AbortSignal\.timeout\(8000\)/g) || [];
-      assert.ok(timeoutMatches.length >= 3, `Expected >= 3 AbortSignal.timeout(8000) in sync_crawler_actions_service, got ${timeoutMatches.length}`);
+      assert.equal(fs.existsSync(path.join(ROOT, 'functions/services/sync_crawler_actions_service.ts')), false, 'Retired sync_crawler_actions_service must stay deleted');
     } finally {
       harness.raw.close();
     }

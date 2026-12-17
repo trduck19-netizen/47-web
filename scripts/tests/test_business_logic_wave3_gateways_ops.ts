@@ -48,7 +48,7 @@ import {
 import { onRequestPost as resetPasswordPost } from '../../functions/api/auth/reset-password';
 import { onRequestPost as verifyEmailPost } from '../../functions/api/auth/verify-email';
 import { authenticateAdmin, createSignedToken, hashOtp, hasLocalPassword } from '../../functions/services/auth_service';
-import { onRequestPost as uploadIconPost } from '../../functions/api/games/upload-icon';
+import worker from '../../functions/_worker';
 import { generateUserAiApiKey, resolveUserAiEndpointPolicy } from '../../functions/services/user_ai_api_service';
 import { onRequestGet as getUserAiKeys } from '../../functions/api/user/ai-keys/index';
 import { onRequestPut as putUserAiKey } from '../../functions/api/user/ai-keys/[id]';
@@ -1142,15 +1142,16 @@ async function main(): Promise<void> {
       const admBypassCheck = await authenticateAdmin(db, masterRaw, env);
       assert.equal(admBypassCheck.authenticated, false, 'key_system_master with narrow scope must not elevate to ADMIN_FULL');
 
-      // 7d. Expired mission_ai_api_keys rejected on /api/games/upload-icon
-      const uploadExpRes = await uploadIconPost({
-        request: new Request('https://admin-universal-mall.pages.dev/api/games/upload-icon', {
+      // 7d. Expired mission_ai_api_keys rejected with Auth-First 401 on retired /api/games/upload-icon
+      const uploadExpRes = await worker.fetch(
+        new Request('https://admin-universal-mall.pages.dev/api/games/upload-icon', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-API-Key': expiredIconRaw },
           body: JSON.stringify({ slug: 'test', imageUrl: 'https://cdn.example.com/i.png' }),
         }),
         env,
-      } as any);
+        { waitUntil: () => {}, passThroughOnException: () => {} } as any
+      );
       assert.equal(uploadExpRes.status, 401);
 
       // 7e. resolveUserAiEndpointPolicy blocks seller webhooks & telegram-bot writes; MoMo & SePay resolve require seller_withdraw

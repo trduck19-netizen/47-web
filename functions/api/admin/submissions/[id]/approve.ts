@@ -1,6 +1,6 @@
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1, logAdminAudit } from '../../../../services/d1_service';
 import { verifyAdminAuth } from '../../../../services/mission_service';
-import { isJunkCode, SQL_JUNK_CODE_CONDITION } from '../../../games';
+import { isJunkCode, SQL_JUNK_CODE_CONDITION } from '../../../../../src/utils/codeUtils';
 
 interface Env {
   DB: D1Database;

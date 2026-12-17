@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createProdSchemaD1Harness } from '../lib/d1-schema-test-helper.mjs';
 
 import { isSafeExternalUrl, safeFetchExternalBytes } from '../../functions/services/ssrf_service';
-import { onRequest as crawlArticleHandler } from '../../functions/api/crawl-article';
+import worker from '../../functions/_worker';
 import { onRequestPost as verifyQrSlipPost } from '../../functions/api/seller-orders/multi/[id]/verify-qr-slip';
 import { createSignedToken } from '../../functions/services/auth_service';
 import { encryptGatewaySecret } from '../../functions/services/seller_gateway_shared';
@@ -115,41 +115,33 @@ async function main() {
     assert.equal(redirRes.ok, false);
     assert.equal((redirRes as any).code, 'SSRF_URL_BLOCKED');
 
-    // crawl-article blocks decimal IP & 302 redirect to metadata IP
+    // Retired crawl-article, ingest-upcoming-games & upload-icon endpoints permanently deleted (401 unauth -> 410 authed)
     const harness = createProdSchemaD1Harness();
     const db = harness.db as unknown as D1Database;
     try {
-      const decRes = await crawlArticleHandler({
-        request: new Request(`${ORIGIN}/api/crawl-article`, {
+      const noopCtxP2: any = { waitUntil: () => {}, passThroughOnException: () => {} };
+      const unauthRes = await worker.fetch(
+        new Request(`${ORIGIN}/api/crawl-article`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: 'http://2130706433/secret' }),
+        }),
+        { DB: db, ADMIN_API_KEY: ADMIN_KEY } as any,
+        noopCtxP2
+      );
+      assert.equal(unauthRes.status, 401);
+      const authedRes = await worker.fetch(
+        new Request(`${ORIGIN}/api/crawl-article`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY },
           body: JSON.stringify({ url: 'http://2130706433/secret' }),
         }),
-        env: { DB: db, ADMIN_API_KEY: ADMIN_KEY },
-      });
-      assert.equal(decRes.status, 400);
-
-      const crawlRedirRes = await crawlArticleHandler({
-        request: new Request(`${ORIGIN}/api/crawl-article`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Admin-Key': ADMIN_KEY },
-          body: JSON.stringify({ url: 'https://news.example.com/post' }),
-        }),
-        env: { DB: db, ADMIN_API_KEY: ADMIN_KEY },
-        dnsFetchImpl: (async (u: any) =>
-          String(u).includes('type=A') ? Response.json({ Answer: [{ type: 1, data: '93.184.216.34' }] }) : Response.json({ Answer: [] })) as any,
-        fetchImpl: (async () =>
-          new Response(null, { status: 302, headers: { Location: 'http://169.254.169.254/latest/' } })) as any,
-      });
-      assert.equal(crawlRedirRes.status, 400);
-      const crawlRedirJson: any = await crawlRedirRes.json();
-      assert.equal(crawlRedirJson.code, 'SSRF_REDIRECT_BLOCKED');
-
-      // Source guards for ingest-upcoming-games & upload-icon using safeFetchExternalBytes + maxRedirects: 0
-      const ingestSrc = fs.readFileSync(path.join(process.cwd(), 'functions/api/crawler/ingest-upcoming-games.ts'), 'utf8');
-      const uploadSrc = fs.readFileSync(path.join(process.cwd(), 'functions/api/games/upload-icon.ts'), 'utf8');
-      assert.ok(ingestSrc.includes('safeFetchExternalBytes') && ingestSrc.includes('maxRedirects: 0'));
-      assert.ok(uploadSrc.includes('safeFetchExternalBytes') && uploadSrc.includes('maxRedirects: 0'));
+        { DB: db, ADMIN_API_KEY: ADMIN_KEY } as any,
+        noopCtxP2
+      );
+      assert.equal(authedRes.status, 410);
+      assert.equal(fs.existsSync(path.join(process.cwd(), 'functions/api/crawler/ingest-upcoming-games.ts')), false);
+      assert.equal(fs.existsSync(path.join(process.cwd(), 'functions/api/games/upload-icon.ts')), false);
     } finally {
       harness.raw.close();
     }

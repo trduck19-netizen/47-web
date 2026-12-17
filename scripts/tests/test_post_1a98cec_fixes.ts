@@ -389,7 +389,7 @@ async function run() {
     assert.ok(readRepo('src/App.tsx').includes("path.startsWith('/vi/admin')"));
     assert.ok(readRepo('src/services/homepageSectionsService.ts').includes("path === '/vi/admin'"));
     assert.ok(readRepo('src/services/marketingService.ts').includes("path === '/vi/admin'"));
-    assert.ok(readRepo('src/admin/modules/FreeCodesModule.tsx').includes('data-testid="free-codes-scope-banner"'));
+    assert.equal(fs.existsSync(path.join(process.cwd(), 'src/admin/modules/FreeCodesModule.tsx')), false, 'Retired FreeCodesModule must stay deleted');
   });
 
   // -------------------------------------------------------------------------
