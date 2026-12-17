@@ -13,24 +13,24 @@ Ephemeral Test Entities (Rule 7 — deleted in D1 immediately after verification
 - URL: https://universal-mall-shop.pages.dev/tai-khoan (VI)
 - Signed in as Buyer -> waited 2.5s for /api/sync-lite & /api/auth/me:
   Observed H2="__TEST_VERIFY__ Buyer 464638", Email="__test_verify_prod_b01_464638@example.com", Topbar="__TEST_VERIFY__ Buyer 464638" (Shot: 01_prod_a1_buyer_before_switch.webp).
-- Clicked "Hồ Sơ & Bảo Mật" -> "Đăng Xuất":
-  Observed toast "Đã đăng xuất tài khoản an toàn" & login CTA "Đăng Nhập / Đăng Ký".
+- Clicked "Ho So & Bao Mat" -> "Dang Xuat":
+  Observed toast "Da dang xuat tai khoan an toan" & login CTA "Dang Nhap / Dang Ky".
 - Signed in as Seller -> waited 1s WITHOUT reload:
   Observed H2="__TEST_VERIFY__ Seller 464638", Email="__test_verify_prod_s01_464638@example.com", Topbar="__TEST_VERIFY__ Seller 464638".
 - Executed page.reload() on /tai-khoan -> waited 2.5s:
   Observed H2="__TEST_VERIFY__ Seller 464638", Email="__test_verify_prod_s01_464638@example.com", Topbar="__TEST_VERIFY__ Seller 464638" (PERSISTED, 0 revert to Buyer).
 - Navigated to https://universal-mall-shop.pages.dev/seller:
-  Observed Seller Center dashboard rendered cleanly for "__TEST_VERIFY__ MoMo Shop 464638" (ACTIVE, Chủ Gian Hàng; NOT onboarding) (Shot: 02_prod_a1_seller_after_reload_portal.webp).
+  Observed Seller Center dashboard rendered cleanly for "__TEST_VERIFY__ MoMo Shop 464638" (ACTIVE, Chu Gian Hang; NOT onboarding) (Shot: 02_prod_a1_seller_after_reload_portal.webp).
 
 [STEP 2] SePay In-App Modal, Seller MoMo Badge & Modal, A6 3-Code Paste, Bilingual /en/seller#/sepay
 - URL: https://universal-mall-shop.pages.dev/seller#/sepay (VI):
-  Clicked "Tạo khóa ngay" -> opened in-app dialog "Xác Nhận Xoay Khóa Webhook SePay" (nativeDialogTriggered=false) -> cancelled via "Hủy" (Shot: 03_prod_sepay_modal.webp).
-- Switched to "Ví MoMo Business" tab:
-  Observed tx 9046463801 (ORD-TV-DUP-464638) displaying badge "CẦN HOÀN TIỀN" and button "Hoàn MoMo 1-Click" -> clicked -> opened "Hoàn Tiền MoMo Business 1-Click" modal (Shot: 04_prod_seller_momo_refund_modal.webp) -> cancelled via "Hủy".
+  Clicked "Tao khoa ngay" -> opened in-app dialog "Xac Nhan Xoay Khoa Webhook SePay" (nativeDialogTriggered=false) -> cancelled via "Huy" (Shot: 03_prod_sepay_modal.webp).
+- Switched to "Vi MoMo Business" tab:
+  Observed tx 9046463801 (ORD-TV-DUP-464638) displaying badge "CAN HOAN TIEN" and button "Hoan MoMo 1-Click" -> clicked -> opened "Hoan Tien MoMo Business 1-Click" modal (Shot: 04_prod_seller_momo_refund_modal.webp) -> cancelled via "Huy".
 - URL: https://universal-mall-shop.pages.dev/seller#/codes (A6 Multiline Paste):
-  Selected "__TEST_VERIFY__ Pass 1K 464638" -> opened "Nạp Thêm Mã Vào Kho" -> pasted 3 lines (PASTE-PROD-01, PASTE-PROD-02, PASTE-PROD-03).
-  Observed live preview text "Hệ thống sẽ nạp 3 mã" + 3 preview chips (Shot: 05_prod_a6_3code_preview.webp).
-  Clicked "Nạp Kho Ngay" -> HTTP 201 Created; product stock incremented from 1 to 4.
+  Selected "__TEST_VERIFY__ Pass 1K 464638" -> opened "Nap Them Ma Vao Kho" -> pasted 3 lines (PASTE-PROD-01, PASTE-PROD-02, PASTE-PROD-03).
+  Observed live preview text "He thong se nap 3 ma" + 3 preview chips (Shot: 05_prod_a6_3code_preview.webp).
+  Clicked "Nap Kho Ngay" -> HTTP 201 Created; product stock incremented from 1 to 4.
 - URL: https://universal-mall-shop.pages.dev/en/seller#/sepay (EN):
   Verified English UI rendering cleanly with overflowPx=0 (htmlWidth <= 1366) & confirmed MoMo tab + REFUND REQUIRED / 1-Click MoMo Refund in English (Shot: 06_prod_en_seller_momo.webp captured on VietQR tab before switching; text audit on MoMo tab confirmed "REFUND REQUIRED" / "1-Click MoMo Refund").
 
@@ -41,15 +41,15 @@ Ephemeral Test Entities (Rule 7 — deleted in D1 immediately after verification
 
 [STEP 4] Checkout "Mua Ngay" (ProductCheckoutModal) 200d & 1,000d + Live MoMo IPN Settlement
 - 4a (__TEST_VERIFY__ Pass 200d 464638 via Mall Storefront "Mua Ngay"):
-  Observed ProductCheckoutModal showing "Ví MoMo Shop (200đ)" visible AND disabled=true, plus hint "MoMo yêu cầu tối thiểu 1.000đ — vui lòng chọn Ví Core cho đơn dưới 1.000đ." (no false "chỉ hỗ trợ Ví Core" notice) (Shot: 08_prod_mua_ngay_200d_momo_disabled.webp).
+  Observed ProductCheckoutModal showing "Vi MoMo Shop (200d)" visible AND disabled=true, plus hint "MoMo yeu cau toi thieu 1.000d — vui long chon Vi Core cho don duoi 1.000d." (no false "chi ho tro Vi Core" notice) (Shot: 08_prod_mua_ngay_200d_momo_disabled.webp).
 - 4b (__TEST_VERIFY__ Pass 1K 464638 via Mall Storefront "Mua Ngay"):
-  Selected "Ví MoMo Shop (1.000đ)" -> clicked "Thanh Toán Ví MoMo Shop".
+  Selected "Vi MoMo Shop (1.000d)" -> clicked "Thanh Toan Vi MoMo Shop".
   - POST /api/seller-orders/multi -> HTTP 200 OK (parentOrderId=spord_1796203947408_ptg5m, parent_order_code=CGM-P-947408-XYI, orderRef=SHP-QR-947408-E5D519, childOrderId=sord_1796203947408_0_wy44).
-  - POST /api/seller-orders/multi/spord_1796203947408_ptg5m/gateway-init (from Cloudflare HKG Edge) -> HTTP 502 {"success":false,"error":"MoMo từ chối khởi tạo giao dịch (HTTP 403).","result_code":403,"fallback_methods":["CORE"]} because upstream test-payment.momo.vn nginx rejects Cloudflare HKG datacenter egress IPs with HTML 403 (whereas VN local Wrangler egress generated real payUrl https://test-payment.momo.vn/v2/gateway/pay?... cleanly in momo_a1_and_seller_refund_02_12). UI cleanly rendered structured fallback error (Shot: 09_prod_mua_ngay_1k_momo_403_upstream.webp).
+  - POST /api/seller-orders/multi/spord_1796203947408_ptg5m/gateway-init (from Cloudflare HKG Edge) -> HTTP 502 {"success":false,"error":"MoMo tu choi khoi tao giao dich (HTTP 403).","result_code":403,"fallback_methods":["CORE"]} because upstream test-payment.momo.vn nginx rejects Cloudflare HKG datacenter egress IPs with HTML 403 (whereas VN local Wrangler egress generated real payUrl https://test-payment.momo.vn/v2/gateway/pay?... cleanly in momo_a1_and_seller_refund_02_12). UI cleanly rendered structured fallback error (Shot: 09_prod_mua_ngay_1k_momo_403_upstream.webp).
 - 4c Signed MoMo Sandbox IPN on LIVE Production Order (SHP-QR-947408-E5D519):
   - GET /api/auth/me verified headers: Cache-Control="no-cache, no-store, must-revalidate", X-Build-Id="c11a968".
   - POST https://universal-mall-shop.pages.dev/api/webhooks/momo/seller/sel_1796203466586_1azls (amount=1000, transId=9046463899, valid HMAC-SHA256) -> HTTP 200 OK:
-    {"success":true,"resultCode":0,"status":"COMPLETED","message":"MoMo thành công 1.000đ (1 đơn, phí cổng shop chịu: 15đ).","gateway_trans_id":"9046463899","gateway_fee_vnd":15,"matched_order_ids":["sord_1796203947408_0_wy44"]}
+    {"success":true,"resultCode":0,"status":"COMPLETED","message":"MoMo thanh cong 1.000d (1 don, phi cong shop chiu: 15d).","gateway_trans_id":"9046463899","gateway_fee_vnd":15,"matched_order_ids":["sord_1796203947408_0_wy44"]}
   - GET /api/seller-orders/multi/spord_1796203947408_ptg5m -> parent.status="PAID", gateway_fee_core=15, child_orders[0].status="PAID", payment_method="MOMO_DIRECT", delivered_code="TV1K-464638-01", pending_manual_code=false.
   - GET /api/seller/momo/transactions -> logged SUCCESS row id="smmtx_1796204138055_y828q", gateway_trans_id="9046463899", amount_vnd=1000, gateway_fee_vnd=15.
 

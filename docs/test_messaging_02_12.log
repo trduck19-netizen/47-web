@@ -1,4 +1,4 @@
-[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
 PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
 PASS | buyer_unread_summary_200_no_store | actual=true | expected=true

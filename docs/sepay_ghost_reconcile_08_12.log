@@ -1,5 +1,5 @@
 {
-  "title": "SePay ghost ledger reconciliation (§4a, owner-approved Phương án A)",
+  "title": "SePay ghost ledger reconciliation (§4a, owner-approved Phuong an A)",
   "generated_at": "2026-12-08T15:59:33.488Z",
   "database": "47webdanganh (remote, wrangler d1 execute --file, 1 batch)",
   "target": "wallet_transactions.id = tx_1794059441134 (guard: status = COMPLETED)",

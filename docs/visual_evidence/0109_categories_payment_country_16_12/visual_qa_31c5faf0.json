@@ -28,13 +28,13 @@
           }
         ],
         "categoryTilesCount": 10,
-        "categoryHeaderSubtitle": "(10 Danh Mục Số Chính Hãng)",
+        "categoryHeaderSubtitle": "(10 Danh Muc So Chinh Hang)",
         "hasFilterBar": true,
         "filterSvgs": 3,
         "filterChips": [
-          "Tất cả quốc gia",
-          "Toàn cầu",
-          "Việt Nam1"
+          "Tat ca quoc gia",
+          "Toan cau",
+          "Viet Nam1"
         ],
         "filterBarMaxClipRightPx": 0,
         "garbledMatches": 0,
@@ -114,13 +114,13 @@
           }
         ],
         "categoryTilesCount": 10,
-        "categoryHeaderSubtitle": "(10 Danh Mục Số Chính Hãng)",
+        "categoryHeaderSubtitle": "(10 Danh Muc So Chinh Hang)",
         "hasFilterBar": true,
         "filterSvgs": 3,
         "filterChips": [
-          "Tất cả quốc gia",
-          "Toàn cầu",
-          "Việt Nam1"
+          "Tat ca quoc gia",
+          "Toan cau",
+          "Viet Nam1"
         ],
         "filterBarMaxClipRightPx": 0,
         "garbledMatches": 0,
@@ -199,7 +199,7 @@
         },
         {
           "code": "vi",
-          "text": "Tiếng Việt · Vietnamese",
+          "text": "Tieng Viet · Vietnamese",
           "hasSvg": true
         },
         {
@@ -209,7 +209,7 @@
         },
         {
           "code": "ru",
-          "text": "Русский · Russian",
+          "text": "Русскии · Russian",
           "hasSvg": true
         },
         {
@@ -229,7 +229,7 @@
         },
         {
           "code": "vi",
-          "text": "Tiếng Việt · Vietnamese",
+          "text": "Tieng Viet · Vietnamese",
           "hasSvg": true
         },
         {
@@ -239,7 +239,7 @@
         },
         {
           "code": "ru",
-          "text": "Русский · Russian",
+          "text": "Русскии · Russian",
           "hasSvg": true
         }
       ]

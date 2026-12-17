@@ -9,35 +9,35 @@ v22.23.5
 > node scripts/build.cjs --require-clean
 
 🛡️ 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
-🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động chuỗi tiếng Việt ghi cứng...
+🛡️  [I18N GUARD SCANNER] Khoi chay may kiem tu dong chuoi tieng Viet ghi cung...
    Timestamp: 2026-12-03T18:14:14.825Z — Batch: Dot 20 Trang Chu (24/11/2026)
-   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] Đang quét 50 file giao diện cốt lõi (Web Khách & Bảng Quản Trị)...
-   [DANH SÁCH FILE QUÉT]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx
-✅ [I18N SCANNER PASSED] Đã quét sạch 50 file giao diện.
-   🎉 0 chuỗi tiếng Việt ghi cứng ngoài từ điển! Sẵn sàng cho quy trình build & deploy.
+   [PHAM VI DA NGON NGU CHUAN] Dang quet 50 file giao dien cot loi (Web Khach & Bang Quan Tri)...
+   [DANH SACH FILE QUET]: src/App.tsx, src/components/FloatingAnnouncement.tsx, src/components/MarketingNotificationToast.tsx, src/components/mall/UniversalMallView.tsx, src/components/seller/SellerCenterView.tsx, src/admin/AdminApp.tsx, src/admin/components/AdminSidebar.tsx, src/admin/components/AdminTopbar.tsx, src/admin/components/MultiLineAnalyticsChart.tsx, src/admin/components/RecentBalanceChangesWidget.tsx, src/admin/components/ui/DataTable.tsx, src/admin/modules/DashboardModule.tsx, src/admin/modules/OrdersModule.tsx, src/admin/modules/MembersModule.tsx, src/admin/modules/HomepageSectionsModule.tsx, src/components/ProductDetailModal.tsx, src/components/ProductCheckoutModal.tsx, src/components/PackageShareModal.tsx, src/components/ProductReviewsSection.tsx, src/components/AuthModal.tsx, src/admin/modules/SupplierConnectorsModule.tsx, src/admin/modules/InterShopAffiliateModule.tsx, src/admin/modules/SellerSepayGatewayModule.tsx, src/admin/modules/BrandIdentityModule.tsx, src/components/seller/SellerAffiliateManager.tsx, src/components/seller/SellerSepayManager.tsx, src/components/seller/SellerPortalApp.tsx, src/components/seller/SellerPortalSidebar.tsx, src/components/seller/SellerPortalTopbar.tsx, src/components/seller/SellerOnboardingLanding.tsx, src/components/seller/PublicStoreView.tsx, src/components/seller/SellerStorefrontStudio.tsx, src/components/seller/SellerProductGalleryUploader.tsx, src/components/seller/SellerProductEditorModal.tsx, src/components/seller/SellerVouchersManager.tsx, src/components/cart/CartDrawerModal.tsx, src/components/chat/ChatThreadPane.tsx, src/components/chat/ChatSettingsPopover.tsx, src/components/chat/ConversationContextPanel.tsx, src/components/chat/MessagesCenterView.tsx, src/components/chat/QuickChatWidget.tsx, src/components/seller/SellerMessagesTab.tsx, src/components/seller/SellerDailyBillingManager.tsx, src/admin/modules/MessagesModule.tsx, src/admin/modules/AdminDailyBillingSubPanel.tsx, src/admin/modules/ScamRiskModule.tsx, src/admin/modules/AdminMomoGatewayPanel.tsx, src/components/seller/SellerMomoPanel.tsx, src/admin/components/AdminTrustDrawer.tsx, src/components/ShopRiskBanner.tsx
+✅ [I18N SCANNER PASSED] Da quet sach 50 file giao dien.
+   🎉 0 chuoi tieng Viet ghi cung ngoai tu dien! San sang cho quy trinh build & deploy.
 
 🔍 0.5. Running TypeScript Type Check on Homepage Sections (tsc --noEmit)...
 🛡️ 0.6. Running Pre-build Asset & Media Budget Check (Lean Guard)...
 ================================================================================
-🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [PRE] | Thư mục gốc: C:\4 Antigravity all\47 web da nganh
+🛡️  LEAN GUARD SCANNER — HE THONG GIAM SAT NGAN SACH KICH THUOC DU AN
+   Che do kiem tra: [PRE] | Thu muc goc: C:\4 Antigravity all\47 web da nganh
 ================================================================================
 
-🔍 [STAGE: PRE-BUILD] Đang quét tài nguyên Media & Dữ liệu tĩnh...
-   📁 Kho ảnh Game Icons: 2386 files, dung lượng: 28.42 MB
-   ✅ [Check 1 PASS] Kho ảnh game_icons đạt chuẩn ngân sách (< 32.00 MB).
-   ✅ [Check 2 PASS] Không có ảnh trùng lặp phần mở rộng (Zero extension collisions).
-   ✅ [Check 3 PASS] 100% icon game đạt chuẩn dung lượng (<= 200 KB).
-   ✅ [Check 4 PASS] Tất cả 2417 ảnh trong public/ đều nằm trong ngân sách cho phép.
-   ✅ [Check 5 PASS] Không có tệp dữ liệu tĩnh nặng trái phép trong src/data/.
+🔍 [STAGE: PRE-BUILD] Dang quet tai nguyen Media & Du lieu tinh...
+   📁 Kho anh Game Icons: 2386 files, dung luong: 28.42 MB
+   ✅ [Check 1 PASS] Kho anh game_icons dat chuan ngan sach (< 32.00 MB).
+   ✅ [Check 2 PASS] Khong co anh trung lap phan mo rong (Zero extension collisions).
+   ✅ [Check 3 PASS] 100% icon game dat chuan dung luong (<= 200 KB).
+   ✅ [Check 4 PASS] Tat ca 2417 anh trong public/ deu nam trong ngan sach cho phep.
+   ✅ [Check 5 PASS] Khong co tep du lieu tinh nang trai phep trong src/data/.
 
 --------------------------------------------------------------------------------
-📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
-   - Bài kiểm tra đạt (PASS): 5
-   - Cảnh báo (WARNINGS):   0
-   - Vi phạm chặn (FAILURES): 0
+📊 BAO CAO KET QUA KIEM TRA LEAN GUARD:
+   - Bai kiem tra dat (PASS): 5
+   - Canh bao (WARNINGS):   0
+   - Vi pham chan (FAILURES): 0
 
-🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
+🎉 [LEAN GUARD PASSED] Toan bo ngan sach kich thuoc he thong dat chuan 100%!
 ================================================================================
 📦 1. Building Vite Frontend...
 vite v5.4.21 building for production...
@@ -176,25 +176,25 @@ Done in 163ms
    _routes.json copied to dist/_routes.json
 🛡️ 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
 ================================================================================
-🛡️  LEAN GUARD SCANNER — HỆ THỐNG GIÁM SÁT NGÂN SÁCH KÍCH THƯỚC DỰ ÁN
-   Chế độ kiểm tra: [POST] | Thư mục gốc: C:\4 Antigravity all\47 web da nganh
+🛡️  LEAN GUARD SCANNER — HE THONG GIAM SAT NGAN SACH KICH THUOC DU AN
+   Che do kiem tra: [POST] | Thu muc goc: C:\4 Antigravity all\47 web da nganh
 ================================================================================
 
-🔍 [STAGE: POST-BUILD] Đang quét đầu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (571.41 KB) duy trì mức tối ưu (< 600 KB).
-   ✅ [Check 6.2 PASS] Tất cả các component chunks khác đều nằm trong ngân sách (< 650 KB).
+🔍 [STAGE: POST-BUILD] Dang quet dau ra Vite & Cloudflare Edge Worker bundle...
+   ✅ [Check 6.1 PASS] Chunk AdminApp (571.41 KB) duy tri muc toi uu (< 600 KB).
+   ✅ [Check 6.2 PASS] Tat ca cac component chunks khac deu nam trong ngan sach (< 650 KB).
    ⚡ Edge Worker Bundle (dist/_worker.js): 7.89 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (7.89 MB) đạt chuẩn tinh gọn tối ưu (<= 10.00 MB).
-   📦 Tổng dung lượng thư mục phân phối dist/: 70.72 MB
-   ✅ [Check 8 PASS] Thư mục dist/ (70.72 MB) đạt chuẩn phân phối tối ưu (<= 85.00 MB).
+   ✅ [Check 7 PASS] Edge Worker Bundle (7.89 MB) dat chuan tinh gon toi uu (<= 10.00 MB).
+   📦 Tong dung luong thu muc phan phoi dist/: 70.72 MB
+   ✅ [Check 8 PASS] Thu muc dist/ (70.72 MB) dat chuan phan phoi toi uu (<= 85.00 MB).
 
 --------------------------------------------------------------------------------
-📊 BÁO CÁO KẾT QUẢ KIỂM TRA LEAN GUARD:
-   - Bài kiểm tra đạt (PASS): 4
-   - Cảnh báo (WARNINGS):   0
-   - Vi phạm chặn (FAILURES): 0
+📊 BAO CAO KET QUA KIEM TRA LEAN GUARD:
+   - Bai kiem tra dat (PASS): 4
+   - Canh bao (WARNINGS):   0
+   - Vi pham chan (FAILURES): 0
 
-🎉 [LEAN GUARD PASSED] Toàn bộ ngân sách kích thước hệ thống đạt chuẩn 100%!
+🎉 [LEAN GUARD PASSED] Toan bo ngan sach kich thuoc he thong dat chuan 100%!
 ================================================================================
 ✅ Build completed successfully with active Cloudflare Edge Worker bundle (dist/_worker.js)!
 

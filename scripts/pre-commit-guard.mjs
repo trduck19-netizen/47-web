@@ -153,6 +153,21 @@ export function runPreCommitGuard(options = {}) {
     errors.push(...reportIntegrity.errors);
   }
 
+  // 8. English-First Codebase Guard (zero Vietnamese diacritics outside 7 allowlisted VI locale packs)
+  const skipNoVietnameseProcess = Boolean(options.skipNoVietnameseProcess);
+  const noViScript = path.join(rootDir, 'scripts', 'check-no-vietnamese.mjs');
+  if (!skipNoVietnameseProcess && fs.existsSync(noViScript)) {
+    const noVi = spawnSync(process.execPath, [noViScript, '--summary'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    summary.noVietnameseGuard = noVi.status === 0 ? 'PASS' : 'FAIL';
+    if (noVi.status !== 0) {
+      errors.push(`English-first guard (check:no-vietnamese) failed:\n${(noVi.stdout || '') + (noVi.stderr || '')}`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,

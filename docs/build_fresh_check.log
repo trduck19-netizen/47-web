@@ -1,34 +1,34 @@
-뿯붿붿뿯붿붿 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
-붿뿯붿붿  [I18N GUARD SCANNER] Kh뿯ẽi ch뿯ẽy m뿯½y ki뿯ẽm t뿯ẽ đ뿯ẽng chu뿯ẽi ti뿯ẽng Vi뿯ẽt ghi c뿯ẽng...
+뿯붿붿뿯붿붿 0. Scanning UI code for hardcoded Vietnamese strings (i18n Guard)...
+붿뿯붿붿  [I18N GUARD SCANNER] Kh뿯ei ch뿯ey m뿯½y ki뿯em t뿯e d뿯eng chu뿯ei ti뿯eng Vi뿯et ghi c뿯eng...
    Timestamp: 2026-11-24T14:37:12.868Z — Batch: Dot 20 Trang Chu (24/11/2026)
-   [PH뿯ẽM VI ĐA NG뿯½N NG뿯ẽ CHU뿯ẽN] Đang qu뿯½t 18 file giao di뿯ẽn c뿯ẽt l뿯½i (Web Kh뿯½ch & B뿯ẽng Qu뿯ẽn Tr뿯ẽ)...
-✅ [I18N SCANNER PASSED] Đ뿯½ qu뿯½t s뿯ẽch 18 file giao di뿯ẽn.
-   �붿 0 chu뿯ẽi ti뿯ẽng Vi뿯ẽt ghi c뿯ẽng ngo뿯½i t뿯ẽ đi뿯ẽn! S뿯ẽn s뿯½ng cho quy tr뿯½nh build & deploy.
+   [PH뿯eM VI DA NG뿯½N NG뿯e CHU뿯eN] Dang qu뿯½t 18 file giao di뿯en c뿯et l뿯½i (Web Kh뿯½ch & B뿯eng Qu뿯en Tr뿯e)...
+✅ [I18N SCANNER PASSED] D뿯½ qu뿯½t s뿯ech 18 file giao di뿯en.
+   �붿 0 chu뿯ei ti뿯eng Vi뿯et ghi c뿯eng ngo뿯½i t뿯e di뿯en! S뿯en s뿯½ng cho quy tr뿯½nh build & deploy.
 
-붿붿 0.5. Running TypeScript Type Check on Homepage Sections (tsc --noEmit)...
-붿뿯붿붿 0.6. Running Pre-build Asset & Media Budget Check (Lean Guard)...
+붿붿 0.5. Running TypeScript Type Check on Homepage Sections (tsc --noEmit)...
+붿뿯붿붿 0.6. Running Pre-build Asset & Media Budget Check (Lean Guard)...
 ================================================================================
-붿뿯붿붿  LEAN GUARD SCANNER — H뿯ẽ TH뿯ẽNG GI뿯½M S뿯½T NG뿯½N S뿯½CH K뿯½CH TH뿯ƽ뿯ẽC D뿯ẽ 뿯½N
-   Ch뿯ẽ đ뿯ẽ ki뿯ẽm tra: [PRE] | Th뿯ƽ m뿯ẽc g뿯ẽc: C:\4 Antigravity all\47 web da nganh
+붿뿯붿붿  LEAN GUARD SCANNER — H뿯e TH뿯eNG GI뿯½M S뿯½T NG뿯½N S뿯½CH K뿯½CH TH뿯ƽ뿯eC D뿯e 뿯½N
+   Ch뿯e d뿯e ki뿯em tra: [PRE] | Th뿯ƽ m뿯ec g뿯ec: C:\4 Antigravity all\47 web da nganh
 ================================================================================
 
-붿붿 [STAGE: PRE-BUILD] Đang qu뿯½t t뿯½i nguy뿯½n Media & D뿯ẽ li뿯ẽu tĩnh...
-   붿뿯붿 Kho 뿯ẽnh Game Icons: 2385 files, dung l뿯ƽ뿯ẽng: 28.42 MB
-   ✅ [Check 1 PASS] Kho 뿯ẽnh game_icons đ뿯ẽt chu뿯ẽn ng뿯½n s뿯½ch (< 32.00 MB).
-   ✅ [Check 2 PASS] Kh뿯½ng c뿯½ 뿯ẽnh tr뿯½ng l뿯ẽp ph뿯ẽn m뿯ẽ r뿯ẽng (Zero extension collisions).
-   ✅ [Check 3 PASS] 100% icon game đ뿯ẽt chu뿯ẽn dung l뿯ƽ뿯ẽng (<= 200 KB).
-   ✅ [Check 4 PASS] T뿯ẽt c뿯ẽ 2416 뿯ẽnh trong public/ đ뿯ẽu n뿯ẽm trong ng뿯½n s뿯½ch cho ph뿯½p.
-   ✅ [Check 5 PASS] Kh뿯½ng c뿯½ t뿯ẽp d뿯ẽ li뿯ẽu tĩnh n뿯ẽng tr뿯½i ph뿯½p trong src/data/.
+붿붿 [STAGE: PRE-BUILD] Dang qu뿯½t t뿯½i nguy뿯½n Media & D뿯e li뿯eu tinh...
+   붿뿯붿 Kho 뿯enh Game Icons: 2385 files, dung l뿯ƽ뿯eng: 28.42 MB
+   ✅ [Check 1 PASS] Kho 뿯enh game_icons d뿯et chu뿯en ng뿯½n s뿯½ch (< 32.00 MB).
+   ✅ [Check 2 PASS] Kh뿯½ng c뿯½ 뿯enh tr뿯½ng l뿯ep ph뿯en m뿯e r뿯eng (Zero extension collisions).
+   ✅ [Check 3 PASS] 100% icon game d뿯et chu뿯en dung l뿯ƽ뿯eng (<= 200 KB).
+   ✅ [Check 4 PASS] T뿯et c뿯e 2416 뿯enh trong public/ d뿯eu n뿯em trong ng뿯½n s뿯½ch cho ph뿯½p.
+   ✅ [Check 5 PASS] Kh뿯½ng c뿯½ t뿯ep d뿯e li뿯eu tinh n뿯eng tr뿯½i ph뿯½p trong src/data/.
 
 --------------------------------------------------------------------------------
-붿뿯붿 B뿯½O C뿯½O K뿯ẽT QU뿯ẽ KI뿯ẽM TRA LEAN GUARD:
-   - B뿯½i ki뿯ẽm tra đ뿯ẽt (PASS): 5
-   - C뿯ẽnh b뿯½o (WARNINGS):   0
-   - Vi ph뿯ẽm ch뿯ẽn (FAILURES): 0
+붿뿯붿 B뿯½O C뿯½O K뿯eT QU뿯e KI뿯eM TRA LEAN GUARD:
+   - B뿯½i ki뿯em tra d뿯et (PASS): 5
+   - C뿯enh b뿯½o (WARNINGS):   0
+   - Vi ph뿯em ch뿯en (FAILURES): 0
 
-�붿 [LEAN GUARD PASSED] To뿯½n b뿯ẽ ng뿯½n s뿯½ch k뿯½ch th뿯ƽ뿯ẽc h뿯ẽ th뿯ẽng đ뿯ẽt chu뿯ẽn 100%!
+�붿 [LEAN GUARD PASSED] To뿯½n b뿯e ng뿯½n s뿯½ch k뿯½ch th뿯ƽ뿯ec h뿯e th뿯eng d뿯et chu뿯en 100%!
 ================================================================================
-붿뿯붿 1. Building Vite Frontend...
+붿뿯붿 1. Building Vite Frontend...
 [36mvite v5.4.21 [32mbuilding for production...[36m[39m
 transforming...
 [32m✓[39m 2393 modules transformed.
@@ -155,36 +155,36 @@ computing gzip size...
 [2mdist/[22m[36massets/seed-news-fallback-CyezkEkv.js          [39m[1m[2m884.33 kB[22m[1m[22m[2m │ gzip: 185.96 kB[22m
 [2mdist/[22m[36massets/CrawlerModule-B0-5tPNI.js               [39m[1m[2m971.60 kB[22m[1m[22m[2m │ gzip: 179.91 kB[22m
 [32m✓ built in 28.38s[39m
-뿯⚽ 2. Compiling Cloudflare Pages Edge Worker bundle...
-뿯⚽붿 [Build Warning] Git working tree has uncommitted changes! Active HEAD is 1cf973b. If this is a release build, 
+뿯⚽ 2. Compiling Cloudflare Pages Edge Worker bundle...
+뿯⚽붿 [Build Warning] Git working tree has uncommitted changes! Active HEAD is 1cf973b. If this is a release build, 
 commit first before deploying.
-   붿뿯붿붿 Injected Build ID: 1cf973b (2026-11-24T14:37:52.864Z)
+   붿뿯붿붿 Injected Build ID: 1cf973b (2026-11-24T14:37:52.864Z)
 
   dist\_worker.js  6.3mb
 
 Done in 344ms
-붿뿯붿 3. Ensuring _routes.json in dist/ ...
+붿뿯붿 3. Ensuring _routes.json in dist/ ...
    _routes.json copied to dist/_routes.json
-붿뿯붿붿 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
+붿뿯붿붿 4. Running Post-build Chunk & Worker Budget Check (Lean Guard)...
 ================================================================================
-붿뿯붿붿  LEAN GUARD SCANNER — H뿯ẽ TH뿯ẽNG GI뿯½M S뿯½T NG뿯½N S뿯½CH K뿯½CH TH뿯ƽ뿯ẽC D뿯ẽ 뿯½N
-   Ch뿯ẽ đ뿯ẽ ki뿯ẽm tra: [POST] | Th뿯ƽ m뿯ẽc g뿯ẽc: C:\4 Antigravity all\47 web da nganh
+붿뿯붿붿  LEAN GUARD SCANNER — H뿯e TH뿯eNG GI뿯½M S뿯½T NG뿯½N S뿯½CH K뿯½CH TH뿯ƽ뿯eC D뿯e 뿯½N
+   Ch뿯e d뿯e ki뿯em tra: [POST] | Th뿯ƽ m뿯ec g뿯ec: C:\4 Antigravity all\47 web da nganh
 ================================================================================
 
-붿붿 [STAGE: POST-BUILD] Đang qu뿯½t đ뿯ẽu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (562.85 KB) duy tr뿯½ m뿯ẽc t뿯ẽi 뿯ƽu (< 600 KB).
-   ✅ [Check 6.2 PASS] T뿯ẽt c뿯ẽ c뿯½c component chunks kh뿯½c đ뿯ẽu n뿯ẽm trong ng뿯½n s뿯½ch (< 650 KB).
-   뿯⚽ Edge Worker Bundle (dist/_worker.js): 6.34 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (6.34 MB) đ뿯ẽt chu뿯ẽn tinh g뿯ẽn t뿯ẽi 뿯ƽu (<= 10.00 MB).
-   붿뿯붿 T뿯ẽng dung l뿯ƽ뿯ẽng th뿯ƽ m뿯ẽc ph뿯½n ph뿯ẽi dist/: 68.25 MB
-   ✅ [Check 8 PASS] Th뿯ƽ m뿯ẽc dist/ (68.25 MB) đ뿯ẽt chu뿯ẽn ph뿯½n ph뿯ẽi t뿯ẽi 뿯ƽu (<= 85.00 MB).
+붿붿 [STAGE: POST-BUILD] Dang qu뿯½t d뿯eu ra Vite & Cloudflare Edge Worker bundle...
+   ✅ [Check 6.1 PASS] Chunk AdminApp (562.85 KB) duy tr뿯½ m뿯ec t뿯ei 뿯ƽu (< 600 KB).
+   ✅ [Check 6.2 PASS] T뿯et c뿯e c뿯½c component chunks kh뿯½c d뿯eu n뿯em trong ng뿯½n s뿯½ch (< 650 KB).
+   뿯⚽ Edge Worker Bundle (dist/_worker.js): 6.34 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (6.34 MB) d뿯et chu뿯en tinh g뿯en t뿯ei 뿯ƽu (<= 10.00 MB).
+   붿뿯붿 T뿯eng dung l뿯ƽ뿯eng th뿯ƽ m뿯ec ph뿯½n ph뿯ei dist/: 68.25 MB
+   ✅ [Check 8 PASS] Th뿯ƽ m뿯ec dist/ (68.25 MB) d뿯et chu뿯en ph뿯½n ph뿯ei t뿯ei 뿯ƽu (<= 85.00 MB).
 
 --------------------------------------------------------------------------------
-붿뿯붿 B뿯½O C뿯½O K뿯ẽT QU뿯ẽ KI뿯ẽM TRA LEAN GUARD:
-   - B뿯½i ki뿯ẽm tra đ뿯ẽt (PASS): 4
-   - C뿯ẽnh b뿯½o (WARNINGS):   0
-   - Vi ph뿯ẽm ch뿯ẽn (FAILURES): 0
+붿뿯붿 B뿯½O C뿯½O K뿯eT QU뿯e KI뿯eM TRA LEAN GUARD:
+   - B뿯½i ki뿯em tra d뿯et (PASS): 4
+   - C뿯enh b뿯½o (WARNINGS):   0
+   - Vi ph뿯em ch뿯en (FAILURES): 0
 
-�붿 [LEAN GUARD PASSED] To뿯½n b뿯ẽ ng뿯½n s뿯½ch k뿯½ch th뿯ƽ뿯ẽc h뿯ẽ th뿯ẽng đ뿯ẽt chu뿯ẽn 100%!
+�붿 [LEAN GUARD PASSED] To뿯½n b뿯e ng뿯½n s뿯½ch k뿯½ch th뿯ƽ뿯ec h뿯e th뿯eng d뿯et chu뿯en 100%!
 ================================================================================
 ✅ Build completed successfully with active Cloudflare Edge Worker bundle (dist/_worker.js)!

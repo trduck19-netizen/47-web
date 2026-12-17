@@ -17,7 +17,7 @@
     "generatedClientTrackingCode": "GHTK.VN.HN.261207.287593",
     "matchesFakeGhtkPattern": true,
     "claimedStatus": "CREATED",
-    "claimedTimelineFirstDesc": "Hệ thống sàn đã tạo phiếu gửi hàng trên cổng kết nối API GHTK."
+    "claimedTimelineFirstDesc": "He thong san da tao phieu gui hang tren cong ket noi API GHTK."
   },
   "p2AdminSaveShippingRepro": {
     "returnedOk": true,

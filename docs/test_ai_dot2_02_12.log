@@ -2,7 +2,7 @@
 > universal-commerce-platform@1.0.0 test:ai-dot2
 > tsx scripts/tests/test_ai_dot2_automation.ts
 
-[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
 PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
 PASS | Rule 8: AI_AUTOMATION_MANAGE granted in mission_service.hasScope()

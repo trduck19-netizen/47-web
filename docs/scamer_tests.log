@@ -81,7 +81,7 @@
   PASS [1] robots.txt allows /canh-bao and blocks /quan-tri
   PASS [2] Content-Signal ai-input=no is respected
   PASS [3] admin.vn listing links parsed cleanly
-  PASS [4] admin.vn detail HTML extracts .button-copy STK & paren phone while strictly excluding Người tố cáo sidebar
+  PASS [4] admin.vn detail HTML extracts .button-copy STK & paren phone while strictly excluding Nguoi to cao sidebar
   PASS [5] ADMIN_VN Dual-Track crawls Page 1 + 2 historical pages and advances cursor to 4
   PASS [6] adminvietnam.vn JSON bootstrap parser extracts reports cleanly
   PASS [7] External GDV sync tags origin_type=EXTERNAL_SOURCE strictly separate from internal fund
@@ -100,9 +100,9 @@
   PASS [20] Custom WP_REST_API source created and synced into scamer-db
   PASS [21] Delete Mode 1 archives custom source while preserving approved reports
   PASS [22] Delete Mode 2 purges source reports and cleans up identifier score
-  PASS [23] Smart Paste separates 10-digit 09x bank accounts from SĐT and extracts multi-post scam reports accurately
+  PASS [23] Smart Paste separates 10-digit 09x bank accounts from SDT and extracts multi-post scam reports accurately
   PASS [24] Smart Paste & Batch Import dry-run, insert, and deduplicate cleanly
-  PASS [25] Vietnamese currency parser handles tỷ/triệu/k/formatted VND accurately
+  PASS [25] Vietnamese currency parser handles ty/trieu/k/formatted VND accurately
 === Suite 4 PASSED (25/25) ===
 
 > scamer-platform@1.0.0 test:bot-keys

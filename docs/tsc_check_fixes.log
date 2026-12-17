@@ -1167,7 +1167,7 @@ src/components/seller/SellerCenterView.tsx(3021,45): error TS2345: Argument of t
 src/components/seller/SellerCenterView.tsx(3029,45): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
 src/components/seller/SellerCenterView.tsx(3037,46): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
 src/components/seller/SellerCenterView.tsx(3042,38): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
-src/components/seller/SellerCenterView.tsx(3046,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chưa có khóa API nào. Bấm \"Tạo Khóa Mới\" để cấp khóa đầu tiên."' is not assignable to parameter of type 'Record<string, any> | undefined'.
+src/components/seller/SellerCenterView.tsx(3046,44): error TS2345: Argument of type '"No API keys yet. Click \"Create Key\" to issue your first key." | "Chua co khoa API nao. Bam \"Tao Khoa Moi\" de cap khoa dau tien."' is not assignable to parameter of type 'Record<string, any> | undefined'.
   Type 'string' is not assignable to type 'Record<string, any>'.
 src/components/seller/SellerCenterView.tsx(3053,93): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.
 src/components/seller/SellerCenterView.tsx(3054,95): error TS2345: Argument of type 'string' is not assignable to parameter of type 'Record<string, any>'.

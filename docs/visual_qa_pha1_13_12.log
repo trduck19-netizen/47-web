@@ -14,7 +14,7 @@
       "metrics": {
         "href": "https://universal-mall-shop.pages.dev/vi/",
         "htmlLang": "vi",
-        "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "title": "Pine Universal Mall - San Thuong Mai Dien Tu Da Nganh Chinh Hang",
         "scrollWidth": 1356,
         "clientWidth": 1356,
         "overflowPx": 0,
@@ -92,7 +92,7 @@
       "metrics": {
         "href": "https://universal-mall-shop.pages.dev/vi/",
         "htmlLang": "vi",
-        "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "title": "Pine Universal Mall - San Thuong Mai Dien Tu Da Nganh Chinh Hang",
         "scrollWidth": 1356,
         "clientWidth": 1356,
         "overflowPx": 0,
@@ -248,7 +248,7 @@
       "metrics": {
         "href": "https://universal-mall-shop.pages.dev/vi/",
         "htmlLang": "vi",
-        "title": "Pine Universal Mall - Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "title": "Pine Universal Mall - San Thuong Mai Dien Tu Da Nganh Chinh Hang",
         "scrollWidth": 390,
         "clientWidth": 390,
         "overflowPx": 0,
@@ -475,10 +475,10 @@
       "viewport": "1366x768",
       "url": "https://universal-mall-shop.pages.dev/vi/",
       "passed": true,
-      "clickedNavButton": "Cửa Hàng Đa Ngành",
+      "clickedNavButton": "Cua Hang Da Nganh",
       "clickedCategoryTab": {
         "tabCount": 6,
-        "clickedLabel": "🏷️\nHàng số",
+        "clickedLabel": "🏷️\nHang so",
         "clickedCategoryId": "digital",
         "hrefAfterClick": "https://universal-mall-shop.pages.dev/vi/store"
       },
@@ -486,7 +486,7 @@
       "afterReloadMetrics": {
         "href": "https://universal-mall-shop.pages.dev/vi/store",
         "htmlLang": "vi",
-        "title": "Cửa Hàng Đa Ngành & Tiện Ích Số | Pine Universal Mall",
+        "title": "Cua Hang Da Nganh & Tien Ich So | Pine Universal Mall",
         "scrollWidth": 1356,
         "clientWidth": 1356,
         "overflowPx": 0,

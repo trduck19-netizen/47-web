@@ -1,7 +1,7 @@
 === CHROMIUM E2E & MOMO SANDBOX VERIFICATION (2026-12-02) ===
 Target Origin: http://127.0.0.1:8798
 Viewport: 1366x768 | overflowPx: 0 | consoleErrors: 0 | brokenImages: 0 | nativeDialogTriggered: false
-Signed MoMo IPN HTTP: 200 | body: {"success":true,"resultCode":0,"status":"COMPLETED","message":"MoMo thành công 1.000đ (1 đơn, phí cổng shop chịu: 15đ).","gateway_trans_id":"909017962001","gateway_fee_vnd":15,"matched_order_ids":["sord_1796199598350_0_ev2f"]}
+Signed MoMo IPN HTTP: 200 | body: {"success":true,"resultCode":0,"status":"COMPLETED","message":"MoMo thanh cong 1.000d (1 don, phi cong shop chiu: 15d).","gateway_trans_id":"909017962001","gateway_fee_vnd":15,"matched_order_ids":["sord_1796199598350_0_ev2f"]}
 Seller MoMo Tx Completed Row: null
 Buyer Order Snapshot: null
 Seller 1-Click Refund Synthetic Sandbox Probe (smt_vis_dup_01, fake transId 90011223344): HTTP 502 | body={"success":false,"error":"Request rejected due to conflicted transaction process.","result_code":43,"request_id":"MMRF-1796199829826-LACS7"}

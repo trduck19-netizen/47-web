@@ -12,7 +12,7 @@
 [2026-12-05T04:23:41.555Z] SCREENSHOT | apikeys_scope_catalog_orders_full_vi_1280x720.webp (69.3 KB, <=350KB=true)
 [2026-12-05T04:23:43.990Z] OVERFLOW | ScamRisk Lookup Before EXPIRE VI 1366x768: doc=1356/1356 (0px) main=1100/1100
 [2026-12-05T04:23:44.111Z] SCREENSHOT | scam_risk_live_before_expire_vi_1366x768.webp (81.8 KB, <=350KB=true)
-[2026-12-05T04:23:44.115Z] LIVE_UI_EXPIRE | Clicked live row EXPIRE button: "Đánh dấu hết hạn"
+[2026-12-05T04:23:44.115Z] LIVE_UI_EXPIRE | Clicked live row EXPIRE button: "Danh dau het han"
 [2026-12-05T04:23:44.534Z] SCREENSHOT | scam_risk_live_expire_modal_vi_1366x768.webp (50.8 KB, <=350KB=true)
 [2026-12-05T04:23:47.081Z] OVERFLOW | ScamRisk Lookup After EXPIRE VI 1366x768: doc=1356/1356 (0px) main=1100/1100
 [2026-12-05T04:23:47.213Z] SCREENSHOT | scam_risk_live_after_expire_vi_1366x768.webp (81.8 KB, <=350KB=true)

@@ -9,20 +9,20 @@ Browser Subagent: 434550bb-44b3-4e47-a0a0-3252e08dbe24
 
 Step-by-Step Live Trace & Measurements:
 1. shot_01_seller_stock_20_active_pass_reject.webp (34.2 KB) — Seller shop sel_1796228758172_hbeaz (ACTIVE):
-   - Product A (__TEST_VERIFY__ AI Mod Telegram 528, id=sprod_1796228879397_a3f3e, fulfillment=MANUAL_SERVICE, stock=20, desc="Liên hệ Telegram @test528"):
-     POST /api/seller/products -> HTTP 201 | status: REJECTED (previous=new), ai_rule_flags=["OFF_PLATFORM_LURE"] | UI shows "Từ Chối" + "Kho: 20".
-   - Product B (__TEST_VERIFY__ AI Mod Clean 528, id=sprod_1796228905319_hh5w3, fulfillment=MANUAL_SERVICE, stock=20, desc="Giftcode sạch giao tự động qua sàn"):
-     POST /api/seller/products -> HTTP 201 | status: APPROVED (previous=new) | UI shows "Đã Duyệt" + "Kho: 20".
+   - Product A (__TEST_VERIFY__ AI Mod Telegram 528, id=sprod_1796228879397_a3f3e, fulfillment=MANUAL_SERVICE, stock=20, desc="Lien he Telegram @test528"):
+     POST /api/seller/products -> HTTP 201 | status: REJECTED (previous=new), ai_rule_flags=["OFF_PLATFORM_LURE"] | UI shows "Tu Choi" + "Kho: 20".
+   - Product B (__TEST_VERIFY__ AI Mod Clean 528, id=sprod_1796228905319_hh5w3, fulfillment=MANUAL_SERVICE, stock=20, desc="Giftcode sach giao tu dong qua san"):
+     POST /api/seller/products -> HTTP 201 | status: APPROVED (previous=new) | UI shows "Da Duyet" + "Kho: 20".
 
 2. shot_02_admin_ai_logs_approved_rejected_stock_20.webp (63.8 KB) — Admin Account usr_1796228757515_ngdq (role=ADMIN):
    - GET /api/admin/seller-products -> HTTP 200 | GET /api/admin/ai/logs?module=PRODUCT_MOD&limit=50 -> HTTP 200 (0x 403!).
-   - Clicked "Làm mới" -> both GET /api/admin/seller-products & GET /api/admin/ai/logs returned HTTP 200.
+   - Clicked "Lam moi" -> both GET /api/admin/seller-products & GET /api/admin/ai/logs returned HTTP 200.
    - Admin Products Table Stock Parity:
-     * sprod_1796228879397_a3f3e (__TEST_VERIFY__ AI Mod Telegram 528): "Bị từ chối" + "Kho: 20 | Đã bán: 0"
-     * sprod_1796228905319_hh5w3 (__TEST_VERIFY__ AI Mod Clean 528): "Đã duyệt" + "Kho: 20 | Đã bán: 0"
-   - Nhật Ký AI Table (4 rows total shown; 2 new Layer 1 rows from this test):
-     * rule_engine | sprod_1796228905319_hh5w3 | APPROVED · 100/100 | "Đạt kiểm duyệt chính sách Tầng 1 (Rule Engine) — tự động duyệt cho gian hàng ACTIVE." | 23:28:25 2/12/2026
-     * rule_engine | sprod_1796228879397_a3f3e | REJECTED · 0/100 | "Mô tả hoặc tên sản phẩm chứa dấu hiệu lôi kéo giao dịch ngoài sàn (Telegram/Zalo/Facebook/Messenger)." | 23:27:59 2/12/2026
+     * sprod_1796228879397_a3f3e (__TEST_VERIFY__ AI Mod Telegram 528): "Bi tu choi" + "Kho: 20 | Da ban: 0"
+     * sprod_1796228905319_hh5w3 (__TEST_VERIFY__ AI Mod Clean 528): "Da duyet" + "Kho: 20 | Da ban: 0"
+   - Nhat Ky AI Table (4 rows total shown; 2 new Layer 1 rows from this test):
+     * rule_engine | sprod_1796228905319_hh5w3 | APPROVED · 100/100 | "Dat kiem duyet chinh sach Tang 1 (Rule Engine) — tu dong duyet cho gian hang ACTIVE." | 23:28:25 2/12/2026
+     * rule_engine | sprod_1796228879397_a3f3e | REJECTED · 0/100 | "Mo ta hoac ten san pham chua dau hieu loi keo giao dich ngoai san (Telegram/Zalo/Facebook/Messenger)." | 23:27:59 2/12/2026
    - Layout at 1366x768: html/body width=1269.6px <= 1366px, main width=1013.6px, AI table=938.4px, products table=964.0px (0px horizontal overflow; 0 Admin app JS errors).
 
 Post-Verify Cleanup Proof (Rule 7):

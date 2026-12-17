@@ -3,7 +3,7 @@
 [PASS] LIVE_HOME_EN_DESKTOP (1366x768) | lang=en overflowPx=0 brokenImgs=0 visibleImgs=9 glyphs=0 dupSvg=0 webp=71.9KB
 [PASS] LIVE_HOME_EN_MOBILE (390x844) | lang=en overflowPx=0 brokenImgs=0 visibleImgs=8 glyphs=0 dupSvg=0 webp=36.8KB
 [PASS] F5_RELOAD_PERSISTENCE | theme toggled false->true, after F5=true
-[INFO] SEARCH_ZERO_RESULT_CHECK | {"searchDiag":{"found":true,"placeholder":"Tìm sản phẩm, thương hiệu và deal hot trên Pine Universal Mall...","count":1},"afterSearch":{"val":"zzznomatchbountyprobe999","hasCta":false,"hasEmptyTitle":false,"sponsoredCount":0}}
+[INFO] SEARCH_ZERO_RESULT_CHECK | {"searchDiag":{"found":true,"placeholder":"Tim san pham, thuong hieu va deal hot tren Pine Universal Mall...","count":1},"afterSearch":{"val":"zzznomatchbountyprobe999","hasCta":false,"hasEmptyTitle":false,"sponsoredCount":0}}
 [INFO] BOUNTY_CTA_SKIPPED_SPONSORED_OR_INPUT | sponsoredCount=0
 [PASS] LIVE_ADMIN_LOGIN_DESKTOP (1366x768) | lang=en overflowPx=0 brokenImgs=0 visibleImgs=0 glyphs=0 dupSvg=0 webp=18.1KB
 [PASS] ZERO_CONSOLE_ERRORS=0 ZERO_NET_4XX_5XX=0

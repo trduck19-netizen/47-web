@@ -8,7 +8,7 @@ ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
 [PASS] LOCALE_THEME_LO | url=https://universal-mall-shop.pages.dev/lo/ | htmlLang=lo | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
 [PASS] LOCALE_THEME_TH | url=https://universal-mall-shop.pages.dev/th/ | htmlLang=th | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
 [PASS] LOCALE_THEME_RU | url=https://universal-mall-shop.pages.dev/ru/ | htmlLang=ru | light=true | dark=false | metaColorScheme=light | overflowPx=0 | brokenImgs=0
-[PASS] TOPBAR_THEME_LABELS_VI | lightTitle="Chuyển sang chế độ Tối" | darkTitle="Chuyển sang chế độ Sáng" | ariaMatch=true
+[PASS] TOPBAR_THEME_LABELS_VI | lightTitle="Chuyen sang che do Toi" | darkTitle="Chuyen sang che do Sang" | ariaMatch=true
 [PASS] TOPBAR_THEME_LABELS_EN | lightTitle="Switch to Dark Mode" | darkTitle="Switch to Light Mode" | ariaMatch=true
 [PASS] DEAL_HUNTER_VI_DESKTOP | path=/san-gia | htmlLang=vi | overflowPx=0 | brokenImgs=0 | bodyLen=2276
 [PASS] DEAL_HUNTER_VI_MOBILE | path=/san-gia | htmlLang=vi | overflowPx=0 | brokenImgs=0 | bodyLen=2060

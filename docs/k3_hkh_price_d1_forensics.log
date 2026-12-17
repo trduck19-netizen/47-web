@@ -279,5 +279,5 @@ META: rows_read=12 duration_ms=0.3477
 ]
 
 === SCOPED_CONCLUSION ===
-SCOPE_NOTE: Chưa tìm thấy bằng chứng sửa giá gạch (99 -> 199) của sprod_1795767222488_bfar8 trong toàn bộ 11 nhóm nguồn D1 đã kiểm (seller_products, store_products, wcg_admin_store_products_v4, security_logs, seller_vouchers, vouchers, digital_bundle_campaigns/items, digital_offer_links, sponsored_campaigns, escalating_price_resets/legacy products & cấu hình marketing trong system_settings). Các nguồn ngoài phạm vi lưu trữ D1 hiện tại (như cache biên tạm thời, trạng thái phiên trình duyệt phía client hoặc công thức hiển thị động không lưu lịch sử) không thể xác minh hồi tố từ D1.
+SCOPE_NOTE: Chua tim thay bang chung sua gia gach (99 -> 199) cua sprod_1795767222488_bfar8 trong toan bo 11 nhom nguon D1 da kiem (seller_products, store_products, wcg_admin_store_products_v4, security_logs, seller_vouchers, vouchers, digital_bundle_campaigns/items, digital_offer_links, sponsored_campaigns, escalating_price_resets/legacy products & cau hinh marketing trong system_settings). Cac nguon ngoai pham vi luu tru D1 hien tai (nhu cache bien tam thoi, trang thai phien trinh duyet phia client hoac cong thuc hien thi dong khong luu lich su) khong the xac minh hoi to tu D1.
 K3_D1_FORENSICS_EXIT=0

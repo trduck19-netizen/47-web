@@ -7,9 +7,9 @@ Freeship Residual Check: 0 matches in DOM (VI & EN)
 Console & Broken Images: 0 errors, 0 broken images
 
 E2E Flow Verified:
-1. Seller Studio (/seller#/vouchers): Created VISSHOP10K -> status PENDING (Chờ Admin duyệt); hidden from /gian-hang.
+1. Seller Studio (/seller#/vouchers): Created VISSHOP10K -> status PENDING (Cho Admin duyet); hidden from /gian-hang.
 2. Admin Tab 2 (/admin#/vouchers): Approved & Pinned VISSHOP10K (APPROVE_AND_FEATURE) + Verified Tab 3 Policy + Verified /en/admin.
-3. Client Voucher Vault (/ -> ShopeeCouponModal): Tab 1 shows DIGI15K, Tab 2 shows VISSHOP10K + "Vào Gian Hàng" CTA.
+3. Client Voucher Vault (/ -> ShopeeCouponModal): Tab 1 shows DIGI15K, Tab 2 shows VISSHOP10K + "Vao Gian Hang" CTA.
 4. Cart Drawer (CartDrawerModal): QR mode disables Platform Voucher (Shop-only); Core Wallet stacks VISSHOP10K (-10k) + DIGI15K (-15k) = 75,000 Core; completed checkout (500,000 -> 425,000) with 0s digital code delivery.
 5. Anti-Abuse Gate: 2nd order with VISSHOP10K blocked with HTTP 400 (per_user_limit=1 enforced).
 6. English Storefront (/en/gian-hang): Rendered Exclusive Shop Vouchers strip cleanly with 0px overflow.

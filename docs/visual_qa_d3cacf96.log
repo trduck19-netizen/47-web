@@ -3,9 +3,9 @@ TIMESTAMP_UTC=2026-12-16T14:06:09.903Z
 EVIDENCE_DIR=docs/visual_evidence/policies_mystore_ai_guide_16_12/
 [PASS] store_minhgu_desktop_vi (1366x768) w="" r="" g="" leakedDefaults=false aboutTabClicked=true aboutLeaked=false overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=store_minhgu_desktop_vi.webp(53.8KiB)
 [PASS] home_desktop_vi (1366x768) lang=vi card1=368x125 card2=368x125 btnInside=true hasLlms=true overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=home_desktop_vi.webp(69.4KiB)
-[PASS] home_mobile_vi (390x844) nav=<A> "Shop của tôi" href="/vi/seller" h=48px cards=185x100|185x100 sameRow=true copyCheck=true btnDisabled=false stillOnHome=true overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=home_mobile_vi.webp(94.9KiB)
+[PASS] home_mobile_vi (390x844) nav=<A> "Shop cua toi" href="/vi/seller" h=48px cards=185x100|185x100 sameRow=true copyCheck=true btnDisabled=false stillOnHome=true overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=home_mobile_vi.webp(94.9KiB)
 [PASS] home_mobile_en (390x844) lang=en nav=<A> "My Store" href="/seller" sameRow=true overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=home_mobile_en.webp(86.2KiB)
-[PASS] features_desktop_vi (1366x768) lang=vi h1="Toàn Bộ Tính Năng Pine Universal Mall & Kết Nối AI Quản Lý Tự Động" cards=15 copyCheck=true btnDisabled=false reloadPath=/vi/tinh-nang-san reloadLang=vi overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=features_desktop_vi.webp(83.3KiB)
+[PASS] features_desktop_vi (1366x768) lang=vi h1="Toan Bo Tinh Nang Pine Universal Mall & Ket Noi AI Quan Ly Tu Dong" cards=15 copyCheck=true btnDisabled=false reloadPath=/vi/tinh-nang-san reloadLang=vi overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=features_desktop_vi.webp(83.3KiB)
 [PASS] features_desktop_en (1366x768) lang=en h1="Every Pine Universal Mall Feature & 1-Click AI Account Management" cards=15 viLeak=false reloadPath=/features reloadLang=en overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=features_desktop_en.webp(78KiB)
 [PASS] features_mobile_en (390x844) lang=en nav="My Store" overflow=0 brokenImg=0 garbled=0 consoleErr=0 net4xx5xx=0 shot=features_mobile_en.webp(99.5KiB)
 VISUAL_QA_PASSED=7/7

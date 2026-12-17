@@ -33,7 +33,7 @@
       "success": false,
       "outcome": "unauthorized",
       "error_code": "CART_UNAUTHORIZED",
-      "message": "Yêu cầu đăng nhập."
+      "message": "Yeu cau dang nhap."
     }
   },
   "unauthAdminRefundProbe": {

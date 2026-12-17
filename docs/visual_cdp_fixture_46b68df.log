@@ -133,8 +133,8 @@
         "p1AfterFix": {
           "pass": true,
           "tabADisplayedBeforeSwap": [
-            "Bộ Giftcode Hiệp Khách Hành VIP",
-            "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP"
+            "Bo Giftcode Hiep Khach Hanh VIP",
+            "Bo Giftcode Shadow Fight 4: Arena-VTC Game VIP"
           ],
           "crossTabAutoInvalidatedZeroDeletes": true,
           "postConfirmSentBoundVersion": 21,
@@ -157,9 +157,9 @@
         },
         "reconcileMessagesViEn": {
           "vi": {
-            "cleared_then_changed": "Lệnh xóa trước đã hoàn tất, nhưng giỏ hàng hiện có món mới được thêm từ phiên khác. Vui lòng xem lại trước khi xác nhận xóa.",
-            "confirmed_op_cleared": "Đã xác nhận trên máy chủ: lệnh xóa toàn bộ giỏ hàng của bạn đã hoàn tất.",
-            "cart_currently_empty": "Giỏ hàng hiện đang trống."
+            "cleared_then_changed": "Lenh xoa truoc da hoan tat, nhung gio hang hien co mon moi duoc them tu phien khac. Vui long xem lai truoc khi xac nhan xoa.",
+            "confirmed_op_cleared": "Da xac nhan tren may chu: lenh xoa toan bo gio hang cua ban da hoan tat.",
+            "cart_currently_empty": "Gio hang hien dang trong."
           },
           "en": {
             "confirmed_op_cleared": "Confirmed on server: your cart clear operation completed.",

@@ -1,68 +1,70 @@
-# Báo Cáo Phát Hành Hợp Nhất: Hậu Kiểm Phòng Thủ `fb59add` & Ra Mắt Trung Tâm Công Tắc 7 Tính Năng Hàng Số (Đợt 1) — 05/12/2026
+# Bao Cao Phat Hanh Hop Nhat: Hau Kiem Phong Thu `fb59add` & Ra Mat Trung Tam Cong Tac 7 Tinh Nang Hang So (Dot 1) — 05/12/2026
 
-- **Commit mã nguồn triển khai live**: `84465ed` (gồm `a9acf9b` + `84465ed`, `X-Build-Id: 84465ed` trên cả 2 dự án Pages)
-- **Môi trường live**:
-  - Web Khách: https://universal-mall-shop.pages.dev (Deployment `44999408.universal-mall-shop.pages.dev`)
-  - Web Quản trị: https://admin-universal-mall.pages.dev (Deployment `c5d602e1.admin-universal-mall.pages.dev`)
-- **Ranh giới an toàn đã bảo toàn 100%**:
-  - `0` tệp chỉnh sửa trong `apps/scamer/**`
-  - Không xoay/thu hồi khóa D1 `key_system_master`
-  - Giữ nguyên **Peer Market Pilot TẮT** (`enabled: false, allow_create: false`)
-  - Toàn bộ **7 cờ tính năng hàng số mới TẮT mặc định** trên production (`enabled: false`), 4 tính năng Đợt 2 bị khóa ở cả API & UI
-  - `0` dữ liệu test tồn dư trên CSDL D1 production; không chạm sản phẩm thật của shop `anhlinh`
+> **Archival Note (PLAN-01):** Historical Vietnamese release report normalized to ASCII-safe text for repository English-first compliance while preserving all commit SHAs, metrics, audit citations, severity breakdowns, and log references verbatim. Original accented text is preserved in Git history (see commit `de267803`).
+
+- **Commit ma nguon trien khai live**: `84465ed` (gom `a9acf9b` + `84465ed`, `X-Build-Id: 84465ed` tren ca 2 du an Pages)
+- **Moi truong live**:
+  - Web Khach: https://universal-mall-shop.pages.dev (Deployment `44999408.universal-mall-shop.pages.dev`)
+  - Web Quan tri: https://admin-universal-mall.pages.dev (Deployment `c5d602e1.admin-universal-mall.pages.dev`)
+- **Ranh gioi an toan da bao toan 100%**:
+  - `0` tep chinh sua trong `apps/scamer/**`
+  - Khong xoay/thu hoi khoa D1 `key_system_master`
+  - Giu nguyen **Peer Market Pilot TAT** (`enabled: false, allow_create: false`)
+  - Toan bo **7 co tinh nang hang so moi TAT mac dinh** tren production (`enabled: false`), 4 tinh nang Dot 2 bi khoa o ca API & UI
+  - `0` du lieu test ton du tren CSDL D1 production; khong cham san pham that cua shop `anhlinh`
 
 ---
 
-## 1. Ma Trận Khắc Phục Hậu Kiểm `fb59add` (Koda `§1–§5`, Muse `P1/P2`, `A1–A5`, `C9`)
+## 1. Ma Tran Khac Phuc Hau Kiem `fb59add` (Koda `§1–§5`, Muse `P1/P2`, `A1–A5`, `C9`)
 
-| Hạng mục | Nội dung đã triển khai | Tệp chính | Bằng chứng kiểm chứng |
+| Hang muc | Noi dung da trien khai | Tep chinh | Bang chung kiem chung |
 | --- | --- | --- | --- |
-| **Muse P1** | Hợp nhất hợp đồng quyền sở hữu lease `lease_owner_token` + CAS nguyên tử + rào `NOT NULL` trong `db.batch()` + nhả voucher bền vững (`voucher_released_at`) + guard không bao giờ ghi đè `SETTLED`/`COMPENSATED` + chuyển ghi audit sang bảng D1 thật `security_logs` | `functions/migrations/0079_post_fb59add_and_digital_features_v1.sql`, `functions/services/pay_core_reaper_service.ts`, `functions/api/seller-orders/multi/[id]/pay-core.ts` | `test:post-fb59add-digital` (`F1.1`, `F1.2`), `test:post-audit-2981b5b`, `test:post-audit-3aa639a` |
-| **Koda §4 (A4)** | Bọc `try/catch` riêng cho Pha 2 `pay_core_reaper` trong `billing-sweep.ts` để trả cấu trúc HTTP `500` + `failed_phases: ['pay_core_reaper']` mà không đánh sập các pha sau | `functions/api/cron/billing-sweep.ts` | `test:post-fb59add-digital` (`F2`) |
-| **Muse P2 + Koda §3 (A3)** | Hợp nhất logic thống kê game/giftcode vào helper SSOT `catalog_stats_service.ts` (timeout `2500ms`, tổng hợp SQL có điều kiện `ACTIVE`/`EXPIRED`, checkpoint chống nháy số `wcg_catalog_stats_checkpoint_v1`, `stale: true` + `Cache-Control: no-store` khi degraded) | `functions/services/catalog_stats_service.ts`, `functions/api/stats.ts`, `functions/api/admin/dashboard/stats.ts` | `test:post-fb59add-digital` (`F3`) + live `docs/live_api_audit_84465ed.log` (`593` game / `14.370` tổng / `12.026` active, `stale=false`) |
-| **Koda §5 (A5)** | Loại bỏ `.catch(() => {})` im lặng ở fallback forfeit trong `scam_risk_service.ts` (`SPONSORED_FORFEIT_FAILED`) và 6 điểm gọi ROAS (`logSponsoredRoasSyncError` ghi `SPONSORED_ROAS_SYNC_ERROR` vào `security_logs`) | `functions/services/sponsored_slots_service.ts`, `functions/services/scam_risk_service.ts`, `pay-core.ts`, `seller_sepay_service.ts`, `seller_momo_service.ts`, `resolve-report.ts`, `admin/seller-disputes/[id]/resolve.ts`, `multi.ts` | `test:post-fb59add-digital` (`F4`) |
-| **Koda §1–§2 (A1/A2)** | Đính chính `#546` trong `CHANGELOG.md` (bỏ số `37/37, 122` không có tệp log bất biến riêng) và siết chính xác mô tả phạm vi placeholder `/en/ads` trong `docs/bao_cao_hau_kiem_3aa639a_05_12.md` | `CHANGELOG.md`, `docs/bao_cao_hau_kiem_3aa639a_05_12.md` | Kiểm tra trực tiếp trong diff tài liệu & live `/en/ads` |
-| **C9** | Sửa ngữ pháp số ít tiếng Anh `"1 scam report"` (thay vì `"1 scam reports"`) khi có đúng 1 báo cáo rủi ro | `src/components/ShopRiskBanner.tsx`, `src/locales/vi.json`, `src/locales/en.json`, `scripts/tests/test_cart_risk_browser.mjs` | `test:post-fb59add-digital` (`F4`) + `docs/cart_risk_browser.log` (`CART_BROWSER_EXIT=0`) |
+| **Muse P1** | Hop nhat hop dong quyen so huu lease `lease_owner_token` + CAS nguyen tu + rao `NOT NULL` trong `db.batch()` + nha voucher ben vung (`voucher_released_at`) + guard khong bao gio ghi de `SETTLED`/`COMPENSATED` + chuyen ghi audit sang bang D1 that `security_logs` | `functions/migrations/0079_post_fb59add_and_digital_features_v1.sql`, `functions/services/pay_core_reaper_service.ts`, `functions/api/seller-orders/multi/[id]/pay-core.ts` | `test:post-fb59add-digital` (`F1.1`, `F1.2`), `test:post-audit-2981b5b`, `test:post-audit-3aa639a` |
+| **Koda §4 (A4)** | Boc `try/catch` rieng cho Pha 2 `pay_core_reaper` trong `billing-sweep.ts` de tra cau truc HTTP `500` + `failed_phases: ['pay_core_reaper']` ma khong danh sap cac pha sau | `functions/api/cron/billing-sweep.ts` | `test:post-fb59add-digital` (`F2`) |
+| **Muse P2 + Koda §3 (A3)** | Hop nhat logic thong ke game/giftcode vao helper SSOT `catalog_stats_service.ts` (timeout `2500ms`, tong hop SQL co dieu kien `ACTIVE`/`EXPIRED`, checkpoint chong nhay so `wcg_catalog_stats_checkpoint_v1`, `stale: true` + `Cache-Control: no-store` khi degraded) | `functions/services/catalog_stats_service.ts`, `functions/api/stats.ts`, `functions/api/admin/dashboard/stats.ts` | `test:post-fb59add-digital` (`F3`) + live `docs/live_api_audit_84465ed.log` (`593` game / `14.370` tong / `12.026` active, `stale=false`) |
+| **Koda §5 (A5)** | Loai bo `.catch(() => {})` im lang o fallback forfeit trong `scam_risk_service.ts` (`SPONSORED_FORFEIT_FAILED`) va 6 diem goi ROAS (`logSponsoredRoasSyncError` ghi `SPONSORED_ROAS_SYNC_ERROR` vao `security_logs`) | `functions/services/sponsored_slots_service.ts`, `functions/services/scam_risk_service.ts`, `pay-core.ts`, `seller_sepay_service.ts`, `seller_momo_service.ts`, `resolve-report.ts`, `admin/seller-disputes/[id]/resolve.ts`, `multi.ts` | `test:post-fb59add-digital` (`F4`) |
+| **Koda §1–§2 (A1/A2)** | Dinh chinh `#546` trong `CHANGELOG.md` (bo so `37/37, 122` khong co tep log bat bien rieng) va siet chinh xac mo ta pham vi placeholder `/en/ads` trong `docs/bao_cao_hau_kiem_3aa639a_05_12.md` | `CHANGELOG.md`, `docs/bao_cao_hau_kiem_3aa639a_05_12.md` | Kiem tra truc tiep trong diff tai lieu & live `/en/ads` |
+| **C9** | Sua ngu phap so it tieng Anh `"1 scam report"` (thay vi `"1 scam reports"`) khi co dung 1 bao cao rui ro | `src/components/ShopRiskBanner.tsx`, `src/locales/vi.json`, `src/locales/en.json`, `scripts/tests/test_cart_risk_browser.mjs` | `test:post-fb59add-digital` (`F4`) + `docs/cart_risk_browser.log` (`CART_BROWSER_EXIT=0`) |
 
 ---
 
-## 2. Trung Tâm Công Tắc 7 Tính Năng Hàng Số & 3 Tính Năng Đợt 1
+## 2. Trung Tam Cong Tac 7 Tinh Nang Hang So & 3 Tinh Nang Dot 1
 
-1. **Migration D1 `0079_post_fb59add_and_digital_features_v1.sql` (`79/79` trên remote D1 `47webdanganh`)**:
-   - Khởi tạo 7 khóa `digital_feature.<key>` trong `system_settings` mặc định TẮT (`enabled: false, version: 1`).
-   - Tạo 7 bảng mới: `digital_catalog_items`, `digital_offer_links`, `digital_watch_rules`, `digital_watch_notifications`, `digital_bundle_campaigns`, `digital_bundle_items`, `digital_bundle_quotes`.
-   - Bổ sung cột `bundle_campaign_id`, `bundle_quote_id` trên `seller_orders` và `lease_owner_token`, `voucher_released_at` trên `seller_core_payment_attempts`.
-2. **Kiến trúc Công Tắc Quản Trị (`digital_feature_service.ts`, `/api/admin/digital-features/*`, `/api/digital/features`)**:
-   - Đọc trực tiếp từ D1 (`bypassCache`), fail-closed `false` khi thiếu/hỏng JSON hoặc chưa hỗ trợ.
-   - `PATCH /api/admin/digital-features/:key` yêu cầu `expectedVersion`, cập nhật CAS + ghi `security_logs` (`DIGITAL_FEATURE_FLAG_UPDATED`) trong **1 `db.batch()`** duy nhất; trả `409 FEATURE_VERSION_CONFLICT` (+ trạng thái mới nhất) khi xung đột đồng thời; khóa 4 tính năng Đợt 2 bằng `409 FEATURE_NOT_IMPLEMENTED`.
-   - Quyền RBAC tách biệt theo **Rule 8**: `DIGITAL_FEATURES_READ` (GET) & `DIGITAL_FEATURES_MANAGE` (POST/PATCH), đã đồng bộ `mission_service.ts` (`hasScope`, `ADMIN_DEFAULT_OPERATIONAL_SCOPES`) và `ApiKeysModule.tsx` (`ALL_API_SCOPES` + tài liệu Mẫu 14d).
-   - Giao diện Admin `src/admin/modules/DigitalFeaturesModule.tsx` (`React.lazy` trong `AdminApp.tsx`, giữ `AdminApp` ở `591.30 KB < 600 KB`), bảng `table-fixed w-full` tổng 100% chuẩn Rule 9, đủ `useModalEscape` trên cả 3 modal.
-3. **3 Tính Năng Đợt 1 Hoàn Chỉnh (Backend + UI Lazy VI/EN)**:
-   - **A. So sánh người bán (`offer_compare`)**: `digital_offer_service.ts`, `GET /api/digital/catalog/:id/offers`, `OfferComparePanel.tsx` gắn lazy vào `ProductDetailModal.tsx` (chỉ hiển thị khi cờ BẬT & có >= 2 shop duyệt; tách riêng `Basic 7d` vs `VIP 7d`, `region`, `platform`, `duration_days` ≠ `warranty_hours`, loại shop `BLOCKED`, khử cộng tồn 2 lần cho reseller mirror, không lộ mã thô).
-   - **B. Săn mã theo giá & tồn kho (`digital_watch`)**: `digital_watch_service.ts`, `/api/digital/watch*`, `GET /api/seller/digital-watch-summary` (ẩn danh 0 PII), hook sự kiện khi nạp kho (`seller/products/[id]/codes.ts`) / sửa giá (`seller/products/[id].ts`) + Pha 5 Cron (`billing-sweep.ts`, `limit=50`), `DigitalWatchModal.tsx` + tab Săn mã trong `WishlistDrawerModal.tsx` (xem/tạm dừng/xóa luôn khả dụng kể cả khi tắt cờ).
-   - **C. Combo tự chọn (`pick_bundle`)**: `digital_bundle_service.ts`, `/api/seller/digital-bundles*`, `/api/digital/bundles*`, tích hợp nguyên tử `bundle_quote_id` vào `POST /api/seller-orders/multi` (phân bổ giá từng dòng Hamilton chính xác `SUM === total_payable_core`, chặn cộng dồn voucher, kiểm đổi giá `409 BUNDLE_QUOTE_STALE`, giữ mã toàn phần hoặc hoàn giữ chỗ `409 BUNDLE_INSUFFICIENT_STOCK`, rào `NOT NULL` kiểm cờ live lúc chốt đơn, đơn đã tạo vẫn giao mã & hoàn theo dòng khi tắt cờ sau đó), `PickBundleModal.tsx` + `SellerDigitalBundlesPanel.tsx`.
+1. **Migration D1 `0079_post_fb59add_and_digital_features_v1.sql` (`79/79` tren remote D1 `47webdanganh`)**:
+   - Khoi tao 7 khoa `digital_feature.<key>` trong `system_settings` mac dinh TAT (`enabled: false, version: 1`).
+   - Tao 7 bang moi: `digital_catalog_items`, `digital_offer_links`, `digital_watch_rules`, `digital_watch_notifications`, `digital_bundle_campaigns`, `digital_bundle_items`, `digital_bundle_quotes`.
+   - Bo sung cot `bundle_campaign_id`, `bundle_quote_id` tren `seller_orders` va `lease_owner_token`, `voucher_released_at` tren `seller_core_payment_attempts`.
+2. **Kien truc Cong Tac Quan Tri (`digital_feature_service.ts`, `/api/admin/digital-features/*`, `/api/digital/features`)**:
+   - Doc truc tiep tu D1 (`bypassCache`), fail-closed `false` khi thieu/hong JSON hoac chua ho tro.
+   - `PATCH /api/admin/digital-features/:key` yeu cau `expectedVersion`, cap nhat CAS + ghi `security_logs` (`DIGITAL_FEATURE_FLAG_UPDATED`) trong **1 `db.batch()`** duy nhat; tra `409 FEATURE_VERSION_CONFLICT` (+ trang thai moi nhat) khi xung dot dong thoi; khoa 4 tinh nang Dot 2 bang `409 FEATURE_NOT_IMPLEMENTED`.
+   - Quyen RBAC tach biet theo **Rule 8**: `DIGITAL_FEATURES_READ` (GET) & `DIGITAL_FEATURES_MANAGE` (POST/PATCH), da dong bo `mission_service.ts` (`hasScope`, `ADMIN_DEFAULT_OPERATIONAL_SCOPES`) va `ApiKeysModule.tsx` (`ALL_API_SCOPES` + tai lieu Mau 14d).
+   - Giao dien Admin `src/admin/modules/DigitalFeaturesModule.tsx` (`React.lazy` trong `AdminApp.tsx`, giu `AdminApp` o `591.30 KB < 600 KB`), bang `table-fixed w-full` tong 100% chuan Rule 9, du `useModalEscape` tren ca 3 modal.
+3. **3 Tinh Nang Dot 1 Hoan Chinh (Backend + UI Lazy VI/EN)**:
+   - **A. So sanh nguoi ban (`offer_compare`)**: `digital_offer_service.ts`, `GET /api/digital/catalog/:id/offers`, `OfferComparePanel.tsx` gan lazy vao `ProductDetailModal.tsx` (chi hien thi khi co BAT & co >= 2 shop duyet; tach rieng `Basic 7d` vs `VIP 7d`, `region`, `platform`, `duration_days` ≠ `warranty_hours`, loai shop `BLOCKED`, khu cong ton 2 lan cho reseller mirror, khong lo ma tho).
+   - **B. San ma theo gia & ton kho (`digital_watch`)**: `digital_watch_service.ts`, `/api/digital/watch*`, `GET /api/seller/digital-watch-summary` (an danh 0 PII), hook su kien khi nap kho (`seller/products/[id]/codes.ts`) / sua gia (`seller/products/[id].ts`) + Pha 5 Cron (`billing-sweep.ts`, `limit=50`), `DigitalWatchModal.tsx` + tab San ma trong `WishlistDrawerModal.tsx` (xem/tam dung/xoa luon kha dung ke ca khi tat co).
+   - **C. Combo tu chon (`pick_bundle`)**: `digital_bundle_service.ts`, `/api/seller/digital-bundles*`, `/api/digital/bundles*`, tich hop nguyen tu `bundle_quote_id` vao `POST /api/seller-orders/multi` (phan bo gia tung dong Hamilton chinh xac `SUM === total_payable_core`, chan cong don voucher, kiem doi gia `409 BUNDLE_QUOTE_STALE`, giu ma toan phan hoac hoan giu cho `409 BUNDLE_INSUFFICIENT_STOCK`, rao `NOT NULL` kiem co live luc chot don, don da tao van giao ma & hoan theo dong khi tat co sau do), `PickBundleModal.tsx` + `SellerDigitalBundlesPanel.tsx`.
 
 ---
 
-## 3. Bằng Chứng Kiểm Chứng Thực Tế (Trích Từ Log Thô Trên `84465ed`)
+## 3. Bang Chung Kiem Chung Thuc Te (Trich Tu Log Tho Tren `84465ed`)
 
-| Cổng / Kiểm chứng | Kết quả | Tệp bằng chứng thô |
+| Cong / Kiem chung | Ket qua | Tep bang chung tho |
 | --- | --- | --- |
-| **Clean-Worktree 7-Gate** | `DIRTY_FILES=0` ở cả **7/7 cổng** (`cleanWorktree=true`, `sha=84465ed`) | `docs/release_verification_summary.json` |
-| **TypeScript Pass 1 & 2** | `tscPass1`: `EXIT 0`; `tscPass2`: `1,610` lỗi (`delta = -2` so với mốc `1,612`; `0` lỗi mới ở 49 tệp sửa/tạo) | `docs/tsc_check_success.log`, `docs/tsc_full_check.log` |
-| **Rule 10 Secrets & i18n Guard** | `TOTAL_VIOLATIONS=0`; `check:i18n`: **`73/73` file PASS (`0` chuỗi tiếng Việt ghi cứng)** | `docs/rule10_secrets_check.log`, `docs/i18n_check.log` |
+| **Clean-Worktree 7-Gate** | `DIRTY_FILES=0` o ca **7/7 cong** (`cleanWorktree=true`, `sha=84465ed`) | `docs/release_verification_summary.json` |
+| **TypeScript Pass 1 & 2** | `tscPass1`: `EXIT 0`; `tscPass2`: `1,610` loi (`delta = -2` so voi moc `1,612`; `0` loi moi o 49 tep sua/tao) | `docs/tsc_check_success.log`, `docs/tsc_full_check.log` |
+| **Rule 10 Secrets & i18n Guard** | `TOTAL_VIOLATIONS=0`; `check:i18n`: **`73/73` file PASS (`0` chuoi tieng Viet ghi cung)** | `docs/rule10_secrets_check.log`, `docs/i18n_check.log` |
 | **Build & Lean Guard** | `9/9 PASS`: `AdminApp 591.30 KB (< 600 KB)`, `dist/_worker.js 6.92 MB (<= 10 MB)`, `dist/ 70.52 MB (<= 85 MB)` | `docs/build_success.log`, `docs/lean_check.log` |
-| **Toàn bộ Test Suite (`npm test`)** | **`42/42` bộ PASS (`166` checkmarks passed, `0` failed)**, gồm `test:post-fb59add-digital` (`11/11 PASS`) & `test:pr2-d1-ci` (`23/23 PASS`) | `docs/test_suite_full.log` |
-| **E2E Trình duyệt Cart Risk VI/EN** | `CART_BROWSER_EXIT=0` (xác nhận hiển thị đúng `"1 scam report"` số ít trên bản EN) | `docs/cart_risk_browser.log` |
-| **Triển khai D1 & Pages (`deploy:all`)** | Remote D1 `79/79` (`has_0079=true, digital_tables=7/7, digital_flags=7/7, attempt_lease_owner=true, so_bundle_cols=true`); `DIRTY_PRE=0`, `DIRTY_WARNINGS=0`, `DEPLOY_SHOP_UPLOADED=101`, `DEPLOY_ADMIN_UPLOADED=101`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0` | `docs/deploy_all_84465ed.log` |
-| **Live Production & 36 Policy Links** | `PRODUCTION_VERIFY_EXIT=0` (`X-Build-Id=84465ed` cả 2 miền, D1 `9–11 ms` / `7–12 ms`, Queue `/health` `200`); `36/36` liên kết chính sách `200 OK`, `moitStatus="NONE"` | `docs/verify_pages_release_84465ed.log`, `docs/verify_policy_links_84465ed.log` |
-| **Live API Ground-Truth Audit** | `/api/stats`: `593` game / `14.370` tổng / `12.026` active (`stale=false`); `/api/digital/features`: đủ 7 cờ `false` (`no-store`); `/api/digital/bundles` & `/catalog/test/offers`: `403 FEATURE_DISABLED`; `/api/admin/digital-features`: unauth `401`; Peer Market Pilot: `enabled=false, allow_create=false` | `docs/live_api_audit_84465ed.log` |
-| **Trình duyệt thực (Live + Chrome CDP)** | Live Storefront `/` (`1366×768`), `/en/` & `/en/ads` (`1280×720`), Admin (`1366×768`): `0px` tràn ngang, `0` lỗi console, `/en/ads` hiển thị đúng placeholder EN; Chrome CDP kiểm `DigitalFeaturesModule` ở `1280×720` & `1366×768` (VI & EN): `0px` tràn ngang (`1270<=1280`, `1356<=1366`), 7 công tắc (4 nút Đợt 2 khóa), bấm `Escape` đóng modal cài đặt sạch sẽ, `0` lỗi | `docs/admin_digital_ui_cdp_84465ed.log` |
+| **Toan bo Test Suite (`npm test`)** | **`42/42` bo PASS (`166` checkmarks passed, `0` failed)**, gom `test:post-fb59add-digital` (`11/11 PASS`) & `test:pr2-d1-ci` (`23/23 PASS`) | `docs/test_suite_full.log` |
+| **E2E Trinh duyet Cart Risk VI/EN** | `CART_BROWSER_EXIT=0` (xac nhan hien thi dung `"1 scam report"` so it tren ban EN) | `docs/cart_risk_browser.log` |
+| **Trien khai D1 & Pages (`deploy:all`)** | Remote D1 `79/79` (`has_0079=true, digital_tables=7/7, digital_flags=7/7, attempt_lease_owner=true, so_bundle_cols=true`); `DIRTY_PRE=0`, `DIRTY_WARNINGS=0`, `DEPLOY_SHOP_UPLOADED=101`, `DEPLOY_ADMIN_UPLOADED=101`, `DIRTY_POST=0`, `DEPLOY_ALL_EXIT=0` | `docs/deploy_all_84465ed.log` |
+| **Live Production & 36 Policy Links** | `PRODUCTION_VERIFY_EXIT=0` (`X-Build-Id=84465ed` ca 2 mien, D1 `9–11 ms` / `7–12 ms`, Queue `/health` `200`); `36/36` lien ket chinh sach `200 OK`, `moitStatus="NONE"` | `docs/verify_pages_release_84465ed.log`, `docs/verify_policy_links_84465ed.log` |
+| **Live API Ground-Truth Audit** | `/api/stats`: `593` game / `14.370` tong / `12.026` active (`stale=false`); `/api/digital/features`: du 7 co `false` (`no-store`); `/api/digital/bundles` & `/catalog/test/offers`: `403 FEATURE_DISABLED`; `/api/admin/digital-features`: unauth `401`; Peer Market Pilot: `enabled=false, allow_create=false` | `docs/live_api_audit_84465ed.log` |
+| **Trinh duyet thuc (Live + Chrome CDP)** | Live Storefront `/` (`1366×768`), `/en/` & `/en/ads` (`1280×720`), Admin (`1366×768`): `0px` tran ngang, `0` loi console, `/en/ads` hien thi dung placeholder EN; Chrome CDP kiem `DigitalFeaturesModule` o `1280×720` & `1366×768` (VI & EN): `0px` tran ngang (`1270<=1280`, `1356<=1366`), 7 cong tac (4 nut Dot 2 khoa), bam `Escape` dong modal cai dat sach se, `0` loi | `docs/admin_digital_ui_cdp_84465ed.log` |
 
 ---
 
-## 4. Nhóm Mục Thuộc Quyết Định Chủ Sở Hữu (Giữ Nguyên Chưa Tự Thay Đổi)
+## 4. Nhom Muc Thuoc Quyet Dinh Chu So Huu (Giu Nguyen Chua Tu Thay Doi)
 
-Các mục thuộc **Nhóm B** trong danh sách tổng hợp vẫn được giữ nguyên đúng hiện trạng vận hành, chờ chủ sàn quyết định khi sẵn sàng:
-1. Bật thử nghiệm từng công tắc trong 3 tính năng Đợt 1 (`offer_compare`, `digital_watch`, `pick_bundle`) trực tiếp tại **Quản trị → Bán hàng → Tính năng hàng số** (sau khi chuẩn bị nhóm shop/SKU thử nghiệm).
-2. Cấu hình `GEMINI_API_KEY`, đặt `CRON_SECRET` trong GitHub Actions Secrets, nâng quyền token D1 cho CI (`7403`), và các hạng mục vận hành/đối tác ngoài (`MOIT` hồ sơ BCT `online.gov.vn`, MoMo relay, cấu hình giao diện từng shop, tài khoản `tomar@synqp.com`, xoay mật khẩu `B11`).
+Cac muc thuoc **Nhom B** trong danh sach tong hop van duoc giu nguyen dung hien trang van hanh, cho chu san quyet dinh khi san sang:
+1. Bat thu nghiem tung cong tac trong 3 tinh nang Dot 1 (`offer_compare`, `digital_watch`, `pick_bundle`) truc tiep tai **Quan tri → Ban hang → Tinh nang hang so** (sau khi chuan bi nhom shop/SKU thu nghiem).
+2. Cau hinh `GEMINI_API_KEY`, dat `CRON_SECRET` trong GitHub Actions Secrets, nang quyen token D1 cho CI (`7403`), va cac hang muc van hanh/doi tac ngoai (`MOIT` ho so BCT `online.gov.vn`, MoMo relay, cau hinh giao dien tung shop, tai khoan `tomar@synqp.com`, xoay mat khau `B11`).

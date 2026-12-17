@@ -1,21 +1,21 @@
-뿯붿================================================================================
-붿뿯붿붿  LEAN GUARD SCANNER — H뿯ẽ TH뿯ẽNG GI뿯½M S뿯½T NG뿯½N S뿯½CH K뿯½CH TH뿯ƽ뿯ẽC D뿯ẽ 뿯½N
-   Ch뿯ẽ đ뿯ẽ ki뿯ẽm tra: [POST] | Th뿯ƽ m뿯ẽc g뿯ẽc: C:\4 Antigravity all\47 web da nganh
+뿯붿================================================================================
+붿뿯붿붿  LEAN GUARD SCANNER — H뿯e TH뿯eNG GI뿯½M S뿯½T NG뿯½N S뿯½CH K뿯½CH TH뿯ƽ뿯eC D뿯e 뿯½N
+   Ch뿯e d뿯e ki뿯em tra: [POST] | Th뿯ƽ m뿯ec g뿯ec: C:\4 Antigravity all\47 web da nganh
 ================================================================================
 
-붿붿 [STAGE: POST-BUILD] Đang qu뿯½t đ뿯ẽu ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (562.85 KB) duy tr뿯½ m뿯ẽc t뿯ẽi 뿯ƽu (< 600 KB).
-   ✅ [Check 6.2 PASS] T뿯ẽt c뿯ẽ c뿯½c component chunks kh뿯½c đ뿯ẽu n뿯ẽm trong ng뿯½n s뿯½ch (< 650 KB).
-   뿯⚽ Edge Worker Bundle (dist/_worker.js): 6.34 MB
-   ✅ [Check 7 PASS] Edge Worker Bundle (6.34 MB) đ뿯ẽt chu뿯ẽn tinh g뿯ẽn t뿯ẽi 뿯ƽu (<= 10.00 MB).
-   붿뿯붿 T뿯ẽng dung l뿯ƽ뿯ẽng th뿯ƽ m뿯ẽc ph뿯½n ph뿯ẽi dist/: 68.25 MB
-   ✅ [Check 8 PASS] Th뿯ƽ m뿯ẽc dist/ (68.25 MB) đ뿯ẽt chu뿯ẽn ph뿯½n ph뿯ẽi t뿯ẽi 뿯ƽu (<= 85.00 MB).
+붿붿 [STAGE: POST-BUILD] Dang qu뿯½t d뿯eu ra Vite & Cloudflare Edge Worker bundle...
+   ✅ [Check 6.1 PASS] Chunk AdminApp (562.85 KB) duy tr뿯½ m뿯ec t뿯ei 뿯ƽu (< 600 KB).
+   ✅ [Check 6.2 PASS] T뿯et c뿯e c뿯½c component chunks kh뿯½c d뿯eu n뿯em trong ng뿯½n s뿯½ch (< 650 KB).
+   뿯⚽ Edge Worker Bundle (dist/_worker.js): 6.34 MB
+   ✅ [Check 7 PASS] Edge Worker Bundle (6.34 MB) d뿯et chu뿯en tinh g뿯en t뿯ei 뿯ƽu (<= 10.00 MB).
+   붿뿯붿 T뿯eng dung l뿯ƽ뿯eng th뿯ƽ m뿯ec ph뿯½n ph뿯ei dist/: 68.25 MB
+   ✅ [Check 8 PASS] Th뿯ƽ m뿯ec dist/ (68.25 MB) d뿯et chu뿯en ph뿯½n ph뿯ei t뿯ei 뿯ƽu (<= 85.00 MB).
 
 --------------------------------------------------------------------------------
-붿뿯붿 B뿯½O C뿯½O K뿯ẽT QU뿯ẽ KI뿯ẽM TRA LEAN GUARD:
-   - B뿯½i ki뿯ẽm tra đ뿯ẽt (PASS): 4
-   - C뿯ẽnh b뿯½o (WARNINGS):   0
-   - Vi ph뿯ẽm ch뿯ẽn (FAILURES): 0
+붿뿯붿 B뿯½O C뿯½O K뿯eT QU뿯e KI뿯eM TRA LEAN GUARD:
+   - B뿯½i ki뿯em tra d뿯et (PASS): 4
+   - C뿯enh b뿯½o (WARNINGS):   0
+   - Vi ph뿯em ch뿯en (FAILURES): 0
 
-�붿 [LEAN GUARD PASSED] To뿯½n b뿯ẽ ng뿯½n s뿯½ch k뿯½ch th뿯ƽ뿯ẽc h뿯ẽ th뿯ẽng đ뿯ẽt chu뿯ẽn 100%!
+�붿 [LEAN GUARD PASSED] To뿯½n b뿯e ng뿯½n s뿯½ch k뿯½ch th뿯ƽ뿯ec h뿯e th뿯eng d뿯et chu뿯en 100%!
 ================================================================================

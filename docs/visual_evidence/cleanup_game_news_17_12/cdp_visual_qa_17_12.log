@@ -17,6 +17,6 @@ Method: Headless Chrome DevTools Protocol (fallback per GEMINI.md §1 because Ch
 [PASS] Mobile 390x844 Storefront /vi/ — lang=vi path=/vi/ bodyLen=3159 overflowPx=0 imgs=6 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=home_vi_mobile.webp (42.7 KB)
 [PASS] Mobile 390x844 Storefront /en/ [WebP <= 350 KB] — shot=home_en_mobile.webp (39.7 KB)
 [PASS] Mobile 390x844 Storefront /en/ — lang=en path=/ bodyLen=3108 overflowPx=0 imgs=6 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=home_en_mobile.webp (39.7 KB)
-[PASS] Interactive Store Category Filter (/vi/store) — clicked="Tất Cả (3 gói)" overflowPx=0 pageErr=0 badReq=0
+[PASS] Interactive Store Category Filter (/vi/store) — clicked="Tat Ca (3 goi)" overflowPx=0 pageErr=0 badReq=0
 SCREENSHOTS_JSON=[{"name":"home_vi_desktop.webp","bytes":76174,"kb":74.4},{"name":"home_en_desktop.webp","bytes":74490,"kb":72.7},{"name":"giveaways_desktop.webp","bytes":46776,"kb":45.7},{"name":"pine_store_desktop.webp","bytes":52890,"kb":51.7},{"name":"admin_desktop.webp","bytes":19628,"kb":19.2},{"name":"home_vi_mobile.webp","bytes":43708,"kb":42.7},{"name":"home_en_mobile.webp","bytes":40618,"kb":39.7}]
 === SUMMARY: passed=18 failed=0 total=18 ===

@@ -2,6 +2,6 @@
 health path=/api/health status=200 expected=200 ct="application/json; charset=utf-8" ok=true snippet="{\"ok\":true,\"status\":\"healthy\",\"service\":\"universal-mall-shop\",\"build_id\":\"3f8133c0\",\"d1_ok\":true,\"d1_ms\":8,\"d1_skipped_b"
 sitemap path=/sitemap.xml status=200 expected=200 ct="application/xml; charset=utf-8" ok=true snippet="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url>\n    <loc>htt"
 portal_config path=/api/seller/portal-config status=200 expected=200 ct="application/json; charset=utf-8" ok=true snippet="{\"success\":true,\"portal_config\":{\"theme_preset\":\"shopee_orange\",\"allow_dark_mode\":true,\"banner_vi\":\"\",\"banner_en\":\"\",\"pl"
-aff_settlements path=/api/seller/affiliate/settlements status=401 expected=401 ct="application/json; charset=utf-8" ok=true snippet="{\"success\":false,\"error\":\"Vui lòng đăng nhập tài khoản để thực hiện chức năng này.\"}"
-cart path=/api/cart status=401 expected=401 ct="application/json" ok=true snippet="{\"success\":false,\"message\":\"Yêu cầu đăng nhập để đồng bộ giỏ hàng.\"}"
+aff_settlements path=/api/seller/affiliate/settlements status=401 expected=401 ct="application/json; charset=utf-8" ok=true snippet="{\"success\":false,\"error\":\"Vui long dang nhap tai khoan de thuc hien chuc nang nay.\"}"
+cart path=/api/cart status=401 expected=401 ct="application/json" ok=true snippet="{\"success\":false,\"message\":\"Yeu cau dang nhap de dong bo gio hang.\"}"
 LIVE_API_AUDIT_EXIT=0

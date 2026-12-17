@@ -18,7 +18,7 @@
         "adminPortalName": "Pine Universal Mall Admin",
         "aiBrandName": "Pine AI",
         "coreUnitName": "Core",
-        "taglineVi": "Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "taglineVi": "San Thuong Mai Dien Tu Da Nganh Chinh Hang",
         "taglineEn": "Official Multi-Industry E-Commerce Marketplace",
         "copyrightHolder": "Pine Universal Mall",
         "logoUrl": "/logo.webp",
@@ -51,7 +51,7 @@
         "adminPortalName": "Pine Universal Mall Admin",
         "aiBrandName": "Pine AI",
         "coreUnitName": "Core",
-        "taglineVi": "Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng",
+        "taglineVi": "San Thuong Mai Dien Tu Da Nganh Chinh Hang",
         "taglineEn": "Official Multi-Industry E-Commerce Marketplace",
         "copyrightHolder": "Pine Universal Mall",
         "logoUrl": "/logo.webp",
@@ -125,7 +125,7 @@
     "json": {
       "success": false,
       "error_code": "ADMIN_UNAUTHORIZED",
-      "message": "Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."
+      "message": "Yeu cau quyen Quan tri vien hoac API Key hop le (Header X-Api-Key hoac Authorization: Bearer <token>)."
     }
   },
   "peerConfig": {
@@ -181,7 +181,7 @@
         "products": [
           {
             "id": "sprod_1795767321621_14zva",
-            "title": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
+            "title": "Bo Giftcode Shadow Fight 4: Arena-VTC Game VIP",
             "gameSlug": "shadow-fight-4-arena-vtc-game",
             "gameName": "Shadow Fight 4: Arena-VTC Game",
             "game_slug": "shadow-fight-4-arena-vtc-game",
@@ -243,8 +243,8 @@
       "data": {
         "id": "sprod_1795767321621_14zva",
         "slug": "sprod_1795767321621_14zva",
-        "title": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
-        "name": "Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP",
+        "title": "Bo Giftcode Shadow Fight 4: Arena-VTC Game VIP",
+        "name": "Bo Giftcode Shadow Fight 4: Arena-VTC Game VIP",
         "game_slug": "shadow-fight-4-arena-vtc-game",
         "game_name": "Shadow Fight 4: Arena-VTC Game",
         "industry_id": "other",

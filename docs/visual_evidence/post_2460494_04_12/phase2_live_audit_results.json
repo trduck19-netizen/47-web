@@ -119,7 +119,7 @@
     "overflowPx": 0,
     "htmlLang": "vi",
     "headerZIndex": "70",
-    "searchPlaceholder": "Tìm sản phẩm, thương hiệu và deal hot trên Pine Universal Mall...",
+    "searchPlaceholder": "Tim san pham, thuong hieu va deal hot tren Pine Universal Mall...",
     "cspViolations": [],
     "brokenImgs": [],
     "has10004681879": false,
@@ -193,17 +193,17 @@
       "bankSelectValue": "",
       "formInputs": [
         {
-          "placeholder": "Nhập SePay API Token (VD: SP-KEY-xxxxxxxxxxxxxx)",
+          "placeholder": "Nhap SePay API Token (VD: SP-KEY-xxxxxxxxxxxxxx)",
           "value": "",
           "type": "password"
         },
         {
-          "placeholder": "Nhập số tài khoản nhận tiền",
+          "placeholder": "Nhap so tai khoan nhan tien",
           "value": "",
           "type": "text"
         },
         {
-          "placeholder": "Nhập tên chủ tài khoản ngân hàng",
+          "placeholder": "Nhap ten chu tai khoan ngan hang",
           "value": "",
           "type": "text"
         },

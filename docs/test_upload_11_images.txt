@@ -6,53 +6,53 @@ Timestamp: 2026-11-23T08:03:20.422Z | Wall-Clock: [15:03:20.422]
 ================================================================================
 
 ================================================================================
->>> PHẦN 1: UNIT TEST - REAL SQLITE C-ENGINE (node:sqlite) <<<
+>>> PHAN 1: UNIT TEST - REAL SQLITE C-ENGINE (node:sqlite) <<<
 ================================================================================
 
---- TEST 1: Tải tuần tự 10 ảnh đầu tiên vào mục 'main_hero_banner' ---
-  [15:03:20.424] [PASS] Ảnh 1/10 chèn thành công (count: 1) (0.47ms)
-  [15:03:20.424] [PASS] Ảnh 2/10 chèn thành công (count: 2) (0.08ms)
-  [15:03:20.424] [PASS] Ảnh 3/10 chèn thành công (count: 3) (0.07ms)
-  [15:03:20.424] [PASS] Ảnh 4/10 chèn thành công (count: 4) (0.07ms)
-  [15:03:20.424] [PASS] Ảnh 5/10 chèn thành công (count: 5) (0.05ms)
-  [15:03:20.424] [PASS] Ảnh 6/10 chèn thành công (count: 6) (0.05ms)
-  [15:03:20.424] [PASS] Ảnh 7/10 chèn thành công (count: 7) (0.05ms)
-  [15:03:20.424] [PASS] Ảnh 8/10 chèn thành công (count: 8) (0.05ms)
-  [15:03:20.424] [PASS] Ảnh 9/10 chèn thành công (count: 9) (0.05ms)
-  [15:03:20.424] [PASS] Ảnh 10/10 chèn thành công (count: 10) (0.06ms)
-  [15:03:20.424] [PASS] Tổng số ảnh sau 10 lần tải tuần tự là đúng 10 (Thực tế trong CSDL: 10) (0.02ms)
+--- TEST 1: Tai tuan tu 10 anh dau tien vao muc 'main_hero_banner' ---
+  [15:03:20.424] [PASS] Anh 1/10 chen thanh cong (count: 1) (0.47ms)
+  [15:03:20.424] [PASS] Anh 2/10 chen thanh cong (count: 2) (0.08ms)
+  [15:03:20.424] [PASS] Anh 3/10 chen thanh cong (count: 3) (0.07ms)
+  [15:03:20.424] [PASS] Anh 4/10 chen thanh cong (count: 4) (0.07ms)
+  [15:03:20.424] [PASS] Anh 5/10 chen thanh cong (count: 5) (0.05ms)
+  [15:03:20.424] [PASS] Anh 6/10 chen thanh cong (count: 6) (0.05ms)
+  [15:03:20.424] [PASS] Anh 7/10 chen thanh cong (count: 7) (0.05ms)
+  [15:03:20.424] [PASS] Anh 8/10 chen thanh cong (count: 8) (0.05ms)
+  [15:03:20.424] [PASS] Anh 9/10 chen thanh cong (count: 9) (0.05ms)
+  [15:03:20.424] [PASS] Anh 10/10 chen thanh cong (count: 10) (0.06ms)
+  [15:03:20.424] [PASS] Tong so anh sau 10 lan tai tuan tu la dung 10 (Thuc te trong CSDL: 10) (0.02ms)
 
---- TEST 2: Cố gắng tải ảnh thứ 11 tuần tự vào mục đã đầy 10 ảnh ---
-  [15:03:20.425] [PASS] Pre-check phát hiện đạt tối đa 10 ảnh và chặn với HTTP 400 (count: 10) (0.02ms)
-  [15:03:20.425] [PASS] Ảnh thứ 11 bị từ chối lưu vào CSDL thật (status: 400, error: "Mục này đã đạt giới hạn tối đa 10 ảnh (10/10). Vui lòng sử dụng lại ảnh hiện có hoặc dọn bớt ảnh cũ.") (0.03ms)
-  [15:03:20.425] [PASS] Số lượng ảnh trong CSDL vẫn giữ nguyên 10 (Không bị tràn) (0.01ms)
+--- TEST 2: Co gang tai anh thu 11 tuan tu vao muc da day 10 anh ---
+  [15:03:20.425] [PASS] Pre-check phat hien dat toi da 10 anh va chan voi HTTP 400 (count: 10) (0.02ms)
+  [15:03:20.425] [PASS] Anh thu 11 bi tu choi luu vao CSDL that (status: 400, error: "Muc nay da dat gioi han toi da 10 anh (10/10). Vui long su dung lai anh hien co hoac don bot anh cu.") (0.03ms)
+  [15:03:20.425] [PASS] So luong anh trong CSDL van giu nguyen 10 (Khong bi tran) (0.01ms)
 
---- TEST 3: Tranh chấp đồng thời cấp hàm (In-Memory Function Concurrency on 9 Images) ---
-  [15:03:20.425] [PASS] Trạng thái ban đầu: CSDL thật có đúng 9 ảnh (quota: 9/10) (0.03ms)
-  [15:03:20.425] [PASS] Tranh chấp cấp hàm: Đúng 1 request thành công và 1 request bị chặn/rollback (Success: 1, Rejected: 1) (0.40ms)
-  [15:03:20.425] [PASS] Tổng số bản ghi trong CSDL sau tranh chấp cấp hàm duy trì đúng 10 ảnh (0.03ms)
+--- TEST 3: Tranh chap dong thoi cap ham (In-Memory Function Concurrency on 9 Images) ---
+  [15:03:20.425] [PASS] Trang thai ban dau: CSDL that co dung 9 anh (quota: 9/10) (0.03ms)
+  [15:03:20.425] [PASS] Tranh chap cap ham: Dung 1 request thanh cong va 1 request bi chan/rollback (Success: 1, Rejected: 1) (0.40ms)
+  [15:03:20.425] [PASS] Tong so ban ghi trong CSDL sau tranh chap cap ham duy tri dung 10 anh (0.03ms)
 
---- TEST 4: Đếm ảnh legacy (tiền tố sec_<id>_ không có section_id) và ảnh mới ---
-  [15:03:20.426] [PASS] Đếm chính xác tổng cộng 7 ảnh (4 legacy + 3 mới): count = 7 (0.03ms)
-  [15:03:20.426] [PASS] Hạn mức còn 3 slot khả dụng (7/10) (0.03ms)
+--- TEST 4: Dem anh legacy (tien to sec_<id>_ khong co section_id) va anh moi ---
+  [15:03:20.426] [PASS] Dem chinh xac tong cong 7 anh (4 legacy + 3 moi): count = 7 (0.03ms)
+  [15:03:20.426] [PASS] Han muc con 3 slot kha dung (7/10) (0.03ms)
 
 ================================================================================
->>> PHẦN 2: HTTP NETWORK TEST - REAL HTTP SERVER (TCP SOCKETS & DUAL FETCH) <<<
+>>> PHAN 2: HTTP NETWORK TEST - REAL HTTP SERVER (TCP SOCKETS & DUAL FETCH) <<<
 ================================================================================
 
 [HTTP SERVER STARTED] Listening on http://127.0.0.1:56508/api/admin/homepage-sections/upload-image at [15:03:20.441]
 
 --- TEST 5: HTTP Network Concurrency Test (2 Simultaneous fetch() over TCP Sockets) ---
-  Mục: 'main_hero_banner' hiện đang có 9 ảnh trong CSDL.
-  Bắn đồng thời 2 request HTTP POST qua 2 kết nối mạng TCP socket riêng biệt...
+  Muc: 'main_hero_banner' hien dang co 9 anh trong CSDL.
+  Ban dong thoi 2 request HTTP POST qua 2 ket noi mang TCP socket rieng biet...
   [15:03:20.480] Request 1 HTTP Status: 200 (Body: {"success":true,"image_id":"sec_main_hero_banner_http_1795421000472_pdn3s.webp"})
-  [15:03:20.480] Request 2 HTTP Status: 400 (Body: {"success":false,"error":"Mục này đã đạt giới hạn tối đa 10 ảnh (10/10). Thao tác tải ảnh bị hủy để bảo đảm tính nguyên tử và chống tranh chấp đồng thời.","rolledBack":true})
-  [15:03:20.480] [PASS] HTTP Concurrency: Đúng 1 request trả về HTTP 200 và 1 request trả về HTTP 400 (Statuses: 200, 400) (37.39ms)
-  [15:03:20.480] [PASS] Số bản ghi trong CSDL sau 2 request HTTP đồng thời đúng 10 ảnh (Atomic rollback thành công: 10/10) (38.86ms)
+  [15:03:20.480] Request 2 HTTP Status: 400 (Body: {"success":false,"error":"Muc nay da dat gioi han toi da 10 anh (10/10). Thao tac tai anh bi huy de bao dam tinh nguyen tu va chong tranh chap dong thoi.","rolledBack":true})
+  [15:03:20.480] [PASS] HTTP Concurrency: Dung 1 request tra ve HTTP 200 va 1 request tra ve HTTP 400 (Statuses: 200, 400) (37.39ms)
+  [15:03:20.480] [PASS] So ban ghi trong CSDL sau 2 request HTTP dong thoi dung 10 anh (Atomic rollback thanh cong: 10/10) (38.86ms)
 
---- TEST 6: HTTP Request thứ 3 khi CSDL đã đạt 10 ảnh (HTTP 400 Pre-check Over Network) ---
-  [15:03:20.483] [PASS] HTTP Request thứ 3 bị từ chối với status 400 qua mạng (Error: "Mục này đã đạt giới hạn tối đa 10 ảnh (10/10). Vui lòng sử dụng lại ảnh hiện có hoặc dọn bớt ảnh cũ.") (2.74ms)
-  [15:03:20.483] [PASS] Số ảnh trong CSDL vẫn giữ nguyên 10 (Không bao giờ tràn sang 11) (3.25ms)
+--- TEST 6: HTTP Request thu 3 khi CSDL da dat 10 anh (HTTP 400 Pre-check Over Network) ---
+  [15:03:20.483] [PASS] HTTP Request thu 3 bi tu choi voi status 400 qua mang (Error: "Muc nay da dat gioi han toi da 10 anh (10/10). Vui long su dung lai anh hien co hoac don bot anh cu.") (2.74ms)
+  [15:03:20.483] [PASS] So anh trong CSDL van giu nguyen 10 (Khong bao gio tran sang 11) (3.25ms)
 
 [HTTP SERVER CLOSED] All network connections gracefully closed at [15:03:20.484]
 

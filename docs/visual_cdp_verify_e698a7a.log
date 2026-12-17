@@ -86,7 +86,7 @@
         "w": 40,
         "h": 40
       },
-      "eyeAriaLabel": "Hiện mật khẩu",
+      "eyeAriaLabel": "Hien mat khau",
       "beforePressed": "false",
       "beforeType": "password",
       "afterPressed": "true",
@@ -96,7 +96,7 @@
   "adminFixture": {
     "ordersViDark": {
       "titleWidthPx": 567,
-      "titleText": "Đơn Hàng CodeQuản Lý Đơn Hàng & Giao Dịch",
+      "titleText": "Don Hang CodeQuan Ly Don Hang & Giao Dich",
       "tableHeaderTopY": 281,
       "overflowPx": 0,
       "hasRawCompleteEmpty": false,

@@ -24,7 +24,7 @@
 [PASS] API PLATFORM_LEADS_405_INDEX DELETE /api/platform-leads HTTP=405 (exp 405) Allow="GET, HEAD, POST, OPTIONS" X-Build-Id=80969b7 snippet={"success":false,"code":"METHOD_NOT_ALLOWED","message":"Method not allowed"}
 [PASS] API PLATFORM_LEADS_405_VISIBILITY POST /api/platform-leads/visibility HTTP=405 (exp 405) Allow="GET, HEAD, PUT, PATCH, OPTIONS" X-Build-Id=80969b7 snippet={"success":false,"code":"METHOD_NOT_ALLOWED","message":"Method not allowed"}
 [PASS] API PLATFORM_LEADS_405_ID GET /api/platform-leads/nonexistent_probe_id HTTP=405 (exp 405) Allow="PATCH, PUT, DELETE, OPTIONS" X-Build-Id=80969b7 snippet={"success":false,"code":"METHOD_NOT_ALLOWED","message":"Method not allowed"}
-[PASS] API PLATFORM_LEADS_POST_VALIDATION_400 POST /api/platform-leads HTTP=400 (exp 400) Allow="" X-Build-Id=80969b7 snippet={"success":false,"code":"INVALID_FULL_NAME","message":"Họ tên phải dài 2–120 ký tự."}
+[PASS] API PLATFORM_LEADS_POST_VALIDATION_400 POST /api/platform-leads HTTP=400 (exp 400) Allow="" X-Build-Id=80969b7 snippet={"success":false,"code":"INVALID_FULL_NAME","message":"Ho ten phai dai 2–120 ky tu."}
 ---
 SHOP_X_BUILD_ID=80969b7
 ROUTES_CHECKED=26

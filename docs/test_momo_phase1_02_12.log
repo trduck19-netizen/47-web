@@ -1,5 +1,5 @@
 --- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
-[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 PASS | Migration 0066 registered in d1_service.ts
 PASS | seller_momo_config DDL present in d1_service.ts
 PASS | seller_momo_transactions DDL present in d1_service.ts

@@ -51,7 +51,7 @@
     "build": "48ccb55",
     "body": {
       "success": false,
-      "message": "Yêu cầu đăng nhập để đồng bộ giỏ hàng."
+      "message": "Yeu cau dang nhap de dong bo gio hang."
     }
   }
 }

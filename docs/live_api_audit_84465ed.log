@@ -49,7 +49,7 @@
     "json": {
       "success": false,
       "code": "FEATURE_DISABLED",
-      "error": "Tính năng \"Combo tự chọn\" đang tạm tắt bởi Quản trị viên.",
+      "error": "Tinh nang \"Combo tu chon\" dang tam tat boi Quan tri vien.",
       "error_en": "Feature \"Pick-Your-Own Bundle\" is currently disabled by Administrator."
     }
   },
@@ -60,7 +60,7 @@
     "json": {
       "success": false,
       "code": "FEATURE_DISABLED",
-      "error": "Tính năng \"So sánh người bán\" đang tạm tắt bởi Quản trị viên.",
+      "error": "Tinh nang \"So sanh nguoi ban\" dang tam tat boi Quan tri vien.",
       "error_en": "Feature \"Seller Offer Comparison\" is currently disabled by Administrator."
     }
   },
@@ -71,7 +71,7 @@
     "json": {
       "success": false,
       "code": "UNAUTHORIZED",
-      "error": "Vui lòng đăng nhập tài khoản để thực hiện chức năng này."
+      "error": "Vui long dang nhap tai khoan de thuc hien chuc nang nay."
     }
   },
   "adminDigitalFeaturesUnauth": {
@@ -81,7 +81,7 @@
     "json": {
       "success": false,
       "code": "UNAUTHORIZED",
-      "error": "Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>)."
+      "error": "Yeu cau quyen Quan tri vien hoac API Key hop le (Header X-Api-Key hoac Authorization: Bearer <token>)."
     }
   },
   "peerMarketConfig": {

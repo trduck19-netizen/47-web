@@ -4,16 +4,16 @@ Source-of-truth: functions/services/ssrf_service.ts
 Timestamp: 2026-11-23T11:19:04.557Z
 ================================================================================
 
-  [18:19:04.559] [PASS] [DoH_Live] Case 01: DoH Live: Phân giải tên miền công khai cloudflare.com (A/AAAA Public) (142.67ms)
-  [18:19:04.702] [PASS] [DoH_Live] Case 02: DoH Live: Phân giải tên miền công khai google.com (A/AAAA Public) (84.82ms)
-  [18:19:04.787] [PASS] [DoH_Live] Case 03: DoH Rebinding Guard: 127.0.0.1.nip.io trỏ về Loopback 127.0.0.1 (152.99ms)
-  [18:19:04.940] [PASS] [DoH_Live] Case 04: DoH Rebinding Guard: 10.0.0.1.nip.io trỏ về Private IP 10.0.0.1 (72.80ms)
-  [18:19:05.013] [PASS] [DoH_Live] Case 05: DoH Rebinding Guard: 192.168.1.1.nip.io trỏ về Private IP 192.168.1.1 (360.70ms)
-  [18:19:05.374] [PASS] [DoH_Live] Case 06: DoH Rebinding Guard: 100.64.0.1.nip.io trỏ về CGNAT (RFC 6598) (165.39ms)
-  [18:19:05.539] [PASS] [DoH_Live] Case 07: DoH Rebinding Guard: 169.254.169.254.nip.io trỏ về Cloud Metadata (317.54ms)
-  [18:19:05.857] [PASS] [DoH_Live] Case 08: DoH Live Fail-Closed: Tên miền không tồn tại hoặc lỗi phân giải DNS (33.59ms)
-  [18:19:05.890] [PASS] [DoH_CNAME] Case 09: DoH Mock CNAME: Chuỗi CNAME mô phỏng (JSON response tự tạo, domain giả cname-pure.internal) kích hoạt nhánh !hasValidIp & cnamesToFollow recursion dòng 356-362 (2.41ms)
-  [18:19:05.893] [PASS] [DoH_CNAME] Case 10: DoH CNAME Recursion Guard: Chặn vượt quá giới hạn độ sâu 3 hops CNAME (depth > 3 loop detection) (0.15ms)
+  [18:19:04.559] [PASS] [DoH_Live] Case 01: DoH Live: Phan giai ten mien cong khai cloudflare.com (A/AAAA Public) (142.67ms)
+  [18:19:04.702] [PASS] [DoH_Live] Case 02: DoH Live: Phan giai ten mien cong khai google.com (A/AAAA Public) (84.82ms)
+  [18:19:04.787] [PASS] [DoH_Live] Case 03: DoH Rebinding Guard: 127.0.0.1.nip.io tro ve Loopback 127.0.0.1 (152.99ms)
+  [18:19:04.940] [PASS] [DoH_Live] Case 04: DoH Rebinding Guard: 10.0.0.1.nip.io tro ve Private IP 10.0.0.1 (72.80ms)
+  [18:19:05.013] [PASS] [DoH_Live] Case 05: DoH Rebinding Guard: 192.168.1.1.nip.io tro ve Private IP 192.168.1.1 (360.70ms)
+  [18:19:05.374] [PASS] [DoH_Live] Case 06: DoH Rebinding Guard: 100.64.0.1.nip.io tro ve CGNAT (RFC 6598) (165.39ms)
+  [18:19:05.539] [PASS] [DoH_Live] Case 07: DoH Rebinding Guard: 169.254.169.254.nip.io tro ve Cloud Metadata (317.54ms)
+  [18:19:05.857] [PASS] [DoH_Live] Case 08: DoH Live Fail-Closed: Ten mien khong ton tai hoac loi phan giai DNS (33.59ms)
+  [18:19:05.890] [PASS] [DoH_CNAME] Case 09: DoH Mock CNAME: Chuoi CNAME mo phong (JSON response tu tao, domain gia cname-pure.internal) kich hoat nhanh !hasValidIp & cnamesToFollow recursion dong 356-362 (2.41ms)
+  [18:19:05.893] [PASS] [DoH_CNAME] Case 10: DoH CNAME Recursion Guard: Chan vuot qua gioi han do sau 3 hops CNAME (depth > 3 loop detection) (0.15ms)
   [18:19:05.893] [PASS] [SSRF_URL] Case 11: IPv4 Loopback 127.0.0.1 (0.18ms)
   [18:19:05.894] [PASS] [SSRF_URL] Case 12: Host localhost (0.03ms)
   [18:19:05.894] [PASS] [SSRF_URL] Case 13: IPv6 Loopback [::1] (0.03ms)
@@ -51,8 +51,8 @@ Timestamp: 2026-11-23T11:19:04.557Z
   [18:19:05.895] [PASS] [Magic_Bytes] Case 45: Magic Bytes WebP (RIFF...WEBP) (0.10ms)
   [18:19:05.895] [PASS] [Magic_Bytes] Case 46: Magic Bytes JPEG (FF D8 FF E0...JFIF) (0.03ms)
   [18:19:05.895] [PASS] [Magic_Bytes] Case 47: Magic Bytes PNG (89 50 4E 47 0D 0A 1A 0A...IHDR) (0.01ms)
-  [18:19:05.895] [PASS] [Magic_Bytes] Case 48: Chặn SVG XSS Script (<svg onload=alert(1)>) (0.03ms)
-  [18:19:05.895] [PASS] [Magic_Bytes] Case 49: Chặn HTML File Upload (<!DOCTYPE html>) (0.01ms)
+  [18:19:05.895] [PASS] [Magic_Bytes] Case 48: Chan SVG XSS Script (<svg onload=alert(1)>) (0.03ms)
+  [18:19:05.895] [PASS] [Magic_Bytes] Case 49: Chan HTML File Upload (<!DOCTYPE html>) (0.01ms)
 
 ================================================================================
 SUMMARY: 49 PASSED, 0 FAILED out of 49 cases in 1339ms

@@ -8,12 +8,12 @@ HOST_BLOCKED_ORIGINS=none
 [PASS] STOREFRONT_ZH | https://universal-mall-shop.pages.dev/zh/ | http=200 | quickAction="极速0秒" (truncated_瞬间0=false) | filterTab="实物商品（快递配送）" (mistranslation_船舶=false) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
 [PASS] STOREFRONT_LO | https://universal-mall-shop.pages.dev/lo/ | http=200 | filterTab="ສິນຄ້າວັດຖຸ (ຈັດສົ່ງ)" (mistranslation_ເຮືອ=false) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
 [PASS] STOREFRONT_TH | https://universal-mall-shop.pages.dev/th/ | http=200 | filterTab="สินค้าจริง (จัดส่ง)" (mistranslation_เรือ=false) | quickAction="ช่วยเหลือ 24/7" | badge="VietQR 0 วิ" | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
-[PASS] STOREFRONT_RU | https://universal-mall-shop.pages.dev/ru/ | http=200 | filterTab="С доставкой" (preserved=true) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
-[PASS] ADMIN_SIDEBAR_AI_ITEM | https://admin-universal-mall.pages.dev/admin | role=SUPER_ADMIN | item="Trung Tâm AI & Kho RAG AI" visible=true
+[PASS] STOREFRONT_RU | https://universal-mall-shop.pages.dev/ru/ | http=200 | filterTab="С доставкои" (preserved=true) | overflowPx=0 | brokenImgs=0/10 | consoleErrors=0
+[PASS] ADMIN_SIDEBAR_AI_ITEM | https://admin-universal-mall.pages.dev/admin | role=SUPER_ADMIN | item="Trung Tam AI & Kho RAG AI" visible=true
 [PASS] ADMIN_SIDEBAR_SEARCH_AI | query="AI" | matched=6 AI-related modules | slot_tai_tro_shown=false | no_false_substring_matches=true
 [PASS] ADMIN_AUTOMATION_CARD | https://admin-universal-mall.pages.dev/admin#/automation-center | automation-ai-center-card=visible | automation-open-ai-center-btn=visible | overflowPx=0 | consoleErrors=0
 [PASS] ADMIN_AI_CENTER_TAB1 | https://admin-universal-mall.pages.dev/admin#/ai-control-center | page_testid=visible | GET /api/admin/ai/logs -> HTTP 200 | all_modules_rows_visible=7 | summary_total_calls=7 | overflowPx=0 | brokenImgs=0/3 | consoleErrors=0
-[PASS] ADMIN_AI_CENTER_TAB2 | GET /api/admin/ai/knowledge -> HTTP 200 | badge="97/97 đang bật" | rows=97 | test_query="48h" -> hits=4 (topScore=15.85, allScores=[15.85,11.83,11.01,10.82]) | overflowPx=0
+[PASS] ADMIN_AI_CENTER_TAB2 | GET /api/admin/ai/knowledge -> HTTP 200 | badge="97/97 dang bat" | rows=97 | test_query="48h" -> hits=4 (topScore=15.85, allScores=[15.85,11.83,11.01,10.82]) | overflowPx=0
 [PASS] ADMIN_AI_CENTER_TAB3 | GET /api/admin/ai/config -> HTTP 200 | models=["gemini-3.5-flash-lite","gemini-3.6-flash","gemini-2.5-flash-lite"] | explicit_context_cache_enabled=false | other3Checkboxes=[true,true,true] | billingDisclosureIntact=true ($0 / $1.00) | overflowPx=0
 
 # Part 2 — Fresh-Profile No-Cache Headless Chrome CDP (Network.setCacheDisabled=true, clearBrowserCache, clean userDataDir)

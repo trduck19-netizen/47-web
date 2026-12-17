@@ -8,7 +8,7 @@ COMMITS_IN_RANGE=18
   - 43a58c65 refactor(app): compact /account/ai-approvals init check to keep App.tsx <= 1500 lines
   - 7d603e20 chore(test): register Suite #103 test:visual-audit-16-12 in package.json scripts.test
   - 59071d57 fix(audit): remediate 11 verified P0/P1/P2 visual, auth, R2/trial, HITL & protocol defects (Suite #103)
-  - 014ff020 docs(release): Nhịp 3 Chặng 5 & Chặng 7 Pha B verification evidence, report & CHANGELOG 604 (02d9c7c2) [skip ci]
+  - 014ff020 docs(release): Nhip 3 Chang 5 & Chang 7 Pha B verification evidence, report & CHANGELOG 604 (02d9c7c2) [skip ci]
   - 02d9c7c2 refactor(worker): extract ch5_ch7_routes.ts (<=3600 lines) & harden legacy SQLite fallbacks + 0105 idempotency
   - a72fc672 chore(i18n): restore  optional-mode labels and keep Thai locale chunk under 650 KiB budget
   - 721e5d50 feat(ch7.5): implement Seller Pro SaaS B2B, target_seller_id voucher lock & atomic R2 quota CAS (0105)

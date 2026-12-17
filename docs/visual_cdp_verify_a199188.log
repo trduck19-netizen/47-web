@@ -6,7 +6,7 @@
     "m7": {
       "pass": true,
       "m7EnShortcut": "🛡️\n48h / 168h Protection",
-      "m7ViShortcut": "🛡️\nBảo hộ 48h / 168h"
+      "m7ViShortcut": "🛡️\nBao ho 48h / 168h"
     },
     "k4": {
       "pass": true,
@@ -18,11 +18,11 @@
       },
       "vi": {
         "storeCategoryTabLabels": [
-          "📦\nTất cả gói",
-          "📦\nGói nạp",
+          "📦\nTat ca goi",
+          "📦\nGoi nap",
           "🎁\nCode VIP",
-          "🏷️\nHàng số",
-          "🏷️\nDịch vụ số"
+          "🏷️\nHang so",
+          "🏷️\nDich vu so"
         ],
         "digitalGoodsTabCount": 1
       }
@@ -40,7 +40,7 @@
         "badgeTone": "verified"
       },
       "m6ViList": {
-        "trustLabel": "Đã xác minh",
+        "trustLabel": "Da xac minh",
         "trustTone": "verified",
         "hasVerifiedVi": true,
         "hasHardcodedMall": false

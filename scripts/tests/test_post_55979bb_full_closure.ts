@@ -455,7 +455,7 @@ async function main() {
       assert.ok(doc.includes('guardrails'), `${rel} must use "guardrails" label`);
     }
     const goi1 = readRepo('docs/bao_cao_goi1_6_ngon_ngu_storefront_08_12.md');
-    assert.ok(goi1.includes('gi\u1eef Seller Center \u1edf song ng\u1eef `vi`/`en` (ph\u1ea1m vi ng\u00f4n ng\u1eef'), 'Goi1 report must clarify Seller Center scope');
+    assert.ok(goi1.includes('keeping Seller Center in bilingual `vi`/`en` (language scope'), 'Goi1 report must clarify Seller Center scope');
     assert.ok(goi1.includes('Google Fonts') && goi1.includes('55979bb'), 'Goi1 report must include Google Fonts erratum for 55979bb');
   });
 

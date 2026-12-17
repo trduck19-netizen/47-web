@@ -2,7 +2,7 @@
 > universal-commerce-platform@1.0.0 test:vouchers-p1
 > tsx scripts/tests/test_platform_vouchers_phase1.ts
 
-[Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+[Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 [Heal order error] table orders has no column named product_id
 PASS | 0065_migration_recorded | actual=true | expected=true
 PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]

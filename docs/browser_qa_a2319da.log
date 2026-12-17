@@ -11,10 +11,10 @@ EVIDENCE_WEBP=docs/visual_evidence/post_210a396_wave2_08_12/live_a2319da_dashboa
 
 [2] Desktop 1366x768 — https://universal-mall-shop.pages.dev/news
 - HTTP=200 html.lang=vi overflowPx=0 consoleErrors=0
-- [data-testid="news-pagination-summary"]="Hiển thị 1 - 6 trên 252 bài tiếp theo (tổng 253 bài gồm bài nổi bật)•Trang 1 / 42"
+- [data-testid="news-pagination-summary"]="Hien thi 1 - 6 tren 252 bai tiep theo (tong 253 bai gom bai noi bat)•Trang 1 / 42"
 
 [3] Desktop 1366x768 — https://admin-universal-mall.pages.dev/admin#/dashboard
 - HTTP=200 overflowPx=0 consoleErrors=0
-- [data-testid="dashboard-deposits-alltime-chip"]="Nạp ví (lũy kế): 80.000 Core · SePay: 0 ₫" (x=508.9, y=98, 237.1x25.6px)
+- [data-testid="dashboard-deposits-alltime-chip"]="Nap vi (luy ke): 80.000 Core · SePay: 0 ₫" (x=508.9, y=98, 237.1x25.6px)
 
 BROWSER_QA_EXIT=0

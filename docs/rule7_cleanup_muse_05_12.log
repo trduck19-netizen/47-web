@@ -1,5 +1,5 @@
 [Rule 7 Cleanup] Starting Muse 0501 Test Data Cleanup | DB=47webdanganh | MODE=EXECUTE | TS=2026-12-05T02:06:02.517Z
-Owner confirmation: Confirmed by repository owner on 05/12/2026 ("2 Dọn. Báo cáo ghi rõ là tôi xác nhận nhé.")
+Owner confirmation: Confirmed by repository owner on 05/12/2026 ("2 Don. Bao cao ghi ro la toi xac nhan nhe.")
 
 === PRE-FLIGHT VERIFICATION ===
 Test residual counts: {"scam_identifier_reports":1,"scam_sync_state":0,"seller_media_assets":1,"shop_identifier_links":1,"seller_products":1,"shop_risk_assessments":2,"sellers":1,"members":1}

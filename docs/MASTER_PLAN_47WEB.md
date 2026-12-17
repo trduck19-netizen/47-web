@@ -1,161 +1,161 @@
-# MASTER PLAN (v4.4.2 Final — Bản Chốt Tuyệt Đối 100% Gold Master Chặng 0 → Chặng 6): Tối Ưu Harness, Chuyển Hóa Agent-First Web & Liên Kết Sàn Ngoài Cho 47-Web
+# MASTER PLAN (v4.4.2 Final -- 100% Gold Master Locked Specification, Stages 0 -> 6): Harness Optimization, Agent-First Web Transformation & External Marketplace Links for 47-Web
 
-**Dự án:** `trduck19-netizen/47-web` (*Pine Universal Mall* — `universal-mall-shop.pages.dev` & `admin-universal-mall.pages.dev/admin`)
-**Phiên bản tổng hợp:** `v4.4.2 Final` (Đạt **100% Gold Master** sau vòng kiểm toán Git `HEAD 313312db` & thẩm định trực tiếp mã nguồn ngày `14/12/2026`: kế thừa nguyên vẹn `v4.4.1 Final` + khóa cứng bộ 3 đồng bộ D1 qua `scripts/verify-and-apply-d1-migrations.mjs` + chuẩn hóa tọa độ 7 module `functions/routes/*`, `public/sw.js`, neo khối `functions/_worker.ts`, `delivery_type = 'EXTERNAL'` ở cả `POST`/`PUT` và đồng bộ `CRON_SECRET`)
+**Project:** `trduck19-netizen/47-web` (*Pine Universal Mall* -- `universal-mall-shop.pages.dev` & `admin-universal-mall.pages.dev/admin`)
+**Composite Version:** `v4.4.2 Final` (**100% Gold Master** after Git `HEAD 313312db` audit & live source inspection on `14/12/2026`: preserves `v4.4.1 Final` intact + locks the 3-way D1 sync via `scripts/verify-and-apply-d1-migrations.mjs` + standardizes coordinates across 7 `functions/routes/*` modules, `public/sw.js`, `functions/_worker.ts` anchor blocks, `delivery_type = 'EXTERNAL'` on both `POST`/`PUT`, and `CRON_SECRET` sync)
 
-## Quy Tắc Bắt Buộc Dành Cho Anti (AI Coding Agent)
+## Mandatory Rules for AI Coding Agents
 
-1. **Chờ sạch Working Tree (`ISSUE-414`):** Trước khi chạy bất kỳ Đợt nào trong tài liệu này, **BẮT BUỘC hoàn tất và commit/dọn sạch working tree hiện tại** (luồng chịu tải cao theo `docs/ke_hoach_chiu_tai_cao_47web_13_12.md`: `_worker.ts`, `sync-lite.ts`, `cache_service.ts`, `d1_read_replica_service.ts`, `package.json`, `test_high_traffic_resilience.ts` cùng `GEMINI.md` và các tệp báo cáo khảo sát `docs/*_13_12.md`, `docs/*_14_12.md`; đồng thời **xóa bỏ/loại trừ tệp nén tạm `47web_context_for_gemini.zip`, tuyệt đối không commit tệp `.zip` tạm lên Git**) để đạt `DIRTY_FILES=0`.
-2. **Chỉ chạy đúng 1 Đợt khi có lệnh rõ ràng** từ chủ dự án (ví dụ: *"Làm Chặng 0 trong `docs/MASTER_PLAN_47WEB.md`"* hoặc *"Làm Đợt 6.1 theo Mẫu 9A"*). Lưu ý: **Chặng 6 (`Mẫu 9A`, `Mẫu 9B`)** được thiết kế độc lập 100% thứ tự, có thể chạy ngay sau khi sạch working tree hoặc chạy nối tiếp sau Chặng 5 đều `0` lỗi biên dịch.
-3. **Tuân thủ trọn vẹn `AGENTS.md`, `GEMINI.md`, Mục 1 `KNOWN_ISSUES.md` và `Rule 15`:**
-   - **Rule 15 (Cloudflare Billing Guard — Cấm tự ý kích hoạt dịch vụ/binding trả phí):** Tuyệt đối **KHÔNG** tự ý bật Durable Objects, Queues trả phí, hoặc khai báo cứng các binding cần kích hoạt gói trả phí/thẻ thanh toán trên `wrangler.toml` / Production (`DIGITAL_ASSETS_BUCKET`, `BACKUP_R2_BUCKET`, `PRODUCT_VECTOR_INDEX`, `AI`) khi chưa có xác nhận rõ ràng của chủ dự án. Mọi tính năng ở Chặng 5 dùng R2, Vectorize hoặc Workers AI bắt buộc viết theo cơ chế **Optional Binding / Graceful Fallback** (kiểm tra sự tồn tại của `env.<BINDING>` lúc runtime, tự fallback về `LEXICAL_ONLY` hoặc trả mã trạng thái chuẩn sau bước Auth mà không làm sập Worker hay 83+ bộ test local).
-   - **Ngân sách `dist/_worker.js` & Lean Sync (`/api/sync-lite` ~`49 KB`):** Hiện trạng thực tế **7.97 MiB** (`3f8133c0` / `313312db`) — đặt cảnh báo theo dõi ở **8.20 MiB** (hoặc tăng quá `+35 KB`/đợt) và giữ trần cứng **10.00 MB** theo `scripts/check-lean-budgets.cjs` (`0` SDK npm nặng). Không nhúng URL dài hoặc trường thừa vào payload công khai `/api/sync-lite`.
-   - **Quy chuẩn Bộ 3 Đồng Bộ D1 (`ISSUE-410` + `scripts/verify-and-apply-d1-migrations.mjs`) & `ISSUE-424`:**
-     - Gốc repo **không có** `migrations/`; mọi Đợt có thay đổi schema D1 bắt buộc thực hiện đủ **Bộ 3 Đồng Bộ D1**: (1) tạo tệp `.sql` đánh số nối tiếp động tại **`functions/migrations/0093+_*.sql`** (tách riêng `CREATE INDEX` / `CREATE UNIQUE INDEX` sau `ALTER TABLE` theo `ISSUE-410`); (2) cập nhật đồng bộ **`schema/d1_prod_schema.sql`**; (3) **đăng ký tường minh cả SQL áp + bước kiểm tra hậu kiểm (post-check) vào `scripts/verify-and-apply-d1-migrations.mjs` (`L142–L2537`)** để CI và `deploy:all` áp thật lên D1 Production `47webdanganh`.
-     - Trên toàn bộ route có phân quyền, luôn chạy kiểm tra Auth/RBAC (`401`/`403`) **TRƯỚC** mọi feature gate, kiểm tra binding `503` hoặc kiểm tra nghiệp vụ `409` (`ISSUE-424`).
-   - **Quy chuẩn Neo Khối Định Tuyến Hậu Tách Module (`be0cda2b`):** Do `functions/_worker.ts` có thể xê dịch vài dòng khi hợp nhất nhánh Chịu tải cao, luôn neo theo **tên khối lệnh** kết hợp dòng tham chiếu: các endpoint `/api/*` mới đặt **trước khối chốt chặn catch-all `404` cho `/api*` (`Endpoint not found`, quanh `L2677–2678`)** hoặc đặt trong đúng module thuộc `functions/routes/*`; các sub-route `/api/seller/products/:id/*` đặt **trước nhánh `/api/seller/products/:id`** trong `functions/routes/seller_portal_routes.ts` (`L110–143`); các route giao thức phi-API (`/.well-known/*`, `*/llms.txt`) đặt trước `resolveEdgeGeoLanguageRedirect` và trước khối fallback `env.ASSETS.fetch(request)` (quanh `L3148–3149`).
-   - **Quy chuẩn log & kiểm thử:** Giữ nguyên quy chuẩn commit `docs/*.log` UTF-8 đã qua `log-sanitizer.mjs` theo `AGENTS.md` §14.3 và `check-release-report-integrity.mjs` (`RC-4`) — **KHÔNG** đưa `docs/live_*.log` vào `.gitignore` (chỉ dọn log lịch sử cũ sang `docs/archive/`). Cấm tuyệt đối bắn load-test vào Preview/Prod D1.
-   - **Bảo toàn 17 Tab Seller, 6 Ngôn ngữ & Kiểm chứng Chrome DevTools MCP:** Giữ nguyên `ALL_SELLER_TABS.length === 17` (`scripts/tests/test_seller_portal_standalone.ts`). Mọi Đợt chạm UI/locales bắt buộc khai báo đủ khóa cho cả **6 ngôn ngữ** (`vi, en, zh, th, lo, ru`), chạy xanh **`npm run check:i18n`** + **`npm run check:locale-parity`**, kiểm chứng trực quan bằng **Chrome DevTools MCP** ở cả Desktop `1366×768` & Mobile `390×844` trên `/` (VI) và `/en/` (EN) theo `GEMINI.md` Mục 1, và chạy đủ toàn bộ `83+` suite qua **`npm run test:quiet`** trước khi chốt/commit.
+1. **Require Clean Working Tree (`ISSUE-414`):** Before executing any batch in this document, **MUST complete and commit/clean the active working tree** (high-traffic resilience work per `docs/ke_hoach_chiu_tai_cao_47web_13_12.md`: `_worker.ts`, `sync-lite.ts`, `cache_service.ts`, `d1_read_replica_service.ts`, `package.json`, `test_high_traffic_resilience.ts`, plus `GEMINI.md` and survey reports `docs/*_13_12.md`, `docs/*_14_12.md`; and **delete/exclude temporary archive `47web_context_for_gemini.zip`, never committing temp `.zip` files to Git**) until `DIRTY_FILES=0`.
+2. **Execute exactly 1 Batch per explicit directive** from the project owner (e.g., *"Execute Stage 0 in `docs/MASTER_PLAN_47WEB.md`"* or *"Execute Batch 6.1 per Template 9A"*). Note: **Stage 6 (`Template 9A`, `Template 9B`)** is 100% order-independent and compiles with `0` errors either immediately after a clean tree or sequentially after Stage 5.
+3. **Strict compliance with `AGENTS.md`, `GEMINI.md`, `KNOWN_ISSUES.md` Section 1, and `Rule 15`:**
+   - **Rule 15 (Cloudflare Billing Guard -- No unauthorized paid bindings/services):** **NEVER** autonomously enable Durable Objects, paid Queues, or hard-bind billing-gated services in `wrangler.toml` / Production (`DIGITAL_ASSETS_BUCKET`, `BACKUP_R2_BUCKET`, `PRODUCT_VECTOR_INDEX`, `AI`) without explicit user confirmation. Every Stage 5 feature relying on R2, Vectorize, or Workers AI must use **Optional Binding / Graceful Fallback** (checking `env.<BINDING>` at runtime, falling back to `LEXICAL_ONLY` or returning a standard status code after Auth without breaking the Worker or the `83+` local test suites).
+   - **`dist/_worker.js` Budget & Lean Sync (`/api/sync-lite` ~`49 KB`):** Baseline stands at **7.97 MiB** (`3f8133c0` / `313312db`) -- set warning threshold at **8.20 MiB** (or `> +35 KB`/batch spike) and maintain hard ceiling **10.00 MB** in `scripts/check-lean-budgets.cjs` (`0` heavy npm SDKs). Never embed long URLs or redundant fields into public `/api/sync-lite` payloads.
+   - **3-Way D1 Sync Standard (`ISSUE-410` + `scripts/verify-and-apply-d1-migrations.mjs`) & `ISSUE-424`:**
+     - The repo root has **no** `migrations/` directory; every batch modifying D1 schema must complete the **3-Way D1 Sync**: (1) create a sequentially numbered `.sql` file at **`functions/migrations/0093+_*.sql`** (separating `CREATE INDEX` / `CREATE UNIQUE INDEX` after `ALTER TABLE` per `ISSUE-410`); (2) update **`schema/d1_prod_schema.sql`** in lockstep; (3) **explicitly register both the apply SQL and post-check assertion inside `scripts/verify-and-apply-d1-migrations.mjs` (`L142-L2537`)** so CI and `deploy:all` apply it to production D1 `47webdanganh`.
+     - On all protected routes, always execute Auth/RBAC (`401`/`403`) **BEFORE** feature gates, `503` binding checks, or `409` business checks (`ISSUE-424`).
+   - **Post-Split Route Anchor Standard (`be0cda2b`):** Because line numbers in `functions/_worker.ts` shift slightly across merges, anchor by **code block name** alongside reference lines: place new `/api/*` endpoints **ahead of the `/api*` catch-all `404` (`Endpoint not found`, around `L2677-2678`)** or inside the matching `functions/routes/*` module; place `/api/seller/products/:id/*` sub-routes **ahead of `/api/seller/products/:id`** in `functions/routes/seller_portal_routes.ts` (`L110-143`); place non-API protocol routes (`/.well-known/*`, `*/llms.txt`) ahead of `resolveEdgeGeoLanguageRedirect` and ahead of `env.ASSETS.fetch(request)` (around `L3148-3149`).
+   - **Logging & Load-Testing Policy:** Preserve the UTF-8 sanitized `docs/*.log` commit rule (`log-sanitizer.mjs`) per `AGENTS.md` §14.3 and `check-release-report-integrity.mjs` (`RC-4`) -- do **NOT** add `docs/live_*.log` to `.gitignore` (archive old logs under `docs/archive/`). Never run load tests against Preview/Prod D1.
+   - **Preserve 17 Seller Tabs, 6 Locales & Chrome DevTools MCP Verification:** Maintain `ALL_SELLER_TABS.length === 17` (`scripts/tests/test_seller_portal_standalone.ts`). Every batch modifying UI/locales must update all **6 locales** (`vi, en, zh, th, lo, ru`), pass **`npm run check:i18n`** + **`npm run check:locale-parity`**, pass visual verification via **Chrome DevTools MCP** at Desktop `1366x768` & Mobile `390x844` on `/` (VI) and `/en/` (EN) per `GEMINI.md` Section 1, and pass the full `83+` test suite via **`npm run test:quiet`** before committing.
 
 ```mermaid
 flowchart LR
-    PPre["Bước 0: Chốt sạch luồng Chịu tải cao & dọn .zip tạm"] --> P0["Chặng 0: Tối ưu Harness (--quiet 83+ test, i18n ratchet, CDP font/SVG)"]
-    P0 --> P05["Chặng 0.5: Hạ lỗi TS về 0 cho functions/routes & nhóm Gateway Services"]
-    P05 --> P1["Chặng 1: Đóng sạch Game/Code (410), SecurityLogs UI & Khóa wcg_sk_* nhạy cảm"]
-    P1 --> P2["Chặng 2: Mở cửa AI 2 chiều (/api/mcp/buyer, /api/mcp/seller, UCP, Sandbox)"]
-    P2 --> P3["Chặng 3: Giao dịch tự trị P2P (X402_DIRECT Non-Custodial, WebMCP, Passkeys)"]
-    P3 --> P4["Chặng 4: Đi tắt đón đầu (Per-Shop MCP, Liveness ECDSA, Auto-RFQ 50ms, Thuê giờ)"]
-    P4 --> P45["Đợt 4.5: Cầu nối bảo mật Seller Remote MCP & Starter Kit v2.0.1"]
-    P45 --> P5["Chặng 5: Kho tệp R2, SLA seller_disputes, Hybrid Search, Duyệt Agent & DR Backup"]
-    P5 --> P6["Chặng 6 (Độc lập thứ tự): Liên kết sàn ngoài EXTERNAL_LINK & Cổng /api/out/:id"]
+    PPre["Step 0: Finalize High-Traffic branch & delete temp .zip"] --> P0["Stage 0: Harness optimization (--quiet 83+ tests, i18n ratchet, CDP font/SVG)"]
+    P0 --> P05["Stage 0.5: Zero TS errors in functions/routes & Gateway Services"]
+    P05 --> P1["Stage 1: Close Game/Code (410), real SecurityLogs UI & Lock sensitive wcg_sk_*"]
+    P1 --> P2["Stage 2: Bidirectional AI (/api/mcp/buyer, /api/mcp/seller, UCP, Sandbox)"]
+    P2 --> P3["Stage 3: Autonomous P2P Commerce (X402_DIRECT Non-Custodial, WebMCP, Passkeys)"]
+    P3 --> P4["Stage 4: Leapfrog Capabilities (Per-Shop MCP, ECDSA Liveness, 50ms Auto-RFQ, Hourly Lease)"]
+    P4 --> P45["Batch 4.5: Secure Seller Remote MCP Bridge & Starter Kit v2.0.1"]
+    P45 --> P5["Stage 5: R2 File Vault, seller_disputes SLA, Hybrid Search, Agent Approvals & DR Backup"]
+    P5 --> P6["Stage 6 (Order-Independent): External Links EXTERNAL_LINK & /api/out/:id Gateway"]
 ```
 
-## Phần I. 5 Nguyên Tắc Kiến Trúc Bất Biến Đã Chốt
+## Part I. 5 Locked Architectural Invariants
 
-1. **Dual-Audience + Nền Chịu Tải Cao:** Kế thừa trực tiếp thành quả của luồng *Chịu tải cao* (D1 Read Replica, Single-Flight `/api/sync-lite`, giảm poller nhàn rỗi, debounce Order-Epoch); giữ giao diện mượt cho người mua thường ở mặt tiền và mở làn tốc độ cao cho AI Agent ở tầng Edge & API.
-2. **Dual-Side Agentic (Buyer Agent + Seller Automation ngang hàng):** Xây song song cổng cho AI đi mua (`POST /api/mcp/buyer` dùng `wcg_ai_usr_*`) và cổng cho AI/hệ thống của Người bán tự đăng hàng, bơm kho `AUTO_VAULT`, gắn link sàn ngoài, điều chỉnh giá (`POST /api/mcp/seller` dùng `wcg_sk_*`).
-3. **0% Fee & Non-Custodial (Miễn phí & Sàn không cầm tiền):** Chưa thu phí sàn; giữ `Platform Wallet OFF`, **không dùng và không để lộ tài khoản thanh toán của sàn**. Tiền đơn hàng nội sàn đi thẳng từ Người mua tới cổng nhận tiền của từng Người bán (`gateway_payee_seller_id`), còn sản phẩm `EXTERNAL_LINK` điều hướng thẳng khách sang sàn đích (Shopee, Amazon...), đi kèm **Agent Sandbox Mode** miễn phí.
-4. **Cắt triệt để cổng Game & Giftcode miễn phí (`410 Gone`):** Đóng sạch UI, API công khai, payload `/api/sync*`, `dataService`, Sitemap lẫn Crawler; tuân thủ bất biến `ISSUE-424` (*Auth BEFORE Feature Gate* trên các route có phân quyền để không làm gãy probe RBAC `401/403`), dồn 100% nguồn lực cho sàn thương mại hàng số & liên kết đa sàn.
-5. **Niềm tin 2 lớp & Chống spam 0-D1-Read:** Cổng `mcp_eligible` mặc định `0`, chỉ mở `mcp_eligible = 1` cho shop `status = 'ACTIVE'` đạt `reputation_score >= 85` + `>= 3` đơn thật (`PAID`/`COMPLETED`) từ `>= 3` khách độc lập; tự động **Soft-Quarantine** khi có `>= 2` báo lỗi độc lập/24h hoặc vi phạm SLA 24h. Chống spam bằng `caches.default` + `edge_rate_limit_service.ts` (`0` D1 read) + khóa API gắn tài khoản xác thực (**Google OAuth2 chỉ bật cho Khách/Seller, cấm tuyệt đối trên Admin Console**).
+1. **Dual-Audience + High-Traffic Foundation:** Directly inherits the *High-Traffic Resilience* architecture (D1 Read Replica, Single-Flight `/api/sync-lite`, reduced idle pollers, debounced Order-Epoch), delivering responsive storefront UX for humans alongside a high-speed Edge & API lane for AI Agents.
+2. **Dual-Side Agentic (Peer Buyer Agent + Seller Automation):** Build parallel gateways for AI buying (`POST /api/mcp/buyer` via `wcg_ai_usr_*`) and Seller AI/system automation for listing products, refilling `AUTO_VAULT` stock, attaching external links, and pricing (`POST /api/mcp/seller` via `wcg_sk_*`).
+3. **0% Fee & Non-Custodial (Zero Platform Commission & Non-Holding):** Keep `Platform Wallet OFF`, **never use or expose platform-owned settlement accounts**. On-platform payments flow directly from Buyer to each Seller's configured gateway (`gateway_payee_seller_id`), while `EXTERNAL_LINK` listings redirect directly to target marketplaces (Shopee, Amazon, etc.), paired with a free **Agent Sandbox Mode**.
+4. **Clean Decommissioning of Free Game & Giftcode Portal (`410 Gone`):** Retire public UI, public APIs, `/api/sync*` payloads, `dataService`, Sitemap, and Crawler; enforce `ISSUE-424` (*Auth BEFORE Feature Gate* on protected routes so RBAC `401/403` probes remain intact), focusing 100% on digital goods and multi-marketplace commerce.
+5. **Two-Tier Trust & 0-D1-Read Anti-Spam:** `mcp_eligible` defaults to `0`, opening `mcp_eligible = 1` only for `status = 'ACTIVE'` shops with `reputation_score >= 85` + `>= 3` real (`PAID`/`COMPLETED`) orders from `>= 3` distinct buyers; trigger automatic **Soft-Quarantine** upon `>= 2` independent reports in 24h or 24h SLA breaches. Defend against spam with `caches.default` + `edge_rate_limit_service.ts` (`0` D1 reads) + verified account API keys (**Google OAuth2 enabled strictly for Buyers/Sellers, permanently banned on Admin Console**).
 
-## Phần II. Chặng 0 & 0.5 — Tối Ưu Harness Tiết Kiệm Token & Dọn Đường TypeScript
+## Part II. Stages 0 & 0.5 -- Token-Saving Harness Optimization & TypeScript Runway
 
-| Hạng mục | Thực tế trong repo (đã đối chiếu vòng 2 cùng Anti) | Phương án nâng cấp chốt (100% khớp `AGENTS.md`) |
+| Track | Current Repo Reality (Round-2 Verified) | Locked Upgrade Design (100% `AGENTS.md` Compliant) |
 | :--- | :--- | :--- |
-| **Runner 83+ bài test** | `npm test` nối tuần tự 83 lệnh, đổ toàn bộ log PASS làm tốn context token của Anti | Tạo `scripts/run-smart-tests.mjs`: `--quiet` chỉ in 1 dòng tổng khi PASS (FAIL mới in stacktrace). `--changed` chỉ dùng kiểm nhanh giữa lúc code; **trước khi commit hoặc khi chạm `functions/services/` lõi bắt buộc chạy đủ toàn bộ suite (`--all --quiet`)** |
-| **Ngân sách `_worker.js`** | Thực tế đang ở **7.97 MiB**; `check-lean-budgets.cjs` cảnh báo trên 8.0 MB, FAIL trên 10.0 MB | Giữ trần cứng `10.00 MB`, đặt cảnh báo theo dõi ở `8.20 MiB` (hoặc khi 1 đợt tăng quá `+35 KB`), ưu tiên `0` SDK ngoài cho MCP / x402 / R2 / External Link |
-| **Cổng `check:i18n` & CDP** | `check-hardcoded-i18n.cjs` mới quét `IN_SCOPE_UI_FILES`; `SecurityLogsModule` & nhiều trang Admin lọt tiếng Việt ở chế độ EN; lỗi `▯`/`☒` lọt lên live | Mở rộng `check-hardcoded-i18n.cjs` quét 100% `src/**/*.tsx` kèm bánh cóc `scripts/i18n-baseline.json` (giữ nguyên mảng + `module.exports` của `IN_SCOPE_UI_FILES` để 4 test cũ không gãy); thêm quét `\uFFFD`/`▯`/`☒` và 2 `<svg>` trùng nhau liền kề trong cùng nút vào `verify-visual-cdp.mjs` |
-| **Bằng chứng `.log` & Load-Test** | `AGENTS.md` §14.3 và `check-release-report-integrity.mjs` (`RC-4`) bắt buộc có `docs/live_*.log` trong repo | **Giữ nguyên quy chuẩn commit `docs/*.log` đã qua `log-sanitizer.mjs`** (chỉ lưu trữ log cũ vào `docs/archive/`); cấm tuyệt đối bắn load-test vào Preview/Prod D1 (chỉ đo trên Local Wrangler) |
-| **Chặng 0.5 — Hạ nợ TS lõi** | Còn 1.453 lỗi TS trên 162 tệp | Đưa lỗi TS về `0` riêng cho `functions/routes/*` và các `seller_*_service.ts` thanh toán/affiliate trước khi mở cổng MCP & x402 |
+| **83+ Test Runner** | `npm test` chains 83 commands sequentially and dumps full PASS logs, bloating agent context tokens | Create `scripts/run-smart-tests.mjs`: `--quiet` outputs a single summary line on PASS (full stacktrace only on FAIL). `--changed` is for fast mid-task iteration only; **before committing or touching core `functions/services/`, always run the full suite (`--all --quiet`)** |
+| **`_worker.js` Budget** | Live size **7.97 MiB**; `check-lean-budgets.cjs` warns at 8.0 MB, fails at 10.0 MB | Maintain hard cap `10.00 MB`, set watch alert at `8.20 MiB` (or `> +35 KB`/batch jump), enforce `0` external SDKs for MCP / x402 / R2 / External Links |
+| **`check:i18n` & CDP** | `check-hardcoded-i18n.cjs` only scanned `IN_SCOPE_UI_FILES`; `SecurityLogsModule` & several Admin views leaked Vietnamese in EN mode; broken glyph boxes slipped to live | Expand `check-hardcoded-i18n.cjs` to 100% of `src/**/*.tsx` with ratchet `scripts/i18n-baseline.json` (preserving `IN_SCOPE_UI_FILES` export for 4 legacy tests); add `\uFFFD`/tofu glyph checks and adjacent duplicate `<svg>` button checks to `verify-visual-cdp.mjs` |
+| **`.log` Evidence & Load Tests** | `AGENTS.md` §14.3 and `check-release-report-integrity.mjs` (`RC-4`) require in-repo `docs/live_*.log` | **Keep committing `log-sanitizer.mjs`-cleaned `docs/*.log`** (archive older logs under `docs/archive/`); strictly forbid running load tests against Preview/Prod D1 (Local Wrangler only) |
+| **Stage 0.5 -- Core TS Debt** | 1,453 TS errors across 162 files | Drive TS errors to `0` specifically across `functions/routes/*` and payment/affiliate `seller_*_service.ts` modules before opening MCP & x402 |
 
-## Phần III. Chặng 1 → Chặng 6: Thiết Kế Kỹ Thuật Gold Master
+## Part III. Stages 1 -> 6: Gold Master Technical Design
 
-### Chặng 1 — Cắt Triệt Để Game/Code (`410 Gone`), Nối Thật `SecurityLogsModule`, Khóa `wcg_sk_*` Nhạy Cảm & Vá Vận Hành
+### Stage 1 -- Retire Legacy Game/Code (`410 Gone`), Wire Live `SecurityLogsModule`, Lock Sensitive `wcg_sk_*` & Operational Fixes
 
-#### Đợt 1.1. Cắt triệt để mảng Game/Giftcode miễn phí (`410 Gone`) & Tắt Crawler
-- **Điểm chạm đầy đủ (đã cập nhật theo cấu trúc tách module `be0cda2b`):** `functions/_worker.ts`, `functions/routes/game_icon_routes.ts` (`handleGameIconRequest` cho `/game_icons/*`), `functions/routes/customer_experience_routes.ts` (hàm `handleCommunityAndEngagementRoutes` `L61`, gọi từ `_worker.ts` quanh `L2370`: chứa `/api/games/:id/comments*` ở `L295, L304` và `/api/codes/today` ở `L336`), `functions/routes/seo_entity_resolvers.ts`, `functions/routes/sitemap_routes.ts`, các handler dưới `functions/api/games/**`, `functions/api/codes/**`, `functions/api/crawler/**`, `functions/api/sync.ts`, `functions/api/sync-lite.ts`, `public/sw.js` (`L72–L92`), `src/hooks/useAppDataBootstrap.ts`, `src/services/dataService*`, Sidebar Admin (`AdminApp`), 4 bộ test (`test_admin_and_user_api_rbac.ts`, `test_business_logic_wave3_gateways_ops.ts`, `test_catalog_epoch_sync.ts`, `test_sync_ratelimit_health.ts`) và `scripts/audit-hot-query-plans.mjs`.
-- **Thiết kế chốt (Xử lý gọn cả direct handler import, `public/sw.js` & quy tắc `ISSUE-424`):**
-  - Tạo helper dùng chung `isLegacyGamePortalEnabled(env)` (mặc định `false`, cho phép truyền `env.ENABLE_LEGACY_GAME_PORTAL = 'true'` trong unit test hợp đồng legacy khi cần).
-  - **Cổng công khai (Public):** Chặn trả `410 Gone` ở `functions/_worker.ts` / các module `functions/routes/*` VÀ đặt guard `isLegacyGamePortalEnabled(env)` ở đầu các handler công khai (`/api/games`, `/api/codes/today` tại `customer_experience_routes.ts#L336`, `/api/code-reports`, `/api/game-icon` tại `_worker.ts#L2335`, `/game_icons/*` tại `game_icon_routes.ts`, UI `/games*`, `/free-codes*`, `/submit-code*` cùng nhánh SEO game trong `seo_entity_resolvers.ts`). **Lưu ý giới hạn phạm vi `/game_icons/`:** Trước khi trả `410` trên `/game_icons/*`, gỡ fallback `/game_icons/` riêng trên thẻ sản phẩm thương mại số (`universal-digital`) và dọn nhánh Cache-First `/game_icons/` trong `public/sw.js#L72–L92` (để `sw.js` không ném `Response.error()`), tránh sửa lan sang dữ liệu bài viết `News` hay module test legacy ngoài phạm vi.
-  - **Cổng có phân quyền & Admin (`ISSUE-424` — Auth BEFORE Feature Gate):** Trên các handler có kiểm tra quyền như `functions/api/games/upload-icon.ts` (`_worker.ts#L2341`), `games/[slug]/comments/[id].ts` (`customer_experience_routes.ts#L295, L304`), `/api/admin/free-codes/*`, `/api/admin/crawler/*`, **luôn chạy bước kiểm tra Auth/RBAC (`401/403`) TRƯỚC**, chỉ khi đã xác thực hợp lệ mà `!isLegacyGamePortalEnabled(env)` mới trả `410 LEGACY_GAME_PORTAL_DISABLED`; ẩn 3 mục Game Directory, Free Codes, Crawler khỏi thanh điều hướng Admin UI.
-  - Ngắt toàn bộ câu `SELECT` vào bảng `games`/`codes` trong `sync.ts`, `sync-lite.ts` và `dataService` (trả `games: []`, `codes: []`); loại sạch URL game khỏi `sitemap_routes.ts`; tắt hẳn cron Crawler; cập nhật đồng bộ 4 bộ test + `audit-hot-query-plans.mjs`; giữ bảng D1 ngủ đông và gán mặc định `game_slug = 'universal-digital'` cho sản phẩm số mới.
+#### Batch 1.1. Complete Legacy Game/Giftcode Decommissioning (`410 Gone`) & Crawler Shutdown
+- **Full Touchpoints (aligned with post-split layout `be0cda2b`):** `functions/_worker.ts`, `functions/routes/game_icon_routes.ts` (`handleGameIconRequest` for `/game_icons/*`), `functions/routes/customer_experience_routes.ts` (`handleCommunityAndEngagementRoutes` `L61`, called from `_worker.ts` around `L2370`: contains `/api/games/:id/comments*` at `L295, L304` and `/api/codes/today` at `L336`), `functions/routes/seo_entity_resolvers.ts`, `functions/routes/sitemap_routes.ts`, handlers under `functions/api/games/**`, `functions/api/codes/**`, `functions/api/crawler/**`, `functions/api/sync.ts`, `functions/api/sync-lite.ts`, `public/sw.js` (`L72-L92`), `src/hooks/useAppDataBootstrap.ts`, `src/services/dataService*`, Admin Sidebar (`AdminApp`), 4 test suites (`test_admin_and_user_api_rbac.ts`, `test_business_logic_wave3_gateways_ops.ts`, `test_catalog_epoch_sync.ts`, `test_sync_ratelimit_health.ts`), and `scripts/audit-hot-query-plans.mjs`.
+- **Locked Design (handles direct handler imports, `public/sw.js`, & `ISSUE-424`):**
+  - Introduce shared helper `isLegacyGamePortalEnabled(env)` (defaults to `false`; allows `env.ENABLE_LEGACY_GAME_PORTAL = 'true'` in legacy contract unit tests when required).
+  - **Public Routes:** Return `410 Gone` in `functions/_worker.ts` / `functions/routes/*` AND guard public handlers (`/api/games`, `/api/codes/today` in `customer_experience_routes.ts#L336`, `/api/code-reports`, `/api/game-icon` in `_worker.ts#L2335`, `/game_icons/*` in `game_icon_routes.ts`, UI `/games*`, `/free-codes*`, `/submit-code*`, plus game SEO resolvers in `seo_entity_resolvers.ts`). **Scoped `/game_icons/` rule:** Before returning `410` on `/game_icons/*`, strip `/game_icons/` fallbacks specifically from digital commerce cards (`universal-digital`) and remove the `/game_icons/` Cache-First branch in `public/sw.js#L72-L92` (preventing `Response.error()` throws) without touching `News` articles or out-of-scope legacy test fixtures.
+  - **Protected & Admin Routes (`ISSUE-424` -- Auth BEFORE Feature Gate):** On protected handlers (`functions/api/games/upload-icon.ts` `_worker.ts#L2341`, `games/[slug]/comments/[id].ts` `customer_experience_routes.ts#L295, L304`, `/api/admin/free-codes/*`, `/api/admin/crawler/*`), **always run Auth/RBAC (`401/403`) FIRST**, returning `410 LEGACY_GAME_PORTAL_DISABLED` only after valid authentication when `!isLegacyGamePortalEnabled(env)`; hide Game Directory, Free Codes, and Crawler items from Admin UI navigation.
+  - Remove all `SELECT` queries against `games`/`codes` from `sync.ts`, `sync-lite.ts`, and `dataService` (returning `games: []`, `codes: []`); strip game URLs from `sitemap_routes.ts`; disable Crawler cron; update the 4 test suites + `audit-hot-query-plans.mjs`; keep D1 tables dormant and default new digital products to `game_slug = 'universal-digital'`.
 
-#### Đợt 1.2. AI Auto-Reply Guard, Google OAuth2 (Chỉ Khách/Seller) & Non-Custodial Status
-- Tại `src/admin/modules/MessagesModule.tsx` (`L561–L567`): khóa `disabled={savingAiConfig || !geminiConfigured}` trên checkbox `aiCskhEnabled`.
-- Khi cấu hình `GOOGLE_CLIENT_ID` + `VITE_GOOGLE_CLIENT_ID`: chỉ mở cho Khách & Seller trên `AuthModal.tsx`; bảo toàn tuyệt đối `BLOCKED_GOOGLE_ROLES` (`ADMIN`, `SUPER_ADMIN`, `OWNER_MASTER`) ở `google_auth_service.ts#L31`.
-- Tại `functions/api/admin/automation/status.ts` (`L319–L330`): khi `Platform Wallet OFF` (chế độ Non-Custodial), không tính các kênh thanh toán ví sàn đang chủ động tắt vào mẫu số gây báo `'degraded'`, hiển thị rõ `DISABLED (Non-Custodial Direct Mode)`.
+#### Batch 1.2. AI Auto-Reply Guard, Google OAuth2 (Buyer/Seller Only) & Non-Custodial Status
+- In `src/admin/modules/MessagesModule.tsx` (`L561-L567`): set `disabled={savingAiConfig || !geminiConfigured}` on the `aiCskhEnabled` checkbox.
+- When `GOOGLE_CLIENT_ID` + `VITE_GOOGLE_CLIENT_ID` are configured: enable only for Buyers & Sellers in `AuthModal.tsx`; strictly preserve `BLOCKED_GOOGLE_ROLES` (`ADMIN`, `SUPER_ADMIN`, `OWNER_MASTER`) in `google_auth_service.ts#L31`.
+- In `functions/api/admin/automation/status.ts` (`L319-L330`): when `Platform Wallet OFF` (Non-Custodial mode), exclude intentionally disabled platform-wallet channels from the health denominator so status does not falsely report `'degraded'`; display `DISABLED (Non-Custodial Direct Mode)`.
 
-#### Đợt 1.3. Nối `SecurityLogsModule.tsx` vào D1 (`snake_case → camelCase`), Khóa `wcg_sk_*` Nhạy Cảm, `autoComplete` & Vá UI
-- **Nối thật `SecurityLogsModule.tsx` khớp hợp đồng JSON của API:**
-  - API `functions/api/admin/security-logs/index.ts` (`L38`, `L119–L130`) yêu cầu quyền `SECURITY_LOGS_FULL` và trả JSON dạng **snake_case** (`id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at`), trong khi `src/admin/modules/SecurityLogsModule.tsx` (`L58–L162`) đọc **camelCase** (`createdAt, actorName, actorEmail, targetId, ipAddress`).
-  - Sửa `SecurityLogsModule.tsx` bỏ hàm đồng bộ trong RAM, gọi bất đồng bộ `GET /api/admin/security-logs` (truyền đủ `severity, search, page, limit`), **ánh xạ chuẩn `snake_case → camelCase`**, quốc tế hóa toàn bộ chuỗi tiếng Việt cứng trên **toàn tệp `SecurityLogsModule.tsx` (`L53–L170+`)** sang 6 locales, và bổ sung ghi `security_logs` ở các sự kiện đổi cổng thanh toán Seller, giao mã `AUTO_VAULT`, Soft-Quarantine.
-- **Khóa bảo mật `STORE_API_KEY` (`wcg_sk_*`) tại `functions/services/store_api_service.ts#L205–218`:**
-  - Chặn `wcg_sk_*` (`authType === 'STORE_API_KEY'`, kể cả khi `scope = 'FULL'`) trả `403 INTERACTIVE_SESSION_REQUIRED` khi `method !== 'GET' && method !== 'HEAD'` trên `/api/seller/(sepay|crypto|momo|alipay|webhooks|mcp-endpoint|rotate-key|api-keys)` (và chặn cả `GET` trên `api-keys|rotate-key` khớp `seller/api-keys/index.ts#L103`), đồng thời bảo toàn `GET` chỉ đọc đã che mask trên các route cấu hình cổng thanh toán để không làm gãy `test_admin_and_user_api_rbac.ts#L1618`.
-- Rà soát gắn `autoComplete` cho các ô `type="password"` phụ trong `MembersModule.tsx`, `OrdersModule.tsx`, `SupplierConnectorsModule.tsx` và sửa lỗi ký tự `▯` / `☒`.
+#### Batch 1.3. Wire Live `SecurityLogsModule.tsx` to D1 (`snake_case -> camelCase`), Lock Sensitive `wcg_sk_*`, `autoComplete` & UI Fixes
+- **Match live JSON API contract in `SecurityLogsModule.tsx`:**
+  - `functions/api/admin/security-logs/index.ts` (`L38`, `L119-L130`) requires `SECURITY_LOGS_FULL` and returns **snake_case** (`id, actor_name, actor_email, action, target_id, target_user, ip_address, severity, details, created_at`), whereas `src/admin/modules/SecurityLogsModule.tsx` (`L58-L162`) read **camelCase** (`createdAt, actorName, actorEmail, targetId, ipAddress`).
+  - Refactor `SecurityLogsModule.tsx` to replace synchronous in-memory mocks with live async `GET /api/admin/security-logs` calls (passing `severity, search, page, limit`), **map `snake_case -> camelCase`**, localize all hardcoded UI strings across **`SecurityLogsModule.tsx` (`L53-L170+`)** into 6 locales, and log `security_logs` events on Seller payout edits, `AUTO_VAULT` code deliveries, and Soft-Quarantine triggers.
+- **Lock `STORE_API_KEY` (`wcg_sk_*`) in `functions/services/store_api_service.ts#L205-218`:**
+  - Block `wcg_sk_*` (`authType === 'STORE_API_KEY'`, even `scope = 'FULL'`) with `403 INTERACTIVE_SESSION_REQUIRED` when `method !== 'GET' && method !== 'HEAD'` on `/api/seller/(sepay|crypto|momo|alipay|webhooks|mcp-endpoint|rotate-key|api-keys)` (and block `GET` on `api-keys|rotate-key` matching `seller/api-keys/index.ts#L103`), while preserving masked read-only `GET` on gateway config routes so `test_admin_and_user_api_rbac.ts#L1618` stays green.
+- Add proper `autoComplete` attributes on secondary `type="password"` inputs in `MembersModule.tsx`, `OrdersModule.tsx`, and `SupplierConnectorsModule.tsx`, and fix broken glyph characters.
 
-### Chặng 2 — Mở Cửa Hai Chiều Cho AI (UCP + Buyer MCP + Seller MCP + Trust Gate + Sandbox)
+### Stage 2 -- Bidirectional AI Access (UCP + Buyer MCP + Seller MCP + Trust Gate + Sandbox)
 
-#### Đợt 2.1. Khám phá AI (`/.well-known/ucp`, `/llms.txt`, Markdown for Agents) & Chống Spam 0-D1-Read
-- Tạo `functions/routes/agent_protocol_routes.ts` phục vụ `/.well-known/ucp`, `/llms.txt` (cùng `/stores/:slug/llms.txt` và alias mặt tiền `/gian-hang/:slug/llms.txt`) và `Accept: text/markdown` (hỗ trợ cả trên `/gian-hang/:slug` và `/:lang/gian-hang/:slug`), đăng ký trong `functions/_worker.ts` **trước** cả `resolveEdgeGeoLanguageRedirect` lẫn khối fallback tĩnh `env.ASSETS.fetch(request)` (quanh `L3148–3149`).
-- Miễn trừ `/.well-known/*`, mọi đường dẫn kết thúc bằng `/llms.txt` và header `Accept: text/markdown` trong `resolveEdgeGeoLanguageRedirect` (`geo_language_service.ts`), đồng thời thêm bypass cho `/.well-known/` và `*/llms.txt` tại `public/sw.js` (`L51–L59`, cạnh `/api/`) để PWA Service Worker không bao giờ trả nhầm vỏ HTML `caches.match('/')`.
-- Phục vụ qua `caches.default` gắn khóa `?epoch=${await getCatalogEpoch(env.DB)}` + ETag `304` và gắn bucket `agent_discovery` (`60 req/phút/IP`) trong `edge_rate_limit_service.ts`.
+#### Batch 2.1. AI Discovery (`/.well-known/ucp`, `/llms.txt`, Markdown for Agents) & 0-D1-Read Anti-Spam
+- Create `functions/routes/agent_protocol_routes.ts` serving `/.well-known/ucp`, `/llms.txt` (plus `/stores/:slug/llms.txt` and storefront alias `/gian-hang/:slug/llms.txt`), and `Accept: text/markdown` (supporting `/gian-hang/:slug` and `/:lang/gian-hang/:slug`), registered in `functions/_worker.ts` **before** both `resolveEdgeGeoLanguageRedirect` and `env.ASSETS.fetch(request)` (around `L3148-3149`).
+- Exempt `/.well-known/*`, any path ending in `/llms.txt`, and `Accept: text/markdown` inside `resolveEdgeGeoLanguageRedirect` (`geo_language_service.ts`), and add bypasses for `/.well-known/` and `*/llms.txt` in `public/sw.js` (`L51-L59`, next to `/api/`) so the PWA Service Worker never returns cached HTML shell `caches.match('/')`.
+- Serve via `caches.default` keyed with `?epoch=${await getCatalogEpoch(env.DB)}` + ETag `304`, guarded by the `agent_discovery` bucket (`60 req/min/IP`) in `edge_rate_limit_service.ts`.
 
-#### Đợt 2.2. Hai Endpoint Stateless MCP & Phân Tách Rạch Ròi 3 Hệ Quyền (`wcg_ai_usr_*` vs `wcg_sk_*` vs Admin)
-- Tự viết bộ xử lý JSON-RPC 2.0 mỏng (`< 15 KB`, `0` thư viện ngoài, `0` lỗi TS), đăng ký tường minh `OPTIONS`/`POST` trong `functions/_worker.ts` **phía trước khối chốt chặn catch-all `404` `/api*` (`Endpoint not found`, quanh `L2677–2678`)**:
-  - **`POST /api/mcp/buyer` (Khóa cá nhân `wcg_ai_usr_*` — `user_ai_api_service.ts`):**
-    - Trong `resolveUserAiEndpointPolicy` (`user_ai_api_service.ts#L160–L254`): bắt buộc khai báo tường minh `p.startsWith('/api/mcp/buyer')` trả `{ kind: 'SCOPED', scope: 'shopping' }` (tuyệt đối **không** để rơi xuống fallback cuối `L253` `{ kind: 'PUBLIC' }`), đồng thời thêm `/^\/api\/mcp\/seller(\/|$)/` vào danh sách **forbidden** (`{ kind: 'FORBIDDEN' }`).
-    - Các tool: `search_digital_goods`, `get_product_details` (tồn kho từ `seller_codes WHERE status='IN_STOCK' AND deleted_at IS NULL`, hoặc trả rõ metadata `EXTERNAL_LINK` khi sản phẩm là liên kết sàn ngoài), `check_seller_trust`, `create_direct_order` (trỏ thẳng `gateway_payee_seller_id`, kiểm trần chi tiêu), `get_vault_item`.
-  - **`POST /api/mcp/seller` (Khóa gian hàng `wcg_sk_*` — `store_api_service.ts`):**
-    - Xác thực qua `store_api_service.ts`, kiểm tra đúng scope của `SellerApiKeyRecord` (`'FULL' | 'PRODUCTS' | 'CODES' | 'ORDERS' | 'READ_ONLY'`) cho từng tool và luôn ép lấy `seller_id` từ bản ghi khóa trong D1. *(Lưu ý: Không nhầm với `ALL_API_SCOPES` trong `ApiKeysModule.tsx` / `mission_service.ts` vốn dành riêng cho khóa Admin `mission_ai_api_keys`)*.
-    - Các tool: `seller_upsert_product`, `seller_sync_vault_codes` (chống trùng `code_hash` + bump epoch), `seller_dynamic_pricing` (khóa chống bán lỗ), `seller_affiliate_auto_resell` (tái sử dụng nền tảng migration `0092_intershop_affiliate_direct_settlement_v1.sql` đã có sẵn).
+#### Batch 2.2. Dual Stateless MCP Endpoints & Clean 3-Way Auth Separation (`wcg_ai_usr_*` vs `wcg_sk_*` vs Admin)
+- Implement a lean JSON-RPC 2.0 router (`< 15 KB`, `0` external libraries, `0` TS errors), explicitly registering `OPTIONS`/`POST` in `functions/_worker.ts` **ahead of the `/api*` catch-all `404` (`Endpoint not found`, around `L2677-2678`)**:
+  - **`POST /api/mcp/buyer` (Personal key `wcg_ai_usr_*` -- `user_ai_api_service.ts`):**
+    - In `resolveUserAiEndpointPolicy` (`user_ai_api_service.ts#L160-254`): explicitly declare `p.startsWith('/api/mcp/buyer')` -> `{ kind: 'SCOPED', scope: 'shopping' }` (never falling through to `L253` `{ kind: 'PUBLIC' }`), and add `/^\/api\/mcp\/seller(\/|$)/` to **`FORBIDDEN`**.
+    - Tools: `search_digital_goods`, `get_product_details` (stock from `seller_codes WHERE status='IN_STOCK' AND deleted_at IS NULL`, or clear `EXTERNAL_LINK` metadata for external listings), `check_seller_trust`, `create_direct_order` (pointing directly to `gateway_payee_seller_id` with spend cap checks), `get_vault_item`.
+  - **`POST /api/mcp/seller` (Store key `wcg_sk_*` -- `store_api_service.ts`):**
+    - Authenticate via `store_api_service.ts`, enforce `SellerApiKeyRecord` scopes (`'FULL' | 'PRODUCTS' | 'CODES' | 'ORDERS' | 'READ_ONLY'`) per tool, and always derive `seller_id` from the D1 key record. *(Note: distinct from Admin `ALL_API_SCOPES` in `ApiKeysModule.tsx` / `mission_service.ts` which governs `mission_ai_api_keys`.)*
+    - Tools: `seller_upsert_product`, `seller_sync_vault_codes` (`code_hash` deduplication + epoch bump), `seller_dynamic_pricing` (anti-loss floor guard), `seller_affiliate_auto_resell` (reusing existing migration `0092_intershop_affiliate_direct_settlement_v1.sql`).
 
-#### Đợt 2.3. Cổng Niềm Tin Non-Custodial (`mcp_eligible`) & Agent Sandbox Mode
-- Tạo shop thông thường (`seller/index.ts#L554`, `seller_lifecycle_service.ts#L381`) đã truyền sẵn `SELLER_INITIAL_REPUTATION` (`75`); bổ sung truyền tường minh `reputation_score` cho 2 chỗ khởi tạo Official Store (`d1_service.ts#L2374`, `escrow_service.ts#L84`), và thực hiện đủ **Bộ 3 Đồng Bộ D1** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) thêm cột `mcp_eligible INTEGER NOT NULL DEFAULT 0`, `mcp_quarantined_until TEXT` trên bảng `sellers`.
-- Điều kiện bật `mcp_eligible = 1`: `sellers.status = 'ACTIVE' AND is_vacation = 0 AND deleted_at IS NULL AND reputation_score >= 85` VÀ `COUNT(DISTINCT buyer_member_id) >= 3` đơn `UPPER(status) IN ('PAID','COMPLETED') AND reported_at IS NULL`.
-- **Soft-Quarantine:** Hạ `mcp_eligible = 0` + tạm khóa `seller_api_keys` + ghi `security_logs` khi có `>= 2` đơn bị `REPORTED` từ `>= 2` khách độc lập (`members.trust_score >= 70`) trong 24h hoặc bơm mã trùng/rỗng lặp lại.
-- **Agent Sandbox (`X-Mall-Mode: sandbox`):** Dùng `mock_payment` và tiền tố cô lập `sbx_*`, không ghi vào `seller_orders`/`seller_codes`/`trust_score_logs` thật.
+#### Batch 2.3. Non-Custodial Trust Gate (`mcp_eligible`) & Agent Sandbox Mode
+- Regular shop creation (`seller/index.ts#L554`, `seller_lifecycle_service.ts#L381`) already passes `SELLER_INITIAL_REPUTATION` (`75`); explicitly pass `reputation_score` in the 2 Official Store initializers (`d1_service.ts#L2374`, `escrow_service.ts#L84`), and execute full **3-Way D1 Sync** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) adding `mcp_eligible INTEGER NOT NULL DEFAULT 0` and `mcp_quarantined_until TEXT` to `sellers`.
+- Criteria for `mcp_eligible = 1`: `sellers.status = 'ACTIVE' AND is_vacation = 0 AND deleted_at IS NULL AND reputation_score >= 85` AND `COUNT(DISTINCT buyer_member_id) >= 3` orders with `UPPER(status) IN ('PAID','COMPLETED') AND reported_at IS NULL`.
+- **Soft-Quarantine:** Demote `mcp_eligible = 0` + suspend `seller_api_keys` + write `security_logs` upon `>= 2` `REPORTED` orders from `>= 2` independent buyers (`members.trust_score >= 70`) within 24h or repeated duplicate/empty code uploads.
+- **Agent Sandbox (`X-Mall-Mode: sandbox`):** Uses `mock_payment` and isolated `sbx_*` prefixes without touching real `seller_orders`/`seller_codes`/`trust_score_logs`.
 
-### Chặng 3 — Giao Dịch Tự Trị Máy-Tới-Máy (`X402_DIRECT` P2P, WebMCP & Passkeys)
+### Stage 3 -- Autonomous Machine-to-Machine Commerce (`X402_DIRECT` P2P, WebMCP & Passkeys)
 
-#### Đợt 3.1. Thanh toán Non-Custodial `X402_DIRECT` trên `seller_crypto_service.ts`
-- Mở rộng kiểu `CryptoGatewayProvider` tại `functions/services/seller_crypto_service.ts` (`L24`) thành `'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY' | 'X402_DIRECT'`.
-- Thực hiện đủ **Bộ 3 Đồng Bộ D1** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`): thêm cột `x402_wallet_address`, `x402_network` (`BASE_USDC | ARB_USDC | BSC_USDT`) vào `seller_crypto_config` (không bắt buộc `api_key_encrypted` / `ipn_secret_encrypted` cho `'X402_DIRECT'`, xóa sạch secret của provider cũ khi chuyển đổi theo `ISSUE-426`), và tạo unique index `(pay_currency, tx_hash) WHERE tx_hash IS NOT NULL` trên `seller_crypto_transactions` (tách riêng sau `ALTER TABLE` theo `ISSUE-410`).
-- Khai báo danh sách allowlist RPC HTTPS chính thức riêng `ALLOWED_X402_RPC_HOSTS` (tách biệt với `ALLOWED_CRYPTO_HOSTS` ở `L26–L31`), kiểm qua `ssrf_service.ts` + `redirect: 'manual'` + timeout `4–6s`.
-- Khi giao dịch finality và khớp `to_address == seller_wallet` + `amount >= expected_usd_cents` (theo trần FX Spread `ISSUE-426`), khóa unique `tx_hash` trong `db.batch()` có rào `json('{"bad_invariant')` + bắt `|malformed JSON` và gọi `settleDirectGatewayOrders` nhả mã nguyên tử; nếu chưa đủ confirm thì trả `202 CONFIRMING_ONCHAIN` kèm `Retry-After: 3`.
+#### Batch 3.1. Non-Custodial `X402_DIRECT` Payments in `seller_crypto_service.ts`
+- Extend `CryptoGatewayProvider` in `functions/services/seller_crypto_service.ts` (`L24`) to `'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY' | 'X402_DIRECT'`.
+- Complete **3-Way D1 Sync** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`): add `x402_wallet_address`, `x402_network` (`BASE_USDC | ARB_USDC | BSC_USDT`) to `seller_crypto_config` (do not require `api_key_encrypted` / `ipn_secret_encrypted` for `'X402_DIRECT'`; purge prior provider secrets on switch per `ISSUE-426`), and add unique index `(pay_currency, tx_hash) WHERE tx_hash IS NOT NULL` on `seller_crypto_transactions` (separate after `ALTER TABLE` per `ISSUE-410`).
+- Maintain dedicated HTTPS RPC allowlist `ALLOWED_X402_RPC_HOSTS` (separate from `ALLOWED_CRYPTO_HOSTS` at `L26-L31`), validated via `ssrf_service.ts` + `redirect: 'manual'` + `4-6s` timeout.
+- Upon finality matching `to_address == seller_wallet` + `amount >= expected_usd_cents` (respecting `ISSUE-426` FX Spread cap), lock unique `tx_hash` in `db.batch()` with `json('{"bad_invariant')` guard + `|malformed JSON` catch and call `settleDirectGatewayOrders` for atomic code delivery; return `202 CONFIRMING_ONCHAIN` with `Retry-After: 3` while confirmations are pending.
 
-#### Đợt 3.2. Tối ưu Browser Agent (WebMCP), Passkeys & Ngành hàng `agent_consumables`
-- Khai báo công cụ WebMCP trên Storefront, tự tắt popup chào mừng cho tác nhân tự động, bổ sung Passkeys (WebAuthn), thêm `min_seller_trust_score` vào *Personal Account API* (thực hiện đủ Bộ 3 Đồng Bộ D1 nếu mở cột mới), mở ngành hàng `industry_id = 'agent_consumables'`, và kiểm chứng trực quan toàn diện qua **Chrome DevTools MCP**.
+#### Batch 3.2. Browser Agent Optimization (WebMCP), Passkeys & `agent_consumables` Category
+- Expose WebMCP tools on Storefront, auto-suppress welcome popups for automated agents, add Passkeys (WebAuthn), add `min_seller_trust_score` to *Personal Account API* (with 3-Way D1 Sync if adding columns), open `industry_id = 'agent_consumables'`, and visually verify via **Chrome DevTools MCP**.
 
-### Chặng 4 — Tầm Nhìn Đi Tắt Đón Đầu (4 Mũi Nâng Cấp & Seller Remote MCP v2.0.1 Gold Master)
+### Stage 4 -- Leapfrog Capabilities (4 Pillars & Seller Remote MCP v2.0.1 Gold Master)
 
-#### Đợt 4.1. Biến Mỗi Shop Thành 1 MCP Server Riêng (`POST /api/mcp/stores/:slug`, `/stores/:slug/llms.txt` & `/gian-hang/:slug/llms.txt`)
-- **Điểm chạm thực tế:** `functions/api/stores/[slug]/index.ts` (`L49–L70`), `functions/routes/mcp_buyer_routes.ts` (đăng ký `POST /api/mcp/stores/:slug` trước khối catch-all `/api*` `404` quanh `_worker.ts#L2677–2678`), `functions/routes/agent_protocol_routes.ts` (hỗ trợ song song cả `/stores/:slug/llms.txt` và alias mặt tiền `/gian-hang/:slug/llms.txt` trước `env.ASSETS.fetch` quanh `_worker.ts#L3148–3149`, khớp cấu trúc SEO `/gian-hang/` ở `seo_entity_resolvers.ts`), `public/sw.js` (`L51–L59`), `functions/services/user_ai_api_service.ts` (`resolveUserAiEndpointPolicy` `L160–L254`), `functions/services/cache_service.ts`.
-- **Phản biện 3 vòng & Giải pháp thông suốt:**
-  1. *Vòng 1 — Lách cổng tín nhiệm sàn:* Khóa cứng chỉ mở endpoint khi `mcp_eligible = 1 AND status = 'ACTIVE' AND COALESCE(fraud_banned,0) = 0 AND is_vacation = 0` (khớp `stores/[slug]/index.ts#L82`, loại cả `TRIAL`/`DORMANT`/`EXPIRED`; ngược lại trả `403 SHOP_MCP_NOT_ELIGIBLE`).
-  2. *Vòng 2 — Indirect Prompt Injection & Tráo `product_id` chéo shop:* Mọi tool trong `/api/mcp/stores/:slug` ép cứng `WHERE seller_id = scopedSeller.id` ở tầng SQL (bỏ qua mọi `seller_id` từ client) và lọc ký tự điều khiển/injection qua `cleanText` có giới hạn độ dài + bọc khung dữ liệu bất khả thực thi.
-  3. *Vòng 3 — Quét D1 bằng `slug` rác & Rơi xuống `PUBLIC` `L253`:* Cache hồ sơ shop theo `(slug, catalogEpoch)` trên `caches.default` (kèm negative-cache `404` trong 60s cho slug không tồn tại = `0` đọc D1 khi bị quét) và gán tường minh `/api/mcp/stores/*` → `{ kind: 'SCOPED', scope: 'shopping' }` trong `resolveUserAiEndpointPolicy`.
+#### Batch 4.1. Per-Shop MCP Server (`POST /api/mcp/stores/:slug`, `/stores/:slug/llms.txt` & `/gian-hang/:slug/llms.txt`)
+- **Exact Touchpoints:** `functions/api/stores/[slug]/index.ts` (`L49-L70`), `functions/routes/mcp_buyer_routes.ts` (register `POST /api/mcp/stores/:slug` ahead of `/api*` `404` around `_worker.ts#L2677-2678`), `functions/routes/agent_protocol_routes.ts` (support both `/stores/:slug/llms.txt` and storefront alias `/gian-hang/:slug/llms.txt` ahead of `env.ASSETS.fetch` around `_worker.ts#L3148-3149`, matching `/gian-hang/` SEO routing in `seo_entity_resolvers.ts`), `public/sw.js` (`L51-L59`), `functions/services/user_ai_api_service.ts` (`resolveUserAiEndpointPolicy` `L160-254`), `functions/services/cache_service.ts`.
+- **3-Round Critique & Hardened Solution:**
+  1. *Round 1 -- Trust-gate bypass:* Open endpoint strictly when `mcp_eligible = 1 AND status = 'ACTIVE' AND COALESCE(fraud_banned,0) = 0 AND is_vacation = 0` (matching `stores/[slug]/index.ts#L82`, rejecting `TRIAL`/`DORMANT`/`EXPIRED` with `403 SHOP_MCP_NOT_ELIGIBLE`).
+  2. *Round 2 -- Indirect Prompt Injection & cross-shop `product_id` swap:* Every tool in `/api/mcp/stores/:slug` hard-binds `WHERE seller_id = scopedSeller.id` in SQL (ignoring client `seller_id`) and sanitizes descriptions via bounded `cleanText` inside non-executable data delimiters.
+  3. *Round 3 -- Junk `slug` D1 scanning & `PUBLIC` `L253` fallthrough:* Cache shop profiles by `(slug, catalogEpoch)` in `caches.default` (with 60s `404` negative cache = `0` D1 reads under scan traffic) and explicitly map `/api/mcp/stores/*` -> `{ kind: 'SCOPED', scope: 'shopping' }` in `resolveUserAiEndpointPolicy`.
 
-#### Đợt 4.2. Kiểm Tra Mã Sống Trước Khi Giao & Biên Lai Ký Số (Zero-Dead-Code + Signed Receipt ECDSA P-256)
-- **Điểm chạm thực tế:** `functions/services/seller_gateway_shared.ts` (`settleDirectGatewayOrders` `L481–L664`, đặc biệt nhánh affiliate `L508`), `functions/services/supplier_connector_service.ts` (HMAC + `ssrf_service.ts`), `schema/d1_prod_schema.sql`.
-- **Phản biện 3 vòng & Giải pháp thông suốt:**
-  1. *Vòng 1 — Tranh chấp mã song song khi gọi Hook & Báo `dead` giả:* Chốt trạng thái thu tiền trước và **khóa tạm mã bằng CAS nguyên tử (`status = 'RESERVED'` gắn `order_id`) TRƯỚC khi gọi Liveness Hook** (`MAX_LIVENESS_PROBES = 3`, timeout `1.500ms`/lượt). Chỉ khi Hook trả `{"alive": false}` có HMAC hợp lệ mới cập nhật `status = 'RECALLED', recalled_at = nowIso` và khóa CAS mã `'IN_STOCK'` kế tiếp; nếu timeout/lỗi `5xx` vẫn giao mã hiện tại kèm `UNVERIFIED_TIMEOUT`; nếu 3 mã liên tiếp hỏng làm rỗng kho sau thu tiền → bật Soft-Quarantine shop ngay.
-  2. *Vòng 2 — Lộ mã thô qua mạng:* Chỉ gửi `{ product_id, code_id, code_hash, timestamp }` ký HMAC-SHA256 qua HTTPS (`ssrf_service.ts`, `redirect: 'manual'`), tuyệt đối không gửi mã giải mã thô.
-  3. *Vòng 3 — Ổn định Web Crypto & Độc lập khóa ký:* Chốt duy nhất chuẩn **ECDSA P-256 (SHA-256)** bằng Web Crypto API, dùng khóa riêng `RECEIPT_SIGNING_PRIVATE_KEY` (kèm `kid`, tách biệt khỏi `JWT_SECRET`/`MARKETPLACE_CODE_KEY`) và mở public key tại `GET /.well-known/mall-receipt-pubkey.json` (đặt trước `env.ASSETS.fetch` và miễn trừ tại `public/sw.js#L51–L59`).
+#### Batch 4.2. Pre-Delivery Liveness Verification & ECDSA P-256 Signed Receipts
+- **Exact Touchpoints:** `functions/services/seller_gateway_shared.ts` (`settleDirectGatewayOrders` `L481-L664`, including affiliate branch `L508`), `functions/services/supplier_connector_service.ts` (HMAC + `ssrf_service.ts`), `schema/d1_prod_schema.sql`.
+- **3-Round Critique & Hardened Solution:**
+  1. *Round 1 -- Parallel code race during Hook & false `dead` flags:* Finalize payment settlement first and **atomically reserve the code via CAS (`status = 'RESERVED'` bound to `order_id`) BEFORE calling the Liveness Hook** (`MAX_LIVENESS_PROBES = 3`, `1,500ms` timeout per probe). Only a valid HMAC-signed `{"alive": false}` marks `status = 'RECALLED', recalled_at = nowIso` and claims the next `'IN_STOCK'` code; timeouts/`5xx` deliver the reserved code tagged `UNVERIFIED_TIMEOUT`; 3 consecutive dead codes exhausting stock post-payment triggers immediate Soft-Quarantine.
+  2. *Round 2 -- Plaintext code leakage in transit:* Send only `{ product_id, code_id, code_hash, timestamp }` signed with HMAC-SHA256 over HTTPS (`ssrf_service.ts`, `redirect: 'manual'`), never decrypted plaintext codes.
+  3. *Round 3 -- Web Crypto stability & key isolation:* Standardize strictly on **ECDSA P-256 (SHA-256)** via Web Crypto API using dedicated `RECEIPT_SIGNING_PRIVATE_KEY` (with `kid`, isolated from `JWT_SECRET`/`MARKETPLACE_CODE_KEY`), publishing the public key at `GET /.well-known/mall-receipt-pubkey.json` (ahead of `env.ASSETS.fetch` and bypassed in `public/sw.js#L51-L59`).
 
-#### Đợt 4.3. Đấu Thầu Ngược Tức Thì Dưới 50ms Không Cần Polling ("Standing Sealed-Floor Auto-RFQ")
-- **Điểm chạm thực tế:** `functions/services/digital_offer_service.ts` (`digital_catalog_items`, `digital_offer_links`, khử trùng `source_inventory_key` / `is_reseller_mirror`), `functions/api/realtime-events.ts`, `seller_products` (thực hiện đủ **Bộ 3 Đồng Bộ D1** thêm `rfq_floor_price_core`, `rfq_min_qty`, `rfq_enabled`).
-- **Phản biện 3 vòng & Giải pháp thông suốt:**
-  1. *Vòng 1 — Bão D1 & Phí Durable Objects (Rule 15):* Không mở phòng chờ 15s → dùng **Khung Giá Đấu Thầu Ngầm (`rfq_floor_price_core`, `rfq_min_qty`, `rfq_enabled`)** trên `seller_products`, khớp tức thì dưới `50ms` trong 1 HTTP request.
-  2. *Vòng 2 — Dò đáy giá đối thủ & Spam khóa kho:* Khớp giá **Vickrey** không tiết lộ `rfq_floor_price_core` của các shop, trả `quote_token` ký HMAC sống 120s, chỉ khóa tồn kho khi Buyer AI tạo đơn thật cho **1 shop thắng thầu duy nhất**.
-  3. *Vòng 3 — Đấu giá ảo Affiliate cùng nguồn kho:* Tái sử dụng `digital_catalog_items` + khử trùng `source_inventory_key` của `digital_offer_service.ts` (mỗi nguồn kho vật lý chỉ lấy 1 đại diện hợp lệ tốt nhất có `mcp_eligible = 1` và `IN_STOCK >= qty`).
+#### Batch 4.3. Instant Sub-50ms Zero-Polling Reverse Auction ("Standing Sealed-Floor Auto-RFQ")
+- **Exact Touchpoints:** `functions/services/digital_offer_service.ts` (`digital_catalog_items`, `digital_offer_links`, `source_inventory_key` / `is_reseller_mirror` deduplication), `functions/api/realtime-events.ts`, `seller_products` (**3-Way D1 Sync** adding `rfq_floor_price_core`, `rfq_min_qty`, `rfq_enabled`).
+- **3-Round Critique & Hardened Solution:**
+  1. *Round 1 -- D1 storms & Durable Objects cost (Rule 15):* Avoid 15s waiting rooms -> store **Sealed Floor Prices (`rfq_floor_price_core`, `rfq_min_qty`, `rfq_enabled`)** on `seller_products` and match in `< 50ms` in a single HTTP request.
+  2. *Round 2 -- Competitor floor probing & inventory lock spam:* Clear via **Vickrey** second-price rules without leaking competitor `rfq_floor_price_core`, issue an HMAC-signed `quote_token` (120s TTL), and lock stock only when Buyer AI creates a real order with the **single winning shop**.
+  3. *Round 3 -- Phantom affiliate shill bids from shared inventory:* Deduplicate via `digital_catalog_items` + `source_inventory_key` in `digital_offer_service.ts` (at most 1 best eligible representative per physical inventory pool with `mcp_eligible = 1` and `IN_STOCK >= qty`).
 
-#### Đợt 4.4. Cho AI Thuê Tài Nguyên Theo Giờ (`PREPAID_HOURLY_AGENT` Trên `billing_service.ts`)
-- **Điểm chạm thực tế:** `functions/services/billing_service.ts` (`L703`, `L785`, `L1325`, `L1346`, `L2123`, `L2126`, `L2184`), `functions/api/seller/products/index.ts` (`L238`) & `[id].ts` (`L478`), `supplier_connector_service.ts`, `.github/workflows/billing-sweep-cron.yml` & `functions/api/cron/billing-sweep.ts` (`L42–L66`).
-- **Phản biện 3 vòng & Giải pháp thông suốt:**
-  1. *Vòng 1 — Bẫy `0 || 60` biến 0 phút thành 60 phút & Chặn shop `X402_DIRECT`:* Sửa đủ **4 vị trí kẹp `grace_minutes` (`L703, L1346, L2123, L2184`)** trong `billing_service.ts` sang toán tử `?? 60` và cho phép `graceMinutes = 0` khi `mode === 'PREPAID_CYCLE' && intervalHours < 24` (cấm tuyệt đối `POSTPAID_DAILY` cho gói dưới 24h); đồng thời nới cả **`L2126`** lẫn **`L1325` (`runBillingSweep`)** chấp nhận shop có **Direct SePay HOẶC `X402_DIRECT` đang hoạt động**, và nối cầu gia hạn kỳ `#2+` cho `X402_DIRECT` tại **`L785`**. *(Lưu ý vận hành: Đảm bảo biến `CRON_SECRET` dài tối thiểu 16 ký tự đã được khai báo khớp giữa Cloudflare Pages env và GitHub Actions Secrets để `billing-sweep-cron.yml` chạy xanh mỗi ngày)*.
-  2. *Vòng 2 — Khớp enum `delivery_mode` & Tự cắt đúng giây:* Khi `billing_interval_hours < 24`, bắt buộc `delivery_mode` là `'WEBHOOK'` hoặc `'REMOTE_MCP'` (cấm kho mã tĩnh `'INVENTORY'`), định nghĩa 2 sự kiện HMAC chuẩn **`agent.provision`** (truyền cứng mốc Unix `expires_at` để server Seller tự thu hồi đúng giây thứ 0) và **`agent.revoke`** trên `supplier_connector_service.ts`.
-  3. *Vòng 3 — Chống nghẽn giao dịch ngân hàng nhỏ lẻ:* Gia hạn lẻ từng giờ ưu tiên qua `X402_DIRECT`; nếu thanh toán qua SePay/MoMo/Alipay thì tự gộp số giờ tối thiểu để tổng đơn `>= 10.000 VND` (hoặc `min_order_usd`).
+#### Batch 4.4. Hourly Digital Resource Leasing for AI Agents (`PREPAID_HOURLY_AGENT` on `billing_service.ts`)
+- **Exact Touchpoints:** `functions/services/billing_service.ts` (`L703`, `L785`, `L1325`, `L1346`, `L2123`, `L2126`, `L2184`), `functions/api/seller/products/index.ts` (`L238`) & `[id].ts` (`L478`), `supplier_connector_service.ts`, `.github/workflows/billing-sweep-cron.yml`, & `functions/api/cron/billing-sweep.ts` (`L42-L66`).
+- **3-Round Critique & Hardened Solution:**
+  1. *Round 1 -- `0 || 60` trap turning 0 min into 60 min & blocking `X402_DIRECT` shops:* Fix all **4 `grace_minutes` clamps (`L703, L1346, L2123, L2184`)** in `billing_service.ts` to use `?? 60` and permit `graceMinutes = 0` when `mode === 'PREPAID_CYCLE' && intervalHours < 24` (forbid `POSTPAID_DAILY` for `< 24h` cycles); relax both **`L2126`** and **`L1325` (`runBillingSweep`)** to allow shops with active **Direct SePay OR `X402_DIRECT`**, and wire cycle `#2+` renewals for `X402_DIRECT` at **`L785`**. *(Ops note: ensure `CRON_SECRET` >= 16 chars matches between Cloudflare Pages env and GitHub Actions Secrets so `billing-sweep-cron.yml` succeeds daily.)*
+  2. *Round 2 -- `delivery_mode` alignment & exact-second revocation:* Require `delivery_mode` in `('WEBHOOK', 'REMOTE_MCP')` whenever `billing_interval_hours < 24` (forbidding static `'INVENTORY'`), defining HMAC events **`agent.provision`** (passing hard Unix `expires_at` so Seller servers self-revoke at second 0) and **`agent.revoke`** in `supplier_connector_service.ts`.
+  3. *Round 3 -- Micro-transfer banking friction:* Prefer `X402_DIRECT` for single-hour renewals; for SePay/MoMo/Alipay, batch minimum hours to keep order total `>= 10,000 VND` (or `min_order_usd`).
 
-#### Đợt 4.5. Cầu Nối Bảo Mật Seller Remote MCP & Bộ Kit Mẫu Cho Chủ Shop Tự Host (v2.0.1 Gold Master)
-- **Điểm chạm thực tế:** `functions/services/supplier_connector_service.ts` (`L120–L157` `encryptSupplierSecret`/`decryptSupplierSecret`, `L283` `validateOutboundHttpsUrlWithDns`, `L342` `signHmacPayload`), `functions/services/seller_gateway_shared.ts` (`settleDirectGatewayOrders`), `functions/services/billing_service.ts`, `functions/routes/seller_portal_routes.ts`, `functions/api/seller/products/index.ts` (`L238`) & `[id].ts` (`L478`), `public/_routes.json`, `public/_headers`, `scripts/verify-and-apply-d1-migrations.mjs`, `scripts/tests/test_seller_portal_standalone.ts` (`L156, L189`).
-- **5 Chốt Kỹ Thuật v2.0.1 (`0` thư viện ngoài, giữ `dist/_worker.js` dưới `8.20 MiB`):**
-  1. **Tái sử dụng lõi mật mã & chống SSRF sẵn có:** Dùng `encryptSupplierSecret` / `decryptSupplierSecret` (`env.MCP_CREDENTIAL_MASTER_KEY || env.MARKETPLACE_CODE_KEY`, 1 cột `secret_encrypted TEXT NOT NULL`, Fail-Closed khi khóa dưới 16 ký tự) và `validateOutboundHttpsUrlWithDns`; siết riêng cho Remote MCP khóa cứng duy nhất cổng **443** (chặn cả `8443`), chặn toàn bộ tên miền thuộc sàn (`*.pages.dev`, `universal-mall-shop.pages.dev`, `admin-universal-mall.pages.dev`, `codegame.shop`) kèm `redirect: "manual"` từ chối mọi mã `3xx`.
-  2. **Tách `delivery_mode = 'REMOTE_MCP'` & ràng buộc `sku` theo Shop:** Mở rộng `delivery_mode` trên `seller_product_digital_configs` thêm `'REMOTE_MCP'`. Khi chọn `'REMOTE_MCP'`, bắt buộc `seller_products.sku` không rỗng (`^[A-Za-z0-9._-]{1,64}$`) và duy nhất trong phạm vi cùng `seller_id` (`WHERE seller_id = ? AND sku = ? AND deleted_at IS NULL`).
-  3. **Giao dịch 2 pha (CAS D1 trước, gọi mạng sau) trong `settleDirectGatewayOrders`:** Không đặt `fetch()` (`4.500ms`) trong `db.batch()`. Pha 1 khóa CAS đơn từ `'PENDING_PAYMENT'` sang `'PAID'` kèm `pending_manual_code = 1` trong D1 trước; Pha 2 mới gọi `mall_provision_item` với `X-Mall-Idempotency-Key = "${orderId}:${itemId}:provision"`. Nếu thành công thì mã hóa lưu mã/token giao hàng và hạ `pending_manual_code = 0`; nếu timeout/lỗi `5xx`/`CIRCUIT_OPEN` thì giữ nguyên đơn `PAID` (`pending_manual_code = 1`) để retry/giao bù an toàn.
-  4. **Bảo toàn 17 tab Seller Portal & phục vụ tĩnh CDN `0` Worker invocation:** Nhúng khung cấu hình Remote MCP vào bên trong tab Tích hợp / Webhooks / API hiện có của Seller Portal (giữ nguyên `ALL_SELLER_TABS.length === 17`), thêm `"/templates/*"` vào `exclude` của `public/_routes.json` VÀ khai báo `Content-Disposition: attachment` cho `/templates/*` trong `public/_headers` để tệp `public/templates/seller-mcp-starter.mjs` tải thẳng từ Cloudflare CDN.
-  5. **Chuỗi ký HMAC 4 thành phần & chống MCP Tool Poisoning:** Ký `${timestamp}.${sellerId}.${idempotencyKey}.${rawBody}` gửi qua `X-Mall-Signature: sha256=<hex>` (±300 giây). Chỉ gọi 5 tool định danh cố định, trần đọc stream phản hồi `64 KB`, kiểm tra schema số nguyên/chuỗi cứng (`stock` `0..100000`, ép `WHERE seller_id = currentSellerId`), không đưa dữ liệu thô từ shop vào prompt của LLM; tự mở `CIRCUIT_OPEN` 5 phút sau 5 lỗi liên tiếp và tự dọn `seller_mcp_call_logs` quá 30 ngày.
+#### Batch 4.5. Secure Seller Remote MCP Bridge & Self-Hostable Starter Kit (v2.0.1 Gold Master)
+- **Exact Touchpoints:** `functions/services/supplier_connector_service.ts` (`L120-L157` `encryptSupplierSecret`/`decryptSupplierSecret`, `L283` `validateOutboundHttpsUrlWithDns`, `L342` `signHmacPayload`), `functions/services/seller_gateway_shared.ts` (`settleDirectGatewayOrders`), `functions/services/billing_service.ts`, `functions/routes/seller_portal_routes.ts`, `functions/api/seller/products/index.ts` (`L238`) & `[id].ts` (`L478`), `public/_routes.json`, `public/_headers`, `scripts/verify-and-apply-d1-migrations.mjs`, `scripts/tests/test_seller_portal_standalone.ts` (`L156, L189`).
+- **5 Technical Locks in v2.0.1 (`0` external libraries, `dist/_worker.js < 8.20 MiB`):**
+  1. **Reuse core crypto & SSRF shields:** Use `encryptSupplierSecret` / `decryptSupplierSecret` (`env.MCP_CREDENTIAL_MASTER_KEY || env.MARKETPLACE_CODE_KEY`, single `secret_encrypted TEXT NOT NULL` column, Fail-Closed if key < 16 chars) and `validateOutboundHttpsUrlWithDns`; enforce strict port **443** only for Remote MCP (blocking `8443`), block all platform domains (`*.pages.dev`, `universal-mall-shop.pages.dev`, `admin-universal-mall.pages.dev`, `codegame.shop`), and enforce `redirect: "manual"` rejecting all `3xx`.
+  2. **Dedicated `delivery_mode = 'REMOTE_MCP'` & shop-scoped unique `sku`:** Extend `seller_product_digital_configs.delivery_mode` with `'REMOTE_MCP'`. Require non-empty `seller_products.sku` (`^[A-Za-z0-9._-]{1,64}$`) unique per `seller_id` (`WHERE seller_id = ? AND sku = ? AND deleted_at IS NULL`).
+  3. **Two-phase settlement (D1 CAS first, network call second) in `settleDirectGatewayOrders`:** Never put `fetch()` (`4,500ms`) inside `db.batch()`. Phase 1 atomically transitions `'PENDING_PAYMENT'` -> `'PAID'` with `pending_manual_code = 1` in D1; Phase 2 invokes `mall_provision_item` with `X-Mall-Idempotency-Key = "${orderId}:${itemId}:provision"`. On success, encrypt/store deliverables and set `pending_manual_code = 0`; on timeout/`5xx`/`CIRCUIT_OPEN`, keep `'PAID'` (`pending_manual_code = 1`) for safe retry/fulfillment.
+  4. **Preserve 17 Seller Portal tabs & `0`-Worker CDN template hosting:** Embed Remote MCP config inside the existing Integrations/Webhooks/API tab (`ALL_SELLER_TABS.length === 17`), add `"/templates/*"` to `public/_routes.json` `exclude`, AND set `Content-Disposition: attachment` for `/templates/*` in `public/_headers` so `public/templates/seller-mcp-starter.mjs` serves straight from Cloudflare CDN.
+  5. **4-part HMAC signature & anti-Tool-Poisoning:** Sign `${timestamp}.${sellerId}.${idempotencyKey}.${rawBody}` in `X-Mall-Signature: sha256=<hex>` (+-300s). Call only 5 fixed tool names, cap response stream reads at `64 KB`, enforce strict integer/string schemas (`stock` `0..100000`, `WHERE seller_id = currentSellerId`), never feed raw shop responses into LLM prompts; trip `CIRCUIT_OPEN` for 5 minutes after 5 consecutive failures and prune `seller_mcp_call_logs` older than 30 days.
 
-- **Hợp đồng 5 Tool Chuẩn JSON-RPC 2.0 (`POST /mcp`):**
+- **Standard 5-Tool JSON-RPC 2.0 Contract (`POST /mcp`):**
 
-| Tên Tool (`params.name`) | Thời điểm gọi | Tham số đầu vào (`params.arguments`) | Kết quả chuẩn (`result.structuredContent`) |
+| Tool Name (`params.name`) | Trigger | Input Arguments (`params.arguments`) | Canonical Output (`result.structuredContent`) |
 | :--- | :--- | :--- | :--- |
-| `mall_verify_endpoint` | Chủ shop bấm *Xác minh & Kích hoạt* | `{ "challenge": "chuỗi_ngẫu_nhiên_16_đến_256_ký_tự" }` | `{ "ok": true, "challenge_echo": "<HMAC của sellerId.challenge>", "storage_mode": "D1" }` |
-| `mall_pull_inventory` | Chu kỳ đồng bộ hoặc bấm *Đồng bộ kho ngay* | `{ "skus": ["sf4_vip", "ai_tool_1h"] }` | `{ "items": [{ "sku": "sf4_vip", "stock": 25, "updated_at": "..." }] }` |
-| `mall_check_liveness` | Kiểm tra mã sống trước giao (Đợt 4.2, không gửi mã thô) | `{ "sku": "sf4_vip", "code_id": "c_12", "code_sha256": "..." }` | `{ "alive": true, "checked_at": "..." }` |
-| `mall_provision_item` | Pha 2 sau khi đơn đã chốt `PAID` (`pending_manual_code = 1`) | `{ "order_id": "ORD-8892", "sku": "ai_tool_1h", "quantity": 2, "expires_at": 1797167400 }` | `{ "status": "PROVISIONED", "deliverables": [{ "unit_index": 0, "code_or_token": "...", "instructions": "...", "expires_at": 1797167400 }] }` |
-| `mall_revoke_item` | Hết hạn thuê giờ (Đợt 4.4) hoặc hoàn tiền đơn thuê | `{ "order_id": "ORD-8892", "sku": "ai_tool_1h", "reason": "LEASE_EXPIRED" }` | `{ "status": "REVOKED", "revoked_count": 2, "revoked_at": "..." }` *(hoặc `"NOT_APPLICABLE"` cho mã tĩnh)* |
+| `mall_verify_endpoint` | Seller clicks *Verify & Activate* | `{ "challenge": "random_string_16_to_256_chars" }` | `{ "ok": true, "challenge_echo": "<HMAC of sellerId.challenge>", "storage_mode": "D1" }` |
+| `mall_pull_inventory` | Scheduled sync or *Sync Stock Now* | `{ "skus": ["sf4_vip", "ai_tool_1h"] }` | `{ "items": [{ "sku": "sf4_vip", "stock": 25, "updated_at": "..." }] }` |
+| `mall_check_liveness` | Pre-delivery liveness probe (Batch 4.2, no plaintext code) | `{ "sku": "sf4_vip", "code_id": "c_12", "code_sha256": "..." }` | `{ "alive": true, "checked_at": "..." }` |
+| `mall_provision_item` | Phase 2 after order settles `PAID` (`pending_manual_code = 1`) | `{ "order_id": "ORD-8892", "sku": "ai_tool_1h", "quantity": 2, "expires_at": 1797167400 }` | `{ "status": "PROVISIONED", "deliverables": [{ "unit_index": 0, "code_or_token": "...", "instructions": "...", "expires_at": 1797167400 }] }` |
+| `mall_revoke_item` | Hourly lease expiry (Batch 4.4) or lease refund | `{ "order_id": "ORD-8892", "sku": "ai_tool_1h", "reason": "LEASE_EXPIRED" }` | `{ "status": "REVOKED", "revoked_count": 2, "revoked_at": "..." }` *(or `"NOT_APPLICABLE"` for static codes)* |
 
-- **Thiết kế Migration D1 cho Đợt 4.5 (Thực hiện đủ Bộ 3 Đồng Bộ D1: `functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`, tách riêng `CREATE UNIQUE INDEX` theo `ISSUE-410`, không đặt `UNIQUE` trên `idempotency_key` của bảng log):**
+- **D1 Migration Design for Batch 4.5 (Full 3-Way D1 Sync: `functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`, separate `CREATE UNIQUE INDEX` per `ISSUE-410`, no `UNIQUE` constraint on log `idempotency_key`):**
 
 ```sql
 CREATE TABLE IF NOT EXISTS seller_mcp_endpoints (
@@ -198,37 +198,37 @@ CREATE INDEX IF NOT EXISTS idx_seller_mcp_call_logs_seller_idem
   ON seller_mcp_call_logs(seller_id, idempotency_key);
 ```
 
-- **Mã nguồn chuẩn hoàn chỉnh `public/templates/seller-mcp-starter.mjs` (`v2.0.1` — Khóa Fail-Closed `SHOP_D1`, đồng nhất cột `mode` trên `shop_products` + lưu bền `shop_leases`, rollback nguyên tử khi `quantity >= 2`, và dùng `import("node:" + name)` tương thích sạch Workers & Node.js 18+/v24):**
+- **Complete Reference Starter Kit `public/templates/seller-mcp-starter.mjs` (`v2.0.1` -- Fail-Closed `SHOP_D1`, consistent `mode` column on `shop_products` + durable `shop_leases`, atomic rollback when `quantity >= 2`, and `import("node:" + name)` compatible across Cloudflare Workers & Node.js 18+/v24):**
 
 ```javascript
 /**
- * PINE UNIVERSAL MALL — FILE MẪU REMOTE MCP SERVER CHO CHỦ SHOP (v2.0.1)
- * 0 thư viện ngoài — Chạy trên Cloudflare Workers (kèm D1 chống bán trùng) hoặc Node.js 18+/24+ (VPS).
+ * PINE UNIVERSAL MALL -- SELLER REMOTE MCP SERVER STARTER KIT (v2.0.1)
+ * 0 external packages -- Runs on Cloudflare Workers (with D1 anti-oversell) or Node.js 18+/24+ (VPS).
  *
- * CÁCH A — DEPLOY LÊN CLOUDFLARE WORKERS (BỀN VỮNG VỚI D1 SQLITE MIỄN PHÍ):
- *   1. Tạo D1 database: `npx wrangler d1 create my-shop-mcp-db` và chạy SQL tạo 4 bảng:
+ * OPTION A -- DEPLOY ON CLOUDFLARE WORKERS (DURABLE FREE D1 SQLITE):
+ *   1. Create D1 DB: `npx wrangler d1 create my-shop-mcp-db` and apply 4 tables:
  *      CREATE TABLE IF NOT EXISTS shop_products (sku TEXT PRIMARY KEY, mode TEXT NOT NULL DEFAULT 'STATIC_CODES', max_concurrent_leases INTEGER NOT NULL DEFAULT 50, instructions TEXT);
  *      CREATE TABLE IF NOT EXISTS shop_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, sku TEXT NOT NULL, code TEXT NOT NULL, instructions TEXT, status TEXT NOT NULL DEFAULT 'IN_STOCK', order_id TEXT);
  *      CREATE TABLE IF NOT EXISTS shop_leases (lease_key TEXT PRIMARY KEY, order_id TEXT NOT NULL, sku TEXT NOT NULL, token TEXT NOT NULL, instructions TEXT, expires_at INTEGER);
  *      CREATE TABLE IF NOT EXISTS shop_idempotency (idem_key TEXT PRIMARY KEY, response_json TEXT NOT NULL, created_at INTEGER NOT NULL);
- *   2. Khai báo binding `SHOP_D1` trong `wrangler.toml`, đặt `MALL_SIGNING_SECRET` và `MALL_SELLER_ID`.
+ *   2. Bind `SHOP_D1` in `wrangler.toml`, set secrets `MALL_SIGNING_SECRET` and `MALL_SELLER_ID`.
  *   3. Deploy: `npx wrangler deploy seller-mcp-starter.mjs`
  *
- * CÁCH B — CHẠY TRÊN VPS NODE.JS 18+/24+ (1 TIẾN TRÌNH, TỰ LƯU FILE TRẠNG THÁI RA ĐĨA):
- *   `MALL_SIGNING_SECRET="khoa_tu_kenh_nguoi_ban" MALL_SELLER_ID="seller_xxx" node seller-mcp-starter.mjs`
+ * OPTION B -- RUN ON NODE.JS 18+/24+ VPS (SINGLE PROCESS, PERSISTS JSON STATE TO DISK):
+ *   `MALL_SIGNING_SECRET="secret_from_seller_portal" MALL_SELLER_ID="seller_xxx" node seller-mcp-starter.mjs`
  */
 
 const DEMO_INVENTORY = {
   sf4_vip: {
     type: "STATIC_CODES",
-    instructions: "Nhập mã tại mục Sự Kiện -> Đổi Giftcode.",
+    instructions: "Redeem code under Events -> Giftcode Redemption.",
     codes: ["SF4-VIP-2026-AAAA", "SF4-VIP-2026-BBBB", "SF4-VIP-2026-CCCC"],
   },
   ai_tool_1h: {
     type: "DYNAMIC_LEASE",
     maxConcurrentLeases: 50,
     activeLeases: new Map(),
-    instructions: "Gắn token vào Header Authorization: Bearer <token> khi gọi API.",
+    instructions: "Attach token via header Authorization: Bearer <token> when calling the API.",
   },
 };
 
@@ -239,7 +239,7 @@ const textEncoder = new TextEncoder();
 const MCP_TOOLS = [
   {
     name: "mall_verify_endpoint",
-    description: "Xác minh chủ quyền kết nối Remote MCP giữa sàn và máy chủ của chủ shop.",
+    description: "Verify Remote MCP endpoint ownership between Universal Mall and the Seller server.",
     inputSchema: {
       type: "object",
       properties: { challenge: { type: "string", minLength: 16, maxLength: 256 } },
@@ -248,7 +248,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_pull_inventory",
-    description: "Đồng bộ số lượng tồn kho thực tế theo danh sách mã SKU của shop.",
+    description: "Pull real-time available stock counts for Seller SKUs.",
     inputSchema: {
       type: "object",
       properties: { skus: { type: "array", items: { type: "string" } } },
@@ -256,7 +256,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_check_liveness",
-    description: "Kiểm tra mã hàng số còn hiệu lực trước khi giao mà không truyền mã thô qua mạng.",
+    description: "Verify a digital code is still live prior to delivery without sending plaintext over the network.",
     inputSchema: {
       type: "object",
       properties: {
@@ -269,7 +269,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_provision_item",
-    description: "Xuất mã hàng hoặc khởi tạo token thuê theo giờ ngay sau khi đơn đã thanh toán.",
+    description: "Dispense digital codes or mint hourly lease tokens after an order is paid.",
     inputSchema: {
       type: "object",
       properties: {
@@ -283,7 +283,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_revoke_item",
-    description: "Thu hồi quyền truy cập/token khi hết thời hạn thuê hoặc đơn hàng bị hoàn trả.",
+    description: "Revoke access/lease tokens upon lease expiration or refund.",
     inputSchema: {
       type: "object",
       properties: {
@@ -374,12 +374,12 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
     });
   }
   if (request.method !== "POST") {
-    return jsonRpcError(null, -32600, "Chỉ chấp nhận phương thức POST cho giao thức MCP.", 405);
+    return jsonRpcError(null, -32600, "Only POST requests are accepted for MCP protocol.", 405);
   }
 
   const signingSecret = env.MALL_SIGNING_SECRET || "";
   if (!signingSecret || signingSecret.length < 16) {
-    return jsonRpcError(null, -32000, "Chưa cấu hình MALL_SIGNING_SECRET (>= 16 ký tự).", 500);
+    return jsonRpcError(null, -32000, "MALL_SIGNING_SECRET (>= 16 chars) is not configured.", 500);
   }
 
   const rawBody = await request.text();
@@ -389,22 +389,22 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   const signatureHeader = request.headers.get("X-Mall-Signature") || "";
 
   if (!sellerIdHeader || !idempotencyKey) {
-    return jsonRpcError(null, -32001, "Thiếu X-Mall-Seller-Id hoặc X-Mall-Idempotency-Key.", 401);
+    return jsonRpcError(null, -32001, "Missing X-Mall-Seller-Id or X-Mall-Idempotency-Key.", 401);
   }
   if (env.MALL_SELLER_ID && sellerIdHeader !== env.MALL_SELLER_ID) {
-    return jsonRpcError(null, -32001, "X-Mall-Seller-Id không khớp cấu hình máy chủ shop.", 401);
+    return jsonRpcError(null, -32001, "X-Mall-Seller-Id does not match shop server configuration.", 401);
   }
 
   const reqTimestamp = Number(timestampHeader);
   const nowSeconds = Math.floor(Date.now() / 1000);
   if (!Number.isFinite(reqTimestamp) || Math.abs(nowSeconds - reqTimestamp) > MAX_CLOCK_SKEW_SECONDS) {
-    return jsonRpcError(null, -32001, "X-Mall-Timestamp bị thiếu hoặc lệch quá ±300 giây.", 401);
+    return jsonRpcError(null, -32001, "X-Mall-Timestamp missing or skewed beyond +-300 seconds.", 401);
   }
 
   const canonicalPayload = `${timestampHeader}.${sellerIdHeader}.${idempotencyKey}.${rawBody}`;
   const expectedSig = "sha256=" + (await hmacSha256Hex(signingSecret, canonicalPayload));
   if (!timingSafeEqualString(signatureHeader, expectedSig)) {
-    return jsonRpcError(null, -32002, "Chữ ký X-Mall-Signature không hợp lệ.", 401);
+    return jsonRpcError(null, -32002, "Invalid X-Mall-Signature.", 401);
   }
 
   if (env.SHOP_D1) {
@@ -428,7 +428,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   try {
     rpc = JSON.parse(rawBody);
   } catch {
-    return jsonRpcError(null, -32700, "Body không phải JSON hợp lệ.", 400);
+    return jsonRpcError(null, -32700, "Body is not valid JSON.", 400);
   }
 
   const { id, method, params } = rpc || {};
@@ -448,7 +448,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
     return Response.json({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } });
   }
   if (method !== "tools/call") {
-    return jsonRpcError(id, -32601, `Không hỗ trợ method: ${method}`, 404);
+    return jsonRpcError(id, -32601, `Unsupported method: ${method}`, 404);
   }
 
   const toolName = params?.name;
@@ -460,7 +460,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   if (toolName === "mall_verify_endpoint") {
     const challenge = typeof args.challenge === "string" ? args.challenge : "";
     if (challenge.length < 16 || challenge.length > 256) {
-      return jsonRpcError(id, -32602, "Tham số challenge phải dài từ 16 đến 256 ký tự.", 400);
+      return jsonRpcError(id, -32602, "Parameter challenge must be between 16 and 256 characters.", 400);
     }
     const challengeEcho = await hmacSha256Hex(signingSecret, `${sellerIdHeader}.${challenge}`);
     responsePayload = {
@@ -557,7 +557,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       return jsonRpcError(
         id,
         -32010,
-        "PERSISTENT_STORAGE_REQUIRED: Trên Cloudflare Workers bắt buộc gắn binding SHOP_D1 để chống bán trùng mã giữa các isolate (hoặc đặt ALLOW_IN_MEMORY_DEMO=true nếu chỉ test sandbox).",
+        "PERSISTENT_STORAGE_REQUIRED: Cloudflare Workers requires binding SHOP_D1 to prevent double-selling across isolates (or set ALLOW_IN_MEMORY_DEMO=true for sandbox testing only).",
         503
       );
     }
@@ -584,7 +584,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
         const maxCap = Math.max(0, Number(prodMeta?.max_concurrent_leases ?? 50));
         const available = Math.max(0, maxCap - Number(activeRow?.cnt || 0));
         if (available < quantity) {
-          return jsonRpcError(id, -32005, `SKU ${sku} không đủ hạn mức thuê đồng thời trên SHOP_D1.`, 409);
+          return jsonRpcError(id, -32005, `SKU ${sku} has insufficient concurrent lease capacity on SHOP_D1.`, 409);
         }
         const deliverables = [];
         const leaseInstructions = String(prodMeta?.instructions || "");
@@ -617,14 +617,14 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
             "UPDATE shop_codes SET status = 'SOLD', order_id = ? WHERE id = (SELECT id FROM shop_codes WHERE sku = ? AND status = 'IN_STOCK' ORDER BY id ASC LIMIT 1) RETURNING id, code, instructions"
           ).bind(orderId, sku).first();
           if (!claimed) {
-            // Rollback nguyên tử toàn bộ các mã đã bốc dở khi quantity >= 2 mà kho hụt giữa chừng
+            // Atomically roll back partially claimed codes if stock runs out mid-batch when quantity >= 2
             if (claimedIds.length > 0) {
               const placeholders = claimedIds.map(() => "?").join(",");
               await env.SHOP_D1.prepare(
                 `UPDATE shop_codes SET status = 'IN_STOCK', order_id = NULL WHERE id IN (${placeholders}) AND order_id = ?`
               ).bind(...claimedIds, orderId).run();
             }
-            return jsonRpcError(id, -32005, `SKU ${sku} không đủ tồn kho trên SHOP_D1.`, 409);
+            return jsonRpcError(id, -32005, `SKU ${sku} has insufficient stock on SHOP_D1.`, 409);
           }
           claimedIds.push(claimed.id);
           deliverables.push({
@@ -647,9 +647,9 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       }
     } else {
       const entry = DEMO_INVENTORY[sku];
-      if (!entry) return jsonRpcError(id, -32004, `Không tìm thấy SKU: ${sku}`, 404);
+      if (!entry) return jsonRpcError(id, -32004, `SKU not found: ${sku}`, 404);
       if (getDemoStockCount(entry) < quantity) {
-        return jsonRpcError(id, -32005, `SKU ${sku} không đủ tồn kho (cần ${quantity}).`, 409);
+        return jsonRpcError(id, -32005, `SKU ${sku} has insufficient stock (needed ${quantity}).`, 409);
       }
       const deliverables = [];
       if (entry.type === "STATIC_CODES") {
@@ -687,7 +687,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       };
     } else {
       const entry = DEMO_INVENTORY[sku];
-      if (!entry) return jsonRpcError(id, -32004, `Không tìm thấy SKU: ${sku}`, 404);
+      if (!entry) return jsonRpcError(id, -32004, `SKU not found: ${sku}`, 404);
       if (entry.type === "STATIC_CODES") {
         responsePayload = { status: "NOT_APPLICABLE", reason: "CANNOT_REVOKE_STATIC_CODE", order_id: orderId, revoked_count: 0 };
       } else {
@@ -703,7 +703,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       }
     }
   } else {
-    return jsonRpcError(id, -32601, `Tool không tồn tại: ${toolName}`, 404);
+    return jsonRpcError(id, -32601, `Unknown tool: ${toolName}`, 404);
   }
 
   const res = jsonRpcSuccess(id, responsePayload);
@@ -773,93 +773,93 @@ if (isRunningOnNode()) {
       res.writeHead(webRes.status, Object.fromEntries(webRes.headers.entries()));
       res.end(Buffer.from(await webRes.arrayBuffer()));
     }).listen(port, () => {
-      console.log(`[Pine Mall Seller MCP v2.0.1] Node 18+/24+ đang chạy tại http://0.0.0.0:${port}/mcp (State: ${stateFile})`);
+      console.log(`[Pine Mall Seller MCP v2.0.1] Node 18+/24+ running at http://0.0.0.0:${port}/mcp (State: ${stateFile})`);
     });
   });
 }
 ```
 
-- **Thư viện GitHub tham khảo chuẩn cho kiến trúc 47-Web:**
-  - Cloudflare Workers MCP chính chủ: [cloudflare/agents](https://github.com/cloudflare/agents) và [cloudflare/mcp-server-cloudflare](https://github.com/cloudflare/mcp-server-cloudflare)
-  - Bảo mật OAuth 2.1 & AES-256-GCM trên Workers: [iceener/streamable-mcp-server-template](https://github.com/iceener/streamable-mcp-server-template) và [MCPJam/mcp-app-workers-template](https://github.com/MCPJam/mcp-app-workers-template)
-  - WebMCP trên trình duyệt React 18: [WebMCP-org/examples](https://github.com/WebMCP-org/examples) và [weihao-m/getwebmcp](https://github.com/weihao-m/getwebmcp)
-  - Agentic Commerce, x402 & Danh bạ API phụ trợ: [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers), [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers), [stripe/ai](https://github.com/stripe/ai) và [public-apis/public-apis](https://github.com/public-apis/public-apis)
+- **Reference GitHub Repositories for 47-Web Architecture:**
+  - Official Cloudflare Workers MCP: [cloudflare/agents](https://github.com/cloudflare/agents) and [cloudflare/mcp-server-cloudflare](https://github.com/cloudflare/mcp-server-cloudflare)
+  - OAuth 2.1 & AES-256-GCM on Workers: [iceener/streamable-mcp-server-template](https://github.com/iceener/streamable-mcp-server-template) and [MCPJam/mcp-app-workers-template](https://github.com/MCPJam/mcp-app-workers-template)
+  - WebMCP in React 18 Browsers: [WebMCP-org/examples](https://github.com/WebMCP-org/examples) and [weihao-m/getwebmcp](https://github.com/weihao-m/getwebmcp)
+  - Agentic Commerce, x402 & Supporting API Catalogs: [punkpeye/awesome-mcp-servers](https://github.com/punkpeye/awesome-mcp-servers), [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers), [stripe/ai](https://github.com/stripe/ai), and [public-apis/public-apis](https://github.com/public-apis/public-apis)
 
-### Chặng 5 — Hoàn Thiện Hạ Tầng Sàn Sản Phẩm Số Đa Định Dạng, Tìm Kiếm Ngữ Nghĩa & Quản Trị Rủi Ro Dài Hạn
+### Stage 5 -- Multi-Format Digital Asset Infrastructure, Semantic Search & Long-Term Governance
 
-Chặng 5 bổ sung trọn vẹn 5 mảnh ghép hệ sinh thái dài hạn với `0` thư viện npm ngoài (dùng thuần Cloudflare Bindings `R2Bucket`, `VectorizeIndex`, `Ai` ở chế độ **Optional Binding tuân thủ nghiêm ngặt Rule 15** và Web Crypto API để giữ `dist/_worker.js` dưới ngưỡng `8.20 MiB`, tự động fallback mượt khi chạy `83+` bộ unit test local).
+Stage 5 completes 5 long-term ecosystem pillars with `0` external npm packages (using native Cloudflare Bindings `R2Bucket`, `VectorizeIndex`, `Ai` under strict **Rule 15 Optional Binding** mode plus Web Crypto API to keep `dist/_worker.js < 8.20 MiB` and ensure all `83+` local unit test suites fall back cleanly).
 
-#### Đợt 5.1. Kho Lưu Trữ & Phân Phối Tệp Sản Phẩm Số Qua Cloudflare R2 + Signed URL 15 Phút + Quản Lý Phiên Bản
-- **Tuân thủ Rule 15, `ISSUE-424` & Thứ tự Route Hậu Tách Module:** Dùng trực tiếp optional binding `env.DIGITAL_ASSETS_BUCKET` (`R2Bucket`, `0` byte `@aws-sdk/client-s3`, **không** tự ý bật R2 trên `wrangler.toml` / Production khi chủ dự án chưa xác nhận Billing); trên mọi route upload/quản lý bản phát hành, luôn chạy kiểm tra Auth/RBAC (`401/403`) **TRƯỚC** khi kiểm tra `!env.DIGITAL_ASSETS_BUCKET` (`503 R2_BUCKET_NOT_CONFIGURED`). Đặt các sub-route `/api/seller/products/:id/releases*` **phía trước nhánh `/api/seller/products/:id`** trong `functions/routes/seller_portal_routes.ts` (`L110–L143`), và đặt `GET /api/downloads/:grantId` **phía trước khối catch-all `/api*` `404`** trong `functions/_worker.ts` (quanh `L2677–2678`).
-- Thực hiện đủ **Bộ 3 Đồng Bộ D1** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) tạo bảng `seller_product_releases` và `digital_file_grants` (`ISSUE-410`); mở rộng `delivery_mode` thêm `'R2_FILE'` tại `functions/api/seller/products/index.ts#L233–240` và `functions/api/products/[id].ts#L79–85`, nối cấp phát vào `functions/services/seller_gateway_shared.ts`.
-- Stream upload qua `request.body.tee()` + `computeStreamSha256Hex` chạy song song (`typeof crypto.DigestStream === 'function'` trên Cloudflare Workers, tự động fallback sang `import('node:' + 'crypto')` `createHash('sha256')` trên Node `v24` `tsx` test runner nơi `crypto.DigestStream === undefined`); lưu vào khóa cô lập `sellers/${sellerId}/products/${productId}/${version}/${safeFileName}` (chặn tệp thực thi trần `.exe, .bat, .cmd, .msi, .dll, .scr, .ps1, .vbs, .jar`), lưu `sha256_hex`, `file_size_bytes`, `version` (SemVer), `changelog` vào `seller_product_releases`.
-- Khi đơn `R2_FILE` thanh toán `PAID`, cấp `digital_file_grants` (`max_downloads` mặc định `5`, `updates_policy: 'PINNED_VERSION' | 'LIFETIME_UPDATES'`); tải qua Signed URL ký HMAC-SHA256 hiệu lực 15 phút (`/api/downloads/:grantId`), kiểm tra CAS `download_count < max_downloads` và stream thẳng `r2Object.body` với `Cache-Control: private, no-store`. Nhúng khung quản lý bản phát hành tệp R2 vào trong form sản phẩm của Seller Portal (giữ nguyên `17` tab).
+#### Batch 5.1. Cloudflare R2 Digital File Storage & Distribution + 15-Min Signed URLs + Release Versioning
+- **Rule 15, `ISSUE-424` & Post-Split Route Ordering:** Use optional binding `env.DIGITAL_ASSETS_BUCKET` (`R2Bucket`, `0` bytes of `@aws-sdk/client-s3`, **never** enabling R2 in `wrangler.toml` / Production without owner Billing approval); on all upload/release routes, enforce Auth/RBAC (`401/403`) **BEFORE** checking `!env.DIGITAL_ASSETS_BUCKET` (`503 R2_BUCKET_NOT_CONFIGURED`). Place `/api/seller/products/:id/releases*` **ahead of `/api/seller/products/:id`** in `functions/routes/seller_portal_routes.ts` (`L110-L143`), and place `GET /api/downloads/:grantId` **ahead of `/api*` catch-all `404`** in `functions/_worker.ts` (around `L2677-2678`).
+- Execute **3-Way D1 Sync** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) creating `seller_product_releases` and `digital_file_grants` (`ISSUE-410`); add `'R2_FILE'` to `delivery_mode` in `functions/api/seller/products/index.ts#L233-240` and `functions/api/products/[id].ts#L79-85`, wiring grant issuance into `functions/services/seller_gateway_shared.ts`.
+- Stream uploads via `request.body.tee()` + parallel `computeStreamSha256Hex` (`typeof crypto.DigestStream === 'function'` on Workers, auto-falling back to `import('node:' + 'crypto')` `createHash('sha256')` on Node `v24` `tsx` where `crypto.DigestStream === undefined`); store under isolated keys `sellers/${sellerId}/products/${productId}/${version}/${safeFileName}` (rejecting raw executables `.exe, .bat, .cmd, .msi, .dll, .scr, .ps1, .vbs, .jar`), saving `sha256_hex`, `file_size_bytes`, SemVer `version`, and `changelog` in `seller_product_releases`.
+- When an `R2_FILE` order settles `PAID`, issue `digital_file_grants` (`max_downloads` default `5`, `updates_policy: 'PINNED_VERSION' | 'LIFETIME_UPDATES'`); serve downloads via 15-minute HMAC-SHA256 Signed URL (`/api/downloads/:grantId`) with atomic CAS `download_count < max_downloads` streaming `r2Object.body` (`Cache-Control: private, no-store`). Embed release management UI in Seller Portal product editor (keeping `17` tabs).
 
-#### Đợt 5.2. Chuẩn Hóa Metadata Giấy Phép, Snapshot Hợp Đồng Đơn Hàng & Đồng Hồ SLA Trên `seller_disputes`
-- **Metadata sản phẩm, Bộ 3 Đồng Bộ D1 & Bảo toàn `warranty_hours = 0`:** Thực hiện đủ **Bộ 3 Đồng Bộ D1** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) bổ sung `license_type` (`'PERSONAL' | 'COMMERCIAL' | 'TEAM' | 'EXTENDED_RESELL'`), `artifact_format`, `refund_policy_code` (`'REPLACE_ON_DEFECT' | 'PRO_RATA_LEASE' | 'FINAL_AFTER_REVEAL'`), `compatibility_tags_json` (**không** thêm trùng cột `warranty_hours` đã có sẵn, hỗ trợ dải `0..8760` giờ) và cột `sellers.seller_kyc_tier`. Sửa `functions/services/seller_gateway_shared.ts#L606` từ `|| 48` sang **`?? 24`** để bảo toàn đúng `warranty_hours = 0` (không bị biến ngược thành 48h!).
-- **Đóng băng hợp đồng đơn hàng (`contract_snapshot_json`):** Ngay khi tạo đơn, đóng băng nguyên trạng điều khoản giấy phép, `warranty_hours`, `refund_policy_code`, `seller_kyc_tier` và xác nhận giao dịch trực tiếp Non-Custodial vào `contract_snapshot_json` trên `seller_orders`; cập nhật `functions/api/seller-orders/[id]/dispute.ts#L80–88` ưu tiên đọc `warranty_hours` từ `contract_snapshot_json` (fallback về cột cũ cho đơn lịch sử), xuất đồng bộ ra trang Checkout, `/.well-known/ucp` và `get_product_details` của Buyer MCP.
-- **Mở rộng trực tiếp `seller_disputes` (KHÔNG tạo bảng trùng `order_disputes`) & Quy tắc Non-Custodial:**
-  - Dùng `ALTER TABLE seller_disputes` bổ sung **`seller_sla_deadline_at` (`created_at + 24h`), `sla_breached_at`, `evidence_json`, `resolution_action`**, kèm bảng báo cáo bản quyền `ip_copyright_reports` (`IP_COPYRIGHT_REPORT`).
-  - **Bất biến Non-Custodial không tự trừ ví sàn:** Sàn không cầm tiền đơn hàng nên tuyệt đối không tự trích ví sàn hoàn tiền; cung cấp **2 nút xử lý nhanh 1 chạm cho Seller**: *(1) Đổi mã / Cấp tệp mới ngay* và *(2) Xác nhận đã hoàn tiền trực tiếp cho khách (lưu mã giao dịch/bằng chứng vào `evidence_json`)*. Nếu quá hạn 24h chưa xử lý → tự đánh dấu `SLA_BREACHED`, ghi `sla_breached_at`, phạt điểm uy tín và nối vào `Soft-Quarantine` (kết hợp quét định kỳ qua cron khi đã đồng bộ `CRON_SECRET` trên GitHub Actions & Cloudflare Pages).
+#### Batch 5.2. License Metadata, Immutable Order Contract Snapshot & SLA Timer on `seller_disputes`
+- **Product Metadata, 3-Way D1 Sync & Preserving `warranty_hours = 0`:** Execute **3-Way D1 Sync** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) adding `license_type` (`'PERSONAL' | 'COMMERCIAL' | 'TEAM' | 'EXTENDED_RESELL'`), `artifact_format`, `refund_policy_code` (`'REPLACE_ON_DEFECT' | 'PRO_RATA_LEASE' | 'FINAL_AFTER_REVEAL'`), `compatibility_tags_json` (**do NOT duplicate** existing `warranty_hours`, supporting `0..8760` hours), and `sellers.seller_kyc_tier`. Fix `functions/services/seller_gateway_shared.ts#L606` from `|| 48` to **`?? 24`** so `warranty_hours = 0` is never coerced into 48h.
+- **Freeze order terms (`contract_snapshot_json`):** On order creation, snapshot license terms, `warranty_hours`, `refund_policy_code`, `seller_kyc_tier`, and Non-Custodial direct-trade notice into `seller_orders.contract_snapshot_json`; update `functions/api/seller-orders/[id]/dispute.ts#L80-88` to read `warranty_hours` from `contract_snapshot_json` first (fallback to legacy column), exposing terms consistently on Checkout, `/.well-known/ucp`, and Buyer MCP `get_product_details`.
+- **Extend `seller_disputes` directly (NO duplicate `order_disputes` table) & Non-Custodial Rule:**
+  - Use `ALTER TABLE seller_disputes` to add **`seller_sla_deadline_at` (`created_at + 24h`), `sla_breached_at`, `evidence_json`, `resolution_action`**, alongside `ip_copyright_reports` (`IP_COPYRIGHT_REPORT`).
+  - **Non-Custodial invariant (zero platform wallet auto-debit):** The platform never holds order funds and never auto-debits a platform wallet; provide **2 one-tap Seller resolution actions**: *(1) Issue replacement code / fresh file immediately* and *(2) Confirm direct external refund to Buyer (storing transaction ref/evidence in `evidence_json`)*. Breaching the 24h SLA marks `SLA_BREACHED`, records `sla_breached_at`, penalizes reputation, and triggers `Soft-Quarantine` (swept periodically via cron once `CRON_SECRET` is aligned across GitHub Actions & Cloudflare Pages).
 
-#### Đợt 5.3. Tìm Kiếm Ngữ Nghĩa Lai (Workers AI `@cf/baai/bge-m3` + Vectorize `topK: 24` + D1 RRF) & Nhật Ký Nhu Cầu 0 Kết Quả
-- **Tuân thủ Rule 15 & Bộ 3 Đồng Bộ D1:** Cả `env.AI` và `env.PRODUCT_VECTOR_INDEX` đều là optional bindings (tự động fallback mượt về `LEXICAL_ONLY` khi chưa gắn binding); tạo bảng `zero_result_search_stats` qua đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`).
-- Khi đăng/sửa sản phẩm `APPROVED`, chạy ngầm qua `ctx.waitUntil` nhúng văn bản sạch bằng `@cf/baai/bge-m3` (đa ngôn ngữ 1024 chiều) lên `env.PRODUCT_VECTOR_INDEX`. Khi sản phẩm bị xóa/tạm ẩn, **hoặc khi shop bị khóa `fraud_banned = 1` / `SUSPENDED` hoặc hết hàng dài hạn**, gọi `deleteByIds([productId])` để dọn vector cũ.
-- Gắn trực tiếp vào **`GET /api/search` tại hàm `handleCustomerExperienceRoutes` (`functions/routes/customer_experience_routes.ts#L349, L402`, gọi từ `_worker.ts` quanh `L2673–2674`)** và MCP `search_digital_goods`: truy vấn Vectorize với **`topK: 24`**, kết hợp kết quả từ khóa D1 qua Reciprocal Rank Fusion (`k = 60`), sau đó luôn lọc cứng và lấy giá bán, tồn kho, trạng thái shop thật từ D1 Read Replica (`0` ảo giác AI).
-- Ghi nhận các cụm tìm kiếm trả về `0` kết quả (đã lọc sạch PII: email, SĐT, STK, token) vào `zero_result_search_stats`, và mở khung UI **"Top nhu cầu khách tìm chưa có hàng"** trên cả **Seller Portal** (giữ nguyên 17 tab) lẫn **Admin Console**.
+#### Batch 5.3. Hybrid Semantic Search (Workers AI `@cf/baai/bge-m3` + Vectorize `topK: 24` + D1 RRF) & Zero-Result Demand Log
+- **Rule 15 & 3-Way D1 Sync:** Both `env.AI` and `env.PRODUCT_VECTOR_INDEX` are optional bindings (gracefully falling back to `LEXICAL_ONLY`); create `zero_result_search_stats` via **3-Way D1 Sync**.
+- On `APPROVED` product create/update, embed sanitized text asynchronously via `ctx.waitUntil` using `@cf/baai/bge-m3` (1024-dim multilingual) into `env.PRODUCT_VECTOR_INDEX`. On delete/pause, **or when a shop is locked (`fraud_banned = 1` / `SUSPENDED`) or persistently out of stock**, call `deleteByIds([productId])`.
+- Wire directly into **`GET /api/search` inside `handleCustomerExperienceRoutes` (`functions/routes/customer_experience_routes.ts#L349, L402`, called from `_worker.ts` around `L2673-2674`)** and MCP `search_digital_goods`: query Vectorize (`topK: 24`), merge with D1 lexical results via Reciprocal Rank Fusion (`k = 60`), and always hydrate authoritative pricing, stock, and shop status from D1 Read Replica (`0` AI hallucinations).
+- Log PII-scrubbed zero-result search queries (stripping emails, phones, bank numbers, tokens) into `zero_result_search_stats`, surfacing **"Top Unmet Buyer Searches"** in both **Seller Portal** (17 tabs preserved) and **Admin Console**.
 
-#### Đợt 5.4. Quản Trị Hành Động Agent 5 Cấp & Cổng Duyệt Con Người (Human-in-the-Loop — Khớp 100% `user_ai_api_service.ts`)
-- **Tái sử dụng trọn vẹn các cột & khóa JSON sẵn có trên `user_ai_api_keys` (`schema/d1_prod_schema.sql#L2387–2410` & `functions/services/user_ai_api_service.ts#L31–60, L734, L752`):**
-  - Bảng `user_ai_api_keys` **ĐÃ CÓ SẴN** các cột `wallet_permissions`, `daily_spend_limit`, `daily_spent_today`, `daily_spent_date` và bên trong JSON `wallet_permissions` **ĐÃ CÓ SẴN** cả **`wallet_permissions.auto_approve_pay`** (`L31, L55, L734`) lẫn **`wallet_permissions.per_order_spend_limit`** (`L36, L52, L60, L752`)!
-  - **TUYỆT ĐỐI KHÔNG** tạo các cột trùng (`auto_approve_limit_core`, `daily_spend_cap_core`, `per_order_auto_approve_limit`); thực hiện đủ **Bộ 3 Đồng Bộ D1** (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) **chỉ thêm duy nhất 1 cột mới `require_confirm_new_seller INTEGER NOT NULL DEFAULT 1`** trên `user_ai_api_keys` cùng bảng `agent_action_approvals`, và dùng thẳng `wallet_permissions.auto_approve_pay` + `wallet_permissions.per_order_spend_limit` + `daily_spend_limit` sẵn có.
-  - **Cộng dồn `daily_spent_today` (theo ngày `daily_spent_date`) ngay cả đối với đơn thanh toán trực tiếp Non-Custodial (`Platform Wallet OFF`)** để trần chi tiêu ngày `daily_spend_limit` thực sự khóa được AI mua vượt hạn mức.
-  - Đơn vượt ngưỡng `wallet_permissions.per_order_spend_limit` (hoặc `!wallet_permissions.auto_approve_pay`) hoặc mua lần đầu ở shop mới khi `require_confirm_new_seller = 1` tạo bản ghi `agent_action_approvals` hạn 15 phút và trả `AWAITING_HUMAN_APPROVAL` kèm `approval_url` (các route `/api/user/ai-approvals/*` đặt trước khối catch-all `/api*` `404` quanh `_worker.ts#L2677–2678`).
-  - Trong **`resolveUserAiEndpointPolicy` (`functions/services/user_ai_api_service.ts#L165–180`)**: thêm `/^\/api\/user\/ai-approvals(\/|$)/` vào danh sách **`FORBIDDEN`** (`{ kind: 'FORBIDDEN' }`) để chặn cứng chính khóa `wcg_ai_usr_*` tự gọi API bấm duyệt đơn của chính mình!
-- **Trên `/api/mcp/seller` (`wcg_sk_*`):** Giữ khóa cứng `403 INTERACTIVE_SESSION_REQUIRED` với mọi thao tác đổi tài khoản ngân hàng/ví nhận tiền/bí mật Remote MCP; chuyển các lệnh giảm giá sâu **trên `30%`** hoặc **sửa hàng loạt trên `20` sản phẩm/phút** sang trạng thái nháp chờ chủ shop duyệt trên giao diện.
+#### Batch 5.4. 5-Tier Agent Governance & Human-in-the-Loop Approvals (100% Aligned with `user_ai_api_service.ts`)
+- **Reuse existing `user_ai_api_keys` columns & JSON fields (`schema/d1_prod_schema.sql#L2387-2410` & `functions/services/user_ai_api_service.ts#L31-60, L734, L752`):**
+  - `user_ai_api_keys` **ALREADY HAS** `wallet_permissions`, `daily_spend_limit`, `daily_spent_today`, `daily_spent_date`, and inside `wallet_permissions` JSON both **`wallet_permissions.auto_approve_pay`** (`L31, L55, L734`) and **`wallet_permissions.per_order_spend_limit`** (`L36, L52, L60, L752`).
+  - **NEVER** add duplicate columns (`auto_approve_limit_core`, `daily_spend_cap_core`, `per_order_auto_approve_limit`); via **3-Way D1 Sync**, add **only 1 new column `require_confirm_new_seller INTEGER NOT NULL DEFAULT 1`** on `user_ai_api_keys` plus table `agent_action_approvals`, reusing `wallet_permissions.auto_approve_pay`, `wallet_permissions.per_order_spend_limit`, and `daily_spend_limit`.
+  - **Accumulate `daily_spent_today` (scoped to `daily_spent_date`) even on direct Non-Custodial orders (`Platform Wallet OFF`)** so `daily_spend_limit` genuinely caps agent spend.
+  - Orders exceeding `wallet_permissions.per_order_spend_limit` (or `!wallet_permissions.auto_approve_pay`) or first-time purchases from a new seller when `require_confirm_new_seller = 1` create a 15-minute `agent_action_approvals` record returning `AWAITING_HUMAN_APPROVAL` + `approval_url` (register `/api/user/ai-approvals/*` ahead of `/api*` `404` around `_worker.ts#L2677-2678`).
+  - In **`resolveUserAiEndpointPolicy` (`functions/services/user_ai_api_service.ts#L165-180`)**: add `/^\/api\/user\/ai-approvals(\/|$)/` to **`FORBIDDEN`** so `wcg_ai_usr_*` keys can never self-approve their own pending orders.
+- **On `/api/mcp/seller` (`wcg_sk_*`):** Retain hard `403 INTERACTIVE_SESSION_REQUIRED` on bank/wallet/Remote MCP secret mutations; route deep discounts **`> 30%`** or bulk edits **`> 20` products/minute** into draft approval state for interactive Seller sign-off.
 
-#### Đợt 5.5. Sao Lưu Thảm Họa D1 Mã Hóa Sang R2 (DR Drill) & Bảng Đo KPI Thực Chất Của Sàn / AI
-- **Tuân thủ Rule 15 & Chống chạm trần Subrequest:** Dùng optional binding `env.BACKUP_R2_BUCKET` và khóa mã hóa **`env.BACKUP_ENCRYPTION_KEY || env.MARKETPLACE_CODE_KEY`**. Tạo `functions/services/d1_backup_service.ts` đọc phân trang theo con trỏ **`500` dòng/lượt truy vấn D1**, gom nén & mã hóa **`5.000` dòng/tệp `.ndjson.gz.enc`** (`CompressionStream('gzip')` + `AES-256-GCM`) ghi lên `dr-backups/YYYY-MM-DD/` kèm `manifest.json` (`sha256` + số dòng), hỗ trợ chạy tách từng bảng qua **`?table=<name>`** để tránh chạm trần subrequest/CPU của Workers.
-- Danh sách bảng lõi sao lưu dùng đúng **`seller_disputes`** (**không** gọi bảng giả `order_disputes`) và giới hạn **cửa sổ `90` ngày gần nhất cho `security_logs`**; đi kèm script `scripts/verify-dr-backup-restore.mjs` diễn tập giải mã & khôi phục trên SQLite local.
-- Mở `GET /api/admin/analytics/ai-marketplace-kpis` (đăng ký trước khối catch-all `/api*` `404` quanh `_worker.ts#L2677–2678`, yêu cầu quyền `DASHBOARD_STATS_FULL`, tính mốc ngày theo múi giờ `Asia/Ho_Chi_Minh`) và nạp thẻ KPI trên Admin Console qua `React.lazy()`.
+#### Batch 5.5. Encrypted D1 Disaster Recovery Backups to R2 (DR Drill) & Real Marketplace / AI KPI Dashboard
+- **Rule 15 & Subrequest Cap Safety:** Use optional binding `env.BACKUP_R2_BUCKET` and key **`env.BACKUP_ENCRYPTION_KEY || env.MARKETPLACE_CODE_KEY`**. Build `functions/services/d1_backup_service.ts` reading via cursor pagination **`500` rows/D1 query**, batching & encrypting **`5,000` rows/chunk `.ndjson.gz.enc`** (`CompressionStream('gzip')` + `AES-256-GCM`) to `dr-backups/YYYY-MM-DD/` with `manifest.json` (`sha256` + row counts), supporting per-table execution via **`?table=<name>`** to avoid Workers subrequest/CPU ceilings.
+- Target real **`seller_disputes`** (never fictional `order_disputes`) and bound `security_logs` to a **rolling `90`-day window**; ship `scripts/verify-dr-backup-restore.mjs` to test decryption & restore onto local SQLite.
+- Expose `GET /api/admin/analytics/ai-marketplace-kpis` (ahead of `/api*` `404` around `_worker.ts#L2677-2678`, requiring `DASHBOARD_STATS_FULL`, daily rollups in `Asia/Ho_Chi_Minh`) and lazy-load the KPI card in Admin Console via `React.lazy()`.
 
-### Chặng 6 — Sản Phẩm Gắn Liên Kết Sàn Ngoài & Tự Động Phân Loại Nguồn (`EXTERNAL_LINK` — v1.2 Final Gold Master, Độc Lập Thứ Tự)
+### Stage 6 -- External Marketplace Link Listings & Automatic Source Classification (`EXTERNAL_LINK` -- v1.2 Final Gold Master, Order-Independent)
 
-Chặng 6 cho phép các gian hàng gắn link sản phẩm ngoài sàn (Shopee, Amazon, TikTok Shop, Lazada, Tiki, AliExpress, Steam, Gumroad...), hệ thống tự nhận diện sàn đích, gắn huy hiệu phân loại, mở bộ lọc theo từng sàn cho mọi khách truy cập công khai (không bắt đăng nhập) và điều hướng rời sàn an toàn qua `GET /api/out/:productId`. Chặng 6 **độc lập 100% thứ tự** (chạy trước hoặc sau Chặng 2–5 đều `0` lỗi compile).
+Stage 6 enables shops to list external marketplace products (Shopee, Amazon, TikTok Shop, Lazada, Tiki, AliExpress, Steam, Gumroad, etc.) with automatic platform detection, source badges, public guest platform filtering (no login required), and safe outbound redirection via `GET /api/out/:productId`. Stage 6 is **100% order-independent** (zero compile errors before or after Stages 2-5).
 
-#### 6.1. Bảng Quy Tắc Tự Động Nhận Diện Sàn & Đồng Bộ Ba Cột (`fulfillment_mode` + `delivery_type` + `delivery_mode`)
+#### 6.1. Automatic Platform Classification Matrix & 3-Column Sync (`fulfillment_mode` + `delivery_type` + `delivery_mode`)
 
-Hệ thống lưu đồng bộ **`seller_products.fulfillment_mode = 'EXTERNAL_LINK'`**, **`seller_products.delivery_type = 'EXTERNAL'`** (khớp cột `delivery_type TEXT NOT NULL DEFAULT 'AUTO'` tại `functions/api/seller/products/index.ts#L433` và `functions/api/seller/products/[id].ts#L431`) VÀ **`seller_product_digital_configs.delivery_mode = 'EXTERNAL_LINK'`** (khớp hợp đồng dữ liệu kép của `src/components/seller/SellerProductEditorModal.tsx#L300–332`). Khi Seller chỉnh sửa một sản phẩm cũ chuyển **từ `EXTERNAL_LINK` quay ngược về chế độ giao nội sàn** (`AUTO_VAULT`, `WEBHOOK`, `MANUAL_SERVICE`, `SHIPPING`...), Backend ở `[id].ts#L431` bắt buộc **xóa sạch `external_url = NULL, external_platform = NULL, external_domain = NULL` đồng thời đặt lại `delivery_type` chuẩn (`'AUTO'` hoặc `'MANUAL'`)** để không lưu tồn dư `'EXTERNAL'`.
+The system synchronizes **`seller_products.fulfillment_mode = 'EXTERNAL_LINK'`**, **`seller_products.delivery_type = 'EXTERNAL'`** (matching `delivery_type TEXT NOT NULL DEFAULT 'AUTO'` at `functions/api/seller/products/index.ts#L433` and `functions/api/seller/products/[id].ts#L431`), AND **`seller_product_digital_configs.delivery_mode = 'EXTERNAL_LINK'`** (`src/components/seller/SellerProductEditorModal.tsx#L300-332`). When reverting a listing **from `EXTERNAL_LINK` back to on-platform fulfillment** (`AUTO_VAULT`, `WEBHOOK`, `MANUAL_SERVICE`, `SHIPPING`, etc.), `[id].ts#L431` clears **`external_url = NULL, external_platform = NULL, external_domain = NULL` and restores canonical `delivery_type` (`'AUTO'` or `'MANUAL'`)**.
 
-Bộ nhận diện dùng chung hàm đối chiếu chính xác hậu tố tên miền (`host === domain || host.endsWith('.' + domain)`) ở cả Frontend (`0ms` preview) và Backend (nguồn sự thật duy nhất khi ghi D1):
+Frontend (`0ms` preview) and Backend (D1 source of truth) share exact hostname suffix matching (`host === domain || host.endsWith('.' + domain)`):
 
-| Mã sàn (`external_platform`) | Tên hiển thị | Tên miền gốc chấp nhận | Shortlink chính chủ (`OFFICIAL_MARKETPLACE_SHORTENERS`) | Chính sách duyệt & Hiển thị |
+| Platform Code (`external_platform`) | Display Name | Root Domains | Official Shortlinks (`OFFICIAL_MARKETPLACE_SHORTENERS`) | Moderation & Display Policy |
 | :--- | :--- | :--- | :--- | :--- |
-| `SHOPEE` | Shopee | `shopee.vn`, `shopee.sg`, `shopee.co.th`, `shopee.com.my`, `shopee.ph`, `shopee.tw`, `shopee.com.br`, `shopee.co.id` | `shp.ee`, `s.shopee.vn`, `vn.shp.ee` | Theo luồng chuẩn shop `ACTIVE` (shop `TRIAL` qua `PENDING_REVIEW`); mở tab mới giữ nguyên ref affiliate |
-| `AMAZON` | Amazon | `amazon.com`, `amazon.co.jp`, `amazon.co.uk`, `amazon.de`, `amazon.sg`, `amazon.ca`, `amazon.com.au` | `amzn.to`, `a.co` | Theo luồng chuẩn; mở tab mới dẫn tới sản phẩm Amazon |
-| `TIKTOK_SHOP` | TikTok Shop | `tiktok.com`, `shop.tiktok.com` | `vt.tiktok.com`, `vm.tiktok.com` | Theo luồng chuẩn; mở tab mới dẫn tới TikTok Shop |
-| `LAZADA` | Lazada | `lazada.vn`, `lazada.sg`, `lazada.co.th`, `lazada.com.my`, `lazada.com.ph`, `lazada.co.id` | `s.lazada.vn`, `lzd.co` | Theo luồng chuẩn; mở tab mới dẫn tới Lazada |
-| `TIKI` | Tiki | `tiki.vn` | `ti.ki` | Theo luồng chuẩn; mở tab mới dẫn tới Tiki |
-| `ALIEXPRESS` | AliExpress | `aliexpress.com`, `vi.aliexpress.com` | `s.click.aliexpress.com`, `a.aliexpress.com` | Theo luồng chuẩn; mở tab mới dẫn tới AliExpress |
-| `EBAY` | eBay | `ebay.com`, `ebay.co.uk`, `ebay.de`, `ebay.com.au` | `ebay.to` | Theo luồng chuẩn; mở tab mới dẫn tới eBay |
-| `ETSY` | Etsy | `etsy.com` | `etsy.me` | Theo luồng chuẩn; mở tab mới dẫn tới Etsy |
-| `GUMROAD` | Gumroad | `gumroad.com` (bao gồm `*.gumroad.com`) | *(Không dùng)* | Theo luồng chuẩn; mở tab mới dẫn tới Gumroad |
-| `LEMON_SQUEEZY` | Lemon Squeezy | `lemonsqueezy.com` (bao gồm `*.lemonsqueezy.com`) | *(Không dùng)* | Theo luồng chuẩn; mở tab mới dẫn tới Lemon Squeezy |
-| `STEAM` | Steam | `store.steampowered.com` | `s.team` | Theo luồng chuẩn; mở tab mới dẫn tới Steam |
-| `GOOGLE_PLAY` | Google Play | `play.google.com` | *(Không dùng)* | Theo luồng chuẩn; mở tab mới dẫn tới Google Play |
-| `APP_STORE` | App Store | `apps.apple.com` | *(Không dùng)* | Theo luồng chuẩn; mở tab mới dẫn tới Apple App Store |
-| `OTHER_EXTERNAL` | Web ngoài | Tên miền HTTPS cổng `443` ngoài danh sách đen & sạch trên `scam_risk_service.ts` | *(Cấm shortlink mù)* | **Bắt buộc `PENDING_REVIEW` (Admin duyệt tay)** kể cả shop `ACTIVE`; khách bấm hiện hộp nhắc tên miền 1 chạm |
+| `SHOPEE` | Shopee | `shopee.vn`, `shopee.sg`, `shopee.co.th`, `shopee.com.my`, `shopee.ph`, `shopee.tw`, `shopee.com.br`, `shopee.co.id` | `shp.ee`, `s.shopee.vn`, `vn.shp.ee` | Standard `ACTIVE` flow (`TRIAL` -> `PENDING_REVIEW`); opens new tab preserving affiliate ref |
+| `AMAZON` | Amazon | `amazon.com`, `amazon.co.jp`, `amazon.co.uk`, `amazon.de`, `amazon.sg`, `amazon.ca`, `amazon.com.au` | `amzn.to`, `a.co` | Standard flow; opens new tab to Amazon |
+| `TIKTOK_SHOP` | TikTok Shop | `tiktok.com`, `shop.tiktok.com` | `vt.tiktok.com`, `vm.tiktok.com` | Standard flow; opens new tab to TikTok Shop |
+| `LAZADA` | Lazada | `lazada.vn`, `lazada.sg`, `lazada.co.th`, `lazada.com.my`, `lazada.com.ph`, `lazada.co.id` | `s.lazada.vn`, `lzd.co` | Standard flow; opens new tab to Lazada |
+| `TIKI` | Tiki | `tiki.vn` | `ti.ki` | Standard flow; opens new tab to Tiki |
+| `ALIEXPRESS` | AliExpress | `aliexpress.com`, `vi.aliexpress.com` | `s.click.aliexpress.com`, `a.aliexpress.com` | Standard flow; opens new tab to AliExpress |
+| `EBAY` | eBay | `ebay.com`, `ebay.co.uk`, `ebay.de`, `ebay.com.au` | `ebay.to` | Standard flow; opens new tab to eBay |
+| `ETSY` | Etsy | `etsy.com` | `etsy.me` | Standard flow; opens new tab to Etsy |
+| `GUMROAD` | Gumroad | `gumroad.com` (including `*.gumroad.com`) | *(None)* | Standard flow; opens new tab to Gumroad |
+| `LEMON_SQUEEZY` | Lemon Squeezy | `lemonsqueezy.com` (including `*.lemonsqueezy.com`) | *(None)* | Standard flow; opens new tab to Lemon Squeezy |
+| `STEAM` | Steam | `store.steampowered.com` | `s.team` | Standard flow; opens new tab to Steam |
+| `GOOGLE_PLAY` | Google Play | `play.google.com` | *(None)* | Standard flow; opens new tab to Google Play |
+| `APP_STORE` | App Store | `apps.apple.com` | *(None)* | Standard flow; opens new tab to Apple App Store |
+| `OTHER_EXTERNAL` | External Web | Clean HTTPS port `443` domain verified against `scam_risk_service.ts` | *(Blind shortlinks banned)* | **Mandatory `PENDING_REVIEW`** even for `ACTIVE` shops; buyer click displays 1-tap domain prompt |
 
-**Danh sách chặn cứng dịch vụ rút gọn mù bên thứ 3 (`BLIND_SHORTENER_HOSTS`):**
-`bit.ly`, `bitly.com`, `tinyurl.com`, `t.co`, `cutt.ly`, `rebrand.ly`, `is.gd`, `v.gd`, `ow.ly`, `rb.gy`, `shorturl.at`, `tiny.cc`, `lnkd.in`, `goo.gl` → trả ngay `400 BLIND_SHORTENER_NOT_ALLOWED`.
+**Blocked blind third-party shorteners (`BLIND_SHORTENER_HOSTS`):**
+`bit.ly`, `bitly.com`, `tinyurl.com`, `t.co`, `cutt.ly`, `rebrand.ly`, `is.gd`, `v.gd`, `ow.ly`, `rb.gy`, `shorturl.at`, `tiny.cc`, `lnkd.in`, `goo.gl` -> `400 BLIND_SHORTENER_NOT_ALLOWED`.
 
-#### 6.2. 5 Chốt Kỹ Thuật Khớp 100% Chữ Ký Hàm & Dòng Mã Nguồn Thật
+#### 6.2. 5 Technical Locks Matched 100% Against Real Source Lines
 
-1. **Trạng Thái `seller_products.status = 'APPROVED'` & Đủ 4 Route Admin Gọi `bumpCatalogEpoch`:**
-   - Khớp `schema/d1_prod_schema.sql#L1669`: mọi truy vấn hiển thị công khai và cổng `GET`/`HEAD /api/out/:productId` kiểm tra **`UPPER(sp.status) = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL`** cùng **`UPPER(s.status) IN ('ACTIVE', 'TRIAL') AND COALESCE(s.fraud_banned, 0) = 0 AND COALESCE(s.is_vacation, 0) = 0 AND s.deleted_at IS NULL`**.
-   - Bổ sung `await bumpCatalogEpoch(env.DB)` vào đủ **4 route Admin** (`functions/api/admin/seller-products/[id]/approve.ts`, `reject.ts`, `functions/api/admin/sellers/[id]/suspend.ts`, `unsuspend.ts`) và khi tạo/sửa/pause/unpause/xóa mềm ở `functions/api/seller/products/index.ts` & `[id].ts`.
-2. **SSRF Từ `ssrf_service.ts`, Chữ Ký 1-Object Của `lookupIdentifierRisk` Kèm Guard `PEPPER_SALT` & Fallback Shortlink `403`:**
-   - Import trực tiếp **`isSafeExternalUrl`** (`L235`) và **`resolveAndValidateHostDns`** (`L279`) từ **`functions/services/ssrf_service.ts`**, khóa cứng `https:` và `port === '' || port === '443'`, cấm `username`/`password`, cấm IP trần/localhost, chặn domain sàn (`*.pages.dev`, `codegame.shop`).
-   - Gọi đúng chữ ký 1-object của `functions/services/scam_risk_service.ts` (`L1963–1982`) có bọc `isPepperSaltConfigured(env)` để không văng `ScamRiskConfigError` khi unit test thiếu `PEPPER_SALT`:
+1. **`seller_products.status = 'APPROVED'` & All 4 Admin `bumpCatalogEpoch` Calls:**
+   - Matches `schema/d1_prod_schema.sql#L1669`: public queries and `GET`/`HEAD /api/out/:productId` require **`UPPER(sp.status) = 'APPROVED' AND COALESCE(sp.is_paused, 0) = 0 AND sp.deleted_at IS NULL`** and **`UPPER(s.status) IN ('ACTIVE', 'TRIAL') AND COALESCE(s.fraud_banned, 0) = 0 AND COALESCE(s.is_vacation, 0) = 0 AND s.deleted_at IS NULL`**.
+   - Add `await bumpCatalogEpoch(env.DB)` across all **4 Admin routes** (`functions/api/admin/seller-products/[id]/approve.ts`, `reject.ts`, `functions/api/admin/sellers/[id]/suspend.ts`, `unsuspend.ts`) plus Seller create/edit/pause/unpause/soft-delete in `functions/api/seller/products/index.ts` & `[id].ts`.
+2. **`ssrf_service.ts`, Single-Object `lookupIdentifierRisk` Guarded by `PEPPER_SALT`, & Shortlink `403` Fallback:**
+   - Import **`isSafeExternalUrl`** (`L235`) and **`resolveAndValidateHostDns`** (`L279`) from **`functions/services/ssrf_service.ts`**; enforce `https:` and `port === '' || port === '443'`, disallow credentials, raw IPs/localhost, and platform domains (`*.pages.dev`, `codegame.shop`).
+   - Invoke single-object `lookupIdentifierRisk` (`functions/services/scam_risk_service.ts#L1963-1982`) behind `isPepperSaltConfigured(env)` so unit tests lacking `PEPPER_SALT` do not throw `ScamRiskConfigError`:
      ```ts
      if (isPepperSaltConfigured(env)) {
        const risk = await lookupIdentifierRisk({
@@ -868,29 +868,29 @@ Bộ nhận diện dùng chung hàm đối chiếu chính xác hậu tố tên m
          idType: 'DOMAIN',
          rawValue: candidateHost,
        });
-       // Nếu dính domain scam xác nhận / rủi ro cao -> trả 400 SCAM_DOMAIN_BLOCKED + ghi security_logs
+       // Confirmed scam / high-risk domain -> return 400 SCAM_DOMAIN_BLOCKED + write security_logs
      }
      ```
-   - Với `OFFICIAL_MARKETPLACE_SHORTENERS`: đọc tối đa `3` hop với `redirect: 'manual'`, `AbortSignal.timeout(2500)`, hủy `res.body?.cancel()`. Nếu `Location` trỏ lệch khỏi hệ sinh thái sàn ban đầu hoặc vi phạm SSRF/scam → chặn `400 SHORTLINK_DESTINATION_MISMATCH`; nếu CDN Shopee/TikTok/Amazon chặn IP Workers (`403`/`429`/`5xx`/timeout/challenge không có `Location` lạ) → fallback mềm giữ nguyên link chính chủ. Cho phép inject mock `fetchImpl`/`dnsResolver` trong test offline.
-3. **Đủ Cả 2 Câu SQL Trong `d1_service.ts` (Giữ Lean ~`49 KB`), `snake_case` Trong `dataService.ts` & Prefill Form Edit:**
-   - Tại `loadAllStoreProductsD1` (`functions/services/d1_service.ts`), bổ sung `sp.fulfillment_mode, sp.external_platform, sp.external_domain` ở **cả query chính (`L7955–8029`) LẪN query fallback thứ 2 (`L8147–8158`)**, tuyệt đối **không** xuất `external_url` thô ra `/api/sync-lite` (chỉ nhánh `GET` riêng của chủ shop tại `/api/seller/products*` và Admin mới trả `external_url` để prefill form sửa).
-   - Tại `src/services/dataService.ts` (`L3150–3166`): vì `getStoreProducts()` trải phẳng `...p` giữ nguyên `snake_case` từ `/api/sync-lite`, trong `.sort()` (`L3157–3162`) kiểm tra an toàn `String(a.fulfillment_mode || (a as any).fulfillmentMode || '').toUpperCase() === 'EXTERNAL_LINK'` để luôn xếp sản phẩm `EXTERNAL_LINK` ngang nhóm còn hàng mà vẫn giữ `stock_quantity = 0` trung thực (không bịa `999` mã kho); trên thẻ UI luôn xét `fulfillment_mode === 'EXTERNAL_LINK'` ưu tiên cao nhất trước `delivery_type`.
-   - Tại `src/components/seller/SellerProductEditorModal.tsx` (`L137–140`): khi mở form Sửa sản phẩm cũ có mode `'EXTERNAL_LINK'`, khôi phục đúng `'EXTERNAL_LINK'` + nạp lại `external_url` đã lưu.
-4. **Khóa Đúng Tên File Giỏ Hàng (`cart/items/*`), Đặt Đơn (`seller-orders/*`), Resell, Deal Hunter & Tinh Chỉnh `OFF_PLATFORM_LURE`:**
-   - Tuân thủ `ISSUE-424` (Auth `401/403` trước), khóa `EXTERNAL_LINK` ở đủ **6 cửa giao dịch nội sàn**:
-     1) `functions/api/seller-orders/multi.ts` (`L385` → `409 EXTERNAL_LISTING_REDIRECT_ONLY` kèm `outbound_path`);
-     2) `functions/api/seller-orders/index.ts` (`L230` → `409`);
-     3) `functions/api/cart/items/index.ts` (`POST` → `409`), `functions/api/cart/items/[id].ts` (`PUT` → `409`), còn ở `functions/api/cart/sync.ts` và `loadLiveProductsMap` trong `functions/api/cart/index.ts` (`L50`) thì **lọc bỏ êm** các ID `EXTERNAL_LINK` để không làm hỏng giỏ hàng chứa món hàng số khác;
-     4) `functions/api/seller/products/[id]/resell.ts` (`L40` → `400 EXTERNAL_LINK_RESELL_FORBIDDEN`, ép `resell_enabled = 0`);
+   - For `OFFICIAL_MARKETPLACE_SHORTENERS`: follow up to `3` hops (`redirect: 'manual'`, `AbortSignal.timeout(2500)`, `res.body?.cancel()`). Block cross-ecosystem/SSRF/scam `Location` headers with `400 SHORTLINK_DESTINATION_MISMATCH`; soft-fallback to the official shortlink when upstream CDNs return `403`/`429`/`5xx`/timeout/challenge without foreign `Location`. Allow injectable `fetchImpl`/`dnsResolver` mocks for offline unit tests.
+3. **Both SQL Queries in `d1_service.ts` (~`49 KB` Lean), `snake_case` in `dataService.ts`, & Edit Form Prefill:**
+   - Add `sp.fulfillment_mode, sp.external_platform, sp.external_domain` to **both primary (`L7955-8029`) AND fallback (`L8147-8158`) queries** in `loadAllStoreProductsD1` (`functions/services/d1_service.ts`), never exposing raw `external_url` on `/api/sync-lite` (only owner `GET /api/seller/products*` and Admin return `external_url`).
+   - In `src/services/dataService.ts` (`L3150-3166`): inspect both `snake_case` and `camelCase` (`String(a.fulfillment_mode || (a as any).fulfillmentMode || '').toUpperCase() === 'EXTERNAL_LINK'`) in `.sort()` (`L3157-3162`) so external listings rank with in-stock items while keeping truthful `stock_quantity = 0`; prioritize `fulfillment_mode === 'EXTERNAL_LINK'` over `delivery_type` on UI cards.
+   - In `src/components/seller/SellerProductEditorModal.tsx` (`L137-140`): restore `'EXTERNAL_LINK'` mode and saved `external_url` on edit.
+4. **Lock Real Cart (`cart/items/*`), Orders (`seller-orders/*`), Resell, Deal Hunter & `OFF_PLATFORM_LURE` Tuning:**
+   - Enforcing `ISSUE-424` (Auth `401/403` first), lock `EXTERNAL_LINK` at all **6 on-platform transaction gates**:
+     1) `functions/api/seller-orders/multi.ts` (`L385` -> `409 EXTERNAL_LISTING_REDIRECT_ONLY` + `outbound_path`);
+     2) `functions/api/seller-orders/index.ts` (`L230` -> `409`);
+     3) `functions/api/cart/items/index.ts` (`POST` -> `409`), `functions/api/cart/items/[id].ts` (`PUT` -> `409`), while `functions/api/cart/sync.ts` and `loadLiveProductsMap` in `functions/api/cart/index.ts` (`L50`) **gracefully strip** `EXTERNAL_LINK` IDs without breaking remaining cart items;
+     4) `functions/api/seller/products/[id]/resell.ts` (`L40` -> `400 EXTERNAL_LINK_RESELL_FORBIDDEN`, force `resell_enabled = 0`);
      5) `functions/api/seller/deal-hunter/offers.ts` (`400 EXTERNAL_LINK_DEAL_FORBIDDEN`);
-     6) Buyer MCP `create_direct_order` (`409`) & ép `rfq_enabled = 0` (nếu đã mở Chặng 2/4).
-   - Giữ bắt buộc `price_core > 0` (giá niêm yết tham khảo); tại `functions/services/gemini_ai_service.ts` (`L1463`), miễn trừ `OFF_PLATFORM_LURE` riêng cho việc nhắc tên sàn đích của sản phẩm `EXTERNAL_LINK` nhưng **VẪN CHẶN CỨNG** SĐT/Zalo/Telegram/STK ngân hàng cá nhân trong mô tả; ép `status = 'PENDING_REVIEW'` cho mọi sản phẩm `OTHER_EXTERNAL` và mọi sản phẩm `EXTERNAL_LINK` của shop `TRIAL` (trần tối đa 5 sản phẩm `EXTERNAL_LINK` trên shop `TRIAL`).
-   - Mở rộng `functions/services/search_service.ts` (`L217–253`, nối vào `GET /api/search` tại `handleCustomerExperienceRoutes` `customer_experience_routes.ts#L349, L402`) truy vấn thêm `seller_products` `APPROVED` + lọc `?external_platform=...`.
-5. **Cổng `GET` / `HEAD /api/out/:productId`: Lọc Bot Prefetch Không Phình Ảo Click & `Referrer-Policy: strict-origin`:**
-   - Đăng ký trong `functions/_worker.ts` **phía trước khối chốt chặn catch-all `404` cho `/api*` (`Endpoint not found`, quanh `L2677–2678`)** (không nhận `?url=`, tự động được `public/sw.js#L51–59` bypass), đọc đích qua `caches.default` gắn `catalogEpoch`, áp bucket `outbound_redirect` trong `edge_rate_limit_service.ts`.
-   - Chỉ cộng `outbound_click_count` qua `ctx.waitUntil` khi `request.method === 'GET'`, không có header `Purpose/Sec-Purpose/X-Purpose: prefetch|preview` / `Moz-Prefetch`, và `User-Agent` không khớp bot/preview (`bot|crawler|spider|preview|facebookexternalhit|Facebot|TelegramBot|Zalo|Twitterbot|Slackbot|WhatsApp|Discordbot|curl|wget`); trả `302` kèm `Cache-Control: private, no-store`, `Referrer-Policy: strict-origin`, `X-Robots-Tag: noindex, nofollow`.
+     6) Buyer MCP `create_direct_order` (`409`) & force `rfq_enabled = 0` (when Stages 2/4 are active).
+   - Keep `price_core > 0` required; in `functions/services/gemini_ai_service.ts` (`L1463`), exempt target marketplace mentions from `OFF_PLATFORM_LURE` on `EXTERNAL_LINK` listings while STILL hard-blocking personal phone/Zalo/Telegram/bank accounts; force `PENDING_REVIEW` for `OTHER_EXTERNAL` and `TRIAL` shops (cap `5` `EXTERNAL_LINK` items per `TRIAL` shop).
+   - Extend `functions/services/search_service.ts` (`L217-253`, invoked via `GET /api/search` in `customer_experience_routes.ts#L349, L402`) to include `APPROVED` `seller_products` + `?external_platform=...`.
+5. **`GET` / `HEAD /api/out/:productId`: Bot/Prefetch Filtering & `Referrer-Policy: strict-origin`:**
+   - Register in `functions/_worker.ts` **ahead of `/api*` catch-all `404` (`Endpoint not found`, around `L2677-2678`)** (no `?url=`, auto-bypassed by `public/sw.js#L51-59`), cache via `caches.default` + `catalogEpoch`, enforce `outbound_redirect` bucket in `edge_rate_limit_service.ts`.
+   - Increment `outbound_click_count` via `ctx.waitUntil` only on genuine user `GET` requests (ignoring `HEAD`, `Purpose/Sec-Purpose/X-Purpose: prefetch|preview`, `Moz-Prefetch`, and bot/preview UAs); return `302` with `Cache-Control: private, no-store`, `Referrer-Policy: strict-origin`, `X-Robots-Tag: noindex, nofollow`.
 
-#### 6.3. Migration D1 Cho Chặng 6 (Thực Hiện Đủ Bộ 3 Đồng Bộ D1: `functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`)
+#### 6.3. Stage 6 D1 Migration (Full 3-Way D1 Sync: `functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`)
 
 ```sql
 ALTER TABLE seller_products ADD COLUMN external_url TEXT;
@@ -902,214 +902,214 @@ CREATE INDEX IF NOT EXISTS idx_seller_products_ext_platform_status
   ON seller_products(external_platform, status);
 ```
 
-## Phần IV. Bộ Mẫu Prompt Copy-Paste Giao Việc Cho Anti (`Mẫu 0 → Mẫu 9B` — Bản Gold Master)
+## Part IV. Copy-Paste Agent Execution Templates (`Template 0 -> Template 9B` -- Gold Master)
 
-### Mẫu 0 — Khóa sổ sạch luồng Chịu tải cao & dọn tệp tạm hiện tại (Chạy đầu tiên)
+### Template 0 -- Close High-Traffic Branch & Clean Temp Artifacts (Run First)
 
 ```text
-Hãy kiểm tra `git status --short`, hoàn tất dứt điểm và chạy đủ cổng kiểm chứng cho luồng chịu tải cao đang sửa dở (`docs/ke_hoach_chiu_tai_cao_47web_13_12.md`: `_worker.ts`, `sync-lite.ts`, `cache_service.ts`, `d1_read_replica_service.ts`, `package.json`, `test_high_traffic_resilience.ts`), xử lý gọn các tệp tài liệu cập nhật trong phiên (`GEMINI.md`, `docs/*_13_12.md`, `docs/*_14_12.md`), đồng thời xóa bỏ/loại trừ tệp nén tạm `47web_context_for_gemini.zip` (tuyệt đối không commit tệp `.zip` tạm lên Git) rồi commit sạch để working tree đạt `DIRTY_FILES=0`. Sau khi `git status` sạch hoàn toàn thì dừng lại báo cáo 6 mục để tôi lưu `docs/MASTER_PLAN_47WEB.md` (bản v4.4.2 Final) vào triển khai.
+Inspect `git status --short`, finalize and run all verification gates for the in-progress high-traffic resilience changes (`docs/ke_hoach_chiu_tai_cao_47web_13_12.md`: `_worker.ts`, `sync-lite.ts`, `cache_service.ts`, `d1_read_replica_service.ts`, `package.json`, `test_high_traffic_resilience.ts`), cleanly handle session docs (`GEMINI.md`, `docs/*_13_12.md`, `docs/*_14_12.md`), delete/exclude temp archive `47web_context_for_gemini.zip` (never commit `.zip` files), and commit cleanly to reach `DIRTY_FILES=0`. Once `git status` is clean, stop and deliver a 6-item report before starting `docs/MASTER_PLAN_47WEB.md` (v4.4.2 Final).
 ```
 
-### Mẫu 1 — Chặng 0: Nâng cấp Harness tiết kiệm token
+### Template 1 -- Stage 0: Token-Saving Harness Upgrades
 
 ```text
-Xác nhận `git status` đã sạch (`DIRTY_FILES=0`), đọc `docs/MASTER_PLAN_47WEB.md` (Phần II — Chặng 0) và triển khai nâng cấp Harness (chưa sửa logic nghiệp vụ ứng dụng):
-1. Tạo `scripts/run-smart-tests.mjs`: hỗ trợ `--quiet` (PASS chỉ in 1 dòng tổng, FAIL mới bung log) và `--changed` (chỉ dùng kiểm nhanh giữa đợt; trước khi commit hoặc khi chạm `functions/services/` lõi vẫn bắt buộc chạy đủ toàn bộ 83+ suite qua `--all --quiet`). Thêm `"test:smart"` và `"test:quiet"` vào `package.json`, giữ nguyên `npm test` và quy chuẩn `docs/*.log` của `AGENTS.md` §14.3. Tuyệt đối không tạo/chạy load-test trỏ vào Preview/Prod D1.
-2. Trong `scripts/check-lean-budgets.cjs`: giữ trần cứng `10.00 MB`, đặt cảnh báo theo dõi `dist/_worker.js` phù hợp hiện trạng `7.97 MiB` (cảnh báo ở `8.20 MiB` hoặc khi tăng đột biến `> +35 KB`).
-3. Mở rộng `scripts/check-hardcoded-i18n.cjs` quét 100% `src/**/*.tsx` với bánh cóc `scripts/i18n-baseline.json` (bắt buộc giữ lại mảng và `module.exports` của `IN_SCOPE_UI_FILES` cho tương thích 4 test cũ), và thêm kiểm tra ký tự lỗi font (`\uFFFD`, `▯`, `☒`) + 2 `<svg>` trùng nhau liền kề trong cùng nút vào `scripts/verify-visual-cdp.mjs`.
-Chạy `npm run test:quiet` xác nhận đủ toàn bộ suite PASS và báo cáo chuẩn 6 mục.
+Verify clean `git status` (`DIRTY_FILES=0`), read `docs/MASTER_PLAN_47WEB.md` (Part II -- Stage 0), and implement harness upgrades without altering business logic:
+1. Create `scripts/run-smart-tests.mjs` supporting `--quiet` (single summary line on PASS, full logs on FAIL) and `--changed` (mid-task quick check; pre-commit and core `functions/services/` changes always require `--all --quiet`). Add `"test:smart"` and `"test:quiet"` to `package.json`, preserving `npm test` and `AGENTS.md` §14.3 `docs/*.log` standards. Never target Preview/Prod D1 with load tests.
+2. In `scripts/check-lean-budgets.cjs`: keep `10.00 MB` hard cap, align `dist/_worker.js` warning threshold to `8.20 MiB` (or `> +35 KB` jump) given `7.97 MiB` baseline.
+3. Expand `scripts/check-hardcoded-i18n.cjs` to 100% of `src/**/*.tsx` with `scripts/i18n-baseline.json` ratchet (keeping `IN_SCOPE_UI_FILES` export intact for 4 legacy tests), and add `\uFFFD`/tofu glyph + adjacent duplicate `<svg>` button checks to `scripts/verify-visual-cdp.mjs`.
+Run `npm run test:quiet` confirming full suite PASS and deliver a 6-item report.
 ```
 
-### Mẫu 2 — Chặng 0.5: Đưa lỗi TypeScript cụm Route & Thanh toán về 0
+### Template 2 -- Stage 0.5: Zero TypeScript Errors on Routes & Payment Services
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 0.5) và đưa lỗi TypeScript về `0` cho toàn bộ `functions/routes/*` cùng nhóm `functions/services/seller_gateway_shared.ts`, `seller_sepay_service.ts`, `seller_crypto_service.ts`, `seller_alipay_service.ts`, `seller_momo_service.ts`, `seller_affiliate_service.ts` (không dùng `@ts-ignore`/`any` che lỗi phân quyền hay công thức tiền tệ). Chạy `npm run tsc:ratchet`, chạy đủ `npm run test:quiet` và báo cáo chuẩn 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 0.5) and eliminate all TypeScript errors across `functions/routes/*` and `functions/services/seller_gateway_shared.ts`, `seller_sepay_service.ts`, `seller_crypto_service.ts`, `seller_alipay_service.ts`, `seller_momo_service.ts`, `seller_affiliate_service.ts` (no `@ts-ignore`/`any` masking auth or currency math). Run `npm run tsc:ratchet`, `npm run test:quiet`, and deliver a 6-item report.
 ```
 
-### Mẫu 3 — Chặng 1: Cắt triệt để Game/Code (`410 Gone`), nối thật `SecurityLogsModule.tsx` (`snake_case → camelCase`), khóa `wcg_sk_*` nhạy cảm & Vá Vận hành
+### Template 3 -- Stage 1: Retire Game/Code (`410 Gone`), Wire `SecurityLogsModule.tsx`, Lock Sensitive `wcg_sk_*` & Ops Fixes
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Phần III — Chặng 1, các Đợt 1.1, 1.2, 1.3) và triển khai:
-1. Đợt 1.1 (`410 Gone` theo đúng tọa độ sau tách module `be0cda2b`): Tạo helper `isLegacyGamePortalEnabled(env)` (mặc định `false`); chặn `410 Gone` ở `functions/_worker.ts`, `functions/routes/game_icon_routes.ts` (`/game_icons/*`), `functions/routes/customer_experience_routes.ts` (`handleCommunityAndEngagementRoutes` `L61`: `/api/codes/today` `L336`), `functions/routes/seo_entity_resolvers.ts` VÀ các handler công khai (`/api/games*`, `/api/codes*`, `/api/code-reports*`, `/api/game-icon` `_worker.ts#L2335`); trước khi chặn `410` trên `/game_icons/*`, gỡ fallback `/game_icons/` riêng trên thẻ sản phẩm thương mại số (`universal-digital`) và dọn nhánh cache `/game_icons/` trong `public/sw.js#L72–L92` (không sửa lan sang bài viết `News` hay test legacy ngoài phạm vi). Với các handler có phân quyền (`games/upload-icon.ts`, `games/[slug]/comments/[id].ts` `customer_experience_routes.ts#L295,304`, `admin/free-codes/*`, `admin/crawler/*`), tuân thủ `ISSUE-424` chạy kiểm tra Auth/RBAC (`401/403`) TRƯỚC rồi mới trả `410` khi cờ tắt; ẩn 3 mục Game/Free Codes/Crawler trên UI Khách & Sidebar Admin; ngắt query `games`/`codes` khỏi `sync.ts`, `sync-lite.ts`, `dataService`; gỡ sạch URL game khỏi `sitemap_routes.ts`; tắt lịch Crawler; mặc định `game_slug = 'universal-digital'` cho sản phẩm số mới; cập nhật đồng bộ 4 bộ test cùng `scripts/audit-hot-query-plans.mjs`.
-2. Đợt 1.2: Tại `MessagesModule.tsx` khóa `aiCskhEnabled` khi `!geminiConfigured`; tại `functions/api/admin/automation/status.ts` hiển thị `DISABLED (Non-Custodial Direct Mode)` cho kênh ví sàn khi `Platform Wallet OFF`; bảo toàn `BLOCKED_GOOGLE_ROLES` cấm Admin Google OAuth.
-3. Đợt 1.3: Sửa `src/admin/modules/SecurityLogsModule.tsx` gọi bất đồng bộ thật tới `GET /api/admin/security-logs` (quyền `SECURITY_LOGS_FULL`), ánh xạ `snake_case` (`actor_name`, `actor_email`, `target_id`, `ip_address`, `created_at`) sang `camelCase`, nối lọc `severity`/`search`/`page`/`limit` và quốc tế hóa toàn bộ chuỗi tiếng Việt cứng trên toàn tệp (`L53–L170+`) sang đủ 6 locales; tại `functions/services/store_api_service.ts` (`L205–218`) chặn `wcg_sk_*` (`authType === 'STORE_API_KEY'`, kể cả `scope = 'FULL'`) trả `403 INTERACTIVE_SESSION_REQUIRED` khi `method !== 'GET' && method !== 'HEAD'` trên `/api/seller/(sepay|crypto|momo|alipay|webhooks|mcp-endpoint|rotate-key|api-keys)` (và chặn cả `GET` trên `api-keys|rotate-key` theo `seller/api-keys/index.ts#L103`), bảo toàn `GET` chỉ đọc đã che mask (`test_admin_and_user_api_rbac.ts#L1618`); bổ sung ghi `security_logs` cho đổi cổng Seller / giao mã `AUTO_VAULT`; gắn `autoComplete` cho các ô password phụ và sửa lỗi ký tự `▯`/`☒`.
-Bắt buộc chạy đủ `npm run test:quiet`, `npm run tsc:ratchet`, `npm run check:i18n`, `npm run check:locale-parity` và kiểm chứng trực quan bằng Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) trước khi báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Part III -- Stage 1, Batches 1.1, 1.2, 1.3) and implement:
+1. Batch 1.1 (`410 Gone` aligned with `be0cda2b` split): add `isLegacyGamePortalEnabled(env)` (default `false`); return `410 Gone` across `functions/_worker.ts`, `functions/routes/game_icon_routes.ts` (`/game_icons/*`), `functions/routes/customer_experience_routes.ts` (`handleCommunityAndEngagementRoutes` `L61`: `/api/codes/today` `L336`), `functions/routes/seo_entity_resolvers.ts`, and public handlers (`/api/games*`, `/api/codes*`, `/api/code-reports*`, `/api/game-icon` `_worker.ts#L2335`); remove `/game_icons/` fallback from digital product cards (`universal-digital`) and strip `/game_icons/` cache branch in `public/sw.js#L72-L92` before returning `410`. On protected handlers (`games/upload-icon.ts`, `games/[slug]/comments/[id].ts` `customer_experience_routes.ts#L295,304`, `admin/free-codes/*`, `admin/crawler/*`), enforce `ISSUE-424` Auth/RBAC (`401/403`) BEFORE returning `410`; hide Game/Free Codes/Crawler in Storefront & Admin Sidebar; drop `games`/`codes` queries in `sync.ts`, `sync-lite.ts`, `dataService`; strip game URLs from `sitemap_routes.ts`; disable Crawler cron; default `game_slug = 'universal-digital'`; update the 4 test suites and `scripts/audit-hot-query-plans.mjs`.
+2. Batch 1.2: lock `aiCskhEnabled` when `!geminiConfigured` in `MessagesModule.tsx`; report `DISABLED (Non-Custodial Direct Mode)` in `functions/api/admin/automation/status.ts` when `Platform Wallet OFF`; preserve `BLOCKED_GOOGLE_ROLES` for Admin Google OAuth.
+3. Batch 1.3: wire `src/admin/modules/SecurityLogsModule.tsx` to live `GET /api/admin/security-logs` (`SECURITY_LOGS_FULL`), map `snake_case` (`actor_name`, `actor_email`, `target_id`, `ip_address`, `created_at`) to `camelCase`, wire `severity`/`search`/`page`/`limit`, localize all hardcoded UI strings (`L53-L170+`) across 6 locales; lock `wcg_sk_*` (`authType === 'STORE_API_KEY'`, even `scope = 'FULL'`) in `functions/services/store_api_service.ts` (`L205-218`) returning `403 INTERACTIVE_SESSION_REQUIRED` on write methods to `/api/seller/(sepay|crypto|momo|alipay|webhooks|mcp-endpoint|rotate-key|api-keys)` (plus `GET` on `api-keys|rotate-key` per `seller/api-keys/index.ts#L103`) while preserving masked read-only `GET` (`test_admin_and_user_api_rbac.ts#L1618`); log `security_logs` on payout changes & `AUTO_VAULT` deliveries; add `autoComplete` on secondary password fields and fix broken glyph characters.
+Run `npm run test:quiet`, `npm run tsc:ratchet`, `npm run check:i18n`, `npm run check:locale-parity`, and Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), then submit a 6-item report.
 ```
 
-### Mẫu 4 — Chặng 2: Mở UCP, Markdown for Agents, `/api/mcp/buyer`, `/api/mcp/seller`, Trust Gate & Sandbox
+### Template 4 -- Stage 2: UCP, Markdown for Agents, `/api/mcp/buyer`, `/api/mcp/seller`, Trust Gate & Sandbox
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Phần III — Chặng 2, các Đợt 2.1, 2.2, 2.3) và triển khai với `0` thư viện ngoài, `0` lỗi TS trên mọi file mới:
-1. Tạo `functions/routes/agent_protocol_routes.ts` (`/.well-known/ucp`, `/llms.txt`, `Accept: text/markdown` hỗ trợ cả trên `/gian-hang/*`) qua `caches.default` + `getCatalogEpoch(env.DB)`, đặt trước `resolveEdgeGeoLanguageRedirect` và trước `env.ASSETS.fetch` (`_worker.ts` quanh `L3148–3149`), thêm bypass `/.well-known/` và `*/llms.txt` tại `public/sw.js#L51–L59`, gắn bucket `agent_discovery` trong `edge_rate_limit_service.ts`.
-2. Tạo 2 endpoint JSON-RPC 2.0 mỏng đăng ký tường minh trong `functions/_worker.ts` phía trước khối catch-all `/api*` `404` (`Endpoint not found`, quanh `L2677–2678`):
-   - `POST /api/mcp/buyer` (`wcg_ai_usr_*`): khai báo tường minh scope `'shopping'` trong `resolveUserAiEndpointPolicy` (không để rơi xuống fallback `PUBLIC` L253) và thêm `/^\/api\/mcp\/seller(\/|$)/` vào danh sách `forbidden`.
-   - `POST /api/mcp/seller` (`wcg_sk_*`): xác thực và kiểm tra scope (`FULL`/`PRODUCTS`/`CODES`/`ORDERS`/`READ_ONLY`) qua `store_api_service.ts`, luôn lấy `seller_id` từ bản ghi khóa D1.
-3. Thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) cho `mcp_eligible` (mặc định `0`), `mcp_quarantined_until` trên `sellers`, bổ sung `reputation_score` tường minh ở 2 chỗ tạo Official Store (`d1_service.ts` L2374, `escrow_service.ts` L84), xét duyệt `mcp_eligible = 1`, cài Soft-Quarantine ghi `security_logs`, và mở chế độ Sandbox (`X-Mall-Mode: sandbox`) cô lập `sbx_*`.
-Viết test trên `createProdSchemaD1Harness()`, chạy đủ `npm run test:quiet` và báo cáo chuẩn 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Part III -- Stage 2, Batches 2.1, 2.2, 2.3) and implement with `0` external libraries and `0` TS errors on new files:
+1. Create `functions/routes/agent_protocol_routes.ts` (`/.well-known/ucp`, `/llms.txt`, `Accept: text/markdown` including `/gian-hang/*`) via `caches.default` + `getCatalogEpoch(env.DB)` ahead of `resolveEdgeGeoLanguageRedirect` and `env.ASSETS.fetch` (`_worker.ts` around `L3148-3149`), add bypasses for `/.well-known/` and `*/llms.txt` in `public/sw.js#L51-L59`, and attach `agent_discovery` rate limit bucket.
+2. Register 2 lean JSON-RPC 2.0 endpoints in `functions/_worker.ts` ahead of `/api*` catch-all `404` (`Endpoint not found`, around `L2677-2678`):
+   - `POST /api/mcp/buyer` (`wcg_ai_usr_*`): explicitly declare scope `'shopping'` in `resolveUserAiEndpointPolicy` (never falling through to `PUBLIC` L253) and add `/^\/api\/mcp\/seller(\/|$)/` to `forbidden`.
+   - `POST /api/mcp/seller` (`wcg_sk_*`): validate scopes (`FULL`/`PRODUCTS`/`CODES`/`ORDERS`/`READ_ONLY`) via `store_api_service.ts`, deriving `seller_id` strictly from D1.
+3. Complete 3-Way D1 Sync (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) for `mcp_eligible` (default `0`), `mcp_quarantined_until` on `sellers`, explicitly pass `reputation_score` in Official Store creation (`d1_service.ts` L2374, `escrow_service.ts` L84), enforce `mcp_eligible = 1` eligibility, implement Soft-Quarantine logging to `security_logs`, and expose isolated `X-Mall-Mode: sandbox` (`sbx_*`).
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, and deliver a 6-item report.
 ```
 
-### Mẫu 5 — Chặng 3: Thanh toán P2P Non-Custodial `X402_DIRECT` & WebMCP
+### Template 5 -- Stage 3: Non-Custodial P2P `X402_DIRECT` & WebMCP
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Phần III — Chặng 3, Đợt 3.1 & 3.2) và triển khai:
-1. Mở rộng `CryptoGatewayProvider` trong `seller_crypto_service.ts` (L24) thêm `'X402_DIRECT'`; thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) thêm `x402_wallet_address`, `x402_network` (`BASE_USDC` | `ARB_USDC` | `BSC_USDT`) vào `seller_crypto_config` (không bắt buộc `api_key_encrypted`/`ipn_secret_encrypted` cho `X402_DIRECT`, xóa secret cũ khi đổi provider theo `ISSUE-426`) và tạo unique index `(pay_currency, tx_hash)` trên `seller_crypto_transactions` (tách riêng sau `ALTER TABLE` theo `ISSUE-410`).
-2. Tạo allowlist `ALLOWED_X402_RPC_HOSTS` kiểm qua `ssrf_service.ts` (`redirect: 'manual'`, timeout `4-6s`); trả HTTP `402` trỏ thẳng ví `gateway_payee_seller_id` theo trần FX Spread `ISSUE-426`; trả `202 CONFIRMING_ONCHAIN` (`Retry-After: 3`) nếu chưa đủ confirm; khi finality khớp địa chỉ & số tiền thì khóa chống replay trong `db.batch()` có rào `json('{"bad_invariant')` + bắt `|malformed JSON` và gọi `settleDirectGatewayOrders` nhả mã nguyên tử.
-3. Tích hợp `WebMCP` trên Storefront, ẩn popup chào mừng cho agent tự động, thêm `min_seller_trust_score` cho `wcg_ai_usr_*` và ngành hàng `agent_consumables`; khai báo đủ 6 ngôn ngữ trong `src/locales/*.json`.
-Viết test chống replay `tx_hash` trên `createProdSchemaD1Harness()`, chạy đủ `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, kiểm chứng trực quan Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) và báo cáo chuẩn 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Part III -- Stage 3, Batches 3.1 & 3.2) and implement:
+1. Extend `CryptoGatewayProvider` in `seller_crypto_service.ts` (L24) with `'X402_DIRECT'`; complete 3-Way D1 Sync (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) adding `x402_wallet_address`, `x402_network` (`BASE_USDC` | `ARB_USDC` | `BSC_USDT`) to `seller_crypto_config` (not requiring `api_key_encrypted`/`ipn_secret_encrypted` for `X402_DIRECT`, scrubbing legacy secrets on switch per `ISSUE-426`) and unique index `(pay_currency, tx_hash)` on `seller_crypto_transactions` (separate after `ALTER TABLE` per `ISSUE-410`).
+2. Add `ALLOWED_X402_RPC_HOSTS` allowlist checked via `ssrf_service.ts` (`redirect: 'manual'`, `4-6s` timeout); return HTTP `402` pointing to `gateway_payee_seller_id` honoring `ISSUE-426` FX Spread cap; return `202 CONFIRMING_ONCHAIN` (`Retry-After: 3`) before finality; upon finality lock replay inside `db.batch()` using `json('{"bad_invariant')` + `|malformed JSON` catch and invoke `settleDirectGatewayOrders`.
+3. Add Storefront `WebMCP`, auto-hide welcome modals for automated agents, add `min_seller_trust_score` for `wcg_ai_usr_*`, open `agent_consumables` category, and update all 6 locales in `src/locales/*.json`.
+Write `tx_hash` anti-replay tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, verify Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a 6-item report.
 ```
 
-### Mẫu 6A — Đợt 4.1: Per-Shop MCP Server (`POST /api/mcp/stores/:slug` & `/gian-hang/:slug/llms.txt`)
+### Template 6A -- Batch 4.1: Per-Shop MCP Server (`POST /api/mcp/stores/:slug` & `/gian-hang/:slug/llms.txt`)
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 4 — Đợt 4.1) và triển khai cổng MCP riêng cho từng gian hàng đạt chuẩn:
-1. Mở `POST /api/mcp/stores/:slug` (trước khối catch-all `/api*` `404` quanh `_worker.ts#L2677–2678`) cùng `GET /stores/:slug/llms.txt` và alias mặt tiền `GET /gian-hang/:slug/llms.txt` (trước `env.ASSETS.fetch` quanh `_worker.ts#L3148–3149`, đã bypass ở `public/sw.js#L51–L59`): chỉ phục vụ khi `mcp_eligible = 1 AND status = 'ACTIVE' AND COALESCE(fraud_banned,0) = 0 AND is_vacation = 0` (khớp `stores/[slug]/index.ts` L82, ngược lại trả `403 SHOP_MCP_NOT_ELIGIBLE`); miễn trừ mọi đường dẫn kết thúc bằng `/llms.txt` khỏi `resolveEdgeGeoLanguageRedirect`.
-2. Ép cứng `WHERE seller_id = scopedSeller.id` cho mọi tool, lọc chuỗi mô tả chống Indirect Prompt Injection, cache hồ sơ theo `(slug, catalogEpoch)` trên `caches.default` (kèm negative-cache `404` 60s cho slug rác) và khai báo scope `'shopping'` tường minh trong `resolveUserAiEndpointPolicy`.
-Viết test cô lập chéo shop trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet` và báo cáo chuẩn 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 4 -- Batch 4.1) and implement per-shop MCP endpoints:
+1. Expose `POST /api/mcp/stores/:slug` (ahead of `/api*` `404` around `_worker.ts#L2677-2678`), `GET /stores/:slug/llms.txt`, and storefront alias `GET /gian-hang/:slug/llms.txt` (ahead of `env.ASSETS.fetch` around `_worker.ts#L3148-3149`, bypassed in `public/sw.js#L51-L59`): serve strictly when `mcp_eligible = 1 AND status = 'ACTIVE' AND COALESCE(fraud_banned,0) = 0 AND is_vacation = 0` (matching `stores/[slug]/index.ts` L82, else `403 SHOP_MCP_NOT_ELIGIBLE`); exempt all `*/llms.txt` paths from `resolveEdgeGeoLanguageRedirect`.
+2. Hard-bind `WHERE seller_id = scopedSeller.id` on every tool, sanitize text against Indirect Prompt Injection, cache profiles by `(slug, catalogEpoch)` in `caches.default` (with 60s `404` negative cache), and explicitly assign `'shopping'` scope in `resolveUserAiEndpointPolicy`.
+Write cross-shop isolation tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, and deliver a 6-item report.
 ```
 
-### Mẫu 6B — Đợt 4.2: Pre-Delivery Liveness Hook (CAS Lock) & Biên lai ký số ECDSA P-256
+### Template 6B -- Batch 4.2: Pre-Delivery Liveness Hook (CAS Lock) & ECDSA P-256 Signed Receipts
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 4 — Đợt 4.2) và triển khai kiểm tra mã sống trước khi giao + biên lai ký số:
-1. Trong `settleDirectGatewayOrders` (`seller_gateway_shared.ts`), khóa tạm mã bằng CAS nguyên tử (`status = 'RESERVED'` gắn `order_id`) TRƯỚC khi gọi Liveness Hook HTTPS (`ssrf_service.ts`, `redirect: 'manual'`, ký HMAC, chỉ gửi `code_id` + `code_hash`, không gửi mã thô, tối đa 3 lần x `1500ms`). Nếu trả `{"alive": false}` hợp lệ thì cập nhật `status = 'RECALLED', recalled_at = nowIso` và khóa CAS mã kế tiếp; nếu timeout vẫn giao mã kèm `UNVERIFIED_TIMEOUT`; nếu 3 mã liên tiếp hỏng làm rỗng kho sau thu tiền thì kích hoạt Soft-Quarantine shop.
-2. Tạo dịch vụ ký biên lai chuẩn **ECDSA P-256 (SHA-256)** bằng Web Crypto API (`RECEIPT_SIGNING_PRIVATE_KEY`, kèm `kid`) và mở `GET /.well-known/mall-receipt-pubkey.json` (trước `env.ASSETS.fetch` và bypass tại `public/sw.js#L51–L59`).
-Viết test đủ 4 kịch bản trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet` và báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 4 -- Batch 4.2) and implement pre-delivery liveness + signed receipts:
+1. In `settleDirectGatewayOrders` (`seller_gateway_shared.ts`), atomically reserve codes via CAS (`status = 'RESERVED'` bound to `order_id`) BEFORE invoking the HTTPS Liveness Hook (`ssrf_service.ts`, `redirect: 'manual'`, HMAC signed, sending only `code_id` + `code_hash`, max 3 probes x `1500ms`). On valid `{"alive": false}`, mark `status = 'RECALLED', recalled_at = nowIso` and claim the next code; on timeout deliver with `UNVERIFIED_TIMEOUT`; on 3 consecutive dead codes depleting stock post-payment trigger Soft-Quarantine.
+2. Implement **ECDSA P-256 (SHA-256)** receipt signing via Web Crypto API (`RECEIPT_SIGNING_PRIVATE_KEY` + `kid`) and publish `GET /.well-known/mall-receipt-pubkey.json` (ahead of `env.ASSETS.fetch` and bypassed in `public/sw.js#L51-L59`).
+Write tests covering all 4 scenarios on `createProdSchemaD1Harness()`, run `npm run test:quiet`, and deliver a 6-item report.
 ```
 
-### Mẫu 6C — Đợt 4.3: Đấu thầu ngược tức thì dưới 50ms (Standing Sealed-Floor Auto-RFQ)
+### Template 6C -- Batch 4.3: Instant Sub-50ms Reverse Auction (Standing Sealed-Floor Auto-RFQ)
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 4 — Đợt 4.3) và triển khai cơ chế Auto-RFQ 0-polling dựa trên `digital_offer_service.ts`:
-1. Thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) bổ sung `rfq_enabled INTEGER DEFAULT 0`, `rfq_floor_price_core INTEGER`, `rfq_min_qty INTEGER DEFAULT 1` trên `seller_products` và mở tool cài khung giá thầu ngầm trong `POST /api/mcp/seller`.
-2. Mở tool `submit_buy_intent` trong `POST /api/mcp/buyer`: khớp tức thì trên tập `digital_offer_links` / `digital_catalog_items` (khử trùng `source_inventory_key`, lọc `mcp_eligible = 1`, `sellers.status = 'ACTIVE'` và `IN_STOCK >= qty`), định giá Vickrey không lộ `rfq_floor_price_core`, trả `quote_token` ký HMAC sống 120s và chỉ khóa tồn kho khi tạo đơn thật cho 1 shop thắng thầu.
-Viết test trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet` và báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 4 -- Batch 4.3) and implement zero-polling Auto-RFQ over `digital_offer_service.ts`:
+1. Complete 3-Way D1 Sync (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) adding `rfq_enabled INTEGER DEFAULT 0`, `rfq_floor_price_core INTEGER`, `rfq_min_qty INTEGER DEFAULT 1` to `seller_products`, plus Seller floor-price configuration tool in `POST /api/mcp/seller`.
+2. Add `submit_buy_intent` tool to `POST /api/mcp/buyer`: match instantly across `digital_offer_links` / `digital_catalog_items` (deduplicating `source_inventory_key`, filtering `mcp_eligible = 1`, `sellers.status = 'ACTIVE'`, `IN_STOCK >= qty`), compute Vickrey price without exposing `rfq_floor_price_core`, return HMAC `quote_token` (120s TTL), and lock stock only on real order placement for the single winning shop.
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, and deliver a 6-item report.
 ```
 
-### Mẫu 6D — Đợt 4.4: Cho AI thuê tài nguyên số theo giờ (`PREPAID_HOURLY_AGENT`)
+### Template 6D -- Batch 4.4: Hourly AI Resource Leasing (`PREPAID_HOURLY_AGENT`)
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 4 — Đợt 4.4) và mở rộng `billing_service.ts` hỗ trợ thuê tài nguyên số theo giờ (`billing_interval_hours < 24`):
-1. Sửa đủ cả 4 vị trí kẹp `grace_minutes` trong `billing_service.ts` (`L703`, `L1346`, `L2123`, `L2184`) từ `|| 60` sang `?? 60`, cho phép `graceMinutes = 0` khi `mode === 'PREPAID_CYCLE' && intervalHours < 24` (cấm `POSTPAID_DAILY` cho gói `< 24h`); nới cả `L2126` lẫn `L1325` (`runBillingSweep`) chấp nhận shop có Direct SePay HOẶC `X402_DIRECT` đang hoạt động, và nối cầu gia hạn kỳ #2+ cho `X402_DIRECT` tại `L785`.
-2. Khi `billing_interval_hours < 24`, bắt buộc `delivery_mode` là `'WEBHOOK'` hoặc `'REMOTE_MCP'` (cấm `'INVENTORY'`), định nghĩa `agent.provision` (mang `expires_at`) và `agent.revoke` trên `supplier_connector_service.ts`, gộp giờ tối thiểu `>= 10.000 VND` nếu qua SePay/MoMo/Alipay.
-Viết test trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet` và báo cáo chuẩn 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 4 -- Batch 4.4) and extend `billing_service.ts` for hourly leasing (`billing_interval_hours < 24`):
+1. Fix all 4 `grace_minutes` clamps in `billing_service.ts` (`L703`, `L1346`, `L2123`, `L2184`) from `|| 60` to `?? 60`, allowing `graceMinutes = 0` when `mode === 'PREPAID_CYCLE' && intervalHours < 24` (blocking `POSTPAID_DAILY` for `< 24h`); relax both `L2126` and `L1325` (`runBillingSweep`) to accept active Direct SePay OR `X402_DIRECT` shops, and wire cycle #2+ `X402_DIRECT` renewals at `L785`.
+2. Enforce `delivery_mode` in `('WEBHOOK', 'REMOTE_MCP')` for `< 24h` plans (blocking `'INVENTORY'`), define `agent.provision` (with `expires_at`) and `agent.revoke` in `supplier_connector_service.ts`, and batch minimum hours (`>= 10,000 VND`) for SePay/MoMo/Alipay renewals.
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, and deliver a 6-item report.
 ```
 
-### Mẫu 7A — Đợt 4.5 (Backend): Dựng Cầu Nối Seller Remote MCP (`supplier_connector_service.ts`)
+### Template 7A -- Batch 4.5 (Backend): Seller Remote MCP Bridge (`supplier_connector_service.ts`)
 
 ```text
-Đảm bảo working tree sạch (`DIRTY_FILES=0`). Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 4 — Đợt 4.5) và triển khai tầng Backend với `0` thư viện ngoài, `0` lỗi TypeScript mới:
-1. Thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) cho `seller_mcp_endpoints` (1 cột `secret_encrypted`) và `seller_mcp_call_logs` (KHÔNG đặt UNIQUE trên `idempotency_key`, tách riêng `CREATE UNIQUE INDEX` theo `ISSUE-410`).
-2. Mở rộng `delivery_mode` thêm `'REMOTE_MCP'` (`seller/products/index.ts` L238, `[id].ts` L478, song hành với `'WEBHOOK'` ở gói thuê giờ `< 24h`); bắt buộc `seller_products.sku` không rỗng và duy nhất trong cùng `seller_id`.
-3. Tạo `functions/services/seller_remote_mcp_service.ts` tái sử dụng `encryptSupplierSecret`/`decryptSupplierSecret` và `validateOutboundHttpsUrlWithDns`: khóa cứng chỉ cổng `443` (chặn `8443`), chặn domain sàn (`*.pages.dev`, `codegame.shop`), `redirect: 'manual'`, timeout `4500ms`, trần stream `64 KB`; ký HMAC-SHA256 chuỗi 4 thành phần `${timestamp}.${sellerId}.${idempotencyKey}.${rawBody}` cho 5 tool cố định, Circuit Breaker mở `CIRCUIT_OPEN` 5 phút sau 5 lỗi liên tiếp.
-4. Trong `settleDirectGatewayOrders`, chạy đúng 2 pha (Pha 1 khóa CAS đơn `'PAID'` + `pending_manual_code = 1` trong D1 trước; Pha 2 gọi `mall_provision_item`, nếu timeout giữ nguyên đơn `PAID` để retry/giao bù an toàn). Mở API cấu hình Seller trong `seller_portal_routes.ts` tuân thủ `ISSUE-424`.
-Viết test trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet` xanh toàn bộ rồi báo cáo gọn 6 mục.
+Verify clean working tree (`DIRTY_FILES=0`). Read `docs/MASTER_PLAN_47WEB.md` (Stage 4 -- Batch 4.5) and implement the Backend layer with `0` external libraries and `0` new TypeScript errors:
+1. Complete 3-Way D1 Sync (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) for `seller_mcp_endpoints` (single `secret_encrypted` column) and `seller_mcp_call_logs` (NO `UNIQUE` on `idempotency_key`, separate `CREATE UNIQUE INDEX` per `ISSUE-410`).
+2. Add `'REMOTE_MCP'` to `delivery_mode` (`seller/products/index.ts` L238, `[id].ts` L478, alongside `'WEBHOOK'` for `< 24h` hourly leases); require non-empty `seller_products.sku` unique within `seller_id`.
+3. Create `functions/services/seller_remote_mcp_service.ts` reusing `encryptSupplierSecret`/`decryptSupplierSecret` and `validateOutboundHttpsUrlWithDns`: enforce port `443` only (block `8443`), block platform domains (`*.pages.dev`, `codegame.shop`), `redirect: 'manual'`, `4500ms` timeout, `64 KB` stream cap; 4-part HMAC-SHA256 `${timestamp}.${sellerId}.${idempotencyKey}.${rawBody}` for 5 fixed tools; 5-min `CIRCUIT_OPEN` after 5 consecutive failures.
+4. Implement 2-phase fulfillment in `settleDirectGatewayOrders` (Phase 1 D1 CAS `'PAID'` + `pending_manual_code = 1`; Phase 2 `mall_provision_item`, keeping `'PAID'` on timeout for safe retry). Expose Seller config APIs in `seller_portal_routes.ts` honoring `ISSUE-424`.
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, and deliver a concise 6-item report.
 ```
 
-### Mẫu 7B — Đợt 4.5 (Seller Portal UI): Xuất File Mẫu v2.0.1 (`/templates/*`) & Nhúng UI Giữ Nguyên 17 Tab
+### Template 7B -- Batch 4.5 (Seller Portal UI): Starter Kit v2.0.1 (`/templates/*`) & UI Preserving 17 Tabs
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 4 — Đợt 4.5) và triển khai giao diện Kênh Người Bán cho Remote MCP:
-1. Đặt nguyên bản file mẫu `v2.0.1` trong tài liệu tại `public/templates/seller-mcp-starter.mjs` (đủ `shop_products` với cột `mode`, `INSERT OR REPLACE INTO shop_leases`, rollback nguyên tử khi `quantity >= 2`, dùng `import("node:" + name)`, chạy `node --check public/templates/seller-mcp-starter.mjs`), thêm `"/templates/*"` vào `exclude` của `public/_routes.json` VÀ gắn `Content-Disposition: attachment` cho `/templates/*` trong `public/_headers` (0 lượt gọi `_worker.ts`).
-2. Nhúng khung cấu hình "Kết nối Kho & Cấp phát qua Remote MCP" vào bên trong tab Tích hợp / Webhooks / API hiện có của Seller Portal (GIỮ NGUYÊN `ALL_SELLER_TABS.length === 17`), khai báo đủ chuỗi dịch cho cả 6 ngôn ngữ trong `src/locales/*.json` (`0` lỗi `check:i18n`, `0` lỗi TS mới).
-Chạy `npm run test:quiet` (xác nhận `test_seller_portal_standalone.ts` PASS), `npm run check:i18n`, `npm run check:locale-parity`, kiểm tra ngân sách `dist/_worker.js` và kiểm chứng trực quan bằng Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) trước khi báo cáo gọn 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 4 -- Batch 4.5) and implement Seller Portal UI for Remote MCP:
+1. Save the canonical `v2.0.1` starter kit at `public/templates/seller-mcp-starter.mjs` (`shop_products.mode`, `INSERT OR REPLACE INTO shop_leases`, atomic rollback when `quantity >= 2`, `import("node:" + name)`, verified via `node --check public/templates/seller-mcp-starter.mjs`), add `"/templates/*"` to `public/_routes.json` `exclude`, and set `Content-Disposition: attachment` for `/templates/*` in `public/_headers` (0 `_worker.ts` invocations).
+2. Embed the "Remote MCP Inventory & Fulfillment Bridge" panel inside the existing Integrations/Webhooks/API tab of Seller Portal (PRESERVE `ALL_SELLER_TABS.length === 17`), translating all 6 locales in `src/locales/*.json` (`0` `check:i18n` errors, `0` new TS errors).
+Run `npm run test:quiet` (`test_seller_portal_standalone.ts` PASS), `npm run check:i18n`, `npm run check:locale-parity`, check `dist/_worker.js` budget, verify Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a concise 6-item report.
 ```
 
-### Mẫu 8A — Đợt 5.1: Giao Tệp Số Qua Cloudflare R2 + Signed URL 15 Phút + Quản Lý Phiên Bản (Tuân Thủ Rule 15)
+### Template 8A -- Batch 5.1: Cloudflare R2 Digital File Delivery + 15-Min Signed URLs + Versioning (Rule 15)
 
 ```text
-Đảm bảo `DIRTY_FILES=0`. Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 5 — Đợt 5.1) và triển khai phân phối tệp sản phẩm số qua optional binding gốc `env.DIGITAL_ASSETS_BUCKET` (`R2Bucket`, `0` thư viện `@aws-sdk`, `0` lỗi TS mới, tuân thủ nghiêm ngặt **Rule 15** không tự bật R2 Billing trên `wrangler.toml`/Production khi chưa được xác nhận):
-1. Thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) tạo `seller_product_releases` và `digital_file_grants` (`ISSUE-410`); mở rộng `delivery_mode` thêm `'R2_FILE'` tại `seller/products/index.ts#L233–240` và `products/[id].ts#L79–85`.
-2. Tạo `functions/services/r2_digital_delivery_service.ts` tuân thủ `ISSUE-424` (kiểm tra Auth/RBAC `401/403` TRƯỚC khi trả `503` nếu chưa gắn `DIGITAL_ASSETS_BUCKET`), đặt các sub-route `/api/seller/products/:id/releases*` phía trước nhánh `/api/seller/products/:id` trong `functions/routes/seller_portal_routes.ts` (`L110–L143`), đặt `GET /api/downloads/:grantId` phía trước khối catch-all `/api*` `404` trong `functions/_worker.ts` (quanh `L2677–2678`), stream upload qua `request.body.tee()` + `computeStreamSha256Hex` (`crypto.DigestStream` trên Workers, fallback `import('node:' + 'crypto')` trên Node v24 `tsx`), chặn đuôi thực thi nguy hiểm (`.exe, .bat, .cmd, .msi, .dll, .scr, .ps1, .vbs, .jar`), nối cấp `digital_file_grants` vào `seller_gateway_shared.ts`, mở Signed URL HMAC-SHA256 hạn 15 phút tăng `download_count` bằng CAS + stream `r2Object.body` (`Cache-Control: private, no-store`).
-3. Nhúng UI quản lý phiên bản tệp R2 vào form sản phẩm Seller Portal (giữ nguyên `ALL_SELLER_TABS.length === 17`) và dịch đủ 6 ngôn ngữ trong `src/locales/*.json`.
-Viết test với mock `R2Bucket` trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, kiểm chứng Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) và báo cáo 6 mục.
+Ensure `DIRTY_FILES=0`. Read `docs/MASTER_PLAN_47WEB.md` (Stage 5 -- Batch 5.1) and implement digital file distribution over optional binding `env.DIGITAL_ASSETS_BUCKET` (`R2Bucket`, `0` `@aws-sdk`, `0` new TS errors, strictly observing **Rule 15** -- never enable R2 Billing in `wrangler.toml`/Production without approval):
+1. Complete 3-Way D1 Sync (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) for `seller_product_releases` and `digital_file_grants` (`ISSUE-410`); add `'R2_FILE'` to `delivery_mode` at `seller/products/index.ts#L233-240` and `products/[id].ts#L79-85`.
+2. Create `functions/services/r2_digital_delivery_service.ts` enforcing `ISSUE-424` (Auth/RBAC `401/403` BEFORE `503` when `DIGITAL_ASSETS_BUCKET` is unbound), place `/api/seller/products/:id/releases*` ahead of `/api/seller/products/:id` in `functions/routes/seller_portal_routes.ts` (`L110-L143`), place `GET /api/downloads/:grantId` ahead of `/api*` `404` in `functions/_worker.ts` (around `L2677-2678`), stream upload via `request.body.tee()` + `computeStreamSha256Hex` (`crypto.DigestStream` on Workers, `import('node:' + 'crypto')` fallback on Node v24 `tsx`), block dangerous executables (`.exe, .bat, .cmd, .msi, .dll, .scr, .ps1, .vbs, .jar`), wire `digital_file_grants` into `seller_gateway_shared.ts`, and serve 15-min HMAC Signed URLs incrementing `download_count` via CAS + streaming `r2Object.body` (`Cache-Control: private, no-store`).
+3. Embed R2 release management UI inside Seller Portal product editor (preserve `ALL_SELLER_TABS.length === 17`) across all 6 locales.
+Write tests with mock `R2Bucket` on `createProdSchemaD1Harness()`, run `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, verify Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a 6-item report.
 ```
 
-### Mẫu 8B — Đợt 5.2: Metadata Giấy Phép, Snapshot Hợp Đồng Đơn Hàng & Đồng Hồ SLA Trên `seller_disputes`
+### Template 8B -- Batch 5.2: License Metadata, Order Contract Snapshot & `seller_disputes` SLA Clock
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 5 — Đợt 5.2) và triển khai:
-1. Thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) bổ sung `license_type`, `artifact_format`, `refund_policy_code`, `compatibility_tags_json` (KHÔNG thêm trùng `warranty_hours`), `sellers.seller_kyc_tier`, cột `contract_snapshot_json` trên `seller_orders`, mở rộng trực tiếp `ALTER TABLE seller_disputes` (KHÔNG tạo bảng trùng `order_disputes`) thêm `seller_sla_deadline_at` (`created_at + 24h`), `sla_breached_at`, `evidence_json`, `resolution_action`, và bảng `ip_copyright_reports`.
-2. Sửa `seller_gateway_shared.ts#L606` từ `|| 48` sang `?? 24` để bảo toàn đúng `warranty_hours = 0`, và cập nhật `functions/api/seller-orders/[id]/dispute.ts#L80–88` đọc `warranty_hours` từ `contract_snapshot_json` (fallback đơn cũ). Tuân thủ quy tắc **Non-Custodial không tự trừ ví sàn**: mở 2 nút xử lý nhanh 1 chạm cho Seller (*Đổi mã/tệp mới* và *Xác nhận đã hoàn tiền trực tiếp kèm bằng chứng vào `evidence_json`*); quá hạn SLA 24h đánh dấu `SLA_BREACHED`, ghi `sla_breached_at`, phạt uy tín + nối vào Soft-Quarantine; dịch đủ 6 ngôn ngữ trong `src/locales/*.json`.
-Viết test trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, kiểm chứng Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) và báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 5 -- Batch 5.2) and implement:
+1. Complete 3-Way D1 Sync (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) adding `license_type`, `artifact_format`, `refund_policy_code`, `compatibility_tags_json` (do NOT duplicate `warranty_hours`), `sellers.seller_kyc_tier`, `seller_orders.contract_snapshot_json`, `ALTER TABLE seller_disputes` (do NOT create `order_disputes`) adding `seller_sla_deadline_at` (`created_at + 24h`), `sla_breached_at`, `evidence_json`, `resolution_action`, plus `ip_copyright_reports`.
+2. Fix `seller_gateway_shared.ts#L606` from `|| 48` to `?? 24` preserving `warranty_hours = 0`, and update `functions/api/seller-orders/[id]/dispute.ts#L80-88` to read `warranty_hours` from `contract_snapshot_json` (legacy fallback). Respect **Non-Custodial zero platform debit**: add 2 one-tap Seller resolution actions (*Replace code/file* and *Confirm direct refund with evidence in `evidence_json`*); mark `SLA_BREACHED` after 24h, record `sla_breached_at`, penalize reputation + trigger Soft-Quarantine; update all 6 locales.
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, verify Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a 6-item report.
 ```
 
-### Mẫu 8C — Đợt 5.3: Tìm Kiếm Ngữ Nghĩa Lai (`@cf/baai/bge-m3` + Vectorize `topK: 24` + D1 RRF) & UI Nhu Cầu 0 Kết Quả (Rule 15)
+### Template 8C -- Batch 5.3: Hybrid Semantic Search (`@cf/baai/bge-m3` + Vectorize `topK: 24` + D1 RRF) & Zero-Result Demand UI (Rule 15)
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 5 — Đợt 5.3) và triển khai tuân thủ **Rule 15** (cả `env.AI` và `env.PRODUCT_VECTOR_INDEX` là optional bindings, không tự bật Billing khi chưa xác nhận, tự fallback `LEXICAL_ONLY` khi thiếu binding):
-1. Thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) tạo bảng `zero_result_search_stats` (lọc sạch PII trước khi lưu) và tạo `functions/services/hybrid_search_service.ts`: nhúng sản phẩm `APPROVED` qua `@cf/baai/bge-m3` trong `ctx.waitUntil`; gọi `deleteByIds([productId])` khi sản phẩm xóa/ẩn, khi shop bị khóa `fraud_banned = 1` / `SUSPENDED` hoặc hết hàng dài hạn.
-2. Nối trực tiếp vào `GET /api/search` bên trong hàm `handleCustomerExperienceRoutes` (`functions/routes/customer_experience_routes.ts#L349, L402`), truy vấn `PRODUCT_VECTOR_INDEX.query` với `topK: 24` kết hợp từ khóa D1 qua Reciprocal Rank Fusion (`k = 60`), luôn lọc và lấy giá/tồn kho thật từ D1 Read Replica.
-3. Mở khung UI "Top nhu cầu khách tìm chưa có hàng" trên cả Seller Portal (giữ nguyên 17 tab) và Admin Console, dịch đủ 6 ngôn ngữ trong `src/locales/*.json`.
-Viết test cho cả RRF và fallback `LEXICAL_ONLY`, chạy `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, kiểm chứng Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) và báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 5 -- Batch 5.3) and implement under **Rule 15** (both `env.AI` and `env.PRODUCT_VECTOR_INDEX` optional, never enable Billing unapproved, fallback `LEXICAL_ONLY`):
+1. Complete 3-Way D1 Sync creating `zero_result_search_stats` (PII-scrubbed) and create `functions/services/hybrid_search_service.ts`: embed `APPROVED` products via `@cf/baai/bge-m3` in `ctx.waitUntil`; call `deleteByIds([productId])` on delete/pause, `fraud_banned = 1` / `SUSPENDED` shop lock, or prolonged out-of-stock.
+2. Wire into `GET /api/search` inside `handleCustomerExperienceRoutes` (`functions/routes/customer_experience_routes.ts#L349, L402`), querying `PRODUCT_VECTOR_INDEX.query` with `topK: 24`, combining with D1 lexical search via Reciprocal Rank Fusion (`k = 60`), always hydrating live price/stock from D1 Read Replica.
+3. Add "Top Unmet Buyer Searches" UI in both Seller Portal (keep 17 tabs) and Admin Console across all 6 locales.
+Write tests for RRF and `LEXICAL_ONLY` fallback, run `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, verify Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a 6-item report.
 ```
 
-### Mẫu 8D — Đợt 5.4: Quản Trị Hành Động Agent 5 Cấp & Cổng Duyệt Con Người (Khớp 100% `user_ai_api_service.ts`)
+### Template 8D -- Batch 5.4: 5-Tier Agent Governance & Human-in-the-Loop Approvals (`user_ai_api_service.ts`)
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 5 — Đợt 5.4) và triển khai:
-1. Đối chiếu `schema/d1_prod_schema.sql#L2387–2410` và `functions/services/user_ai_api_service.ts` (`L31–60, L734, L752`): dùng thẳng các cột `daily_spend_limit`, `daily_spent_today`, `daily_spent_date` và 2 khóa JSON sẵn có `wallet_permissions.auto_approve_pay` + `wallet_permissions.per_order_spend_limit` trên `user_ai_api_keys` (TUYỆT ĐỐI KHÔNG tạo các cột trùng `auto_approve_limit_core`, `daily_spend_cap_core` hay `per_order_auto_approve_limit`); thực hiện đủ Bộ 3 Đồng Bộ D1 (`functions/migrations/0093+_*.sql` + `schema/d1_prod_schema.sql` + `scripts/verify-and-apply-d1-migrations.mjs`) chỉ thêm duy nhất 1 cột mới `require_confirm_new_seller INTEGER NOT NULL DEFAULT 1` cùng bảng `agent_action_approvals`, đồng thời cộng dồn `daily_spent_today` theo `daily_spent_date` ngay cả cho đơn trực tiếp Non-Custodial (`Platform Wallet OFF`).
-2. Mở `/api/user/ai-approvals/*` phía trước khối catch-all `/api*` `404` trong `functions/_worker.ts` (quanh `L2677–2678`), trả `AWAITING_HUMAN_APPROVAL` kèm `approval_url` hạn 15 phút, và thêm `/^\/api\/user\/ai-approvals(\/|$)/` vào danh sách `FORBIDDEN` trong `resolveUserAiEndpointPolicy` (`user_ai_api_service.ts#L165–180`) để chặn cứng khóa `wcg_ai_usr_*` tự bấm duyệt.
-3. Trên `/api/mcp/seller` (`wcg_sk_*`): giữ chặn `403 INTERACTIVE_SESSION_REQUIRED` với đổi tài khoản nhận tiền/ví/bí mật Remote MCP; chuyển lệnh giảm giá sâu `> 30%` hoặc sửa hàng loạt `> 20` sản phẩm/phút sang trạng thái nháp chờ chủ shop duyệt trên UI; dịch đủ 6 ngôn ngữ trong `src/locales/*.json`.
-Viết test trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, kiểm chứng Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) và báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 5 -- Batch 5.4) and implement:
+1. Cross-check `schema/d1_prod_schema.sql#L2387-2410` and `functions/services/user_ai_api_service.ts` (`L31-60, L734, L752`): reuse existing `daily_spend_limit`, `daily_spent_today`, `daily_spent_date`, and JSON keys `wallet_permissions.auto_approve_pay` + `wallet_permissions.per_order_spend_limit` on `user_ai_api_keys` (NEVER add duplicate columns); complete 3-Way D1 Sync adding only `require_confirm_new_seller INTEGER NOT NULL DEFAULT 1` and table `agent_action_approvals`, accumulating `daily_spent_today` even for Non-Custodial direct orders (`Platform Wallet OFF`).
+2. Register `/api/user/ai-approvals/*` ahead of `/api*` `404` in `functions/_worker.ts` (around `L2677-2678`), return `AWAITING_HUMAN_APPROVAL` + 15-min `approval_url`, and add `/^\/api\/user\/ai-approvals(\/|$)/` to `FORBIDDEN` in `resolveUserAiEndpointPolicy` (`user_ai_api_service.ts#L165-180`) so `wcg_ai_usr_*` keys cannot self-approve.
+3. On `/api/mcp/seller` (`wcg_sk_*`): preserve `403 INTERACTIVE_SESSION_REQUIRED` for payout/wallet/Remote MCP secret mutations; hold deep discounts `> 30%` or bulk edits `> 20` products/min as drafts pending Seller UI approval; update all 6 locales.
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, verify Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a 6-item report.
 ```
 
-### Mẫu 8E — Đợt 5.5: Sao Lưu D1 Mã Hóa Sang R2 (Kèm Script Diễn Tập Khôi Phục) & Bảng KPI Sàn / AI (Rule 15)
+### Template 8E -- Batch 5.5: Encrypted D1 DR Backups to R2 & Marketplace / AI KPI Panel (Rule 15)
 
 ```text
-Đọc `docs/MASTER_PLAN_47WEB.md` (Chặng 5 — Đợt 5.5) và triển khai tuân thủ **Rule 15** (optional binding `env.BACKUP_R2_BUCKET`, khóa `env.BACKUP_ENCRYPTION_KEY || env.MARKETPLACE_CODE_KEY`):
-1. Tạo `functions/services/d1_backup_service.ts` đọc phân trang con trỏ `500` dòng/lượt, gom xuất phân đoạn `5.000` dòng/tệp `.ndjson.gz.enc` (`CompressionStream('gzip')` + `AES-256-GCM`) lên R2 (`dr-backups/YYYY-MM-DD/`) kèm `manifest.json`, hỗ trợ chạy tách theo `?table=<name>` tránh trần subrequest, dùng đúng bảng `seller_disputes` (không gọi bảng giả `order_disputes`) và cửa sổ 90 ngày cho `security_logs`; tạo `scripts/verify-dr-backup-restore.mjs` kiểm thử khôi phục SQLite local.
-2. Mở `GET /api/admin/analytics/ai-marketplace-kpis` phía trước khối catch-all `/api*` `404` trong `functions/_worker.ts` (quanh `L2677–2678`, quyền `DASHBOARD_STATS_FULL`, múi giờ `Asia/Ho_Chi_Minh`), nạp thẻ KPI trên Admin Console qua `React.lazy()`, dịch đủ 6 ngôn ngữ trong `src/locales/*.json`.
-Viết test trên `createProdSchemaD1Harness()`, chạy `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, kiểm chứng ngân sách `dist/_worker.js` + Chrome DevTools MCP (`1366x768` & `390x844`, `/` và `/en/`) và báo cáo 6 mục.
+Read `docs/MASTER_PLAN_47WEB.md` (Stage 5 -- Batch 5.5) and implement under **Rule 15** (optional `env.BACKUP_R2_BUCKET`, key `env.BACKUP_ENCRYPTION_KEY || env.MARKETPLACE_CODE_KEY`):
+1. Create `functions/services/d1_backup_service.ts` reading `500` rows/cursor query, batching `5,000` rows/chunk `.ndjson.gz.enc` (`CompressionStream('gzip')` + `AES-256-GCM`) to R2 (`dr-backups/YYYY-MM-DD/`) with `manifest.json`, supporting `?table=<name>` chunking, targeting real `seller_disputes` (not `order_disputes`) and 90-day `security_logs` window; add `scripts/verify-dr-backup-restore.mjs` local SQLite restore drill.
+2. Register `GET /api/admin/analytics/ai-marketplace-kpis` ahead of `/api*` `404` in `functions/_worker.ts` (`DASHBOARD_STATS_FULL`, `Asia/Ho_Chi_Minh`), lazy-load KPI card in Admin Console via `React.lazy()`, and update all 6 locales.
+Write tests on `createProdSchemaD1Harness()`, run `npm run test:quiet`, `npm run check:i18n`, `npm run check:locale-parity`, check `dist/_worker.js` budget + Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`), and deliver a 6-item report.
 ```
 
-### Mẫu 9A — Đợt 6.1: Backend Liên Kết Sàn Ngoài (`EXTERNAL_LINK`), Bộ 3 Đồng Bộ D1, Khóa 6 Cửa Giao Dịch & Cổng `/api/out/:productId`
+### Template 9A -- Batch 6.1: External Links (`EXTERNAL_LINK`) Backend, 3-Way D1 Sync, 6 Transaction Locks & `/api/out/:productId`
 
 ```text
-Kiểm tra `git status --short` đảm bảo working tree sạch (`DIRTY_FILES=0`). Đọc `docs/MASTER_PLAN_47WEB.md` (Phần III — Chặng 6; hoặc `docs/PLAN_CH6_EXTERNAL_LINKS.md` nếu có) và triển khai tầng Backend cho tính năng Sản phẩm gắn liên kết sàn ngoài (`EXTERNAL_LINK`) với `0` thư viện npm ngoài, `0` lỗi TypeScript mới:
+Verify clean working tree (`DIRTY_FILES=0`). Read `docs/MASTER_PLAN_47WEB.md` (Part III -- Stage 6; or `docs/PLAN_CH6_EXTERNAL_LINKS.md`) and implement the Backend layer for External Marketplace Link Listings (`EXTERNAL_LINK`) with `0` external npm libraries and `0` new TypeScript errors:
 
-1. Đọc đúng các điểm chạm thật đã đối chiếu: `schema/d1_prod_schema.sql`, `scripts/verify-and-apply-d1-migrations.mjs`, `functions/services/ssrf_service.ts`, `functions/services/scam_risk_service.ts` (`L1963–1982`), `functions/services/gemini_ai_service.ts` (`L1463–1520`), `functions/services/d1_service.ts` (`loadAllStoreProductsD1` cả `L7955–8029` và `L8147–8158`), `functions/services/search_service.ts` (`L217–253`), `functions/routes/customer_experience_routes.ts` (`handleCustomerExperienceRoutes` `L349, L402`), `functions/services/edge_rate_limit_service.ts`, `functions/services/cache_service.ts`, `functions/api/seller/products/index.ts` (`L433`), `functions/api/seller/products/[id].ts` (`L431`), `functions/api/products/index.ts`, `functions/api/products/[id].ts`, `functions/api/stores/[slug]/products.ts`, `functions/api/seller-orders/multi.ts`, `functions/api/seller-orders/index.ts`, `functions/api/cart/items/index.ts`, `functions/api/cart/items/[id].ts`, `functions/api/cart/index.ts` (`L50`), `functions/api/cart/sync.ts`, `functions/api/seller/products/[id]/resell.ts`, `functions/api/seller/deal-hunter/offers.ts`, `functions/api/admin/seller-products/[id]/approve.ts`, `reject.ts`, `functions/api/admin/sellers/[id]/suspend.ts`, `unsuspend.ts` và `functions/_worker.ts`.
+1. Inspect verified touchpoints: `schema/d1_prod_schema.sql`, `scripts/verify-and-apply-d1-migrations.mjs`, `functions/services/ssrf_service.ts`, `functions/services/scam_risk_service.ts` (`L1963-1982`), `functions/services/gemini_ai_service.ts` (`L1463-1520`), `functions/services/d1_service.ts` (`loadAllStoreProductsD1` both `L7955-8029` and `L8147-8158`), `functions/services/search_service.ts` (`L217-253`), `functions/routes/customer_experience_routes.ts` (`handleCustomerExperienceRoutes` `L349, L402`), `functions/services/edge_rate_limit_service.ts`, `functions/services/cache_service.ts`, `functions/api/seller/products/index.ts` (`L433`), `functions/api/seller/products/[id].ts` (`L431`), `functions/api/products/index.ts`, `functions/api/products/[id].ts`, `functions/api/stores/[slug]/products.ts`, `functions/api/seller-orders/multi.ts`, `functions/api/seller-orders/index.ts`, `functions/api/cart/items/index.ts`, `functions/api/cart/items/[id].ts`, `functions/api/cart/index.ts` (`L50`), `functions/api/cart/sync.ts`, `functions/api/seller/products/[id]/resell.ts`, `functions/api/seller/deal-hunter/offers.ts`, `functions/api/admin/seller-products/[id]/approve.ts`, `reject.ts`, `functions/api/admin/sellers/[id]/suspend.ts`, `unsuspend.ts`, and `functions/_worker.ts`.
 
-2. Thực hiện đủ Bộ 3 Đồng Bộ D1: tạo tệp migration mới đánh số nối tiếp động tại `functions/migrations/0093+_external_link_products.sql` thêm `external_url TEXT`, `external_platform TEXT`, `external_domain TEXT`, `outbound_click_count INTEGER NOT NULL DEFAULT 0` trên `seller_products` (tách riêng `CREATE INDEX IF NOT EXISTS idx_seller_products_ext_platform_status ON seller_products(external_platform, status)` sau `ALTER TABLE` đúng `ISSUE-410`), cập nhật đồng bộ `schema/d1_prod_schema.sql` VÀ đăng ký tường minh cả SQL áp + bước kiểm tra hậu kiểm vào `scripts/verify-and-apply-d1-migrations.mjs`.
+2. Execute full 3-Way D1 Sync: create `functions/migrations/0093+_external_link_products.sql` adding `external_url TEXT`, `external_platform TEXT`, `external_domain TEXT`, `outbound_click_count INTEGER NOT NULL DEFAULT 0` on `seller_products` (separate `CREATE INDEX IF NOT EXISTS idx_seller_products_ext_platform_status ON seller_products(external_platform, status)` after `ALTER TABLE` per `ISSUE-410`), update `schema/d1_prod_schema.sql`, AND register apply SQL + post-check in `scripts/verify-and-apply-d1-migrations.mjs`.
 
-3. Tạo `functions/services/external_link_service.ts` (< 8 KB, 0 SDK ngoài):
-   - Dùng trực tiếp `isSafeExternalUrl` + `resolveAndValidateHostDns` từ `functions/services/ssrf_service.ts` (ép cứng `https:` và `port === '' || port === '443'`, cấm `username`/`password`, cấm IP trần/localhost, chặn toàn bộ domain thuộc sàn `*.pages.dev`, `codegame.shop`).
-   - Quét chống lừa đảo đúng chữ ký 1-object của `scam_risk_service.ts` có bọc guard `PEPPER_SALT`: `if (isPepperSaltConfigured(env)) { const risk = await lookupIdentifierRisk({ db: env.DB, env, idType: 'DOMAIN', rawValue: host }); ... }` — nếu dính domain scam trả `400 SCAM_DOMAIN_BLOCKED` + ghi `security_logs` (không để văng `ScamRiskConfigError` khi môi trường test thiếu `PEPPER_SALT`).
-   - Chặn cứng shortlink mù bên thứ 3 (`bit.ly`, `bitly.com`, `tinyurl.com`, `t.co`, `cutt.ly`, `rebrand.ly`, `is.gd`, `v.gd`, `ow.ly`, `rb.gy`, `shorturl.at`, `tiny.cc`, `lnkd.in`, `goo.gl`) trả `400 BLIND_SHORTENER_NOT_ALLOWED`.
-   - Khớp chính xác hậu tố hostname (`host === d || host.endsWith('.' + d)`, cấm `.includes()`) cho `SHOPEE`, `AMAZON`, `TIKTOK_SHOP`, `LAZADA`, `TIKI`, `ALIEXPRESS`, `EBAY`, `ETSY`, `GUMROAD`, `LEMON_SQUEEZY`, `STEAM`, `GOOGLE_PLAY`, `APP_STORE` và `OTHER_EXTERNAL`.
-   - Với `OFFICIAL_MARKETPLACE_SHORTENERS` (`shp.ee`, `s.shopee.vn`, `vn.shp.ee`, `amzn.to`, `a.co`, `vt.tiktok.com`, `vm.tiktok.com`, `s.lazada.vn`, `lzd.co`, `ti.ki`, `s.click.aliexpress.com`, `a.aliexpress.com`, `ebay.to`, `etsy.me`, `s.team`): kiểm tối đa 3 hop với `redirect: 'manual'`, `AbortSignal.timeout(2500)`, hủy `res.body?.cancel()`. Nếu nhận `Location` trỏ lệch khỏi hệ sinh thái sàn ban đầu hoặc vi phạm SSRF/scam thì chặn `400 SHORTLINK_DESTINATION_MISMATCH`; nếu CDN chặn IP Workers (`403`/`429`/`5xx`/timeout/challenge không có `Location` lạ) thì fallback mềm giữ nguyên link chính chủ. Cho phép inject mock `fetch`/`dnsResolver` trong unit test offline.
+3. Create `functions/services/external_link_service.ts` (< 8 KB, 0 external SDKs):
+   - Reuse `isSafeExternalUrl` + `resolveAndValidateHostDns` from `functions/services/ssrf_service.ts` (`https:` and `port === '' || port === '443'`, no credentials, no bare IPs/localhost, block `*.pages.dev`, `codegame.shop`).
+   - Guard single-object `lookupIdentifierRisk` with `isPepperSaltConfigured(env)` (`idType: 'DOMAIN'`), returning `400 SCAM_DOMAIN_BLOCKED` + `security_logs` on scam domains without throwing `ScamRiskConfigError` when `PEPPER_SALT` is unset.
+   - Hard-block blind shorteners (`bit.ly`, `bitly.com`, `tinyurl.com`, `t.co`, `cutt.ly`, `rebrand.ly`, `is.gd`, `v.gd`, `ow.ly`, `rb.gy`, `shorturl.at`, `tiny.cc`, `lnkd.in`, `goo.gl`) with `400 BLIND_SHORTENER_NOT_ALLOWED`.
+   - Exact hostname suffix matching (`host === d || host.endsWith('.' + d)`) across `SHOPEE`, `AMAZON`, `TIKTOK_SHOP`, `LAZADA`, `TIKI`, `ALIEXPRESS`, `EBAY`, `ETSY`, `GUMROAD`, `LEMON_SQUEEZY`, `STEAM`, `GOOGLE_PLAY`, `APP_STORE`, and `OTHER_EXTERNAL`.
+   - Resolve `OFFICIAL_MARKETPLACE_SHORTENERS` up to 3 hops (`redirect: 'manual'`, `AbortSignal.timeout(2500)`, `res.body?.cancel()`), blocking mismatched/unsafe targets (`400 SHORTLINK_DESTINATION_MISMATCH`) with soft fallback on CDN `403`/`429`/`5xx`/timeout and injectable mocks for offline tests.
 
-4. Cập nhật luồng sản phẩm, kiểm duyệt & khóa đủ 6 cửa giao dịch nội sàn (tuân thủ `ISSUE-424` kiểm Auth/RBAC `401/403` TRƯỚC):
-   - Tại `seller/products/index.ts` (`L433`) & `[id].ts` (`L431`) (và `/api/mcp/seller` nếu có): lưu đồng bộ `seller_products.fulfillment_mode = 'EXTERNAL_LINK'`, `seller_products.delivery_type = 'EXTERNAL'` VÀ `seller_product_digital_configs.delivery_mode = 'EXTERNAL_LINK'`, luôn tự tính `external_platform`/`external_domain` ở Server (bỏ qua nhãn từ client), giữ bắt buộc `price_core > 0`, ép `resell_enabled = 0` (và `rfq_enabled = 0` nếu cột tồn tại). Khi Seller đổi một sản phẩm cũ ở `[id].ts#L431` từ `EXTERNAL_LINK` quay về mode giao nội sàn thì xóa sạch `external_url = NULL, external_platform = NULL, external_domain = NULL` đồng thời đặt lại `delivery_type` chuẩn (`'AUTO'`/`'MANUAL'`). Đảm bảo nhánh `GET` của chủ shop trả đủ `external_url`, `external_platform`, `external_domain`, `outbound_click_count` để mở form sửa. Mọi sản phẩm `OTHER_EXTERNAL` hoặc sản phẩm `EXTERNAL_LINK` của shop `TRIAL` bắt buộc vào `status = 'PENDING_REVIEW'` (giới hạn tối đa 5 sản phẩm `EXTERNAL_LINK` trên shop `TRIAL`).
-   - Tại `gemini_ai_service.ts` (`L1463`): khi `fulfillment_mode === 'EXTERNAL_LINK'`, miễn trừ `OFF_PLATFORM_LURE` riêng cho việc nhắc tên sàn đích, nhưng VẪN CHẶN CỨNG SĐT/Zalo/Telegram/STK ngân hàng cá nhân trong mô tả.
-   - Khóa cứng `EXTERNAL_LINK` tại: `seller-orders/multi.ts` (`409 EXTERNAL_LISTING_REDIRECT_ONLY` kèm `outbound_path`), `seller-orders/index.ts` (`409`), `cart/items/index.ts` (`POST` trả `409`), `cart/items/[id].ts` (`PUT` trả `409`), `cart/sync.ts` + `loadLiveProductsMap` trong `cart/index.ts` (`L50`, lọc bỏ êm các ID `EXTERNAL_LINK` để không làm gãy giỏ hàng còn lại), `seller/products/[id]/resell.ts` (`400 EXTERNAL_LINK_RESELL_FORBIDDEN`), `seller/deal-hunter/offers.ts` (`400`) và Buyer MCP `create_direct_order` (nếu có).
-   - Xuất `fulfillment_mode`, `external_platform`, `external_domain` (KHÔNG xuất `external_url` thô vào `/api/sync-lite` để giữ Lean ~49 KB; giữ `stock_quantity = 0` đúng kho thật) ở **cả 2 câu query** (`L7955–8029` và query fallback `L8147–8158`) của `loadAllStoreProductsD1` (`d1_service.ts`), cùng `products/index.ts`, `products/[id].ts`, `stores/[slug]/products.ts`; mở rộng `search_service.ts` (gọi qua `GET /api/search` tại `customer_experience_routes.ts#L402`) tìm kiếm `seller_products` có `UPPER(sp.status) = 'APPROVED' AND COALESCE(sp.is_paused,0) = 0 AND sp.deleted_at IS NULL` + lọc `?external_platform=...`.
-   - Bổ sung `await bumpCatalogEpoch(env.DB)` vào đủ cả 4 route Admin (`admin/seller-products/[id]/approve.ts`, `reject.ts`, `admin/sellers/[id]/suspend.ts`, `unsuspend.ts`) và khi pause/unpause/delete ở `seller/products/[id].ts`.
+4. Update product creation/edit, moderation, and lock all 6 transaction gates (`ISSUE-424` Auth/RBAC `401/403` FIRST):
+   - In `seller/products/index.ts` (`L433`) & `[id].ts` (`L431`) (and `/api/mcp/seller` if present): sync `fulfillment_mode = 'EXTERNAL_LINK'`, `delivery_type = 'EXTERNAL'`, and `delivery_mode = 'EXTERNAL_LINK'`, compute `external_platform`/`external_domain` server-side, require `price_core > 0`, force `resell_enabled = 0` (`rfq_enabled = 0` if present). On mode revert in `[id].ts#L431`, clear `external_* = NULL` and restore `delivery_type` (`'AUTO'`/`'MANUAL'`). Return full `external_*` + `outbound_click_count` on owner `GET`. Force `PENDING_REVIEW` on `OTHER_EXTERNAL` and `TRIAL` shops (cap `5` per `TRIAL` shop).
+   - In `gemini_ai_service.ts` (`L1463`): exempt target marketplace mentions from `OFF_PLATFORM_LURE` while STILL blocking personal phone/Zalo/Telegram/bank details.
+   - Lock `EXTERNAL_LINK` across `seller-orders/multi.ts` (`409` + `outbound_path`), `seller-orders/index.ts` (`409`), `cart/items/index.ts` (`409`), `cart/items/[id].ts` (`409`), `cart/sync.ts` + `loadLiveProductsMap` (`cart/index.ts#L50`, graceful strip), `seller/products/[id]/resell.ts` (`400`), `seller/deal-hunter/offers.ts` (`400`), and Buyer MCP `create_direct_order` (if present).
+   - Expose `fulfillment_mode`, `external_platform`, `external_domain` (NEVER raw `external_url` in `/api/sync-lite`; keep `stock_quantity = 0`) in **both queries** (`L7955-8029` and fallback `L8147-8158`) of `loadAllStoreProductsD1`, plus `products/index.ts`, `products/[id].ts`, `stores/[slug]/products.ts`; extend `search_service.ts` (`GET /api/search` in `customer_experience_routes.ts#L402`) with `?external_platform=...`.
+   - Call `await bumpCatalogEpoch(env.DB)` in all 4 Admin routes (`approve.ts`, `reject.ts`, `suspend.ts`, `unsuspend.ts`) and Seller pause/unpause/delete in `seller/products/[id].ts`.
 
-5. Mở `GET` & `HEAD /api/out/:productId` trong `functions/_worker.ts` **phía trước khối chốt chặn catch-all `404` cho `/api*` (`Endpoint not found`, quanh `L2677–2678`)** (không nhận `?url=`): chỉ chuyển hướng khi `sp.fulfillment_mode = 'EXTERNAL_LINK' AND UPPER(sp.status) = 'APPROVED' AND COALESCE(sp.is_paused,0) = 0 AND sp.deleted_at IS NULL` VÀ `UPPER(s.status) IN ('ACTIVE','TRIAL') AND COALESCE(s.fraud_banned,0) = 0 AND COALESCE(s.is_vacation,0) = 0 AND s.deleted_at IS NULL` (cache qua `caches.default` gắn `catalogEpoch`); áp `edge_rate_limit_service.ts`; chỉ cộng `outbound_click_count` qua `ctx.waitUntil` khi là `GET` thật của người dùng (bỏ qua `HEAD`, header `Purpose/Sec-Purpose: prefetch`, và `User-Agent` bot/preview Telegram/Zalo/Facebook/curl); trả `302` kèm `Cache-Control: private, no-store`, `Referrer-Policy: strict-origin`, `X-Robots-Tag: noindex, nofollow`.
+5. Expose `GET` & `HEAD /api/out/:productId` in `functions/_worker.ts` **ahead of `/api*` `404` (`Endpoint not found`, around `L2677-2678`)** (no `?url=`): verify active approved product & shop, cache via `caches.default` + `catalogEpoch`, rate limit, increment `outbound_click_count` via `ctx.waitUntil` only on genuine non-bot/non-prefetch `GET`, return `302` with `Cache-Control: private, no-store`, `Referrer-Policy: strict-origin`, `X-Robots-Tag: noindex, nofollow`.
 
-6. Viết bộ test đầy đủ trên `createProdSchemaD1Harness()` kiểm chứng toàn bộ các nhánh trên (bao gồm cả 2 trường hợp có và không có `PEPPER_SALT` với `scam_risk_service.ts`, chặn `shopee.vn.evil.com`/`bit.ly`/cổng `8443`, fallback shortlink `403`, xóa `external_* = NULL` + khôi phục `delivery_type` khi đổi mode ngược lại, khóa `cart/items/*` + lọc êm `cart/sync.ts`, lọc bot prefetch, và cả `approve.ts` lẫn `suspend.ts` cập nhật tức thì `/api/out/:id` nhờ `bumpCatalogEpoch`). Chạy đủ `npm run test:quiet` xanh toàn bộ rồi báo cáo gọn 6 mục.
+6. Add full tests on `createProdSchemaD1Harness()` covering all branches, run `npm run test:quiet` to 100% pass, and submit a concise 6-item report.
 ```
 
-### Mẫu 9B — Đợt 6.2: Giao diện Seller Portal (Giữ nguyên 17 Tab), Mặt tiền Storefront, `dataService.ts` (`snake_case`) & 6 Ngôn ngữ + CDP
+### Template 9B -- Batch 6.2: Seller Portal UI (17 Tabs Preserved), Storefront, `dataService.ts` (`snake_case`) & 6 Locales + CDP
 
 ```text
-Đảm bảo Đợt 6.1 đã PASS sạch và `DIRTY_FILES=0`. Đọc `docs/MASTER_PLAN_47WEB.md` (Phần III — Chặng 6; hoặc `docs/PLAN_CH6_EXTERNAL_LINKS.md` nếu có) và triển khai tầng Frontend + Đa ngôn ngữ cho tính năng Liên kết sàn ngoài (`EXTERNAL_LINK`):
+Verify Batch 6.1 passed cleanly and `DIRTY_FILES=0`. Read `docs/MASTER_PLAN_47WEB.md` (Part III -- Stage 6; or `docs/PLAN_CH6_EXTERNAL_LINKS.md`) and implement the Frontend + Multilingual layer for External Marketplace Link Listings (`EXTERNAL_LINK`):
 
-1. Tạo `src/utils/externalLinkClassifier.ts` dùng chung quy tắc khớp hậu tố hostname với `external_link_service.ts` để preview huy hiệu sàn tức thì (`0ms`), và cập nhật `src/services/dataService.ts` (`L3150–3166`):
-   - Ánh xạ đầy đủ `fulfillment_mode` / `fulfillmentMode`, `external_platform` / `externalPlatform`, `external_domain` / `externalDomain`, `outbound_click_count` / `outboundClickCount`.
-   - Trong `.sort()` (`L3157–3162`), bắt buộc kiểm tra an toàn cả `snake_case` gốc từ `/api/sync-lite` lẫn `camelCase`: `String(a.fulfillment_mode || (a as any).fulfillmentMode || '').toUpperCase() === 'EXTERNAL_LINK'` để luôn xếp sản phẩm `EXTERNAL_LINK` ngang nhóm còn hàng (không bị `undefined` đẩy xuống đáy danh sách dù `stock_quantity === 0`, và không bịa số tồn kho giả).
+1. Create `src/utils/externalLinkClassifier.ts` matching `external_link_service.ts` suffix rules for `0ms` badge preview, and update `src/services/dataService.ts` (`L3150-3166`):
+   - Map `fulfillment_mode` / `fulfillmentMode`, `external_platform` / `externalPlatform`, `external_domain` / `externalDomain`, and `outbound_click_count` / `outboundClickCount`.
+   - In `.sort()` (`L3157-3162`), inspect both raw `snake_case` and `camelCase`: `String(a.fulfillment_mode || (a as any).fulfillmentMode || '').toUpperCase() === 'EXTERNAL_LINK'` so external listings sort alongside in-stock items despite `stock_quantity === 0`.
 
-2. Cập nhật `src/components/seller/SellerProductEditorModal.tsx` (`L137–140`, `L300–332`) và `src/components/seller/SellerCenterView.tsx` (BẮT BUỘC giữ nguyên `ALL_SELLER_TABS.length === 17` để bảo toàn `scripts/tests/test_seller_portal_standalone.ts`):
-   - Tại `L137–140` (khởi tạo form khi bấm Sửa sản phẩm cũ): khôi phục đúng mode `'EXTERNAL_LINK'` và nạp lại `external_url` đã lưu của sản phẩm để Seller chỉnh sửa không bị reset nhầm về `'AUTO_VAULT'`.
-   - Khi chọn `EXTERNAL_LINK` (`L300–332`), gửi đồng bộ `fulfillment_mode: 'EXTERNAL_LINK'`, `delivery_type: 'EXTERNAL'` và `delivery_mode: 'EXTERNAL_LINK'`, ẩn khung nạp kho mã `AUTO_VAULT`/`INVENTORY` và khóa nút Resell; hiện ô nhập URL `https://...` kèm huy hiệu "Tự động nhận diện: [Tên Sàn] (`domain`)" ở chế độ readonly (báo lỗi ngay nếu dán `http://`, cổng lạ hoặc `bit.ly`/`tinyurl.com`; ghi chú rõ nếu thuộc `OTHER_EXTERNAL` sẽ chờ Admin duyệt); đổi nhãn giá thành "Giá niêm yết tham khảo" (vẫn yêu cầu `> 0`).
-   - Hiển thị huy hiệu sàn ngoài + lượt click rời sàn (`outbound_click_count`) trên bảng sản phẩm của Seller.
+2. Update `src/components/seller/SellerProductEditorModal.tsx` (`L137-140`, `L300-332`) and `src/components/seller/SellerCenterView.tsx` (PRESERVE `ALL_SELLER_TABS.length === 17` for `scripts/tests/test_seller_portal_standalone.ts`):
+   - At `L137-140`: restore `'EXTERNAL_LINK'` mode and saved `external_url` on edit.
+   - At `L300-332`: submit `fulfillment_mode: 'EXTERNAL_LINK'`, `delivery_type: 'EXTERNAL'`, `delivery_mode: 'EXTERNAL_LINK'`, hide `AUTO_VAULT`/`INVENTORY` controls, disable Resell, render `https://...` URL input with readonly auto-detected badge (warning on `http://`, non-443 ports, `bit.ly`/`tinyurl.com`, and `OTHER_EXTERNAL` Admin review), relabel price to "Reference Listed Price" (`> 0`).
+   - Show external platform badge + `outbound_click_count` on Seller product table.
 
-3. Cập nhật mặt tiền công khai tại `src/components/mall/UniversalMallView.tsx` (`L652`), `src/components/seller/PublicStoreView.tsx` và `src/components/ProductDetailModal.tsx` (`L471–473`) cho mọi khách truy cập không bắt buộc đăng nhập:
-   - Luôn xét `fulfillment_mode === 'EXTERNAL_LINK'` ưu tiên cao nhất trước `delivery_type`; hiển thị Huy hiệu Sàn nổi bật (`Shopee`, `Amazon`, `TikTok Shop`, `Lazada`, `Tiki`, `AliExpress`, `Steam`, `Gumroad`... hoặc `Web ngoài`) kèm tên miền đích (`↗ shopee.vn`) thay cho nhãn đếm tồn kho mã số hoặc nhãn giao tự động, tuyệt đối không báo "Hết hàng" khi `stock_quantity === 0`.
-   - Thêm dải Chip lọc nhanh theo Nguồn / Sàn (`Tất cả`, `Mua trực tiếp trên sàn`, cùng các sàn ngoài đang thực sự có ít nhất `1` sản phẩm hiển thị — tự ẩn sàn có `0` sản phẩm để gọn đẹp trên Mobile `390x844`).
-   - Thay cụm nút Thêm vào giỏ / Mua nội sàn của sản phẩm `EXTERNAL_LINK` bằng nút mở liên kết ngoài (`Mua tại Shopee ↗` / `Xem trên Amazon ↗`...) trỏ tới `/api/out/${product.id}` với `target="_blank" rel="noopener noreferrer nofollow sponsored"` (khách vãng lai bấm mở ngay không bắt đăng nhập). Riêng với `OTHER_EXTERNAL`, bật hộp xác nhận gọn 1 chạm báo rõ tên miền đích trước khi mở tab mới.
+3. Update public storefront (`src/components/mall/UniversalMallView.tsx` `L652`, `src/components/seller/PublicStoreView.tsx`, `src/components/ProductDetailModal.tsx` `L471-473`) for unauthenticated guests:
+   - Prioritize `fulfillment_mode === 'EXTERNAL_LINK'` ahead of `delivery_type`; display Platform Badge + domain (`-> shopee.vn`) instead of inventory counts, never showing "Out of stock" for `stock_quantity === 0`.
+   - Add Source/Platform Filter Chips (`All`, `On-Platform Checkout`, plus non-zero external platforms only for compact Mobile `390x844` layout).
+   - Replace Cart/Buy CTA with outbound button (`Buy on Shopee ->`, etc.) pointing to `/api/out/${product.id}` (`target="_blank" rel="noopener noreferrer nofollow sponsored"`), with 1-tap domain confirmation for `OTHER_EXTERNAL`.
 
-4. Khai báo đầy đủ toàn bộ khóa dịch mới vào cả **6 tệp ngôn ngữ** `src/locales/vi.json`, `en.json`, `zh.json`, `th.json`, `lo.json`, `ru.json` (`0` lỗi `npm run check:i18n`, `0` lỗi `npm run check:locale-parity`, `0` lỗi TypeScript mới).
+4. Add all new keys across all **6 locale files** `src/locales/vi.json`, `en.json`, `zh.json`, `th.json`, `lo.json`, `ru.json` (`0` `npm run check:i18n`, `0` `npm run check:locale-parity`, `0` new TS errors).
 
-5. Chạy đủ `npm run test:quiet` (xác nhận cả `test_seller_portal_standalone.ts` PASS), `npm run check:i18n`, `npm run check:locale-parity`, kiểm tra ngân sách `dist/_worker.js` (< 8.20 MiB) và kiểm chứng trực quan bằng Chrome DevTools MCP ở cả Desktop `1366x768` & Mobile `390x844` trên `/` (VI) và `/en/` (EN) không có lỗi cắt chữ, lỗi font hay trùng SVG trước khi báo cáo chuẩn 6 mục.
+5. Run `npm run test:quiet` (`test_seller_portal_standalone.ts` PASS), `npm run check:i18n`, `npm run check:locale-parity`, check `dist/_worker.js` (< 8.20 MiB), visually verify via Chrome DevTools MCP (`1366x768` & `390x844`, `/` & `/en/`) with zero clipping, font corruption, or duplicate SVGs, and submit a concise 6-item report.
 ```

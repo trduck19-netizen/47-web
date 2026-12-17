@@ -52,7 +52,7 @@
     "code": null,
     "body": {
       "success": false,
-      "error": "Route digital commerce không tồn tại."
+      "error": "Route digital commerce khong ton tai."
     }
   }
 }

@@ -28,7 +28,7 @@ Multi-industry e-commerce marketplace and digital utility platform built on **Cl
    - **Cloudflare Queues (`scam-risk-sync-queue`)**: Asynchronous shop risk score synchronization via `workers/scam-sync-worker.ts` (with DLQ `scam-risk-sync-dlq`).
 
 5. **Testing & Engineering Guardrails (`scripts/`)**
-   - **`123+` automated test suites** (`node --import tsx`) running against real C-engine `node:sqlite` initialized from `schema/d1_prod_schema.sql`.
+   - **`125` automated test suites** (`node --import tsx`) running against real C-engine `node:sqlite` initialized from `schema/d1_prod_schema.sql`.
    - **10-Gate Clean-Worktree Release Verification** (`scripts/run-release-verification.mjs`) & CI/CD Auto-Rollback (`.github/workflows/ci-deploy-pages.yml`) integrating `check:i18n`, `check:no-vietnamese`, `check:hooks`, `check:locale-parity`, `check:lean`, `check:rule10`, `tsc:ratchet`, `check:log-hygiene`, `check:report-integrity`, and `check:guardrails`.
 
 ---

@@ -202,21 +202,21 @@ EXIT_CODE: 0
         "id": "sec_mwllymrl_37hsuy",
         "action": "ORDER_QR_CREATED",
         "target_id": "ORD-QR-MWLLYMOQ-WRBO",
-        "details": "{\"orderId\":\"ORD-QR-MWLLYMOQ-WRBO\",\"productId\":\"prd_1794975320713_7sbga\",\"productTitle\":\"[TEST] Sản phẩm thử nghiệm thanh toán SePay Universal Mall\",\"quantity\":1,\"totalAmount\":2000,\"expiresAt\":\"2026-11-18T04:30:22.237Z\",\"reservedCodeCount\":0}",
+        "details": "{\"orderId\":\"ORD-QR-MWLLYMOQ-WRBO\",\"productId\":\"prd_1794975320713_7sbga\",\"productTitle\":\"[TEST] San pham thu nghiem thanh toan SePay Universal Mall\",\"quantity\":1,\"totalAmount\":2000,\"expiresAt\":\"2026-11-18T04:30:22.237Z\",\"reservedCodeCount\":0}",
         "created_at": "2026-11-18 04:15:22"
       },
       {
         "id": "sec_mwlltpl0_x1iedv",
         "action": "ORDER_QR_CREATED",
         "target_id": "ORD-QR-MWLLTPII-05QY",
-        "details": "{\"orderId\":\"ORD-QR-MWLLTPII-05QY\",\"productId\":\"prd_1794975090870_w27na\",\"productTitle\":\"[TEST] Sản phẩm thử nghiệm thanh toán SePay Universal Mall\",\"quantity\":1,\"totalAmount\":2000,\"expiresAt\":\"2026-11-18T04:26:32.616Z\",\"reservedCodeCount\":0}",
+        "details": "{\"orderId\":\"ORD-QR-MWLLTPII-05QY\",\"productId\":\"prd_1794975090870_w27na\",\"productTitle\":\"[TEST] San pham thu nghiem thanh toan SePay Universal Mall\",\"quantity\":1,\"totalAmount\":2000,\"expiresAt\":\"2026-11-18T04:26:32.616Z\",\"reservedCodeCount\":0}",
         "created_at": "2026-11-18 04:11:32"
       },
       {
         "id": "sec_mwllb4g4_sjpmef",
         "action": "ORDER_QR_CREATED",
         "target_id": "ORD-QR-MWLLB47Q-427F",
-        "details": "{\"orderId\":\"ORD-QR-MWLLB47Q-427F\",\"productId\":\"prd_1794974223597_eu7zp\",\"productTitle\":\"[TEST] Sản phẩm thử nghiệm thanh toán SePay Universal Mall\",\"quantity\":1,\"totalAmount\":2000,\"expiresAt\":\"2026-11-18T04:12:05.417Z\",\"reservedCodeCount\":0}",
+        "details": "{\"orderId\":\"ORD-QR-MWLLB47Q-427F\",\"productId\":\"prd_1794974223597_eu7zp\",\"productTitle\":\"[TEST] San pham thu nghiem thanh toan SePay Universal Mall\",\"quantity\":1,\"totalAmount\":2000,\"expiresAt\":\"2026-11-18T04:12:05.417Z\",\"reservedCodeCount\":0}",
         "created_at": "2026-11-18 03:57:05"
       }
     ],

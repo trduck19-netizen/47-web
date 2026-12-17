@@ -72,15 +72,15 @@
           "🏷️Digital Entertainment & Top-Up"
         ],
         "viStoreCategoryTabLabels": [
-          "📦Tất cả gói",
-          "📦Gói nạp",
-          "🎫Thẻ tháng / Pass",
+          "📦Tat ca goi",
+          "📦Goi nap",
+          "🎫The thang / Pass",
           "🎁Code VIP",
-          "🎮Tài khoản",
-          "🏷️Hàng số",
-          "🏷️Thời trang & Phụ kiện",
-          "🏷️Dịch vụ số",
-          "🏷️Giải trí số & Thẻ nạp"
+          "🎮Tai khoan",
+          "🏷️Hang so",
+          "🏷️Thoi trang & Phu kien",
+          "🏷️Dich vu so",
+          "🏷️Giai tri so & The nap"
         ],
         "enDigitalGoodsTabCount": 1,
         "viDigitalGoodsTabCount": 1,
@@ -131,7 +131,7 @@
       },
       "m6": {
         "pass": true,
-        "viModalBadge": "Đã xác minh",
+        "viModalBadge": "Da xac minh",
         "enModalBadge": "Verified"
       }
     },

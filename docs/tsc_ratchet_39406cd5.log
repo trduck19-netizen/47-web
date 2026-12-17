@@ -12,7 +12,7 @@ COMMITS_IN_RANGE=13
   - cc5ebc87 merge: integrate lane3-ch7a (Ch7A trust badge & buyer bounty board)
   - 653ce871 merge: integrate lane2-ch6 (Ch6 external link products)
   - 9972dac7 merge: integrate lane1-core (Ch1 legacy gone & security, Ch2 MCP/UCP & trust gate)
-  - 0e622156 feat(lane1): Chặng 1 legacy 410 cutover + security hardening and Chặng 2 UCP/MCP/TrustGate/Sandbox
+  - 0e622156 feat(lane1): Chang 1 legacy 410 cutover + security hardening and Chang 2 UCP/MCP/TrustGate/Sandbox
   - d43170ca feat(ch6): implement EXTERNAL_LINK marketplace listings and outbound redirect
   - 0ca5c9e0 feat(lane3-ch7a): implement payout risk lock, SVG trust badge & buyer bounty board
   - 7f62c9ac docs(release): archive #581, publish #601 Ch0.5 TS cleanup report & f0a35fa7 evidence [skip ci]

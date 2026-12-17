@@ -8,11 +8,11 @@
 - EN (/en/admin#/scam-risk): html/body width = 1269.6px <= 1366px | main = 1013.6px | Queue table = 930.4px <= 932px | Assessments table = 930.4px <= 932px (0px horizontal overflow)
 
 ## Functional Checks Verified in Chrome
-1. Config header status: PEPPER_SALT Active ("Đã kích hoạt"), 329 official VietQR/NAPAS bank aliases, 19/19 active shops assessed (14 real SAFE + 5 synthetic TEST shops).
+1. Config header status: PEPPER_SALT Active ("Da kich hoat"), 329 official VietQR/NAPAS bank aliases, 19/19 active shops assessed (14 real SAFE + 5 synthetic TEST shops).
 2. Tier Breakdown initial: SAFE: 15, CAUTION: 1 (TEST-Shop-Caution score 37), HIGH: 1 (TEST-Shop-High score 73), BLOCKED: 2 (TEST-Shop-BanSrc & TEST-Shop-Blocked via INTERNAL_BAN_LINK).
-3. Queue Override Action: Clicked CLEARED ("Gỡ Cảnh Báo") on TEST-Shop-High -> HTTP 200 -> Queue status updated to CLEARED, risk score dropped to SAFE (0), breakdown updated to SAFE: 16, HIGH: 0.
-4. Hashed Lookup ("Tra Cứu Định Danh Băm"): Looked up BANK_ACCOUNT 999000904 + MBBank -> HTTP 200 -> returned BIN 970422, masked 970422:••••0904, SHA-256 hash v1, and BOTH links: TEST-Shop-Blocked (is_active=1 ACTIVE) + TEST-Shop-BanSrc (is_active=0 Unlinked History, FRAUD BANNED).
-5. Bulk CSV Import ("Import CSV Hàng Loạt"): Loaded synthetic sample CSV -> HTTP 200 -> Total: 4, Imported: 3, Updated: 0, Skipped (missing bank): 1, Invalid: 0.
+3. Queue Override Action: Clicked CLEARED ("Go Canh Bao") on TEST-Shop-High -> HTTP 200 -> Queue status updated to CLEARED, risk score dropped to SAFE (0), breakdown updated to SAFE: 16, HIGH: 0.
+4. Hashed Lookup ("Tra Cuu Dinh Danh Bam"): Looked up BANK_ACCOUNT 999000904 + MBBank -> HTTP 200 -> returned BIN 970422, masked 970422:••••0904, SHA-256 hash v1, and BOTH links: TEST-Shop-Blocked (is_active=1 ACTIVE) + TEST-Shop-BanSrc (is_active=0 Unlinked History, FRAUD BANNED).
+5. Bulk CSV Import ("Import CSV Hang Loat"): Loaded synthetic sample CSV -> HTTP 200 -> Total: 4, Imported: 3, Updated: 0, Skipped (missing bank): 1, Invalid: 0.
 6. Bilingual Switch (/en/admin#/scam-risk): UI headers, KPIs, buttons, and table columns switched to English cleanly.
 7. Console / API Errors: 0 HTTP 500s across /api/admin/scam-risk/*; 0 module console errors (1 pre-existing CSP inline-style log from sync-bridge).
 

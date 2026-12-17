@@ -91,7 +91,7 @@
 2026-12-04T04:03:54.4951430Z > universal-commerce-platform@1.0.0 test:products
 2026-12-04T04:03:54.4951919Z > tsx scripts/tests/test_products_primary_select.ts
 2026-12-04T04:03:54.4952173Z 
-2026-12-04T04:03:54.7378596Z [Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
+2026-12-04T04:03:54.7378596Z [Migration 0044] Rebuild seller_disputes thanh cong: 1 -> 1 dong.
 2026-12-04T04:03:54.7430643Z {
 2026-12-04T04:03:54.7431596Z   "status": 200,
 2026-12-04T04:03:54.7432079Z   "item": {
@@ -154,7 +154,7 @@
 2026-12-04T04:03:55.5491867Z > universal-commerce-platform@1.0.0 test:sync-epoch
 2026-12-04T04:03:56.3436912Z > tsx scripts/tests/test_catalog_epoch_sync.ts
 2026-12-04T04:03:56.3437254Z 
-2026-12-04T04:03:56.3437773Z [Migration 0044] Rebuild seller_disputes thành công: 1 -> 1 dòng.
+2026-12-04T04:03:56.3437773Z [Migration 0044] Rebuild seller_disputes thanh cong: 1 -> 1 dong.
 2026-12-04T04:03:56.3837995Z {
 2026-12-04T04:03:56.3838591Z   "suite": "test_catalog_epoch_sync",
 2026-12-04T04:03:56.3839069Z   "total": 93,
@@ -167,12 +167,12 @@
 2026-12-04T04:03:56.5352635Z > tsx scripts/tests/test_intershop_affiliate.ts
 2026-12-04T04:03:56.5353056Z 
 2026-12-04T04:03:56.8703677Z 
-2026-12-04T04:03:56.8704496Z [Inter-Shop Affiliate Mảnh 1 Test Suite]
+2026-12-04T04:03:56.8704496Z [Inter-Shop Affiliate Manh 1 Test Suite]
 2026-12-04T04:03:56.8729284Z   PASS: 1. DEFAULT_MARKETPLACE_CONFIG enables inter-shop affiliate & requires Admin approval by default
 2026-12-04T04:03:56.8960184Z   PASS: 2. PUT /api/admin/seller-config updates affiliate params freely & preserves false/0 values
 2026-12-04T04:03:56.8963359Z   PASS: 3. calculate3WaySplit uses dynamic Admin digital/physical fee rates & sums 100% to sellingPrice
 2026-12-04T04:03:56.9108104Z   PASS: 4. syncAffiliatePriceAndStock handles RESELL_PARAM_CHANGE (MAP update + ANTI_LOSS_PAUSED + recovery)
-2026-12-04T04:03:56.9174779Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:56.9174779Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:03:56.9249481Z   PASS: 5. PUT /api/seller/products/:id/resell recognizes lowercase "physical" & uses dynamic Admin fee
 2026-12-04T04:03:56.9301388Z   PASS: 6. Partnership approval enforces PENDING_ADMIN when affiliate_require_admin_approval=true (default)
 2026-12-04T04:03:56.9489323Z   PASS: 7. POST /api/seller-orders blocks ANTI_LOSS_PAUSED & fulfills both digital and physical inter-shop orders with dynamic fees
@@ -186,17 +186,17 @@
 2026-12-04T04:03:56.9855659Z   PASS: 15. Admin POST /api/admin/affiliate/partnerships & PATCH /api/admin/affiliate/listings/:id
 2026-12-04T04:03:56.9934943Z   PASS: 16. Seller Self-Service Webhooks: tenant isolation (403 cross-shop), SSRF, fail-closed, events mapping & webhookId test
 2026-12-04T04:03:56.9953255Z   PASS: 17. GET /api/seller/affiliate/orders: 3-way payout breakdown, full escrow_status mapping & zero code/email leakage
-2026-12-04T04:03:56.9959974Z   PASS: 18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Mảnh 2 routes
-2026-12-04T04:03:57.1321867Z   PASS: 19. Mảnh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue
+2026-12-04T04:03:56.9959974Z   PASS: 18. Rule 8 hasScope(INTERSHOP_AFFILIATE_MANAGE) & PA1 shouldBumpCatalogEpoch for Manh 2 routes
+2026-12-04T04:03:57.1321867Z   PASS: 19. Manh 4 E2E 2-shop full lifecycle: request -> PENDING_ADMIN -> Admin APPROVED -> 1-time rawKey -> catalog -> assign -> PUT edit -> webhook -> checkout -> 3-way orders & partners seller_orders revenue
 2026-12-04T04:03:57.1383524Z   PASS: 20. Rule 12 Dictionary Symmetry for sellerAffiliate, intershopAffiliate, sellerCenter & apiKeys (vi.json == en.json)
 2026-12-04T04:03:57.1386612Z   PASS: 21. Regression guard (#61): functions/api/seller/affiliate/partners/index.ts queries FROM seller_orders (never FROM orders)
 2026-12-04T04:03:57.1387227Z 
-2026-12-04T04:03:57.1387618Z [Inter-Shop Affiliate Mảnh 1+2+4 Summary] Passed: 21, Failed: 0
+2026-12-04T04:03:57.1387618Z [Inter-Shop Affiliate Manh 1+2+4 Summary] Passed: 21, Failed: 0
 2026-12-04T04:03:57.3359013Z 
 2026-12-04T04:03:57.3360037Z > universal-commerce-platform@1.0.0 test:seller-sepay
 2026-12-04T04:03:57.3361494Z > tsx scripts/tests/test_seller_direct_sepay.ts
 2026-12-04T04:03:57.3362077Z 
-2026-12-04T04:03:57.6692796Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:57.6692796Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:03:57.6971260Z {
 2026-12-04T04:03:57.6971639Z   "suite": "test_seller_direct_sepay",
 2026-12-04T04:03:57.6972037Z   "total": 34,
@@ -221,7 +221,7 @@
 2026-12-04T04:03:58.7681499Z 
 2026-12-04T04:03:58.9948667Z   PASS | normalizeBrandIdentity auto-derives shortName, sellerPortalName, adminPortalName, aiBrandName & sanitizes XSS
 2026-12-04T04:03:58.9951541Z   PASS | normalizeBrandIdentity allows blank brandBadge to hide header badge
-2026-12-04T04:03:59.0049584Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:59.0049584Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:03:59.0087618Z   PASS | saveBrandIdentity persists wcg_brand_identity_v1, mirrors wcg_admin_content_v4, renames Official Store & bumps CatalogEpoch
 2026-12-04T04:03:59.0089074Z   PASS | extractBrandFromSettingsMap falls back gracefully to wcg_admin_content_v4 when wcg_brand_identity_v1 absent
 2026-12-04T04:03:59.0092700Z   PASS | buildDynamicManifestJson & serializeBrandForInlineScript reflect new brand and escape HTML safely
@@ -238,7 +238,7 @@
 2026-12-04T04:03:59.2052703Z > universal-commerce-platform@1.0.0 test:seller-10img
 2026-12-04T04:03:59.2053255Z > tsx scripts/tests/test_multi_industry_seller_10_images.ts
 2026-12-04T04:03:59.2053521Z 
-2026-12-04T04:03:59.6555728Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:03:59.6555728Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:03:59.9019545Z {
 2026-12-04T04:03:59.9020469Z   "suite": "test_multi_industry_seller_10_images",
 2026-12-04T04:03:59.9022189Z   "total": 18,
@@ -250,7 +250,7 @@
 2026-12-04T04:04:00.0481500Z > universal-commerce-platform@1.0.0 test:messaging
 2026-12-04T04:04:00.0482010Z > tsx scripts/tests/test_messaging_platform.ts
 2026-12-04T04:04:00.0482250Z 
-2026-12-04T04:04:00.5780056Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:00.5780056Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:00.8893047Z PASS | epoch_excluded_for_chat_routes | actual=true | expected=true
 2026-12-04T04:04:00.8894266Z PASS | rule8_messages_manage_and_oversight_scopes_registered | actual=true | expected=true
 2026-12-04T04:04:00.8895254Z PASS | buyer_unread_summary_200_no_store | actual=true | expected=true
@@ -278,7 +278,7 @@
 2026-12-04T04:04:01.0131369Z > universal-commerce-platform@1.0.0 test:daily-billing
 2026-12-04T04:04:01.0132014Z > tsx scripts/tests/test_daily_billing_sepay.ts
 2026-12-04T04:04:01.0132256Z 
-2026-12-04T04:04:01.5279153Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:01.5279153Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:02.0722146Z PASS | catalog_epoch_excludes_billing_and_cron | actual=true | expected=true
 2026-12-04T04:04:02.0722852Z PASS | direct_sepay_required_before_enabling_daily_billing | actual=true | expected=true
 2026-12-04T04:04:02.0724935Z PASS | direct_sepay_enabled_allows_daily_billing | actual=true | expected=true
@@ -312,7 +312,7 @@
 2026-12-04T04:04:02.1961574Z > universal-commerce-platform@1.0.0 test:trust
 2026-12-04T04:04:02.1962368Z > tsx scripts/tests/test_trust_reputation.ts
 2026-12-04T04:04:02.1962762Z 
-2026-12-04T04:04:02.4925337Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:02.4925337Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:02.5233683Z [Heal order error] table orders has no column named product_id
 2026-12-04T04:04:02.7442392Z PASS: Migration 0063 creates trust_score_logs table
 2026-12-04T04:04:02.7443113Z PASS: Default member trust_score is 70
@@ -385,7 +385,7 @@
 2026-12-04T04:04:02.8746628Z > universal-commerce-platform@1.0.0 test:vouchers-p1
 2026-12-04T04:04:02.8747145Z > tsx scripts/tests/test_platform_vouchers_phase1.ts
 2026-12-04T04:04:02.8747371Z 
-2026-12-04T04:04:03.1502309Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:03.1502309Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:03.1841513Z [Heal order error] table orders has no column named product_id
 2026-12-04T04:04:03.3846725Z PASS | 0065_migration_recorded | actual=true | expected=true
 2026-12-04T04:04:03.3847674Z PASS | legacy_presets_soft_disabled | actual=[0,0] | expected=[0,0]
@@ -412,7 +412,7 @@
 2026-12-04T04:04:03.5205815Z > universal-commerce-platform@1.0.0 test:vouchers-p2
 2026-12-04T04:04:03.5206618Z > tsx scripts/tests/test_shop_vouchers_phase2.ts
 2026-12-04T04:04:03.5207020Z 
-2026-12-04T04:04:03.8228933Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:03.8228933Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:03.8536734Z [Heal order error] table orders has no column named product_id
 2026-12-04T04:04:04.0405685Z [PASS] 1a. Hidden code <6 chars rejected
 2026-12-04T04:04:04.0406654Z [PASS] 1b. Hidden code blacklist FREE100 rejected
@@ -451,7 +451,7 @@
 2026-12-04T04:04:04.1724495Z > tsx scripts/tests/test_seller_momo_phase1.ts
 2026-12-04T04:04:04.1724714Z 
 2026-12-04T04:04:04.4328531Z --- Running MoMo Business Phase 1 Test Suite (0066_seller_momo_v1) ---
-2026-12-04T04:04:04.5523029Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:04.5523029Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:04.5849160Z PASS | Migration 0066 registered in d1_service.ts
 2026-12-04T04:04:04.5850182Z PASS | seller_momo_config DDL present in d1_service.ts
 2026-12-04T04:04:04.5851363Z PASS | seller_momo_transactions DDL present in d1_service.ts
@@ -513,7 +513,7 @@
 2026-12-04T04:04:04.6992848Z > universal-commerce-platform@1.0.0 test:ai-dot2
 2026-12-04T04:04:04.6993649Z > tsx scripts/tests/test_ai_dot2_automation.ts
 2026-12-04T04:04:04.6994056Z 
-2026-12-04T04:04:04.9862715Z [Migration 0044] Rebuild seller_disputes thành công: 0 -> 0 dòng.
+2026-12-04T04:04:04.9862715Z [Migration 0044] Rebuild seller_disputes thanh cong: 0 -> 0 dong.
 2026-12-04T04:04:04.9947796Z PASS | Migration 0068_ai_automation_v1 registered in d1_service.ts
 2026-12-04T04:04:04.9948875Z PASS | Migration 0068_ai_automation_v1 registered in verify-and-apply-d1-migrations.mjs
 2026-12-04T04:04:04.9949714Z PASS | Rule 8: AI_AUTOMATION_MANAGE granted in mission_service.hasScope()
@@ -556,9 +556,9 @@
 2026-12-04T04:04:05.3733766Z ✅ [PASS 2] 2. bank_alias_map >= 300 aliases & normalizers + hash determinism
 2026-12-04T04:04:05.3918457Z ✅ [PASS 3] 3. Mandatory §5 v1.4 Formula 4 Cases (20 SAFE, 40 CAUTION, 60 CAUTION, 40 CAUTION)
 2026-12-04T04:04:05.3947025Z ✅ [PASS 4] 4. CSV Official Allowlist (NCSC/VNEID ONLY; ignores CSV is_official column) + Decay + Cap 99
-2026-12-04T04:04:05.4069282Z ✅ [PASS 5] 5. Mục 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess
-2026-12-04T04:04:05.4121559Z ✅ [PASS 6] 6. Mục 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue
-2026-12-04T04:04:05.4545160Z [Migration 0044] Rebuild seller_disputes thành công: 3 -> 3 dòng.
+2026-12-04T04:04:05.4069282Z ✅ [PASS 5] 5. Muc 2 & 3: INTERNAL_BAN_LINK + CLEARED HTTP 409 Lock + No Loop + 2-Way Unsuspend Cross-Reassess
+2026-12-04T04:04:05.4121559Z ✅ [PASS 6] 6. Muc 2(b)&(c): CLEARED on HIGH community shop updates log accurately + zero loop queue
+2026-12-04T04:04:05.4545160Z [Migration 0044] Rebuild seller_disputes thanh cong: 3 -> 3 dong.
 2026-12-04T04:04:05.4993343Z [Heal member balance error] no such column: balance
 2026-12-04T04:04:05.6059235Z ✅ [PASS 7] 7. Config v2 D1 migration safety, Cron IDLE guard & Rules 8/9/10/12 structural check
 2026-12-04T04:04:05.6071628Z 
@@ -567,7 +567,7 @@
 2026-12-04T04:04:05.7235955Z > universal-commerce-platform@1.0.0 test:scam-risk-queues
 2026-12-04T04:04:05.7236863Z > tsx scripts/tests/test_scam_risk_dot2_3_queues.ts
 2026-12-04T04:04:05.7237290Z 
-2026-12-04T04:04:06.0353297Z ALL ĐỢT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED
+2026-12-04T04:04:06.0353297Z ALL DOT 2–3 BUYER RISK, AI TEXT, APPEAL, SYNC & CLOUDFLARE QUEUES TESTS PASSED
 2026-12-04T04:04:06.1581744Z 
 2026-12-04T04:04:06.1582483Z > universal-commerce-platform@1.0.0 test:e2e-wrangler-messages
 2026-12-04T04:04:06.1583016Z > node scripts/tests/e2e_wrangler_messages.mjs

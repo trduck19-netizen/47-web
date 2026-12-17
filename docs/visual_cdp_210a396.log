@@ -248,15 +248,15 @@
           "🏷️Digital Entertainment & Top-Up"
         ],
         "viStoreCategoryTabLabels": [
-          "📦Tất cả gói",
-          "📦Gói nạp",
-          "🎫Thẻ tháng / Pass",
+          "📦Tat ca goi",
+          "📦Goi nap",
+          "🎫The thang / Pass",
           "🎁Code VIP",
-          "🎮Tài khoản",
-          "🏷️Hàng số",
-          "🏷️Thời trang & Phụ kiện",
-          "🏷️Dịch vụ số",
-          "🏷️Giải trí số & Thẻ nạp"
+          "🎮Tai khoan",
+          "🏷️Hang so",
+          "🏷️Thoi trang & Phu kien",
+          "🏷️Dich vu so",
+          "🏷️Giai tri so & The nap"
         ],
         "enDigitalGoodsTabCount": 1,
         "viDigitalGoodsTabCount": 1,
@@ -309,7 +309,7 @@
       },
       "m6": {
         "pass": true,
-        "viModalBadge": "Đã xác minh",
+        "viModalBadge": "Da xac minh",
         "enModalBadge": "Verified"
       },
       "post1a98cec": {
@@ -317,7 +317,7 @@
         "findSimilarModal": {
           "open": true,
           "cardCount": 1,
-          "heading": "Sản phẩm tương tự"
+          "heading": "San pham tuong tu"
         },
         "mobile390OverlapAndNav": {
           "navTop": 785,
@@ -333,7 +333,7 @@
           "ariaCurrent": "page"
         },
         "mobile360Header": {
-          "text": "Đăng Nhập",
+          "text": "Dang Nhap",
           "rightPx": 352,
           "scrollWidth": 59,
           "clientWidth": 59,
@@ -352,7 +352,7 @@
         },
         "enCartToast": {
           "toastTexts": [
-            "Success\n\nAdded \"Bộ Giftcode Shadow Fight 4: Arena-VTC Game VIP\" to cart!"
+            "Success\n\nAdded \"Bo Giftcode Shadow Fight 4: Arena-VTC Game VIP\" to cart!"
           ],
           "hasVietnameseLeak": false,
           "hasDuplicateVariantParen": false

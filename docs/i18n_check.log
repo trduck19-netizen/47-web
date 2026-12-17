@@ -2,12 +2,12 @@
 > universal-commerce-platform@1.0.0 check:i18n
 > node scripts/check-hardcoded-i18n.cjs
 
-🛡️  [I18N GUARD SCANNER] Khởi chạy máy kiểm tự động đa ngôn ngữ toàn sàn (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...
+🛡️  [I18N GUARD SCANNER] Khoi chay may kiem tu dong da ngon ngu toan san (IN_SCOPE + src/**/*.{tsx,jsx} ratchet)...
    Timestamp: 2026-12-17T06:06:13.109Z
    [LOCALE_KEY_PARITY] vi=5760 en=5760 matched=5760/5760 missingInEn=0 missingInVi=0
-   [PHẠM VI ĐA NGÔN NGỮ CHUẨN] IN_SCOPE_UI_FILES: 175/175 tệp (vi phạm=0)
-   [RATCHET TOÀN SÀN src/**/*.{tsx,jsx}] Đã quét 199 tệp | Tệp còn nợ: 0 | Tổng vi phạm: 0 / Trần baseline: 0 | Hồi quy: 0
-✅ [I18N SCANNER PASSED] IN_SCOPE 175/175 sạch 0 lỗi & Toàn sàn 199 tệp đạt chuẩn bánh cóc (0/0 vi phạm, 0 hồi quy).
+   [PHAM VI DA NGON NGU CHUAN] IN_SCOPE_UI_FILES: 175/175 tep (vi pham=0)
+   [RATCHET TOAN SAN src/**/*.{tsx,jsx}] Da quet 199 tep | Tep con no: 0 | Tong vi pham: 0 / Tran baseline: 0 | Hoi quy: 0
+✅ [I18N SCANNER PASSED] IN_SCOPE 175/175 sach 0 loi & Toan san 199 tep dat chuan banh coc (0/0 vi pham, 0 hoi quy).
 
 
 ---
