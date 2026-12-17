@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { appConfirm } from '../../utils/appDialog';
+import { normalizeAsciiLower } from '../../utils/asciiNormalize';
 import {
   Sparkles,
   Plus,
@@ -250,7 +251,12 @@ export const MissionsModule: React.FC = () => {
         showNotification('success', t('admOpsBExt.ms_deletedOk'));
         loadMissions();
       } else {
-        if (res.message && res.message.includes('hồ sơ nộp bài')) {
+        const msgAscii = normalizeAsciiLower(res.message || '');
+        if (
+          res.code === 'MISSION_HAS_SUBMISSIONS' ||
+          msgAscii.includes('ho so nop bai') ||
+          msgAscii.includes('submissions')
+        ) {
           if (
             await appConfirm(
               t('admOpsBExt.ms_confirmForceDelete', { msg: res.message }),

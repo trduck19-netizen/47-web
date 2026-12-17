@@ -8,6 +8,8 @@
  *  - dataService & adminDataService (đồng bộ ngược với wcg_admin_content_v4)
  */
 
+import { normalizeAsciiLower } from './asciiNormalize';
+
 export type BrandThemeAccent = 'orange' | 'blue' | 'red' | 'green' | 'purple';
 export type BrandCurrencyMode = 'VND' | 'CORE';
 export type BrandMoitStatus = 'NONE' | 'NOTIFIED' | 'REGISTERED';
@@ -388,7 +390,7 @@ function readInitialBrand(): BrandIdentityConfig {
                 aiBrandName: extra.aiBrandName,
                 coreUnitName: extra.coreUnitName,
                 taglineVi:
-                  extra.portalSubtitle && !String(extra.portalSubtitle).toLowerCase().includes('cổng tra cứu')
+                  extra.portalSubtitle && !normalizeAsciiLower(String(extra.portalSubtitle)).includes('cong tra cuu')
                     ? extra.portalSubtitle
                     : DEFAULT_BRAND_IDENTITY.taglineVi,
                 taglineEn: extra.taglineEn,

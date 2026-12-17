@@ -10,6 +10,7 @@ import type {
   TemplateAuditLog,
 } from '../types/template';
 import type { GiveawayCampaign, UtilityProduct, StoreProduct, GameItem } from '../types/game';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 
 export const DEFAULT_UNIVERSAL_TEMPLATES: UniversalTemplatesConfig = {
   version: 1,
@@ -414,7 +415,12 @@ class TemplateService {
     }
 
     let effectiveDesc = item.description;
-    const isStandardDesc = !effectiveDesc || effectiveDesc.includes('bảo hành 1 đổi 1') || effectiveDesc.trim() === '';
+    const descAscii = normalizeAsciiLower(effectiveDesc || '');
+    const isStandardDesc =
+      !effectiveDesc ||
+      descAscii.includes('bao hanh 1 doi 1') ||
+      descAscii.includes('1-to-1 warranty') ||
+      effectiveDesc.trim() === '';
     if (isStandardDesc && tpl.description_template) {
       effectiveDesc = tpl.description_template;
     }
@@ -423,8 +429,8 @@ class TemplateService {
       ...item,
       title: effectiveTitle,
       description: effectiveDesc,
-      effective_action_label: tpl.action_button_label || 'Nhận Tiện Ích',
-      effective_badge: (item as any).category_label || item.category || tpl.default_badge || 'Chính Hãng',
+      effective_action_label: tpl.action_button_label || 'Claim Utility',
+      effective_badge: (item as any).category_label || item.category || tpl.default_badge || 'Official',
     };
   }
 
@@ -439,9 +445,9 @@ class TemplateService {
     if (!useTemplate) {
       return {
         ...product,
-        effective_action_label: (product as any).custom_action_label || tpl.action_button_label || 'Mua Code Ngay',
-        effective_stock_label: (product.stock_quantity || 0) > 0 ? (tpl.in_stock_label || 'Còn Hàng') : (tpl.out_of_stock_label || 'Tạm Hết Hàng'),
-        effective_badge: (product as any).badge || tpl.default_badge || 'Bản Quyền',
+        effective_action_label: (product as any).custom_action_label || tpl.action_button_label || 'Buy Now',
+        effective_stock_label: (product.stock_quantity || 0) > 0 ? (tpl.in_stock_label || 'In Stock') : (tpl.out_of_stock_label || 'Out of Stock'),
+        effective_badge: (product as any).badge || tpl.default_badge || 'Licensed',
       };
     }
 
@@ -451,7 +457,12 @@ class TemplateService {
     }
 
     let effectiveDesc = product.description;
-    const isStandardDesc = !effectiveDesc || effectiveDesc.includes('Mã quà tặng bản quyền') || effectiveDesc.trim() === '';
+    const storeDescAscii = normalizeAsciiLower(effectiveDesc || '');
+    const isStandardDesc =
+      !effectiveDesc ||
+      storeDescAscii.includes('ma qua tang ban quyen') ||
+      storeDescAscii.includes('licensed gift code') ||
+      effectiveDesc.trim() === '';
     if (isStandardDesc && tpl.description_template) {
       effectiveDesc = tpl.description_template;
     }

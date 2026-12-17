@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { useBrand } from '../context/BrandContext';
 import { mapPlatformWalletErrorCode } from '../utils/brandRuntime';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 import { dispatchOpenChatIntent } from '../hooks/useAdaptiveMessaging';
 import { addressService, type UserAddress } from '../services/addressService';
 import confetti from 'canvas-confetti';
@@ -2417,7 +2418,15 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
           'success'
         );
       } else {
-        if (res.message && (res.message.includes('Phiên đăng nhập') || /session|unauthorized/i.test(res.message)) && onOpenAuth) { // @i18n-ignore
+        const resAny = res as any;
+        if (
+          (resAny.code === 'UNAUTHORIZED' ||
+            resAny.code === 'SESSION_EXPIRED' ||
+            (res.message &&
+              (normalizeAsciiLower(res.message).includes('phien dang nhap') ||
+                /session|unauthorized/i.test(res.message)))) &&
+          onOpenAuth
+        ) {
           onOpenAuth();
         }
         onShowToast(t('checkoutModal.toastFailedTitle'), res.message || t('checkoutModal.toastOrderGenericFailed'), 'error');

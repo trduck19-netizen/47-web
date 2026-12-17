@@ -346,7 +346,8 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Không thể xóa nhiệm vụ này vì đã có ${subCount} hồ sơ nộp bài. Bạn có thể đổi trạng thái sang TẠM DỪNG / ĐÃ KẾT THÚC, hoặc gửi tham số ?force=true nếu muốn xóa toàn diện.`,
+          code: 'MISSION_HAS_SUBMISSIONS',
+          message: `Cannot delete this mission because it already has ${subCount} submissions. Switch its status to PAUSED / CLOSED, or pass ?force=true to force delete.`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );

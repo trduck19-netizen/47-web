@@ -3,6 +3,7 @@
  * Tự động tính cước, chọn hãng vận chuyển và sinh Mã Vận Đơn (Tracking Code) chuẩn xác cho đơn hàng vật lý.
  */
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 
 export type CarrierCode = 'GHTK' | 'GHN' | 'VTP';
 
@@ -265,21 +266,13 @@ class ShippingService {
    */
   public calculateFee(carrierCode: CarrierCode, address: string = ''): number {
     const carrier = CARRIERS[carrierCode] || CARRIERS.GHTK;
-    const lower = String(address || '').toLowerCase();
-    const folded = lower
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
+    const folded = normalizeAsciiLower(address)
       .replace(/[^a-z0-9\s]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    // Nội thành Hà Nội / TP.HCM (cả có dấu và không dấu)
+    // Inner-city Hanoi / Ho Chi Minh City (matches both accented and unaccented input)
     const isInnerCity =
-      lower.includes('hà nội') ||
-      lower.includes('hồ chí minh') ||
-      lower.includes('tp.hcm') ||
-      lower.includes('sài gòn') ||
       folded.includes('ha noi') ||
       folded.includes('ho chi minh') ||
       folded.includes('tp hcm') ||
@@ -290,12 +283,8 @@ class ShippingService {
       return carrier.baseFee; // 22k - 25k - 28k
     }
 
-    // Các tỉnh vùng sâu vùng xa (cả có dấu và không dấu)
+    // Remote provinces (matches both accented and unaccented input)
     const isRemote =
-      lower.includes('cà mau') ||
-      lower.includes('điện biên') ||
-      lower.includes('hà giang') ||
-      lower.includes('lai châu') ||
       folded.includes('ca mau') ||
       folded.includes('dien bien') ||
       folded.includes('ha giang') ||
@@ -304,12 +293,12 @@ class ShippingService {
       return carrier.baseFee + 10000;
     }
 
-    // Liên tỉnh thông thường
+    // Standard inter-province shipping
     return carrier.baseFee + 5000;
   }
 
   /**
-   * Sinh mã vận đơn tự động chuẩn theo định dạng chính thức của từng hãng
+   * Generates a carrier-compliant tracking code using WebCrypto
    */
   public generateTrackingCode(carrierCode: CarrierCode, address: string = ''): string {
     const now = new Date();
@@ -320,16 +309,16 @@ class ShippingService {
       crypto.getRandomValues(arr);
       randDigits = 100000 + (arr[0] % 900000);
     } else {
-      throw new Error('WebCrypto API không khả dụng để tạo mã vận đơn an toàn.');
+      throw new Error('WebCrypto API is unavailable to generate a secure tracking code.');
     }
 
     if (carrierCode === 'GHTK') {
-      const lower = address.toLowerCase();
+      const folded = normalizeAsciiLower(address);
       let cityCode = 'HN';
-      if (lower.includes('hồ chí minh') || lower.includes('tp.hcm') || lower.includes('sài gòn')) cityCode = 'SG';
-      else if (lower.includes('đà nẵng')) cityCode = 'DN';
-      else if (lower.includes('hải phòng')) cityCode = 'HP';
-      else if (lower.includes('cần thơ')) cityCode = 'CT';
+      if (folded.includes('ho chi minh') || folded.includes('tp.hcm') || folded.includes('tp hcm') || folded.includes('sai gon')) cityCode = 'SG';
+      else if (folded.includes('da nang')) cityCode = 'DN';
+      else if (folded.includes('hai phong')) cityCode = 'HP';
+      else if (folded.includes('can tho')) cityCode = 'CT';
       return `GHTK.VN.${cityCode}.${datePart}.${randDigits}`;
     }
 

@@ -1,3 +1,4 @@
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 import type {
   GameItem,
   GiftCode,
@@ -71,14 +72,15 @@ interface RawGame {
 export function normalizeCategory(rawCategory?: string | null): string {
   if (!rawCategory) return '';
   const trimmed = String(rawCategory).trim();
-  if (trimmed.includes('\uFFFD') || /th[p|ậ|a-z]*\s*c[ẩ|a-z]*m/i.test(trimmed)) {
-    return 'Thể Thao & Tốc Độ';
+  const ascii = normalizeAsciiLower(trimmed);
+  if (trimmed.includes('\uFFFD') || /th[a-z]*\s*c[a-z]*m/i.test(ascii)) {
+    return 'Sports & Racing';
   }
-  if (trimmed === 'Nhập Vai (MMORPG)' || trimmed === 'Nhập Vai') return 'Nhập Vai';
-  if (trimmed === 'Chiến Thuật Tam Quốc' || trimmed === 'Tam Quốc / Chiến Thuật') return 'Tam Quốc / Chiến Thuật';
-  if (trimmed === 'Roblox / Thủ Thành Chiến Lược' || trimmed === 'Roblox / Thủ Thành Chiến Thuật') return 'Roblox / Thủ Thành Chiến Thuật';
-  if (trimmed === 'Thể Thao Điện Tử' || trimmed === 'Thể Thao & Tốc Độ') return 'Thể Thao & Tốc Độ';
-  if (trimmed === 'Kiếm Hiệp 3D' || trimmed === 'Kiếm Hiệp Nhập Vai' || trimmed === 'Kiếm Hiệp / Tiên Hiệp') return 'Kiếm Hiệp / Tiên Hiệp';
+  if (ascii === 'nhap vai (mmorpg)' || ascii === 'nhap vai') return 'RPG';
+  if (ascii === 'chien thuat tam quoc' || ascii === 'tam quoc / chien thuat') return 'Strategy';
+  if (ascii === 'roblox / thu thanh chien luoc' || ascii === 'roblox / thu thanh chien thuat') return 'Roblox / Tower Defense';
+  if (ascii === 'the thao dien tu' || ascii === 'the thao & toc do') return 'Sports & Racing';
+  if (ascii === 'kiem hiep 3d' || ascii === 'kiem hiep nhap vai' || ascii === 'kiem hiep / tien hiep') return 'Wuxia / Xianxia';
   return trimmed;
 }
 
@@ -175,7 +177,7 @@ class DataService {
           if (Array.isArray(parsed)) {
             const cleaned = parsed.filter(
               (g) =>
-                !(g?.title === '15' || (g?.game_name && g.game_name.includes('Thiếu Hiệp')) || (g?.game_slug && g.game_slug.includes('thieu-hiep'))) &&
+                !(g?.title === '15' || (g?.game_name && normalizeAsciiLower(g.game_name).includes('thieu hiep')) || (g?.game_slug && g.game_slug.includes('thieu-hiep'))) &&
                 g?.id !== 'gw_alienware_vaultbreakers' &&
                 g?.id !== 'gw_garena_delta_force' &&
                 !(g?.game_name && g.game_name.toLowerCase().includes('delta force'))
@@ -938,7 +940,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                   g &&
                   g.id &&
                   !deletedGwSet.has(g.id) &&
-                  !(g.title === '15' && g.game_name && g.game_name.includes('Thiếu Hiệp')) &&
+                  !(g.title === '15' && g.game_name && normalizeAsciiLower(g.game_name).includes('thieu hiep')) &&
                   g.id !== 'gw_alienware_vaultbreakers' &&
                   g.id !== 'gw_garena_delta_force' &&
                   !(g.game_name && g.game_name.toLowerCase().includes('delta force'))
@@ -1998,7 +2000,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
               g &&
               g.id &&
               !deletedGwSet.has(g.id) &&
-              !(g.title === '15' && g.game_name && g.game_name.includes('Thiếu Hiệp')) &&
+              !(g.title === '15' && g.game_name && normalizeAsciiLower(g.game_name).includes('thieu hiep')) &&
               g.id !== 'gw_alienware_vaultbreakers' &&
               g.id !== 'gw_garena_delta_force' &&
               !(g.game_name && g.game_name.toLowerCase().includes('delta force'))

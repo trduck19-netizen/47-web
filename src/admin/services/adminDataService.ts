@@ -1,3 +1,4 @@
+import { normalizeAsciiLower } from '../../utils/asciiNormalize';
 import {
   AdminUser,
   DashboardMetrics,
@@ -334,11 +335,11 @@ class AdminDataService {
       // Clean up phantom giveaway in localStorage if present
       try {
         const rawGw = localStorage.getItem(this.KEYS.GIVEAWAYS);
-        if (rawGw && (rawGw.includes('Thiếu Hiệp') || rawGw.includes('thieu-hiep'))) {
+        if (rawGw && (normalizeAsciiLower(rawGw).includes('thieu hiep') || rawGw.includes('thieu-hiep'))) {
           const parsed = JSON.parse(rawGw);
           if (Array.isArray(parsed)) {
             const cleaned = parsed.filter(
-              (g) => !(g?.title === '15' || (g?.game_name && g.game_name.includes('Thiếu Hiệp')) || (g?.game_slug && g.game_slug.includes('thieu-hiep')))
+              (g) => !(g?.title === '15' || (g?.game_name && normalizeAsciiLower(g.game_name).includes('thieu hiep')) || (g?.game_slug && g.game_slug.includes('thieu-hiep')))
             );
             localStorage.setItem(this.KEYS.GIVEAWAYS, JSON.stringify(cleaned));
           }
@@ -1482,7 +1483,7 @@ class AdminDataService {
                   g &&
                   g.id &&
                   !this.deletedGiveawayIds.has(g.id) &&
-                  !(g.title === '15' && g.game_name && g.game_name.includes('Thiếu Hiệp'))
+                  !(g.title === '15' && g.game_name && normalizeAsciiLower(g.game_name).includes('thieu hiep'))
               );
               const currentStr = JSON.stringify(this.giveaways);
               const newStr = JSON.stringify(filtered);
@@ -4512,7 +4513,7 @@ class AdminDataService {
         g &&
         g.id &&
         !this.deletedGiveawayIds.has(g.id) &&
-        !(g.title === '15' && g.game_name && g.game_name.includes('Thiếu Hiệp'))
+        !(g.title === '15' && g.game_name && normalizeAsciiLower(g.game_name).includes('thieu hiep'))
     );
   }
   public saveGiveawayItem(item: Omit<GiveawayCampaign, 'id'> & { id?: string }): GiveawayCampaign {

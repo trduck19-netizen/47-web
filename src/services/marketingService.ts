@@ -11,6 +11,7 @@ import type {
 } from '../types/marketing';
 import type { GameItem, StoreProduct, UtilityProduct, GiveawayCampaign, UserProfile } from '../types/game';
 import { DEFAULT_STORE_PRODUCTS, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../data/seedData';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 import type { GlobalMetricsSnapshot } from '../shared/deterministicEngine';
 import {
   calculateDeterministicCopyCount,
@@ -3831,8 +3832,8 @@ class MarketingService {
         }
 
         evt.scheduledFireTime = fireTime;
-        if (!evt.timeAgo || evt.timeAgo.includes('trước')) {
-          evt.timeAgo = 'vừa xong';
+        if (!evt.timeAgo || normalizeAsciiLower(evt.timeAgo).includes('truoc') || normalizeAsciiLower(evt.timeAgo).includes('ago')) {
+          evt.timeAgo = 'just now';
         }
 
         // Ensure name and message are masked if config.isNameMasked is active

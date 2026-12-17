@@ -8,6 +8,7 @@
  */
 
 import { translateForLanguage } from '../context/LanguageContext';
+import { normalizeAsciiLower } from './asciiNormalize';
 
 export interface RawStoreCategory {
   id: string;
@@ -56,19 +57,19 @@ function inferCanonicalId(cat: RawStoreCategory): string {
   if (idNorm && CANONICAL_CATEGORY_LABELS[idNorm]) {
     return idNorm;
   }
-  const labelLower = String(cat.label || '').trim().toLowerCase();
-  if (labelLower.includes('gói nạp') || labelLower.includes('top-up')) return 'pack';
-  if (labelLower.includes('thẻ tháng') || labelLower.includes('pass')) return 'monthly';
-  if (labelLower.includes('code vip') || labelLower.includes('vip code')) return 'gift';
-  if (labelLower.includes('tài khoản') || labelLower.includes('account')) return 'account';
-  if (labelLower.includes('dịch vụ số') || labelLower.includes('digital service')) return 'digital_service';
-  if (labelLower.includes('giải trí số') || labelLower.includes('entertainment')) return 'entertainment';
-  if (labelLower.includes('thời trang') || labelLower.includes('fashion')) return 'fashion';
-  if (labelLower.includes('mỹ phẩm') || labelLower.includes('beauty')) return 'beauty';
-  if (labelLower.includes('thiết bị') || labelLower.includes('công nghệ') || labelLower.includes('tech')) return 'tech';
-  if (labelLower.includes('phần mềm') || labelLower.includes('software')) return 'software';
-  if (labelLower.includes('hàng vật lý') || labelLower.includes('physical')) return 'physical';
-  if (labelLower.includes('hàng số') || labelLower.includes('digital goods')) return 'digital';
+  const labelAscii = normalizeAsciiLower(cat.label || '');
+  if (labelAscii.includes('goi nap') || labelAscii.includes('top-up')) return 'pack';
+  if (labelAscii.includes('the thang') || labelAscii.includes('pass')) return 'monthly';
+  if (labelAscii.includes('code vip') || labelAscii.includes('vip code')) return 'gift';
+  if (labelAscii.includes('tai khoan') || labelAscii.includes('account')) return 'account';
+  if (labelAscii.includes('dich vu so') || labelAscii.includes('digital service')) return 'digital_service';
+  if (labelAscii.includes('giai tri so') || labelAscii.includes('entertainment')) return 'entertainment';
+  if (labelAscii.includes('thoi trang') || labelAscii.includes('fashion')) return 'fashion';
+  if (labelAscii.includes('my pham') || labelAscii.includes('beauty')) return 'beauty';
+  if (labelAscii.includes('thiet bi') || labelAscii.includes('cong nghe') || labelAscii.includes('tech')) return 'tech';
+  if (labelAscii.includes('phan mem') || labelAscii.includes('software')) return 'software';
+  if (labelAscii.includes('hang vat ly') || labelAscii.includes('physical')) return 'physical';
+  if (labelAscii.includes('hang so') || labelAscii.includes('digital goods')) return 'digital';
   return idNorm || 'other';
 }
 
@@ -81,11 +82,11 @@ function resolveStoreCategoryText(key: string, viFallback: string, enFallback: s
 
 export function getLocalizedStoreCategoryLabel(cat: RawStoreCategory, language: string): string {
   const idNorm = normalizeKey(cat.id);
-  const labelLower = String(cat.label || '').trim().toLowerCase();
+  const labelAscii = normalizeAsciiLower(cat.label || '');
 
-  // Distinguish id="other" explicitly when raw label was previously saved as "Hàng Số"
+  // Distinguish id="other" explicitly when raw label was previously saved as Digital Goods
   if (idNorm === 'other') {
-    if (labelLower.includes('hàng số') || labelLower.includes('digital')) {
+    if (labelAscii.includes('hang so') || labelAscii.includes('digital')) {
       return resolveStoreCategoryText('otherDigital', 'Hàng số khác', 'Other Digital Goods', language);
     }
     return resolveStoreCategoryText('other', CANONICAL_CATEGORY_LABELS.other.vi, CANONICAL_CATEGORY_LABELS.other.en, language);
@@ -101,7 +102,7 @@ export function getLocalizedStoreCategoryLabel(cat: RawStoreCategory, language: 
 
 /**
  * Builds deduplicated, cleanly localized Store category filter tabs.
- * When both `id="digital"` and `id="other"` are configured with label "Hàng Số",
+ * When both `id="digital"` and `id="other"` are configured with a Digital Goods label,
  * merges `other` into `digital` so users never see two identical "Digital Goods" tabs
  * and clicking "Digital Goods" matches both `digital` and `other` digital items.
  */
@@ -122,8 +123,8 @@ export function buildLocalizedStoreCategoryTabs(
     hasDigital &&
     categories.some((c) => {
       if (normalizeKey(c.id) !== 'other') return false;
-      const lbl = String(c.label || '').trim().toLowerCase();
-      return lbl === '' || lbl.includes('hàng số') || lbl.includes('digital');
+      const lbl = normalizeAsciiLower(c.label || '');
+      return lbl === '' || lbl.includes('hang so') || lbl.includes('digital');
     });
 
   const seenLabels = new Set<string>([tabs[0].label.toLowerCase()]);

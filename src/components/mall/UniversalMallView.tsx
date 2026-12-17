@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { sanitizeSafeNavUrl } from '../../utils/safeUrl';
+import { normalizeAsciiLower } from '../../utils/asciiNormalize';
 import type { QuickChatIntent } from '../../hooks/useAdaptiveMessaging';
 import type { GameItem, UserProfile, StoreProduct, UtilityProduct, GiveawayCampaign, UpcomingGame, ProductCategoriesConfig, ProductPackageVariant } from '../../types/game';
 import { 
@@ -4015,7 +4016,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 for (const kw of configuredList) {
                   if (chips.length >= 5) break;
                   if (isSyntheticDummyProductTitle(kw)) continue;
-                  const kwLower = String(kw || '').toLowerCase();
+                  const kwLower = normalizeAsciiLower(kw);
                   let displayLabel = kw;
                   let searchTarget = kw;
                   if (kwLower.includes('polo')) {
@@ -4024,13 +4025,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   } else if (kwLower.includes('serum') || kwLower.includes('b5')) {
                     displayLabel = t('mall.search.suggestionSerum');
                     searchTarget = pickCmsLocaleOverride(language, kw, 'B5') || 'B5';
-                  } else if (kwLower.includes('sạc') || kwLower.includes('gan')) {
+                  } else if (kwLower.includes('sac') || kwLower.includes('gan')) {
                     displayLabel = t('mall.search.suggestionCharger');
                     searchTarget = pickCmsLocaleOverride(language, kw, 'GaN') || 'GaN';
                   } else if (kwLower.includes('canva')) {
                     displayLabel = t('mall.search.suggestionCanvaPro');
                     searchTarget = pickCmsLocaleOverride(language, kw, 'Canva') || 'Canva';
-                  } else if (kwLower.includes('garena') || kwLower.includes('thẻ nạp')) {
+                  } else if (kwLower.includes('garena') || kwLower.includes('the nap')) {
                     displayLabel = t('mall.search.suggestionGarena');
                     searchTarget = pickCmsLocaleOverride(language, kw, 'Garena') || 'Garena';
                   } else if (kwLower.includes('hoodie')) {

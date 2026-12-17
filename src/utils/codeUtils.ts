@@ -2,6 +2,7 @@
  * Utility functions for Giftcode Expiration Date Parsing, Normalization and Validation
  * Pine Universal Mall Standard Giftcode Utilities
  */
+import { normalizeAsciiLower } from './asciiNormalize';
 
 /**
  * Định nghĩa chuẩn duy nhất cho chuỗi mã rác (Junk Giftcode Single Source of Truth)
@@ -146,31 +147,25 @@ export function parseExpirationDate(rawInput: any, nowMs?: number): ParsedExpira
     return { formatted: '', isExpired: false, dateObj: null };
   }
 
-  const clean = str.toLowerCase();
+  const clean = normalizeAsciiLower(str);
 
   // Keyword check: Expired
   if (
-    clean === 'hết hạn' ||
     clean === 'het han' ||
-    clean === 'đã hết hạn' ||
     clean === 'da het han' ||
-    clean === 'quá hạn' ||
     clean === 'qua han' ||
     clean === 'expired' ||
-    clean.includes('hết hạn') ||
-    clean.includes('quá hạn') ||
+    clean.includes('het han') ||
+    clean.includes('qua han') ||
     clean === 'out of date'
   ) {
-    return { formatted: 'Hết hạn', isExpired: true, dateObj: null };
+    return { formatted: 'Expired', isExpired: true, dateObj: null };
   }
 
   // Keyword check: Permanent / Unlimited
   if (
-    clean === 'vĩnh viễn' ||
     clean === 'vinh vien' ||
-    clean === 'vô thời hạn' ||
     clean === 'vo thoi han' ||
-    clean === 'còn hạn' ||
     clean === 'con han' ||
     clean === 'permanent' ||
     clean === 'unlimited'

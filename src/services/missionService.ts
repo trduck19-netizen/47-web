@@ -145,7 +145,7 @@ class MissionService {
     }
   }
 
-  async deleteMission(id: string, force: boolean = false): Promise<{ success: boolean; message?: string }> {
+  async deleteMission(id: string, force: boolean = false): Promise<{ success: boolean; code?: string; message?: string }> {
     try {
       const url = force
         ? `/api/missions/${encodeURIComponent(id)}?force=true`
@@ -159,9 +159,9 @@ class MissionService {
       if (res.ok && data.success) {
         return { success: true, message: data.message };
       }
-      return { success: false, message: data.message || 'Không thể xóa nhiệm vụ.' };
+      return { success: false, code: data.code, message: data.message || 'Unable to delete mission.' };
     } catch (e: any) {
-      return { success: false, message: e?.message || 'Lỗi mạng khi xóa nhiệm vụ.' };
+      return { success: false, message: e?.message || 'Network error while deleting mission.' };
     }
   }
 

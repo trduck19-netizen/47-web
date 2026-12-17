@@ -3,6 +3,7 @@
  * Generates 100% compliant EMVCo / NAPAS VietQR images for Vietnamese banking apps.
  */
 import QRCode from 'qrcode';
+import { normalizeAsciiLower } from './asciiNormalize';
 
 export interface BankInfo {
   code: string; // Standard short code for VietQR (e.g. TPBank, MBBank, Vietcombank)
@@ -12,56 +13,56 @@ export interface BankInfo {
 }
 
 export const VIETNAM_BANKS: Record<string, BankInfo> = {
-  TPBank: { code: 'TPBank', bin: '970423', shortName: 'TPBank', name: 'TPBank (Ngân Hàng Tiên Phong)' },
-  MBBank: { code: 'MBBank', bin: '970422', shortName: 'MBBank', name: 'MBBank (Ngân Hàng Quân Đội)' },
-  Vietcombank: { code: 'Vietcombank', bin: '970436', shortName: 'Vietcombank', name: 'Vietcombank (Ngân Hàng Ngoại Thương)' },
-  VietinBank: { code: 'VietinBank', bin: '970415', shortName: 'VietinBank', name: 'VietinBank (Ngân Hàng Công Thương)' },
-  Techcombank: { code: 'Techcombank', bin: '970407', shortName: 'Techcombank', name: 'Techcombank (Kỹ Thương Việt Nam)' },
-  VPBank: { code: 'VPBank', bin: '970432', shortName: 'VPBank', name: 'VPBank (Việt Nam Thịnh Vượng)' },
-  ACB: { code: 'ACB', bin: '970416', shortName: 'ACB', name: 'ACB (Ngân Hàng Á Châu)' },
-  BIDV: { code: 'BIDV', bin: '970418', shortName: 'BIDV', name: 'BIDV (Đầu Tư và Phát Triển)' },
-  Sacombank: { code: 'Sacombank', bin: '970403', shortName: 'Sacombank', name: 'Sacombank (Sài Gòn Thương Tín)' },
-  MSB: { code: 'MSB', bin: '970426', shortName: 'MSB', name: 'MSB (Hàng Hải Việt Nam)' },
-  VIB: { code: 'VIB', bin: '970441', shortName: 'VIB', name: 'VIB (Ngân Hàng Quốc Tế)' },
-  SHB: { code: 'SHB', bin: '970443', shortName: 'SHB', name: 'SHB (Sài Gòn - Hà Nội)' },
-  HDBank: { code: 'HDBank', bin: '970437', shortName: 'HDBank', name: 'HDBank (Phát Triển TP.HCM)' },
-  OCB: { code: 'OCB', bin: '970448', shortName: 'OCB', name: 'OCB (Phương Đông)' },
-  Agribank: { code: 'Agribank', bin: '970405', shortName: 'Agribank', name: 'Agribank (Nông Nghiệp & PTNT)' },
+  TPBank: { code: 'TPBank', bin: '970423', shortName: 'TPBank', name: 'TPBank (Tien Phong Commercial Bank)' },
+  MBBank: { code: 'MBBank', bin: '970422', shortName: 'MBBank', name: 'MBBank (Military Commercial Bank)' },
+  Vietcombank: { code: 'Vietcombank', bin: '970436', shortName: 'Vietcombank', name: 'Vietcombank (Foreign Trade Bank)' },
+  VietinBank: { code: 'VietinBank', bin: '970415', shortName: 'VietinBank', name: 'VietinBank (Industrial & Commercial Bank)' },
+  Techcombank: { code: 'Techcombank', bin: '970407', shortName: 'Techcombank', name: 'Techcombank (Vietnam Technological Bank)' },
+  VPBank: { code: 'VPBank', bin: '970432', shortName: 'VPBank', name: 'VPBank (Vietnam Prosperity Bank)' },
+  ACB: { code: 'ACB', bin: '970416', shortName: 'ACB', name: 'ACB (Asia Commercial Bank)' },
+  BIDV: { code: 'BIDV', bin: '970418', shortName: 'BIDV', name: 'BIDV (Investment & Development Bank)' },
+  Sacombank: { code: 'Sacombank', bin: '970403', shortName: 'Sacombank', name: 'Sacombank (Saigon Thuong Tin Bank)' },
+  MSB: { code: 'MSB', bin: '970426', shortName: 'MSB', name: 'MSB (Vietnam Maritime Bank)' },
+  VIB: { code: 'VIB', bin: '970441', shortName: 'VIB', name: 'VIB (Vietnam International Bank)' },
+  SHB: { code: 'SHB', bin: '970443', shortName: 'SHB', name: 'SHB (Saigon - Hanoi Bank)' },
+  HDBank: { code: 'HDBank', bin: '970437', shortName: 'HDBank', name: 'HDBank (Ho Chi Minh City Development Bank)' },
+  OCB: { code: 'OCB', bin: '970448', shortName: 'OCB', name: 'OCB (Orient Commercial Bank)' },
+  Agribank: { code: 'Agribank', bin: '970405', shortName: 'Agribank', name: 'Agribank (Agriculture & Rural Development Bank)' },
 };
 
 export function normalizeBank(bankInput?: string): BankInfo {
   if (!bankInput) return VIETNAM_BANKS.MBBank;
 
-  const raw = bankInput.trim().toLowerCase();
+  const raw = normalizeAsciiLower(bankInput);
 
-  if (raw.includes('tpbank') || raw.includes('tpb') || raw.includes('tiên phong') || raw.includes('tien phong')) {
+  if (raw.includes('tpbank') || raw.includes('tpb') || raw.includes('tien phong')) {
     return VIETNAM_BANKS.TPBank;
   }
-  if (raw.includes('mbbank') || raw.includes('mb') || raw.includes('quân đội') || raw.includes('quan doi')) {
+  if (raw.includes('mbbank') || raw.includes('mb') || raw.includes('quan doi')) {
     return VIETNAM_BANKS.MBBank;
   }
-  if (raw.includes('vietcombank') || raw.includes('vcb') || raw.includes('ngoại thương') || raw.includes('ngoai thuong')) {
+  if (raw.includes('vietcombank') || raw.includes('vcb') || raw.includes('ngoai thuong')) {
     return VIETNAM_BANKS.Vietcombank;
   }
-  if (raw.includes('vietinbank') || raw.includes('icb') || raw.includes('ctg') || raw.includes('công thương') || raw.includes('cong thuong')) {
+  if (raw.includes('vietinbank') || raw.includes('icb') || raw.includes('ctg') || raw.includes('cong thuong')) {
     return VIETNAM_BANKS.VietinBank;
   }
-  if (raw.includes('techcombank') || raw.includes('tcb') || raw.includes('kỹ thương') || raw.includes('ky thuong')) {
+  if (raw.includes('techcombank') || raw.includes('tcb') || raw.includes('ky thuong')) {
     return VIETNAM_BANKS.Techcombank;
   }
-  if (raw.includes('vpbank') || raw.includes('vpb') || raw.includes('thịnh vượng') || raw.includes('thinh vuong')) {
+  if (raw.includes('vpbank') || raw.includes('vpb') || raw.includes('thinh vuong')) {
     return VIETNAM_BANKS.VPBank;
   }
-  if (raw.includes('acb') || raw.includes('á châu') || raw.includes('a chau')) {
+  if (raw.includes('acb') || raw.includes('a chau')) {
     return VIETNAM_BANKS.ACB;
   }
-  if (raw.includes('bidv') || raw.includes('đầu tư') || raw.includes('dau tu')) {
+  if (raw.includes('bidv') || raw.includes('dau tu')) {
     return VIETNAM_BANKS.BIDV;
   }
-  if (raw.includes('sacombank') || raw.includes('stb') || raw.includes('sài gòn') || raw.includes('sai gon')) {
+  if (raw.includes('sacombank') || raw.includes('stb') || raw.includes('sai gon')) {
     return VIETNAM_BANKS.Sacombank;
   }
-  if (raw.includes('msb') || raw.includes('hàng hải') || raw.includes('hang hai')) {
+  if (raw.includes('msb') || raw.includes('hang hai')) {
     return VIETNAM_BANKS.MSB;
   }
   if (raw.includes('vib')) return VIETNAM_BANKS.VIB;

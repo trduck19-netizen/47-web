@@ -13,6 +13,7 @@ import {
   PackagePlus,
 } from 'lucide-react';
 import type { MarketingNotification, ToastPosition } from '../types/marketing';
+import { normalizeAsciiLower } from '../utils/asciiNormalize';
 import { marketingService } from '../services/marketingService';
 import { dataService } from '../services/dataService';
 import { contentTranslationService } from '../services/contentTranslationService';
@@ -879,27 +880,28 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
   const getDisplayMessage = () => {
     if (!notification?.message) return '';
     const raw = notification.message.trim();
+    const rawAscii = normalizeAsciiLower(raw);
 
     if (shouldTranslateFromVi) {
       // Pattern 1: STATS_COPY
       if (
         notification.type === 'STATS_COPY' ||
-        raw.includes('lượt sao chép giftcode') ||
-        raw.includes('giftcode copies today')
+        rawAscii.includes('luot sao chep giftcode') ||
+        rawAscii.includes('giftcode copies today')
       ) {
-        const statsMatch = raw.match(/(?:Hệ thống vừa ghi nhận|Hôm nay đã có|System just recorded)\s+([\d.,]+)/i);
-        const rawCount = statsMatch ? statsMatch[1] : (raw.match(/([\d.,]+)\s+(?:lượt sao chép|giftcode copies)/i)?.[1] || '');
+        const statsMatch = rawAscii.match(/(?:he thong vua ghi nhan|hom nay da co|system just recorded)\s+([\d.,]+)/i);
+        const rawCount = statsMatch ? statsMatch[1] : (rawAscii.match(/([\d.,]+)\s+(?:luot sao chep|giftcode copies)/i)?.[1] || '');
         const normalizedCount = rawCount.replace(/\./g, ',');
         return t('mall.socialToast.trendingMessage', { count: normalizedCount || '1,000+' });
       }
 
       // Pattern 2: COPY_CODE
-      if (raw.includes('vừa sao chép') || raw.includes('just copied') || notification.type === 'COPY_CODE') {
-        const copyMatch = raw.match(/^(.*?)\s+vừa sao chép\s+(?:tất cả\s+(\d+)|(\d+))?\s*(?:mã code cho|mã giftcode cho|Giftcode game|Giftcode)?\s*(.*)$/i);
+      if (rawAscii.includes('vua sao chep') || rawAscii.includes('just copied') || notification.type === 'COPY_CODE') {
+        const copyMatch = rawAscii.match(/^(.*?)\s+vua sao chep\s+(?:tat ca\s+(\d+)|(\d+))?\s*(?:ma code cho|ma giftcode cho|giftcode game|giftcode)?\s*(.*)$/i);
         if (copyMatch) {
-          const user = localizeToastActor(copyMatch[1] || notification.userName);
+          const user = localizeToastActor(notification.userName || copyMatch[1]);
           const countNum = parseInt(copyMatch[2] || copyMatch[3] || '1', 10) || 1;
-          const game = (copyMatch[4]?.trim() || notification.gameName || t('sfCoreExt.toastFallbackGame'));
+          const game = (notification.gameName || copyMatch[4]?.trim() || t('sfCoreExt.toastFallbackGame'));
           return countNum > 1
             ? t('mall.socialToast.copiedMultiple', { user, count: countNum, game })
             : t('mall.socialToast.copiedSingle', { user, game });
@@ -920,12 +922,12 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       }
 
       // Pattern 3: BUY_PRODUCT
-      if (raw.includes('vừa mua') || raw.includes('just purchased') || notification.type === 'BUY_PRODUCT') {
-        const buyMatch = raw.match(/^(.*?)\s+(?:vừa mua(?: thành công)?|just purchased)\s+(?:(\d+x)\s+)?(.*)$/i);
+      if (rawAscii.includes('vua mua') || rawAscii.includes('just purchased') || notification.type === 'BUY_PRODUCT') {
+        const buyMatch = rawAscii.match(/^(.*?)\s+(?:vua mua(?: thanh cong)?|just purchased)\s+(?:(\d+x)\s+)?(.*)$/i);
         if (buyMatch) {
-          const user = localizeToastActor(buyMatch[1] || notification.userName);
+          const user = localizeToastActor(notification.userName || buyMatch[1]);
           const qty = buyMatch[2] ? `${buyMatch[2]} ` : '';
-          const item = localizeToastItemTitle(buyMatch[3] || notification.productName || t('sfCoreExt.toastFallbackPackage'));
+          const item = localizeToastItemTitle(notification.productName || buyMatch[3] || t('sfCoreExt.toastFallbackPackage'));
           return t('mall.socialToast.purchasedItem', { user, item: `${qty}${item}` });
         }
         return t('mall.socialToast.purchasedItem', {
@@ -934,23 +936,23 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
         });
       }
 
-      // Pattern 4: DEPOSIT_WALLET (including "vừa được nạp +X Core vào ví" and "vừa nạp thành công ... (+X Core)")
+      // Pattern 4: DEPOSIT_WALLET
       if (
-        raw.includes('vừa nạp') ||
-        raw.includes('vừa được nạp') ||
-        raw.includes('just topped up') ||
+        rawAscii.includes('vua nap') ||
+        rawAscii.includes('vua duoc nap') ||
+        rawAscii.includes('just topped up') ||
         notification.type === 'DEPOSIT_WALLET'
       ) {
-        const creditedMatch = raw.match(/^(.*?)\s+vừa được nạp\s+\+?([\d.,]+)\s*Core(?:\s+vào ví)?/i);
+        const creditedMatch = rawAscii.match(/^(.*?)\s+vua duoc nap\s+\+?([\d.,]+)\s*core(?:\s+vao vi)?/i);
         if (creditedMatch) {
-          const user = localizeToastActor(creditedMatch[1] || notification.userName);
+          const user = localizeToastActor(notification.userName || creditedMatch[1]);
           const amount = creditedMatch[2].replace(/\./g, ',');
           return t('mall.socialToast.creditedCore', { user, amount });
         }
 
-        const depositMatch = raw.match(/^(.*?)\s+vừa nạp(?: thành công)?\s+([\d.,]+\s*(?:đ|₫|Core)?)\s*(\(\+[\d.,]+\s*Core\))?\s*(qua SePay|vào ví Core)?(.*)$/i);
+        const depositMatch = rawAscii.match(/^(.*?)\s+vua nap(?: thanh cong)?\s+([\d.,]+\s*(?:d|vnd|core)?)\s*(\(\+[\d.,]+\s*core\))?\s*(qua sepay|vao vi core)?(.*)$/i);
         if (depositMatch) {
-          const user = localizeToastActor(depositMatch[1] || notification.userName);
+          const user = localizeToastActor(notification.userName || depositMatch[1]);
           const baseAmount = localizeToastAmount(depositMatch[2] || '');
           const bonusCore = depositMatch[3] ? ` ${depositMatch[3].replace(/\./g, ',')}` : '';
           const fullAmount = `${baseAmount}${bonusCore}`.trim();
@@ -958,7 +960,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
           if (channel === 'qua sepay') {
             return t('mall.socialToast.toppedUpViaSepay', { user, amount: fullAmount });
           }
-          if (channel === 'vào ví core') {
+          if (channel === 'vao vi core') {
             return t('mall.socialToast.toppedUpCoreWallet', { user, amount: fullAmount });
           }
           return t('mall.socialToast.toppedUpGeneric', { user, amount: fullAmount });
@@ -971,11 +973,11 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       }
 
       // Pattern 5: CLAIM_GIVEAWAY
-      if (raw.includes('vừa nhận') || raw.includes('just claimed') || notification.type === 'CLAIM_GIVEAWAY') {
-        const claimMatch = raw.match(/^(.*?)\s+(?:vừa nhận(?:\s+mã quà tặng sự kiện|\s+thành công(?:\s+giftcode)?|\s+giftcode)?|just claimed(?:\s+event giftcode for)?)\s+(.*)$/i);
+      if (rawAscii.includes('vua nhan') || rawAscii.includes('just claimed') || notification.type === 'CLAIM_GIVEAWAY') {
+        const claimMatch = rawAscii.match(/^(.*?)\s+(?:vua nhan(?:\s+ma qua tang su kien|\s+thanh cong(?:\s+giftcode)?|\s+giftcode)?|just claimed(?:\s+event giftcode for)?)\s+(.*)$/i);
         if (claimMatch) {
-          const user = localizeToastActor(claimMatch[1] || notification.userName);
-          const rawCampaign = (claimMatch[2] || notification.giveawayTitle || t('sfCoreExt.toastFallbackEvent')).replace(/^giftcode\s+/i, '').trim();
+          const user = localizeToastActor(notification.userName || claimMatch[1]);
+          const rawCampaign = (notification.giveawayTitle || claimMatch[2] || t('sfCoreExt.toastFallbackEvent')).replace(/^giftcode\s+/i, '').trim();
           const campaign = localizeToastItemTitle(rawCampaign);
           return t('mall.socialToast.claimedGiveaway', { user, campaign });
         }
@@ -987,24 +989,24 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
       // Pattern 6: RESTOCK_PRODUCT
       if (
-        raw.includes('vừa được nạp thêm') ||
-        raw.includes('vừa bổ sung thêm') ||
-        raw.includes('Kho hàng') ||
-        raw.includes('Sự kiện') ||
+        rawAscii.includes('vua duoc nap them') ||
+        rawAscii.includes('vua bo sung them') ||
+        rawAscii.includes('kho hang') ||
+        rawAscii.includes('su kien') ||
         notification.type === 'RESTOCK_PRODUCT'
       ) {
-        const restockGwMatch = raw.match(/^Sự kiện\s+(.*?)\s+vừa được nạp thêm\s+\+(\d+)\s+mã quà tặng mới!?$/i);
+        const restockGwMatch = rawAscii.match(/^su kien\s+(.*?)\s+vua duoc nap them\s+\+(\d+)\s+ma qua tang moi!?$/i);
         if (restockGwMatch) {
           return t('mall.socialToast.restockedGiveaway', {
-            title: localizeToastItemTitle(restockGwMatch[1]),
+            title: localizeToastItemTitle(notification.giveawayTitle || restockGwMatch[1]),
             count: restockGwMatch[2],
           });
         }
-        const restockProdMatch = raw.match(/^Kho hàng vừa bổ sung thêm\s+\+(\d+)\s+(.*?)!?$/i);
+        const restockProdMatch = rawAscii.match(/^kho hang vua bo sung them\s+\+(\d+)\s+(.*?)!?$/i);
         if (restockProdMatch) {
           return t('mall.socialToast.restockedProduct', {
             count: restockProdMatch[1],
-            title: localizeToastItemTitle(restockProdMatch[2]),
+            title: localizeToastItemTitle(notification.productName || restockProdMatch[2]),
           });
         }
         return t('mall.socialToast.restockedProduct', {
@@ -1027,27 +1029,28 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
 
   const getDisplayTitle = () => {
     if (!notification?.title) return '';
-    if (notification.type === 'COPY_CODE' || notification.title.includes('Sao chép')) {
+    const titleAscii = normalizeAsciiLower(notification.title);
+    if (notification.type === 'COPY_CODE' || titleAscii.includes('sao chep')) {
       return t('mall.socialToast.copyCodeTitle');
     }
-    if (notification.type === 'BUY_PRODUCT' || notification.title.includes('Đơn hàng') || notification.title.includes('Mua hàng')) {
+    if (notification.type === 'BUY_PRODUCT' || titleAscii.includes('don hang') || titleAscii.includes('mua hang')) {
       return t('mall.socialToast.orderTitle');
     }
-    if (notification.type === 'CLAIM_GIVEAWAY' || notification.title.includes('Nhận quà')) {
+    if (notification.type === 'CLAIM_GIVEAWAY' || titleAscii.includes('nhan qua')) {
       return t('mall.socialToast.claimTitle');
     }
-    if (notification.type === 'DEPOSIT_WALLET' || notification.title.includes('Nạp') || notification.title.includes('Cộng Core')) {
+    if (notification.type === 'DEPOSIT_WALLET' || titleAscii.includes('nap') || titleAscii.includes('cong core')) {
       return t('mall.socialToast.depositTitle');
     }
     if (
       notification.type === 'RESTOCK_PRODUCT' ||
-      notification.title.includes('cập nhật kho') ||
-      notification.title.includes('Nạp thêm') ||
-      notification.title.includes('Bổ sung')
+      titleAscii.includes('cap nhat kho') ||
+      titleAscii.includes('nap them') ||
+      titleAscii.includes('bo sung')
     ) {
       return t('mall.socialToast.restockTitle');
     }
-    if (notification.type === 'STATS_COPY' || notification.title.includes('Sôi động') || notification.title.includes('Thống kê')) {
+    if (notification.type === 'STATS_COPY' || titleAscii.includes('soi dong') || titleAscii.includes('thong ke')) {
       return t('mall.socialToast.trendingTitle');
     }
     if (shouldTranslateFromVi) {

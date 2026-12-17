@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "check:i18n": "node scripts/check-hardcoded-i18n.cjs",
+    "check:no-vietnamese": "node scripts/check-no-vietnamese.mjs",
     "check:hooks": "node scripts/check-react-hooks-order.mjs",
     "check:locale-parity": "node scripts/check-locale-parity.mjs",
     "check:lean": "node scripts/check-lean-budgets.cjs",
