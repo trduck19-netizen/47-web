@@ -1,0 +1,30 @@
+# Live Global Legal Standardization v3.0 HTTP & SSR Probes
+TIMESTAMP_UTC=2026-12-17T20:20:55.983Z
+TARGET_SHA=5d81244b
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+
+[PASS] SHOP_ROOT url=https://universal-mall-shop.pages.dev/ http=200 x_build_id=5d81244b buildMatch=true elapsedMs=2403
+[PASS] SHOP_HEALTH url=https://universal-mall-shop.pages.dev/api/health http=200 x_build_id=5d81244b buildMatch=true healthOk=true d1_ms=193 status=healthy elapsedMs=589
+[PASS] ADMIN_ROOT url=https://admin-universal-mall.pages.dev/admin http=200 x_build_id=5d81244b buildMatch=true elapsedMs=1094
+[PASS] ADMIN_HEALTH url=https://admin-universal-mall.pages.dev/api/health http=200 x_build_id=5d81244b buildMatch=true healthOk=true d1_ms=199 status=healthy elapsedMs=540
+SHOP_X_BUILD_ID=5d81244b
+ADMIN_X_BUILD_ID=5d81244b
+
+# 11 Live Legal & Policy SSR Routes (HTTP 200 + X-Build-Id + 0 Forbidden Terms in Meta/JSON-LD)
+[PASS] SSR_LEGAL path=/dieu-khoan http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=3 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Terms of Service (22 Articles) | Pine Universal Mall" elapsedMs=792
+[PASS] SSR_LEGAL path=/en/terms http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=3 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Terms of Service (22 Articles) | Pine Universal Mall" elapsedMs=115
+[PASS] SSR_LEGAL path=/bao-mat http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Privacy Policy &amp; Data Security (9 Sections) | Pine Universal Mall" elapsedMs=316
+[PASS] SSR_LEGAL path=/en/privacy http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Privacy Policy &amp; Data Security (9 Sections) | Pine Universal Mall" elapsedMs=774
+[PASS] SSR_LEGAL path=/quy-dinh-nguoi-ban http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Seller &amp; Platform Rules (8 Sections) | Pine Universal Mall" elapsedMs=816
+[PASS] SSR_LEGAL path=/chinh-sach-gia http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Pricing &amp; Fee Schedule Policy | Pine Universal Mall" elapsedMs=517
+[PASS] SSR_LEGAL path=/chinh-sach-thanh-toan http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Payment &amp; Transaction Security Policy | Pine Universal Mall" elapsedMs=1047
+[PASS] SSR_LEGAL path=/chinh-sach-cung-cap-hoan-tien http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Fulfillment, Delivery &amp; Refund Policy | Pine Universal Mall" elapsedMs=573
+[PASS] SSR_LEGAL path=/chinh-sach-khieu-nai http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Complaint &amp; Dispute Resolution Policy | Pine Universal Mall" elapsedMs=335
+[PASS] SSR_LEGAL path=/dieu-kien-han-che-cung-cap http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=2 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Conditions &amp; Limitations on Supply of Goods &amp; Services | Pine Universal Mall" elapsedMs=1012
+[PASS] SSR_LEGAL path=/ho-tro http=200 x_build_id=5d81244b metaTags=36 jsonLdBlocks=3 metaJsonLdForbiddenHits=0 fullHtmlForbiddenHits=0 titleAscii="Support Center &amp; FAQ | Pine Universal Mall" elapsedMs=512
+
+PROBES_TOTAL=15
+PROBES_PASSED=15
+PROBES_FAILED=0
+LIVE_LEGAL_PROBES_EXIT=0

@@ -1,0 +1,23 @@
+# Live Headless Chromium Verification -- Global Legal Standardization v3.0
+TIMESTAMP_UTC=2026-12-17T20:20:58.014Z
+TARGET_SHA=5d81244b
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+CHROME_BIN=/usr/bin/google-chrome
+MODE=HEADLESS_CHROME_CDP_FALLBACK (chrome-devtools MCP unavailable in session; per GEMINI.md section 1)
+
+[PASS] VIEW=desktop(1366x768) route=/en/terms articles=22 hasV30=true art09=true(len=3748) art20=true(len=1600) overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0 webp=terms_en_desktop.webp(98.2KB,q=82)
+[PASS] VIEW=desktop(1366x768) route=/vi/dieu-khoan articles=22 hasV30=true art09=true(len=3753) art20=true(len=1605) overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] VIEW=desktop(1366x768) route=/en/privacy articles=9 hasV30=true art09=n/a art20=n/a overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0 webp=privacy_en_desktop.webp(99.6KB,q=82)
+[PASS] VIEW=desktop(1366x768) route=/en/rules articles=8 hasV30=true art09=n/a art20=n/a overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] VIEW=desktop(1366x768) route=/en/pricing-policy articles=5 hasV30=true art09=n/a art20=n/a overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] VIEW=mobile(390x844) route=/en/terms articles=22 hasV30=true art09=true(len=3748) art20=true(len=1600) overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] VIEW=mobile(390x844) route=/vi/dieu-khoan articles=22 hasV30=true art09=true(len=3753) art20=true(len=1605) overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0 webp=terms_vi_mobile.webp(104.6KB,q=82)
+[PASS] VIEW=mobile(390x844) route=/en/privacy articles=9 hasV30=true art09=n/a art20=n/a overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] VIEW=mobile(390x844) route=/en/rules articles=8 hasV30=true art09=n/a art20=n/a overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] VIEW=mobile(390x844) route=/en/pricing-policy articles=5 hasV30=true art09=n/a art20=n/a overflowPx=0 brokenImgs=0/2 forbiddenHits=0 consoleErr=0 pageErr=0 httpErr=0
+[PASS] INTERACTIVE_ACCEPTANCE_F5 route=/en/terms submitLabel="I Understand and Agree" preStorageKeys=pine_terms_acceptance_v2 postReloadAcceptedUi=true postReloadStoredVersion=v3.0 checkboxHiddenAfterAccept=true consoleErr=0 pageErr=0 httpErr=0
+
+CHECKS_TOTAL=11
+CHECKS_PASSED=11
+CHECKS_FAILED=0
+BROWSER_VERIFY_EXIT=0
