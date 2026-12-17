@@ -58,7 +58,7 @@ export async function handleAdminSponsoredRequest(
   const auth = await verifyAdminAuth(request, env as any, 'SPONSORED_SLOTS_MANAGE');
   if (!auth.authorized) {
     return jsonRes(
-      { success: false, code: 'UNAUTHORIZED', error: auth.error || 'Yêu cầu quyền SPONSORED_SLOTS_MANAGE.' },
+      { success: false, code: 'UNAUTHORIZED', error: auth.error || 'SPONSORED_SLOTS_MANAGE permission required.' },
       401
     );
   }
@@ -184,12 +184,12 @@ export async function handleAdminSponsoredRequest(
     if ((method === 'PUT' || method === 'PATCH') && segments[0] === 'zones' && segments[1]) {
       const zoneId = segments[1].toUpperCase();
       if (!isValidZoneId(zoneId)) {
-        return jsonRes({ success: false, error: 'zone_id không hợp lệ.' }, 400);
+        return jsonRes({ success: false, error: 'Invalid zone_id.' }, 400);
       }
       const read = await readJsonBodyWithLimit(request, 8192);
       if (!read.ok) return jsonRes({ success: false, error: read.error }, read.status);
       const updated = await updateSponsoredZone(env.DB, zoneId as SponsoredZoneId, (read.data || {}) as any);
-      if (!updated) return jsonRes({ success: false, error: 'Không tìm thấy khu vực.' }, 404);
+      if (!updated) return jsonRes({ success: false, error: 'Zone not found.' }, 404);
       await logAdminAudit(env.DB, {
         actorName: actor,
         action: 'SPONSORED_ZONE_UPDATED',
@@ -229,7 +229,7 @@ export async function handleAdminSponsoredRequest(
         .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
         .bind(segments[1])
         .first<any>();
-      if (!camp) return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch.' }, 404);
+      if (!camp) return jsonRes({ success: false, error: 'Campaign not found.' }, 404);
       const config = await getSponsoredGlobalConfig(env.DB);
       const assessment = await runSponsoredContentModeration({
         db: env.DB,
@@ -306,7 +306,7 @@ export async function handleAdminSponsoredRequest(
       const body = (read.data || {}) as Record<string, any>;
       const zoneId = String(body.zone_id || '').trim().toUpperCase();
       if (!isValidZoneId(zoneId)) {
-        return jsonRes({ success: false, error: 'zone_id không hợp lệ.' }, 400);
+        return jsonRes({ success: false, error: 'Invalid zone_id.' }, 400);
       }
       const advType: SponsoredAdvertiserType =
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
@@ -367,7 +367,7 @@ export async function handleAdminSponsoredRequest(
         .replace(/^www\./, '')
         .split('/')[0];
       if (!domain || !domain.includes('.')) {
-        return jsonRes({ success: false, error: 'Tên miền không hợp lệ.' }, 400);
+        return jsonRes({ success: false, error: 'Invalid domain.' }, 400);
       }
       const status = body.status === 'BLOCKED' ? 'BLOCKED' : 'ALLOWED';
       const note = String(body.note || '').replace(/[<>]/g, '').trim().slice(0, 200);
@@ -396,7 +396,7 @@ export async function handleAdminSponsoredRequest(
       const body = (read.data || {}) as Record<string, any>;
       const code = String(body.code || '').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase().slice(0, 32);
       if (code.length < 3) {
-        return jsonRes({ success: false, error: 'Mã Voucher Quảng Cáo cần tối thiểu 3 ký tự chữ/số.' }, 400);
+        return jsonRes({ success: false, error: 'Ad voucher code must be at least 3 alphanumeric characters.' }, 400);
       }
       const pct = Math.max(1, Math.min(100, Math.round(Number(body.discount_pct) || 10)));
       const maxDisc = Math.max(0, Math.round(Number(body.max_discount_core) || 100000));
@@ -426,7 +426,7 @@ export async function handleAdminSponsoredRequest(
 
     return jsonRes({ success: false, error: 'Admin Sponsored API route not found.' }, 404);
   } catch (err: any) {
-    return jsonRes({ success: false, error: err?.message || 'Lỗi quản trị Slot Tài Trợ.' }, 500);
+    return jsonRes({ success: false, error: err?.message || 'Sponsored Slots admin error.' }, 500);
   }
 }
 

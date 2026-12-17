@@ -1,9 +1,9 @@
 /**
- * Hệ Thống Cảnh Báo Lừa Đảo Khi Mua Hàng — Đợt 1 (`0069_scam_risk_v1`)
- * - Chuẩn hóa định danh (Bank BIN:Account, Phone, Facebook, TikTok, Domain, Email) theo danh sách NAPAS/VietQR chính thức
- * - Băm SHA-256(normalized + PEPPER_SALT) — PEPPER_SALT chỉ đọc từ Cloudflare Secrets (Fail-Closed Rule 10)
- * - Risk Scoring Engine (chặn trần 99, BLOCKED chỉ bật bởi 2 cờ cứng OFFICIAL_SOURCE / INTERNAL_BAN_LINK)
- * - Import CSV (<= 5.000 dòng, batch 500), Tra cứu tay, Hàng chờ duyệt & Admin CLEARED Override, Backfill theo lô & Cron cursor IDLE helper
+ * Buyer Scam Risk Alert System — Wave 1 (`0069_scam_risk_v1`)
+ * - Normalizes identifiers (Bank BIN:Account, Phone, Facebook, TikTok, Domain, Email) against official NAPAS/VietQR list
+ * - SHA-256(normalized + PEPPER_SALT) hashing — PEPPER_SALT read exclusively from Cloudflare Secrets (Fail-Closed Rule 10)
+ * - Risk Scoring Engine (capped at 99; BLOCKED triggered exclusively by OFFICIAL_SOURCE / INTERNAL_BAN_LINK hard flags)
+ * - CSV Import (<= 5,000 rows, batch 500), Manual Lookup, Review Queue & Admin CLEARED Override, Batch Backfill & Cron IDLE cursor
  */
 
 import { getSettingD1, logAdminAudit, setSettingD1 } from './d1_service';
@@ -129,7 +129,7 @@ export function requirePepperSalt(env?: Partial<ScamRiskEnv> | null): string {
   const salt = String(env?.PEPPER_SALT || '').trim();
   if (salt.length < 16) {
     throw new ScamRiskConfigError(
-      'Biến bí mật PEPPER_SALT chưa được cấu hình (hoặc < 16 ký tự) trong Cloudflare Secrets.',
+      'PEPPER_SALT secret is not configured (or < 16 chars) in Cloudflare Secrets.',
       500,
       'PEPPER_SALT_NOT_CONFIGURED'
     );
@@ -148,7 +148,7 @@ export async function getScamRiskConfig(db: D1Database): Promise<ScamRiskConfig>
     () => DEFAULT_SCAM_RISK_CONFIG as any
   );
   const s = stored && typeof stored === 'object' ? stored : {};
-  // Nếu D1 còn lưu cấu hình công thức cũ Đợt 1 (chưa có schema_formula_version === 2), không để đè trọng số §5 v1.4 (20/40/+20)
+  // If D1 still holds legacy Wave 1 config (missing schema_formula_version === 2), do not overwrite §5 v1.4 weights (20/40/+20)
   const isV2 = Number(s.schema_formula_version || 0) >= 2;
   const caution = clampInt(s.caution_threshold, DEFAULT_SCAM_RISK_CONFIG.caution_threshold, 10, 69);
   const high = clampInt(s.high_threshold, DEFAULT_SCAM_RISK_CONFIG.high_threshold, caution + 10, 99);
@@ -616,12 +616,12 @@ export async function normalizeScamIdentifier(params: {
 }): Promise<NormalizeResult> {
   const idType = String(params.idType || '').toUpperCase().trim() as ScamIdType;
   if (!ALLOWED_SCAM_ID_TYPES.includes(idType)) {
-    return { ok: false, reason: 'INVALID_FORMAT', error: `Loại định danh không hợp lệ: ${params.idType}` };
+    return { ok: false, reason: 'INVALID_FORMAT', error: `Invalid identifier type: ${params.idType}` };
   }
 
   let raw = String(params.rawValue || '').trim();
   if (!raw) {
-    return { ok: false, reason: 'INVALID_FORMAT', error: 'Giá trị định danh không được để trống.' };
+    return { ok: false, reason: 'INVALID_FORMAT', error: 'Identifier value cannot be empty.' };
   }
 
   if (idType === 'BANK_ACCOUNT') {
@@ -634,13 +634,13 @@ export async function normalizeScamIdentifier(params: {
     }
     const cleanAcc = accInput.replace(/[\s\-_.]+/g, '').toUpperCase();
     if (!/^[A-Z0-9]{4,30}$/.test(cleanAcc)) {
-      return { ok: false, reason: 'INVALID_FORMAT', error: 'Số tài khoản ngân hàng không hợp lệ.' };
+      return { ok: false, reason: 'INVALID_FORMAT', error: 'Invalid bank account number.' };
     }
     if (!bankInput) {
       return {
         ok: false,
         reason: 'MISSING_BANK',
-        error: 'Thiếu tên/mã BIN ngân hàng bắt buộc cho định danh BANK_ACCOUNT.',
+        error: 'Bank name or BIN code is required for BANK_ACCOUNT identifier.',
       };
     }
     const bankMatch = await resolveOfficialBankBin(params.db, bankInput);
@@ -648,7 +648,7 @@ export async function normalizeScamIdentifier(params: {
       return {
         ok: false,
         reason: 'MISSING_BANK',
-        error: `Không tìm thấy ngân hàng "${bankInput}" trong danh mục BIN NAPAS/VietQR chính thức.`,
+        error: `Bank "${bankInput}" not found in the official NAPAS/VietQR BIN directory.`,
       };
     }
     const normalizedValue = `${bankMatch.bank_bin}:${cleanAcc}`;
@@ -668,7 +668,7 @@ export async function normalizeScamIdentifier(params: {
     }
     digits = digits.replace(/^0+/, '');
     if (digits.length < 7 || digits.length > 15) {
-      return { ok: false, reason: 'INVALID_FORMAT', error: 'Số điện thoại không hợp lệ.' };
+      return { ok: false, reason: 'INVALID_FORMAT', error: 'Invalid phone number.' };
     }
     return {
       ok: true,
@@ -706,7 +706,7 @@ export async function normalizeScamIdentifier(params: {
       extracted = queryMatch ? queryMatch[1] : raw.split('?')[0].replace(/^@+/, '').replace(/\/+$/, '').toLowerCase();
     }
     if (!extracted || extracted.length < 2) {
-      return { ok: false, reason: 'INVALID_FORMAT', error: 'Không trích xuất được ID/slug Facebook hợp lệ.' };
+      return { ok: false, reason: 'INVALID_FORMAT', error: 'Unable to extract a valid Facebook ID or handle.' };
     }
     return {
       ok: true,
@@ -738,7 +738,7 @@ export async function normalizeScamIdentifier(params: {
       extracted = raw.split('?')[0].replace(/^@+/, '').replace(/\/+$/, '').toLowerCase();
     }
     if (!extracted || extracted.length < 2) {
-      return { ok: false, reason: 'INVALID_FORMAT', error: 'Không trích xuất được ID/handle TikTok hợp lệ.' };
+      return { ok: false, reason: 'INVALID_FORMAT', error: 'Unable to extract a valid TikTok ID or handle.' };
     }
     return {
       ok: true,
@@ -761,7 +761,7 @@ export async function normalizeScamIdentifier(params: {
     }
     host = host.replace(/^www\./, '').replace(/:\d+$/, '').replace(/\.+$/, '');
     if (!host.includes('.') || host.length < 4) {
-      return { ok: false, reason: 'INVALID_FORMAT', error: 'Tên miền không hợp lệ.' };
+      return { ok: false, reason: 'INVALID_FORMAT', error: 'Invalid domain name.' };
     }
     return {
       ok: true,
@@ -796,14 +796,14 @@ export async function normalizeScamIdentifier(params: {
     return {
       ok: false,
       reason: 'INVALID_FORMAT',
-      error: 'Địa chỉ ví Crypto không hợp lệ (chỉ hỗ trợ EVM 0x...40 hex hoặc Tron T...33 base58).',
+      error: 'Invalid crypto wallet address (supports EVM 0x...40 hex or Tron T...33 base58).',
     };
   }
 
   // EMAIL
   const email = raw.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, reason: 'INVALID_FORMAT', error: 'Email không hợp lệ.' };
+    return { ok: false, reason: 'INVALID_FORMAT', error: 'Invalid email address.' };
   }
   return {
     ok: true,
@@ -1064,7 +1064,7 @@ export async function assessShopRisk(params: {
     const maskedValue = String(link.masked_value || '••••');
     if (!idHash) continue;
 
-    // Quy tắc 2 (§2.2): Cờ cứng INTERNAL_BAN_LINK quét TOÀN BỘ lịch sử is_active IN (0, 1) của các shop bị khóa vĩnh viễn vì lừa đảo
+    // Rule 2 (§2.2): INTERNAL_BAN_LINK hard flag scans full history (is_active IN (0, 1)) of permanently fraud-banned stores
     if (cfg.internal_ban_link_enabled) {
       const banMatch = await params.db
         .prepare(`
@@ -1079,14 +1079,15 @@ export async function assessShopRisk(params: {
                 s2.status IN ('SUSPENDED', 'BANNED', 'REJECTED')
                 AND (
                   COALESCE(sra2.risk_tier, '') = 'BLOCKED'
-                  OR LOWER(COALESCE(s2.reject_reason, '')) LIKE '%lừa đảo%'
+                  OR LOWER(COALESCE(s2.reject_reason, '')) LIKE ?
+                  OR LOWER(COALESCE(s2.reject_reason, '')) LIKE '%fraud%'
                   OR LOWER(COALESCE(s2.reject_reason, '')) LIKE '%scam%'
                 )
               )
             )
           LIMIT 1
         `)
-        .bind(idHash, idType, params.sellerId)
+        .bind(idHash, idType, params.sellerId, '%l\u1eeba \u0111\u1ea3o%')
         .first<any>();
 
       if (banMatch?.seller_id) {
@@ -1104,7 +1105,7 @@ export async function assessShopRisk(params: {
       }
     }
 
-    // Kiểm tra tín hiệu cộng đồng / nguồn chính thống chỉ trên định danh is_active = 1 và chưa bị EXPIRED
+    // Evaluate community / official signals only on active (is_active = 1) non-EXPIRED identifiers
     // P1-8 (H2-1): Never swallow D1 read errors on scam_identifier_reports or risk_admin_overrides!
     const [reportsRes, overridesRes] = await Promise.all([
       params.db
@@ -1138,7 +1139,7 @@ export async function assessShopRisk(params: {
       }
     }
 
-    // Lọc các nguồn chưa bị Admin CLEARED theo từng source riêng (hoặc wildcard '*')
+    // Filter sources not cleared by Admin per source (or wildcard '*')
     const activeReportsForHash: any[] = [];
     for (const rep of rawReports) {
       const srcKey = String(rep.source || 'CSV_MANUAL').trim().toUpperCase();
@@ -1167,7 +1168,7 @@ export async function assessShopRisk(params: {
       }
     }
 
-    // Tôn trọng wildcard risk_admin_overrides (shop_id, id_hash, '*'): bỏ qua nếu tổng report <= cleared_report_count
+    // Respect wildcard risk_admin_overrides (shop_id, id_hash, '*'): skip if total reports <= cleared_report_count
     if (wildcardClearedMax !== null && totalReportsForHash <= wildcardClearedMax) {
       continue;
     }
@@ -1179,9 +1180,9 @@ export async function assessShopRisk(params: {
       officialFlag = true;
     }
 
-    // Công thức §5 v1.4 (tổng hợp theo từng identifier id_hash):
-    // - Nhóm 1–2 báo cáo = 20 điểm; >= 3 báo cáo = 40 điểm
-    // - Xuất hiện trên >= 2 nguồn độc lập = +20 điểm (tối đa 60 điểm/identifier trước suy giảm)
+    // §5 v1.4 scoring formula (aggregated per identifier id_hash):
+    // - 1–2 reports = 20 pts; >= 3 reports = 40 pts
+    // - Appears on >= 2 independent sources = +20 pts (max 60 pts/identifier before decay)
     const baseWeight =
       effectiveReports >= 3 ? cfg.community_tier_3_plus_weight : cfg.community_tier_1_2_weight;
     const multiSourceBonus = distinctSourceSet.size >= 2 ? cfg.community_multi_source_bonus : 0;
@@ -1203,8 +1204,8 @@ export async function assessShopRisk(params: {
     });
   }
 
-  // Tín hiệu nội bộ từ khiếu nại đơn hàng gian hàng (chỉ cộng điểm nội bộ, chặn trần 99)
-  // Dùng tên cột status thật của seller_disputes (D1 prod không có cột resolution); fail-closed nếu bảng có lỗi SQL
+  // Internal signals from store order disputes (internal points only, capped at 99)
+  // Use real status column of seller_disputes (prod D1 has no resolution column); fail-closed on SQL error
   const hasDisputesTable = await params.db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'seller_disputes' LIMIT 1")
     .first<{ name?: string }>();
@@ -1243,7 +1244,7 @@ export async function assessShopRisk(params: {
     isSellerInitiatedAssess &&
     (String(prevAssessment?.risk_tier || '').toUpperCase() === 'BLOCKED' || Boolean(openBlockedQueue));
 
-  // CHẶN TRẦN 99 cho tổng điểm cộng đồng + nội bộ; BLOCKED CHỈ bật bởi 2 cờ cứng (khi BLOCKED => 100 theo schema v1.4)
+  // CAP at 99 for community + internal score; BLOCKED triggered ONLY by 2 hard flags (BLOCKED => 100 per v1.4 schema)
   const cappedCompositeScore = Math.min(Math.max(0, communityScore + internalScore), 99);
   const hardReasons: string[] = [];
   if (officialFlag) hardReasons.push('OFFICIAL_SOURCE');
@@ -1306,7 +1307,7 @@ export async function assessShopRisk(params: {
     await params.db
       .prepare("UPDATE sellers SET status = 'PENDING', request_info_note = COALESCE(request_info_note, ?), updated_at = ? WHERE id = ?")
       .bind(
-        `Hệ thống cảnh báo rủi ro giữ duyệt thủ công (${hardBlockReason || 'BLOCKED'}).`,
+        `Scam risk system held store for manual review (${hardBlockReason || 'BLOCKED'}).`,
         nowIso,
         params.sellerId
       )
@@ -1315,8 +1316,8 @@ export async function assessShopRisk(params: {
     heldPending = true;
   }
 
-  // Đẩy vào risk_review_queue khi rơi vào HIGH hoặc BLOCKED nếu chưa có hàng chờ PENDING
-  // Quy tắc 2(c): Chống sinh queue item lặp khi vừa ADMIN_OVERRIDE hoặc snapshot tương đương đã được xử lý trước đó
+  // Enqueue into risk_review_queue on HIGH or BLOCKED if no PENDING review exists
+  // Rule 2(c): Prevent duplicate queue items right after ADMIN_OVERRIDE or identical resolved snapshot
   if ((riskTier === 'HIGH' || riskTier === 'BLOCKED') && !params.skipQueueCreation && computedBy !== 'ADMIN_OVERRIDE') {
     const openQueue = await params.db
       .prepare("SELECT id FROM risk_review_queue WHERE seller_id = ? AND status = 'PENDING' LIMIT 1")
@@ -1374,7 +1375,7 @@ export async function assessShopRisk(params: {
       }
     }
   } else if ((riskTier === 'SAFE' || riskTier === 'CAUTION') && !isSellerInitiatedAssess) {
-    // Chỉ admin / import / backfill hệ thống mới được phép tự động chốt queue PENDING; cấm shop tự kích hoạt gỡ cờ!
+    // Only admin / import / system backfill may auto-close PENDING queue items; sellers cannot self-clear flags
     await params.db
       .prepare(`
         UPDATE risk_review_queue
@@ -1383,7 +1384,7 @@ export async function assessShopRisk(params: {
             risk_score = ?,
             hard_block_reason = NULL,
             reviewer_name = COALESCE(reviewer_name, ?),
-            review_note = COALESCE(review_note, 'Tự động gỡ hàng chờ sau khi cập nhật trạng thái an toàn'),
+            review_note = COALESCE(review_note, 'Auto-cleared queue after status returned to safe'),
             reviewed_at = COALESCE(reviewed_at, ?),
             updated_at = ?
         WHERE seller_id = ? AND status = 'PENDING'
@@ -1416,7 +1417,7 @@ export async function assessShopRisk(params: {
 
   // Instant 0s termination of Sponsored Slots when seller escalates to HIGH or BLOCKED risk tier (retry + fail-closed, zero silent swallow)
   if (riskTier === 'HIGH' || riskTier === 'BLOCKED') {
-    const forfeitNote = `Tự động hạ Slot Tài Trợ do Scam Risk đạt mức ${riskTier} (${riskScore}đ).`;
+    const forfeitNote = `Auto-removed Sponsored Slot due to Scam Risk tier ${riskTier} (${riskScore} pts).`;
     let forfeitOk = false;
     let forfeitErr = '';
     for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -1480,7 +1481,7 @@ export async function assessShopRisk(params: {
               `INSERT INTO admin_audit_logs (id, actor_name, action, target_id, details, created_at)
                VALUES (?, 'SCAM_RISK_ENGINE', 'SPONSORED_FORFEIT_FAILED', ?, ?, datetime('now'))`
             )
-            .bind(`aud_srf_${Date.now()}`, params.sellerId, `Thu hồi Slot Tài Trợ thất bại (${riskTier}): ${forfeitErr}`.slice(0, 480))
+            .bind(`aud_srf_${Date.now()}`, params.sellerId, `Failed to revoke Sponsored Slot (${riskTier}): ${forfeitErr}`.slice(0, 480))
             .run();
         } catch (fallbackLogErr: any) {
           console.error('[ScamRisk] admin_audit_logs fallback also failed:', params.sellerId, fallbackLogErr?.message || fallbackLogErr);
@@ -1526,7 +1527,7 @@ export async function reassessCrossLinkedShopsForSeller(params: {
     nowIso,
   });
 
-  // Quét toàn bộ shop liên kết chéo qua shop_identifier_links (cả is_active IN (0, 1))
+  // Scan all cross-linked stores via shop_identifier_links (both is_active IN (0, 1))
   const linkedRes = await params.db
     .prepare(`
       SELECT DISTINCT sil2.seller_id
@@ -1764,7 +1765,7 @@ export async function importScamCsvBatch(params: {
     .filter((l) => l.length > 0);
 
   if (rawLines.length === 0) {
-    throw new ScamRiskConfigError('Tệp CSV rỗng.', 400, 'EMPTY_CSV');
+    throw new ScamRiskConfigError('CSV file is empty.', 400, 'EMPTY_CSV');
   }
 
   const firstCols = parseCsvLine(rawLines[0]).map((c) => c.toLowerCase());
@@ -1772,11 +1773,11 @@ export async function importScamCsvBatch(params: {
   const dataLines = hasHeader ? rawLines.slice(1) : rawLines;
 
   if (dataLines.length === 0) {
-    throw new ScamRiskConfigError('Tệp CSV chỉ có dòng tiêu đề, không có dữ liệu.', 400, 'NO_DATA_ROWS');
+    throw new ScamRiskConfigError('CSV file contains only headers and no data rows.', 400, 'NO_DATA_ROWS');
   }
   if (dataLines.length > 5000) {
     throw new ScamRiskConfigError(
-      `Vượt giới hạn tối đa 5.000 dòng/lần upload (nhận ${dataLines.length} dòng). Vui lòng chia nhỏ tệp CSV.`,
+      `Exceeded maximum 5,000 rows per upload (received ${dataLines.length} rows). Please split the CSV file.`,
       400,
       'CSV_ROW_LIMIT_EXCEEDED'
     );
@@ -1834,16 +1835,16 @@ export async function importScamCsvBatch(params: {
     if (!norm.ok) {
       if (norm.reason === 'MISSING_BANK') {
         skippedMissingBank++;
-        if (errorsSample.length < 10) errorsSample.push(`Dòng ${rowNum}: ${norm.error}`);
+        if (errorsSample.length < 10) errorsSample.push(`Row ${rowNum}: ${norm.error}`);
       } else {
         invalidRows++;
-        if (errorsSample.length < 10) errorsSample.push(`Dòng ${rowNum}: ${norm.error}`);
+        if (errorsSample.length < 10) errorsSample.push(`Row ${rowNum}: ${norm.error}`);
       }
       continue;
     }
 
     const idHash = await hashNormalizedIdentifier(norm.normalizedValue, pepperSalt);
-    // Mục 6: Bỏ qua hoàn toàn cột is_official từ file CSV; chỉ cấp OFFICIAL theo allowlist nguồn chính thức đã kiểm duyệt (NCSC, VNEID)
+    // Section 6: Ignore CSV is_official column; grant OFFICIAL strictly from verified official-source allowlist (NCSC, VNEID)
     const isOfficial = OFFICIAL_SCAM_SOURCE_ALLOWLIST.has(source) ? 1 : 0;
     const key = `${idHash}|${norm.idType}|${source}`;
     const existing = dedupedByKey.get(key);
@@ -2214,7 +2215,7 @@ export async function executeExpireRecomputeJob(params: {
   await ensureScamRiskTables(params.db);
   const jobId = String(params.jobId || '').trim();
   if (!jobId) {
-    throw new ScamRiskConfigError('Thiếu job_id của công việc tính điểm lại.', 400, 'MISSING_RECOMPUTE_JOB_ID');
+    throw new ScamRiskConfigError('Missing recompute job_id.', 400, 'MISSING_RECOMPUTE_JOB_ID');
   }
 
   const executionSource: ExpireRecomputeExecutionSource = params.executionSource || 'inline';
@@ -2252,7 +2253,7 @@ export async function executeExpireRecomputeJob(params: {
       .first<any>();
 
     if (!existingRow) {
-      throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại tương ứng.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+      throw new ScamRiskConfigError('Matching recompute job not found.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
     }
 
     const st = String(existingRow.status || '').toUpperCase();
@@ -2315,7 +2316,7 @@ export async function executeExpireRecomputeJob(params: {
       .bind(jobId)
       .first<any>();
     if (!latestRow) {
-      throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại tương ứng.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+      throw new ScamRiskConfigError('Matching recompute job not found.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
     }
     return formatExpireRecomputeJobRow(latestRow, [], false, { contested: true, leaseLost: true });
   }
@@ -2614,7 +2615,7 @@ export async function resumeExpireRecomputeJob(params: {
     targetJobId = String(byReport?.id || '').trim();
   }
   if (!targetJobId) {
-    throw new ScamRiskConfigError('Không tìm thấy công việc tính điểm lại theo job_id/report_id.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
+    throw new ScamRiskConfigError('Recompute job not found for given job_id/report_id.', 404, 'RECOMPUTE_JOB_NOT_FOUND');
   }
   return executeExpireRecomputeJob({
     db: params.db,
@@ -2663,10 +2664,10 @@ export async function expireScamIdentifierReport(params: {
   const nowIso = params.nowIso || new Date().toISOString();
 
   if (!reportId) {
-    throw new ScamRiskConfigError('Thiếu report_id của bản ghi định danh cần đánh dấu hết hạn.', 400, 'MISSING_REPORT_ID');
+    throw new ScamRiskConfigError('Missing report_id to mark expired.', 400, 'MISSING_REPORT_ID');
   }
   if (reason.length < 3 || reason.length > 500) {
-    throw new ScamRiskConfigError('Lý do đánh dấu hết hạn (EXPIRED) là bắt buộc (3–500 ký tự).', 400, 'INVALID_EXPIRE_REASON');
+    throw new ScamRiskConfigError('Expiration reason (3–500 characters) is required.', 400, 'INVALID_EXPIRE_REASON');
   }
   if (typeof params.db.batch !== 'function') {
     throw new ScamRiskConfigError('D1 batch transaction is required for atomic identifier expiration.', 500, 'D1_BATCH_REQUIRED');
@@ -2680,12 +2681,12 @@ export async function expireScamIdentifierReport(params: {
     .first<any>();
 
   if (!row) {
-    throw new ScamRiskConfigError('Không tìm thấy bản ghi định danh rủi ro tương ứng.', 404, 'REPORT_NOT_FOUND');
+    throw new ScamRiskConfigError('Matching risk report record not found.', 404, 'REPORT_NOT_FOUND');
   }
 
   const previousStatus = String(row.status || 'REPORTED').trim().toUpperCase();
   if (previousStatus === 'EXPIRED') {
-    throw new ScamRiskConfigError('Bản ghi định danh này đã ở trạng thái EXPIRED trước đó.', 409, 'ALREADY_EXPIRED');
+    throw new ScamRiskConfigError('This risk report record is already EXPIRED.', 409, 'ALREADY_EXPIRED');
   }
 
   const uniqueSuffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
@@ -2757,11 +2758,11 @@ export async function expireScamIdentifierReport(params: {
   const jobChanges = Number(batchResults?.[2]?.meta?.changes || 0);
 
   if (updatedChanges === 0) {
-    throw new ScamRiskConfigError('Bản ghi định danh này đã ở trạng thái EXPIRED trước đó.', 409, 'ALREADY_EXPIRED');
+    throw new ScamRiskConfigError('This risk report record is already EXPIRED.', 409, 'ALREADY_EXPIRED');
   }
   if (auditChanges !== 1 || jobChanges !== 1) {
     throw new ScamRiskConfigError(
-      'Không thể xác nhận bản ghi kiểm toán và công việc tính điểm lại sau khi cập nhật trạng thái.',
+      'Failed to confirm audit log and recompute job after status update.',
       500,
       'EXPIRE_AUDIT_COMMIT_MISMATCH'
     );
@@ -2816,7 +2817,7 @@ export async function resolveReviewQueueItem(params: {
     .bind(params.queueId)
     .first<any>();
   if (!qItem) {
-    throw new ScamRiskConfigError('Không tìm thấy bản ghi hàng chờ xem xét.', 404, 'QUEUE_ITEM_NOT_FOUND');
+    throw new ScamRiskConfigError('Risk review queue item not found.', 404, 'QUEUE_ITEM_NOT_FOUND');
   }
 
   const nowIso = new Date().toISOString();
@@ -2842,7 +2843,7 @@ export async function resolveReviewQueueItem(params: {
       .catch(() => null),
   ]);
 
-  // Mục 2(a): Khóa CLEARED / APPEAL_APPROVE trên Backend (HTTP 409) nếu shop đang mang lệnh cấm fraud_ban hoặc INTERNAL_BAN_LINK
+  // Section 2(a): Block CLEARED / APPEAL_APPROVE on backend (HTTP 409) if store has fraud_ban or INTERNAL_BAN_LINK
   if (effectiveAction === 'CLEARED') {
     const hasInternalBan =
       Number(sellerState?.fraud_banned || 0) === 1 ||
@@ -2852,7 +2853,7 @@ export async function resolveReviewQueueItem(params: {
 
     if (hasInternalBan) {
       throw new ScamRiskConfigError(
-        'Gian hàng đang bị khóa/liên kết cờ INTERNAL_BAN_LINK — cần gỡ lệnh cấm (fraud_ban) trước khi xóa cờ.',
+        'Store is banned or linked via INTERNAL_BAN_LINK — lift fraud_ban before clearing risk flag.',
         409,
         'CANNOT_CLEAR_INTERNAL_BAN_LINK'
       );
@@ -2919,8 +2920,8 @@ export async function resolveReviewQueueItem(params: {
     }
   } else if (effectiveAction === 'BLOCKED') {
     await params.db
-      .prepare("UPDATE sellers SET status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason, 'Khóa vĩnh viễn vì lừa đảo'), updated_at = ? WHERE id = ?")
-      .bind(noteClean || 'Khóa vĩnh viễn do vi phạm rủi ro lừa đảo', nowIso, qItem.seller_id)
+      .prepare("UPDATE sellers SET status = 'SUSPENDED', fraud_banned = 1, reject_reason = COALESCE(?, reject_reason, 'Permanently banned for fraud'), updated_at = ? WHERE id = ?")
+      .bind(noteClean || 'Permanently banned due to confirmed fraud risk', nowIso, qItem.seller_id)
       .run();
   }
 
@@ -2937,7 +2938,7 @@ export async function resolveReviewQueueItem(params: {
       .catch(() => {});
   }
 
-  // Mục 2(b) & 2(c): Tính điểm thực tế TRƯỚC, KHÔNG tạo queue lặp, và ghi log đúng tier/score thực tế SAU xử lý!
+  // Section 2(b) & 2(c): Recompute actual score FIRST, prevent duplicate queue items, and log actual post-action tier/score
   const cross =
     effectiveAction === 'BLOCKED'
       ? await reassessCrossLinkedShopsForSeller({
@@ -3139,7 +3140,7 @@ export async function runShopRiskBackfillBatch(params: {
   };
 }
 
-// ==================== CRON CURSOR IDLE GUARD (CHUẨN BỊ ĐỢT 2) ====================
+// ==================== CRON CURSOR IDLE GUARD (WAVE 2 READY) ====================
 
 export function getUtcDateKey(nowIso?: string): string {
   const iso = nowIso || new Date().toISOString();
@@ -3247,7 +3248,7 @@ export async function markCronSyncError(
     .catch(() => {});
 }
 
-// ==================== ĐỢT 2–3: SANITIZED BUYER RISK EXPOSURE & CHECKOUT GATE ====================
+// ==================== WAVES 2–3: SANITIZED BUYER RISK EXPOSURE & CHECKOUT GATE ====================
 
 export interface PublicShopRiskSummary {
   seller_id: string;
@@ -3280,8 +3281,8 @@ function buildDefaultSafeSummary(sellerId: string): PublicShopRiskSummary {
 }
 
 /**
- * Truy xuất tóm tắt rủi ro gian hàng đã làm sạch 100% cho người mua / storefront / checkout.
- * TUYỆT ĐỐI KHÔNG trả về STK thô, SĐT thô, masked_value, evidence_url, nội dung tố cáo hay id_hash.
+ * Retrieve fully sanitized store risk summary for buyers, storefront, and checkout.
+ * NEVER expose raw bank account, raw phone, masked_value, evidence_url, report body, or id_hash.
  */
 export async function getPublicShopRiskSummaries(
   db: D1Database,
@@ -3432,7 +3433,7 @@ export async function enforceBuyerCheckoutRiskGate(params: {
       httpStatus: 403,
       code: 'SCAM_RISK_BLOCKED',
       error:
-        'Giao dịch bị chặn tự động: Gian hàng nằm trong danh sách cảnh báo rủi ro nghiêm trọng (BLOCKED) để bảo vệ người mua.',
+        'Transaction blocked automatically: Store is flagged with critical fraud risk (BLOCKED) for buyer protection.',
       blocked_seller_ids: blockedSellerIds,
       risksBySeller,
     };
@@ -3449,7 +3450,7 @@ export async function enforceBuyerCheckoutRiskGate(params: {
         httpStatus: 400,
         code: 'RISK_ACKNOWLEDGEMENT_REQUIRED',
         error:
-          'Gian hàng có cảnh báo rủi ro mức CAO (HIGH). Vui lòng đọc kỹ cảnh báo và tick xác nhận tiếp tục trước khi đặt hàng.',
+          'Store has a HIGH risk warning. Please review the alert and explicitly acknowledge before placing your order.',
         requires_ack_seller_ids: missingAck,
         risksBySeller,
       };
@@ -3521,7 +3522,7 @@ export function buildOrderRiskAckStatements(params: {
   return stmts;
 }
 
-// ==================== ĐỢT 2–3: CLOUDFLARE QUEUES PRODUCER, CONSUMER & CRON ====================
+// ==================== WAVES 2–3: CLOUDFLARE QUEUES PRODUCER, CONSUMER & CRON ====================
 
 export async function enqueueScamRiskJob(
   env: Partial<ScamRiskEnv> | null | undefined,
@@ -3775,7 +3776,7 @@ export async function runScheduledScamSync(
 
   try {
     if (!isPepperSaltConfigured(env)) {
-      await markCronSyncError(env.DB, sourceKey, 'PEPPER_SALT chưa được cấu hình trên Worker.', nowIso);
+      await markCronSyncError(env.DB, sourceKey, 'PEPPER_SALT is not configured on Worker.', nowIso);
       return { skipped: true, reason: 'PEPPER_SALT_MISSING', run_id: runId };
     }
 
@@ -3822,7 +3823,7 @@ export async function runScheduledScamSync(
   }
 }
 
-// ==================== ĐỢT 2 MỞ RỘNG: SELLER SELF-REFRESH (1/24H) & APPEAL (SLA 3 BUSINESS DAYS) ====================
+// ==================== WAVE 2 EXTENDED: SELLER SELF-REFRESH (1/24H) & APPEAL (SLA 3 BUSINESS DAYS) ====================
 
 export const SELLER_REFRESH_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
@@ -3869,7 +3870,7 @@ export async function getSellerRiskPortalSummary(params: {
   ]);
 
   if (!sellerRow) {
-    throw new ScamRiskConfigError('Không tìm thấy gian hàng.', 404, 'SELLER_NOT_FOUND');
+    throw new ScamRiskConfigError('Store not found.', 404, 'SELLER_NOT_FOUND');
   }
 
   let matchedSignals: Array<{ id_type: string; source: string; report_count: number; masked_value: string }> = [];
@@ -3950,7 +3951,7 @@ export async function refreshSellerRiskWithCooldown(params: {
   ]);
 
   if (!sellerRow) {
-    throw new ScamRiskConfigError('Không tìm thấy gian hàng.', 404, 'SELLER_NOT_FOUND');
+    throw new ScamRiskConfigError('Store not found.', 404, 'SELLER_NOT_FOUND');
   }
 
   const lastAt = assessmentRow?.last_seller_refresh_at ? Date.parse(assessmentRow.last_seller_refresh_at) : NaN;
@@ -3958,7 +3959,7 @@ export async function refreshSellerRiskWithCooldown(params: {
     const nextAllowedAt = new Date(lastAt + SELLER_REFRESH_COOLDOWN_MS).toISOString();
     const remainingSeconds = Math.max(1, Math.ceil((lastAt + SELLER_REFRESH_COOLDOWN_MS - nowMs) / 1000));
     throw new ScamRiskConfigError(
-      'Mỗi gian hàng chỉ được bấm kiểm tra lại tối đa 1 lần trong 24 giờ.',
+      'Each store can trigger a risk self-refresh at most once every 24 hours.',
       429,
       'SELLER_REFRESH_RATE_LIMITED',
       { next_allowed_at: nextAllowedAt, remaining_seconds: remainingSeconds }
@@ -3980,7 +3981,7 @@ export async function refreshSellerRiskWithCooldown(params: {
 
   if (!syncRes.ok) {
     throw new ScamRiskConfigError(
-      'Hệ thống chưa cấu hình PEPPER_SALT để kiểm tra lại rủi ro.',
+      'PEPPER_SALT is not configured for risk refresh.',
       500,
       syncRes.skipped_reason || 'PEPPER_SALT_NOT_CONFIGURED'
     );
@@ -4017,14 +4018,14 @@ export async function submitSellerRiskAppeal(params: {
   const nowIso = params.nowIso || new Date().toISOString();
   const cleanReason = String(params.reason || '').trim().slice(0, 1000);
   if (cleanReason.length < 10) {
-    throw new ScamRiskConfigError('Vui lòng mô tả lý do khiếu nại tối thiểu 10 ký tự.', 400, 'APPEAL_REASON_TOO_SHORT');
+    throw new ScamRiskConfigError('Please provide an appeal reason of at least 10 characters.', 400, 'APPEAL_REASON_TOO_SHORT');
   }
 
   let cleanEvidenceUrl: string | null = null;
   if (params.evidenceUrl && String(params.evidenceUrl).trim()) {
     const rawUrl = String(params.evidenceUrl).trim().slice(0, 400);
     if (!/^https?:\/\//i.test(rawUrl)) {
-      throw new ScamRiskConfigError('Link bằng chứng phải bắt đầu bằng https:// hoặc http://.', 400, 'INVALID_EVIDENCE_URL');
+      throw new ScamRiskConfigError('Evidence URL must start with https:// or http://.', 400, 'INVALID_EVIDENCE_URL');
     }
     cleanEvidenceUrl = rawUrl;
   }
@@ -4054,7 +4055,7 @@ export async function submitSellerRiskAppeal(params: {
 
   if (Number(sellerState?.fraud_banned || 0) === 1) {
     throw new ScamRiskConfigError(
-      'Gian hàng đã bị khóa vĩnh viễn do vi phạm nghiêm trọng và không thể gửi khiếu nại tự động.',
+      'Store has been permanently banned for severe violations and cannot submit an automated appeal.',
       403,
       'APPEAL_FORBIDDEN_FRAUD_BANNED'
     );
@@ -4062,10 +4063,10 @@ export async function submitSellerRiskAppeal(params: {
 
   const tier = String(assessment?.risk_tier || 'SAFE').toUpperCase() as RiskTier;
   if (tier === 'SAFE') {
-    throw new ScamRiskConfigError('Gian hàng đang ở trạng thái SAFE, không cần gửi khiếu nại.', 400, 'APPEAL_NOT_REQUIRED_FOR_SAFE');
+    throw new ScamRiskConfigError('Store is already SAFE; no appeal is needed.', 400, 'APPEAL_NOT_REQUIRED_FOR_SAFE');
   }
   if (activeAppeal?.id) {
-    throw new ScamRiskConfigError('Gian hàng đã có khiếu nại APPEALED đang chờ Admin xử lý.', 409, 'APPEAL_ALREADY_PENDING');
+    throw new ScamRiskConfigError('Store already has a pending APPEALED request awaiting admin review.', 409, 'APPEAL_ALREADY_PENDING');
   }
 
   const slaDeadlineAt = addBusinessDaysIso(nowIso, 3);

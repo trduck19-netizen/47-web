@@ -68,7 +68,7 @@ function serializeMomoConfig(
 
 /**
  * GET /api/seller/momo
- * Trả về cấu hình MoMo (đã che bí mật) cho Chủ Gian Hàng.
+ * Returns MoMo configuration (secrets masked) for the Store Owner.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -77,7 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store authentication required.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -116,7 +116,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình MoMo gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store MoMo configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -124,8 +124,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/seller/momo
- * Chủ Gian Hàng cập nhật Partner Code, Access Key, Secret Key (mã hóa Fail-Closed AES-256-GCM),
- * môi trường Sandbox/Production và bật/tắt nhận MoMo Direct.
+ * Store Owner updates Partner Code, Access Key, and Secret Key (encrypted Fail-Closed via AES-256-GCM),
+ * Sandbox/Production environment, and direct MoMo payment toggle.
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -137,7 +137,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(storeAuth.code ? { code: storeAuth.code } : {}),
-          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cấu hình cổng MoMo.',
+          error: storeAuth.error || 'Only the store owner can configure the MoMo gateway.',
         }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
@@ -148,7 +148,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Thay đổi cấu hình cổng MoMo bắt buộc dùng phiên đăng nhập Web tương tác.',
+          error: 'Changing MoMo gateway settings requires an interactive web login session.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -159,7 +159,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'USER_API_KEY_FORBIDDEN',
-          error: 'Khóa API cá nhân không được phép thay đổi cấu hình cổng thanh toán MoMo. Vui lòng thao tác trên Web.',
+          error: 'Personal API keys are not permitted to modify MoMo payment gateway settings. Please use the web portal.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -199,7 +199,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_PAYOUT_RISK_BLOCKED',
-          error: 'Gian hàng đang bị chặn rủi ro hoặc khóa gian lận, không thể thay đổi cấu hình cổng MoMo.',
+          error: 'Store is risk-blocked or fraud-banned and cannot modify MoMo gateway settings.',
           error_en: 'Seller payout gateway changes are blocked due to fraud ban or BLOCKED risk tier.',
         }),
         { status: 403, headers: CORS_HEADERS }
@@ -211,7 +211,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để cấu hình MoMo.',
+          error: expCheck.error || 'Store subscription has expired. Please renew to configure MoMo.',
           error_en: expCheck.error_en,
         }),
         { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -219,7 +219,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
     if (storeAuth.seller.status === 'SUSPENDED' || storeAuth.seller.status === 'REJECTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng đang bị khóa hoặc bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Store is suspended or rejected.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -257,7 +257,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (rawAccessKey) {
       if (rawAccessKey.length < 6) {
         return new Response(
-          JSON.stringify({ success: false, error: 'MoMo Access Key quá ngắn (tối thiểu 6 ký tự).' }),
+          JSON.stringify({ success: false, error: 'MoMo Access Key is too short (minimum 6 characters).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -269,7 +269,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (rawSecretKey) {
       if (rawSecretKey.length < 8) {
         return new Response(
-          JSON.stringify({ success: false, error: 'MoMo Secret Key quá ngắn (tối thiểu 8 ký tự).' }),
+          JSON.stringify({ success: false, error: 'MoMo Secret Key is too short (minimum 8 characters).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -291,7 +291,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Vui lòng nhập đầy đủ Partner Code, Access Key và Secret Key trước khi bật cổng MoMo.',
+          error: 'Please enter Partner Code, Access Key, and Secret Key before enabling the MoMo gateway.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -366,7 +366,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình MoMo Business cho gian hàng.',
+        message: 'MoMo Business configuration saved for the store.',
         config: serializeMomoConfig(updatedCfg || null, sellerId),
         webhook_url: buildWebhookUrl(request, sellerId),
         eligibility: evaluateSellerMomoEligibility({
@@ -384,7 +384,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình MoMo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save MoMo configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

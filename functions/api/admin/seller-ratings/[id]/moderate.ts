@@ -24,7 +24,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST /api/admin/seller-ratings/:id/moderate: Phê duyệt hoặc từ chối đánh giá gian hàng
+// POST /api/admin/seller-ratings/:id/moderate: Approve or reject seller rating
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -32,7 +32,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_RATINGS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -44,7 +44,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (decision !== 'APPROVED' && decision !== 'REJECTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hành động không hợp lệ (chỉ chấp nhận APPROVED hoặc REJECTED).' }),
+        JSON.stringify({ success: false, error: 'Invalid action (only APPROVED or REJECTED accepted).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -54,7 +54,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(ratingId)
       .first<any>();
 
-    // Nếu không tìm thấy trong seller_ratings, tìm và duyệt trong product_reviews (Việc 2)
+    // If not found in seller_ratings, fall back to moderating product_reviews (Task 2)
     if (!rating) {
       const pr = await env.DB
         .prepare('SELECT * FROM product_reviews WHERE id = ? LIMIT 1')
@@ -65,27 +65,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const newStatus = decision === 'APPROVED' ? 'approved' : 'rejected';
         await env.DB
           .prepare("UPDATE product_reviews SET status = ?, admin_note = ?, updated_at = datetime('now') WHERE id = ?")
-          .bind(newStatus, reason || (decision === 'APPROVED' ? 'Đã duyệt' : 'Từ chối'), ratingId)
+          .bind(newStatus, reason || (decision === 'APPROVED' ? 'Approved' : 'Rejected'), ratingId)
           .run();
 
         return new Response(
           JSON.stringify({
             success: true,
-            message: decision === 'APPROVED' ? 'Đã phê duyệt đánh giá sản phẩm thành công!' : 'Đã từ chối hiển thị đánh giá sản phẩm.',
+            message: decision === 'APPROVED' ? 'Approved product review successfully!' : 'Rejected product review from public display.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
 
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đánh giá này.' }),
+        JSON.stringify({ success: false, error: 'Rating not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     const moderatorName = (auth as any).member?.username || (auth as any).keyRecord?.key_name || 'Admin';
     const nowIso = new Date().toISOString();
-    const rejectReason = decision === 'REJECTED' ? (reason || 'Nội dung không phù hợp với quy chuẩn đánh giá của sàn.') : null;
+    const rejectReason = decision === 'REJECTED' ? (reason || 'Content does not comply with marketplace review guidelines.') : null;
 
     await env.DB
       .prepare(`
@@ -129,7 +129,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             counterpartyId: String(rating.buyer_member_id),
             delta: 1,
             reasonCode: 'RATING_GOOD',
-            reasonText: `Nhận đánh giá tích cực (${stars} sao) được duyệt`,
+            reasonText: `Received approved positive rating (${stars} stars)`,
             amountCore: verifiedOrderAmount,
             refType: 'SELLER_RATING',
             refId: ratingId,
@@ -142,7 +142,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           entityId: String(rating.seller_id),
           delta: -3,
           reasonCode: 'RATING_BAD',
-          reasonText: `Nhận đánh giá thấp (${stars} sao) đã xác minh`,
+          reasonText: `Received verified low rating (${stars} stars)`,
           counterpartyId: String(rating.buyer_member_id || ''),
           refType: 'SELLER_RATING',
           refId: ratingId,
@@ -169,7 +169,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: decision === 'APPROVED' ? 'Đã duyệt đánh giá thành công!' : 'Đã từ chối đánh giá.',
+        message: decision === 'APPROVED' ? 'Approved rating successfully!' : 'Rejected rating.',
         status: decision,
         reject_reason: rejectReason,
         moderated_at: nowIso,
@@ -179,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Moderate Rating Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý kiểm duyệt đánh giá.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to moderate rating.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

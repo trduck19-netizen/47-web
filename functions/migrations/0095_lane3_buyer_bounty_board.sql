@@ -1,5 +1,5 @@
--- 0095_lane3_buyer_bounty_board.sql (Lane 3 Đợt 7.3)
--- Buyer Bounty Board ("Săn Hàng Số Theo Yêu Cầu" — /api/bounties/*)
+-- 0095_lane3_buyer_bounty_board.sql (Lane 3 Wave 7.3)
+-- Buyer Bounty Board ("On-Demand Digital Hunting" — /api/bounties/*)
 -- ISSUE-410: Separate CREATE INDEX / CREATE UNIQUE INDEX statements after CREATE TABLE / ALTER TABLE.
 
 CREATE TABLE IF NOT EXISTS buyer_bounty_requests (

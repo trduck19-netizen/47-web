@@ -404,7 +404,7 @@ async function run() {
     'AI CSKH auto-replies when confidence >= 75% and clears admin unread badge',
     autoReplyRes.action === 'AUTO_REPLIED' &&
       db.state.conversations.get('conv_ba_1').admin_unread_count === 0 &&
-      db.state.messages.some((m: any) => String(m.body).includes('[AI Trợ Lý]')),
+      db.state.messages.some((m: any) => String(m.body).includes('[AI Assistant]')),
     true
   );
 

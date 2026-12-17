@@ -72,7 +72,7 @@ export function projectGiveawayForPublic(gw: any, options?: { lean?: boolean }):
     custom_banner_enabled: Boolean(
       gw?.custom_banner_enabled || (gw?.custom_banner_link && String(gw.custom_banner_link).trim() !== '')
     ),
-    custom_banner_text: String(gw?.custom_banner_text || 'Tham gia nhóm zalo của web tại đây'),
+    custom_banner_text: String(gw?.custom_banner_text || 'Join our official community group here'),
     custom_banner_link: String(gw?.custom_banner_link || ''),
     last_claimer_name: String(gw?.last_claimer_name || ''),
   };

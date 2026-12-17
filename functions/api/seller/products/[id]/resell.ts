@@ -16,21 +16,21 @@ export async function onRequestOptions() {
 
 /**
  * PUT /api/seller/products/:id/resell
- * NCC bật/tắt bán lại, thiết lập chiết khấu %, hoa hồng %, giá sàn MAP (Nhóm 1)
- * Chặn tuyệt đối gán lại tầng 2 (Single-tier guard)
+ * Supplier toggles resale, sets wholesale discount %, commission %, and MAP floor (Group 1)
+ * Strictly blocks tier-2 re-linking (Single-tier guard)
  */
 export async function onRequestPut(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const seller = auth.seller;
@@ -42,11 +42,11 @@ export async function onRequestPut(context: { request: Request; params: any; env
       .first<any>();
 
     if (!existing) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Product not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (existing.seller_id !== seller.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền chỉnh sửa sản phẩm này.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You do not have permission to edit this product.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const extModeRow = await env.DB
@@ -58,19 +58,19 @@ export async function onRequestPut(context: { request: Request; params: any; env
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Sản phẩm liên kết sàn ngoài không được phép mở bán lại liên shop (Resell).',
+          error: 'External-link products cannot be enabled for inter-shop resale.',
           code: 'EXTERNAL_LINK_RESELL_FORBIDDEN',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // CHẶN GÁN LẠI TẦNG 2 (Single-tier guard):
-    // Sản phẩm đã là listing gán từ shop khác thì tuyệt đối không được phép mở bán lại
+    // BLOCK TIER-2 RESALE (Single-tier guard):
+    // A product that is already a resale listing from another store can never be enabled for further resale
     if (existing.is_affiliate === 1 || existing.origin_product_id) {
       return new Response(JSON.stringify({
         success: false,
-        error: 'Sản phẩm được gán lại từ shop khác không được phép mở bán lại (chỉ hỗ trợ mô hình 1 tầng).',
+        error: 'Products linked from another store cannot be enabled for resale (single-tier model only).',
         code: 'MULTI_TIER_RESELL_FORBIDDEN'
       }), { status: 400, headers: CORS_HEADERS });
     }
@@ -89,7 +89,7 @@ export async function onRequestPut(context: { request: Request; params: any; env
       walletEnabledForFee = affOp.walletEnabled;
     }
 
-    // Ràng buộc kiểm tra tổng tỷ lệ chiết khấu + hoa hồng + phí sàn động <= 100% (Nhóm 5)
+    // Enforce total wholesale discount + commission + dynamic platform fee <= 100% (Group 5)
     const isPhysical = String(existing.product_type || '').toLowerCase() === 'physical';
     const feeRatePct = walletEnabledForFee
       ? (isPhysical ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct)
@@ -97,7 +97,7 @@ export async function onRequestPut(context: { request: Request; params: any; env
     if (resellEnabled && (discountPct + commissionPct + feeRatePct > 100)) {
       return new Response(JSON.stringify({
         success: false,
-        error: `Tổng chiết khấu (${discountPct}%) + hoa hồng (${commissionPct}%) + phí sàn (${feeRatePct}%) = ${discountPct + commissionPct + feeRatePct}% vượt quá 100% giá gốc. Vui lòng giảm chiết khấu hoặc hoa hồng.`,
+        error: `Total discount (${discountPct}%) + commission (${commissionPct}%) + platform fee (${feeRatePct}%) = ${discountPct + commissionPct + feeRatePct}% exceeds 100% of base price. Please reduce discount or commission.`,
         code: 'EXCEEDS_100_PERCENT'
       }), { status: 400, headers: CORS_HEADERS });
     }
@@ -115,7 +115,7 @@ export async function onRequestPut(context: { request: Request; params: any; env
       .bind(resellEnabled, discountPct, commissionPct, mapPrice, productId)
       .run();
 
-    // Đồng bộ tức thời thông số resell mới sang các listing gán đang active
+    // Immediately sync updated resale parameters to all active linked listings
     if (resellEnabled) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'RESELL_PARAM_CHANGE', {
         newBasePrice: existing.price_core,
@@ -130,7 +130,7 @@ export async function onRequestPut(context: { request: Request; params: any; env
 
     return new Response(JSON.stringify({
       success: true,
-      message: resellEnabled ? 'Đã kích hoạt chế độ cho phép bán lại cho sản phẩm này.' : 'Đã tắt chế độ bán lại cho sản phẩm.',
+      message: resellEnabled ? 'Resale mode enabled for this product.' : 'Resale mode disabled for this product.',
       product: {
         id: productId,
         resell_enabled: resellEnabled,
@@ -140,6 +140,6 @@ export async function onRequestPut(context: { request: Request; params: any; env
       }
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý yêu cầu.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to process request.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

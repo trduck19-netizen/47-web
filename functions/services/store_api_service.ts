@@ -167,7 +167,7 @@ export async function verifyStoreApiAccess(
   const { targetSellerId, targetSlug, requiredRole = 'ANY' } = options;
 
   if (!env.DB) {
-    return { authorized: false, status: 500, error: 'Cơ sở dữ liệu chưa sẵn sàng.' };
+    return { authorized: false, status: 500, error: 'Database is not ready.' };
   }
 
   const url = new URL(request.url);
@@ -199,7 +199,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 401,
-        error: 'Khóa API gian hàng không hợp lệ, đã bị thu hồi hoặc đã hết hiệu lực.',
+        error: 'Store API key is invalid, revoked, or expired.',
       };
     }
 
@@ -219,7 +219,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 429,
-        error: 'Tần suất gọi API vượt quá giới hạn cho phép (Tối đa 600 lượt gọi/phút). Vui lòng thử lại sau.',
+        error: 'API rate limit exceeded (max 600 requests/min). Please retry later.',
       };
     }
 
@@ -233,11 +233,11 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 404,
-        error: 'Gian hàng gắn với khóa API này không tồn tại hoặc đã bị xóa.',
+        error: 'Store associated with this API key does not exist or was deleted.',
       };
     }
 
-    // Fail-closed: Chặn Store API Key nếu tài khoản chủ gian hàng đang bị khóa (BANNED/SUSPENDED — HIGH-05)
+    // Fail-closed: Block Store API Key if store owner account is BANNED/SUSPENDED (HIGH-05)
     if (seller.owner_member_id) {
       const ownerRow = await env.DB
         .prepare('SELECT status FROM members WHERE id = ? LIMIT 1')
@@ -252,7 +252,7 @@ export async function verifyStoreApiAccess(
           status: 403,
           code: 'OWNER_ACCOUNT_BANNED',
           errorCode: 'OWNER_ACCOUNT_BANNED',
-          error: 'Tài khoản chủ gian hàng đang bị khóa hoặc tạm đình chỉ — từ chối truy cập khóa API gian hàng.',
+          error: 'Store owner account is banned or suspended — store API key access denied.',
         };
       }
     }
@@ -263,7 +263,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Từ chối truy cập: Khóa API không có quyền thực hiện trên gian hàng khác (Cross-store Access Denied).',
+        error: 'Access denied: API key cannot operate on another store (Cross-store Access Denied).',
       };
     }
 
@@ -272,7 +272,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Từ chối truy cập: Khóa API không khớp với slug của gian hàng được yêu cầu.',
+        error: 'Access denied: API key does not match the requested store slug.',
       };
     }
 
@@ -292,11 +292,11 @@ export async function verifyStoreApiAccess(
         status: 403,
         code: 'INTERACTIVE_SESSION_REQUIRED',
         errorCode: 'INTERACTIVE_SESSION_REQUIRED',
-        error: 'INTERACTIVE_SESSION_REQUIRED: Khóa API gian hàng (wcg_sk_*) không được phép thực hiện thao tác thay đổi cổng thanh toán, webhook, bot, rút tiền, nhân sự, MCP endpoint hoặc khóa API. Vui lòng đăng nhập phiên Web tương tác.',
+        error: 'INTERACTIVE_SESSION_REQUIRED: Store API keys (wcg_sk_*) cannot modify payment gateways, webhooks, bots, withdrawals, staff, MCP endpoints, or API keys. Please use an interactive web session.',
       };
     }
 
-    // Device Limit Enforcement (Đợt P0 — Migration 0107 + P0-C Atomic Insert & Anti-Spoof hdr: prefix):
+    // Device Limit Enforcement (Wave P0 — Migration 0107 + P0-C Atomic Insert & Anti-Spoof hdr: prefix):
     // - Explicit X-Device-Id is stored as `hdr:<value>` so it can NEVER spoof fallback `dev_<16hex>` rows.
     // - New device registration uses atomic INSERT ... SELECT ... WHERE COUNT(*) < max_devices.
     try {
@@ -338,7 +338,7 @@ export async function verifyStoreApiAccess(
             status: 403,
             code: 'DEVICE_BLOCKED',
             errorCode: 'DEVICE_BLOCKED',
-            error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chủ gian hàng chặn khỏi khóa API '${apiKey.name}'.`,
+            error: `Device or network address (${clientIp}) has been blocked by the store owner on API key '${apiKey.name}'.`,
           };
         }
       }
@@ -416,7 +416,7 @@ export async function verifyStoreApiAccess(
               status: 403,
               code: 'DEVICE_BLOCKED',
               errorCode: 'DEVICE_BLOCKED',
-              error: `Thiết bị hoặc địa chỉ mạng (${clientIp}) đã bị chủ gian hàng chặn khỏi khóa API '${apiKey.name}'.`,
+              error: `Device or network address (${clientIp}) has been blocked by the store owner on API key '${apiKey.name}'.`,
             };
           }
           if (!raceRow?.id) {
@@ -441,7 +441,7 @@ export async function verifyStoreApiAccess(
               status: 403,
               code: 'DEVICE_LIMIT_EXCEEDED',
               errorCode: 'DEVICE_LIMIT_EXCEEDED',
-              error: `Kết nối bị từ chối: Số thiết bị kết nối (${Math.max(activeCount, maxDevices)}/${maxDevices}) đã đạt giới hạn của khóa API '${apiKey.name}'. Vui lòng tăng giới hạn hoặc xóa thiết bị cũ trong mục Khóa API Gian Hàng.`,
+              error: `Connection rejected: Active devices (${Math.max(activeCount, maxDevices)}/${maxDevices}) reached the limit for API key '${apiKey.name}'. Increase the limit or remove an old device in Store API Keys.`,
             };
           }
         }
@@ -465,7 +465,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: `Khóa API phân quyền (${apiKey.scope}) không được phép thao tác trên tài chính, nhân sự hoặc quản lý khóa API.`,
+        error: `Scoped API key (${apiKey.scope}) is not permitted to access finance, staff, or API key management.`,
       };
     }
 
@@ -481,7 +481,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Khóa API này chỉ được cấp quyền đọc (READ_ONLY), không thể thực hiện thao tác sửa đổi dữ liệu.',
+        error: 'This API key is READ_ONLY and cannot perform write operations.',
       };
     }
 
@@ -499,7 +499,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Khóa API này chỉ có quyền thao tác trên Sản Phẩm (PRODUCTS).',
+        error: 'This API key is restricted to Products (PRODUCTS) operations.',
       };
     }
 
@@ -509,7 +509,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Khóa API này chỉ có quyền thao tác trên Đơn Hàng (ORDERS).',
+        error: 'This API key is restricted to Orders (ORDERS) operations.',
       };
     }
 
@@ -519,7 +519,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Khóa API này chỉ có quyền thao tác trên Kho Mã (CODES).',
+        error: 'This API key is restricted to Code Vault (CODES) operations.',
       };
     }
 
@@ -535,7 +535,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: `Khóa API phân quyền (${apiKey.scope}) không đủ quyền Chủ gian hàng (OWNER) cho thao tác này.`,
+        error: `Scoped API key (${apiKey.scope}) lacks store OWNER permission for this operation.`,
       };
     }
 
@@ -544,7 +544,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Khóa API chỉ đọc (READ_ONLY) không đủ quyền Quản lý kho (MANAGE_STOCK).',
+        error: 'READ_ONLY API key lacks MANAGE_STOCK permission.',
       };
     }
 
@@ -590,7 +590,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 401,
-        error: 'Token ứng dụng bên thứ ba không hợp lệ hoặc đã bị chủ gian hàng thu hồi quyền.',
+        error: 'Third-party app token is invalid or has been revoked by the store owner.',
       };
     }
 
@@ -610,7 +610,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 429,
-        error: 'Ứng dụng đã vượt quá giới hạn tần suất gọi API (Tối đa 600 lượt gọi/phút).',
+        error: 'App exceeded API rate limit (max 600 requests/min).',
       };
     }
 
@@ -624,7 +624,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 404,
-        error: 'Gian hàng được ủy quyền không tồn tại hoặc đã bị xóa.',
+        error: 'Authorized store does not exist or has been deleted.',
       };
     }
 
@@ -642,7 +642,7 @@ export async function verifyStoreApiAccess(
           status: 403,
           code: 'OWNER_ACCOUNT_BANNED',
           errorCode: 'OWNER_ACCOUNT_BANNED',
-          error: 'Tài khoản chủ gian hàng đang bị khóa hoặc tạm đình chỉ.',
+          error: 'Store owner account is banned or suspended.',
         };
       }
     }
@@ -653,7 +653,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Từ chối truy cập: Token ứng dụng không có quyền trên gian hàng khác.',
+        error: 'Access denied: App token cannot access another store.',
       };
     }
 
@@ -662,7 +662,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Từ chối truy cập: Token ứng dụng không khớp với slug của gian hàng được yêu cầu.',
+        error: 'Access denied: App token does not match requested store slug.',
       };
     }
 
@@ -681,7 +681,7 @@ export async function verifyStoreApiAccess(
         status: 403,
         code: 'INTERACTIVE_SESSION_REQUIRED',
         errorCode: 'INTERACTIVE_SESSION_REQUIRED',
-        error: 'INTERACTIVE_SESSION_REQUIRED: Token ứng dụng bên thứ ba không được phép thay đổi cổng thanh toán, webhook, bot, rút tiền, nhân sự hoặc khóa API.',
+        error: 'INTERACTIVE_SESSION_REQUIRED: Third-party app tokens cannot modify payment gateways, webhooks, bots, withdrawals, staff, or API keys.',
       };
     }
 
@@ -691,7 +691,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Token ứng dụng này chỉ có quyền đọc (READ_ONLY).',
+        error: 'This app token has READ_ONLY permission.',
       };
     }
 
@@ -700,7 +700,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Token ứng dụng này chỉ được phân quyền quản lý Sản Phẩm và Kho Mã (PRODUCTS_ONLY).',
+        error: 'This app token is restricted to Products and Code Vault (PRODUCTS_ONLY).',
       };
     }
 
@@ -709,7 +709,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Token ứng dụng này chỉ được phân quyền xử lý Đơn Hàng và Khiếu Nại (ORDERS_ONLY).',
+        error: 'This app token is restricted to Orders and Disputes (ORDERS_ONLY).',
       };
     }
 
@@ -724,7 +724,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: `Token ứng dụng (${appAuth.scope}) không được phép thao tác trên tài chính, nhân sự hoặc quản lý khóa API.`,
+        error: `App token (${appAuth.scope}) cannot perform finance, staff, or API key management operations.`,
       };
     }
 
@@ -740,7 +740,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: `Token ứng dụng (${appAuth.scope}) không đủ quyền Chủ gian hàng (OWNER) cho thao tác này.`,
+        error: `App token (${appAuth.scope}) lacks store OWNER permission for this operation.`,
       };
     }
 
@@ -749,7 +749,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
-        error: 'Token ứng dụng chỉ đọc (READ_ONLY) không đủ quyền Quản lý kho (MANAGE_STOCK).',
+        error: 'READ_ONLY app token lacks MANAGE_STOCK permission.',
       };
     }
 
@@ -777,7 +777,7 @@ export async function verifyStoreApiAccess(
     };
   }
 
-  // 4. Case C: Web Member Session Fallback (tối ưu 1 D1 RTT qua db.batch khi token là signed JWT)
+  // 4. Case C: Web Member Session Fallback (optimized 1 D1 RTT via db.batch for signed JWT)
   const bearerClean = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   const requestedSellerId = String(
     request.headers.get('X-Seller-Id') || request.headers.get('x-seller-id') || ''
@@ -816,14 +816,14 @@ export async function verifyStoreApiAccess(
               return {
                 authorized: false,
                 status: 401,
-                error: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên.',
+                error: 'Your account has been banned by an administrator.',
               };
             }
             if (isEdgeTokenRevoked(bearerClean, memRow.session_revoked_at, memRow.session_token)) {
               return {
                 authorized: false,
                 status: 401,
-                error: 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.',
+                error: 'Your session has been revoked. Please sign in again.',
               };
             }
             resolvedMember = memRow;
@@ -863,7 +863,7 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 401,
-        error: memberAuth.error || 'Vui lòng cung cấp khóa API gian hàng (X-Store-Key / Authorization: Bearer wcg_sk_...) hoặc đăng nhập tài khoản.',
+        error: memberAuth.error || 'Please provide a Store API key (X-Store-Key / Authorization: Bearer wcg_sk_...) or sign in.',
       };
     }
     resolvedMember = memberAuth.member;
@@ -895,7 +895,7 @@ export async function verifyStoreApiAccess(
           status: 403,
           code: 'INTERACTIVE_SESSION_REQUIRED',
           errorCode: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Khóa API cá nhân không được phép tạo/xoay khóa gian hàng, ứng dụng, tài khoản phụ hoặc sửa cấu hình cổng thanh toán SePay/MoMo. Vui lòng thao tác trực tiếp trên Web.',
+          error: 'Personal API keys cannot create/rotate store keys, apps, sub-accounts, or modify SePay/MoMo gateway settings. Please use the interactive web portal.',
         };
       }
     }
@@ -931,7 +931,7 @@ export async function verifyStoreApiAccess(
             authorized: false,
             status: 403,
             code: 'SELLER_SWITCH_FORBIDDEN',
-            error: 'Từ chối truy cập: Bạn không có quyền truy cập gian hàng được yêu cầu qua X-Seller-Id.',
+            error: 'Access denied: You do not have access to the store requested via X-Seller-Id.',
           };
         }
       }
@@ -980,7 +980,7 @@ export async function verifyStoreApiAccess(
       authorized: false,
       authType: 'MEMBER_SESSION',
       status: 404,
-      error: 'Bạn chưa có gian hàng hoặc chưa được gán quyền thành viên trong bất kỳ gian hàng nào.',
+      error: 'You do not own a store and are not assigned as staff in any store.',
     };
   }
 
@@ -989,7 +989,7 @@ export async function verifyStoreApiAccess(
     return {
       authorized: false,
       status: 403,
-      error: 'Từ chối truy cập: Bạn không có quyền truy cập gian hàng khác.',
+      error: 'Access denied: You do not have permission to access another store.',
     };
   }
 
@@ -997,7 +997,7 @@ export async function verifyStoreApiAccess(
     return {
       authorized: false,
       status: 403,
-      error: 'Từ chối truy cập: Gian hàng của bạn không khớp với đường dẫn này.',
+      error: 'Access denied: Your store does not match this route.',
     };
   }
 
@@ -1006,7 +1006,7 @@ export async function verifyStoreApiAccess(
     return {
       authorized: false,
       status: 403,
-      error: 'Chỉ chủ gian hàng mới có quyền thực hiện thao tác này.',
+      error: 'Only the store owner can perform this action.',
     };
   }
 
@@ -1014,7 +1014,7 @@ export async function verifyStoreApiAccess(
     return {
       authorized: false,
       status: 403,
-      error: 'Tài khoản phụ cần quyền Quản lý kho (MANAGE_STOCK) để thực hiện thao tác này.',
+      error: 'Sub-account requires MANAGE_STOCK permission for this action.',
     };
   }
 

@@ -23,9 +23,9 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller/affiliate/inventory-push
- * Cho phép NCC (hoặc Bot Telegram của NCC) đẩy cập nhật giá gốc / tồn kho / mở bán lại
- * bằng Seller Session, Store API Key, hoặc Pair Shop Key (wcg_shop_*),
- * đồng thời tự động tính lại giá bán & khóa chống lỗ trên mọi listing liên shop đang gán.
+ * Allows the Supplier (or Supplier Telegram Bot) to push base price / stock / resale toggle updates
+ * via Seller Session, Store API Key, or Pair Shop Key (wcg_shop_*),
+ * while automatically recalculating resale prices & enforcing anti-loss locks across all linked affiliate listings.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PAIR_KEY_CANNOT_MUTATE_SUPPLIER_INVENTORY',
-          error: 'Khóa cặp gian hàng (wcg_shop_*) chỉ dùng đọc dữ liệu / đối chiếu, không được phép sửa giá gốc hoặc tồn kho Nhà Cung Cấp.',
+          error: 'Pair shop keys (wcg_shop_*) are read-only for catalog/reconciliation and cannot modify Supplier base prices or stock.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -68,7 +68,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
       if (!storeAuth.authorized || !storeAuth.seller) {
         return new Response(
-          JSON.stringify({ success: false, error: storeAuth.error || 'Yêu cầu xác thực Gian hàng hoặc khóa API hợp lệ.' }),
+          JSON.stringify({ success: false, error: storeAuth.error || 'Valid Store authentication or API key is required.' }),
           { status: storeAuth.status || 401, headers: CORS_HEADERS }
         );
       }
@@ -79,13 +79,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const rawItems = Array.isArray(body.items) ? body.items : body.product_id ? [body] : [];
     if (rawItems.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp danh sách items (tối đa 100 sản phẩm/lần).' }),
+        JSON.stringify({ success: false, error: 'Please provide an items array (up to 100 products per request).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (rawItems.length > 100) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mỗi lần đẩy tồn kho/giá tối đa 100 sản phẩm.' }),
+        JSON.stringify({ success: false, error: 'Maximum 100 products per inventory/price push request.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -149,7 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       updatedProducts++;
 
-      // Đồng bộ toàn bộ listing liên shop đang trỏ vào sản phẩm gốc này + khóa chống lỗ
+      // Sync all affiliate listings pointing to this origin product + enforce anti-loss lock
       const listingsRes = await env.DB
         .prepare(`
           SELECT id, reseller_product_id, markup_type, markup_value, price_mode, locked_price, status
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           antiLossPausedListings++;
         } else if (isLoss) {
           nextStatus = 'ACTIVE';
-          priceWarning = `CẢNH BÁO: Giá bán (${split.sellingPrice.toLocaleString('vi-VN')} đ) thấp hơn giá vốn NCC (${nextPrice.toLocaleString('vi-VN')} đ).`;
+          priceWarning = `WARNING: Sale price (${split.sellingPrice.toLocaleString('vi-VN')} VND) is below Supplier base cost (${nextPrice.toLocaleString('vi-VN')} VND).`;
         } else {
           nextStatus = 'ACTIVE';
           priceWarning = null;
@@ -242,7 +242,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi đồng bộ giá & tồn kho NCC.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to sync Supplier pricing and inventory.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

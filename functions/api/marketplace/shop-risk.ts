@@ -56,7 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Không thể tải thông tin an toàn gian hàng.',
+        error: err?.message || 'Unable to load shop safety information.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

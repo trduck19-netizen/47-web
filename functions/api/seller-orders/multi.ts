@@ -144,7 +144,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -156,17 +156,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSellerOrdersShippingColumns(env.DB);
     await ensureBountySchema(env.DB);
 
-    // 1. Xác thực người mua đăng nhập
+    // 1. Authenticate logged-in buyer
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để thanh toán đơn hàng.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to place an order.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
     const buyer = auth.member;
 
-    // 2. Phân tích danh sách sản phẩm (hỗ trợ quantity trên từng item HOẶC bundle_quote_id từ Combo tự chọn)
+    // 2. Parse item list (supports per-item quantity OR bundle_quote_id from custom Bundle)
     const body = (await request.json().catch(() => ({}))) as any;
     const rawShopVouchers = body?.shop_vouchers && typeof body.shop_vouchers === 'object' ? body.shop_vouchers : {};
     const reqPlatformVoucherCode = String(body?.platform_voucher_code || '').toUpperCase().trim();
@@ -181,7 +181,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PLATFORM_WALLET_DISABLED',
-            error: 'Ví của sàn hiện đang tạm tắt.',
+            error: 'The platform wallet is currently disabled.',
             error_en: 'Platform wallet is currently disabled.',
           }),
           { status: 503, headers: CORS_HEADERS }
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PLATFORM_VOUCHER_REQUIRES_WALLET',
-            error: 'Mã giảm giá của sàn chỉ áp dụng khi Ví Sàn đang bật.',
+            error: 'Platform vouchers can only be applied while the Platform Wallet is enabled.',
             error_en: 'Platform vouchers require the platform wallet to be enabled.',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -238,7 +238,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: bVal.code || 'BUNDLE_QUOTE_INVALID',
-            error: bVal.error || 'Báo giá combo không còn hợp lệ.',
+            error: bVal.error || 'Bundle quote is no longer valid.',
             error_en: bVal.error_en,
           }),
           { status: bVal.status || 400, headers: CORS_HEADERS }
@@ -279,19 +279,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (expandedItems.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Giỏ hàng trống. Vui lòng chọn sản phẩm.' }),
+        JSON.stringify({ success: false, error: 'Your cart is empty. Please select products.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (expandedItems.length > 20) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mỗi đơn hàng chỉ được chứa tối đa 20 đơn vị sản phẩm.' }),
+        JSON.stringify({ success: false, error: 'Each order may contain at most 20 product units.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Chặn EXTERNAL_LINK (409 EXTERNAL_LISTING_REDIRECT_ONLY) TRƯỚC xử lý bounty_quote_token
+    // Block EXTERNAL_LINK (409 EXTERNAL_LISTING_REDIRECT_ONLY) BEFORE handling bounty_quote_token
     {
       const uniqueProdIds = Array.from(new Set(expandedItems.map((it) => it.product_id)));
       const placeholders = uniqueProdIds.map(() => '?').join(',');
@@ -309,7 +309,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
-            error: 'Sản phẩm liên kết sàn ngoài chỉ hỗ trợ chuyển hướng mua trực tiếp trên sàn đích.',
+            error: 'External link products only support redirecting to purchase directly on the destination marketplace.',
             external_platform: extRow.external_platform || null,
             external_domain: extRow.external_domain || null,
             outbound_path: `/api/out/${extRow.id}`,
@@ -327,7 +327,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: bVal.code || 'BOUNTY_QUOTE_INVALID',
-            error: bVal.error || 'Mã báo giá Bounty không hợp lệ.',
+            error: bVal.error || 'Invalid Bounty quote token.',
             ...(bVal.error_en ? { error_en: bVal.error_en } : {}),
           }),
           { status: bVal.status || 400, headers: CORS_HEADERS }
@@ -338,7 +338,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_SINGLE_ITEM_ONLY',
-            error: 'Đơn hàng Bounty chỉ cho phép thanh toán đúng 1 sản phẩm với số lượng 1.',
+            error: 'Bounty orders only allow purchasing exactly 1 product with quantity 1.',
             error_en: 'Bounty checkout requires a single-item cart with quantity 1.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -349,7 +349,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_PRODUCT_MISMATCH',
-            error: 'Sản phẩm trong giỏ không khớp với lời chào hàng Bounty đã chọn.',
+            error: 'Cart product does not match the selected Bounty offer.',
             error_en: 'Cart product does not match the selected bounty proposal.',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -366,7 +366,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ]);
       if (!bountyRow) {
         return new Response(
-          JSON.stringify({ success: false, code: 'BOUNTY_NOT_FOUND', error: 'Không tìm thấy yêu cầu săn hàng.' }),
+          JSON.stringify({ success: false, code: 'BOUNTY_NOT_FOUND', error: 'Bounty request not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -375,7 +375,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_ALREADY_MATCHED',
-            error: 'Yêu cầu săn hàng này đã được khớp đơn hoặc đã đóng.',
+            error: 'This Bounty request has already been matched or closed.',
             error_en: 'This bounty request has already been matched or closed.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -386,7 +386,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_EXPIRED',
-            error: 'Yêu cầu săn hàng này đã hết hạn.',
+            error: 'This Bounty request has expired.',
             error_en: 'This bounty request has expired.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -397,7 +397,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_PROPOSAL_NOT_PENDING',
-            error: 'Lời chào hàng Bounty không còn khả dụng.',
+            error: 'This Bounty offer is no longer available.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -405,10 +405,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       validatedBounty = bVal.data;
     }
 
-    // Tự động thu hồi các đơn hàng chờ quá hạn 15 phút trước khi kiểm kho
+    // Automatically release pending orders past the 15-minute expiry before checking inventory
     await checkAndExpireSellerOrdersD1(env.DB);
 
-    // Chống DoS chiếm giữ kho
+    // Anti-DoS inventory hoarding guard
     const pendingOrdersCount = await env.DB.prepare(`
       SELECT COUNT(*) as count FROM seller_parent_orders
       WHERE buyer_member_id = ? AND status = 'PENDING_PAYMENT' AND datetime(expires_at) > datetime('now')
@@ -420,7 +420,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Bạn đang có 3 đơn hàng đang chờ thanh toán. Vui lòng thanh toán hoặc chờ đơn hết hạn trước khi tạo đơn mới.',
+          error: 'You already have 3 pending unpaid orders. Please pay for them or wait for them to expire before creating a new order.',
         }),
         { status: 429, headers: CORS_HEADERS }
       );
@@ -452,7 +452,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       resellerOwnerMemberId: string | null;
     }> = [];
 
-    // Cache theo từng seller_id trong cùng 1 request
+    // Per-request cache keyed by seller_id
     const sellerSepayCache = new Map<string, SellerSepayConfigRow | null>();
     const sellerMomoCache = new Map<string, SellerMomoConfigRow | null>();
     const sellerCryptoCache = new Map<string, SellerCryptoConfigRow | null>();
@@ -535,7 +535,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       };
     };
 
-    // 3. Kiểm tra từng đơn vị sản phẩm & tính điều kiện QR SePay riêng của từng Gian hàng
+    // 3. Validate each product unit & evaluate per-store direct SePay QR eligibility
     for (const item of expandedItems) {
       const prodId = item.product_id;
 
@@ -550,7 +550,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!product) {
         return new Response(
-          JSON.stringify({ success: false, error: `Sản phẩm (${prodId}) không tồn tại hoặc đã bị xóa.` }),
+          JSON.stringify({ success: false, error: `Product (${prodId}) does not exist or has been deleted.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -560,7 +560,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
-            error: 'Sản phẩm liên kết sàn ngoài chỉ hỗ trợ chuyển hướng mua trực tiếp trên sàn đích.',
+            error: 'External link products only support redirecting to purchase directly on the destination marketplace.',
             external_platform: product.external_platform || null,
             external_domain: product.external_domain || null,
             outbound_path: `/api/out/${prodId}`,
@@ -573,7 +573,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Bạn không thể tự mua sản phẩm của chính gian hàng mình ("${product.seller_name}").`,
+            error: `You cannot purchase products from your own store ("${product.seller_name}").`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -581,7 +581,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (product.status !== 'APPROVED') {
         return new Response(
-          JSON.stringify({ success: false, error: `Sản phẩm "${product.name}" chưa được duyệt bán.` }),
+          JSON.stringify({ success: false, error: `Product "${product.name}" has not been approved for sale.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -591,7 +591,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PRODUCT_PAUSED',
-            error: `Sản phẩm "${product.name}" hiện đang tạm ngưng bán.`,
+            error: `Product "${product.name}" is currently suspended.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -613,7 +613,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: sellerExpCheck.code || 'SELLER_TRIAL_EXPIRED',
-              error: sellerExpCheck.error || `Gian hàng "${product.seller_name}" đã hết hạn sử dụng.`,
+              error: sellerExpCheck.error || `Store "${product.seller_name}" subscription has expired.`,
               error_en: sellerExpCheck.error_en,
             }),
             { status: sellerExpCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -623,19 +623,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (product.seller_deleted_at || (product.seller_status !== 'ACTIVE' && product.seller_status !== 'TRIAL')) {
         return new Response(
-          JSON.stringify({ success: false, error: `Gian hàng "${product.seller_name}" hiện không mở bán.` }),
+          JSON.stringify({ success: false, error: `Store "${product.seller_name}" is not currently open for sales.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
       if (product.is_vacation === 1) {
         return new Response(
-          JSON.stringify({ success: false, error: `Gian hàng "${product.seller_name}" đang trong chế độ tạm nghỉ bán.` }),
+          JSON.stringify({ success: false, error: `Store "${product.seller_name}" is currently on vacation.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
-      // Kiểm tra sản phẩm bán lại Liên Shop (Affiliate)
+      // Validate inter-shop Affiliate resale product
       const isAffiliate = product.is_affiliate === 1 && Boolean(product.origin_product_id);
       const sourceProductId = isAffiliate ? product.origin_product_id : product.id;
       const supplierSellerId = isAffiliate ? product.origin_seller_id : null;
@@ -675,7 +675,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Sản phẩm "${product.name}" thuộc luồng bán lại liên shop hiện đang tạm dừng bởi Quản trị viên.`,
+              error: `Product "${product.name}" is an inter-shop affiliate listing currently paused by an Administrator.`,
               code: 'AFFILIATE_DISABLED',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -702,7 +702,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           Number(origProd.is_paused || 0) === 1
         ) {
           return new Response(
-            JSON.stringify({ success: false, error: `Sản phẩm "${product.name}" đã ngừng bán lại từ Nhà Cung Cấp.`, code: 'SUPPLIER_DISABLED' }),
+            JSON.stringify({ success: false, error: `Product "${product.name}" is no longer offered for resale by the Supplier.`, code: 'SUPPLIER_DISABLED' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -711,7 +711,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Sản phẩm "${product.name}" vi phạm quy tắc bán lại 1 tầng.`,
+              error: `Product "${product.name}" violates the single-tier resale policy.`,
               code: 'MULTI_TIER_RESELL_FORBIDDEN',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -722,7 +722,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Không thể tự bán lại sản phẩm của chính gian hàng "${product.seller_name}".`,
+              error: `Store "${product.seller_name}" cannot resell its own product.`,
               code: 'SELF_PARTNERSHIP_FORBIDDEN',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -741,7 +741,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: supExpCheck.code || 'SELLER_TRIAL_EXPIRED',
-                error: `Gian hàng Nhà Cung Cấp của "${product.name}" đã hết hạn sử dụng.`,
+                error: `The Supplier store for "${product.name}" has an expired subscription.`,
                 error_en: supExpCheck.error_en,
               }),
               { status: supExpCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -755,7 +755,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           Number(supplierSeller.is_vacation || 0) === 1
         ) {
           return new Response(
-            JSON.stringify({ success: false, error: `Gian hàng Nhà Cung Cấp của "${product.name}" hiện không mở bán.`, code: 'SUPPLIER_DISABLED' }),
+            JSON.stringify({ success: false, error: `The Supplier store for "${product.name}" is not currently active.`, code: 'SUPPLIER_DISABLED' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -767,10 +767,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               error: isAntiLoss
-                ? `Sản phẩm "${product.name}" đang tạm khóa chống lỗ do giá gốc thay đổi.`
+                ? `Product "${product.name}" is temporarily paused for anti-loss protection due to a wholesale price change.`
                 : isListingOos
-                  ? `Sản phẩm "${product.name}" đã tạm hết tồn kho tại Nhà Cung Cấp.`
-                  : `Sản phẩm bán lại "${product.name}" hiện đang tạm ngừng kinh doanh.`,
+                  ? `Product "${product.name}" is temporarily out of stock at the Supplier.`
+                  : `Resale product "${product.name}" is temporarily unavailable.`,
               code: isAntiLoss ? 'ANTI_LOSS_PAUSED' : isListingOos ? 'OUT_OF_STOCK' : 'AFFILIATE_LISTING_PAUSED',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -793,7 +793,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Liên kết bán lại cho sản phẩm "${product.name}" chưa được phê duyệt hoặc đã bị tạm khóa.`,
+              error: `The resale partnership for "${product.name}" is not approved or has been suspended.`,
               code: 'PARTNERSHIP_NOT_APPROVED',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -806,7 +806,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'AFFILIATE_SETTLEMENT_PAUSED',
-              error: `Liên kết bán lại cho sản phẩm "${product.name}" đang tạm dừng đối soát công nợ trực tiếp.`,
+              error: `Direct debt settlement for the resale partnership of "${product.name}" is currently paused.`,
               error_en: 'Direct affiliate settlement is currently paused for this partnership.',
             }),
             { status: 409, headers: CORS_HEADERS }
@@ -852,7 +852,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             return new Response(
               JSON.stringify({
                 success: false,
-                error: `Sản phẩm "${product.name}" bị tạm khóa chống lỗ do giá bán thấp hơn giá sỉ NCC.`,
+                error: `Product "${product.name}" is paused for anti-loss protection because its sale price is below Supplier wholesale cost.`,
                 code: 'ANTI_LOSS_PAUSED',
               }),
               { status: 400, headers: CORS_HEADERS }
@@ -890,7 +890,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             return new Response(
               JSON.stringify({
                 success: false,
-                error: `Sản phẩm "${product.name}" bị tạm khóa chống lỗ do giá bán thấp hơn giá gốc NCC.`,
+                error: `Product "${product.name}" is paused for anti-loss protection because its sale price is below Supplier base cost.`,
                 code: 'ANTI_LOSS_PAUSED',
               }),
               { status: 400, headers: CORS_HEADERS }
@@ -911,7 +911,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         gatewayPayeeOwnerMemberId
       );
 
-      // Kiểm tra điều kiện sinh QR SePay, MoMo, Crypto & Alipay trực tiếp riêng của người nhận tiền (payeeSellerId)
+      // Check direct SePay QR, MoMo, Crypto & Alipay eligibility for the payee store (payeeSellerId)
       const eligibility = evaluateSellerQrEligibility({
         sepayConfig: sepayCfg,
         marketplaceConfig: config,
@@ -967,7 +967,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-            error: `Gian hàng "${product.seller_name || product.name}" chưa bật cổng thanh toán trực tiếp nào (VietQR, Universal QR, MoMo, Crypto, Alipay) khi Ví Sàn đang tạm tắt.`,
+            error: `Store "${product.seller_name || product.name}" has no direct payment gateway enabled (VietQR, Universal QR, MoMo, Crypto, Alipay) while the Platform Wallet is disabled.`,
             error_en: 'A seller direct payment gateway (VietQR, Universal QR, MoMo, Crypto, or Alipay) is required while platform wallet is disabled.',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -979,7 +979,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: trustGate.error || `Sản phẩm dùng trước trả sau "${product.name}" yêu cầu Điểm Uy Tín >= ${POSTPAID_MIN_TRUST_SCORE}.`,
+              error: trustGate.error || `Pay-after-use product "${product.name}" requires Trust Score >= ${POSTPAID_MIN_TRUST_SCORE}.`,
               code: trustGate.code || 'POSTPAID_TRUST_THRESHOLD_REQUIRED',
               trust_score: trustGate.trustScore,
               required_score: POSTPAID_MIN_TRUST_SCORE,
@@ -992,7 +992,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Sản phẩm thu tiền định kỳ "${product.name}" yêu cầu gian hàng đang bật cổng Direct SePay hợp lệ.`,
+            error: `Recurring billing product "${product.name}" requires a valid Direct SePay gateway enabled on the store.`,
             code: 'DIRECT_SEPAY_REQUIRED_FOR_DAILY_BILLING',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -1066,8 +1066,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               error: isPhysical
-                ? `Sản phẩm vật lý "${product.name}" đã tạm hết tồn kho.`
-                : `Dịch vụ "${product.name}" đã tạm hết suất/tồn kho.`,
+                ? `Physical product "${product.name}" is temporarily out of stock.`
+                : `Service "${product.name}" is temporarily out of available slots/stock.`,
               code: 'OUT_OF_STOCK',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -1080,7 +1080,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'OUT_OF_STOCK',
-              error: `Sản phẩm tệp số "${product.name}" chưa có phiên bản phát hành ACTIVE.`,
+              error: `Digital file product "${product.name}" does not have an ACTIVE release yet.`,
             }),
             { status: validatedBundle ? 409 : 400, headers: CORS_HEADERS }
           );
@@ -1104,8 +1104,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               success: false,
               code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'OUT_OF_STOCK',
               error: validatedBundle
-                ? `Món "${product.name}" trong combo vừa hết mã khả dụng. Vui lòng chọn món khác.`
-                : `Sản phẩm "${product.name}" đã tạm hết mã trong kho.`,
+                ? `Bundle item "${product.name}" just ran out of available codes. Please choose another item.`
+                : `Product "${product.name}" is temporarily out of stock codes.`,
             }),
             { status: validatedBundle ? 409 : 400, headers: CORS_HEADERS }
           );
@@ -1132,7 +1132,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'INVALID_PRODUCT_VARIANT',
-                error: `Vui lòng chọn phân loại hợp lệ cho sản phẩm "${product.name}".`,
+                error: `Please select a valid variant for product "${product.name}".`,
               }),
               { status: 400, headers: CORS_HEADERS }
             );
@@ -1146,7 +1146,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'VARIANT_OUT_OF_STOCK',
-                error: `Phân loại "${matchedVar.name || reqVarKey}" của "${product.name}" đã tạm hết hàng.`,
+                error: `Variant "${matchedVar.name || reqVarKey}" of "${product.name}" is temporarily out of stock.`,
               }),
               { status: 400, headers: CORS_HEADERS }
             );
@@ -1171,7 +1171,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BUNDLE_AFFILIATE_FORBIDDEN',
-            error: 'Không hỗ trợ áp dụng giảm giá Combo/Bundle cho sản phẩm bán lại liên shop (Affiliate).',
+            error: 'Combo/Bundle discounts are not supported for inter-shop Affiliate products.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1181,7 +1181,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_PRODUCT_MISMATCH',
-            error: 'Sản phẩm không khớp gian hàng chào thầu Bounty.',
+            error: 'Product does not match the Bounty bidding store.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1312,7 +1312,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (childOrdersToInsert.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không thể tạo đơn hàng từ danh sách sản phẩm đã chọn.' }),
+        JSON.stringify({ success: false, error: 'Unable to create an order from the selected items.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -1329,7 +1329,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             code: 'MISSING_PHYSICAL_SHIPPING_INFO',
             error:
-              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (tối thiểu 6 ký tự).',
+              'Physical orders require full recipient name, a valid VN mobile phone number, and a detailed shipping address (at least 6 characters).',
             error_en:
               'Physical orders require recipient full name, a valid Vietnam mobile phone number, and a detailed delivery address (at least 6 characters).',
           }),
@@ -1338,7 +1338,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3a. Kiểm tra cảnh báo rủi ro lừa đảo gian hàng (Đợt 2–3: BLOCKED chặn 403, HIGH bắt buộc xác nhận 400 -> lưu audit)
+    // 3a. Check store scam-risk warnings (Waves 2-3: BLOCKED returns 403, HIGH requires acknowledgement 400 -> log audit)
     const acknowledgedSellerIds = Array.isArray(body?.risk_acknowledged_seller_ids)
       ? body.risk_acknowledged_seller_ids.map((s: any) => String(s || '').trim()).filter(Boolean)
       : [];
@@ -1364,7 +1364,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     const clientIpHash = await computeClientIpHash(request, env as any);
 
-    // 3b. Áp dụng Mã Gian Hàng (Shop) riêng theo từng shop & Mã Sàn (chỉ Ví Core)
+    // 3b. Apply per-store Shop Vouchers & Platform Voucher (Core Wallet only)
     const shopVouchersInput = new Map<string, string>();
     for (const [k, v] of Object.entries(rawShopVouchers)) {
       const sId = String(k || '').trim();
@@ -1387,14 +1387,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const shopOrders = childOrdersToInsert.filter((co) => co.seller_id === sellerId);
       if (shopOrders.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, error: `Mã shop "${shopCode}" không khớp gian hàng nào trong giỏ.` }),
+          JSON.stringify({ success: false, error: `Shop voucher "${shopCode}" does not match any store in your cart.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       const eligibleOrders = shopOrders.filter((co) => !co.is_affiliate_order);
       if (eligibleOrders.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, error: `Mã shop "${shopCode}" không áp dụng cho sản phẩm liên kết (Affiliate).` }),
+          JSON.stringify({ success: false, error: `Shop voucher "${shopCode}" does not apply to Affiliate products.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1411,7 +1411,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
       if (!shopVal.valid || !shopVal.voucher) {
         return new Response(
-          JSON.stringify({ success: false, error: shopVal.error || `Mã shop "${shopCode}" không hợp lệ.` }),
+          JSON.stringify({ success: false, error: shopVal.error || `Shop voucher "${shopCode}" is invalid.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1481,19 +1481,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const errByPref: Record<string, { code: string; error: string }> = {
           MOMO: {
             code: 'MOMO_PLATFORM_VOUCHER_NOT_ALLOWED',
-            error: 'Thanh toán trực tiếp MoMo Business chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+            error: 'Direct MoMo Business checkout supports at most 1 Shop Voucher and does not support Platform Vouchers.',
           },
           CRYPTO: {
             code: 'CRYPTO_PLATFORM_VOUCHER_NOT_ALLOWED',
-            error: 'Thanh toán trực tiếp Crypto chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+            error: 'Direct Crypto checkout supports at most 1 Shop Voucher and does not support Platform Vouchers.',
           },
           ALIPAY: {
             code: 'ALIPAY_PLATFORM_VOUCHER_NOT_ALLOWED',
-            error: 'Thanh toán trực tiếp Alipay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+            error: 'Direct Alipay checkout supports at most 1 Shop Voucher and does not support Platform Vouchers.',
           },
           QR: {
             code: 'QR_PLATFORM_VOUCHER_NOT_ALLOWED',
-            error: 'Thanh toán chuyển khoản QR SePay chỉ hỗ trợ tối đa 1 Mã Gian Hàng (Shop), không áp dụng Mã Sàn.',
+            error: 'Direct SePay QR checkout supports at most 1 Shop Voucher and does not support Platform Vouchers.',
           },
         };
         const pickedErr = errByPref[paymentPreference] || errByPref.QR;
@@ -1511,7 +1511,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Chính sách sàn hiện không cho phép dùng đồng thời Mã Sàn và Mã Gian Hàng.',
+            error: 'Platform policy does not currently allow stacking a Platform Voucher with a Shop Voucher.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1537,7 +1537,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Mã sàn "${reqPlatformVoucherCode}" không áp dụng cho sản phẩm nào trong giỏ hàng.`,
+            error: `Platform voucher "${reqPlatformVoucherCode}" does not apply to any item in your cart.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1554,7 +1554,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
       if (!pvVal.valid || !pvVal.voucher) {
         return new Response(
-          JSON.stringify({ success: false, error: pvVal.error || `Mã sàn "${reqPlatformVoucherCode}" không hợp lệ.` }),
+          JSON.stringify({ success: false, error: pvVal.error || `Platform voucher "${reqPlatformVoucherCode}" is invalid.` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1578,7 +1578,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3c. Gắn thông tin nhận hàng & phân bổ phí vận chuyển chuẩn phía server cho đơn vật lý (sau khi tính giảm giá sản phẩm)
+    // 3c. Attach shipping info & server-side shipping fee allocation for physical items (after product discounts)
     if (hasAnyPhysical) {
       const feeResolution = resolveServerEnforcedShippingFee({
         carrier: rawShipCarrier,
@@ -1639,7 +1639,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const forceCoreChannel = walletEnabled && (paymentPreference === 'CORE' || Boolean(appliedPlatformVoucher));
 
-    // 4. Gom nhóm QR / MoMo / Crypto / Alipay theo từng Người nhận thanh toán (COALESCE(gateway_payee_seller_id, seller_id))
+    // 4. Group QR / MoMo / Crypto / Alipay payloads per payee (COALESCE(gateway_payee_seller_id, seller_id))
     const shopGroupsMap = new Map<string, any>();
     for (const co of childOrdersToInsert) {
       const payeeKey = String(co.gateway_payee_seller_id || co.seller_id);
@@ -1673,19 +1673,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           total_amount: 0,
           qr_allowed: !forceCoreChannel,
           qr_ineligible_reason: forceCoreChannel
-            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            ? 'Order selected Core Wallet checkout (supports stacking Platform + Shop vouchers).'
             : (null as string | null),
           momo_allowed: !forceCoreChannel,
           momo_ineligible_reason: forceCoreChannel
-            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            ? 'Order selected Core Wallet checkout (supports stacking Platform + Shop vouchers).'
             : (null as string | null),
           crypto_allowed: !forceCoreChannel,
           crypto_ineligible_reason: forceCoreChannel
-            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            ? 'Order selected Core Wallet checkout (supports stacking Platform + Shop vouchers).'
             : (null as string | null),
           alipay_allowed: !forceCoreChannel,
           alipay_ineligible_reason: forceCoreChannel
-            ? 'Đơn hàng chọn thanh toán bằng Ví Core (hỗ trợ gộp Mã Sàn + Mã Shop).'
+            ? 'Order selected Core Wallet checkout (supports stacking Platform + Shop vouchers).'
             : (null as string | null),
           crypto_min_usd: cryptoMinUsd,
           alipay_min_cny: alipayMinCny,
@@ -1740,7 +1740,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Nếu 1 gian hàng có ít nhất 1 món không đủ điều kiện QR (VD: Affiliate thiếu vốn sỉ), đồng bộ cờ trên cả nhóm
+    // If any item in a store group is ineligible for direct QR (e.g. Affiliate missing wholesale deposit), propagate the flag across the group
     for (const grp of shopGroupsMap.values()) {
       delete grp._displayNames;
       if (grp.qr_allowed && grp.bank_name && grp.account_number && grp.qr_content) {
@@ -1803,7 +1803,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-            error: `Gian hàng "${missingDirectGroup.payee_seller_name || missingDirectGroup.seller_name || missingDirectGroup.seller_id}" chưa đủ điều kiện thanh toán trực tiếp qua VietQR, Universal QR, MoMo, Crypto hoặc Alipay (Ví Sàn đang tạm tắt).`,
+            error: `Store "${missingDirectGroup.payee_seller_name || missingDirectGroup.seller_name || missingDirectGroup.seller_id}" is not eligible for direct checkout via VietQR, Universal QR, MoMo, Crypto, or Alipay (Platform Wallet is currently disabled).`,
             error_en: 'Seller direct VietQR, Universal QR, MoMo, Crypto, or Alipay gateway is required while platform wallet is disabled.',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -1811,7 +1811,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Gán qr_payload & kênh mặc định tương ứng cho từng child_order
+    // Assign qr_payload & default payment channel for each child_order
     for (const co of childOrdersToInsert) {
       const grp = shopGroupsMap.get(String(co.gateway_payee_seller_id || co.seller_id));
       const preferMomoGrp = paymentPreference === 'MOMO' && Boolean(grp?.momo_allowed);
@@ -1927,7 +1927,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Tổng hợp hạn mức công nợ cần khóa tạm cho các đơn RESELLER_DIRECT trước Pha 1
+    // Aggregate credit limit reservations required for RESELLER_DIRECT orders before Phase 1
     const creditReserveByPartnership = new Map<string, { amount: number; limit: number; openDebt: number }>();
     for (const co of childOrdersToInsert) {
       if (
@@ -1952,7 +1952,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_RESELLER_CREDIT_LIMIT_EXCEEDED',
-            error: 'Gian hàng bán lại đã vượt hạn mức công nợ được cấp cho luồng Reseller Direct.',
+            error: 'The reseller store has exceeded its assigned credit limit for Reseller Direct orders.',
             error_en: 'Reseller credit limit exceeded for RESELLER_DIRECT affiliate settlement.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -1960,7 +1960,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 5. Pha 1 (Reserve-First): Khóa kho vật lý / giữ mã số; vốn sỉ Affiliate được trích nguyên tử trong Pha 2 db.batch()
+    // 5. Phase 1 (Reserve-First): Reserve physical stock / digital codes; Affiliate wholesale funds are locked atomically in Phase 2 db.batch()
     const reservedItems: typeof itemsToReserve = [];
     const wholesaleReserveByMember = new Map<string, { amount: number; productNames: string[] }>();
 
@@ -2002,8 +2002,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 error: item.isPhysical
-                  ? `Sản phẩm vật lý "${item.productName}" vừa hết tồn kho. Đơn hàng chưa được tạo.`
-                  : `Dịch vụ "${item.productName}" vừa hết suất/tồn kho. Đơn hàng chưa được tạo.`,
+                  ? `Physical product "${item.productName}" just went out of stock. Order was not created.`
+                  : `Service "${item.productName}" just ran out of available slots/stock. Order was not created.`,
                 code: 'STOCK_RACE_CONFLICT',
               }),
               { status: 409, headers: CORS_HEADERS }
@@ -2025,8 +2025,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 error: validatedBundle
-                  ? `Mã kho của món "${item.productName}" trong combo vừa được khách khác giữ. Toàn bộ giữ chỗ đã được giải phóng, vui lòng chọn lại.`
-                  : `Mã kho của sản phẩm "${item.productName}" vừa được khách khác giữ. Vui lòng thử lại.`,
+                  ? `Inventory code for bundle item "${item.productName}" was just reserved by another buyer. All reservations have been released; please select again.`
+                  : `Inventory code for "${item.productName}" was just reserved by another buyer. Please try again.`,
                 code: validatedBundle ? 'BUNDLE_INSUFFICIENT_STOCK' : 'STOCK_RACE_CONFLICT',
               }),
               { status: 409, headers: CORS_HEADERS }
@@ -2035,7 +2035,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           reservedItems.push(item);
         }
 
-        // Gom vốn sỉ Affiliate theo chủ Shop A để trích nguyên tử trong Pha 2 db.batch() cùng lúc tạo đơn
+        // Aggregate Affiliate wholesale funds per Shop A owner for atomic reservation in Phase 2 db.batch()
         if (item.affiliateWholesaleCore > 0 && item.resellerOwnerMemberId) {
           const cur = wholesaleReserveByMember.get(item.resellerOwnerMemberId) || { amount: 0, productNames: [] };
           cur.amount += item.affiliateWholesaleCore;
@@ -2044,7 +2044,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
       }
 
-      // 6. Pha 1b: Chiếm slot Mã Gian Hàng & Pha 2: Chèn đơn cha và từng đơn con
+      // 6. Phase 1b: Claim Shop Voucher slots & Phase 2: Insert parent order and child orders
       if (appliedShopVouchersToClaim.length > 0) {
         for (const svClaimInput of appliedShopVouchersToClaim) {
           const svClaim = await claimSellerVoucherSlot(env.DB, {
@@ -2061,7 +2061,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             await releaseSellerVoucherRedemptionsByOrder(env.DB, parentOrderId);
             await rollbackReservedItems();
             return new Response(
-              JSON.stringify({ success: false, error: svClaim.error || 'Không thể giữ lượt dùng mã giảm giá shop.' }),
+              JSON.stringify({ success: false, error: svClaim.error || 'Unable to reserve shop voucher usage.' }),
               { status: 409, headers: CORS_HEADERS }
             );
           }
@@ -2114,7 +2114,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_DIRECT_GATEWAY_REQUIRED',
-          error: 'Gian hàng chưa cấu hình cổng thanh toán trực tiếp (VietQR, Universal QR, MoMo, Crypto, Alipay) khi Ví Sàn đang tạm tắt.',
+          error: 'Store has not configured any direct payment gateway (VietQR, Universal QR, MoMo, Crypto, Alipay) while the Platform Wallet is disabled.',
           error_en: 'Seller direct gateway (VietQR, Universal QR, MoMo, Crypto, or Alipay) is required while platform wallet is disabled.',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -2451,7 +2451,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Đợt 5.4: Accumulate daily_spent_today on user_ai_api_keys even for Non-Custodial direct orders (Platform Wallet OFF)
+    // Wave 5.4: Accumulate daily_spent_today on user_ai_api_keys even for Non-Custodial direct orders (Platform Wallet OFF)
     const userAiKeyIdForSpend = auth.authSource === 'USER_API_KEY' && auth.apiKey?.id ? String(auth.apiKey.id) : '';
     if (userAiKeyIdForSpend) {
       const totalAiOrderCore = childOrdersToInsert.reduce(
@@ -2476,7 +2476,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BOUNTY_ALREADY_MATCHED',
-            error: 'Yêu cầu săn hàng Bounty vừa được khớp với đơn hàng khác hoặc đã hết hạn. Toàn bộ giữ mã đã được giải phóng.',
+            error: 'This Bounty request was just matched by another order or expired. All code reservations have been released.',
             error_en: 'Bounty request was already matched or expired. All reservations released.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -2490,7 +2490,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Chủ gian hàng bán lại vừa không đủ hạn mức Ví Core ứng vốn cho sản phẩm Liên Shop "${firstProduct}". Vui lòng thử lại bằng Ví Core.`,
+            error: `The reseller store owner has insufficient Core Wallet wholesale deposit balance for Affiliate product "${firstProduct}". Please try again using Core Wallet.`,
             code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -2513,8 +2513,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             code: isPaused ? 'AFFILIATE_SETTLEMENT_PAUSED' : 'AFFILIATE_RESELLER_CREDIT_LIMIT_EXCEEDED',
             error: isPaused
-              ? 'Liên kết bán lại vừa tạm dừng đối soát công nợ. Toàn bộ giữ mã đã được giải phóng.'
-              : 'Gian hàng bán lại đã vượt hạn mức công nợ được cấp cho luồng Reseller Direct. Toàn bộ giữ mã đã được giải phóng.',
+              ? 'Direct debt settlement for this resale partnership was just paused. All code reservations have been released.'
+              : 'The reseller store has exceeded its assigned credit limit for Reseller Direct orders. All code reservations have been released.',
             error_en: isPaused
               ? 'Direct affiliate settlement was paused; all reservations released.'
               : 'Reseller credit limit exceeded for RESELLER_DIRECT settlement; all reservations released.',
@@ -2532,7 +2532,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'FEATURE_DISABLED',
-              error: 'Tính năng Combo tự chọn vừa bị Quản trị viên tạm tắt. Toàn bộ giữ mã đã được giải phóng.',
+              error: 'Custom Bundles were just disabled by an Administrator. All code reservations have been released.',
               error_en: 'Pick-your-own bundle was just turned off by an administrator. All reserved codes have been released.',
             }),
             { status: 403, headers: CORS_HEADERS }
@@ -2556,7 +2556,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'BUNDLE_BUYER_LIMIT_REACHED',
-              error: `Bạn đã đạt giới hạn tối đa ${maxPerBuyer} lượt mua cho combo này. Toàn bộ giữ mã đã được giải phóng.`,
+              error: `You have reached the maximum purchase limit of ${maxPerBuyer} for this bundle. All code reservations have been released.`,
               error_en: `You have reached the maximum limit of ${maxPerBuyer} purchase(s) for this bundle. All reserved codes have been released.`,
             }),
             { status: 409, headers: CORS_HEADERS }
@@ -2567,7 +2567,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'BUNDLE_QUOTE_STALE',
-              error: 'Chương trình combo vừa được người bán cập nhật. Toàn bộ giữ mã đã được giải phóng, vui lòng lấy báo giá mới.',
+              error: 'This bundle campaign was just updated by the seller. All code reservations have been released; please request a new quote.',
               error_en: 'This bundle campaign was just updated by the seller. Reserved codes were released; please request a fresh quote.',
             }),
             { status: 409, headers: CORS_HEADERS }
@@ -2577,7 +2577,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'BUNDLE_QUOTE_CONFLICT',
-            error: 'Báo giá combo vừa hết hạn, đã được sử dụng hoặc hết lượt ưu đãi. Toàn bộ giữ mã đã được giải phóng.',
+            error: 'This bundle quote just expired, was already used, or ran out of quota. All code reservations have been released.',
             error_en: 'This bundle quote expired, was already used, or ran out of quota. All reserved codes have been released.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -2653,7 +2653,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo đơn hàng gian hàng thành công!',
+        message: 'Store order created successfully!',
         parent_order: {
           id: parentOrderId,
           parent_order_code: parentOrderCode,
@@ -2719,7 +2719,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[createSellerMultiOrder error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi tạo đơn hàng gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to create store order.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

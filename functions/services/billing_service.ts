@@ -442,7 +442,7 @@ async function postBillingChatNotice(db: D1Database, sellerId: string, bodyText:
         INSERT INTO chat_messages (
           conversation_id, sender_member_id, sender_role, sender_display_name,
           message_type, body, metadata_json, is_read_by_recipient, created_at
-        ) VALUES (?, 'system_billing_bot', 'ADMIN', 'Hệ thống Đối soát SePay', 'SYSTEM', ?, '{}', 0, ?)
+        ) VALUES (?, 'system_billing_bot', 'ADMIN', 'SePay Reconciliation System', 'SYSTEM', ?, '{}', 0, ?)
       `)
       .bind(conv.id, bodyText, nowIso)
       .run();
@@ -591,7 +591,7 @@ export async function dispatchBillingAlert(
       if (tgRes.ok) sentChannels.push('telegram');
       else failedChannels.push('telegram');
     } else if (!failedChannels.includes('telegram')) {
-      await logChannel('telegram', 'FAILED', 'Chưa cấu hình Telegram Chat ID hoặc Bot Token.');
+      await logChannel('telegram', 'FAILED', 'Telegram Chat ID or Bot Token is not configured.');
       failedChannels.push('telegram');
     }
   }
@@ -625,11 +625,11 @@ export async function dispatchBillingAlert(
       }
       if (matchedTotal > 0) {
         const ok = deliveredTotal > 0;
-        await logChannel('webhook', ok ? 'SENT' : 'FAILED', ok ? undefined : 'Webhook endpoint trả lỗi hoặc timeout.');
+        await logChannel('webhook', ok ? 'SENT' : 'FAILED', ok ? undefined : 'Webhook endpoint returned an error or timed out.');
         if (ok) sentChannels.push('webhook');
         else failedChannels.push('webhook');
       } else {
-        await logChannel('webhook', 'SKIPPED_NO_WEBHOOK', 'Không có Webhook đang bật đăng ký sự kiện này.');
+        await logChannel('webhook', 'SKIPPED_NO_WEBHOOK', 'No active webhook is subscribed to this event.');
       }
     } catch (e: any) {
       await logChannel('webhook', 'FAILED', e?.message || 'Dispatch webhook failed');
@@ -690,7 +690,7 @@ export function buildHourlyRenewalBatchInfo(
 
 /**
  * Checks whether a shop has EITHER active Direct SePay OR active X402_DIRECT configured
- * for daily / hourly cycle billing (Đợt 4.4).
+ * for daily / hourly cycle billing (Wave 4.4).
  */
 export async function requireSellerDirectBillingGatewayActive(
   db: D1Database,
@@ -735,7 +735,7 @@ export async function requireSellerDirectBillingGatewayActive(
       x402Config: null,
       error:
         sepayCheck.error ||
-        'Cần kích hoạt Direct SePay hoặc X402_DIRECT (ví EVM) trước khi bật thu tiền theo chu kỳ / theo giờ.',
+        'Direct SePay or X402_DIRECT (EVM wallet) must be activated before enabling cyclic/hourly billing.',
     };
   }
   return { ok: true, channels, x402Config };
@@ -752,13 +752,13 @@ export async function requireSellerDirectSepayActive(db: D1Database, sellerId: s
     .first<SellerSepayConfigRow>();
 
   if (!cfg || !cfg.webhook_key_hash || !cfg.account_number) {
-    return { ok: false, error: 'Cần cấu hình tài khoản ngân hàng & khóa Webhook Direct SePay trước khi bật thu tiền theo ngày.' };
+    return { ok: false, error: 'Bank account and Direct SePay Webhook secret must be configured before enabling daily billing.' };
   }
   if (Number(cfg.admin_locked) === 1) {
-    return { ok: false, error: 'Cổng Direct SePay của gian hàng đang bị Quản trị viên tạm khóa.' };
+    return { ok: false, error: 'Shop Direct SePay gateway is currently suspended by an Administrator.' };
   }
   if (Number(cfg.is_enabled) !== 1) {
-    return { ok: false, error: 'Vui lòng gạt BẬT cổng Direct SePay của gian hàng trước khi kích hoạt thu tiền theo ngày.' };
+    return { ok: false, error: 'Please enable the shop Direct SePay gateway before activating daily billing.' };
   }
   return { ok: true };
 }
@@ -809,7 +809,7 @@ export async function createOrActivateBillingSubscriptionFromOrder(
   const nowIso = new Date().toISOString();
   const intervalH = Math.max(1, Math.round(Number(params.intervalHours || 24)));
   if (params.billingMode === 'POSTPAID_DAILY' && intervalH < 24) {
-    throw new Error('POSTPAID_FORBIDDEN_UNDER_24H: Gói thuê dưới 24 giờ bắt buộc dùng PREPAID_CYCLE.');
+    throw new Error('POSTPAID_FORBIDDEN_UNDER_24H: Rentals under 24 hours must use PREPAID_CYCLE.');
   }
   const unitPrice = Math.max(1000, Math.round(Number(params.unitPriceCore || 0)));
   const graceMin = resolveBillingGraceMinutes(params.graceMinutes, params.billingMode, intervalH);
@@ -891,7 +891,7 @@ export async function createOrActivateBillingSubscriptionFromOrder(
 }
 
 /**
- * Verifies & settles an incoming X402_DIRECT on-chain micro-settlement for Cycle #2+ renewal (Đợt 4.4).
+ * Verifies & settles an incoming X402_DIRECT on-chain micro-settlement for Cycle #2+ renewal (Wave 4.4).
  * Dispatches signed HMAC `agent.provision` carrying exact Unix `expires_at` so Seller revokes at second 0.
  */
 export async function settleSubscriptionCycleFromX402Direct(
@@ -1001,7 +1001,7 @@ export async function settleSubscriptionCycleFromX402Direct(
     return { ok: false, code: 'X402_AMOUNT_UNDERPAID' };
   }
 
-  // Bắt buộc xác minh on-chain thật qua EVM JSON-RPC (chống giả mạo txHash không cần tiền thật — HIGH-03)
+  // Enforce real on-chain verification via EVM JSON-RPC (prevents forged txHash without real funds — HIGH-03)
   const fxRates = await getFxRates(db);
   const expectedUsdCents = convertVndToMinorUnits(expectedAmount, 'USD', fxRates).amountMinor;
   const rawCreated = String(cycle.created_at || '').trim();
@@ -1268,7 +1268,7 @@ export async function settleSubscriptionCycleFromSepay(
   }
 
   if (cycle.status === 'PAID' || cycle.status === 'WAIVED') {
-    const dupNote = `Khách chuyển khoản trùng (+${input.amount.toLocaleString('vi-VN')}đ) cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}) đã thanh toán trước đó.`;
+    const dupNote = `Duplicate transfer (+${input.amount.toLocaleString('en-US')} VND) for cycle #${cycle.cycle_no} (${cycle.invoice_memo_code}) which was already paid.`;
     await insertTx('DUPLICATE_PAYMENT', 'DUPLICATE_PAYMENT', dupNote);
     await dispatchBillingAlert(db, env, {
       sellerId: input.sellerId,
@@ -1276,7 +1276,7 @@ export async function settleSubscriptionCycleFromSepay(
       cycleId: cycle.id,
       eventType: 'payment_mismatch',
       webhookEventName: 'billing.payment_mismatch',
-      title: `Chuyển trùng kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
+      title: `Duplicate transfer for cycle #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
       message: dupNote,
       payloadData: {
         exception_code: 'DUPLICATE_PAYMENT',
@@ -1294,7 +1294,7 @@ export async function settleSubscriptionCycleFromSepay(
 
   const expected = Math.max(0, Number(cycle.amount_vnd || 0));
   if (input.amount < expected) {
-    const underNote = `Chuyển thiếu cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}): nhận ${input.amount.toLocaleString('vi-VN')}đ / cần ${expected.toLocaleString('vi-VN')}đ.`;
+    const underNote = `Underpayment for cycle #${cycle.cycle_no} (${cycle.invoice_memo_code}): received ${input.amount.toLocaleString('en-US')} VND / required ${expected.toLocaleString('en-US')} VND.`;
     await insertTx('UNDERPAID', 'UNDERPAID', underNote);
     await dispatchBillingAlert(db, env, {
       sellerId: input.sellerId,
@@ -1302,7 +1302,7 @@ export async function settleSubscriptionCycleFromSepay(
       cycleId: cycle.id,
       eventType: 'payment_mismatch',
       webhookEventName: 'billing.payment_mismatch',
-      title: `Khách chuyển thiếu tiền kỳ #${cycle.cycle_no}`,
+      title: `Underpayment received for cycle #${cycle.cycle_no}`,
       message: underNote,
       payloadData: {
         exception_code: 'UNDERPAID',
@@ -1332,7 +1332,7 @@ export async function settleSubscriptionCycleFromSepay(
   if (Number(updRes?.meta?.changes ?? updRes?.changes ?? 0) === 0) {
     return {
       handled: true,
-      result: { success: true, status: 'DUPLICATE_IDEMPOTENT', message: 'Kỳ thanh toán đã được xử lý.', sepayTxId: input.sepayTxId },
+      result: { success: true, status: 'DUPLICATE_IDEMPOTENT', message: 'Billing cycle has already been processed.', sepayTxId: input.sepayTxId },
     };
   }
 
@@ -1467,7 +1467,7 @@ export async function settleSubscriptionCycleFromSepay(
     .run()
     .catch(() => {});
 
-  const okNote = `Đã xác minh nhận đủ ${input.amount.toLocaleString('vi-VN')}đ vào STK Shop (${config.account_number}) cho kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code}).`;
+  const okNote = `Verified receipt of ${input.amount.toLocaleString('en-US')} VND into Shop Account (${config.account_number}) for cycle #${cycle.cycle_no} (${cycle.invoice_memo_code}).`;
   await insertTx('SUCCESS', input.amount > expected ? 'OVERPAID' : null, okNote);
 
   if (Number(cycle.cycle_no || 0) >= 2 && cycle.buyer_member_id && input.sellerId) {
@@ -1482,7 +1482,7 @@ export async function settleSubscriptionCycleFromSepay(
       counterpartyId: String(input.sellerId),
       delta: 1,
       reasonCode: 'DAILY_BILLING_PAID',
-      reasonText: `Thanh toán đúng hạn kỳ #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
+      reasonText: `On-time payment for cycle #${cycle.cycle_no} (${cycle.invoice_memo_code})`,
       amountCore: expected,
       minAmountThreshold: minBillingVnd,
       refType: 'BILLING_CYCLE',
@@ -1497,7 +1497,7 @@ export async function settleSubscriptionCycleFromSepay(
     cycleId: cycle.id,
     eventType: 'payment_verified',
     webhookEventName: 'billing.payment_verified',
-    title: `Đã nhận ${input.amount.toLocaleString('vi-VN')}đ — Kỳ #${cycle.cycle_no}`,
+    title: `Received ${input.amount.toLocaleString('en-US')} VND — Cycle #${cycle.cycle_no}`,
     message: okNote,
     payloadData: {
       invoice_memo_code: cycle.invoice_memo_code,
@@ -1523,8 +1523,8 @@ export async function settleSubscriptionCycleFromSepay(
       cycleId: cycle.id,
       eventType: 'service_resumed',
       webhookEventName: 'billing.service_resumed',
-      title: `Mở lại dịch vụ — Khách đã trả bù kỳ #${cycle.cycle_no}`,
-      message: `Khách vừa hoàn tất chuyển ${input.amount.toLocaleString('vi-VN')}đ (${cycle.invoice_memo_code}). Hệ thống Shop có thể kích hoạt lại dịch vụ.`,
+      title: `Resume Service — Customer settled cycle #${cycle.cycle_no}`,
+      message: `Customer completed transfer of ${input.amount.toLocaleString('en-US')} VND (${cycle.invoice_memo_code}). The shop system may now reactivate the service.`,
       payloadData: {
         invoice_memo_code: cycle.invoice_memo_code,
         external_service_ref: cycle.external_service_ref || null,
@@ -1562,7 +1562,7 @@ async function tryVerifyCycleViaSellerApiToken(
     .first<SellerSepayConfigRow>();
 
   if (!cfg || !cfg.api_token_encrypted || Number(cfg.admin_locked) === 1) {
-    return { matched: false, checked: false, message: 'Shop chưa cấu hình SePay API Token dự phòng.' };
+    return { matched: false, checked: false, message: 'Shop has not configured a fallback SePay API Token.' };
   }
 
   let plainToken = '';
@@ -1572,18 +1572,18 @@ async function tryVerifyCycleViaSellerApiToken(
     if (e instanceof SellerSepayConfigError) {
       return { matched: false, checked: false, message: e.message };
     }
-    return { matched: false, checked: false, message: 'Không thể giải mã API Token.' };
+    return { matched: false, checked: false, message: 'Unable to decrypt API Token.' };
   }
 
   const cycle = await db
     .prepare('SELECT id, invoice_memo_code FROM seller_billing_cycles WHERE id = ? LIMIT 1')
     .bind(cycleId)
     .first<{ id: string; invoice_memo_code: string }>();
-  if (!cycle) return { matched: false, checked: true, message: 'Không tìm thấy kỳ hóa đơn.' };
+  if (!cycle) return { matched: false, checked: true, message: 'Billing cycle invoice not found.' };
 
   const txRes = await fetchSepayRecentTransactions(plainToken, cfg.account_number, 30, env.fetchImpl);
   if (!txRes.success) {
-    return { matched: false, checked: true, message: txRes.error || 'Lỗi truy vấn SePay API.' };
+    return { matched: false, checked: true, message: txRes.error || 'Error querying SePay API.' };
   }
 
   const compactTarget = cycle.invoice_memo_code.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1624,7 +1624,7 @@ async function tryVerifyCycleViaSellerApiToken(
     }
   }
 
-  return { matched: false, checked: true, message: 'Chưa thấy giao dịch khớp trên sao kê SePay.' };
+  return { matched: false, checked: true, message: 'No matching transaction found yet on SePay statement.' };
 }
 
 /**
@@ -1758,8 +1758,8 @@ export async function evaluateAndSweepBillingState(
             subscriptionId: sub.id,
             eventType: 'sepay_gateway_issue',
             webhookEventName: 'billing.sepay_gateway_issue',
-            title: 'Cảnh báo cổng thanh toán thu định kỳ gặp sự cố',
-            message: gwCheck.error || 'Cổng Direct SePay / X402_DIRECT chưa sẵn sàng để đối soát tự động.',
+            title: 'Recurring billing payment gateway alert',
+            message: gwCheck.error || 'Direct SePay / X402_DIRECT gateway is not ready for automatic reconciliation.',
             payloadData: { reason: gwCheck.error || 'GATEWAY_INACTIVE' },
             fetchImpl: env.fetchImpl,
           }).catch(() => {});
@@ -1891,8 +1891,8 @@ export async function evaluateAndSweepBillingState(
           cycleId: activePendingCycle.id,
           eventType: 'cycle_expiring_soon',
           webhookEventName: 'billing.cycle_due_soon',
-          title: `Sắp đến hạn thu kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code})`,
-          message: `Khách cần chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ cho chu kỳ #${activePendingCycle.cycle_no}. Mã QR: ${activePendingCycle.invoice_memo_code}.`,
+          title: `Upcoming billing due for cycle #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code})`,
+          message: `Customer needs to transfer ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('en-US')} VND for cycle #${activePendingCycle.cycle_no}. QR Memo: ${activePendingCycle.invoice_memo_code}.`,
           payloadData: {
             invoice_memo_code: activePendingCycle.invoice_memo_code,
             amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
@@ -1943,8 +1943,8 @@ export async function evaluateAndSweepBillingState(
             cycleId: activePendingCycle.id,
             eventType: 'cycle_expiring_soon',
             webhookEventName: 'billing.cycle_due_soon',
-            title: `Quá hạn nhẹ kỳ #${activePendingCycle.cycle_no} (${overdueCyclesCount}/${maxUnpaidAllowed} chu kỳ cho phép)`,
-            message: `Kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) đã quá hạn. Gian hàng đang cho phép tối đa ${maxUnpaidAllowed} chu kỳ nợ trả sau trước khi cắt.`,
+            title: `Soft overdue for cycle #${activePendingCycle.cycle_no} (${overdueCyclesCount}/${maxUnpaidAllowed} allowed unpaid cycles)`,
+            message: `Cycle #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) is overdue. The shop allows up to ${maxUnpaidAllowed} unpaid postpaid cycle(s) before termination.`,
             payloadData: {
               invoice_memo_code: activePendingCycle.invoice_memo_code,
               amount_due_vnd: Number(activePendingCycle.amount_vnd || 0),
@@ -1979,7 +1979,7 @@ export async function evaluateAndSweepBillingState(
             entityId: String(sub.buyer_member_id),
             delta: -12,
             reasonCode: 'BILLING_OVERDUE_CUT',
-            reasonText: `Quá hạn thanh toán kỳ #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) — Yêu cầu ngắt dịch vụ`,
+            reasonText: `Overdue payment for cycle #${activePendingCycle.cycle_no} (${activePendingCycle.invoice_memo_code}) — Service cut required`,
             counterpartyId: String(sub.seller_id || ''),
             refType: 'BILLING_CYCLE',
             refId: String(activePendingCycle.id),
@@ -1995,8 +1995,8 @@ export async function evaluateAndSweepBillingState(
           cycleId: activePendingCycle.id,
           eventType: 'overdue_cut_required',
           webhookEventName: 'billing.cycle_overdue_cut_required',
-          title: `CẮT DỊCH VỤ NGAY — Quá hạn kỳ #${activePendingCycle.cycle_no}`,
-          message: `Khách chưa chuyển ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('vi-VN')}đ (${activePendingCycle.invoice_memo_code}) quá hạn + ${sub.grace_minutes} phút ân hạn. Hệ thống Shop hãy cắt dịch vụ ngay (đơn gốc trên Sàn được giữ nguyên).`,
+          title: `CUT SERVICE NOW — Overdue cycle #${activePendingCycle.cycle_no}`,
+          message: `Customer has not transferred ${Number(activePendingCycle.amount_vnd || 0).toLocaleString('en-US')} VND (${activePendingCycle.invoice_memo_code}) past due + ${sub.grace_minutes}m grace period. Shop system should terminate service immediately (original platform order remains intact).`,
           payloadData: {
             action: 'CUT_SERVICE',
             invoice_memo_code: activePendingCycle.invoice_memo_code,
@@ -2237,7 +2237,7 @@ export async function acknowledgeShopCut(
       ok: false,
       httpStatus: 404,
       code: 'NOT_FOUND',
-      error: 'Không tìm thấy hợp đồng thuê bao thuộc gian hàng.',
+      error: 'Subscription contract not found for this shop.',
     };
   }
 
@@ -2247,7 +2247,7 @@ export async function acknowledgeShopCut(
       ok: false,
       httpStatus: 409,
       code: 'INVALID_STATUS_FOR_ACK_CUT',
-      error: `Chỉ có thể xác nhận đã cắt dịch vụ khi thuê bao ở trạng thái OVERDUE_CUT_REQUIRED (hiện tại: ${currentStatus}).`,
+      error: `Service termination can only be confirmed when subscription status is OVERDUE_CUT_REQUIRED (current: ${currentStatus}).`,
     };
   }
 
@@ -2269,7 +2269,7 @@ export async function acknowledgeShopCut(
       ok: false,
       httpStatus: 409,
       code: 'INVALID_STATUS_FOR_ACK_CUT',
-      error: 'Trạng thái thuê bao đã thay đổi, không thể xác nhận đã cắt.',
+      error: 'Subscription status changed concurrently; cannot confirm service termination.',
     };
   }
   return { ok: true };
@@ -2301,7 +2301,7 @@ export async function verifyCycleWithSepayApi(
   }
 
   if (whereParts.length === 0) {
-    return { ok: false, matched: false, checked: false, message: 'Thiếu tham số kỳ hóa đơn.' };
+    return { ok: false, matched: false, checked: false, message: 'Missing billing cycle parameter.' };
   }
 
   const cyc = await db
@@ -2314,10 +2314,10 @@ export async function verifyCycleWithSepayApi(
     .first<{ id: string; seller_id: string; status: string }>();
 
   if (!cyc) {
-    return { ok: false, matched: false, checked: false, message: 'Không tìm thấy kỳ hóa đơn cần kiểm tra.' };
+    return { ok: false, matched: false, checked: false, message: 'Billing cycle to verify was not found.' };
   }
   if (cyc.status === 'PAID') {
-    return { ok: true, matched: true, checked: false, message: 'Kỳ hóa đơn đã được xác nhận thanh toán.' };
+    return { ok: true, matched: true, checked: false, message: 'Billing cycle has already been confirmed as paid.' };
   }
 
   const res = await tryVerifyCycleViaSellerApiToken(db, env, cyc.seller_id, cyc.id);
@@ -2341,7 +2341,7 @@ export async function resumeSellerBillingSubscription(
     .first<any>();
 
   if (!sub) {
-    return { ok: false, httpStatus: 404, code: 'NOT_FOUND', error: 'Không tìm thấy thuê bao.' };
+    return { ok: false, httpStatus: 404, code: 'NOT_FOUND', error: 'Subscription not found.' };
   }
 
   const curStatus = String(sub.status || '').toUpperCase();
@@ -2350,7 +2350,7 @@ export async function resumeSellerBillingSubscription(
       ok: false,
       httpStatus: 409,
       code: 'ALREADY_ACTIVE',
-      error: 'Thuê bao đang hoạt động, không thể gia hạn miễn phí qua thao tác mở lại.',
+      error: 'Subscription is already active and cannot be extended for free via reactivation.',
     };
   }
   if (curStatus === 'CANCELLED') {
@@ -2358,7 +2358,7 @@ export async function resumeSellerBillingSubscription(
       ok: false,
       httpStatus: 409,
       code: 'ALREADY_CANCELLED',
-      error: 'Thuê bao đã hủy, không thể mở lại trực tiếp.',
+      error: 'Cancelled subscription cannot be reopened directly.',
     };
   }
 
@@ -2442,7 +2442,7 @@ export async function createManualNextCycleForSubscription(
     .first<any>();
 
   if (!sub) {
-    return { ok: false, error: 'Không tìm thấy hợp đồng dịch vụ định kỳ.' };
+    return { ok: false, error: 'Recurring service contract not found.' };
   }
 
   const latestCycle = await db
@@ -2469,7 +2469,7 @@ export async function createManualNextCycleForSubscription(
   }
 
   if (sub.status === 'CANCELLED' || sub.status === 'PAUSED') {
-    return { ok: false, error: 'Hợp đồng dịch vụ đã tạm dừng hoặc hủy.' };
+    return { ok: false, error: 'Service contract is paused or cancelled.' };
   }
 
   const existingPending = await db
@@ -2581,7 +2581,7 @@ export async function validateProductBillingConfig(
     if (mode === 'POSTPAID_DAILY' && intervalHours < 24) {
       return {
         ok: false,
-        error: 'Gói thuê theo giờ (< 24 giờ) chỉ hỗ trợ chế độ trả trước PREPAID_CYCLE (cấm POSTPAID_DAILY).',
+        error: 'Hourly rental plans (< 24 hours) only support PREPAID_CYCLE mode (POSTPAID_DAILY is forbidden).',
         code: 'POSTPAID_FORBIDDEN_UNDER_24H',
       };
     }
@@ -2595,7 +2595,7 @@ export async function validateProductBillingConfig(
         return {
           ok: false,
           error:
-            'Gói thuê tài nguyên số theo giờ (< 24 giờ) bắt buộc dùng delivery_mode = WEBHOOK hoặc REMOTE_MCP (cấm kho mã tĩnh INVENTORY).',
+            'Hourly digital rentals (< 24 hours) require delivery_mode = WEBHOOK or REMOTE_MCP (static INVENTORY is forbidden).',
           code: 'HOURLY_BILLING_REQUIRES_WEBHOOK_OR_REMOTE_MCP',
         };
       }
@@ -2605,7 +2605,7 @@ export async function validateProductBillingConfig(
       return { ok: false, error: check.error, code: 'DIRECT_SEPAY_REQUIRED_FOR_DAILY_BILLING' };
     }
     if ((unitPrice ?? fallbackPriceCore) < 1000) {
-      return { ok: false, error: 'Đơn giá thu theo ngày / chu kỳ tối thiểu là 1.000đ.', code: 'INVALID_BILLING_PRICE' };
+      return { ok: false, error: 'Minimum daily / cycle billing price is 1,000 VND.', code: 'INVALID_BILLING_PRICE' };
     }
     await ensureDefaultShopWebhooksSubscribedToBilling(db, sellerId).catch(() => {});
   }
@@ -2866,7 +2866,7 @@ export async function adminSetBillingSubscriptionStatus(
     .first<any>();
 
   if (!existing) {
-    return { ok: false, httpStatus: 404, code: 'NOT_FOUND', error: 'Không tìm thấy hợp đồng thuê bao thu tiền theo ngày.' };
+    return { ok: false, httpStatus: 404, code: 'NOT_FOUND', error: 'Daily billing subscription contract not found.' };
   }
 
   const currentStatus = String(existing.status || '').toUpperCase();
@@ -2875,7 +2875,7 @@ export async function adminSetBillingSubscriptionStatus(
       ok: false,
       httpStatus: 409,
       code: 'ALREADY_CANCELLED',
-      error: 'Thuê bao đã hủy (CANCELLED) là trạng thái cuối, không thể mở lại hay chuyển trạng thái khác.',
+      error: 'CANCELLED is a terminal subscription state and cannot be reopened or transitioned.',
     };
   }
 
@@ -2892,7 +2892,7 @@ export async function adminSetBillingSubscriptionStatus(
       ok: false,
       httpStatus: 409,
       code: 'INVALID_STATUS_TRANSITION',
-      error: `Không cho phép chuyển trạng thái thuê bao từ ${currentStatus} sang ${nextStatus}.`,
+      error: `Subscription transition from ${currentStatus} to ${nextStatus} is not allowed.`,
     };
   }
 

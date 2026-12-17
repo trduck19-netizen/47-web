@@ -35,11 +35,11 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/dashboard/stats
- * Hợp đồng KPI thống nhất trên server (B3.1–B3.3):
- * - Doanh thu đơn hàng hợp nhất từ `orders` + `seller_orders` (loại trùng, không cộng kép đơn cha,
- *   tính trạng thái COMPLETED/DELIVERED, múi giờ Asia/Ho_Chi_Minh UTC+7, đơn vị VND).
- * - Tách riêng `deposits` (nạp ví SePay / wallet DEPOSIT), không trộn vào doanh thu đơn hàng.
- * - Không nuốt lỗi truy vấn bắt buộc thành số 0.
+ * Unified server-side KPI contract (B3.1–B3.3):
+ * - Unified order revenue from `orders` + `seller_orders` (deduplicated, excluding parent-order double counting,
+ *   counting COMPLETED/DELIVERED statuses, Asia/Ho_Chi_Minh UTC+7 timezone, currency VND).
+ * - Separate `deposits` (SePay wallet top-ups / wallet DEPOSIT) from order revenue.
+ * - Never swallow required query errors as zero.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -55,7 +55,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'DASHBOARD_STATS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền DASHBOARD_STATS_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: DASHBOARD_STATS_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -69,7 +69,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const tablesRes = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<{ name: string }>();
     const tableSet = new Set((tablesRes?.results || []).map((r) => String(r.name || '')));
 
-    // 1. Thành viên & Ví
+    // 1. Members & Wallets
     const memberRowsRes = await env.DB.prepare(
       'SELECT id, role, status, COALESCE(balance, 0) AS balance, created_at FROM members'
     ).all<any>();
@@ -93,7 +93,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 2. Đơn hàng hợp nhất (orders + seller_orders, KHÔNG cộng kép seller_parent_orders)
+    // 2. Unified orders (orders + seller_orders, WITHOUT double-counting seller_parent_orders)
     const platformOrdersRes = tableSet.has('orders')
       ? await env.DB.prepare(
           'SELECT id, status, payment_status, shipping_status, product_type, shipping_address, tracking_code, COALESCE(total_amount, 0) AS total_amount, created_at FROM orders'
@@ -125,7 +125,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       nowMs
     );
 
-    // 3. Tiền nạp ví tách riêng khỏi doanh thu đơn hàng (P1.2: tách rõ Core đã cộng từ wallet_transactions vs VND đối soát từ sepay_transactions)
+    // 3. Wallet deposits separated from order revenue (P1.2: distinguish credited Core from wallet_transactions vs reconciled VND from sepay_transactions)
     const sepayRes = tableSet.has('sepay_transactions')
       ? await env.DB.prepare(
           'SELECT id, transaction_id, COALESCE(amount_in, 0) AS amount_in, status, created_at FROM sepay_transactions'
@@ -143,7 +143,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       nowMs
     );
 
-    // 4. Game, Giftcode, Kho mã bán, Nhiệm vụ & Tiện ích
+    // 4. Games, Giftcodes, Code Inventory, Missions & Utilities
     const [sqlGamesRes, sqlCodesRes, invRes, missionRes, utilRes] = await Promise.all([
       tableSet.has('games')
         ? env.DB.prepare('SELECT id, status FROM games').all<any>()
@@ -182,7 +182,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       sqlCodesRows: sqlCodesRes?.results || [],
     });
 
-    // 5. Chuỗi thời gian chuẩn UTC+7 (tách riêng revenue VND, deposits Core & đối soát SePay VND)
+    // 5. UTC+7 time series (separating revenue VND, deposits Core & reconciled SePay VND)
     const dateWindow = buildVnDateWindow(requestedDays, nowMs);
     const timeline = dateWindow.map((dateKey) => ({
       dateKey,
@@ -285,7 +285,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'KPI_QUERY_FAILED',
-        error: error?.message || 'Lỗi máy chủ khi tổng hợp số liệu KPI.',
+        error: error?.message || 'Server error while aggregating KPI metrics.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

@@ -22,15 +22,15 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/webhooks/affiliate-postback
- * Nhận Postback Webhook từ mạng Affiliate đối tác chính thức (PA1 chế độ AFFILIATE_POSTBACK).
- * Bảo vệ bằng chữ ký HMAC-SHA256 + cửa sổ chống replay ±300s + idempotency (supplier_id, external_order_ref, entry_type).
+ * Receives Postback Webhooks from official partner affiliate networks (PA1 AFFILIATE_POSTBACK mode).
+ * Protected by HMAC-SHA256 signature + ±300s replay window + idempotency (supplier_id, external_order_ref, entry_type).
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -89,7 +89,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý affiliate postback.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing affiliate postback.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

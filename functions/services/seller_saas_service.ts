@@ -1,11 +1,11 @@
 /**
- * Seller Pro SaaS B2B Service (Chặng 7 Pha B — Đợt 7.5 / Mẫu 10E)
+ * Seller Pro SaaS B2B Service (Phase 7 Part B — Wave 7.5 / Pattern 10E)
  *
  * Security & Architecture invariants:
  * - Strictly separated from Buyer `billing_service.ts` and `seller_lifecycle_service.ts`.
  * - Keeps 0% order commission & works seamlessly when `Platform Wallet OFF`.
  * - Atomic R2 storage quota CAS (`r2_used_bytes + ?1 <= r2_quota_bytes`) shared by BOTH
- *   Đợt 5.1 release uploads (`r2_digital_delivery_service.ts`) and Đợt 7.1 preview uploads (`product_trial_service.ts`).
+ *   Wave 5.1 release uploads (`r2_digital_delivery_service.ts`) and Wave 7.1 preview uploads (`product_trial_service.ts`).
  * - ISSUE-424: Auth/RBAC (401/403) ALWAYS runs BEFORE checking `SAAS_BILLING_ENABLED` (503).
  *   Blocks `wcg_ai_usr_*` on all `/api/seller/saas/*` routes and blocks `wcg_sk_*` on mutations.
  * - Independent B2B webhook `POST /api/webhooks/sepay/platform-saas` verifies `SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET`

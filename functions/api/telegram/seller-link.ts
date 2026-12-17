@@ -40,7 +40,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để liên kết Ví Core với Bot.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to link your Core Wallet with the Bot.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -51,7 +51,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     const policy = await getSellerTelegramBotGlobalPolicy(env.DB);
     if (!policy.global_enabled) {
       return new Response(
-        JSON.stringify({ success: false, code: 'GLOBAL_DISABLED', error: 'Tính năng Bot Telegram Seller đang tạm tắt.' }),
+        JSON.stringify({ success: false, code: 'GLOBAL_DISABLED', error: 'Seller Telegram Bot feature is temporarily disabled.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     const sellerIdInput = String(body?.seller_id || '').trim();
     const sellerSlugInput = String(body?.seller_slug || '').trim();
     if (!sellerIdInput && !sellerSlugInput) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu seller_id hoặc seller_slug.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Missing seller_id or seller_slug.' }), {
         status: 400,
         headers: CORS_HEADERS,
       });
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           .first<{ id: string; name: string; slug: string }>();
 
     if (!seller) {
-      return new Response(JSON.stringify({ success: false, error: 'Gian hàng không tồn tại hoặc chưa hoạt động.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Store does not exist or is inactive.' }), {
         status: 404,
         headers: CORS_HEADERS,
       });
@@ -96,7 +96,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
 
     if (!bot || bot.approval_status !== 'APPROVED' || Number(bot.is_enabled) !== 1 || Number(bot.admin_locked) === 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'BOT_NOT_ACTIVE', error: 'Gian hàng chưa kích hoạt Bot Telegram.' }),
+        JSON.stringify({ success: false, code: 'BOT_NOT_ACTIVE', error: 'Store has not activated a Telegram Bot.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -124,7 +124,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tạo liên kết Bot Telegram.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error creating Telegram Bot link.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

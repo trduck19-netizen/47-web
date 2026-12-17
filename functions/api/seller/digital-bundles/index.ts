@@ -22,14 +22,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập tài khoản Gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in to your Store account.' }),
         { status: storeAuth.status || 401, headers: CORS }
       );
     }
     const bundles = await listSellerDigitalBundles(env.DB, String(storeAuth.seller.id));
     return new Response(JSON.stringify({ success: true, bundles }), { status: 200, headers: CORS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ.' }), { status: 500, headers: CORS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Server error.' }), { status: 500, headers: CORS });
   }
 };
 
@@ -39,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Yêu cầu quyền quản lý kho Gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store inventory management permission is required.' }),
         { status: storeAuth.status || 401, headers: CORS }
       );
     }
@@ -53,6 +53,6 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }
     return new Response(JSON.stringify({ success: true, campaign: res.campaign }), { status: res.status, headers: CORS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ.' }), { status: 500, headers: CORS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Server error.' }), { status: 500, headers: CORS });
   }
 };

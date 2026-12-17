@@ -30,8 +30,8 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * GET /api/admin/scam-risk/expire-identifier
- * Tra cứu danh sách/trạng thái các công việc tính điểm lại (scam_expire_recompute_jobs)
- * để biết rõ công việc nào đã hoàn thành (COMPLETED) và công việc nào đang chờ/lỗi từng phần (PENDING / PARTIAL_FAILED / FAILED).
+ * Query list and status of risk recomputation jobs (scam_expire_recompute_jobs)
+ * to see which jobs are COMPLETED and which are pending or partially failed (PENDING / PARTIAL_FAILED / FAILED).
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -46,7 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -82,7 +82,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh sách công việc tính điểm lại.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load recomputation job list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -90,9 +90,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/scam-risk/expire-identifier (P1 Atomic + Resumable Recompute)
- * 1) Mặc định: Đánh dấu hết hạn nguyên tử (`status = 'EXPIRED'`) + ghi audit bắt buộc `IDENTIFIER_EXPIRED_MANUAL`
- *    + tạo bản ghi công việc `scam_expire_recompute_jobs` trong 1 batch D1 nguyên tử, sau đó tính lại điểm gian hàng liên kết.
- * 2) `action: 'resume_recompute'`: Tiếp tục tính điểm lại cho các gian hàng chưa hoàn tất mà KHÔNG ghi trùng `IDENTIFIER_EXPIRED_MANUAL`.
+ * 1) Default: Atomically mark expired (`status = 'EXPIRED'`) + write required audit `IDENTIFIER_EXPIRED_MANUAL`
+ *    + insert `scam_expire_recompute_jobs` record in 1 atomic D1 batch, then recompute linked seller scores.
+ * 2) `action: 'resume_recompute'`: Resume score recomputation for unfinished sellers WITHOUT duplicating `IDENTIFIER_EXPIRED_MANUAL`.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -163,7 +163,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi đánh dấu hết hạn định danh rủi ro.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to expire risk identifier.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

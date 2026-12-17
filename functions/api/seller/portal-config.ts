@@ -22,8 +22,8 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * GET /api/seller/portal-config
- * Endpoint công khai siêu nhẹ cho trang Cổng Người Bán (/seller & /en/seller)
- * để nhận bộ màu chủ đạo, cài đặt Dark Mode, thông báo Admin và chính sách phí hiển thị trên Landing.
+ * Ultra-lightweight public endpoint for the Seller Portal (/seller & /en/seller)
+ * returning primary palette, Dark Mode config, Admin notices, and fee policy shown on the landing page.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env } = context;
@@ -61,7 +61,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Không thể tải cấu hình Cổng Người Bán.',
+        error: err?.message || 'Unable to load Seller Portal configuration.',
       }),
       { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
     );

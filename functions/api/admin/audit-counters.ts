@@ -22,7 +22,7 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
   const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
   const apiKeyHeader = request.headers.get('X-Api-Key') || '';
 
-  // 1. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP GET)
+  // 1. Temporary Audit Token (auto-expires after 2 hours - GET ONLY)
   const incomingAuthToken = (
     syncKeyHeader ||
     adminKeyHeader ||
@@ -40,9 +40,9 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
     return false;
   }
 
-  // 2. Scoped Admin API Key hoặc phiên đăng nhập Admin:
-  //    - GET/HEAD (Dry-run chỉ đọc): yêu cầu SYSTEM_DIAGNOSTICS_READ
-  //    - POST (Auto-rebalance ghi CSDL): BẮT BUỘC SYSTEM_MAINTENANCE_MANAGE (không chấp nhận scope chỉ đọc!)
+  // 2. Scoped Admin API Key or Admin session:
+  //    - GET/HEAD (read-only dry-run): requires SYSTEM_DIAGNOSTICS_READ
+  //    - POST (Auto-rebalance DB write): REQUIRES SYSTEM_MAINTENANCE_MANAGE (read-only scope rejected!)
   if (request.method === 'POST') {
     const maintAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_MAINTENANCE_MANAGE');
     return maintAuth.authorized;
@@ -60,8 +60,8 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/audit-counters
- * Chế độ Dry-Run: Quét kiểm toán toàn bộ kho hàng, phát hiện độ lệch giữa store_products và inventory_codes.
- * Không thực hiện chỉnh sửa dữ liệu.
+ * Dry-Run Mode: Audits the entire inventory and detects discrepancies between store_products and inventory_codes.
+ * Does not mutate any data.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -69,7 +69,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -77,7 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authorized = await isAuthorizedAdmin(request, env);
     if (!authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Unauthorized: Bạn không có quyền kiểm toán kho.' }),
+        JSON.stringify({ success: false, error: 'Unauthorized: You do not have permission to audit inventory.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -95,7 +95,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi thực thi kiểm toán: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Inventory audit execution error: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -103,7 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/audit-counters
- * Chế độ Auto-Recover: Quét kiểm toán và TỰ ĐỘNG TÁI CÂN BẰNG (Rebalance) lại Counter Cache chuẩn 100%.
+ * Auto-Recover Mode: Audits and automatically rebalances Counter Cache to 100% accuracy.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -111,7 +111,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const authorized = await isAuthorizedAdmin(request, env);
     if (!authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Unauthorized: Bạn không có quyền thực hiện tái cân bằng kho.' }),
+        JSON.stringify({ success: false, error: 'Unauthorized: You do not have permission to rebalance inventory.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -137,7 +137,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi thực thi tái cân bằng: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Inventory rebalance execution error: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

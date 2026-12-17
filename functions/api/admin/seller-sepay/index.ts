@@ -45,7 +45,7 @@ export async function handleAdminSellerSepayRequest(
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -54,14 +54,14 @@ export async function handleAdminSellerSepayRequest(
     const auth = await verifyAdminAuth(request, env as any, 'SELLER_SEPAY_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_SEPAY_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SELLER_SEPAY_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
     const adminActor = auth.adminName || (auth as any).member?.username || 'Admin';
 
-    // 1. GET /api/admin/seller-sepay — Tổng quan KPI, chính sách, danh sách cấu hình & nhật ký GD
+    // 1. GET /api/admin/seller-sepay — KPI overview, policy, store configs & transaction logs
     if (method === 'GET' && segments.length === 0) {
       const url = new URL(request.url);
       const txLimit = Math.min(100, Math.max(10, Number(url.searchParams.get('limit') || 50)));
@@ -141,7 +141,7 @@ export async function handleAdminSellerSepayRequest(
       );
     }
 
-    // 2. PUT /api/admin/seller-sepay/policy — Cập nhật % phí (mặc định 0%) & hạn mức công nợ toàn sàn
+    // 2. PUT /api/admin/seller-sepay/policy — Update platform-wide fee % (default 0%) & credit limit
     if (method === 'PUT' && segments.length === 1 && segments[0] === 'policy') {
       const body = (await request.json().catch(() => ({}))) as any;
       const current = await getMarketplaceConfig(env.DB);
@@ -185,7 +185,7 @@ export async function handleAdminSellerSepayRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã cập nhật chính sách Cổng SePay riêng gian hàng toàn sàn.',
+          message: 'Updated platform-wide Direct Seller SePay Gateway policy.',
           policy: {
             direct_sepay_global_enabled: nextConfig.direct_sepay_global_enabled,
             direct_sepay_fee_pct: nextConfig.direct_sepay_fee_pct,
@@ -196,7 +196,7 @@ export async function handleAdminSellerSepayRequest(
       );
     }
 
-    // 3. POST /api/admin/seller-sepay/:sellerId/lock — Khóa / Mở khóa khẩn cấp cổng SePay của 1 shop
+    // 3. POST /api/admin/seller-sepay/:sellerId/lock — Emergency lock / unlock SePay gateway for a store
     if (method === 'POST' && segments.length === 2 && segments[1] === 'lock') {
       const targetSellerId = segments[0];
       const body = (await request.json().catch(() => ({}))) as any;
@@ -210,7 +210,7 @@ export async function handleAdminSellerSepayRequest(
 
       if (!existing) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Gian hàng này chưa khởi tạo cấu hình SePay riêng.' }),
+          JSON.stringify({ success: false, error: 'This store has not initialized a direct SePay configuration.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -227,7 +227,7 @@ export async function handleAdminSellerSepayRequest(
               updated_at = ?
           WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0
         `)
-          .bind(1, reason || 'Khóa khẩn cấp bởi Quản trị viên', 1, nowIso, targetSellerId)
+          .bind(1, reason || 'Emergency locked by administrator', 1, nowIso, targetSellerId)
           .run();
 
         const transitioned = Number(lockRes?.meta?.changes ?? lockRes?.changes ?? 0) > 0;
@@ -256,7 +256,7 @@ export async function handleAdminSellerSepayRequest(
             entityId: targetSellerId,
             delta: -15,
             reasonCode: 'SEPAY_ADMIN_LOCKED',
-            reasonText: reason ? `Khóa khẩn cấp cổng Direct SePay: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct SePay',
+            reasonText: reason ? `Emergency Direct SePay gateway lock: ${reason}` : 'Administrator emergency locked Direct SePay gateway',
             counterpartyId: '',
             refType: 'SELLER_SEPAY',
             refId: targetSellerId,
@@ -296,9 +296,9 @@ export async function handleAdminSellerSepayRequest(
           success: true,
           message: locked
             ? duplicateLockSkipped
-              ? `Cổng SePay của gian hàng ${targetSellerId} đã ở trạng thái khóa khẩn cấp (bỏ qua trừ điểm lặp).`
-              : `Đã khóa khẩn cấp cổng SePay riêng của gian hàng ${targetSellerId}.`
-            : `Đã mở khóa cổng SePay riêng cho gian hàng ${targetSellerId}.`,
+              ? `SePay gateway for store ${targetSellerId} is already emergency locked (skipped duplicate penalty).`
+              : `Emergency locked direct SePay gateway for store ${targetSellerId}.`
+            : `Unlocked direct SePay gateway for store ${targetSellerId}.`,
           seller_id: targetSellerId,
           admin_locked: locked,
           already_locked: locked ? duplicateLockSkipped : false,
@@ -308,7 +308,7 @@ export async function handleAdminSellerSepayRequest(
       );
     }
 
-    // 4. GET /api/admin/seller-sepay/billing — Tổng quan Thu tiền theo ngày & Nhật ký cảnh báo toàn sàn
+    // 4. GET /api/admin/seller-sepay/billing — Daily billing overview & platform-wide alert logs
     if (method === 'GET' && segments.length === 1 && segments[0] === 'billing') {
       const url = new URL(request.url);
       const overview = await getAdminBillingOverview(env.DB, {
@@ -324,7 +324,7 @@ export async function handleAdminSellerSepayRequest(
       });
     }
 
-    // 5. POST /api/admin/seller-sepay/billing/sweep — Kích hoạt quét hạn & đối soát SePay toàn sàn ngay
+    // 5. POST /api/admin/seller-sepay/billing/sweep — Trigger immediate platform-wide SePay billing sweep
     if (method === 'POST' && segments.length === 2 && segments[0] === 'billing' && segments[1] === 'sweep') {
       const sweepRes = await evaluateAndSweepBillingState(env.DB, env);
       await logAdminAudit(env.DB, {
@@ -339,7 +339,7 @@ export async function handleAdminSellerSepayRequest(
       });
     }
 
-    // 6. POST /api/admin/seller-sepay/billing/subscriptions/:id/status — Tạm dừng / Mở lại / Hủy thuê bao
+    // 6. POST /api/admin/seller-sepay/billing/subscriptions/:id/status — Pause / Resume / Cancel subscription
     if (
       method === 'POST' &&
       segments.length === 4 &&
@@ -352,7 +352,7 @@ export async function handleAdminSellerSepayRequest(
       const nextStatus = String(body.status || '').trim().toUpperCase();
       if (!['ACTIVE', 'PAUSED', 'CANCELLED'].includes(nextStatus)) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Trạng thái không hợp lệ (chấp nhận ACTIVE, PAUSED, CANCELLED).' }),
+          JSON.stringify({ success: false, error: 'Invalid status (accepted: ACTIVE, PAUSED, CANCELLED).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -387,12 +387,12 @@ export async function handleAdminSellerSepayRequest(
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Tuyến quản trị SePay gian hàng không tồn tại.' }),
+      JSON.stringify({ success: false, error: 'Admin seller SePay route not found.' }),
       { status: 404, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ quản trị SePay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Admin seller SePay server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

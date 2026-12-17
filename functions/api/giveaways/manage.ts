@@ -21,22 +21,22 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * Xác thực quyền quản trị Giveaway (Chấp nhận API Key có scope GIVEAWAYS_FULL, ADMIN_FULL, FULL hoặc Master Admin Secret)
+ * Verify Giveaway admin authorization (accepts API key with GIVEAWAYS_FULL, ADMIN_FULL, FULL scope or Master Admin Secret)
  */
 async function authorizeGiveawayRequest(
   request: Request,
   env: Env
 ): Promise<{ authorized: boolean; keyRecord?: any; error?: string }> {
-  // 1. Kiểm tra Admin Cookie / Bearer JWT / Scoped Key (GIVEAWAYS_FULL)
+  // 1. Check Admin Cookie / Bearer JWT / Scoped Key (GIVEAWAYS_FULL)
   const adminCheck = await verifyAdminAuth(request, env, 'GIVEAWAYS_FULL');
   if (adminCheck.authorized) {
     return {
       authorized: true,
-      keyRecord: { id: 'admin_session', key_name: 'Quản Trị Viên (Admin Session)', scope: 'ADMIN_FULL' },
+      keyRecord: { id: 'admin_session', key_name: 'Administrator (Admin Session)', scope: 'ADMIN_FULL' },
     };
   }
 
-  // 2. Kiểm tra API Key từ Header (X-Api-Key hoặc Authorization: Bearer <key>)
+  // 2. Check API key from headers (X-Api-Key or Authorization: Bearer <key>)
   if (env.DB) {
     const aiKeyCheck = await verifyAiKeyAuth(request, env.DB, env, 'GIVEAWAYS_FULL');
     if (aiKeyCheck.authorized && aiKeyCheck.keyRecord) {
@@ -49,7 +49,7 @@ async function authorizeGiveawayRequest(
       }
       return {
         authorized: false,
-        error: `Khóa API '${aiKeyCheck.keyRecord.key_name}' không có quyền GIVEAWAYS_FULL (Phạm vi hiện tại: ${scope || 'NONE'}).`,
+        error: `API key '${aiKeyCheck.keyRecord.key_name}' does not have GIVEAWAYS_FULL permission (current scope: ${scope || 'NONE'}).`,
       };
     }
     if (aiKeyCheck.error) {
@@ -59,12 +59,12 @@ async function authorizeGiveawayRequest(
 
   return {
     authorized: false,
-    error: 'Từ chối truy cập. Yêu cầu đính kèm header X-Api-Key hoặc Authorization: Bearer có quyền GIVEAWAYS_FULL.',
+    error: 'Access denied. Requires X-Api-Key or Authorization: Bearer header with GIVEAWAYS_FULL permission.',
   };
 }
 
 /**
- * Ghi nhật ký kiểm toán (Audit Log)
+ * Write Audit Log entry
  */
 async function logGiveawayAudit(
   db: D1Database | undefined,
@@ -86,7 +86,7 @@ async function logGiveawayAudit(
 }
 
 /**
- * Đồng bộ toàn diện vào wcg_master_state_v4 và làm sạch toàn bộ edge/snapshot caches
+ * Sync comprehensively into wcg_master_state_v4 and purge all edge/snapshot caches
  */
 async function syncPublicGiveawayState(env: Env, updatedList: any[]): Promise<void> {
   if (!env.DB) return;
@@ -97,7 +97,7 @@ async function syncPublicGiveawayState(env: Env, updatedList: any[]): Promise<vo
     await setSettingD1(env.DB, 'wcg_master_state_v4', currentMaster).catch(() => {});
     invalidateSettingMemoryCache('wcg_master_state_v4');
 
-    // Tự động gỡ bỏ ID của các chiến dịch hiện hữu khỏi danh sách đã xóa (un-tombstone)
+    // Automatically remove existing campaign IDs from deletion tombstones (un-tombstone)
     const existingDelGw = (await getSettingD1<string[]>(env.DB, 'wcg_deleted_giveaways', [], true).catch(() => [])) || [];
     const activeIds = new Set(updatedList.map((g: any) => g?.id).filter(Boolean));
     if (Array.isArray(existingDelGw) && existingDelGw.some((id: string) => activeIds.has(id))) {
@@ -114,7 +114,7 @@ async function syncPublicGiveawayState(env: Env, updatedList: any[]): Promise<vo
 
 /**
  * GET /api/giveaways/manage
- * Lấy danh sách toàn bộ chiến dịch giveaway kèm kho mã chi tiết, số lượng tồn thật và cấu hình mô phỏng
+ * List all giveaway campaigns with detailed code pools, real stock counts, and simulation settings
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -122,7 +122,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -130,7 +130,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await authorizeGiveawayRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -140,15 +140,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const statusParam = (url.searchParams.get('status') || 'ALL').toUpperCase();
     const searchParam = (url.searchParams.get('search') || url.searchParams.get('q') || '').trim().toLowerCase();
 
-    // Tải danh sách chiến dịch đầy đủ kèm mã chi tiết từ D1
+    // Load full campaign list with detailed codes from D1
     const allGws = await loadAllGiveawaysD1(env.DB, true, true);
 
-    // Lọc theo ID cụ thể nếu có
+    // Filter by specific ID if provided
     if (targetId) {
       const found = allGws.find((g: any) => g.id === targetId);
       if (!found) {
         return new Response(
-          JSON.stringify({ success: false, message: `Không tìm thấy chiến dịch giveaway với ID: ${targetId}` }),
+          JSON.stringify({ success: false, message: `Giveaway campaign not found with ID: ${targetId}` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -158,7 +158,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Lọc theo trạng thái và từ khóa tìm kiếm
+    // Filter by status and search query
     let filtered = allGws;
     if (statusParam === 'ACTIVE') {
       filtered = filtered.filter((g: any) => g.is_active !== false && g.is_active !== 0 && g.status !== 'ENDED');
@@ -174,7 +174,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Tính toán thống kê tổng quan
+    // Compute summary statistics
     let totalStock = 0;
     let totalClaimed = 0;
     let activeCount = 0;
@@ -201,7 +201,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xử lý yêu cầu GET giveaway.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error processing GET giveaway request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -209,7 +209,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/giveaways/manage
- * Tạo mới hoặc cập nhật toàn diện một chiến dịch giveaway (hỗ trợ nạp mã kho ngay lúc tạo)
+ * Create or fully update a giveaway campaign (supports loading initial code stock on create)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -217,7 +217,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -225,7 +225,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await authorizeGiveawayRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -236,7 +236,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       game_slug,
       game_name,
       description = '',
-      rewards = 'Code ngẫu nhiên',
+      rewards = 'Random Code',
       codes = [],
       codes_pool = [],
       use_template = true,
@@ -253,7 +253,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       virtual_claimed_offset = 0,
       show_claimed_count = true,
       custom_banner_enabled = true,
-      custom_banner_text = 'Tham gia nhóm zalo của web tại đây',
+      custom_banner_text = 'Join our community group here',
       custom_banner_link = 'https://zalo.me/g/qdtlmj2tebfa0baraedg',
       custom_success_msg = '',
       custom_cooldown_msg = '',
@@ -270,7 +270,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!title || !title.trim()) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu trường bắt buộc: title (Tên đợt phát code).' }),
+        JSON.stringify({ success: false, message: 'Missing required field: title (campaign title).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -278,10 +278,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanGameSlug = String(game_slug || '').trim().toLowerCase() || 'game-vip';
     const cleanGameName = String(game_name || '').trim() || title.trim();
 
-    // Tạo ID ổn định hoặc lấy ID truyền vào
+    // Generate stable ID or reuse supplied ID
     const id = body.id ? String(body.id).trim() : `gw_${cleanGameSlug}_${Date.now().toString(36)}`;
 
-    // Xử lý và lọc trùng mảng mã giftcode đưa vào kho (Chuẩn hóa: trim(), toUpperCase())
+    // Normalize and deduplicate incoming giftcode pool (trim(), toUpperCase())
     const rawCodes = Array.isArray(codes) && codes.length > 0 ? codes : (Array.isArray(codes_pool) ? codes_pool : []);
     const incomingCodes: string[] = [];
     const seenBatchSet = new Set<string>();
@@ -299,13 +299,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Tính toán cooldown
+    // Compute cooldown
     const cdMinutes = cooldown_minutes !== undefined && cooldown_minutes !== null
       ? Number(cooldown_minutes)
       : (cooldown_hours !== undefined ? Number(cooldown_hours) * 60 : 60);
     const cdHours = cooldown_hours !== undefined ? Number(cooldown_hours) : Number((cdMinutes / 60).toFixed(2));
 
-    // Lấy thông tin đợt phát hiện có nếu đang chỉnh sửa
+    // Load existing campaign if updating
     const existingList = (await getSettingD1<any[]>(env.DB, 'wcg_admin_giveaways_v4', [], true).catch(() => [])) || [];
     const existingItem = Array.isArray(existingList) ? existingList.find((g: any) => g && g.id === id) : null;
     const existingPool = Array.isArray(existingItem?.codes_pool) ? existingItem.codes_pool : [];
@@ -342,7 +342,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       virtual_claimed_offset: Number(virtual_claimed_offset) || 0,
       show_claimed_count: show_claimed_count !== false,
       custom_banner_enabled: custom_banner_enabled !== false,
-      custom_banner_text: String(custom_banner_text || 'Tham gia nhóm zalo của web tại đây').trim(),
+      custom_banner_text: String(custom_banner_text || 'Join our community group here').trim(),
       custom_banner_link: String(custom_banner_link || 'https://zalo.me/g/qdtlmj2tebfa0baraedg').trim(),
       custom_success_msg: String(custom_success_msg || '').trim(),
       custom_cooldown_msg: String(custom_cooldown_msg || '').trim(),
@@ -358,20 +358,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       updated_at: new Date().toISOString(),
     };
 
-    // 1. Lưu vào D1 (Tự động nạp mã vào bảng giveaway_codes)
+    // 1. Persist to D1 (auto-loads codes into giveaway_codes table)
     try {
       await syncGiveawaysToD1(env.DB, [gwRecord]);
     } catch (d1Err: any) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Lỗi ghi dữ liệu vào D1: ${d1Err?.message || 'Không thể lưu vào bảng giveaways'}`,
+          message: `Error writing to D1: ${d1Err?.message || 'Unable to save to giveaways table'}`,
         }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Cập nhật metadata trong system_settings (wcg_admin_giveaways_v4)
+    // 2. Update metadata in system_settings (wcg_admin_giveaways_v4)
     const updatedList = Array.isArray(existingList) ? [...existingList] : [];
     const idx = updatedList.findIndex((g: any) => g && g.id === id);
     if (idx >= 0) {
@@ -382,10 +382,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await setSettingD1(env.DB, 'wcg_admin_giveaways_v4', updatedList);
     invalidateSettingMemoryCache('wcg_admin_giveaways_v4');
 
-    // 3. Cập nhật wcg_master_state_v4 & làm sạch edge cache để kho đồng bộ công khai /api/sync luôn có ngay
+    // 3. Update wcg_master_state_v4 & purge edge cache so public /api/sync reflects immediately
     await syncPublicGiveawayState(env, updatedList);
 
-    // 5. Xóa khỏi danh sách tombstones xóa nếu có
+    // 5. Remove from deletion tombstones if present
     const delList: any = await getSettingD1(env.DB, 'wcg_deleted_giveaways', [], true).catch(() => []);
     if (Array.isArray(delList) && delList.includes(id)) {
       const filteredDel = delList.filter((item: string) => item !== id);
@@ -393,34 +393,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       invalidateSettingMemoryCache('wcg_deleted_giveaways');
     }
 
-    // 6. KIỂM TRA ĐỐI SOÁT ĐỌC LẠI (VERIFICATION READ-BACK BẮT BUỘC)
+    // 6. MANDATORY VERIFICATION READ-BACK CHECK
     const verifiedList = await loadAllGiveawaysD1(env.DB, true, true);
     const verifiedItem = verifiedList.find((g: any) => g && g.id === id);
     if (!verifiedItem) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Lỗi xác thực lưu trữ D1: Chiến dịch "${id}" không đọc lại được từ cơ sở dữ liệu sau lệnh ghi.`,
+          message: `D1 write verification failed: campaign "${id}" could not be read back after write.`,
         }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
-    // 7. Ghi nhật ký kiểm toán
+    // 7. Write audit log
     const actor = auth.keyRecord?.key_name || 'API Client';
-    const actionDesc = existingItem ? 'Cập nhật chiến dịch Giveaway' : 'Tạo mới chiến dịch Giveaway';
+    const actionDesc = existingItem ? 'Updated Giveaway campaign' : 'Created Giveaway campaign';
     await logGiveawayAudit(
       env.DB,
       id,
       gwRecord.title,
       existingItem ? 'UPDATE_GIVEAWAY' : 'CREATE_GIVEAWAY',
       actor,
-      `${actionDesc} "${gwRecord.title}", kho mã còn lại: ${finalPool.length}, đã săn: ${safeClaimed}`
+      `${actionDesc} "${gwRecord.title}", remaining pool: ${finalPool.length}, claimed: ${safeClaimed}`
     );
 
     const resultMessage = rejectedDuplicatesCount > 0
-      ? `${actionDesc} thành công! (Đã tự động loại bỏ ${rejectedDuplicatesCount} mã trùng lặp)`
-      : `${actionDesc} thành công!`;
+      ? `${actionDesc} successfully! (Automatically removed ${rejectedDuplicatesCount} duplicate code(s))`
+      : `${actionDesc} successfully!`;
 
     return new Response(
       JSON.stringify({
@@ -434,7 +434,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xử lý yêu cầu POST giveaway.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error processing POST giveaway request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -442,7 +442,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/giveaways/manage
- * Thao tác nhanh: Nạp thêm mã giftcode, Bật/Tắt hoạt động, Reset hồi chiêu, Điều chỉnh mô phỏng
+ * Quick actions: Add giftcodes, Toggle active, Reset cooldown, Adjust simulation
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -450,7 +450,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -458,7 +458,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await authorizeGiveawayRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -466,12 +466,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body: any = await request.json().catch(() => ({}));
     const action = String(body.action || '').toUpperCase().trim();
 
-    // HỖ TRỢ THAO TÁC HÀNG LOẠT: ĐÓNG / MỞ CÁC SỰ KIỆN ĐƯỢC CHỌN (BATCH_TOGGLE_ACTIVE)
+    // BATCH ACTION: OPEN / CLOSE SELECTED CAMPAIGNS (BATCH_TOGGLE_ACTIVE)
     if (action === 'BATCH_TOGGLE_ACTIVE') {
       const ids: string[] = Array.isArray(body.ids) ? body.ids.filter(Boolean) : [];
       if (ids.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Danh sách ID chiến dịch không hợp lệ.' }),
+          JSON.stringify({ success: false, message: 'Invalid campaign ID list.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -507,7 +507,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         const batchResults = await env.DB.batch(stmts);
         const allOk = batchResults.every((r) => r.success);
         if (!allOk) {
-          throw new Error('Lỗi cập nhật hàng loạt trên D1 SQLite');
+          throw new Error('Error executing batch update on D1 SQLite');
         }
       }
 
@@ -518,16 +518,16 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       await logGiveawayAudit(
         env.DB,
         'batch',
-        `Hàng loạt (${updatedCount} sự kiện)`,
+        `Batch (${updatedCount} campaigns)`,
         'BATCH_TOGGLE_ACTIVE',
         actor,
-        `Đã ${nextActive ? 'mở lại' : 'tạm đóng'} ${updatedCount} chiến dịch. ${nextActive ? 'Khách có thể nhận mã.' : 'Mã thật vẫn trong kho, ngoài web báo Hết Mã.'}`
+        `${nextActive ? 'Reopened' : 'Paused'} ${updatedCount} campaign(s). ${nextActive ? 'Users can claim codes.' : 'Real codes remain in pool while storefront shows Out of Stock.'}`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã ${nextActive ? 'mở lại' : 'đóng'} ${updatedCount} chiến dịch thành công.`,
+          message: `${nextActive ? 'Reopened' : 'Closed'} ${updatedCount} campaign(s) successfully.`,
           updated_count: updatedCount,
           is_active: nextActive,
         }),
@@ -539,7 +539,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng cung cấp ID chiến dịch (id hoặc giveaway_id).' }),
+        JSON.stringify({ success: false, message: 'Please provide a campaign ID (id or giveaway_id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -554,7 +554,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (targetIndex < 0) {
       return new Response(
-        JSON.stringify({ success: false, message: `Không tìm thấy chiến dịch giveaway với ID: ${targetId}` }),
+        JSON.stringify({ success: false, message: `Giveaway campaign not found with ID: ${targetId}` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -562,7 +562,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const currentGw = existingList[targetIndex];
     const actor = auth.keyRecord?.key_name || 'API Client';
 
-    // 1. Nạp thêm danh sách mã code vào kho (action: ADD_CODES | RESTOCK)
+    // 1. Add codes to pool (action: ADD_CODES | RESTOCK)
     if (action === 'ADD_CODES' || action === 'RESTOCK' || Array.isArray(body.codes)) {
       const rawIncoming: any[] = (Array.isArray(body.codes) ? body.codes : (Array.isArray(body.codes_pool) ? body.codes_pool : []));
 
@@ -589,7 +589,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Không có mã mới nào được nạp. Toàn bộ ${rejectedDuplicatesCount} mã đưa vào đều đã tồn tại trong kho hoặc bị trùng lặp nội bộ.`,
+            message: `No new codes added. All ${rejectedDuplicatesCount} submitted code(s) already existed in the pool or were duplicates.`,
             added_count: 0,
             rejected_duplicates_count: rejectedDuplicatesCount,
             total_remaining_codes: oldPool.length,
@@ -599,7 +599,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         );
       }
 
-      // Nạp trực tiếp vào bảng giveaway_codes trong D1
+      // Insert directly into giveaway_codes table in D1
       const BATCH_SIZE = 50;
       for (let j = 0; j < uniqueToAdd.length; j += BATCH_SIZE) {
         const slice = uniqueToAdd.slice(j, j + BATCH_SIZE);
@@ -613,14 +613,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         await env.DB.batch(stmts).catch((e) => console.warn('[Batch insert codes error]', e?.message));
       }
 
-      // Cập nhật codes_pool trong metadata
+      // Update codes_pool in metadata
       const newPool = [...oldPool, ...uniqueToAdd];
       currentGw.codes_pool = newPool;
       currentGw.remaining_codes = newPool.length;
       currentGw.total_codes = newPool.length + Number(currentGw.claimed_codes || 0);
       currentGw.updated_at = new Date().toISOString();
 
-      // Cập nhật remaining_codes trong bảng giveaways D1
+      // Update remaining_codes in D1 giveaways table
       await env.DB.prepare(`
         UPDATE giveaways
         SET remaining_codes = ?, total_codes = ?, updated_at = datetime('now')
@@ -638,12 +638,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'RESTOCK_CODES',
         actor,
-        `Đã nạp thêm ${uniqueToAdd.length} mã code mới vào kho (loại bỏ ${rejectedDuplicatesCount} mã trùng). Tổng tồn kho hiện tại: ${newPool.length} mã.`
+        `Added ${uniqueToAdd.length} new code(s) to pool (skipped ${rejectedDuplicatesCount} duplicate(s)). Current pool total: ${newPool.length} code(s).`
       );
 
       const msg = rejectedDuplicatesCount > 0
-        ? `Nạp thành công ${uniqueToAdd.length} mã code vào đợt phát "${currentGw.title}"! (Đã loại bỏ ${rejectedDuplicatesCount} mã trùng lặp)`
-        : `Nạp thành công ${uniqueToAdd.length} mã code vào đợt phát "${currentGw.title}"!`;
+        ? `Added ${uniqueToAdd.length} code(s) to "${currentGw.title}" successfully! (Removed ${rejectedDuplicatesCount} duplicate(s))`
+        : `Added ${uniqueToAdd.length} code(s) to "${currentGw.title}" successfully!`;
 
       return new Response(
         JSON.stringify({
@@ -658,7 +658,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1.1 Gỡ trùng lặp kho mã cho đợt phát (action: DEDUPLICATE_CODES)
+    // 1.1 Deduplicate campaign code pool (action: DEDUPLICATE_CODES)
     if (action === 'DEDUPLICATE_CODES') {
       const currentPool = Array.isArray(currentGw.codes_pool) ? currentGw.codes_pool : [];
       const seenSet = new Set<string>();
@@ -689,7 +689,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           WHERE id = ?
         `).bind(dedupedPool.length, currentGw.total_codes, targetId).run().catch(() => {});
 
-        // Xóa các mã AVAILABLE cũ và nạp lại chính xác các mã đã gỡ trùng
+        // Delete old AVAILABLE codes and reinsert exact deduplicated codes
         await env.DB.prepare("DELETE FROM giveaway_codes WHERE giveaway_id = ? AND status = 'AVAILABLE'").bind(targetId).run().catch(() => {});
 
         const BATCH_SIZE = 50;
@@ -717,13 +717,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'DEDUPLICATE_CODES',
         actor,
-        `Đã gỡ trùng kho mã: Giảm từ ${currentPool.length} xuống ${dedupedPool.length} mã (loại bỏ ${removedCount} mã trùng).`
+        `Deduplicated code pool: reduced from ${currentPool.length} to ${dedupedPool.length} code(s) (removed ${removedCount} duplicate(s)).`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Gỡ trùng kho mã thành công! Đã loại bỏ ${removedCount} mã trùng lặp. Kho hiện có ${dedupedPool.length} mã duy nhất.`,
+          message: `Pool deduplicated successfully! Removed ${removedCount} duplicate(s). Pool now has ${dedupedPool.length} unique code(s).`,
           original_count: currentPool.length,
           removed_duplicates_count: removedCount,
           total_remaining_codes: dedupedPool.length,
@@ -733,11 +733,11 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1.2 Xóa danh sách mã cụ thể khỏi kho (action: DELETE_POOL_CODES)
+    // 1.2 Delete specific codes from pool (action: DELETE_POOL_CODES)
     if (action === 'DELETE_POOL_CODES') {
       const codesToDelete = Array.isArray(body.codes) ? body.codes.map((c: any) => String(c).trim().toUpperCase()) : [];
       if (codesToDelete.length === 0) {
-        return new Response(JSON.stringify({ success: false, message: 'Danh sách mã cần xóa không hợp lệ.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, message: 'Invalid list of codes to delete.' }), { status: 400, headers: CORS_HEADERS });
       }
       const toDeleteSet = new Set(codesToDelete);
       const currentPool = Array.isArray(currentGw.codes_pool) ? currentGw.codes_pool : [];
@@ -783,13 +783,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'DELETE_POOL_CODES',
         actor,
-        `Đã xóa ${deletedCount} mã khỏi kho phát. Còn lại: ${updatedPool.length} mã.`
+        `Deleted ${deletedCount} code(s) from pool. Remaining: ${updatedPool.length} code(s).`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã xóa thành công ${deletedCount} mã khỏi kho phát "${currentGw.title}".`,
+          message: `Deleted ${deletedCount} code(s) from "${currentGw.title}" successfully.`,
           deleted_count: deletedCount,
           total_remaining_codes: updatedPool.length,
           giveaway: currentGw,
@@ -798,7 +798,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1.3 Xóa sạch toàn bộ mã trong kho (action: CLEAR_POOL)
+    // 1.3 Clear entire code pool (action: CLEAR_POOL)
     if (action === 'CLEAR_POOL') {
       const currentPool = Array.isArray(currentGw.codes_pool) ? currentGw.codes_pool : [];
       const deletedCount = currentPool.length;
@@ -829,13 +829,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'CLEAR_POOL',
         actor,
-        `Đã xóa sạch toàn bộ ${deletedCount} mã khỏi kho phát.`
+        `Cleared all ${deletedCount} code(s) from pool.`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã xóa sạch toàn bộ mã trong kho của "${currentGw.title}".`,
+          message: `Cleared all codes from "${currentGw.title}" pool.`,
           deleted_count: deletedCount,
           total_remaining_codes: 0,
           giveaway: currentGw,
@@ -844,7 +844,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 2. Bật / Tắt hoạt động (action: TOGGLE_ACTIVE)
+    // 2. Toggle active status (action: TOGGLE_ACTIVE)
     if (action === 'TOGGLE_ACTIVE') {
       const isCurrentlyActive = currentGw.is_active !== 0 && currentGw.is_active !== false && currentGw.is_active !== '0' && currentGw.status !== 'PAUSED' && currentGw.status !== 'ENDED';
       const nextActive = body.is_active !== undefined ? Boolean(body.is_active) : !isCurrentlyActive;
@@ -856,7 +856,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       currentGw.status = nextActive ? 'ACTIVE' : 'PAUSED';
       currentGw.updated_at = nowIso;
 
-      // 1. Cập nhật D1 SQLite bằng một lệnh duy nhất, thỏa mãn CHECK (status IN ('ACTIVE', 'ENDED'))
+      // 1. Update D1 SQLite in one statement satisfying CHECK (status IN ('ACTIVE', 'ENDED'))
       const updateResult = await env.DB.prepare(`
         UPDATE giveaways
         SET is_active = ?, status = ?, updated_at = ?
@@ -864,19 +864,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       `).bind(nextActiveInt, dbStatus, nowIso, targetId).run();
 
       if (!updateResult.success) {
-        throw new Error(`Lỗi cập nhật D1 SQLite cho sự kiện ${targetId}`);
+        throw new Error(`Error updating D1 SQLite for event ${targetId}`);
       }
 
-      // 2. Đọc lại và xác nhận giá trị thực tế đã lưu trong D1 trước khi trả kết quả thành công (Anti False-Positive)
+      // 2. Read back and verify actual persisted value in D1 before returning success (Anti False-Positive)
       const verified = await env.DB.prepare(`
         SELECT id, is_active, status FROM giveaways WHERE id = ?
       `).bind(targetId).first<{ id: string; is_active: number; status: string }>();
 
       if (!verified || verified.is_active !== nextActiveInt) {
-        throw new Error(`Xác minh ghi D1 thất bại: Mong đợi is_active=${nextActiveInt}, nhưng DB trả về ${verified?.is_active}`);
+        throw new Error(`D1 write verification failed: expected is_active=${nextActiveInt}, but DB returned ${verified?.is_active}`);
       }
 
-      // 3. Cập nhật wcg_admin_giveaways_v4 và wcg_master_state_v4
+      // 3. Update wcg_admin_giveaways_v4 and wcg_master_state_v4
       existingList[targetIndex] = currentGw;
       await setSettingD1(env.DB, 'wcg_admin_giveaways_v4', existingList);
       invalidateSettingMemoryCache('wcg_admin_giveaways_v4');
@@ -888,13 +888,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'TOGGLE_ACTIVE',
         actor,
-        `Đã chuyển trạng thái chiến dịch sang: ${nextActive ? 'ĐANG MỞ (ACTIVE)' : 'TẠM DỪNG (PAUSED)'}`
+        `Changed campaign status to: ${nextActive ? 'ACTIVE' : 'PAUSED'}`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã ${nextActive ? 'kích hoạt' : 'tạm dừng'} chiến dịch "${currentGw.title}".`,
+          message: `${nextActive ? 'Activated' : 'Paused'} campaign "${currentGw.title}".`,
           is_active: nextActive,
           status: currentGw.status,
           updated_at: nowIso,
@@ -904,7 +904,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Reset thời gian hồi chiêu toàn sàn (action: RESET_COOLDOWN)
+    // 3. Reset site-wide cooldown (action: RESET_COOLDOWN)
     if (action === 'RESET_COOLDOWN') {
       currentGw.last_global_claim_at = '';
       currentGw.updated_at = new Date().toISOString();
@@ -926,20 +926,20 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'RESET_COOLDOWN',
         actor,
-        `Đã xóa thời gian chờ toàn sàn. Người dùng có thể giật mã tiếp theo ngay lập tức.`
+        `Cleared site-wide cooldown. Users can claim the next code immediately.`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã mở đợt phát ngay cho "${currentGw.title}". Khách có thể giật mã tiếp theo lập tức!`,
+          message: `Reopened "${currentGw.title}" immediately. Users can claim the next code now!`,
           giveaway: currentGw,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
-    // 4. Mở giật mã ngay lập tức (action: OPEN_NOW | OPEN_CAMPAIGN)
+    // 4. Open claiming immediately (action: OPEN_NOW | OPEN_CAMPAIGN)
     if (action === 'OPEN_NOW' || action === 'OPEN_CAMPAIGN') {
       const todayDate = new Date().toISOString().split('T')[0];
       currentGw.start_time = todayDate;
@@ -965,20 +965,20 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         currentGw.title,
         'OPEN_NOW',
         actor,
-        `Đã mở giật mã ngay lập tức cho chiến dịch "${currentGw.title}" (start_time chuyển về ${todayDate}, trạng thái ACTIVE, xóa khóa hồi chiêu).`
+        `Opened claiming immediately for "${currentGw.title}" (start_time set to ${todayDate}, status ACTIVE, cooldown cleared).`
       );
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã mở giật mã ngay lập tức cho "${currentGw.title}"! Khách có thể giật mã ngay bây giờ.`,
+          message: `Opened "${currentGw.title}" immediately! Users can claim codes right now.`,
           giveaway: currentGw,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
-    // 5. Cập nhật thông số mô phỏng hiển thị & cấu hình (action: ADJUST_METRICS | UPDATE_CONFIG)
+    // 5. Update display simulation metrics & config (action: ADJUST_METRICS | UPDATE_CONFIG)
     if (action === 'ADJUST_METRICS' || action === 'UPDATE_CONFIG') {
       if (body.virtual_remaining_addition !== undefined) {
         currentGw.virtual_remaining_addition = Math.max(0, Number(body.virtual_remaining_addition));
@@ -1028,7 +1028,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Cập nhật cấu hình thành công cho "${currentGw.title}".`,
+          message: `Updated configuration for "${currentGw.title}" successfully.`,
           giveaway: currentGw,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -1038,13 +1038,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: `Hành động không hợp lệ: "${action}". Các hành động được hỗ trợ: ADD_CODES, DEDUPLICATE_CODES, DELETE_POOL_CODES, CLEAR_POOL, TOGGLE_ACTIVE, RESET_COOLDOWN, OPEN_NOW, ADJUST_METRICS, UPDATE_CONFIG.`,
+        message: `Invalid action: "${action}". Supported actions: ADD_CODES, DEDUPLICATE_CODES, DELETE_POOL_CODES, CLEAR_POOL, TOGGLE_ACTIVE, RESET_COOLDOWN, OPEN_NOW, ADJUST_METRICS, UPDATE_CONFIG.`,
       }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xử lý yêu cầu PUT giveaway.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error processing PUT giveaway request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -1052,7 +1052,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/giveaways/manage
- * Xóa vĩnh viễn chiến dịch giveaway (Tombstone Deletion Pattern - Chống hồi sinh dữ liệu)
+ * Permanently delete a giveaway campaign (Tombstone Deletion Pattern - prevents data resurrection)
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -1060,7 +1060,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -1068,7 +1068,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await authorizeGiveawayRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -1080,23 +1080,23 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng cung cấp ID chiến dịch cần xóa (?id=... hoặc body.id).' }),
+        JSON.stringify({ success: false, message: 'Please provide the campaign ID to delete (?id=... or body.id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Xóa khỏi D1 tables
+    // 1. Delete from D1 tables
     await env.DB.prepare('DELETE FROM giveaway_codes WHERE giveaway_id = ?').bind(targetId).run().catch(() => {});
     await env.DB.prepare('DELETE FROM giveaways WHERE id = ?').bind(targetId).run().catch(() => {});
 
-    // 2. Thêm vào danh sách Tombstones để chống hồi sinh
+    // 2. Add to tombstones list to prevent resurrection
     const delList: any = (await getSettingD1(env.DB, 'wcg_deleted_giveaways').catch(() => [])) || [];
     const delSet = new Set(Array.isArray(delList) ? delList : []);
     delSet.add(targetId);
     await setSettingD1(env.DB, 'wcg_deleted_giveaways', Array.from(delSet));
     invalidateSettingMemoryCache('wcg_deleted_giveaways');
 
-    // 3. Xóa khỏi metadata trong system_settings & đồng bộ toàn sàn
+    // 3. Remove from system_settings metadata & sync globally
     const existingList: any[] = (await getSettingD1(env.DB, 'wcg_admin_giveaways_v4', [], true).catch(() => [])) || [];
     const targetGw = existingList.find((g: any) => g && g.id === targetId);
     const filteredList = existingList.filter((g: any) => g && g.id !== targetId);
@@ -1104,7 +1104,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     invalidateSettingMemoryCache('wcg_admin_giveaways_v4');
     await syncPublicGiveawayState(env, filteredList);
 
-    // 4. Ghi nhật ký kiểm toán & Soft-Delete History
+    // 4. Write audit log & Soft-Delete History
     const actor = auth.keyRecord?.key_name || 'API Client';
     if (env.DB) {
       await recordSoftDelete(env.DB, {
@@ -1113,7 +1113,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         recordSlug: targetGw?.game_slug || targetId,
         title: targetGw?.title || targetId,
         actor,
-        deleteReason: 'Xóa chiến dịch giveaway qua DELETE /api/giveaways/manage',
+        deleteReason: 'Deleted giveaway campaign via DELETE /api/giveaways/manage',
         originalData: targetGw || { id: targetId },
         context,
         request,
@@ -1132,7 +1132,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       targetId,
       'DELETE_GIVEAWAY',
       actor,
-      `Đã xóa vĩnh viễn chiến dịch giveaway "${targetId}" và đưa vào danh sách Tombstones.`
+      `Permanently deleted giveaway campaign "${targetId}" and added to Tombstones.`
     );
 
     (globalThis as any).__wcg_public_sync_cache = null;
@@ -1145,14 +1145,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa vĩnh viễn chiến dịch giveaway "${targetId}".`,
+        message: `Permanently deleted giveaway campaign "${targetId}".`,
         deleted_id: targetId,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xử lý yêu cầu DELETE giveaway.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error processing DELETE giveaway request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

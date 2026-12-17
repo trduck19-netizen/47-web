@@ -3,8 +3,8 @@
   "content": [
     {
       "key": "privacy_policy",
-      "title": "Chính Sách Bảo Mật Quyền Riêng Tư",
-      "content": "1. Chúng tôi tôn trọng và cam kết bảo vệ thông tin tài khoản và dữ liệu cá nhân của người dùng.\n2. Thông tin số dư và mã giao dịch ví được bảo vệ và lưu trữ mã hóa trên hạ tầng bảo mật Cloudflare Edge Network.\n3. Chúng tôi tuyệt đối không bán hoặc cung cấp thông tin của bạn cho bên thứ ba vì bất kỳ mục đích thương mại nào.",
+      "title": "Privacy & Personal Data Protection Policy",
+      "content": "1. We respect and commit to protecting user account information and personal data.\n2. Wallet balances and transaction codes are protected and stored with encryption on the Cloudflare Edge Network.\n3. We never sell or share your personal data with third parties for commercial purposes.",
       "isActive": true,
       "type": "PRIVACY",
       "id": "cnt_1791387734523",
@@ -12,8 +12,8 @@
     },
     {
       "key": "terms_of_service",
-      "title": "Điều Khoản Sử Dụng Dịch Vụ",
-      "content": "1. Quy định chung: Toàn bộ giftcode và mã quà tặng trên website được chia sẻ hoàn toàn miễn phí hoặc từ các đối tác phân phối chính thức.\n2. Người dùng cam kết không sử dụng công cụ tự động spam, phá hoại hoặc lạm dụng tài nguyên hệ thống.\n3. Ban Quản Trị có quyền cập nhật, hiệu chỉnh các điều khoản sử dụng nhằm đảm bảo quyền lợi chung cho cộng đồng game thủ.",
+      "title": "Terms of Service",
+      "content": "1. General Terms: All digital products, vouchers, and promotional codes on this platform are sourced from verified merchants and official distribution partners.\n2. Users agree not to run automated spam tools, abuse platform resources, or disrupt service operations.\n3. Platform Administration reserves the right to update these terms to protect marketplace integrity and user rights.",
       "isActive": true,
       "type": "TERMS",
       "id": "cnt_1791387734522",
@@ -21,8 +21,8 @@
     },
     {
       "key": "footer_support",
-      "title": "Chân Trang & Hỗ Trợ",
-      "content": "Web Code Game — Nền tảng tổng hợp và chia sẻ giftcode game mobile & PC hàng đầu.",
+      "title": "Footer & Support",
+      "content": "Pine Universal Mall — Multi-industry digital goods and e-commerce marketplace.",
       "isActive": true,
       "type": "FOOTER",
       "extraData": {
@@ -42,40 +42,40 @@
     },
     {
       "key": "utilities_section",
-      "title": "Tiện Ích & Dịch Vụ Chính Hãng",
-      "content": "Tài khoản Premium giải trí, key bản quyền phần mềm, Cloud VPS treo game và các công cụ tiện ích số độc quyền. Giao hàng tự động 100%.",
+      "title": "Authentic Utilities & Digital Services",
+      "content": "Premium entertainment accounts, official software license keys, Cloud VPS, and exclusive digital utilities. 100% automated delivery.",
       "isActive": true,
       "type": "UTILITIES",
       "extraData": {
-        "badge": "Dịch Vụ Số & Sản Phẩm Ngoài Lề",
-        "warrantyTitle": "Giá tốt",
-        "warrantyDesc": "Dịch vụ ổn định"
+        "badge": "Digital Services & Utilities",
+        "warrantyTitle": "Best Price",
+        "warrantyDesc": "Reliable Service"
       },
       "id": "cnt_1791387734520",
       "updatedAt": "2026-10-23T02:50:03.620Z"
     },
     {
       "key": "store_section",
-      "title": "Cửa Hàng Code Chiết Khấu",
-      "content": "Mã nạp game, thẻ tháng và giftcode sự kiện độc quyền. Nhận mã tự động 100% qua VietQR / Ví số dư.",
+      "title": "Discounted Digital Code Store",
+      "content": "Game top-up codes, monthly passes, and exclusive digital vouchers. 100% instant delivery via VietQR / Core Wallet.",
       "isActive": true,
       "type": "STORE",
       "extraData": {
-        "badge": "Gói Nạp & Giftcode Chiết Khấu Chính Hãng",
-        "warrantyTitle": "Giá tốt",
-        "warrantyDesc": "Dịch vụ ổn định"
+        "badge": "Official Discounted Packages & Vouchers",
+        "warrantyTitle": "Best Price",
+        "warrantyDesc": "Reliable Service"
       },
       "id": "cnt_1791387734520",
       "updatedAt": "2026-10-23T02:50:03.617Z"
     },
     {
       "key": "giveaway_section",
-      "title": "Săn Giftcode Độc Quyền Miễn Phí",
-      "content": "Các chiến dịch phát code độc quyền số lượng có hạn tài trợ từ NPH và sự kiện cộng đồng CH Play. Mỗi người nhận được 1 mã duy nhất, kích hoạt ngay trong game.",
+      "title": "Exclusive Free Giveaways",
+      "content": "Limited-quantity promotional giveaway campaigns from verified partners and community events. Each user receives one unique code.",
       "isActive": true,
       "type": "GIVEAWAY",
       "extraData": {
-        "badge": "Sự Kiện Giật Code Giới Hạn"
+        "badge": "Limited Giveaway Campaigns"
       },
       "id": "cnt_1791387734519",
       "updatedAt": "2026-10-23T02:50:03.614Z"
@@ -84,7 +84,7 @@
       "id": "cnt_branding",
       "key": "website_branding",
       "title": "Pine Universal Mall",
-      "content": "Thiết lập nhận diện thương hiệu, logo, avatar và hình nền website.",
+      "content": "Configure website brand identity, logo, avatar, and background theme.",
       "isActive": true,
       "type": "BRANDING",
       "extraData": {
@@ -93,15 +93,15 @@
         "backgroundUrl": "",
         "backgroundStyle": "ambient",
         "backgroundOpacity": 0.35,
-        "portalSubtitle": "Cổng Tra Cứu Giftcode"
+        "portalSubtitle": "Universal Digital Commerce Portal"
       },
       "updatedAt": "2026-10-23T02:50:03.604Z"
     },
     {
       "id": "cnt_announcement",
       "key": "announcement_banner",
-      "title": "Chào mừng đến với Pine Universal Mall",
-      "content": "Tra cứu và nhận mã giftcode miễn phí mới nhất.",
+      "title": "Welcome to Pine Universal Mall",
+      "content": "Explore verified digital products, instant vouchers, and automated delivery.",
       "isActive": true,
       "type": "ANNOUNCEMENT",
       "updatedAt": "2026-10-23T02:50:03.607Z"
@@ -109,20 +109,20 @@
     {
       "id": "cnt_hero",
       "key": "hero_banner",
-      "title": "Kho Giftcode Game Mobile & Webgame Mới Nhất 2026",
-      "content": "Tổng hợp và chia sẻ mã quà tặng game mobile, webgame bản quyền chính hãng tại Việt Nam.",
+      "title": "Official Multi-Industry Digital Marketplace 2026",
+      "content": "Curated digital goods, official software licenses, and verified merchant storefronts with automated 0-second delivery.",
       "isActive": true,
       "type": "HERO",
       "extraData": {
-        "badge": "CẬP NHẬT 24/7",
-        "titleHighlight": "Chính Thức"
+        "badge": "UPDATED 24/7",
+        "titleHighlight": "Official"
       },
       "updatedAt": "2026-11-09T23:00:00.000Z"
     },
     {
       "key": "floating_notification",
-      "title": "🎁 Chào Mừng Đến Với Pine Universal Mall",
-      "content": "Cập nhật hàng ngàn Giftcode VIP và mã bản quyền chính hãng mỗi ngày. Chia sẻ trang để mọi người cùng biết nhé.",
+      "title": "🎁 Welcome to Pine Universal Mall",
+      "content": "Discover thousands of verified digital products and official license keys daily. Share with friends to earn rewards.",
       "isActive": true,
       "type": "ANNOUNCEMENT",
       "extraData": {
@@ -131,21 +131,21 @@
         "eventSpotlight": {
           "enabled": false,
           "type": "giveaway",
-          "title": "🎁 Sự Kiện Giveaway Đang Diễn Ra",
-          "subtitle": "Nhanh tay nhận ngay mã quà tặng độc quyền miễn phí",
-          "badgeText": "🔴 ĐANG DIỄN RA",
-          "ctaText": "Đến Ngay ➔",
+          "title": "🎁 Live Giveaway Event",
+          "subtitle": "Claim exclusive free promotional codes before they run out",
+          "badgeText": "🔴 LIVE NOW",
+          "ctaText": "Go Now ➔",
           "ctaLink": "#giveaways"
         },
         "scheduleMode": "all_day",
         "startTime": "08:00",
         "endTime": "23:00",
         "showCta": true,
-        "ctaText": "Khám Phá Giftcode",
+        "ctaText": "Explore Marketplace",
         "ctaLink": "#game-catalog-section",
         "ctaTargetBlank": false,
         "showSecondaryButton": true,
-        "secondaryButtonText": "Để sau",
+        "secondaryButtonText": "Later",
         "frequency": "once_session",
         "delaySeconds": 2,
         "autoDismissSeconds": 0,
@@ -159,8 +159,8 @@
     },
     {
       "key": "catalog_pagination",
-      "title": "Cấu Hình Phân Trang & Hiển Thị Game",
-      "content": "Đánh số trang truyền thống",
+      "title": "Catalog Pagination & Display Settings",
+      "content": "Classic numbered pagination",
       "isActive": true,
       "type": "PAGINATION",
       "extraData": {
@@ -191,7 +191,7 @@
       {
         "id": "slice_1",
         "label": "+5,000 Core",
-        "sublabel": "Phần thưởng tiền mặt",
+        "sublabel": "Cash reward",
         "type": "CORE",
         "value": 5000,
         "color": "#3B82F6",
@@ -201,7 +201,7 @@
       {
         "id": "slice_2",
         "label": "+10,000 Core",
-        "sublabel": "Thưởng ví số dư",
+        "sublabel": "Wallet bonus",
         "type": "CORE",
         "value": 10000,
         "color": "#8B5CF6",
@@ -210,8 +210,8 @@
       },
       {
         "id": "slice_3",
-        "label": "+1 Lượt Quay",
-        "sublabel": "Quay tiếp may mắn",
+        "label": "+1 Free Spin",
+        "sublabel": "Spin again for luck",
         "type": "SPIN",
         "value": 1,
         "color": "#EC4899",
@@ -221,7 +221,7 @@
       {
         "id": "slice_4",
         "label": "Voucher -20%",
-        "sublabel": "Giảm giá mua code shop",
+        "sublabel": "Store checkout discount",
         "type": "VOUCHER",
         "value": "WCG-VOUCHER-20PCT",
         "color": "#F59E0B",
@@ -231,7 +231,7 @@
       {
         "id": "slice_5",
         "label": "+20,000 Core",
-        "sublabel": "Cực giá trị",
+        "sublabel": "High value reward",
         "type": "CORE",
         "value": 20000,
         "color": "#10B981",
@@ -240,8 +240,8 @@
       },
       {
         "id": "slice_6",
-        "label": "Mã VIP Độc Quyền",
-        "sublabel": "Kích hoạt rương quà",
+        "label": "Exclusive VIP Code",
+        "sublabel": "Unlock gift chest",
         "type": "GIFTCODE",
         "value": "VIP-LUCKY-WHEEL-2026",
         "codeContent": "WCG-VIP-LUCKY-998877",
@@ -251,8 +251,8 @@
       },
       {
         "id": "slice_7",
-        "label": "Chúc May Mắn",
-        "sublabel": "Thử lại lần sau",
+        "label": "Good Luck",
+        "sublabel": "Try again next time",
         "type": "EMPTY",
         "value": 0,
         "color": "#64748B",
@@ -262,7 +262,7 @@
       {
         "id": "slice_8",
         "label": "+50,000 Core",
-        "sublabel": "Đại Độc Đắc Jackpot",
+        "sublabel": "Grand Jackpot",
         "type": "CORE",
         "value": 50000,
         "color": "#EF4444",
@@ -286,7 +286,7 @@
         "day": 3,
         "core": 3000,
         "spins": 1,
-        "badge": "+1 Lượt Quay"
+        "badge": "+1 Free Spin"
       },
       {
         "day": 4,
@@ -302,13 +302,13 @@
         "day": 6,
         "core": 10000,
         "spins": 1,
-        "badge": "Thưởng Lớn"
+        "badge": "Big Bonus"
       },
       {
         "day": 7,
         "core": 20000,
         "spins": 2,
-        "badge": "Đỉnh Điểm",
+        "badge": "Peak Reward",
         "highlight": true
       }
     ],
@@ -316,57 +316,57 @@
       {
         "id": "ms_1",
         "requiredInvites": 1,
-        "title": "Khởi Động Tân Binh",
+        "title": "Starter Milestone",
         "rewardType": "CORE",
         "rewardValue": 5000,
-        "description": "Mời thành công 1 người bạn tham gia web"
+        "description": "Successfully invite 1 friend to join"
       },
       {
         "id": "ms_3",
         "requiredInvites": 3,
-        "title": "Mở Khóa Code VIP Độc Quyền",
+        "title": "Unlock Exclusive VIP Code",
         "rewardType": "VIP_CODE",
         "rewardValue": "VIP-TRI-AN-3-FRIENDS-99",
-        "description": "Mời thành công 3 bạn bè"
+        "description": "Successfully invite 3 friends"
       },
       {
         "id": "ms_5",
         "requiredInvites": 5,
-        "title": "Gói Đại Sứ +30,000 Core",
+        "title": "Ambassador Pack +30,000 Core",
         "rewardType": "CORE",
         "rewardValue": 30000,
-        "description": "Mời thành công 5 bạn bè"
+        "description": "Successfully invite 5 friends"
       },
       {
         "id": "ms_10",
         "requiredInvites": 10,
-        "title": "Rương Huyền Thoại +100,000 Core",
+        "title": "Legendary Chest +100,000 Core",
         "rewardType": "CHEST",
         "rewardValue": 100000,
-        "description": "Mời thành công 10 bạn bè trở thành Đại Sứ Danh Dự"
+        "description": "Successfully invite 10 friends to become an Honorary Ambassador"
       }
     ],
     "leaderboardEnabled": false,
-    "leaderboardTitle": "Bảng Xếp Hạng Đua Top Mời Bạn",
-    "leaderboardSubtitle": "Cơ hội nhận thưởng hàng trăm ngàn Core và tài khoản VIP dành cho Top Đại Sứ Lan Truyền",
+    "leaderboardTitle": "Top Referral Leaderboard",
+    "leaderboardSubtitle": "Win hundreds of thousands of Core and VIP rewards as a Top Referral Ambassador",
     "leaderboardPeriod": "monthly",
     "leaderboardPrizes": [
       {
         "rank": 1,
-        "title": "Quán Quân Đua Top",
-        "prize": "500,000 Core + Tài khoản VIP Vĩnh Viễn",
+        "title": "Champion",
+        "prize": "500,000 Core + Lifetime VIP Account",
         "coreReward": 500000
       },
       {
         "rank": 2,
-        "title": "Á Quân Đua Top",
-        "prize": "300,000 Core + 10 Lượt Quay May Mắn",
+        "title": "Runner-Up",
+        "prize": "300,000 Core + 10 Lucky Spins",
         "coreReward": 300000
       },
       {
         "rank": 3,
-        "title": "Hạng Ba",
-        "prize": "150,000 Core + Code VIP Độc Quyền",
+        "title": "Third Place",
+        "prize": "150,000 Core + Exclusive VIP Code",
         "coreReward": 150000
       }
     ],

@@ -15,7 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -45,7 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error_code: status === 403 ? 'FORBIDDEN_ADMIN_SCOPE' : 'ADMIN_UNAUTHORIZED',
-            message: adminCheck.error || 'Yêu cầu quyền Quản trị viên (VOUCHERS_MANAGE).',
+            message: adminCheck.error || 'Administrator permission (VOUCHERS_MANAGE) is required.',
           }),
           { status, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
         );
@@ -63,7 +63,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!row || (!isAdminAuthorized && Number(row.is_active) !== 1)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá' }),
+        JSON.stringify({ success: false, message: 'Voucher not found' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -77,7 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi truy vấn mã giảm giá' }),
+      JSON.stringify({ success: false, message: err?.message || 'Error querying voucher' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -93,7 +93,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -109,7 +109,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -117,7 +117,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare('SELECT * FROM vouchers WHERE id = ? LIMIT 1').bind(id).first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá để cập nhật.' }),
+        JSON.stringify({ success: false, message: 'Voucher not found for update.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -134,7 +134,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           .first<any>();
         if (dup) {
           return new Response(
-            JSON.stringify({ success: false, message: `Mã "${nextCode}" đã tồn tại.` }),
+            JSON.stringify({ success: false, message: `Voucher code "${nextCode}" already exists.` }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -207,7 +207,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (updates.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không có dữ liệu thay đổi.' }),
+        JSON.stringify({ success: false, message: 'No changes provided.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -220,12 +220,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const updated = await env.DB.prepare('SELECT * FROM vouchers WHERE id = ? LIMIT 1').bind(id).first<any>();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Cập nhật mã giảm giá sàn thành công!', data: updated }),
+      JSON.stringify({ success: true, message: 'Platform voucher updated successfully!', data: updated }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi cập nhật mã giảm giá.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -233,7 +233,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/vouchers/:id
- * Point #2: Chỉ xóa cứng nếu không còn tham chiếu lịch sử; nếu đã có đơn tham chiếu thì khóa mềm (is_active = 0).
+ * Point #2: Hard-delete only when no historical references exist; if referenced by orders, soft-disable (is_active = 0).
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -242,7 +242,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -258,7 +258,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -266,7 +266,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const row = await env.DB.prepare('SELECT id, code FROM vouchers WHERE id = ? LIMIT 1').bind(id).first<any>();
     if (!row) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy mã giảm giá.' }),
+        JSON.stringify({ success: false, message: 'Voucher not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -286,7 +286,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           softDeleted: true,
-          message: 'Đã khóa vĩnh viễn mã giảm giá (giữ lại lịch sử đơn hàng đối soát).',
+          message: 'Voucher permanently deactivated (order reconciliation history preserved).',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -294,12 +294,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     await env.DB.prepare('DELETE FROM vouchers WHERE id = ?').bind(id).run();
     return new Response(
-      JSON.stringify({ success: true, softDeleted: false, message: 'Đã xóa mã giảm giá sàn.' }),
+      JSON.stringify({ success: true, softDeleted: false, message: 'Platform voucher deleted.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa mã giảm giá.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

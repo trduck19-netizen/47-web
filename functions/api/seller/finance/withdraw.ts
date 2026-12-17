@@ -26,44 +26,44 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
     await ensureMarketplaceSchema(env.DB);
 
-    // 0. Nghiêm cấm rút tiền qua API Key hoặc Token bên thứ 3 (Chỉ chủ gian hàng tự làm trên web)
+    // 0. Strictly prohibit withdrawals via Store API Key or third-party token (Store Owner on web only)
     const storeKeyHeader = request.headers.get('X-Store-Key') || request.headers.get('x-store-key') || '';
     const authHeader = request.headers.get('Authorization') || '';
     if (storeKeyHeader || authHeader.includes('wcg_sk_') || authHeader.includes('wcg_app_tok_')) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Rút tiền chỉ được phép thực hiện trực tiếp bởi chủ gian hàng trên giao diện web. Thao tác qua API Key / Token bên thứ ba bị nghiêm cấm theo quy định bảo mật.',
+          error: 'Withdrawals may only be initiated directly by the store owner on the web portal. Withdrawals via API Key / third-party token are prohibited by security policy.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Xác thực đăng nhập qua session_token, mã ký HMAC hợp lệ, hoặc Khóa API cá nhân (X-User-AI-Key / Bearer wcg_ai_usr_*)
+    // 1. Authenticate via session_token, valid HMAC signature, or Personal API Key (X-User-AI-Key / Bearer wcg_ai_usr_*)
     const token = extractUserAiKeyFromRequest(request) || authHeader.replace(/^Bearer\s+/i, '').trim();
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET, { requiredScope: 'seller' });
     if (!auth.authenticated || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập tài khoản hợp lệ để rút tiền.', required_scope: auth.required_scope }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in with a valid account to request a withdrawal.', required_scope: auth.required_scope }),
         { status: auth.required_scope ? 403 : 401, headers: CORS_HEADERS }
       );
     }
 
-    // Nếu gọi bằng Khóa API AI của người dùng: bắt buộc kiểm tra quyền rút ví & hạn mức ngày
+    // When called with a user AI API key: enforce wallet withdrawal scope & daily spend limit
     if (auth.authType === 'USER_AI_KEY') {
       const scopeCheck = checkAiScope(auth, 'seller');
       if (!scopeCheck.allowed) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: scopeCheck.error || 'Khóa API không có quyền truy cập phạm vi seller.',
+            error: scopeCheck.error || 'API key lacks permission for the seller scope.',
             required_scope: 'seller',
           }),
           { status: 403, headers: CORS_HEADERS }
@@ -73,7 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const memberId = auth.member.id;
 
-    // 2. Kiểm tra quyền chủ gian hàng (subaccount cấm rút tiền §0.5)
+    // 2. Verify store owner privileges (sub-accounts cannot withdraw §0.5)
     const seller = await env.DB
       .prepare("SELECT * FROM sellers WHERE owner_member_id = ? AND deleted_at IS NULL LIMIT 1")
       .bind(memberId)
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chỉ chủ gian hàng mới có quyền thực hiện yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Only the store owner can submit withdrawal requests.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -100,36 +100,36 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_WITHDRAW_BLOCKED',
-          error: 'Gian hàng chưa kích hoạt đầy đủ hoặc đang bị khóa/cảnh báo rủi ro cao (BLOCKED), không thể rút tiền.',
+          error: 'Store is not fully active or is suspended/risk-blocked (BLOCKED) and cannot withdraw funds.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Kiểm tra thông tin tài khoản ngân hàng
+    // 3. Verify payout bank account details
     if (!seller.bank_name || !seller.bank_account || !seller.bank_account_name) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Gian hàng chưa cập nhật thông tin tài khoản ngân hàng nhận tiền. Vui lòng cập nhật tại Cài Đặt Gian Hàng trước khi rút.',
+          error: 'Store has not configured a payout bank account yet. Please update it in Store Settings before withdrawing.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 4. Phân tích số tiền rút
+    // 4. Parse withdrawal amount
     const body = (await request.json().catch(() => ({}))) as any;
     const rawAmount = Number(body?.amount_core ?? body?.amount);
     const amount = Number.isFinite(rawAmount) ? Math.floor(rawAmount) : 0;
 
     if (!Number.isFinite(rawAmount) || amount < 1) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền rút tối thiểu là 1 Core và phải là số hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Minimum withdrawal amount is 1 Core and must be a valid number.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 4.5. Personal User API Payment Pre-Flight + Dry-run Quota Guard (chặn sớm TRƯỚC kiểm tra số dư khả dụng — chống oracle 400 vs 403)
+    // 4.5. Personal User API Payment Pre-Flight + Dry-run Quota Guard (block early BEFORE balance check — prevents 400 vs 403 oracle)
     const preflightWithdrawGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
       action: 'seller_withdraw',
       amountCore: amount,
@@ -147,7 +147,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Kiểm tra xem có yêu cầu rút nào đang PENDING hoặc APPROVED chưa giải ngân không (chống chia nhỏ rút liên tiếp <= 500 Core)
+    // Check for existing PENDING or APPROVED undisbursed withdrawal requests (prevents structuring multiple <= 500 Core withdrawals)
     const pendingWithdrawal = await env.DB.prepare(`
       SELECT id FROM seller_withdrawals
       WHERE seller_id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
@@ -158,7 +158,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Gian hàng đang có 1 yêu cầu rút tiền đang chờ duyệt. Vui lòng chờ xử lý xong trước khi tạo thêm.',
+          error: 'Your store already has a pending withdrawal request. Please wait for it to be processed before creating another.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -177,13 +177,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           canExposeBalance
             ? {
                 success: false,
-                error: `Số dư khả dụng không đủ. Bạn có ${availableBalance.toLocaleString('vi-VN')} Core khả dụng, yêu cầu rút ${amount.toLocaleString('vi-VN')} Core.`,
+                error: `Insufficient available balance. You have ${availableBalance.toLocaleString('vi-VN')} Core available, requested ${amount.toLocaleString('vi-VN')} Core.`,
                 available_balance: availableBalance,
                 requested_amount: amount,
               }
             : {
                 success: false,
-                error: 'Số dư khả dụng không đủ cho yêu cầu rút tiền này.',
+                error: 'Insufficient available balance for this withdrawal request.',
                 requested_amount: amount,
                 wallet_hidden: true,
               }
@@ -192,22 +192,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5. Kiểm tra ngưỡng duyệt tự động vs duyệt tay (§8) — gian hàng HIGH risk luôn ép duyệt tay
+    // 5. Check auto-approve vs manual review threshold (§8) — HIGH risk stores always require manual review
     const config = await getMarketplaceConfig(env.DB);
     const threshold = config.withdraw_approval_threshold_core || 500;
     const isAutoApproved = riskTierUpper !== 'HIGH' && amount <= threshold;
     const initialStatus = isAutoApproved ? 'APPROVED' : 'PENDING';
     const initialNote = isAutoApproved
-      ? `Tự động duyệt (số tiền ${amount} Core <= ngưỡng ${threshold} Core). Chờ chuyển khoản.`
+      ? `Auto-approved (amount ${amount} Core <= threshold ${threshold} Core). Pending bank transfer.`
       : riskTierUpper === 'HIGH'
-      ? `Chờ duyệt thủ công (gian hàng đang ở mức cảnh báo rủi ro HIGH).`
-      : `Chờ duyệt (số tiền ${amount} Core > ngưỡng ${threshold} Core).`;
+      ? `Pending manual review (store is at HIGH risk warning level).`
+      : `Pending review (amount ${amount} Core > threshold ${threshold} Core).`;
 
     const randHex = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
     const withdrawalId = `wdr_${Date.now()}_${randHex}`;
     const nowIso = new Date().toISOString();
 
-    // 5.5. Personal User API Payment Guard (sau khi parse & validate amount, chống TDZ & đua tranh hạn mức rút ngày)
+    // 5.5. Personal User API Payment Guard (after parsing & validating amount, prevents TDZ & daily quota race)
     const withdrawGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
       action: 'seller_withdraw',
       amountCore: amount,
@@ -224,9 +224,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 6. Thực thi nguyên tử với rào vào/ra json('{"bad_invariant') (chống double-withdraw race & âm số dư):
-    // Tạm khóa số tiền trong ngăn khả dụng (available_balance_core -= amount)
-    // Tạo bản ghi seller_withdrawals
+    // 6. Atomic execution with json('{"bad_invariant') guard (prevents double-withdraw race & negative balance):
+    // Reserve funds from available balance (available_balance_core -= amount)
+    // Create seller_withdrawals record
     let batchRes: any[];
     try {
       batchRes = await env.DB.batch([
@@ -277,7 +277,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await withdrawGuard.releaseReservation();
       if (/malformed JSON/i.test(String(batchErr?.message || batchErr || ''))) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Số dư khả dụng không đủ hoặc có giao dịch khác thực hiện song song.' }),
+          JSON.stringify({ success: false, error: 'Insufficient available balance or another concurrent transaction is in progress.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -288,7 +288,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (updateSellerMeta && updateSellerMeta.changes === 0) {
       await withdrawGuard.releaseReservation();
       return new Response(
-        JSON.stringify({ success: false, error: 'Số dư khả dụng không đủ hoặc có giao dịch khác thực hiện song song.' }),
+        JSON.stringify({ success: false, error: 'Insufficient available balance or another concurrent transaction is in progress.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -311,8 +311,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: isAutoApproved
-          ? `Yêu cầu rút ${amount.toLocaleString('vi-VN')} Core đã được duyệt tự động. Quản trị viên sẽ chuyển khoản theo thông tin ngân hàng của bạn.`
-          : `Yêu cầu rút ${amount.toLocaleString('vi-VN')} Core đã gửi thành công và đang chờ Quản trị viên duyệt.`,
+          ? `Withdrawal request for ${amount.toLocaleString('vi-VN')} Core was auto-approved. An Administrator will transfer funds to your configured bank account.`
+          : `Withdrawal request for ${amount.toLocaleString('vi-VN')} Core submitted successfully and is awaiting Administrator approval.`,
         withdrawal: {
           id: withdrawalId,
           amount_core: amount,
@@ -329,7 +329,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[sellerWithdraw error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi gửi yêu cầu rút tiền.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to submit withdrawal request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

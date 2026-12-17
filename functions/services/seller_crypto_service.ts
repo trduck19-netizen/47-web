@@ -1,10 +1,10 @@
 /**
  * Seller Direct Crypto Gateway Service (CRYPTO_DIRECT)
- * - Hỗ trợ 3 nhà cung cấp chính thức: NOWPAYMENTS | OXAPAY | BINANCE_PAY
- * - Zero Platform Custody: tiền vào thẳng tài khoản merchant / ví nhận của Shop
- * - 100% Web Crypto API thuần (HMAC-SHA512 canonical sort / raw body, RSASSA-PKCS1-v1_5 SHA-512)
+ * - Supports 3 official providers: NOWPAYMENTS | OXAPAY | BINANCE_PAY
+ * - Zero Platform Custody: funds settle directly to Seller merchant account / receiving wallet
+ * - 100% pure Web Crypto API (HMAC-SHA512 canonical sort / raw body, RSASSA-PKCS1-v1_5 SHA-512)
  * - Hardcoded Official Host Allowlist + redirect: 'manual' + AbortSignal.timeout(15000)
- * - Fail-Closed AES-256-GCM (enc_gw_v1) bằng MARKETPLACE_CODE_KEY
+ * - Fail-Closed AES-256-GCM (enc_gw_v1) via MARKETPLACE_CODE_KEY
  */
 import { ensureMarketplaceSchema } from './d1_service';
 import { convertVndToMinorUnits, getFxRates } from './fx_rate_service';
@@ -110,7 +110,7 @@ export function assertOfficialX402RpcUrl(urlStr: string): URL {
   if (!isSafeExternalUrl(urlStr)) {
     throw new SellerGatewayConfigError(
       'X402_RPC_SSRF_BLOCKED',
-      'URL RPC x402 không vượt qua bộ lọc SSRF an toàn.',
+      'x402 RPC URL failed SSRF safety validation.',
       400
     );
   }
@@ -118,19 +118,19 @@ export function assertOfficialX402RpcUrl(urlStr: string): URL {
   try {
     parsed = new URL(urlStr);
   } catch {
-    throw new SellerGatewayConfigError('X402_RPC_INVALID_URL', 'URL RPC x402 không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('X402_RPC_INVALID_URL', 'Invalid x402 RPC URL.', 400);
   }
   if (parsed.protocol !== 'https:') {
-    throw new SellerGatewayConfigError('X402_RPC_HTTPS_REQUIRED', 'RPC x402 bắt buộc dùng HTTPS.', 400);
+    throw new SellerGatewayConfigError('X402_RPC_HTTPS_REQUIRED', 'x402 RPC endpoint requires HTTPS.', 400);
   }
   if (parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
-    throw new SellerGatewayConfigError('X402_RPC_URL_REJECTED', 'URL RPC x402 không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('X402_RPC_URL_REJECTED', 'Invalid x402 RPC URL.', 400);
   }
   const host = parsed.hostname.toLowerCase();
   if (!ALLOWED_X402_RPC_HOSTS.has(host)) {
     throw new SellerGatewayConfigError(
       'X402_RPC_HOST_NOT_ALLOWED',
-      `Host RPC "${host}" không nằm trong danh sách ALLOWED_X402_RPC_HOSTS.`,
+      `RPC host "${host}" is not in ALLOWED_X402_RPC_HOSTS.`,
       400
     );
   }
@@ -327,12 +327,12 @@ export function assertOfficialCryptoUrl(rawUrl: string): URL {
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new SellerGatewayConfigError('SSRF_BLOCKED_URL', 'URL cổng Crypto không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('SSRF_BLOCKED_URL', 'Invalid Crypto gateway URL.', 400);
   }
   if (parsed.protocol !== 'https:' || !ALLOWED_CRYPTO_HOSTS.has(parsed.hostname.toLowerCase())) {
     throw new SellerGatewayConfigError(
       'SSRF_HOST_NOT_ALLOWED',
-      `Host "${parsed.hostname}" không nằm trong Official Crypto Host Allowlist.`,
+      `Host "${parsed.hostname}" is not in the Official Crypto Host Allowlist.`,
       400
     );
   }
@@ -379,12 +379,12 @@ export async function hmacSha512Hex(rawData: string, secretKey: string): Promise
 export function normalizeCryptoSpkiPublicKeyPem(rawKey: string): string {
   const trimmed = String(rawKey || '').trim();
   if (!trimmed) {
-    throw new SellerGatewayConfigError('INVALID_PUBLIC_KEY', 'Public Key không được để trống.', 400);
+    throw new SellerGatewayConfigError('INVALID_PUBLIC_KEY', 'Public Key cannot be empty.', 400);
   }
   if (/BEGIN RSA PUBLIC KEY/i.test(trimmed)) {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_SPKI',
-      'Web Crypto yêu cầu Public Key định dạng X.509 SPKI (BEGIN PUBLIC KEY).',
+      'Web Crypto requires X.509 SPKI Public Key format (BEGIN PUBLIC KEY).',
       400
     );
   }
@@ -395,7 +395,7 @@ export function normalizeCryptoSpkiPublicKeyPem(rawKey: string): string {
   if (!cleanB64 || !/^[A-Za-z0-9+/=]+$/.test(cleanB64)) {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_SPKI',
-      'Định dạng Public Key Base64 / PEM không hợp lệ.',
+      'Invalid Base64 / PEM Public Key format.',
       400
     );
   }
@@ -436,7 +436,7 @@ export async function validateCryptoSpkiPublicKey(rawKey: string): Promise<strin
   } catch {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_SPKI',
-      'Public Key RSA-SHA512 không đúng chuẩn X.509 SPKI PEM.',
+      'RSA-SHA512 Public Key does not conform to X.509 SPKI PEM.',
       400
     );
   }
@@ -612,7 +612,7 @@ async function safeCryptoFetch(
   if (res.status >= 300 && res.status < 400) {
     throw new SellerGatewayConfigError(
       'SSRF_REDIRECT_BLOCKED',
-      `Từ chối phản hồi chuyển hướng (HTTP ${res.status}) từ cổng Crypto.`,
+      `Rejected redirect response (HTTP ${res.status}) from Crypto gateway.`,
       502
     );
   }
@@ -682,7 +682,7 @@ export async function createCryptoPaymentSession(params: {
   if (!Number.isFinite(amountUsdCents) || amountUsdCents < minCents) {
     throw new SellerGatewayConfigError(
       'CRYPTO_MIN_AMOUNT',
-      `Cổng Crypto yêu cầu giá trị đơn hàng tối thiểu $${minUsd.toFixed(2)} USD.`,
+      `Crypto gateway requires a minimum order total of $${minUsd.toFixed(2)} USD.`,
       400
     );
   }
@@ -692,7 +692,7 @@ export async function createCryptoPaymentSession(params: {
     if (!isValidEvmWalletAddress(wallet) || !network) {
       throw new SellerGatewayConfigError(
         'X402_NOT_CONFIGURED',
-        'Gian hàng chưa cấu hình đầy đủ địa chỉ ví EVM và mạng X402_DIRECT.',
+        'Store has not configured an EVM wallet address and X402_DIRECT network.',
         400
       );
     }
@@ -719,7 +719,7 @@ export async function createCryptoPaymentSession(params: {
     };
   }
   if (!cfg.api_key_encrypted) {
-    throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Gian hàng chưa cấu hình API Key Crypto.', 400);
+    throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Store has not configured a Crypto API Key.', 400);
   }
 
   const apiKey = await decryptGatewaySecret(cfg.api_key_encrypted, secretKeyMaster);
@@ -763,7 +763,7 @@ export async function createCryptoPaymentSession(params: {
         return {
           success: false,
           provider,
-          message: res.data?.message || `NOWPayments từ chối khởi tạo hóa đơn (HTTP ${res.status}).`,
+          message: res.data?.message || `NOWPayments rejected invoice creation (HTTP ${res.status}).`,
         };
       }
       return {
@@ -811,7 +811,7 @@ export async function createCryptoPaymentSession(params: {
         return {
           success: false,
           provider,
-          message: res.data?.message || `OxaPay từ chối khởi tạo hóa đơn (HTTP ${res.status}, result=${res.data?.result}).`,
+          message: res.data?.message || `OxaPay rejected invoice creation (HTTP ${res.status}, result=${res.data?.result}).`,
         };
       }
       return {
@@ -828,7 +828,7 @@ export async function createCryptoPaymentSession(params: {
 
     // BINANCE_PAY
     if (!cfg.ipn_secret_encrypted) {
-      throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Binance Pay yêu cầu API Secret Key.', 400);
+      throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Binance Pay requires an API Secret Key.', 400);
     }
     const apiSecret = await decryptGatewaySecret(cfg.ipn_secret_encrypted, secretKeyMaster);
     const timestamp = String(Date.now());
@@ -877,7 +877,7 @@ export async function createCryptoPaymentSession(params: {
       return {
         success: false,
         provider,
-        message: res.data?.errorMessage || res.data?.message || `Binance Pay từ chối tạo đơn (HTTP ${res.status}).`,
+        message: res.data?.errorMessage || res.data?.message || `Binance Pay rejected order creation (HTTP ${res.status}).`,
       };
     }
     return {
@@ -895,7 +895,7 @@ export async function createCryptoPaymentSession(params: {
     return {
       success: false,
       provider,
-      message: `Lỗi kết nối cổng Crypto (${provider}): ${err?.message || 'Timeout'}`,
+      message: `Crypto gateway (${provider}) connection error: ${err?.message || 'Timeout'}`,
     };
   }
 }
@@ -921,7 +921,7 @@ export async function testCryptoConnection(params: {
     if (!isValidEvmWalletAddress(wallet) || !network) {
       throw new SellerGatewayConfigError(
         'X402_NOT_CONFIGURED',
-        'Vui lòng lưu địa chỉ ví EVM (0x...) và mạng X402_DIRECT (BASE_USDC | ARB_USDC | BSC_USDT) trước khi kiểm tra.',
+        'Please save your EVM wallet address (0x...) and X402_DIRECT network (BASE_USDC | ARB_USDC | BSC_USDT) before testing.',
         400
       );
     }
@@ -929,7 +929,7 @@ export async function testCryptoConnection(params: {
     if (livePing) {
       const blockHex = await safeX402RpcCall(spec.defaultRpcUrl, 'eth_blockNumber', [], fetchImpl);
       if (typeof blockHex !== 'string' || !blockHex.startsWith('0x')) {
-        throw new SellerGatewayConfigError('X402_RPC_PING_FAILED', `RPC ${spec.network} trả về dữ liệu không hợp lệ.`, 502);
+        throw new SellerGatewayConfigError('X402_RPC_PING_FAILED', `RPC ${spec.network} returned an invalid response.`, 502);
       }
     }
     return {
@@ -939,12 +939,12 @@ export async function testCryptoConnection(params: {
       livePing,
       signaturePreview: `${wallet.slice(0, 6)}...${wallet.slice(-4)} (${network})`,
       message: livePing
-        ? `Kết nối RPC chính thức ${network} thành công cho ví ${wallet.slice(0, 6)}...${wallet.slice(-4)}!`
-        : `Đã xác thực định dạng ví EVM & mạng ${network} (Non-Custodial P2P).`,
+        ? `Official ${network} RPC connection succeeded for wallet ${wallet.slice(0, 6)}...${wallet.slice(-4)}!`
+        : `Validated EVM wallet format & ${network} network (Non-Custodial P2P).`,
     };
   }
   if (!cfg.api_key_encrypted) {
-    throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Vui lòng lưu API Key trước khi kiểm tra kết nối.', 400);
+    throw new SellerGatewayConfigError('CRYPTO_NOT_CONFIGURED', 'Please save your API Key before testing the connection.', 400);
   }
   const apiKey = await decryptGatewaySecret(cfg.api_key_encrypted, secretKeyMaster);
   const ipnSecret = cfg.ipn_secret_encrypted
@@ -954,7 +954,7 @@ export async function testCryptoConnection(params: {
     if (!cfg.ipn_secret_encrypted || !cfg.public_key_encrypted) {
       throw new SellerGatewayConfigError(
         'CRYPTO_NOT_CONFIGURED',
-        'Binance Pay yêu cầu đủ API Key, API Secret và Binance Public Key.',
+        'Binance Pay requires API Key, API Secret, and Binance Public Key.',
         400
       );
     }
@@ -982,7 +982,7 @@ export async function testCryptoConnection(params: {
       if (!res.ok) {
         throw new SellerGatewayConfigError(
           'CRYPTO_PING_FAILED',
-          res.data?.message || `NOWPayments trả lỗi HTTP ${res.status} khi kiểm tra API Key.`,
+          res.data?.message || `NOWPayments returned HTTP ${res.status} while checking API Key.`,
           400
         );
       }
@@ -999,7 +999,7 @@ export async function testCryptoConnection(params: {
       if (!res.ok || (res.data?.result !== undefined && Number(res.data.result) !== 100)) {
         throw new SellerGatewayConfigError(
           'CRYPTO_PING_FAILED',
-          res.data?.message || `OxaPay trả lỗi HTTP ${res.status} khi kiểm tra Merchant API.`,
+          res.data?.message || `OxaPay returned HTTP ${res.status} while checking Merchant API.`,
           400
         );
       }
@@ -1026,7 +1026,7 @@ export async function testCryptoConnection(params: {
       if (!res.ok || res.data?.status !== 'SUCCESS') {
         throw new SellerGatewayConfigError(
           'CRYPTO_PING_FAILED',
-          res.data?.errorMessage || res.data?.message || `Binance Pay từ chối kết nối (HTTP ${res.status}).`,
+          res.data?.errorMessage || res.data?.message || `Binance Pay rejected connection (HTTP ${res.status}).`,
           400
         );
       }
@@ -1040,8 +1040,8 @@ export async function testCryptoConnection(params: {
     livePing,
     signaturePreview,
     message: livePing
-      ? `Kết nối trực tiếp ${provider} thành công!`
-      : `Giải mã AES-256-GCM và kiểm tra chữ ký ${provider} thành công.`,
+      ? `Live connection to ${provider} succeeded!`
+      : `AES-256-GCM decryption and ${provider} signature check succeeded.`,
   };
 }
 
@@ -1289,7 +1289,7 @@ export async function processCryptoIpnWebhook(params: {
       initialTxStatus,
       normalizedState === 'FAILED' ? `CRYPTO_${rawStatus || 'FAILED'}` : null,
       rawPayloadHash,
-      normalizedState === 'FAILED' ? `Crypto trả trạng thái ${rawStatus}` : null,
+      normalizedState === 'FAILED' ? `Crypto returned status ${rawStatus}` : null,
       nowIso
     )
     .run();
@@ -1331,7 +1331,7 @@ export async function processCryptoIpnWebhook(params: {
       } else {
         return {
           status: 'DUPLICATE_IDEMPOTENT',
-          message: `Giao dịch Crypto ${gatewayTransId} đã được xử lý trước đó.`,
+          message: `Crypto transaction ${gatewayTransId} was already processed.`,
           gatewayTransId,
           gatewayFeeVnd: Number(existingTx!.gateway_fee_vnd || 0),
         };
@@ -1340,14 +1340,14 @@ export async function processCryptoIpnWebhook(params: {
       if (normalizedState === 'FAILED' && existingTx?.status === 'FAILED') {
         return {
           status: 'GATEWAY_FAILED',
-          message: `Giao dịch Crypto chưa thành công (${rawStatus}).`,
+          message: `Crypto transaction did not succeed (${rawStatus}).`,
           gatewayTransId,
           gatewayFeeVnd: 0,
         };
       }
       return {
         status: 'DUPLICATE_IDEMPOTENT',
-        message: `Giao dịch Crypto ${gatewayTransId} đã được xử lý trước đó.`,
+        message: `Crypto transaction ${gatewayTransId} was already processed.`,
         gatewayTransId,
         gatewayFeeVnd: Number(existingTx?.gateway_fee_vnd || 0),
       };
@@ -1357,7 +1357,7 @@ export async function processCryptoIpnWebhook(params: {
   if (normalizedState === 'PENDING') {
     return {
       status: 'PENDING_CONFIRMATION',
-      message: `Giao dịch Crypto đang chờ xác nhận mạng lưới (${rawStatus || 'waiting'}).`,
+      message: `Crypto transaction is awaiting network confirmation (${rawStatus || 'waiting'}).`,
       gatewayTransId,
       gatewayFeeVnd: 0,
     };
@@ -1366,7 +1366,7 @@ export async function processCryptoIpnWebhook(params: {
   if (normalizedState === 'FAILED') {
     return {
       status: 'GATEWAY_FAILED',
-      message: `Giao dịch Crypto thất bại hoặc đã hủy (${rawStatus}).`,
+      message: `Crypto transaction failed or was cancelled (${rawStatus}).`,
       gatewayTransId,
       gatewayFeeVnd: 0,
     };
@@ -1450,11 +1450,11 @@ export async function processCryptoIpnWebhook(params: {
     await recordCryptoTx({
       status: 'UNMATCHED',
       exceptionCode: 'UNMATCHED',
-      note: `Không tìm thấy đơn hàng khớp mã "${orderRef}" của shop.`,
+      note: `No matching order found for store reference "${orderRef}".`,
     });
     return {
       status: 'UNMATCHED',
-      message: 'Không tìm thấy đơn hàng khớp mã giao dịch Crypto.',
+      message: 'No order matching Crypto transaction reference was found.',
       gatewayTransId,
       gatewayFeeVnd: 0,
     };
@@ -1514,7 +1514,7 @@ export async function processCryptoIpnWebhook(params: {
   };
 
   if (matchedOrders.every((o) => ['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(String(o.status || '')))) {
-    const dupNote = `CẦN HOÀN TIỀN — Đơn đã hoàn tất trước khi nhận IPN Crypto ${gatewayTransId} ($${(paidUsdCents / 100).toFixed(2)}).`;
+    const dupNote = `REFUND REQUIRED — Order already completed before Crypto IPN ${gatewayTransId} ($${(paidUsdCents / 100).toFixed(2)}).`;
     await recordCryptoTx({
       status: 'DUPLICATE_PAYMENT',
       exceptionCode: 'REFUND_REQUIRED',
@@ -1528,7 +1528,7 @@ export async function processCryptoIpnWebhook(params: {
     await logDuplicateRefundRequired(dupNote);
     return {
       status: 'DUPLICATE_PAYMENT',
-      message: 'Đơn hàng đã thanh toán trước đó (đã ghi nhận cần hoàn tiền).',
+      message: 'Order was already paid (recorded as duplicate requiring refund).',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -1542,7 +1542,7 @@ export async function processCryptoIpnWebhook(params: {
       .first<{ status?: string }>()
       .catch(() => null);
     if (parentStatusRow && String(parentStatusRow.status || '').toUpperCase() === 'PAYING_CORE') {
-      const payingCoreNote = 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), chặn chốt kép qua Crypto.';
+      const payingCoreNote = 'Order is currently paying via Core Wallet (PAYING_CORE); blocked duplicate Crypto settlement.';
       await recordCryptoTx({
         status: 'DUPLICATE_PAYMENT',
         exceptionCode: 'REFUND_REQUIRED',
@@ -1556,7 +1556,7 @@ export async function processCryptoIpnWebhook(params: {
       await logDuplicateRefundRequired(payingCoreNote);
       return {
         status: 'DUPLICATE_PAYMENT',
-        message: 'Đơn hàng đang xử lý qua Ví Core (PAYING_CORE), không chốt kép qua Crypto.',
+        message: 'Order is being settled via Core Wallet (PAYING_CORE); duplicate Crypto settlement blocked.',
         gatewayTransId,
         gatewayFeeVnd: 0,
         matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -1579,11 +1579,11 @@ export async function processCryptoIpnWebhook(params: {
       buyerMemberId: buyerId,
       amountVnd: requiredAmountVnd,
       expectedUsdCents,
-      note: `IPN Crypto ${gatewayTransId} ($${(paidUsdCents / 100).toFixed(2)}) về sau khi đơn hết hạn giữ chỗ 30 phút.`,
+      note: `Crypto IPN ${gatewayTransId} ($${(paidUsdCents / 100).toFixed(2)}) arrived after the 30-minute reservation expired.`,
     });
     return {
       status: 'EXPIRED_PAYMENT',
-      message: 'Đơn hàng đã hết hạn giữ chỗ và hoàn kho, đã ghi nhận giao dịch chờ shop xử lý thủ công.',
+      message: 'Order reservation expired and stock was released; transaction logged for manual seller review.',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -1602,11 +1602,11 @@ export async function processCryptoIpnWebhook(params: {
       buyerMemberId: buyerId,
       amountVnd: requiredAmountVnd,
       expectedUsdCents,
-      note: `Thanh toán thiếu (${rawStatus}): nhận $${(paidUsdCents / 100).toFixed(2)} USD, yêu cầu tối thiểu $${(minAcceptedUsdCents / 100).toFixed(2)} USD.`,
+      note: `Underpayment (${rawStatus}): received $${(paidUsdCents / 100).toFixed(2)} USD, minimum required $${(minAcceptedUsdCents / 100).toFixed(2)} USD.`,
     });
     return {
       status: 'UNDERPAID',
-      message: `Số tiền Crypto nhận được ($${(paidUsdCents / 100).toFixed(2)}) nhỏ hơn giá trị đơn hàng ($${(expectedUsdCents / 100).toFixed(2)}).`,
+      message: `Crypto amount received ($${(paidUsdCents / 100).toFixed(2)}) is below order total ($${(expectedUsdCents / 100).toFixed(2)}).`,
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: pendingOrders.map((o) => o.id),
@@ -1637,7 +1637,7 @@ export async function processCryptoIpnWebhook(params: {
     if (/malformed JSON|UNIQUE constraint failed/i.test(errMsg)) {
       return {
         status: 'DUPLICATE_IDEMPOTENT',
-        message: `Giao dịch Crypto ${gatewayTransId} trùng lặp hoặc đang được tất toán.`,
+        message: `Crypto transaction ${gatewayTransId} is duplicate or currently settling.`,
         gatewayTransId,
         gatewayFeeVnd: 0,
       };
@@ -1646,7 +1646,7 @@ export async function processCryptoIpnWebhook(params: {
   }
 
   if (outcome.settledCount === 0 && !outcome.anyManualCode) {
-    const raceDupNote = `CẦN HOÀN TIỀN — Đơn đã được tất toán bởi luồng khác trước khi IPN Crypto ${gatewayTransId} hoàn tất.`;
+    const raceDupNote = `REFUND REQUIRED — Order was settled concurrently by another channel before Crypto IPN ${gatewayTransId} completed.`;
     await recordCryptoTx({
       status: 'DUPLICATE_PAYMENT',
       exceptionCode: 'REFUND_REQUIRED',
@@ -1661,7 +1661,7 @@ export async function processCryptoIpnWebhook(params: {
     await logDuplicateRefundRequired(raceDupNote);
     return {
       status: 'DUPLICATE_PAYMENT',
-      message: 'Đơn hàng đã được quyết toán trước đó, không giao mã lặp.',
+      message: 'Order was already settled; duplicate delivery prevented.',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: pendingOrders.map((o) => o.id),
@@ -1684,8 +1684,8 @@ export async function processCryptoIpnWebhook(params: {
     .catch(() => {});
 
   const note = outcome.anyManualCode
-    ? `Crypto (${provider}) nhận đủ $${(paidUsdCents / 100).toFixed(2)} (~${requiredAmountVnd.toLocaleString('vi-VN')}đ) — chờ cấp mã thủ công.`
-    : `Crypto (${provider}) thành công $${(paidUsdCents / 100).toFixed(2)} (${countedOrders} đơn, ~${requiredAmountVnd.toLocaleString('vi-VN')}đ).`;
+    ? `Crypto (${provider}) received $${(paidUsdCents / 100).toFixed(2)} (~${requiredAmountVnd.toLocaleString('en-US')} VND) — pending manual delivery.`
+    : `Crypto (${provider}) succeeded $${(paidUsdCents / 100).toFixed(2)} (${countedOrders} order(s), ~${requiredAmountVnd.toLocaleString('en-US')} VND).`;
 
   await recordCryptoTx({
     status: outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS',
@@ -1810,14 +1810,14 @@ export async function safeX402RpcCall(
   if (res.status >= 300 && res.status < 400) {
     throw new SellerGatewayConfigError(
       'X402_RPC_REDIRECT_BLOCKED',
-      `Từ chối chuyển hướng HTTP ${res.status} từ RPC x402.`,
+      `Rejected HTTP ${res.status} redirect from x402 RPC.`,
       502
     );
   }
   if (!res.ok) {
     throw new SellerGatewayConfigError(
       'X402_RPC_HTTP_ERROR',
-      `RPC x402 trả lỗi HTTP ${res.status}.`,
+      `x402 RPC returned HTTP ${res.status}.`,
       502
     );
   }
@@ -1825,7 +1825,7 @@ export async function safeX402RpcCall(
   if (!json || json.error) {
     throw new SellerGatewayConfigError(
       'X402_RPC_CALL_FAILED',
-      String(json?.error?.message || 'Lỗi truy vấn JSON-RPC on-chain x402.'),
+      String(json?.error?.message || 'x402 on-chain JSON-RPC query failed.'),
       502
     );
   }
@@ -1920,7 +1920,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
         code: 'X402_CHAIN_MISMATCH',
         txHash,
         network,
-        message: `RPC trả về chainId không khớp mạng ${spec.network} (yêu cầu chainId ${spec.chainId}).`,
+        message: `RPC chainId mismatch for ${spec.network} (expected chainId ${spec.chainId}).`,
       },
     };
   }
@@ -1937,7 +1937,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
         requiredConfirmations: spec.minConfirmations,
         txHash,
         network,
-        message: 'Giao dịch chưa xuất hiện trên block — vui lòng kiểm tra lại sau 3 giây.',
+        message: 'Transaction not yet mined in a block — please recheck in 3 seconds.',
       },
     };
   }
@@ -1951,7 +1951,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
         code: 'X402_TX_HASH_MISMATCH',
         txHash,
         network,
-        message: 'Receipt on-chain không khớp mã giao dịch tx_hash yêu cầu.',
+        message: 'On-chain receipt does not match requested tx_hash.',
       },
     };
   }
@@ -1965,7 +1965,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
         code: 'X402_TX_REVERTED',
         txHash,
         network,
-        message: 'Giao dịch on-chain đã bị revert (status != 0x1).',
+        message: 'On-chain transaction reverted (status != 0x1).',
       },
     };
   }
@@ -1988,7 +1988,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
         requiredConfirmations: spec.minConfirmations,
         txHash,
         network,
-        message: `Đang chờ xác nhận finality (${confirmations}/${spec.minConfirmations} blocks).`,
+        message: `Awaiting finality confirmations (${confirmations}/${spec.minConfirmations} blocks).`,
       },
     };
   }
@@ -2009,8 +2009,8 @@ export async function verifyX402OnChainPaymentRpc(params: {
         network,
         message:
           receivedRawUnits === 0n
-            ? `Không tìm thấy giao dịch chuyển ${spec.tokenSymbol} vào ví người bán ${sellerWallet}.`
-            : `Số tiền on-chain ($${(paidUsdCents / 100).toFixed(2)}) thấp hơn mức yêu cầu ($${(expectedUsdCents / 100).toFixed(2)}).`,
+            ? `No ${spec.tokenSymbol} transfer to seller wallet ${sellerWallet} found in transaction.`
+            : `On-chain amount ($${(paidUsdCents / 100).toFixed(2)}) is below required total ($${(expectedUsdCents / 100).toFixed(2)}).`,
       },
     };
   }
@@ -2028,7 +2028,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
           code: 'X402_BLOCK_TIMESTAMP_UNAVAILABLE',
           txHash,
           network,
-          message: 'Không thể xác minh thời điểm block on-chain để chống dùng lại giao dịch cũ.',
+          message: 'Unable to verify on-chain block timestamp to guard against transaction replay.',
         },
       };
     }
@@ -2042,7 +2042,7 @@ export async function verifyX402OnChainPaymentRpc(params: {
           code: 'X402_TX_TOO_OLD',
           txHash,
           network,
-          message: 'Giao dịch on-chain phát sinh trước thời điểm tạo đơn/chu kỳ — từ chối xác nhận để chống dùng lại tx cũ.',
+          message: 'On-chain transaction predates order/billing cycle creation — rejected to prevent replay.',
         },
       };
     }
@@ -2101,7 +2101,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
   const sellerWallet = String(cfg.x402_wallet_address || '').trim();
 
   if (!network || !isValidEvmWalletAddress(sellerWallet)) {
-    throw new SellerGatewayConfigError('X402_NOT_CONFIGURED', 'Cấu hình X402_DIRECT của gian hàng chưa đầy đủ.', 400);
+    throw new SellerGatewayConfigError('X402_NOT_CONFIGURED', 'Store X402_DIRECT configuration is incomplete.', 400);
   }
   if (!isValidEvmTxHash(txHash)) {
     return {
@@ -2110,7 +2110,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
       code: 'X402_INVALID_TX_HASH',
       txHash,
       network,
-      message: 'Mã giao dịch tx_hash không hợp lệ (yêu cầu 0x + 64 ký tự hex).',
+      message: 'Invalid tx_hash format (expected 0x + 64 hex chars).',
     };
   }
   if (pendingOrders.length === 0) {
@@ -2120,7 +2120,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
       code: 'X402_ORDER_NOT_PENDING',
       txHash,
       network,
-      message: 'Không còn đơn hàng PENDING_PAYMENT nào để tất toán x402.',
+      message: 'No PENDING_PAYMENT orders remain for x402 settlement.',
     };
   }
   if (pendingOrders.some((o) => String(o.gateway_payee_seller_id || o.seller_id || '') !== sellerId)) {
@@ -2130,7 +2130,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
       code: 'X402_SELLER_PAYEE_MISMATCH',
       txHash,
       network,
-      message: 'Đơn hàng không khớp người bán sở hữu ví nhận X402_DIRECT.',
+      message: 'Order does not match the seller owning this X402_DIRECT wallet.',
     };
   }
 
@@ -2185,7 +2185,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
       code: 'X402_TX_REPLAY_DETECTED',
       txHash,
       network,
-      message: 'Mã giao dịch on-chain (tx_hash) đã được sử dụng cho chu kỳ thuê bao khác — từ chối replay.',
+      message: 'On-chain tx_hash was already claimed for another subscription cycle — replay rejected.',
     };
   }
   if (existingTx) {
@@ -2199,7 +2199,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
         code: 'X402_ALREADY_SETTLED',
         txHash,
         network,
-        message: 'Giao dịch x402 này đã được tất toán thành công cho đơn hàng hiện tại.',
+        message: 'This x402 transaction has already been settled for this order.',
         matchedOrderIds: pendingOrders.map((o) => String(o.id)),
       };
     }
@@ -2222,7 +2222,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
         code: 'X402_TX_REPLAY_DETECTED',
         txHash,
         network,
-        message: 'Mã giao dịch on-chain (tx_hash) đã được sử dụng cho đơn hàng khác — từ chối replay.',
+        message: 'On-chain tx_hash was already used for another order — replay rejected.',
       };
     }
   }
@@ -2351,7 +2351,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
         code: 'X402_TX_REPLAY_DETECTED',
         txHash,
         network,
-        message: 'Giao dịch on-chain đã được khóa hoặc đang được tất toán (chặn replay).',
+        message: 'On-chain transaction is already locked or settling (replay blocked).',
       };
     }
     throw err;
@@ -2387,7 +2387,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
         code: 'X402_CONCURRENT_SETTLEMENT',
         txHash,
         network,
-        message: 'Đơn hàng đang được tất toán đồng thời bởi tiến trình khác.',
+        message: 'Order is currently being settled by another process.',
       };
     }
     throw err;
@@ -2405,15 +2405,15 @@ export async function verifyAndSettleX402DirectPayment(params: {
       code: 'X402_NO_PENDING_ORDERS',
       txHash,
       network,
-      message: 'Không còn đơn hàng PENDING_PAYMENT nào để tất toán x402 (có thể đã tất toán qua kênh khác).',
+      message: 'No PENDING_PAYMENT orders remain for x402 settlement (may have settled via another channel).',
     };
   }
 
   const countedOrders = outcome.anyManualCode ? pendingOrders.length : outcome.settledCount;
   const finalStatus = outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS';
   const note = outcome.anyManualCode
-    ? `X402_DIRECT (${network}) nhận đủ $${(paidUsdCents / 100).toFixed(2)} — chờ cấp mã thủ công.`
-    : `X402_DIRECT (${network}) thành công $${(paidUsdCents / 100).toFixed(2)} (${countedOrders} đơn, 0% phí trung gian).`;
+    ? `X402_DIRECT (${network}) received $${(paidUsdCents / 100).toFixed(2)} — pending manual delivery.`
+    : `X402_DIRECT (${network}) succeeded $${(paidUsdCents / 100).toFixed(2)} (${countedOrders} order(s), 0% intermediary fee).`;
 
   await db
     .batch([

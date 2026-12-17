@@ -187,7 +187,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_UNAUTHORIZED',
-          error: storeAuth.error || 'Vui lòng đăng nhập Cổng Người Bán.',
+          error: storeAuth.error || 'Please sign in to the Seller Portal.',
         }),
         { status: storeAuth.status || 401, headers: HEADERS }
       );
@@ -199,7 +199,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INSUFFICIENT_SELLER_ROLE',
-          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing (MARKETING) mới có quyền truy cập mục Săn Giá.',
+          error: 'Only the Store Owner (OWNER) or Marketing Manager (MARKETING) can access Deal Hunter.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -218,7 +218,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi đọc cấu hình Săn Giá Shop.' }),
+      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Failed to load store Deal Hunter settings.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -248,7 +248,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_UNAUTHORIZED',
-          error: storeAuth.error || 'Vui lòng đăng nhập Cổng Người Bán.',
+          error: storeAuth.error || 'Please sign in to the Seller Portal.',
         }),
         { status: storeAuth.status || 401, headers: HEADERS }
       );
@@ -260,7 +260,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INSUFFICIENT_SELLER_ROLE',
-          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing (MARKETING) mới được thay đổi cấu hình Săn Giá.',
+          error: 'Only the Store Owner (OWNER) or Marketing Manager (MARKETING) can update Deal Hunter settings.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -280,8 +280,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'SELLER_DEAL_HUNTER_LOCKED',
           error: existing.lock_reason
-            ? `Tính năng Săn Giá của gian hàng đã bị Quản trị Sàn khóa nóng: ${existing.lock_reason}`
-            : 'Tính năng Săn Giá của gian hàng đang bị Quản trị Sàn khóa nóng.',
+            ? `Deal Hunter for this store has been locked by Platform Admin: ${existing.lock_reason}`
+            : 'Deal Hunter for this store is currently locked by Platform Admin.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -292,7 +292,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -318,7 +318,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'USER_API_KEY_CREDENTIAL_MUTATION_FORBIDDEN',
           error:
-            'Khóa API cá nhân không được phép bật chế độ SELLER_CUSTOM hoặc ghi/xóa khóa Affiliate riêng. Vui lòng thao tác trực tiếp trên Web.',
+            'Personal API keys cannot enable SELLER_CUSTOM mode or write/delete custom Affiliate keys. Please use the web portal directly.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -345,7 +345,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'CUSTOM_KEYS_DISABLED_BY_ADMIN',
-          error: 'Quản trị Sàn Tổng hiện đang tắt chế độ gắn Key Affiliate riêng cho Shop Con.',
+          error: 'Platform Admin has currently disabled custom Affiliate keys for sub-stores.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -379,7 +379,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MISSING_CUSTOM_CREDENTIALS',
-          error: 'Vui lòng nhập ít nhất 1 khóa Affiliate riêng khi chọn chế độ Key riêng (SELLER_CUSTOM).',
+          error: 'Please enter at least 1 custom Affiliate key when selecting SELLER_CUSTOM mode.',
         }),
         { status: 400, headers: HEADERS }
       );
@@ -457,7 +457,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'UPDATE_FAILED', error: err?.message || 'Lỗi cập nhật cấu hình Săn Giá Shop.' }),
+      JSON.stringify({ success: false, code: 'UPDATE_FAILED', error: err?.message || 'Failed to update store Deal Hunter settings.' }),
       { status: 500, headers: HEADERS }
     );
   }

@@ -26,14 +26,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * PUT /api/cart/items/[id]: Cập nhật số lượng sản phẩm trong giỏ (hỗ trợ `op_id` / `X-Idempotency-Key`)
+ * PUT /api/cart/items/[id]: Update item quantity in cart (supports `op_id` / `X-Idempotency-Key`)
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -46,7 +46,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -56,7 +56,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -75,7 +75,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
           error_code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
-          message: 'Sản phẩm liên kết sàn ngoài không hỗ trợ thao tác giỏ hàng nội sàn.',
+          message: 'External affiliate products do not support in-platform cart actions.',
           external_platform: spMeta?.external_platform || null,
           external_domain: spMeta?.external_domain || null,
           outbound_path: `/api/out/${productId}`,
@@ -91,7 +91,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'CART_ITEM_INVALID_BODY',
-          message: 'Payload PUT /api/cart/items phải là JSON hợp lệ.',
+          message: 'PUT /api/cart/items payload must be valid JSON.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: summary.idempotentReplay ? 'Thao tác cập nhật giỏ hàng này đã được xử lý trước đó.' : 'Cập nhật giỏ hàng thành công.',
+        message: summary.idempotentReplay ? 'This cart update operation was already processed.' : 'Cart updated successfully.',
         idempotent_replay: Boolean(summary.idempotentReplay),
         batch_executed: Boolean(summary.batchExecuted),
         ...serializeCartSummaryFields(summary),
@@ -160,7 +160,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         { status: 400, headers: CORS_HEADERS }
       );
     }
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi cập nhật giỏ hàng.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error updating cart.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
@@ -168,14 +168,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * DELETE /api/cart/items/[id]: Xóa sản phẩm khỏi giỏ (hỗ trợ `op_id` / `X-Idempotency-Key`)
+ * DELETE /api/cart/items/[id]: Remove item from cart (supports `op_id` / `X-Idempotency-Key`)
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -188,7 +188,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -198,7 +198,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -220,7 +220,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error_code: 'CART_ITEM_INVALID_BODY',
-            message: 'Payload DELETE /api/cart/items phải là JSON hợp lệ.',
+            message: 'DELETE /api/cart/items payload must be valid JSON.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -246,7 +246,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: summary.idempotentReplay ? 'Thao tác xóa sản phẩm này đã được xử lý trước đó.' : 'Đã xóa sản phẩm khỏi giỏ hàng.',
+        message: summary.idempotentReplay ? 'This item removal operation was already processed.' : 'Item removed from cart.',
         idempotent_replay: Boolean(summary.idempotentReplay),
         batch_executed: Boolean(summary.batchExecuted),
         ...serializeCartSummaryFields(summary),
@@ -283,7 +283,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         { status: 400, headers: CORS_HEADERS }
       );
     }
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi xóa khỏi giỏ hàng.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error removing item from cart.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

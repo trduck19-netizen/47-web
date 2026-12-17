@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/admin/comments/:id/approve
- * Duyệt bình luận game hiển thị công khai
+ * Approve game comment for public display
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -38,7 +38,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const commentId = String(params.id || '').trim();
     if (!commentId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu comment id' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing comment id' }), { status: 400, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -46,7 +46,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const comment = await env.DB.prepare(`SELECT * FROM game_comments WHERE id = ? LIMIT 1`).bind(commentId).first<any>();
     if (!comment) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy bình luận' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Comment not found' }), { status: 404, headers: CORS_HEADERS });
     }
 
     const adminName = auth.adminName || 'Admin';
@@ -74,7 +74,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã duyệt bình luận thành công.' }),
+      JSON.stringify({ success: true, message: 'Comment approved successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {

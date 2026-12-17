@@ -110,7 +110,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: auth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: HEADERS }
       );
@@ -130,7 +130,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi tải cấu hình Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Failed to load Deal Hunter settings.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -154,7 +154,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: auth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: HEADERS }
       );
@@ -164,7 +164,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -238,7 +238,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_SPLIT_PCT',
-            error: 'Tỷ lệ phân chia hoa hồng không hợp lệ (tổng platform + seller + buyer_cashback phải <= 100% và >= 0).',
+            error: 'Invalid commission split rates (sum of platform + seller + buyer_cashback must be between 0% and 100%).',
           }),
           { status: 400, headers: HEADERS }
         );
@@ -264,7 +264,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const pid = String(pu?.provider_id || '').trim().toUpperCase() as DealProviderId;
       if (!DEAL_HUNTER_PROVIDER_IDS.includes(pid)) {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_PROVIDER_ID', error: `Mã cổng ${pid} không hợp lệ.` }),
+          JSON.stringify({ success: false, code: 'INVALID_PROVIDER_ID', error: `Invalid provider ID ${pid}.` }),
           { status: 400, headers: HEADERS }
         );
       }
@@ -280,7 +280,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       if (pu.credentials !== undefined && pu.credentials !== null) {
         if (typeof pu.credentials !== 'object' || Array.isArray(pu.credentials)) {
           return new Response(
-            JSON.stringify({ success: false, code: 'INVALID_CREDENTIALS_OBJECT', error: 'Trường credentials không hợp lệ.' }),
+            JSON.stringify({ success: false, code: 'INVALID_CREDENTIALS_OBJECT', error: 'Invalid credentials field.' }),
             { status: 400, headers: HEADERS }
           );
         }
@@ -292,7 +292,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'INVALID_CREDENTIAL_FIELD',
-                error: `Trường khóa "${normKey}" không nằm trong danh sách cho phép.`,
+                error: `Credential key "${normKey}" is not in the allowlist.`,
               }),
               { status: 400, headers: HEADERS }
             );
@@ -322,7 +322,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'INVALID_COMMISSION_PCT',
-              error: 'Tỷ lệ hoa hồng mặc định của cổng phải là số hợp lệ từ 0 đến 80%.',
+              error: 'Default provider commission rate must be a valid number between 0 and 80%.',
             }),
             { status: 400, headers: HEADERS }
           );
@@ -342,7 +342,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'INVALID_AUTO_SETTLE_FLAG',
-              error: 'Trường auto_settle_postback không hợp lệ.',
+              error: 'Invalid auto_settle_postback field.',
             }),
             { status: 400, headers: HEADERS }
           );
@@ -378,7 +378,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
               success: false,
               code: 'TIER0_SETTLE_REQUIRED',
               error:
-                'Yêu cầu quyền Tier-0 DEAL_HUNTER_SETTLE để cấu hình tự động giải ngân Postback hoặc xoay/xóa khóa Postback Secret.',
+                'Tier-0 DEAL_HUNTER_SETTLE permission required to configure postback auto-settlement or rotate/delete the Postback Secret.',
             }),
             { status: settleAuth.statusCode || 403, headers: HEADERS }
           );
@@ -451,7 +451,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'UPDATE_FAILED', error: err?.message || 'Lỗi lưu cấu hình Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'UPDATE_FAILED', error: err?.message || 'Failed to save Deal Hunter settings.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -475,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: auth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: HEADERS }
       );
@@ -485,7 +485,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const pid = String(body?.provider_id || '').trim().toUpperCase() as DealProviderId;
     if (!DEAL_HUNTER_PROVIDER_IDS.includes(pid)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_PROVIDER_ID', error: 'Mã cổng kiểm tra kết nối không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_PROVIDER_ID', error: 'Invalid provider ID for connection test.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -508,7 +508,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'TEST_FAILED', error: err?.message || 'Lỗi kiểm tra kết nối cổng API.' }),
+      JSON.stringify({ success: false, code: 'TEST_FAILED', error: err?.message || 'Failed to test API provider connection.' }),
       { status: 500, headers: HEADERS }
     );
   }

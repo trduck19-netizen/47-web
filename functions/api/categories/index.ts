@@ -7,7 +7,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/categories
- * Lấy danh mục ngành hàng (có thể lọc theo industry_id)
+ * Fetch industry categories (optionally filtered by industry_id)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -15,7 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -50,7 +50,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải danh mục.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading categories.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -58,7 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/categories
- * Thêm mới danh mục
+ * Create new category
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -66,7 +66,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -80,7 +80,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối (yêu cầu quyền CATEGORIES_FULL).' }),
+        JSON.stringify({ success: false, message: 'Access denied (CATEGORIES_FULL permission required).' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!industry_id || !name) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Ngành hàng (industry_id) và Tên danh mục là bắt buộc.' }),
+        JSON.stringify({ success: false, message: 'Industry (industry_id) and category name are required.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -106,14 +106,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo danh mục mới thành công!',
+        message: 'Category created successfully!',
         data: { id, name, slug: effectiveSlug },
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo danh mục.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating category.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

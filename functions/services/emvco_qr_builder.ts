@@ -1,5 +1,5 @@
 /**
- * Universal EMVCo & Local Banking QR Builder (Chặng 8.2 — 0 npm dependencies)
+ * Universal EMVCo & Local Banking QR Builder (Phase 8.2 — 0 npm dependencies)
  * Reuses SSOT crc16Ccitt, tlv, BANK_BIN_MAP, getBankBin, generateVietQrPayload from marketplace_service.ts.
  * Supports 9 standards:
  *  1. LOCAL_VIETQR     (Vietnam NAPAS 247 — SSOT delegate)
@@ -61,8 +61,8 @@ function sanitizeAscii(raw: unknown, maxLen: number, fallback = ''): string {
   const clean = String(raw ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D')
     .replace(/[^\x20-\x7E]/g, '')
     .replace(/[\r\n]/g, ' ')
     .trim();
@@ -90,7 +90,7 @@ export function buildVietQrLocal(params: {
   const bankName = String(params.bankName || '').trim();
   const accountNumber = String(params.accountNumber || '').replace(/\s+/g, '');
   if (!bankName || !accountNumber) {
-    throw new SellerGatewayConfigError('INVALID_VIETQR_CONFIG', 'VietQR yêu cầu tên ngân hàng và số tài khoản.', 400);
+    throw new SellerGatewayConfigError('INVALID_VIETQR_CONFIG', 'VietQR requires a bank name and account number.', 400);
   }
   return generateVietQrPayload({
     bankName,
@@ -110,7 +110,7 @@ export function buildPromptPayQr(params: {
   if (String(params.matchMode || '').toUpperCase() === 'MEMO_AND_AMOUNT') {
     throw new SellerGatewayConfigError(
       'PROMPTPAY_MEMO_UNSUPPORTED',
-      'PromptPay cá nhân không truyền Tag 62 memo ổn định; vui lòng chọn EXACT_AMOUNT_ONLY, SLIP_OCR_VERIFY hoặc MANUAL_CONFIRM.',
+      'Personal PromptPay does not reliably transmit Tag 62 memo; please choose EXACT_AMOUNT_ONLY, SLIP_OCR_VERIFY, or MANUAL_CONFIRM.',
       400
     );
   }
@@ -122,13 +122,13 @@ export function buildPromptPayQr(params: {
   const explicitType = String(params.proxyType || '').toUpperCase();
   if (explicitType === 'EWALLET' || (!explicitType && digits.length === 15)) {
     if (digits.length !== 15) {
-      throw new SellerGatewayConfigError('INVALID_PROMPTPAY_PROXY', 'PromptPay e-Wallet ID phải gồm đúng 15 chữ số.', 400);
+      throw new SellerGatewayConfigError('INVALID_PROMPTPAY_PROXY', 'PromptPay e-Wallet ID must be exactly 15 digits.', 400);
     }
     subTag = '03';
     formattedTarget = digits;
   } else if (explicitType === 'NATIONAL_ID' || (!explicitType && digits.length === 13 && !digits.startsWith('0066'))) {
     if (digits.length !== 13) {
-      throw new SellerGatewayConfigError('INVALID_PROMPTPAY_PROXY', 'PromptPay National/Tax ID phải gồm đúng 13 chữ số.', 400);
+      throw new SellerGatewayConfigError('INVALID_PROMPTPAY_PROXY', 'PromptPay National/Tax ID must be exactly 13 digits.', 400);
     }
     subTag = '02';
     formattedTarget = digits;
@@ -143,7 +143,7 @@ export function buildPromptPayQr(params: {
       phone = `0066${phone}`;
     }
     if (!/^0066\d{9}$/.test(phone)) {
-      throw new SellerGatewayConfigError('INVALID_PROMPTPAY_PROXY', 'Số điện thoại PromptPay Thái Lan không hợp lệ (ví dụ: 0812345678).', 400);
+      throw new SellerGatewayConfigError('INVALID_PROMPTPAY_PROXY', 'Invalid Thailand PromptPay phone number (example: 0812345678).', 400);
     }
     subTag = '01';
     formattedTarget = phone;
@@ -174,7 +174,7 @@ export function buildSgQrPayNow(params: {
 }): string {
   const proxyValRaw = String(params.proxyValue || '').trim();
   if (!proxyValRaw) {
-    throw new SellerGatewayConfigError('INVALID_SGQR_PROXY', 'SGQR PayNow yêu cầu số di động (+65...) hoặc UEN.', 400);
+    throw new SellerGatewayConfigError('INVALID_SGQR_PROXY', 'SGQR PayNow requires a mobile number (+65...) or UEN.', 400);
   }
   const explicitProxyType = String(params.proxyType || '').toUpperCase().trim();
   const isUen = explicitProxyType === 'UEN' || (!explicitProxyType && /[A-Za-z]/.test(proxyValRaw));
@@ -234,7 +234,7 @@ export function buildKhQr(params: {
 }): string {
   const bakongId = String(params.bakongAccountId || '').trim();
   if (!bakongId || !bakongId.includes('@')) {
-    throw new SellerGatewayConfigError('INVALID_KHQR_ACCOUNT', 'KHQR yêu cầu Bakong Account ID hợp lệ (ví dụ: shop@aba).', 400);
+    throw new SellerGatewayConfigError('INVALID_KHQR_ACCOUNT', 'KHQR requires a valid Bakong Account ID (example: shop@aba).', 400);
   }
   const currency = String(params.currency || 'KHR').toUpperCase() === 'USD' ? 'USD' : 'KHR';
   const currencyNumeric = currency === 'USD' ? '840' : '116';
@@ -291,7 +291,7 @@ export function buildPixBrCode(params: {
 }): string {
   const pixKey = String(params.pixKey || '').trim();
   if (!pixKey) {
-    throw new SellerGatewayConfigError('INVALID_PIX_KEY', 'Pix QR yêu cầu Pix Key (CPF/CNPJ/Email/Phone/EVP).', 400);
+    throw new SellerGatewayConfigError('INVALID_PIX_KEY', 'Pix QR requires a Pix Key (CPF/CNPJ/Email/Phone/EVP).', 400);
   }
   let tag26Val = tlv('00', 'br.gov.bcb.pix') + tlv('01', pixKey.slice(0, 77));
   const desc = sanitizeAscii(params.description, 40);
@@ -331,7 +331,7 @@ export function buildUpiUri(params: {
 }): string {
   const vpa = String(params.vpa || '').trim();
   if (!vpa || !/^[\w.\-]{2,}@[\w.\-]{2,}$/i.test(vpa)) {
-    throw new SellerGatewayConfigError('INVALID_UPI_VPA', 'UPI yêu cầu địa chỉ VPA hợp lệ (ví dụ: shop@okaxis).', 400);
+    throw new SellerGatewayConfigError('INVALID_UPI_VPA', 'UPI requires a valid VPA address (example: shop@okaxis).', 400);
   }
   const q = new URLSearchParams();
   q.set('pa', vpa);
@@ -358,7 +358,7 @@ export function buildSepaEpcQr(params: {
 }): string {
   const iban = String(params.iban || '').toUpperCase().replace(/\s+/g, '');
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) {
-    throw new SellerGatewayConfigError('INVALID_SEPA_IBAN', 'SEPA EPC QR yêu cầu mã IBAN châu Âu hợp lệ.', 400);
+    throw new SellerGatewayConfigError('INVALID_SEPA_IBAN', 'SEPA EPC QR requires a valid European IBAN.', 400);
   }
   const bic = String(params.bic || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 11);
   const name = sanitizeAscii(params.beneficiaryName, 70, 'Beneficiary');
@@ -397,13 +397,13 @@ export function buildSwissQrBill(params: {
 }): string {
   const iban = String(params.iban || '').toUpperCase().replace(/\s+/g, '');
   if (!/^(CH|LI)\d{2}[A-Z0-9]{17}$/.test(iban)) {
-    throw new SellerGatewayConfigError('INVALID_SWISS_IBAN', 'Swiss QR-bill yêu cầu IBAN Thụy Sĩ/Liechtenstein 21 ký tự (CH/LI...).', 400);
+    throw new SellerGatewayConfigError('INVALID_SWISS_IBAN', 'Swiss QR-bill requires a 21-character Switzerland/Liechtenstein IBAN (CH/LI...).', 400);
   }
   const iid = Number(iban.slice(4, 9));
   if (Number.isFinite(iid) && iid >= 30000 && iid <= 31999) {
     throw new SellerGatewayConfigError(
       'SWISS_QR_IBAN_REQUIRES_QRR',
-      'QR-IBAN Thụy Sĩ (IID 30000–31999) bắt buộc dùng mã tham chiếu QRR có cấu trúc; vui lòng nhập IBAN tiêu chuẩn khi dùng chế độ tham chiếu NON.',
+      'Swiss QR-IBAN (IID 30000-31999) requires a structured QRR reference; please provide a standard IBAN when using NON reference mode.',
       400
     );
   }
@@ -443,7 +443,7 @@ export function buildLaoQrLocal(params: {
 }): string {
   const cleanAccount = String(params.accountNumber || '').replace(/\s+/g, '').replace(/[^A-Za-z0-9.\-_]/g, '').slice(0, 32);
   if (cleanAccount.length < 4) {
-    throw new SellerGatewayConfigError('INVALID_LAOQR_ACCOUNT', 'LaoQR yêu cầu số tài khoản/Merchant ID tối thiểu 4 ký tự.', 400);
+    throw new SellerGatewayConfigError('INVALID_LAOQR_ACCOUNT', 'LaoQR requires an account number or Merchant ID of at least 4 characters.', 400);
   }
   const cleanBankCode = sanitizeAscii(params.bankCode, 16, 'BCEL').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BCEL';
   const tag38Val =
@@ -563,6 +563,6 @@ export function buildLocalQrByStandard(params: {
         memo: params.memo,
       });
     default:
-      throw new SellerGatewayConfigError('UNSUPPORTED_QR_STANDARD', `Chuẩn QR "${String(params.standard)}" không được hỗ trợ.`, 400);
+      throw new SellerGatewayConfigError('UNSUPPORTED_QR_STANDARD', `QR standard "${String(params.standard)}" is not supported.`, 400);
   }
 }

@@ -15,7 +15,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!missionId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mission_id.' }),
+        JSON.stringify({ success: false, message: 'Missing mission_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -62,7 +62,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi tải kho mã quà tặng.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading reward code pool.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -74,7 +74,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -82,7 +82,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -92,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!mission_id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mission_id.' }),
+        JSON.stringify({ success: false, message: 'Missing mission_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -109,7 +109,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (lines.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy mã code hợp lệ để thêm vào kho (truyền raw_codes hoặc mảng codes).' }),
+        JSON.stringify({ success: false, message: 'No valid codes found to add to pool (pass raw_codes or codes array).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -130,14 +130,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã nạp thành công ${lines.length} mã code vào kho của nhiệm vụ!`,
+        message: `Added ${lines.length} code(s) to the mission reward pool successfully!`,
         count: lines.length,
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi nhập mã vào kho.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error importing codes into pool.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -149,7 +149,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -157,7 +157,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -172,7 +172,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         .run();
       await invalidateMissionEdgeCache(request);
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã xóa mã khả dụng khỏi kho.' }),
+        JSON.stringify({ success: true, message: 'Removed available code from pool.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
@@ -183,18 +183,18 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         .run();
       await invalidateMissionEdgeCache(request);
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã xóa toàn bộ mã chưa phát trong kho của nhiệm vụ.' }),
+        JSON.stringify({ success: true, message: 'Cleared all unassigned codes from the mission pool.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu tham số id hoặc mission_id + clear_available.' }),
+      JSON.stringify({ success: false, message: 'Requires id or mission_id + clear_available parameter.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa mã trong kho.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting codes from pool.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

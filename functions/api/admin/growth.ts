@@ -22,7 +22,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/growth
- * Đọc cấu hình tăng trưởng & viral từ Cloudflare D1
+ * Read growth & viral configuration from Cloudflare D1
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'GROWTH_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GROWTH_FULL hoặc STORE_FULL' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: GROWTH_FULL or STORE_FULL permission required' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -59,7 +59,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (error: any) {
     console.error('[Admin Growth GET Error]:', error);
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy cấu hình tăng trưởng: ' + (error?.message || String(error)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching growth configuration: ' + (error?.message || String(error)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -67,7 +67,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/growth
- * Cập nhật cấu hình tăng trưởng & viral (cho phép partial update)
+ * Update growth & viral configuration (supports partial updates)
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -83,7 +83,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'GROWTH_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GROWTH_FULL hoặc STORE_FULL' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: GROWTH_FULL or STORE_FULL permission required' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -95,7 +95,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Payload không hợp lệ (yêu cầu JSON format).' }),
+        JSON.stringify({ success: false, error: 'Invalid payload (JSON format required).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -103,7 +103,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const payload = body.config || body.data || body;
     if (!payload || typeof payload !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Dữ liệu cấu hình không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid configuration data.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -135,7 +135,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật cấu hình tăng trưởng & viral thành công.',
+        message: 'Updated growth & viral configuration successfully.',
         config: mergedConfig,
         data: mergedConfig,
       }),
@@ -144,7 +144,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   } catch (error: any) {
     console.error('[Admin Growth PUT Error]:', error);
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật cấu hình tăng trưởng: ' + (error?.message || String(error)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating growth configuration: ' + (error?.message || String(error)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -36,7 +36,7 @@ async function verifyStepUpForPaymentToggle(
         ok: false,
         status: 403,
         code: 'STEP_UP_AUTH_REQUIRED',
-        error: 'Bật công tắc Thanh toán hoặc tăng hạn mức yêu cầu xác nhận mật khẩu tài khoản hiện tại.',
+        error: 'Enabling Payment access or raising spending limits requires confirming your current account password.',
       };
     }
     const pepper = String(env?.PASSWORD_PEPPER || '').trim();
@@ -63,13 +63,13 @@ async function verifyStepUpForPaymentToggle(
         ok: false,
         status: 401,
         code: 'INVALID_PASSWORD',
-        error: 'Mật khẩu xác nhận không chính xác. Không thể bật quyền Thanh toán cho Khóa API.',
+        error: 'Confirmation password is incorrect. Unable to enable Payment access for this API key.',
       };
     }
     return { ok: true };
   }
 
-  // Tài khoản đăng nhập Google OAuth (không có mật khẩu nội bộ): yêu cầu khớp email + cụm từ xác nhận tường minh
+  // Google OAuth account (no local password): requires matching account email + explicit confirmation phrase
   const memberEmail = String(member?.email || '').trim().toLowerCase();
   const confirmEmail = String(body?.oauth_confirm_email || '').trim().toLowerCase();
   const confirmPhrase = String(body?.confirm_phrase || '').trim().toUpperCase();
@@ -78,7 +78,7 @@ async function verifyStepUpForPaymentToggle(
       ok: false,
       status: 403,
       code: 'STEP_UP_AUTH_REQUIRED',
-      error: 'Tài khoản OAuth cần nhập đúng email tài khoản và cụm từ xác nhận "ENABLE_PAYMENT" để bật quyền Thanh toán.',
+      error: 'OAuth accounts must provide the exact account email and confirmation phrase "ENABLE_PAYMENT" to enable Payment access.',
     };
   }
   return { ok: true };
@@ -90,7 +90,7 @@ export async function onRequestOptions() {
 
 /**
  * PUT /api/user/ai-keys/:id
- * Cập nhật tên, gia hạn ngày hết hạn, cấu hình quyền, hạn mức ví, giới hạn thiết bị
+ * Update key name, expiry date, scopes, wallet limits, and device cap
  */
 export async function onRequestPut(context: {
   request: Request;
@@ -100,7 +100,7 @@ export async function onRequestPut(context: {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -114,7 +114,7 @@ export async function onRequestPut(context: {
         JSON.stringify({
           success: false,
           code: 'API_KEY_CANNOT_SELF_MANAGE',
-          error: 'Khóa API cá nhân không thể tự bật quyền thanh toán hoặc tự thay đổi cấu hình khóa.',
+          error: 'Personal API keys cannot enable payment access or modify key configuration.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -122,14 +122,14 @@ export async function onRequestPut(context: {
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
     if (auth.authType === 'USER_AI_KEY') {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'API_KEY_CANNOT_SELF_MANAGE',
-          error: 'Khóa API cá nhân không thể tự bật quyền thanh toán hoặc tự thay đổi cấu hình khóa.',
+          error: 'Personal API keys cannot enable payment access or modify key configuration.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -142,22 +142,22 @@ export async function onRequestPut(context: {
       .first<UserAiApiKeyRecord>();
 
     if (!current) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy khóa hoặc bạn không có quyền thao tác.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'API key not found or you do not have permission to modify it.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (!current.is_active || current.revoked_at) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa này đã bị thu hồi trước đó, không thể chỉnh sửa.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'This key was already revoked and cannot be modified.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const body: any = await request.json().catch(() => ({}));
 
-    // Cập nhật tên nếu có
+    // Update name if provided
     let newName = current.name;
     if (typeof body.name === 'string' && body.name.trim().length >= 2) {
       newName = body.name.trim().slice(0, 60);
     }
 
-    // Gia hạn nếu có
+    // Extend expiry if provided
     let newExpiresAt = current.expires_at;
     if (body.expires_at !== undefined) {
       if (body.expires_at === null || body.expires_at === '') {
@@ -170,7 +170,7 @@ export async function onRequestPut(context: {
       }
     }
 
-    // Giới hạn thiết bị & ngưỡng tín nhiệm người bán tối thiểu (Chặng 3.2 + P0: mặc định 1, linh hoạt 1..50)
+    // Device limit & minimum seller trust score (Phase 3.2 + P0: default 1, range 1..50)
     let newMaxDevices = current.max_devices;
     if (body.max_devices !== undefined) {
       const parsedMaxDevices = parseInt(String(body.max_devices ?? ''), 10);
@@ -181,7 +181,7 @@ export async function onRequestPut(context: {
       newMinSellerTrustScore = Math.max(0, Math.min(100, Math.floor(Number(body.min_seller_trust_score) || 0)));
     }
 
-    // Scopes (12 quyền phi-thanh-toán)
+    // Scopes (12 non-payment permissions)
     let newScopes = current.scopes;
     if (Array.isArray(body.scopes)) {
       if (body.scopes.includes('full_account') || body.scopes.includes('*')) {
@@ -192,7 +192,7 @@ export async function onRequestPut(context: {
       }
     }
 
-    // Quyền Thanh Toán & Hạn mức (Bật thủ công có xác minh Step-Up Auth)
+    // Payment access & limits (manual opt-in with Step-Up Auth)
     const prevWallet = parseUserAiWalletPermissions(current.wallet_permissions);
     let nextWallet: UserAiWalletPermissions = { ...prevWallet };
 
@@ -334,7 +334,7 @@ export async function onRequestPut(context: {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Cập nhật cấu hình Khóa API cá nhân thành công!',
+        message: 'Personal API key settings updated successfully!',
         wallet_permissions: nextWallet,
         daily_spend_limit: newDailySpendLimit,
         daily_withdraw_limit: newDailyWithdrawLimit,
@@ -349,13 +349,13 @@ export async function onRequestPut(context: {
 
 /**
  * DELETE /api/user/ai-keys/:id
- * Thu hồi khóa AI ngay lập tức (Nhóm 1)
+ * Revoke personal AI key immediately (Group 1)
  */
 export async function onRequestDelete(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const keyId = params.id as string;
@@ -364,18 +364,18 @@ export async function onRequestDelete(context: { request: Request; params: any; 
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự thu hồi khóa.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Personal API keys cannot revoke keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
     if (auth.authType === 'USER_AI_KEY') {
       return new Response(
-        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự thu hồi khóa.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Personal API keys cannot revoke keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -394,10 +394,10 @@ export async function onRequestDelete(context: { request: Request; params: any; 
 
     const changes = res?.meta?.changes || 0;
     if (changes === 0) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa không tồn tại hoặc đã bị thu hồi trước đó.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'API key does not exist or has already been revoked.' }), { status: 404, headers: CORS_HEADERS });
     }
 
-    return new Response(JSON.stringify({ success: true, message: 'Đã thu hồi Khóa API AI thành công. Khóa đã bị vô hiệu hóa tức thì!' }), { headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: true, message: 'Personal AI API key revoked successfully. The key is now immediately disabled!' }), { headers: CORS_HEADERS });
   } catch (err: any) {
     return new Response(JSON.stringify({ success: false, error: String(err?.message || err) }), { status: 500, headers: CORS_HEADERS });
   }

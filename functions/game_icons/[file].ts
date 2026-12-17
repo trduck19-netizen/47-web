@@ -2,10 +2,10 @@
  * Cloudflare Pages Functions - Direct Game Icon Serving Endpoint
  * Route: /game_icons/[file]
  * 
- * Đảm bảo 100% hình ảnh icon game được phân phối trơn tru:
- * 1. Kiểm tra Edge Cache
- * 2. Thử Static Assets trước (560+ game sẵn có)
- * 3. Nếu 404, nạp từ D1 bảng uploaded_game_icons
+ * Ensures reliable game icon image delivery:
+ * 1. Check Edge Cache
+ * 2. Query D1 uploaded_game_icons override table
+ * 3. Fall back to Static Assets if not found in D1
  */
 
 import {
@@ -54,7 +54,7 @@ export const onRequestGet = async (context: {
   const { request, env, params, waitUntil } = context;
   const filename = (params.file || '').trim();
 
-  // Chống path traversal
+  // Prevent path traversal
   if (
     !filename ||
     filename.includes('..') ||
@@ -78,7 +78,7 @@ export const onRequestGet = async (context: {
     }
   }
 
-  // 1. Kiểm tra Cloudflare Edge Cache (bỏ qua nếu client yêu cầu làm mới ?nocache/?fresh hoặc Cache-Control: no-cache)
+  // 1. Check Cloudflare Edge Cache (bypass when client requests ?nocache/?fresh or Cache-Control: no-cache)
   const urlObj = new URL(request.url);
   const bypassCache = urlObj.searchParams.has('nocache') ||
                       urlObj.searchParams.has('fresh') ||
@@ -94,11 +94,11 @@ export const onRequestGet = async (context: {
     } catch {}
   }
 
-  // 2. Tra cứu D1 bảng uploaded_game_icons trước (Ưu tiên cập nhật mới nhất từ D1 override file tĩnh cũ)
-  // Ngoại lệ phòng thủ: idle-cat-gunner đã có bản nén tĩnh tối ưu 24.4 KiB trong Edge Assets, bỏ qua bản D1 cũ nặng 275 KiB
+  // 2. Check D1 uploaded_game_icons first (latest uploaded icon overrides older static assets)
+  // Defensive exception: idle-cat-gunner has an optimized 24.4 KiB static Edge Asset; skip the legacy 275 KiB D1 copy
   if (env.DB && baseSlug !== 'idle-cat-gunner') {
     try {
-      // Nếu là thumb, CHỈ tìm chính xác slug thumbnail trong D1, KHÔNG fallback sang file gốc baseSlug
+      // For thumbnails, match the exact thumbnail slug in D1 ONLY without falling back to baseSlug
       const row: any = isThumb
         ? await env.DB.prepare('SELECT content_type, image_base64, size_bytes FROM uploaded_game_icons WHERE slug = ? LIMIT 1').bind(slug).first()
         : await env.DB.prepare('SELECT content_type, image_base64, size_bytes FROM uploaded_game_icons WHERE slug = ? OR slug = ? LIMIT 1').bind(slug, baseSlug).first();
@@ -138,12 +138,12 @@ export const onRequestGet = async (context: {
         return iconResponse;
       }
     } catch (err) {
-      console.warn('[GameIconFunction] Lỗi đọc D1:', err);
+      console.warn('[GameIconFunction] D1 read error:', err);
     }
   }
 
-  // 3. Nếu chưa có trong D1, thử nạp từ static assets (BẮT BUỘC kiểm content-type image/* để chặn SPA fallback 200 text/html)
-  // Đồng thời lưu Edge Cache (cache.put) để các lượt tải tiếp theo HIT trực tiếp CDN (0 truy vấn D1!)
+  // 3. If not in D1, try static assets (MUST verify image/* content-type to block 200 text/html SPA fallback)
+  // Store in Edge Cache (cache.put) so subsequent hits serve directly from CDN with 0 D1 reads
   const cacheAndReturnStaticIcon = (rawRes: Response, sourceTag: string): Response => {
     const headers = new Headers(rawRes.headers);
     headers.set('Access-Control-Allow-Origin', '*');
@@ -165,7 +165,7 @@ export const onRequestGet = async (context: {
         return cacheAndReturnStaticIcon(assetRes, 'static-asset');
       }
 
-      // Fallback 3a: Nếu yêu cầu -thumb-256.webp mà chưa có trong assets, thử -thumb.webp (128px nhẹ)
+      // Fallback 3a: If -thumb-256.webp is missing in static assets, try -thumb.webp (lightweight 128px)
       if (filename.toLowerCase().endsWith('-thumb-256.webp')) {
         const thumbUrl = new URL(request.url);
         thumbUrl.pathname = `/game_icons/${baseSlug}-thumb.webp`;
@@ -175,7 +175,7 @@ export const onRequestGet = async (context: {
         }
       }
 
-      // Fallback 3b: Nếu yêu cầu .jpg / .jpeg / .png mà không có trong assets, tự động nạp bản .webp tương ứng
+      // Fallback 3b: If .jpg / .jpeg / .png is missing in static assets, serve the corresponding .webp
       if (/\.(jpg|jpeg|png)$/i.test(filename)) {
         const webpUrl = new URL(request.url);
         webpUrl.pathname = `/game_icons/${baseSlug}.webp`;

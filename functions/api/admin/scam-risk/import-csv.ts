@@ -32,7 +32,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -116,7 +116,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi import CSV dữ liệu cảnh báo lừa đảo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to import scam risk CSV data.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

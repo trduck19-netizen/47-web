@@ -22,7 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!mission) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy nhiệm vụ.' }),
+        JSON.stringify({ success: false, message: 'Mission not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -59,7 +59,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         const walletEnabled = (await readPlatformWalletEnabledStrict(env.DB)).enabled;
         if (!walletEnabled) {
           return new Response(
-            JSON.stringify({ success: false, message: 'Không tìm thấy nhiệm vụ.' }),
+            JSON.stringify({ success: false, message: 'Mission not found.' }),
             { status: 404, headers: CORS_HEADERS }
           );
         }
@@ -164,7 +164,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi lấy chi tiết nhiệm vụ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading mission details.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -177,7 +177,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -185,7 +185,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -196,7 +196,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy nhiệm vụ để cập nhật.' }),
+        JSON.stringify({ success: false, message: 'Mission not found for update.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -289,12 +289,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     await invalidateMissionEdgeCache(request);
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Cập nhật nhiệm vụ thành công!' }),
+      JSON.stringify({ success: true, message: 'Mission updated successfully!' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi cập nhật nhiệm vụ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating mission.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -307,7 +307,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -315,7 +315,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -326,7 +326,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Nhiệm vụ không tồn tại.' }),
+        JSON.stringify({ success: false, message: 'Mission does not exist.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -334,7 +334,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url);
     const isForce = url.searchParams.get('force') === 'true';
 
-    // Rule: Chỉ xóa được khi chưa có ai nộp bài, trừ khi có cờ ?force=true
+    // Rule: Only allow deletion when no submissions exist unless ?force=true is passed
     const subCountRow = await env.DB.prepare(
       'SELECT COUNT(*) as cnt FROM mission_submissions WHERE mission_id = ?'
     )
@@ -356,12 +356,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const adminActor = `ADMIN:${adminCheck.adminName || adminCheck.adminId || 'Admin'}`;
 
-    // 1. Đồng bộ lưu mission_title vào toàn bộ nhật ký cũ của nhiệm vụ này trước khi xóa hàng missions
+    // 1. Persist mission_title on all existing audit logs for this mission before deleting the missions row
     await env.DB.prepare(
       "UPDATE mission_audit_logs SET mission_title = ? WHERE mission_id = ? AND (mission_title IS NULL OR mission_title = '')"
     ).bind(existing.title || '', missionId).run().catch(() => {});
 
-    // 2. Ghi nhận hành động xóa vào nhật ký kiểm tra bất biến
+    // 2. Record deletion action in immutable audit log
     await env.DB.prepare(`
       INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
       VALUES (?, ?, ?, '', '', 'MISSION_DELETED', ?, ?, ?)
@@ -370,23 +370,23 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       missionId,
       existing.title || '',
       adminActor,
-      `Xóa nhiệm vụ (isForce=${isForce}, subCount=${subCount})`,
+      `Deleted mission (isForce=${isForce}, subCount=${subCount})`,
       nowIso
     ).run().catch(() => {});
 
-    // 2.1 Ghi nhận vào Tombstone & Deleted Records History chống hồi sinh
+    // 2.1 Record in Tombstone & Deleted Records History to prevent resurrection
     await recordSoftDelete(env.DB, {
       recordType: 'mission',
       recordId: missionId,
       recordSlug: existing.slug || missionId,
       title: existing.title || '',
       deletedBy: adminActor,
-      reason: `Xóa nhiệm vụ (isForce=${isForce}, subCount=${subCount})`,
+      reason: `Deleted mission (isForce=${isForce}, subCount=${subCount})`,
       originalPayload: existing,
     }).catch(() => {});
 
-    // 3. Xóa toàn diện chỉ xóa: kho mã (pools), bài nộp (submissions) và nhiệm vụ (missions).
-    // TUYỆT ĐỐI BẢO TỒN TOÀN BỘ NHẬT KÝ KIỂM TRA (mission_audit_logs) BẤT BIẾN!
+    // 3. Clean deletion removes only: reward pools, submissions, and mission record.
+    // STRICTLY PRESERVE ALL IMMUTABLE AUDIT LOGS (mission_audit_logs)!
     await env.DB.batch([
       env.DB.prepare('DELETE FROM mission_reward_pools WHERE mission_id = ?').bind(missionId),
       env.DB.prepare('DELETE FROM mission_submissions WHERE mission_id = ?').bind(missionId),
@@ -398,13 +398,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Xóa nhiệm vụ thành công! Toàn bộ nhật ký kiểm tra đã được lưu trữ bất biến an toàn.',
+        message: 'Mission deleted successfully! All audit logs have been safely preserved.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa nhiệm vụ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting mission.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

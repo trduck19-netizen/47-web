@@ -1,6 +1,6 @@
 -- Migration 0112: Hot-Query Performance Indexes, Cross-Table X402/SePay Unique Guard & Sourcing Bot external_url
 -- Safe, additive, idempotent DDL for Cloudflare D1 (`47webdanganh`).
--- Keep strictly in sync with `schema/d1_prod_schema.sql` and `scripts/verify-and-apply-d1-migrations.mjs` (Bộ 3 Đồng Bộ D1).
+-- Keep strictly in sync with `schema/d1_prod_schema.sql` and `scripts/verify-and-apply-d1-migrations.mjs` (D1 Sync Trio).
 
 -- 1. Sourcing Bot EXTERNAL_LINK support (`[P1-28]`)
 ALTER TABLE seller_sourcing_candidates ADD COLUMN external_url TEXT DEFAULT NULL;

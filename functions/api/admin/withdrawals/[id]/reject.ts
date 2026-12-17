@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,14 +35,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     if (!withdrawalId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Missing withdrawal request ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -53,14 +53,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!item) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Withdrawal request not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (item.status === 'PAID' || item.status === 'REJECTED') {
       return new Response(
-        JSON.stringify({ success: false, error: `Yêu cầu rút đang ở trạng thái ${item.status}, không thể từ chối.` }),
+        JSON.stringify({ success: false, error: `Withdrawal request is in ${item.status} status and cannot be rejected.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -70,7 +70,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!rejectReason) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Lý do từ chối là bắt buộc để thông báo cho người bán.' }),
+        JSON.stringify({ success: false, error: 'A rejection reason is required to notify the seller.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const amountToRefund = Number(item.amount_core) || 0;
 
-    // Hoàn trả nguyên tử số tiền tạm khóa về lại available_balance_core của gian hàng (§8)
+    // Atomically refund held withdrawal amount back to store available_balance_core (§8)
     try {
       await env.DB.batch([
         env.DB.prepare(`
@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       if (/malformed JSON/i.test(String(batchErr?.message || batchErr || ''))) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Yêu cầu rút tiền này đã được xử lý hoặc từ chối đồng thời trước đó.' }),
+          JSON.stringify({ success: false, error: 'This withdrawal request was already processed or rejected concurrently.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -143,14 +143,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã từ chối yêu cầu rút tiền và hoàn lại ${amountToRefund.toLocaleString('vi-VN')} Core về số dư khả dụng của gian hàng.`,
+        message: `Rejected withdrawal request and refunded ${amountToRefund.toLocaleString('vi-VN')} Core back to store available balance.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     console.error('[rejectWithdrawal error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

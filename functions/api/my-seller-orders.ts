@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Tủ mã đã mua của khách hàng (§6.3)
+// GET: Customer purchased code vault (§6.3)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -28,7 +28,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng đăng nhập tài khoản hợp lệ để xem tủ mã đã mua.' }),
+        JSON.stringify({ success: false, error: 'Please sign in with a valid account to view your purchased codes.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -139,7 +139,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

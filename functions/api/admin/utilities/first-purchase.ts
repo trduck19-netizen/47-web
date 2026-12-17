@@ -35,12 +35,12 @@ async function authenticateAdmin(request: Request, env: Env): Promise<{ authoriz
   if (adminCheck.authorized) {
     return { authorized: true };
   }
-  return { authorized: false, error: adminCheck.error || 'Unauthorized: Yêu cầu khóa quản trị hợp lệ.' };
+  return { authorized: false, error: adminCheck.error || 'Unauthorized: Valid administrator key required.' };
 }
 
 /**
  * GET /api/admin/utilities/first-purchase
- * Danh sách toàn bộ tiện ích kèm 3 cờ: first_purchase_enabled, first_purchase_price, first_purchase_max_price
+ * List all utilities with 3 flags: first_purchase_enabled, first_purchase_price, first_purchase_max_price
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cơ sở dữ liệu Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -107,7 +107,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ khi lấy danh sách ưu đãi tiện ích.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Server error while fetching utility first-purchase offers.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -115,7 +115,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/utilities/first-purchase/:id
- * Cập nhật 3 cờ của 1 tiện ích: first_purchase_enabled, first_purchase_price, first_purchase_max_price
+ * Update 3 first-purchase flags for a utility: first_purchase_enabled, first_purchase_price, first_purchase_max_price
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cơ sở dữ liệu Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -153,7 +153,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã tiện ích (id).' }),
+        JSON.stringify({ success: false, error: 'Missing utility ID (id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -163,12 +163,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Dữ liệu yêu cầu không hợp lệ (JSON format required).' }),
+        JSON.stringify({ success: false, error: 'Invalid request payload (JSON format required).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Tìm bản ghi hiện tại trong bảng utilities hoặc fallback
+    // 1. Find existing record in utilities table or fallback
     let existing = await env.DB.prepare(
       'SELECT * FROM utilities WHERE id = ? LIMIT 1'
     ).bind(targetId).first<any>();
@@ -176,7 +176,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (!existing) {
       const fbItem = (fallbackUtilitiesData as any[]).find((u: any) => u && u.id === targetId);
       if (fbItem) {
-        // Chèn vào DB nếu chưa có dòng trong bảng utilities
+        // Insert into DB if row does not yet exist in utilities table
         await env.DB.prepare(`
           INSERT INTO utilities (
             id, title, original_price, discount_percent, current_price, stock_quantity, sold_count, is_active,
@@ -198,12 +198,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy tiện ích có mã "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Utility with ID "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Phân giải các trường mới (giữ nguyên trường không được gửi lên)
+    // 2. Resolve updated fields (preserve omitted fields)
     let newEnabled: number = existing.first_purchase_enabled !== null && existing.first_purchase_enabled !== undefined
       ? (existing.first_purchase_enabled === 1 || existing.first_purchase_enabled === true || String(existing.first_purchase_enabled) === '1' ? 1 : 0)
       : 0;
@@ -238,7 +238,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3. Cập nhật bảng utilities trong SQLite D1
+    // 3. Update utilities table in D1 SQLite
     try {
       await env.DB.prepare(`
         UPDATE utilities
@@ -264,7 +264,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4. Đồng bộ vào setting wcg_admin_utilities_v4 trong D1 (nếu có)
+    // 4. Sync to wcg_admin_utilities_v4 setting in D1 (if present)
     try {
       const savedUtilsRaw = await getSettingD1(env.DB, 'wcg_admin_utilities_v4').catch(() => null);
       if (Array.isArray(savedUtilsRaw)) {
@@ -289,7 +289,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       console.warn('[utilities/first-purchase update setting error]', e);
     }
 
-    // 5. Trả về bản ghi sau khi sửa
+    // 5. Return updated record
     const updatedRecord = await env.DB.prepare(
       'SELECT * FROM utilities WHERE id = ? LIMIT 1'
     ).bind(targetId).first<any>();
@@ -308,14 +308,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật ưu đãi mua lần đầu cho tiện ích "${updatedRecord.title}".`,
+        message: `Updated first-purchase offer for utility "${updatedRecord.title}".`,
         utility: resultUtility,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ khi cập nhật ưu đãi tiện ích.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Server error while updating utility first-purchase offer.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

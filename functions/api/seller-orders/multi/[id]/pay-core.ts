@@ -211,7 +211,7 @@ async function compensateDebitedAttempt(params: {
 
     const compStmts: any[] = [];
 
-    // 0. Rào NOT NULL chủ sở hữu lease: nếu Reaper/request khác đã chiếm lease_owner_token thì rollback toàn batch!
+    // 0. Lease-owner NOT NULL guard: if the Reaper or another request took lease_owner_token, roll back the entire batch!
     if (ownerToken) {
       compStmts.push(
         db
@@ -225,7 +225,7 @@ async function compensateDebitedAttempt(params: {
       );
     }
 
-    // 1. Nhả toàn bộ mã đã chuyển SOLD về lại RESERVED cho các đơn con kênh CORE (tuyệt đối KHÔNG chạm đơn anh em DIRECT_* đã PAID)
+    // 1. Revert all SOLD codes back to RESERVED for CORE child orders (NEVER touch sibling DIRECT_* orders that are already PAID)
     const coreSiblingOrders = childOrders.filter((co: any) => {
       const ch = String(co?.payment_channel || 'CORE').toUpperCase();
       return (
@@ -258,7 +258,7 @@ async function compensateDebitedAttempt(params: {
       );
     }
 
-    // 2. Hoàn tiền Core đúng 1 lần duy nhất (chống double-refund bằng kiểm tra compensated_at IS NULL + refund tx ID)
+    // 2. Refund Core Wallet exactly once (prevent double-refund via compensated_at IS NULL check + deterministic refund tx ID)
     const refundTxId = `wtx_core_refund_${attemptId}`;
     let alreadyRefunded = Boolean(attempt.compensated_at);
     if (!alreadyRefunded && hasWalletTx) {
@@ -294,14 +294,14 @@ async function compensateDebitedAttempt(params: {
           amount: amountToRefund,
           balanceBefore: balBefore,
           balanceAfter: balAfter,
-          description: `Hoàn tiền tự động do lỗi giao đơn đa gian hàng (${parentOrderId})`,
+          description: `Automatic refund due to multi-store order delivery error (${parentOrderId})`,
           createdAt: nowIso,
         });
         if (refStmt) compStmts.push(refStmt);
       }
     }
 
-    // Đánh dấu mốc compensated_at trước bước nhả voucher để retry không bao giờ hoàn tiền 2 lần
+    // Stamp compensated_at before releasing vouchers so retries can never refund twice
     compStmts.push(
       ownerToken
         ? db
@@ -322,8 +322,8 @@ async function compensateDebitedAttempt(params: {
 
     await db.batch(compStmts);
 
-    // 3+4. Nhả mã voucher + chốt COMPENSATED + khôi phục đơn cha nguyên tử trong 1 db.batch() duy nhất (Muse M1).
-    // Nếu lỗi tạm thời: giữ nguyên status = COMPENSATING + compensated_at (không hoàn tiền lần 2) để Reaper thử lại!
+    // 3+4. Release vouchers + mark COMPENSATED + restore parent order atomically in a single db.batch() (Muse M1).
+    // On transient error: keep status = COMPENSATING + compensated_at (never refund twice) so the Reaper can retry!
     const vr = await releasePlatformVoucherAtomic(db, {
       parentOrderId,
       voucherCode: attempt.voucher_code,
@@ -354,7 +354,7 @@ async function compensateDebitedAttempt(params: {
     return { ok: true };
   } catch (compErr: any) {
     const compMsg = String(compErr?.message || 'Compensation failed').slice(0, 500);
-    // Tuyệt đối không ghi đè trạng thái kết thúc (SETTLED / COMPENSATED) và bắt buộc khớp lease_owner_token!
+    // Never overwrite terminal states (SETTLED / COMPENSATED) and strictly require matching lease_owner_token!
     const currentAtt = await db
       .prepare('SELECT status, lease_owner_token FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
       .bind(attemptId)
@@ -393,16 +393,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
-    // 1. ISSUE-424: Xác thực người mua (401) TRƯỚC công tắc Ví Sàn (503) & schema/expiry
+    // 1. ISSUE-424: Authenticate buyer (401) BEFORE Platform Wallet switch (503) & schema/expiry checks
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để thanh toán đơn hàng bằng ví Core.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to pay for this order using Core Wallet.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -436,7 +436,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const walletTxCols = await getWalletTransactionColumns(env.DB);
     const hasWalletTx = walletTxCols.size > 0;
 
-    // 2. Tìm đơn cha
+    // 2. Look up parent order
     let parentOrder = await env.DB.prepare(`
       SELECT * FROM seller_parent_orders
       WHERE (id = ? OR parent_order_code = ?) AND deleted_at IS NULL
@@ -445,14 +445,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!parentOrder) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng đa gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Multi-store order not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (parentOrder.buyer_member_id !== buyer.id) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn không có quyền thanh toán đơn hàng này.' }),
+        JSON.stringify({ success: false, error: 'You do not have permission to pay for this order.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -543,7 +543,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         };
       });
 
-    // Helper Pha 4: Ghi sổ cái HOLD + Trợ giá Mã Sàn + Daily Billing IDEMPOTENT -> SETTLED
+    // Phase 4 helper: Record HOLD ledger + Platform Voucher subsidy + idempotent Daily Billing -> SETTLED
     const finalizeHoldAndSettle = async (
       attemptRow: any,
       settledChildren: any[],
@@ -572,7 +572,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           platformDiscountCore: platDiscountCore,
           grossAmountCore: grossSum,
           netAmountCore: paidTotalCore,
-          note: `Trợ giá Mã Sàn ${platVoucherCode} (Giỏ Core ${parentOrder.parent_order_code || parentOrder.id})`,
+          note: `Platform Voucher subsidy ${platVoucherCode} (Core cart ${parentOrder.parent_order_code || parentOrder.id})`,
         }).catch((e) => console.warn('[payCore] Platform subsidy ledger warning:', e?.message));
       }
 
@@ -590,8 +590,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
         const isPhys = co.product_type === 'physical';
         const holdNote = isPhys
-          ? `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng vật lý đơn con ${co.order_code} (Bảo chứng 168h, phí sàn 2%)`
-          : `Thanh toán giỏ đa gian hàng bằng ví Core: Hàng số đơn con ${co.order_code} (Bảo chứng ${Number(co.warranty_hours) || 48}h, phí sàn 5%)`;
+          ? `Multi-store Core Wallet checkout: Physical child order ${co.order_code} (168h escrow, 2% platform fee)`
+          : `Multi-store Core Wallet checkout: Digital child order ${co.order_code} (${Number(co.warranty_hours) || 48}h escrow, 5% platform fee)`;
 
         const ledgerRes = await recordLedgerTransaction(env.DB, {
           sellerId: co.seller_id,
@@ -619,7 +619,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               success: false,
               code: 'HOLD_LEDGER_RETRY_REQUIRED',
               recoverable: true,
-              error: `Đơn hàng đã chốt PAID nhưng ghi sổ cái HOLD gặp lỗi tạm thời (${errMsg}). Vui lòng thử lại để hoàn tất đồng bộ sổ cái mà không trừ tiền thêm.`,
+              error: `Order is already marked PAID, but recording the HOLD ledger hit a transient error (${errMsg}). Please retry to finish ledger sync without any extra debit.`,
             }),
             { status: 500, headers: CORS_HEADERS }
           );
@@ -700,8 +700,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const { isWebPushConfigured, sendWebPushToMember } = await import('../../../../services/web_push_vapid_service');
           if (isWebPushConfigured(env) && buyer?.id) {
             const pushTask = sendWebPushToMember(env.DB, env, String(buyer.id), {
-              title: 'Thanh toán Ví Core thành công',
-              body: `Đơn ${parentOrder.parent_order_code || parentOrder.id} đã hoàn tất (${settledChildren.length} mục).`,
+              title: 'Core Wallet payment successful',
+              body: `Order ${parentOrder.parent_order_code || parentOrder.id} completed (${settledChildren.length} items).`,
               url: '/orders',
               tag: `order-core-${parentOrder.id}`,
             }).catch(() => {});
@@ -751,7 +751,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Thanh toán thành công ${settledChildren.length} đơn hàng qua Ví Core!`,
+          message: `Successfully paid ${settledChildren.length} order(s) via Core Wallet!`,
           parent_order_id: parentOrder.id,
           parent_order_code: parentOrder.parent_order_code,
           attempt_id: attemptRow.id,
@@ -770,7 +770,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     };
 
-    // Helper Pha 3: Giải mã kho + Chốt PAID / SOLD (AND status = 'RESERVED') + FULFILLED
+    // Phase 3 helper: Decrypt codes + commit PAID / SOLD (AND status = 'RESERVED') + FULFILLED
     const runPhase3Fulfill = async (
       attemptRow: any,
       pendingChildren: any[],
@@ -1066,7 +1066,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 );
 
                 if (reservedCode?.id) {
-                  // Koda §2: Bắt buộc guard AND status = 'RESERVED' chống chiếm mã sai trạng thái
+                  // Koda §2: Strictly enforce guard AND status = 'RESERVED' to prevent claiming a code in the wrong state
                   batchStatements.push(
                     env.DB.prepare(`
                       UPDATE seller_codes
@@ -1096,8 +1096,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
         }
 
-        // Chốt đơn cha từ PAYING_CORE -> PAID & đánh dấu attempt -> FULFILLED trong cùng batch
-        // Nếu bất kỳ mã kho nào mất trạng thái RESERVED HOẶC bất kỳ đơn con nào không chuyển sang CORE PAID/PROCESSING HOẶC mất quyền sở hữu lease_owner_token, ràng buộc tự hủy toàn bộ batch!
+        // Transition parent order from PAYING_CORE -> PAID & mark attempt -> FULFILLED in the same batch
+        // If any inventory code lost RESERVED status OR any child order failed to transition to CORE PAID/PROCESSING OR lease_owner_token was lost, the constraint aborts the entire batch!
         const phase3Owner = String(attemptRow.lease_owner_token || '').trim() || null;
         batchStatements.push(
           env.DB.prepare(`
@@ -1152,7 +1152,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         await env.DB.batch(batchStatements);
       } catch (fulfillErr: any) {
-        // Anti P1 #1 + Muse P1: Trước khi hoàn tiền, LUÔN đọc lại trạng thái & lease_owner_token thực tế trong D1!
+        // Anti P1 #1 + Muse P1: Before refunding, ALWAYS re-read actual status & lease_owner_token from D1!
         const recheckParent = await env.DB.prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
           .bind(parentOrder.id)
           .first<{ status?: string }>()
@@ -1167,7 +1167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           recheckAttempt?.status === 'FULFILLED' ||
           recheckAttempt?.status === 'SETTLED'
         ) {
-          // Commit đã thực sự thành công -> KHÔNG hoàn tiền! Tiến thẳng sang Pha 4 ghi HOLD idempotent!
+          // Commit actually succeeded -> DO NOT refund! Proceed directly to idempotent Phase 4 HOLD ledger recording!
           if (recheckAttempt?.status === 'DEBITED') {
             await env.DB.prepare(
               "UPDATE seller_core_payment_attempts SET status = 'FULFILLED', fulfilled_at = ?, updated_at = ? WHERE id = ? AND status = 'DEBITED'"
@@ -1194,18 +1194,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           recheckAttempt?.lease_owner_token &&
           String(recheckAttempt.lease_owner_token) !== expectedOwner
         ) {
-          // Đã mất lease cho Reaper hoặc luồng phục hồi mới hơn -> tuyệt đối KHÔNG hoàn tiền đè!
+          // Lost lease to the Reaper or a newer recovery flow -> NEVER overwrite with a duplicate refund!
           return new Response(
             JSON.stringify({
               success: false,
               code: 'ORDER_PAYMENT_IN_PROGRESS',
-              error: 'Phiên thanh toán đã được chuyển giao cho tiến trình phục hồi an toàn. Vui lòng kiểm tra lại đơn hàng.',
+              error: 'This payment session has been handed off to a safe recovery process. Please check your order again.',
             }),
             { status: 409, headers: CORS_HEADERS }
           );
         }
 
-        // Chưa commit & vẫn giữ quyền lease -> thực thi bù nguyên tử đầy đủ (nhả mã SOLD -> RESERVED + hoàn đơn + hoàn Core 1 lần + nhả voucher)
+        // Not committed & still holding lease -> execute full atomic compensation (revert SOLD -> RESERVED + restore order + refund Core once + release voucher)
         await compensateDebitedAttempt({
           db: env.DB,
           attempt: recheckAttempt || attemptRow,
@@ -1262,7 +1262,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     };
 
-    // 2B. Kiểm tra xem có phiên thanh toán dở dang cần tiếp tục / phục hồi không (Anti P1 #1)
+    // 2B. Check if there is an in-flight payment attempt to resume or recover (Anti P1 #1)
     const activeAttempt = await env.DB.prepare(`
       SELECT * FROM seller_core_payment_attempts
       WHERE parent_order_id = ? AND status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING')
@@ -1273,7 +1273,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const checkNowIso = new Date().toISOString();
 
     if (parentOrder.status === 'PAID' || parentOrder.status === 'COMPLETED') {
-      // Nếu đơn đã PAID nhưng còn attempt đang ở FULFILLED/DEBITED (lỗi lúc ghi HOLD lần trước) -> hoàn tất Pha 4 idempotent!
+      // If order is already PAID but an attempt remains FULFILLED/DEBITED (previous Phase 4 HOLD error) -> finish Phase 4 idempotently!
       if (activeAttempt && (activeAttempt.status === 'FULFILLED' || activeAttempt.status === 'DEBITED')) {
         const allChildren = await loadAllChildOrders();
         return await finalizeHoldAndSettle(
@@ -1287,7 +1287,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng này đã được thanh toán trước đó.' }),
+        JSON.stringify({ success: false, error: 'This order has already been paid.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -1303,11 +1303,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (parentOrder.status === 'PAYING_CORE') {
       if (!activeAttempt) {
-        // Trường hợp hiếm: PAYING_CORE không có attempt (legacy stuck) -> chỉ mở lại nếu quá 60s
+        // Edge case: PAYING_CORE with no attempt record (legacy stuck) -> only reopen after 60s
         const updatedMs = parentOrder.updated_at ? new Date(parentOrder.updated_at).getTime() : 0;
         if (updatedMs > 0 && Date.now() - updatedMs < CORE_PAY_LEASE_MS) {
           return new Response(
-            JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
+            JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'This order is currently being processed by another payment request.' }),
             { status: 409, headers: CORS_HEADERS }
           );
         }
@@ -1334,11 +1334,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         parentOrder = { ...parentOrder, status: refreshedParent?.status || 'PENDING_PAYMENT' };
       } else if (activeAttempt.lease_expires_at && activeAttempt.lease_expires_at > checkNowIso) {
         return new Response(
-          JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được xử lý thanh toán ở một yêu cầu khác.' }),
+          JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'This order is currently being processed by another payment request.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       } else {
-        // Lease đã hết hạn -> giành quyền phục hồi nguyên tử + cấp lease_owner_token mới (chống 2 retry / Reaper giành cùng lúc)
+        // Lease expired -> atomically claim recovery ownership & mint a new lease_owner_token (prevents concurrent retry/Reaper races)
         const renewedLeaseIso = new Date(Date.now() + CORE_PAY_LEASE_MS).toISOString();
         const takeoverOwnerToken = genCryptoId('cpay_own');
         const takeoverRes: any = await env.DB.prepare(`
@@ -1351,7 +1351,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         if (Number(takeoverRes?.meta?.changes || 0) !== 1) {
           return new Response(
-            JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được phục hồi bởi một yêu cầu khác.' }),
+            JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'This order is currently being recovered by another request.' }),
             { status: 409, headers: CORS_HEADERS }
           );
         }
@@ -1364,7 +1364,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const allChildren = await loadAllChildOrders();
 
         if (recoveredAttempt.status === 'LOCKED') {
-          // Dừng ngay sau lock (chưa trừ ví) -> nhả voucher + đóng attempt COMPENSATED + mở lại đơn NGUYÊN TỬ trong 1 db.batch()
+          // Stalled right after lock (wallet not yet debited) -> release voucher + mark COMPENSATED + reopen order ATOMICALLY in 1 db.batch()
           const vr = await releasePlatformVoucherAtomic(env.DB, {
             parentOrderId: parentOrder.id,
             voucherCode: recoveredAttempt.voucher_code,
@@ -1379,12 +1379,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           });
           if (vr.lostLease) {
             return new Response(
-              JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'Đơn hàng đang được phục hồi bởi một yêu cầu khác.' }),
+              JSON.stringify({ success: false, code: 'ORDER_PAYMENT_IN_PROGRESS', error: 'This order is currently being recovered by another request.' }),
               { status: 409, headers: CORS_HEADERS }
             );
           }
           if (!vr.ok) {
-            // Giữ LOCKED với hạn lease mở cho Reaper thử lại — TUYỆT ĐỐI KHÔNG đóng COMPENSATED khi nhả voucher lỗi!
+            // Keep LOCKED with an expired lease so the Reaper can retry — NEVER close as COMPENSATED when voucher release fails!
             await env.DB.prepare(
               `UPDATE seller_core_payment_attempts
                SET last_error = ?, lease_expires_at = ?, updated_at = ?
@@ -1397,14 +1397,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'VOUCHER_RELEASE_PENDING',
-                error: 'Chưa thể giải phóng lượt mã giảm giá từ lần thanh toán cũ. Hệ thống sẽ tự thử lại trong giây lát.',
+                error: 'Could not release voucher usage from the previous payment attempt yet. The system will retry automatically in a moment.',
               }),
               { status: 503, headers: CORS_HEADERS }
             );
           }
           parentOrder = { ...parentOrder, status: resolveRestoredParentStatus(allChildren) };
         } else if (recoveredAttempt.status === 'FULFILLED') {
-          // Đã chốt giao mã xong nhưng treo trước khi chốt SETTLED -> hoàn tất Pha 4
+          // Code fulfillment committed but stalled before SETTLED -> finish Phase 4
           await env.DB.prepare(
             "UPDATE seller_parent_orders SET status = 'PAID', updated_at = ? WHERE id = ? AND status = 'PAYING_CORE'"
           )
@@ -1421,7 +1421,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             true
           );
         } else if (recoveredAttempt.status === 'DEBITED') {
-          // Đã trừ ví -> kiểm tra xem các đơn con đã giao hay chưa trước khi quyết định tiếp tục Pha 3
+          // Wallet already debited -> check whether child orders were fulfilled before resuming Phase 3
           const stillPending = allChildren.filter((c: any) => c.status === 'PENDING_PAYMENT');
           if (stillPending.length === 0 && allChildren.length > 0) {
             await env.DB.batch([
@@ -1441,7 +1441,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               true
             );
           }
-          // Tiếp tục Pha 3 bằng chính attempt ĐÃ TRỪ TIỀN (không trừ ví lần 2!)
+          // Resume Phase 3 using the ALREADY-DEBITED attempt (never debit the wallet a second time!)
           return await runPhase3Fulfill(
             recoveredAttempt,
             stillPending,
@@ -1470,8 +1470,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 success: false,
                 code: compRes.lostLease ? 'ORDER_PAYMENT_IN_PROGRESS' : 'COMPENSATION_PENDING',
                 error: compRes.lostLease
-                  ? 'Đơn hàng đang được phục hồi bởi một yêu cầu khác.'
-                  : 'Đơn hàng đang hoàn tất hoàn tiền/giải phóng mã giảm giá từ lần thanh toán trước. Vui lòng thử lại sau giây lát.',
+                  ? 'This order is currently being recovered by another request.'
+                  : 'This order is finishing a refund/voucher release from a previous payment attempt. Please try again shortly.',
               }),
               { status: compRes.lostLease ? 409 : 503, headers: CORS_HEADERS }
             );
@@ -1483,12 +1483,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (parentOrder.status === 'EXPIRED' || parentOrder.status === 'CANCELLED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng đã hết hạn hoặc bị hủy.' }),
+        JSON.stringify({ success: false, error: 'This order has expired or been cancelled.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Tìm các đơn con còn chờ thanh toán (JOIN seller_products + seller_product_digital_configs lấy warranty_hours thật)
+    // 3. Fetch pending child orders (JOIN seller_products + seller_product_digital_configs for real warranty_hours)
     const childOrdersRes = await env.DB.prepare(`
       SELECT so.*, s.owner_member_id, s.name as seller_name, ${childSellerColsSql}, ${childProductColsSql}
       FROM seller_orders so
@@ -1500,7 +1500,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const childOrders = childOrdersRes?.results || [];
     if (childOrders.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không có đơn con nào cần thanh toán.' }),
+        JSON.stringify({ success: false, error: 'There are no pending child orders to pay.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -1510,13 +1510,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Bạn không thể tự mua sản phẩm của chính gian hàng mình ("${selfPurchaseOrder.seller_name || selfPurchaseOrder.seller_id}").`,
+          error: `You cannot purchase products from your own store ("${selfPurchaseOrder.seller_name || selfPurchaseOrder.seller_id}").`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 3.1 Hậu kiểm trạng thái sản phẩm, gian hàng, nguồn Affiliate và cổng rủi ro trước khi trừ Ví Core (BL-19 + BL-20)
+    // 3.1 Re-verify product, store, Affiliate source, and scam-risk gate before debiting Core Wallet (BL-19 + BL-20)
     const BLOCKED_PROD_STATUSES = new Set([
       'PENDING_REVIEW',
       'REJECTED',
@@ -1534,7 +1534,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PRODUCT_PAUSED_OR_UNAVAILABLE',
-            error: `Sản phẩm "${co.product_name || co.product_id}" hiện đã tạm ngưng hoặc không còn mở bán.`,
+            error: `Product "${co.product_name || co.product_id}" is currently suspended or no longer for sale.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1558,7 +1558,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-              error: expCheck.error || `Gian hàng "${co.seller_name || co.seller_id}" đã hết hạn sử dụng.`,
+              error: expCheck.error || `Store "${co.seller_name || co.seller_id}" subscription has expired.`,
               error_en: expCheck.error_en,
             }),
             { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -1570,7 +1570,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_UNAVAILABLE',
-            error: `Gian hàng "${co.seller_name || co.seller_id}" hiện đang tạm nghỉ hoặc ngừng hoạt động.`,
+            error: `Store "${co.seller_name || co.seller_id}" is currently on vacation or inactive.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1606,7 +1606,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'SUPPLIER_DISABLED',
-              error: `Sản phẩm gốc từ Nhà Cung Cấp của "${co.product_name || co.product_id}" đã tạm ngừng bán lại.`,
+              error: `The original Supplier product for "${co.product_name || co.product_id}" is no longer enabled for resale.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -1629,7 +1629,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'SUPPLIER_DISABLED',
-                error: `Gian hàng Nhà Cung Cấp của "${co.product_name || co.product_id}" hiện không mở bán.`,
+                error: `The Supplier store for "${co.product_name || co.product_id}" is not currently active.`,
               }),
               { status: 400, headers: CORS_HEADERS }
             );
@@ -1648,7 +1648,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 JSON.stringify({
                   success: false,
                   code: affListing.price_warning === 'ANTI_LOSS_PAUSED' ? 'ANTI_LOSS_PAUSED' : 'AFFILIATE_LISTING_PAUSED',
-                  error: `Sản phẩm bán lại "${co.product_name || co.product_id}" hiện đang tạm khóa hoặc ngừng kinh doanh.`,
+                  error: `Resale product "${co.product_name || co.product_id}" is currently paused or discontinued.`,
                 }),
                 { status: 400, headers: CORS_HEADERS }
               );
@@ -1663,7 +1663,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   JSON.stringify({
                     success: false,
                     code: 'PARTNERSHIP_NOT_APPROVED',
-                    error: `Liên kết bán lại của "${co.product_name || co.product_id}" không còn hiệu lực.`,
+                    error: `The resale partnership for "${co.product_name || co.product_id}" is no longer active.`,
                   }),
                   { status: 400, headers: CORS_HEADERS }
                 );
@@ -1736,7 +1736,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const effectivePlatDiscount = Math.min(rawEffectivePlatDiscount, totalBeforePlat);
     const totalToPay = Math.max(1, totalBeforePlat - effectivePlatDiscount);
 
-    // 3.95 Dry-run Quota Check TRƯỚC kiểm tra số dư ví (chống oracle 400 vs 403 dò số dư)
+    // 3.95 Dry-run Quota Check BEFORE wallet balance check (prevents 400 vs 403 balance probing oracle)
     const dryRunPayGuard = await enforceUserApiPaymentGuard(env.DB, auth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
@@ -1755,7 +1755,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 4. Kiểm tra số dư Core của khách trên bảng members (giữ nguyên SQL cho test race barrier)
+    // 4. Check buyer Core balance in members table (keep exact SQL for race barrier tests)
     const memberRow = await env.DB.prepare(`
       SELECT id, balance, email, username FROM members WHERE id = ? LIMIT 1
     `).bind(buyer.id).first<any>();
@@ -1774,14 +1774,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           canExposeBalance
             ? {
                 success: false,
-                error: `Số dư ví không đủ. Bạn có ${currentBalance.toLocaleString('vi-VN')} Core, cần ${totalToPay.toLocaleString('vi-VN')} Core (còn thiếu ${missing.toLocaleString('vi-VN')} Core).`,
+                error: `Insufficient wallet balance. You have ${currentBalance.toLocaleString('vi-VN')} Core, need ${totalToPay.toLocaleString('vi-VN')} Core (short by ${missing.toLocaleString('vi-VN')} Core).`,
                 current_balance: currentBalance,
                 required_balance: totalToPay,
                 missing_balance: missing,
               }
             : {
                 success: false,
-                error: 'Số dư ví không đủ để thanh toán đơn hàng này.',
+                error: 'Insufficient wallet balance to pay for this order.',
                 required_balance: totalToPay,
                 wallet_hidden: true,
               }
@@ -1834,7 +1834,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Mã sàn "${parentPlatCode}" không áp dụng cho sản phẩm nào trong phần thanh toán hiện tại.`,
+              error: `Platform voucher "${parentPlatCode}" does not apply to any product in the current payment.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -1853,7 +1853,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (!pvCheck.valid || !pvCheck.voucher) {
           await payGuard.releaseReservation();
           return new Response(
-            JSON.stringify({ success: false, error: pvCheck.error || `Mã sàn "${parentPlatCode}" không còn hợp lệ.` }),
+            JSON.stringify({ success: false, error: pvCheck.error || `Platform voucher "${parentPlatCode}" is no longer valid.` }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -1868,7 +1868,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (!pvClaim.ok) {
           await payGuard.releaseReservation();
           return new Response(
-            JSON.stringify({ success: false, error: pvClaim.error || `Không thể áp dụng mã sàn "${parentPlatCode}".` }),
+            JSON.stringify({ success: false, error: pvClaim.error || `Unable to apply platform voucher "${parentPlatCode}".` }),
             { status: 409, headers: CORS_HEADERS }
           );
         }
@@ -1898,7 +1898,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return { ok: true, released: false };
     };
 
-    // 5A. PHA 1 — Tạo bản ghi lần thanh toán bền vững (LOCKED + lease_owner_token) + Khóa đơn cha nguyên tử
+    // 5A. PHASE 1 — Create durable payment attempt (LOCKED + lease_owner_token) + atomically lock parent order
     const phase1ChildIds = childOrders.map((co: any) => String(co.id));
     const phase1Placeholders = phase1ChildIds.map(() => '?').join(', ');
     let lockChanges = 0;
@@ -1947,13 +1947,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await payGuard.releaseReservation();
       await releasePreLockVoucher();
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng đang được thanh toán hoặc đã thay đổi trạng thái ở yêu cầu song song.' }),
+        JSON.stringify({ success: false, error: 'This order is already being paid or changed status in a concurrent request.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
 
-    // 5B. PHA 2 — Trừ ví Core + Đánh dấu attempt DEBITED (yêu cầu khớp lease_owner_token) + Ghi wallet_transactions trong 1 db.batch()
-    // Rào NOT NULL trên seller_core_payment_attempts.status hủy sạch cả transaction nếu balance < totalToPay hoặc mất lease.
+    // 5B. PHASE 2 — Debit Core Wallet + mark attempt DEBITED (requires matching lease_owner_token) + log wallet_transactions in 1 db.batch()
+    // NOT NULL guard on seller_core_payment_attempts.status aborts the whole transaction if balance < totalToPay or lease was lost.
     const debitBatchStmts: any[] = [
       env.DB.prepare(`
         UPDATE seller_core_payment_attempts
@@ -1986,7 +1986,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         amount: -totalToPay,
         balanceBefore: currentBalance,
         balanceAfter: Math.max(0, currentBalance - totalToPay),
-        description: `Thanh toán đơn đa gian hàng ${parentOrder.parent_order_code || parentOrder.id}`,
+        description: `Multi-store order payment ${parentOrder.parent_order_code || parentOrder.id}`,
         createdAt: nowIso,
       });
       if (debitTxStmt) debitBatchStmts.push(debitTxStmt);
@@ -2001,7 +2001,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       debitSucceeded = attemptUpdated && memberUpdated;
     } catch (debitErr: any) {
       debitErrMessage = String(debitErr?.message || '');
-      // Phòng trường hợp lỗi mạng mơ hồ sau khi DB đã commit DEBITED -> đọc lại attempt trước khi kết luận!
+      // Guard against ambiguous network errors after DB already committed DEBITED -> re-read attempt before deciding!
       const recheck = await env.DB.prepare('SELECT status FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
         .bind(attemptId)
         .first<{ status?: string }>()
@@ -2015,7 +2015,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await payGuard.releaseReservation();
       const failIso = new Date().toISOString();
       const baseErr = (debitErrMessage || 'INSUFFICIENT_BALANCE_OR_RACE').slice(0, 500);
-      // Nhả voucher + đóng COMPENSATED + mở lại PENDING_PAYMENT nguyên tử trong 1 db.batch() duy nhất (Muse M1)
+      // Release voucher + close COMPENSATED + reopen PENDING_PAYMENT atomically in a single db.batch() (Muse M1)
       const vr = await releasePlatformVoucherAtomic(env.DB, {
         parentOrderId: parentOrder.id,
         voucherCode: voucherCodeVal,
@@ -2029,7 +2029,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso: failIso,
       });
       if (!vr.ok && !vr.lostLease) {
-        // TUYỆT ĐỐI KHÔNG đóng COMPENSATED khi nhả voucher thất bại: giữ LOCKED + hạn lease hết hạn để Reaper thử lại!
+        // NEVER mark COMPENSATED if voucher release fails: keep LOCKED with an expired lease so the Reaper can retry!
         await env.DB.prepare(`
           UPDATE seller_core_payment_attempts
           SET last_error = ?, lease_expires_at = ?, updated_at = ?
@@ -2047,14 +2047,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: !vr.ok && !vr.lostLease ? 'VOUCHER_RELEASE_PENDING' : isConstraintAbort ? 'INSUFFICIENT_BALANCE_RACE' : 'DEBIT_FAILED',
           voucher_release_pending: !vr.ok && !vr.lostLease,
           error: isConstraintAbort
-            ? 'Số dư không đủ hoặc có giao dịch khác thực hiện song song.'
-            : `Lỗi trừ số dư ví Core: ${debitErrMessage}`,
+            ? 'Insufficient balance or another concurrent transaction is in progress.'
+            : `Failed to debit Core Wallet balance: ${debitErrMessage}`,
         }),
         { status: !vr.ok && !vr.lostLease ? 500 : isConstraintAbort ? 409 : 500, headers: CORS_HEADERS }
       );
     }
 
-    // 5C. PHA 3 + PHA 4 — Giải mã kho, chốt PAID/SOLD (AND status='RESERVED') + Ghi HOLD idempotent -> SETTLED
+    // 5C. PHASE 3 + PHASE 4 — Decrypt codes, commit PAID/SOLD (AND status='RESERVED') + idempotent HOLD ledger -> SETTLED
     const attemptObj = {
       id: attemptId,
       parent_order_id: parentOrder.id,
@@ -2086,7 +2086,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Multi Seller Order Pay Core Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ khi thanh toán bằng Ví Core.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Server error while paying with Core Wallet.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

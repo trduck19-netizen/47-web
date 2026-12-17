@@ -46,7 +46,7 @@ async function requireUnlockedSeller(request: Request, env: Env, writeMode: bool
         JSON.stringify({
           success: false,
           code: 'SELLER_UNAUTHORIZED',
-          error: storeAuth.error || 'Vui lòng đăng nhập Cổng Người Bán.',
+          error: storeAuth.error || 'Please sign in to the Seller Portal.',
         }),
         { status: storeAuth.status || 401, headers: HEADERS }
       ),
@@ -60,7 +60,7 @@ async function requireUnlockedSeller(request: Request, env: Env, writeMode: bool
         JSON.stringify({
           success: false,
           code: 'INSUFFICIENT_SELLER_ROLE',
-          error: 'Chỉ Chủ gian hàng (OWNER) hoặc Quản lý Marketing (MARKETING) mới có quyền quản lý Kho Săn Giá.',
+          error: 'Only the Store Owner (OWNER) or Marketing Manager (MARKETING) can manage Deal Hunter inventory.',
         }),
         { status: 403, headers: HEADERS }
       ),
@@ -78,8 +78,8 @@ async function requireUnlockedSeller(request: Request, env: Env, writeMode: bool
             success: false,
             code: 'SELLER_DEAL_HUNTER_LOCKED',
             error: cfg.lock_reason
-              ? `Kho Săn Giá của shop đang bị Quản trị Sàn khóa nóng: ${cfg.lock_reason}`
-              : 'Kho Săn Giá của shop đang bị Quản trị Sàn khóa nóng.',
+              ? `Deal Hunter catalog for this store is locked by Platform Admin: ${cfg.lock_reason}`
+              : 'Deal Hunter catalog for this store is locked by Platform Admin.',
           }),
           { status: 403, headers: HEADERS }
         ),
@@ -137,7 +137,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(method === 'HEAD' ? null : JSON.stringify(payload), { status: 200, headers: HEADERS });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi tải Kho Săn Giá Shop.' }),
+      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Failed to load store Deal Hunter catalog.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -169,14 +169,14 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
     const id = isUpdate ? String(body?.id || '').trim() : `dhv_${crypto.randomUUID()}`;
     if (isUpdate && !id) {
       return new Response(
-        JSON.stringify({ success: false, code: 'MISSING_ID', error: 'Thiếu mã voucher (id).' }),
+        JSON.stringify({ success: false, code: 'MISSING_ID', error: 'Missing voucher ID (id).' }),
         { status: 400, headers: HEADERS }
       );
     }
     const platformRaw = String(body?.platform || 'SHOPEE').trim().toUpperCase();
     if (!['SHOPEE', 'TIKTOK', 'ALL'].includes(platformRaw)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_PLATFORM', error: 'Platform voucher không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_PLATFORM', error: 'Invalid voucher platform.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -191,7 +191,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
         JSON.stringify({
           success: false,
           code: 'INVALID_VOUCHER_FIELDS',
-          error: 'Vui lòng nhập đủ mã, tiêu đề và các trường số mức giảm / đơn tối thiểu hợp lệ.',
+          error: 'Please enter a valid code, title, and numeric discount / minimum order fields.',
         }),
         { status: 400, headers: HEADERS }
       );
@@ -227,7 +227,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
         .run();
       if (Number(res.meta?.changes || 0) === 0) {
         return new Response(
-          JSON.stringify({ success: false, code: 'VOUCHER_NOT_FOUND', error: 'Không tìm thấy voucher thuộc gian hàng của bạn.' }),
+          JSON.stringify({ success: false, code: 'VOUCHER_NOT_FOUND', error: 'Voucher not found in your store.' }),
           { status: 404, headers: HEADERS }
         );
       }
@@ -270,14 +270,14 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
   const id = isUpdate ? String(body?.id || '').trim() : `dho_${crypto.randomUUID()}`;
   if (isUpdate && !id) {
     return new Response(
-      JSON.stringify({ success: false, code: 'MISSING_ID', error: 'Thiếu mã deal (id).' }),
+      JSON.stringify({ success: false, code: 'MISSING_ID', error: 'Missing deal ID (id).' }),
       { status: 400, headers: HEADERS }
     );
   }
   const platformRaw = String(body?.platform || '').trim().toUpperCase() as DealPlatform;
   if (platformRaw !== 'SHOPEE' && platformRaw !== 'TIKTOK') {
     return new Response(
-      JSON.stringify({ success: false, code: 'INVALID_PLATFORM', error: 'Platform phải là SHOPEE hoặc TIKTOK.' }),
+      JSON.stringify({ success: false, code: 'INVALID_PLATFORM', error: 'Platform must be SHOPEE or TIKTOK.' }),
       { status: 400, headers: HEADERS }
     );
   }
@@ -285,7 +285,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
   const listedPriceVnd = parseFiniteIntField(body?.listed_price_vnd, null, 1);
   if (!title || listedPriceVnd === null) {
     return new Response(
-      JSON.stringify({ success: false, code: 'INVALID_OFFER_FIELDS', error: 'Vui lòng nhập tiêu đề sản phẩm và giá bán hợp lệ (> 0).' }),
+      JSON.stringify({ success: false, code: 'INVALID_OFFER_FIELDS', error: 'Please enter a valid product title and price (> 0).' }),
       { status: 400, headers: HEADERS }
     );
   }
@@ -300,7 +300,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
   });
   if (!targetUrl) {
     return new Response(
-      JSON.stringify({ success: false, code: 'MISSING_TARGET_URL', error: 'Vui lòng nhập liên kết Shopee/TikTok đích hợp lệ.' }),
+      JSON.stringify({ success: false, code: 'MISSING_TARGET_URL', error: 'Please enter a valid target Shopee/TikTok URL.' }),
       { status: 400, headers: HEADERS }
     );
   }
@@ -327,7 +327,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
       JSON.stringify({
         success: false,
         code: 'INVALID_NUMERIC_FIELD',
-        error: 'Một hoặc nhiều trường số (giá gốc, giảm video/live, đánh giá, lượt bán, % hoa hồng) không hợp lệ.',
+        error: 'One or more numeric fields (original price, video/live discount, rating, sales count, commission %) are invalid.',
       }),
       { status: 400, headers: HEADERS }
     );
@@ -354,7 +354,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
         JSON.stringify({
           success: false,
           code: 'INVALID_LINKED_PRODUCT',
-          error: 'Sản phẩm nội sàn liên kết phải thuộc chính gian hàng của bạn.',
+          error: 'Linked internal marketplace product must belong to your own store.',
         }),
         { status: 403, headers: HEADERS }
       );
@@ -364,7 +364,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
         JSON.stringify({
           success: false,
           code: 'EXTERNAL_LINK_DEAL_FORBIDDEN',
-          error: 'Không thể gắn sản phẩm liên kết sàn ngoài (EXTERNAL_LINK) vào Kho Săn Giá.',
+          error: 'External link products (EXTERNAL_LINK) cannot be attached to Deal Hunter.',
         }),
         { status: 400, headers: HEADERS }
       );
@@ -411,7 +411,7 @@ async function upsertSellerEntity(env: Env, sellerId: string, body: any, isUpdat
       .run();
     if (Number(res.meta?.changes || 0) === 0) {
       return new Response(
-        JSON.stringify({ success: false, code: 'OFFER_NOT_FOUND', error: 'Không tìm thấy deal thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, code: 'OFFER_NOT_FOUND', error: 'Deal not found in your store.' }),
         { status: 404, headers: HEADERS }
       );
     }
@@ -475,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -488,7 +488,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'CREATE_FAILED', error: err?.message || 'Lỗi thêm mới vào Kho Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'CREATE_FAILED', error: err?.message || 'Failed to create Deal Hunter record.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -509,7 +509,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -522,7 +522,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'UPDATE_FAILED', error: err?.message || 'Lỗi cập nhật Kho Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'UPDATE_FAILED', error: err?.message || 'Failed to update Deal Hunter record.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -553,7 +553,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!id) {
       return new Response(
-        JSON.stringify({ success: false, code: 'MISSING_ID', error: 'Thiếu mã bản ghi cần xóa (id).' }),
+        JSON.stringify({ success: false, code: 'MISSING_ID', error: 'Missing record ID to delete (id).' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -565,7 +565,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (Number(res.meta?.changes || 0) === 0) {
       return new Response(
-        JSON.stringify({ success: false, code: 'NOT_FOUND', error: 'Không tìm thấy bản ghi thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, code: 'NOT_FOUND', error: 'Record not found in your store.' }),
         { status: 404, headers: HEADERS }
       );
     }
@@ -576,7 +576,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, code: 'DELETE_FAILED', error: err?.message || 'Lỗi xóa bản ghi Kho Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'DELETE_FAILED', error: err?.message || 'Failed to delete Deal Hunter record.' }),
       { status: 500, headers: HEADERS }
     );
   }

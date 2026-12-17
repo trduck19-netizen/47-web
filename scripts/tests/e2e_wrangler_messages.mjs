@@ -162,10 +162,11 @@ CREATE TABLE IF NOT EXISTS security_logs (
       { vi: ssrVi.status, rootEn: ssrRootEn.status, en: ssrEn.status }
     );
     assert(
-      ssrViHtml.includes('Tin Nhắn') && ssrRootEnHtml.includes('Messages') && ssrEnHtml.includes('Messages'),
+      ssrViHtml.includes('Messages') && ssrViHtml.includes('lang="vi"') && ssrRootEnHtml.includes('Messages') && ssrEnHtml.includes('Messages'),
       'ssr_messages_localized_titles',
       {
-        hasVi: ssrViHtml.includes('Tin Nhắn'),
+        hasViLang: ssrViHtml.includes('lang="vi"'),
+        hasViTitle: ssrViHtml.includes('Messages'),
         hasRootEn: ssrRootEnHtml.includes('Messages'),
         hasEn: ssrEnHtml.includes('Messages'),
       }

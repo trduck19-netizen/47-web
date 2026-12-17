@@ -46,7 +46,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ Chủ gian hàng (OWNER) mới được thao tác Bot Telegram.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the Store Owner (OWNER) can perform Telegram Bot actions.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -61,7 +61,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         JSON.stringify({
           success: false,
           code: 'SELLER_NOT_ACTIVE',
-          error: 'Chỉ gian hàng đang hoạt động (ACTIVE) và không bị khóa gian lận mới được thao tác Bot Telegram.',
+          error: 'Only active (ACTIVE), non-banned stores can operate the Telegram Bot.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         JSON.stringify({
           success: false,
           code: 'BOT_ADMIN_LOCKED',
-          error: 'Bot của gian hàng đang bị Chủ sàn khóa nóng.',
+          error: 'This store Telegram Bot has been locked by Platform Admin.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -86,7 +86,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
       const productId = String(body?.product_id || '').trim();
       const visible = Boolean(body?.bot_visible);
       if (!productId) {
-        return new Response(JSON.stringify({ success: false, error: 'Thiếu product_id.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Missing product_id.' }), {
           status: 400,
           headers: CORS_HEADERS,
         });
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         .bind(productId, seller.id)
         .first<{ id: string }>();
       if (!ownProd) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm thuộc gian hàng của bạn.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Product not found in your store.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -133,14 +133,14 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
 
     if (!bot) {
       return new Response(
-        JSON.stringify({ success: false, code: 'BOT_NOT_CONFIGURED', error: 'Gian hàng chưa kết nối Bot Telegram.' }),
+        JSON.stringify({ success: false, code: 'BOT_NOT_CONFIGURED', error: 'Store has not connected a Telegram Bot yet.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (!policy.global_enabled) {
       return new Response(
-        JSON.stringify({ success: false, code: 'GLOBAL_DISABLED', error: 'Tính năng Bot Telegram đang tạm tắt bởi Admin.' }),
+        JSON.stringify({ success: false, code: 'GLOBAL_DISABLED', error: 'Telegram Bot feature is currently disabled by Admin.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -148,7 +148,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     if (action === 'test_owner_notify') {
       if (bot.approval_status === 'REJECTED') {
         return new Response(
-          JSON.stringify({ success: false, code: 'BOT_REJECTED', error: 'Bot đã bị từ chối duyệt, không thể gửi tin thử.' }),
+          JSON.stringify({ success: false, code: 'BOT_REJECTED', error: 'Bot approval was rejected and cannot send test messages.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -160,7 +160,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           JSON.stringify({
             success: false,
             code: 'OWNER_CHAT_NOT_SAVED',
-            error: 'Vui lòng nhập và bấm Lưu Telegram Chat ID chủ shop trước khi gửi tin nhắn thử.',
+            error: 'Please enter and save the store owner Telegram Chat ID before sending a test message.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -170,7 +170,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           JSON.stringify({
             success: false,
             code: 'OWNER_CHAT_MISMATCH',
-            error: 'Chat ID vừa nhập chưa được lưu. Vui lòng bấm Lưu cấu hình trước khi gửi tin thử.',
+            error: 'The entered Chat ID has not been saved yet. Please save settings before sending a test message.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -188,7 +188,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
             JSON.stringify({
               success: false,
               code: 'OWNER_CHAT_NOT_STARTED',
-              error: `Chat ID ${savedChatId} chưa từng bấm /start với bot @${bot.bot_username}. Hãy mở bot trên Telegram, bấm /start rồi thử lại.`,
+              error: `Chat ID ${savedChatId} has not sent /start to @${bot.bot_username} yet. Open the bot on Telegram, press /start, and try again.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -209,7 +209,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           JSON.stringify({
             success: false,
             code: 'TEST_NOTIFY_RATE_LIMITED',
-            error: 'Bạn đã gửi tin thử quá 5 lần trong 10 phút. Vui lòng thử lại sau ít phút.',
+            error: 'You have sent more than 5 test messages in 10 minutes. Please wait a few minutes and try again.',
           }),
           { status: 429, headers: CORS_HEADERS }
         );
@@ -227,10 +227,10 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
       const sendRes = await telegramSendMessage(
         botToken,
         savedChatId,
-        `✅ <b>Kiểm tra kết nối Bot Gian Hàng thành công!</b>\n` +
+        `✅ <b>Store Bot connection test succeeded!</b>\n` +
           `🏪 Shop: <b>${escapeTelegramHtml(seller.name)}</b>\n` +
           `🤖 Bot: <b>@${escapeTelegramHtml(bot.bot_username)}</b>\n` +
-          `🔔 Đơn hàng mới & cảnh báo tồn kho sẽ được gửi tự động về đây.`,
+          `🔔 New orders and low-stock alerts will be delivered here automatically.`,
         undefined,
         env.fetchImpl || fetch
       );
@@ -241,7 +241,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
             code: 'TELEGRAM_SEND_FAILED',
             error:
               sendRes.description ||
-              'Không gửi được tin nhắn thử. Hãy mở Bot trên Telegram và bấm /start ít nhất 1 lần trước.',
+              'Could not send test message. Please open the bot on Telegram and press /start at least once first.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -258,7 +258,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           JSON.stringify({
             success: false,
             code: 'BOT_PAUSED',
-            error: 'Bot đang ở trạng thái tạm tắt. Hãy bật lại Bot trước khi đồng bộ Webhook.',
+            error: 'Bot is currently paused. Please re-enable the bot before syncing its webhook.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -268,7 +268,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           JSON.stringify({
             success: false,
             code: 'BOT_NOT_APPROVED',
-            error: 'Bot đang chờ Chủ sàn phê duyệt. Webhook sẽ tự kích hoạt ngay khi được duyệt.',
+            error: 'Bot is pending Platform Admin approval. The webhook will activate automatically once approved.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -287,13 +287,13 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
       });
     }
 
-    return new Response(JSON.stringify({ success: false, error: 'Hành động không được hỗ trợ.' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Unsupported action.' }), {
       status: 400,
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi thao tác Bot Telegram.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to execute Telegram Bot action.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

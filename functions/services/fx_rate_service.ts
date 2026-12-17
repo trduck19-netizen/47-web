@@ -1,9 +1,9 @@
 /**
- * FX Rate Service (wcg_fx_rates_v1) — Chặng 8.1 / 10A Universal 22-Currency BigInt + 60s RAM Cache
- * - Giữ tương thích ngược 100% với vnd_per_usd, vnd_per_cny, fx_spread_pct trên system_settings('wcg_fx_rates_v1').
- * - Hỗ trợ 22 tiền tệ toàn cầu (6 tiền tệ exponent=0: VND, IDR, KRW, JPY, KHR, LAK; 16 tiền tệ exponent=2)
- *   kèm biên độ an toàn FX_SANITY_BOUNDS và RAM cache isolate TTL 60_000 ms (xóa ngay khi saveFxRates).
- * - Quy đổi Core (1 Core = 1 VND) -> minor_units dùng 100% số học BigInt làm tròn lên (ceil), chống lệch float.
+ * FX Rate Service (wcg_fx_rates_v1) — Phase 8.1 / 10A Universal 22-Currency BigInt + 60s RAM Cache
+ * - Maintains 100% backward compatibility with vnd_per_usd, vnd_per_cny, fx_spread_pct in system_settings('wcg_fx_rates_v1').
+ * - Supports 22 global currencies (6 zero-decimal currencies: VND, IDR, KRW, JPY, KHR, LAK; 16 two-decimal currencies)
+ *   with FX_SANITY_BOUNDS guardrails and isolate RAM cache TTL 60_000 ms (invalidated immediately on saveFxRates).
+ * - Converts Core (1 Core = 1 VND) -> minor_units using 100% BigInt ceiling arithmetic to prevent floating-point drift.
  */
 import { SellerGatewayConfigError } from './seller_gateway_shared';
 
@@ -122,7 +122,7 @@ export function normalizeFxCurrency(raw: unknown): SupportedFxCurrency {
   if (isSupportedFxCurrency(up)) return up;
   throw new SellerGatewayConfigError(
     'UNSUPPORTED_FX_CURRENCY',
-    `Tiền tệ thanh toán "${up || '(trống)'}" không nằm trong danh sách 21 tiền tệ được hỗ trợ.`,
+    `Payment currency "${up || '(empty)'}" is not in the list of 21 supported currencies.`,
     400
   );
 }
@@ -196,7 +196,7 @@ export function validateFxRatesPatch(
 
   if (patch.rates_vnd_per_unit !== undefined) {
     if (!patch.rates_vnd_per_unit || typeof patch.rates_vnd_per_unit !== 'object' || Array.isArray(patch.rates_vnd_per_unit)) {
-      throw new SellerGatewayConfigError('INVALID_FX_RATES_MAP', 'rates_vnd_per_unit phải là đối tượng JSON hợp lệ.', 400);
+      throw new SellerGatewayConfigError('INVALID_FX_RATES_MAP', 'rates_vnd_per_unit must be a valid JSON object.', 400);
     }
     for (const [rawCode, rawVal] of Object.entries(patch.rates_vnd_per_unit)) {
       if (rawCode === '__proto__' || rawCode === 'constructor' || rawCode === 'prototype') continue;
@@ -210,7 +210,7 @@ export function validateFxRatesPatch(
       if (!Number.isFinite(val) || val < b.min || val > b.max) {
         throw new SellerGatewayConfigError(
           'FX_RATE_OUT_OF_BOUNDS',
-          `Tỷ giá VND/${code} phải nằm trong khoảng [${b.min}, ${b.max}].`,
+          `VND/${code} exchange rate must be within [${b.min}, ${b.max}].`,
           400
         );
       }
@@ -225,7 +225,7 @@ export function validateFxRatesPatch(
     if (!Number.isFinite(val) || val < FX_RATE_BOUNDS.vnd_per_usd.min || val > FX_RATE_BOUNDS.vnd_per_usd.max) {
       throw new SellerGatewayConfigError(
         'FX_RATE_OUT_OF_BOUNDS',
-        `Tỷ giá VND/USD phải nằm trong khoảng [${FX_RATE_BOUNDS.vnd_per_usd.min.toLocaleString('en-US')}, ${FX_RATE_BOUNDS.vnd_per_usd.max.toLocaleString('en-US')}].`,
+        `VND/USD exchange rate must be within [${FX_RATE_BOUNDS.vnd_per_usd.min.toLocaleString('en-US')}, ${FX_RATE_BOUNDS.vnd_per_usd.max.toLocaleString('en-US')}].`,
         400
       );
     }
@@ -238,7 +238,7 @@ export function validateFxRatesPatch(
     if (!Number.isFinite(val) || val < FX_RATE_BOUNDS.vnd_per_cny.min || val > FX_RATE_BOUNDS.vnd_per_cny.max) {
       throw new SellerGatewayConfigError(
         'FX_RATE_OUT_OF_BOUNDS',
-        `Tỷ giá VND/CNY phải nằm trong khoảng [${FX_RATE_BOUNDS.vnd_per_cny.min.toLocaleString('en-US')}, ${FX_RATE_BOUNDS.vnd_per_cny.max.toLocaleString('en-US')}].`,
+        `VND/CNY exchange rate must be within [${FX_RATE_BOUNDS.vnd_per_cny.min.toLocaleString('en-US')}, ${FX_RATE_BOUNDS.vnd_per_cny.max.toLocaleString('en-US')}].`,
         400
       );
     }
@@ -251,7 +251,7 @@ export function validateFxRatesPatch(
     if (!Number.isFinite(val) || val < FX_RATE_BOUNDS.fx_spread_pct.min || val > FX_RATE_BOUNDS.fx_spread_pct.max) {
       throw new SellerGatewayConfigError(
         'FX_RATE_OUT_OF_BOUNDS',
-        `Biên độ chênh lệch tỷ giá FX phải nằm trong khoảng [${FX_RATE_BOUNDS.fx_spread_pct.min}%, ${FX_RATE_BOUNDS.fx_spread_pct.max}%].`,
+        `FX spread percentage must be within [${FX_RATE_BOUNDS.fx_spread_pct.min}%, ${FX_RATE_BOUNDS.fx_spread_pct.max}%].`,
         400
       );
     }
@@ -378,9 +378,9 @@ export function formatMinorUnits(amountMinor: number, exponent: 0 | 2): string {
 }
 
 /**
- * Quy đổi Core (1 Core = 1 VND) -> minor units cho bất kỳ tiền tệ nào trong 21 tiền tệ hỗ trợ.
- * Sử dụng 100% số học BigInt làm tròn lên (ceil) để chống lệch dấu phẩy động (kể cả tỷ giá lẻ như IDR=1.6, KRW=18.5).
- * Công thức chuẩn:
+ * Converts Core (1 Core = 1 VND) -> minor units for any of the 21 supported currencies.
+ * Uses 100% BigInt ceiling arithmetic to prevent floating-point drift (even for fractional rates like IDR=1.6, KRW=18.5).
+ * Standard formula:
  *   numerator   = BigInt(amountCore) * (10_000n + spreadBps) * expFactor * 1_000_000n
  *   denominator = BigInt(Math.round(vndPerUnit * 1_000_000)) * 10_000n
  *   minor       = Number((numerator + denominator - 1n) / denominator)
@@ -474,7 +474,7 @@ export interface FxMinorConversionResult {
 }
 
 /**
- * Tương thích ngược hoàn toàn cho luồng Crypto (USD) & Alipay (CNY/USD).
+ * Fully backward-compatible with Crypto (USD) & Alipay (CNY/USD) flows.
  */
 export function convertVndToMinorUnits(
   amountVnd: number,

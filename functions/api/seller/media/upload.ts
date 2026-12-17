@@ -58,16 +58,16 @@ async function fetchExternalImageBytes(rawUrl: string): Promise<{ ok: boolean; b
   let currentUrl = rawUrl.trim();
   for (let hop = 0; hop < 3; hop++) {
     if (!isSafeExternalUrl(currentUrl)) {
-      return { ok: false, error: 'Đường dẫn ảnh ngoài không hợp lệ hoặc bị chặn bảo mật SSRF.' };
+      return { ok: false, error: 'External image URL is invalid or blocked by SSRF protection.' };
     }
     try {
       const u = new URL(currentUrl);
       const dns = await resolveAndValidateHostDns(u.hostname);
       if (!dns.ok) {
-        return { ok: false, error: dns.error || 'Tên miền ảnh ngoài không hợp lệ.' };
+        return { ok: false, error: dns.error || 'External image hostname is invalid.' };
       }
     } catch {
-      return { ok: false, error: 'Định dạng URL ảnh không hợp lệ.' };
+      return { ok: false, error: 'Invalid image URL format.' };
     }
 
     const res = await fetch(currentUrl, {
@@ -81,22 +81,22 @@ async function fetchExternalImageBytes(rawUrl: string): Promise<{ ok: boolean; b
 
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       const nextLoc = res.headers.get('Location');
-      if (!nextLoc) return { ok: false, error: 'Chuyển hướng ảnh thiếu Location.' };
+      if (!nextLoc) return { ok: false, error: 'Image redirect is missing a Location header.' };
       currentUrl = new URL(nextLoc, currentUrl).toString();
       continue;
     }
 
     if (!res.ok) {
-      return { ok: false, error: `Không thể tải ảnh từ URL (HTTP ${res.status}).` };
+      return { ok: false, error: `Unable to download image from URL (HTTP ${res.status}).` };
     }
 
     const ab = await res.arrayBuffer();
     if (ab.byteLength > MAX_RAW_INPUT_BYTES) {
-      return { ok: false, error: 'Ảnh tải về vượt quá giới hạn 5 MB.' };
+      return { ok: false, error: 'Downloaded image exceeds the 5 MB limit.' };
     }
     return { ok: true, bytes: new Uint8Array(ab) };
   }
-  return { ok: false, error: 'URL ảnh chuyển hướng quá nhiều lần.' };
+  return { ok: false, error: 'Image URL redirected too many times.' };
 }
 
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -108,7 +108,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: storeAuth.error || 'Vui lòng đăng nhập gian hàng để tải ảnh sản phẩm.',
+          error: storeAuth.error || 'Please sign in to your store to upload product images.',
         }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
@@ -126,13 +126,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         inputBytes = base64ToUint8(rawDataUrl);
       } catch {
         return new Response(
-          JSON.stringify({ success: false, error: 'Dữ liệu ảnh Base64 không hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Invalid Base64 image data.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       if (inputBytes.byteLength > MAX_RAW_INPUT_BYTES) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Kích thước ảnh gốc vượt quá 5 MB.' }),
+          JSON.stringify({ success: false, error: 'Original image size exceeds 5 MB.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -140,14 +140,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const fetched = await fetchExternalImageBytes(externalUrl);
       if (!fetched.ok || !fetched.bytes) {
         return new Response(
-          JSON.stringify({ success: false, error: fetched.error || 'Không thể tải ảnh ngoài.' }),
+          JSON.stringify({ success: false, error: fetched.error || 'Unable to fetch external image.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       inputBytes = fetched.bytes;
     } else {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu dữ liệu ảnh tải lên (data_url hoặc image_url).' }),
+        JSON.stringify({ success: false, error: 'Missing image upload payload (data_url or image_url).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -157,7 +157,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Định dạng tệp không phải ảnh hợp lệ (chỉ hỗ trợ WebP, JPEG, PNG, GIF).',
+          error: 'Unsupported image format (only WebP, JPEG, PNG, and GIF are supported).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -169,7 +169,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let width: number | null = null;
     let height: number | null = null;
 
-    // Nếu ảnh chưa phải WebP hoặc vượt ngân sách 350 KB, chuẩn hóa sang WebP gọn nhẹ ngay trên Worker
+    // If image is not WebP or exceeds the 350 KB budget, transcode to compact WebP on the Worker
     if (detectedMime !== 'image/webp' || finalBytes.byteLength > MAX_FINAL_IMAGE_BYTES) {
       try {
         const decoded: any = await decode(finalBytes);
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
         }
       } catch {
-        // Nếu imagescript không giải mã được nhưng ảnh gốc đã <= 350 KB hợp lệ thì giữ nguyên
+        // If imagescript fails to decode but the original valid image is already <= 350 KB, preserve it as-is
       }
     }
 
@@ -200,7 +200,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Ảnh sau khi nén vẫn vượt quá ngân sách 350 KB. Vui lòng chọn ảnh gọn hơn.',
+          error: 'Compressed image still exceeds the 350 KB budget. Please choose a smaller image.',
           code: 'IMAGE_BUDGET_EXCEEDED',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -253,7 +253,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải ảnh sản phẩm.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to upload product image.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

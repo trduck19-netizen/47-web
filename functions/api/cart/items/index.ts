@@ -26,14 +26,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * POST /api/cart/items: Thêm 1 sản phẩm vào giỏ hàng (hỗ trợ tùy chọn `op_id` / `X-Idempotency-Key` chống cộng đôi)
+ * POST /api/cart/items: Add a product to cart (supports optional `op_id` / `X-Idempotency-Key` to prevent duplicate additions)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -46,7 +46,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -56,7 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -69,7 +69,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'CART_ITEM_INVALID_BODY',
-          message: 'Payload POST /api/cart/items phải là JSON hợp lệ.',
+          message: 'POST /api/cart/items payload must be valid JSON.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -95,7 +95,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'CART_ITEM_INVALID_PRODUCT',
-          message: 'Thiếu thông tin productId.',
+          message: 'Missing productId.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -112,7 +112,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
           error_code: 'EXTERNAL_LISTING_REDIRECT_ONLY',
-          message: 'Sản phẩm liên kết sàn ngoài không hỗ trợ thêm vào giỏ hàng nội sàn.',
+          message: 'External affiliate products cannot be added to the in-platform cart.',
           external_platform: spMeta?.external_platform || null,
           external_domain: spMeta?.external_domain || null,
           outbound_path: `/api/out/${productId}`,
@@ -127,7 +127,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'CART_ITEM_INVALID_QUANTITY',
-          message: 'Số lượng sản phẩm phải là số dương.',
+          message: 'Product quantity must be a positive number.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -135,7 +135,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const body: ClientCartItem = {
       productId,
-      productName: rawBody.productName || rawBody.product_name || rawBody.title || 'Sản phẩm',
+      productName: rawBody.productName || rawBody.product_name || rawBody.title || 'Product',
       priceCore: Number(rawBody.priceCore ?? rawBody.price_core ?? rawBody.price ?? 0),
       sellerId: rawBody.sellerId || rawBody.seller_id || 'seller_universal_mall',
       sellerName: rawBody.sellerName || rawBody.seller_name,
@@ -155,7 +155,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: summary.idempotentReplay ? 'Thao tác thêm sản phẩm này đã được xử lý trước đó.' : 'Đã thêm sản phẩm vào giỏ hàng.',
+        message: summary.idempotentReplay ? 'This add-to-cart operation was already processed.' : 'Item added to cart.',
         idempotent_replay: Boolean(summary.idempotentReplay),
         batch_executed: Boolean(summary.batchExecuted),
         ...serializeCartSummaryFields(summary),
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 400, headers: CORS_HEADERS }
       );
     }
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi thêm vào giỏ hàng.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error adding item to cart.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

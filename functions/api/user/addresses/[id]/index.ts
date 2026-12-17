@@ -19,14 +19,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * PUT /api/user/addresses/[id]: Cập nhật địa chỉ nhận hàng
+ * PUT /api/user/addresses/[id]: Update shipping address
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -39,7 +39,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -64,7 +64,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi cập nhật địa chỉ.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error updating address.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
@@ -72,14 +72,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * DELETE /api/user/addresses/[id]: Xóa địa chỉ nhận hàng
+ * DELETE /api/user/addresses/[id]: Delete shipping address
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -92,7 +92,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -102,7 +102,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -115,7 +115,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi xóa địa chỉ.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error deleting address.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

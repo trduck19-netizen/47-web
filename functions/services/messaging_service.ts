@@ -1,9 +1,9 @@
 /**
- * Platform Messaging Service (Phương án A — D1 SQLite + Smart Polling + Cross-Tab Sync)
- * Quản lý 3 luồng hội thoại:
- *  - BUYER_SELLER: Khách hàng <-> Gian hàng
- *  - BUYER_ADMIN:  Khách hàng <-> CSKH Sàn (Admin)
- *  - SELLER_ADMIN: Gian hàng  <-> Admin Sàn
+ * Platform Messaging Service (Option A — D1 SQLite + Smart Polling + Cross-Tab Sync)
+ * Manages 3 conversation channels:
+ *  - BUYER_SELLER: Customer <-> Shop
+ *  - BUYER_ADMIN:  Customer <-> Platform Support (Admin)
+ *  - SELLER_ADMIN: Shop     <-> Platform Admin
  */
 
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from './d1_service';
@@ -21,7 +21,7 @@ export type ChatMessageType = 'TEXT' | 'PRODUCT_CARD' | 'ORDER_CARD' | 'PEER_OFF
 export type ChatUnreadColumn = 'buyer_unread_count' | 'seller_unread_count' | 'admin_unread_count';
 
 export const MESSAGING_OVERSIGHT_SETTING_KEY = 'wcg_messaging_owner_oversight_v1';
-export const MODERATED_MESSAGE_PLACEHOLDER = '[Tin nhắn đã bị Quản trị viên ẩn do vi phạm quy định sàn]';
+export const MODERATED_MESSAGE_PLACEHOLDER = '[Message hidden by Administrator for violating platform policies]';
 
 export interface MessagingAdminPermissions {
   canViewAllBuyerSeller: boolean;
@@ -131,8 +131,8 @@ export function resetMessagingSchemaReadyForTests(): void {
 }
 
 /**
- * Fast-path kiểm tra bảng chat_conversations tồn tại trên D1/SQLite trước khi phục vụ API.
- * Chỉ gọi ensureSchemaUpgrades(db) 1 lần single-flight khi DB lạnh chưa chạy migration 0059.
+ * Fast-path check verifying chat_conversations exists in D1/SQLite before serving API.
+ * Runs ensureSchemaUpgrades(db) once via single-flight if cold DB has not run migration 0059.
  */
 export async function ensureMessagingSchemaReady(db: D1Database): Promise<void> {
   if (!db) {
@@ -252,10 +252,10 @@ export function checkSellerRoleForChannel(
       error_code: 'FORBIDDEN_ROLE',
       error:
         normalized === 'MANAGE_STOCK'
-          ? 'Tài khoản phụ Quản lý kho (MANAGE_STOCK) không có quyền truy cập hộp thư gian hàng.'
+          ? 'Stock manager sub-account (MANAGE_STOCK) does not have permission to access the shop inbox.'
           : normalized === 'MARKETING'
-            ? 'Tài khoản phụ Marketing (MARKETING) không có quyền truy cập hộp thư gian hàng hoặc kênh Admin.'
-            : 'Vai trò tài khoản phụ không được cấp quyền truy cập hộp thư gian hàng.',
+            ? 'Marketing sub-account (MARKETING) does not have permission to access the shop inbox or Admin channel.'
+            : 'This sub-account role is not permitted to access the shop inbox.',
     };
   }
   if (normalized === 'VIEW_ORDERS' && channelType === 'SELLER_ADMIN') {
@@ -263,7 +263,7 @@ export function checkSellerRoleForChannel(
       allowed: false,
       status: 403,
       error_code: 'FORBIDDEN_ROLE',
-      error: 'Chỉ chủ gian hàng (OWNER) mới được trao đổi trực tiếp trên kênh Gian hàng ↔ Admin.',
+      error: 'Only the shop owner (OWNER) can communicate directly on the Shop <-> Admin channel.',
     };
   }
   return { allowed: true, status: 200 };
@@ -271,7 +271,7 @@ export function checkSellerRoleForChannel(
 
 export function sanitizeChatText(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  // Loại bỏ null byte & ký tự điều khiển không hợp lệ, giữ nguyên xuống dòng
+  // Strip null bytes & invalid control characters while preserving newlines
   return raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
 }
 
@@ -366,10 +366,10 @@ async function resolveContextOrderFromD1(
 }
 
 /**
- * Kiểm tra phòng BUYER_SELLER có đủ điều kiện để Admin xem đối soát (chỉ đọc) hay không:
- * - Có khiếu nại trong seller_disputes (OPEN / PENDING / SELLER_RESPONDED)
- * - Hoặc có đơn hàng trạng thái REPORTED / DISPUTED / escrow_status = 'DISPUTED'
- * - Hoặc có người dùng gửi báo cáo vi phạm qua /report trên chính phòng chat
+ * Checks whether a BUYER_SELLER room is eligible for read-only Admin dispute inspection:
+ * - Has an active dispute in seller_disputes (OPEN / PENDING / SELLER_RESPONDED)
+ * - Or has an order in REPORTED / DISPUTED / escrow_status = 'DISPUTED'
+ * - Or has a user-submitted violation report via /report in this chat room
  */
 export async function isBuyerSellerAuditEligible(
   db: D1Database,
@@ -562,7 +562,7 @@ export async function updateMessagingOversightConfig(
       ok: false,
       status: 403,
       error_code: 'SUPER_ADMIN_ONLY',
-      error: 'Chỉ Chủ Web (SUPER_ADMIN) mới được phép thay đổi cài đặt Giám Sát Toàn Sàn.',
+      error: 'Only SUPER_ADMIN can modify Platform-Wide Monitoring settings.',
     };
   }
 
@@ -619,7 +619,7 @@ export async function assertConversationAccess(
       ok: false,
       status: 404,
       error_code: 'CONVERSATION_NOT_FOUND',
-      error: 'Không tìm thấy cuộc hội thoại.',
+      error: 'Conversation not found.',
     };
   }
 
@@ -632,7 +632,7 @@ export async function assertConversationAccess(
         ok: false,
         status: 403,
         error_code: 'FORBIDDEN_CONVERSATION',
-        error: 'Bạn không có quyền truy cập cuộc hội thoại này.',
+        error: 'You do not have permission to access this conversation.',
       };
     }
     return { ok: true, status: 200, data: { conversation: conv, readOnly: false } };
@@ -657,7 +657,7 @@ export async function assertConversationAccess(
         ok: false,
         status: 403,
         error_code: 'FORBIDDEN_CONVERSATION',
-        error: 'Bạn không có quyền truy cập cuộc hội thoại của gian hàng khác.',
+        error: 'You do not have permission to access another shop conversation.',
       };
     }
     return { ok: true, status: 200, data: { conversation: conv, readOnly: false } };
@@ -678,7 +678,7 @@ export async function assertConversationAccess(
           ok: false,
           status: 403,
           error_code: 'DISPUTE_AUDIT_NOT_ELIGIBLE',
-          error: 'Cuộc hội thoại giữa Khách và Shop không có khiếu nại/báo cáo nên không thể xem.',
+          error: 'This Customer-Shop conversation has no active dispute or report and cannot be inspected.',
         };
       }
     }
@@ -687,7 +687,7 @@ export async function assertConversationAccess(
         ok: false,
         status: 403,
         error_code: 'DISPUTE_AUDIT_READONLY',
-        error: 'Quản trị viên chỉ xem, khóa/mở khóa hoặc ẩn tin vi phạm — không nhắn chen ngang vào phòng Khách ↔ Gian hàng.',
+        error: 'Administrators may only view, lock/unlock, or hide policy-violating messages — not post messages into Customer <-> Shop rooms.',
       };
     }
     return {
@@ -701,7 +701,7 @@ export async function assertConversationAccess(
     ok: false,
     status: 403,
     error_code: 'FORBIDDEN_CONVERSATION',
-    error: 'Không có quyền truy cập hội thoại.',
+    error: 'Unauthorized to access conversation.',
   };
 }
 
@@ -732,13 +732,13 @@ export async function openOrCreateConversation(
     buyerMemberId = actor.memberId;
     if (input.mode === 'ADMIN') {
       channelType = 'BUYER_ADMIN';
-      subject = 'Hỗ trợ CSKH Sàn';
+      subject = 'Platform Support';
     } else {
       channelType = 'BUYER_SELLER';
       const cleanSellerId = String(input.sellerId || '').trim();
       const cleanSlug = String(input.sellerSlug || '').trim().toLowerCase();
       if (!cleanSellerId && !cleanSlug) {
-        return { ok: false, status: 400, error_code: 'MISSING_SELLER', error: 'Vui lòng chỉ định gian hàng cần nhắn tin.' };
+        return { ok: false, status: 400, error_code: 'MISSING_SELLER', error: 'Please specify the shop to message.' };
       }
       const seller = await db
         .prepare(
@@ -750,14 +750,14 @@ export async function openOrCreateConversation(
         .bind(cleanSellerId || cleanSlug)
         .first<any>();
       if (!seller) {
-        return { ok: false, status: 404, error_code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' };
+        return { ok: false, status: 404, error_code: 'SELLER_NOT_FOUND', error: 'Shop not found.' };
       }
       if (seller.owner_member_id === actor.memberId) {
         return {
           ok: false,
           status: 400,
           error_code: 'SELF_CHAT_NOT_ALLOWED',
-          error: 'Bạn không thể tự nhắn tin với gian hàng của chính mình.',
+          error: 'You cannot message your own shop.',
         };
       }
       sellerId = String(seller.id);
@@ -772,7 +772,7 @@ export async function openOrCreateConversation(
       return { ok: false, status: roleCheck.status, error_code: roleCheck.error_code, error: roleCheck.error };
     }
     if (!actor.sellerId) {
-      return { ok: false, status: 403, error_code: 'SELLER_REQUIRED', error: 'Không xác định được gian hàng.' };
+      return { ok: false, status: 403, error_code: 'SELLER_REQUIRED', error: 'Unable to identify shop.' };
     }
     sellerId = actor.sellerId;
     if (input.mode === 'ADMIN') {
@@ -782,7 +782,7 @@ export async function openOrCreateConversation(
       channelType = 'BUYER_SELLER';
       const targetBuyerId = String(input.buyerMemberId || '').trim();
       if (!targetBuyerId) {
-        return { ok: false, status: 400, error_code: 'MISSING_BUYER', error: 'Thiếu mã khách hàng.' };
+        return { ok: false, status: 400, error_code: 'MISSING_BUYER', error: 'Missing customer ID.' };
       }
       const sellerOwnerRow = await db
         .prepare('SELECT owner_member_id FROM sellers WHERE id = ? LIMIT 1')
@@ -796,7 +796,7 @@ export async function openOrCreateConversation(
           ok: false,
           status: 400,
           error_code: 'SELF_CHAT_NOT_ALLOWED',
-          error: 'Bạn không thể tự nhắn tin với chính mình.',
+          error: 'You cannot message yourself.',
         };
       }
       const buyer = await db
@@ -804,7 +804,7 @@ export async function openOrCreateConversation(
         .bind(targetBuyerId)
         .first<any>();
       if (!buyer) {
-        return { ok: false, status: 404, error_code: 'BUYER_NOT_FOUND', error: 'Không tìm thấy thành viên.' };
+        return { ok: false, status: 404, error_code: 'BUYER_NOT_FOUND', error: 'Member not found.' };
       }
       buyerMemberId = String(buyer.id);
       subject = String(buyer.display_name || buyer.username || '');
@@ -821,7 +821,7 @@ export async function openOrCreateConversation(
         .bind(cleanSellerId || cleanSlug)
         .first<any>();
       if (!seller) {
-        return { ok: false, status: 404, error_code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' };
+        return { ok: false, status: 404, error_code: 'SELLER_NOT_FOUND', error: 'Shop not found.' };
       }
       channelType = 'SELLER_ADMIN';
       sellerId = String(seller.id);
@@ -832,13 +832,13 @@ export async function openOrCreateConversation(
         .bind(String(input.buyerMemberId).trim())
         .first<any>();
       if (!buyer) {
-        return { ok: false, status: 404, error_code: 'BUYER_NOT_FOUND', error: 'Không tìm thấy thành viên.' };
+        return { ok: false, status: 404, error_code: 'BUYER_NOT_FOUND', error: 'Member not found.' };
       }
       channelType = 'BUYER_ADMIN';
       buyerMemberId = String(buyer.id);
-      subject = String(buyer.display_name || buyer.username || 'Hỗ trợ CSKH Sàn');
+      subject = String(buyer.display_name || buyer.username || 'Platform Support');
     } else {
-      return { ok: false, status: 400, error_code: 'INVALID_TARGET', error: 'Vui lòng chọn thành viên hoặc gian hàng.' };
+      return { ok: false, status: 400, error_code: 'INVALID_TARGET', error: 'Please select a member or a shop.' };
     }
   }
 
@@ -858,7 +858,7 @@ export async function openOrCreateConversation(
   let created = false;
 
   if (!conversationId) {
-    // Rate limit tạo phòng mới: tối đa 10 phòng / 60 phút / người tạo
+    // New conversation rate limit: max 10 rooms / 60 mins / creator
     if (actor.role === 'BUYER' || actor.role === 'SELLER') {
       const oneHourAgoIso = new Date(Date.now() - 3600 * 1000).toISOString();
       const rateQuery =
@@ -883,7 +883,7 @@ export async function openOrCreateConversation(
           status: 429,
           error_code: 'ROOM_RATE_LIMITED',
           retry_after: 3600,
-          error: `Bạn đã tạo tối đa ${MAX_NEW_ROOMS_PER_HOUR} cuộc hội thoại mới trong 1 giờ. Vui lòng thử lại sau.`,
+          error: `You have created the maximum of ${MAX_NEW_ROOMS_PER_HOUR} new conversations per hour. Please try again later.`,
         };
       }
     }
@@ -961,7 +961,7 @@ export async function openOrCreateConversation(
 
   const conv = await getConversationWithParties(db, conversationId);
   if (!conv) {
-    return { ok: false, status: 500, error_code: 'CONVERSATION_LOAD_FAILED', error: 'Không thể tải cuộc hội thoại.' };
+    return { ok: false, status: 500, error_code: 'CONVERSATION_LOAD_FAILED', error: 'Unable to load conversation.' };
   }
 
   return {
@@ -999,20 +999,20 @@ export async function sendChatMessage(
       ok: false,
       status: 403,
       error_code: 'CONVERSATION_BLOCKED',
-      error: 'Cuộc hội thoại này đã bị khóa/chặn, không thể gửi thêm tin nhắn.',
+      error: 'This conversation is locked or blocked and cannot accept new messages.',
     };
   }
 
   const cleanBody = sanitizeChatText(input.body);
   if (!cleanBody) {
-    return { ok: false, status: 400, error_code: 'EMPTY_MESSAGE', error: 'Nội dung tin nhắn không được để trống.' };
+    return { ok: false, status: 400, error_code: 'EMPTY_MESSAGE', error: 'Message body cannot be empty.' };
   }
   if (cleanBody.length > MAX_CHAT_BODY_LENGTH) {
     return {
       ok: false,
       status: 400,
       error_code: 'MESSAGE_TOO_LONG',
-      error: `Tin nhắn tối đa ${MAX_CHAT_BODY_LENGTH} ký tự.`,
+      error: `Message cannot exceed ${MAX_CHAT_BODY_LENGTH} characters.`,
     };
   }
 
@@ -1036,7 +1036,7 @@ export async function sendChatMessage(
     }
   }
 
-  // Anti-spam rate limit: tối đa 20 tin / 60 giây / người gửi
+  // Anti-spam rate limit: max 20 messages / 60s / sender
   const oneMinAgoIso = new Date(Date.now() - 60 * 1000).toISOString();
   const rateRow = await db
     .prepare(
@@ -1053,7 +1053,7 @@ export async function sendChatMessage(
       status: 429,
       error_code: 'MESSAGE_RATE_LIMITED',
       retry_after: 60,
-      error: `Bạn gửi quá nhanh (tối đa ${MAX_MESSAGES_PER_MINUTE} tin/phút). Vui lòng chờ giây lát.`,
+      error: `You are sending messages too quickly (max ${MAX_MESSAGES_PER_MINUTE}/minute). Please wait a moment.`,
     };
   }
 
@@ -1063,11 +1063,11 @@ export async function sendChatMessage(
       ok: false,
       status: 403,
       error_code: 'INVALID_SENDER_FOR_CHANNEL',
-      error: 'Vai trò của bạn không hợp lệ cho kênh hội thoại này.',
+      error: 'Your role is not valid for this conversation channel.',
     };
   }
 
-  // Server-verified card metadata (chỉ lấy từ D1 thật)
+  // Server-verified card metadata (sourced strictly from D1)
   const verifiedProduct = await resolveContextProductFromD1(db, input.contextProductId, conv.seller_id);
   const verifiedOrder = await resolveContextOrderFromD1(db, input.contextOrderId, {
     buyerMemberId: conv.buyer_member_id || undefined,
@@ -1165,7 +1165,7 @@ export async function sendChatMessage(
 
     insertedId = Number(insertRes.meta?.last_row_id || 0);
   } catch (err: any) {
-    // Race condition trên unique index (conversation_id, client_msg_id)
+    // Race condition on unique index (conversation_id, client_msg_id)
     if (cleanClientMsgId) {
       const dup = await db
         .prepare('SELECT * FROM chat_messages WHERE conversation_id = ? AND client_msg_id = ? LIMIT 1')
@@ -1186,7 +1186,7 @@ export async function sendChatMessage(
     insertedId = Number(fallbackRow?.id || 0);
   }
 
-  // Cộng +1 unread riêng lẻ (không mất lượt tăng khi gửi đồng thời) & chỉ tiến last_message_id theo thứ tự tăng dần
+  // Increment unread counter atomically (+1) without losing concurrent increments & advance last_message_id monotonically
   await db
     .prepare(
       `UPDATE chat_conversations
@@ -1395,7 +1395,7 @@ export async function markConversationRead(
     return { ok: false, status: access.status, error_code: access.error_code, error: access.error };
   }
 
-  // Nếu Admin đang ở chế độ xem đối soát BUYER_SELLER (readOnly), không thay đổi trạng thái đã đọc của Buyer/Seller
+  // When Admin is inspecting BUYER_SELLER in read-only mode, do not alter Buyer/Seller read markers
   if (access.data.readOnly) {
     return { ok: true, status: 200, data: { conversation: access.data.conversation } };
   }
@@ -1439,7 +1439,7 @@ export async function blockConversation(
         ok: false,
         status: 404,
         error_code: 'CONVERSATION_NOT_FOUND',
-        error: 'Không tìm thấy cuộc hội thoại.',
+        error: 'Conversation not found.',
       };
     }
     if (conv.channel_type === 'BUYER_SELLER') {
@@ -1452,7 +1452,7 @@ export async function blockConversation(
             ok: false,
             status: 403,
             error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
-            error: 'Bạn chưa được Chủ Web cấp quyền khóa phòng Khách ↔ Gian hàng ngoài luồng khiếu nại.',
+            error: 'You have not been granted permission by SUPER_ADMIN to lock Customer <-> Shop rooms outside dispute flows.',
           };
         }
       }
@@ -1492,7 +1492,7 @@ export async function blockConversation(
       actor.memberId,
       actor.role,
       actor.displayName || actor.role,
-      cleanReason ? `Hội thoại đã bị khóa (${cleanReason})` : 'Hội thoại đã bị chặn/khóa.',
+      cleanReason ? `Conversation locked (${cleanReason})` : 'Conversation has been blocked/locked.',
       metaJson,
       nowIso
     )
@@ -1532,7 +1532,7 @@ export async function blockConversation(
         entityId: String(conv.buyer_member_id),
         delta: -3,
         reasonCode: 'CHAT_BLOCKED_BY_SELLER',
-        reasonText: cleanReason ? `Bị gian hàng chặn hội thoại (${cleanReason})` : 'Bị gian hàng chặn hội thoại do quấy rối/vi phạm',
+        reasonText: cleanReason ? `Blocked by shop in conversation (${cleanReason})` : 'Blocked by shop in conversation for harassment/policy violation',
         counterpartyId: String(conv.seller_id || ''),
         refType: 'CHAT_CONVERSATION',
         refId: conversationId,
@@ -1593,7 +1593,7 @@ export async function unblockConversation(
         ok: false,
         status: 404,
         error_code: 'CONVERSATION_NOT_FOUND',
-        error: 'Không tìm thấy cuộc hội thoại.',
+        error: 'Conversation not found.',
       };
     }
     if (conv.channel_type === 'BUYER_SELLER') {
@@ -1606,7 +1606,7 @@ export async function unblockConversation(
             ok: false,
             status: 403,
             error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
-            error: 'Bạn chưa có quyền mở khóa phòng Khách ↔ Gian hàng ngoài luồng khiếu nại.',
+            error: 'You do not have permission to unlock Customer <-> Shop rooms outside dispute flows.',
           };
         }
       }
@@ -1629,7 +1629,7 @@ export async function unblockConversation(
         ok: false,
         status: 403,
         error_code: 'ADMIN_LOCK_CANNOT_BE_SELF_UNBLOCKED',
-        error: 'Cuộc hội thoại đã bị Quản trị viên khóa, không thể tự mở khóa.',
+        error: 'This conversation was locked by an Administrator and cannot be self-unlocked.',
       };
     }
     if (conv.blocked_by_role !== actor.role) {
@@ -1637,7 +1637,7 @@ export async function unblockConversation(
         ok: false,
         status: 403,
         error_code: 'ONLY_BLOCKER_CAN_UNBLOCK',
-        error: 'Chỉ bên đã chặn/khóa cuộc hội thoại mới có quyền mở khóa.',
+        error: 'Only the party that blocked/locked the conversation can unlock it.',
       };
     }
   }
@@ -1651,15 +1651,15 @@ export async function unblockConversation(
     reason: cleanReason,
   });
 
-  const actorLabel = actor.role === 'ADMIN' ? actor.displayName || 'Quản trị viên' : actor.displayName || actor.role;
+  const actorLabel = actor.role === 'ADMIN' ? actor.displayName || 'Administrator' : actor.displayName || actor.role;
   const sysBody =
     actor.role === 'ADMIN'
       ? cleanReason
-        ? `Hội thoại đã được Quản trị viên mở khóa (${cleanReason})`
-        : 'Hội thoại đã được Quản trị viên mở khóa.'
+        ? `Conversation unlocked by Administrator (${cleanReason})`
+        : 'Conversation unlocked by Administrator.'
       : cleanReason
-        ? `Hội thoại đã được mở khóa lại (${cleanReason})`
-        : 'Hội thoại đã được mở khóa lại.';
+        ? `Conversation unlocked (${cleanReason})`
+        : 'Conversation unlocked.';
 
   const insertRes = await db
     .prepare(
@@ -1721,7 +1721,7 @@ export async function moderateHideMessage(
       ok: false,
       status: 403,
       error_code: 'ADMIN_REQUIRED',
-      error: 'Chỉ Quản trị viên được phép kiểm duyệt ẩn tin nhắn.',
+      error: 'Only Administrators can moderate and hide messages.',
     };
   }
 
@@ -1732,7 +1732,7 @@ export async function moderateHideMessage(
       ok: false,
       status: 403,
       error_code: 'OVERSIGHT_ACTION_FORBIDDEN',
-      error: 'Cần bật chế độ Giám Sát Toàn Sàn (và được cấp quyền kiểm duyệt) để ẩn tin nhắn.',
+      error: 'Platform-Wide Monitoring mode (with moderation permission) must be enabled to hide messages.',
     };
   }
 
@@ -1751,7 +1751,7 @@ export async function moderateHideMessage(
       ok: false,
       status: 404,
       error_code: 'MESSAGE_NOT_FOUND',
-      error: 'Không tìm thấy tin nhắn cần kiểm duyệt.',
+      error: 'Message to moderate was not found.',
     };
   }
 
@@ -1760,7 +1760,7 @@ export async function moderateHideMessage(
       ok: false,
       status: 400,
       error_code: 'CANNOT_MODERATE_SYSTEM_MESSAGE',
-      error: 'Không thể ẩn thông báo hệ thống.',
+      error: 'System messages cannot be hidden.',
     };
   }
 
@@ -1778,7 +1778,7 @@ export async function moderateHideMessage(
     };
   }
 
-  const cleanReason = sanitizeChatText(reasonInput).slice(0, 300) || 'Vi phạm quy định sàn';
+  const cleanReason = sanitizeChatText(reasonInput).slice(0, 300) || 'Platform policy violation';
   const nowIso = new Date().toISOString();
   const nextMeta = {
     moderated: true,
@@ -1832,7 +1832,7 @@ export async function moderateHideMessage(
       entityId: String(access.data.conversation.seller_id),
       delta: -8,
       reasonCode: 'CHAT_MSG_MODERATED',
-      reasonText: `Tin nhắn bị Quản trị viên ẩn do vi phạm (${cleanReason})`,
+      reasonText: `Message hidden by Administrator for violation (${cleanReason})`,
       counterpartyId: String(access.data.conversation.buyer_member_id || ''),
       refType: 'CHAT_MESSAGE',
       refId: String(messageId),
@@ -1845,7 +1845,7 @@ export async function moderateHideMessage(
       entityId: String(msg.sender_member_id),
       delta: -8,
       reasonCode: 'CHAT_MSG_MODERATED',
-      reasonText: `Tin nhắn bị Quản trị viên ẩn do vi phạm (${cleanReason})`,
+      reasonText: `Message hidden by Administrator for violation (${cleanReason})`,
       counterpartyId: String(access.data.conversation.seller_id || ''),
       refType: 'CHAT_MESSAGE',
       refId: String(messageId),
@@ -1879,7 +1879,7 @@ export async function reportConversation(
   await ensureMessagingSchemaReady(db);
 
   if (actor.role === 'ADMIN') {
-    return { ok: false, status: 400, error_code: 'ADMIN_CANNOT_REPORT', error: 'Admin dùng quyền khóa phòng thay vì báo cáo.' };
+    return { ok: false, status: 400, error_code: 'ADMIN_CANNOT_REPORT', error: 'Administrators should lock the room directly instead of submitting a report.' };
   }
 
   const access = await assertConversationAccess(db, conversationId, actor, { write: false });
@@ -1887,7 +1887,7 @@ export async function reportConversation(
     return { ok: false, status: access.status, error_code: access.error_code, error: access.error };
   }
 
-  const cleanReason = sanitizeChatText(reasonInput).slice(0, 500) || 'Báo cáo nội dung vi phạm';
+  const cleanReason = sanitizeChatText(reasonInput).slice(0, 500) || 'Policy violation report';
   const nowIso = new Date().toISOString();
   const metaJson = JSON.stringify({
     action: 'REPORTED',
@@ -1909,7 +1909,7 @@ export async function reportConversation(
       actor.memberId,
       actor.role,
       actor.displayName || actor.role,
-      `Đã gửi báo cáo hội thoại: ${cleanReason}`,
+      `Conversation report submitted: ${cleanReason}`,
       metaJson,
       nowIso
     )

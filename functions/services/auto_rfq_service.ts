@@ -1,5 +1,5 @@
 /**
- * Standing Sealed-Floor Auto-RFQ Service (Đợt 4.3 — <50ms, 0-polling, Vickrey Second-Price)
+ * Standing Sealed-Floor Auto-RFQ Service (Wave 4.3 — <50ms, 0-polling, Vickrey Second-Price)
  *
  * - Sellers pre-configure sealed floor (`rfq_floor_price_core`, `rfq_min_qty`, `rfq_enabled`) on `seller_products`.
  * - Buyer AI submits `submit_buy_intent` in a single HTTP request (no Durable Objects, no polling):

@@ -42,12 +42,12 @@ export async function handleSellerBillingRequest(
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
 
   try {
-    if (!env.DB) return jsonRes({ success: false, error: 'Database chưa sẵn sàng.' }, 500);
+    if (!env.DB) return jsonRes({ success: false, error: 'Database is not ready.' }, 500);
     await ensureBillingSchemaReady(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return jsonRes({ success: false, error: auth.error || 'Vui lòng đăng nhập chủ gian hàng.' }, auth.status || 401);
+      return jsonRes({ success: false, error: auth.error || 'Please sign in as the store owner.' }, auth.status || 401);
     }
 
     const sellerId = auth.seller.id;
@@ -93,10 +93,10 @@ export async function handleSellerBillingRequest(
         sellerId,
         eventType: 'overdue_cut_required',
         webhookEventName: 'billing.test_alert',
-        title: body.title || 'Kiểm tra kết nối Cảnh Báo & Cắt Dịch Vụ',
+        title: body.title || 'Alert & Service Cutoff Connection Test',
         message:
           body.message ||
-          'Đây là tín hiệu kiểm tra từ hệ thống Đối soát Direct SePay. Nếu nhận được tin này, kênh cảnh báo của Shop đã sẵn sàng.',
+          'This is a test signal from the Direct SePay Billing Reconciliation system. If you received this message, your store alert channel is ready.',
         payloadData: { test: true, triggered_by: auth.seller.name || sellerId },
         bypassEventToggle: true,
         bypassCooldown: true,
@@ -135,11 +135,11 @@ export async function handleSellerBillingRequest(
       return jsonRes({ success: res.ok, matched: res.matched, checked: res.checked, message: res.message }, res.ok ? 200 : 400);
     }
 
-    return jsonRes({ success: false, error: 'Endpoint không tồn tại.' }, 404);
+    return jsonRes({ success: false, error: 'Endpoint not found.' }, 404);
   } catch (err: any) {
     if (err instanceof SellerSepayConfigError) {
       return jsonRes({ success: false, code: err.code, error: err.message }, err.httpStatus || 503);
     }
-    return jsonRes({ success: false, error: err?.message || 'Lỗi xử lý billing gian hàng.' }, 500);
+    return jsonRes({ success: false, error: err?.message || 'Failed to process store billing request.' }, 500);
   }
 }

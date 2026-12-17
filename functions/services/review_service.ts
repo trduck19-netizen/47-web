@@ -12,7 +12,7 @@ export interface ProductReviewRecord {
 }
 
 export interface ReviewSummary {
-  averageRating: number | null; // null nếu chưa có đánh giá nào
+  averageRating: number | null; // null if no reviews exist yet
   totalReviews: number;
   starDistribution: Record<1 | 2 | 3 | 4 | 5, number>;
   reviews: ProductReviewRecord[];
@@ -66,7 +66,7 @@ function buildSyncProductRatingStmt(db: D1Database, productId: string): D1Prepar
 }
 
 /**
- * Lấy danh sách đánh giá đã duyệt và thống kê điểm của sản phẩm
+ * Fetch approved product reviews and rating summary statistics
  */
 export async function getProductReviews(
   db: D1Database,
@@ -120,7 +120,7 @@ export async function getProductReviews(
   let hasReviewed = false;
 
   if (currentUserId) {
-    // 1. Kiểm tra đã đánh giá chưa
+    // 1. Check whether user has already submitted a review
     const existing = await db
       .prepare("SELECT id FROM product_reviews WHERE product_id = ? AND user_id = ? LIMIT 1")
       .bind(productId, currentUserId)
@@ -128,7 +128,7 @@ export async function getProductReviews(
 
     hasReviewed = !!existing;
 
-    // 2. Kiểm tra đã mua chưa (loại trừ đơn REFUNDED / DISPUTED)
+    // 2. Check whether user has purchased the product (excluding REFUNDED / DISPUTED orders)
     hasPurchased = await hasVerifiedProductPurchase(db, currentUserId, productId);
     canReview = hasPurchased && !hasReviewed;
   }
@@ -145,7 +145,7 @@ export async function getProductReviews(
 }
 
 /**
- * Gửi đánh giá sản phẩm (chỉ áp dụng cho tài khoản đã mua)
+ * Submit a product review (verified buyers only)
  */
 export async function createProductReview(
   db: D1Database,
@@ -163,31 +163,31 @@ export async function createProductReview(
     // 1. Validate rating strictly (1..5 integer, no NaN/0 -> 5 fallback)
     const numRating = Number(rating);
     if (!Number.isFinite(numRating) || !Number.isInteger(numRating) || numRating < 1 || numRating > 5) {
-      return { success: false, message: 'Số sao đánh giá phải là số nguyên từ 1 đến 5.', code: 'INVALID_RATING' };
+      return { success: false, message: 'Rating must be an integer between 1 and 5.', code: 'INVALID_RATING' };
     }
 
-    // 2. Kiểm tra tài khoản đã đánh giá sản phẩm này chưa
+    // 2. Check whether this account has already reviewed this product
     const existing = await db
       .prepare("SELECT id FROM product_reviews WHERE product_id = ? AND user_id = ? LIMIT 1")
       .bind(productId, userId)
       .first<any>();
 
     if (existing) {
-      return { success: false, message: 'Bạn đã đánh giá sản phẩm này rồi. Mỗi tài khoản chỉ được đánh giá 1 lần.', code: 'ALREADY_REVIEWED' };
+      return { success: false, message: 'You have already reviewed this product. Each account may submit one review.', code: 'ALREADY_REVIEWED' };
     }
 
-    // 3. Kiểm tra xem tài khoản đã mua sản phẩm hay chưa (loại trừ đơn REFUNDED/DISPUTED)
+    // 3. Verify purchase history for this product (excluding REFUNDED/DISPUTED orders)
     const hasBought = await hasVerifiedProductPurchase(db, userId, productId);
 
     if (!hasBought) {
       return {
         success: false,
-        message: 'Bạn chỉ có thể gửi đánh giá sau khi đã mua sản phẩm này.',
+        message: 'You can only review this product after purchasing it.',
         code: 'NOT_PURCHASED',
       };
     }
 
-    // 4. Lưu đánh giá ở trạng thái chờ duyệt (pending)
+    // 4. Save review in pending moderation state
     const reviewId = `rev_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
 
@@ -201,7 +201,7 @@ export async function createProductReview(
         reviewId,
         productId,
         userId,
-        userName || 'Khách hàng',
+        userName || 'Customer',
         numRating,
         (comment || '').trim(),
         nowIso,
@@ -211,7 +211,7 @@ export async function createProductReview(
 
     return {
       success: true,
-      message: 'Gửi đánh giá thành công! Đánh giá của bạn đang chờ Quản trị viên duyệt trước khi hiển thị công khai.',
+      message: 'Review submitted! It is pending administrator approval before appearing publicly.',
       review: {
         id: reviewId,
         productId,
@@ -222,12 +222,12 @@ export async function createProductReview(
       },
     };
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi khi lưu đánh giá.' };
+    return { success: false, message: err?.message || 'Failed to save review.' };
   }
 }
 
 /**
- * Quản trị viên duyệt đánh giá (đồng bộ products.rating_avg & rating_count)
+ * Admin approves a review (syncs products.rating_avg & rating_count)
  */
 export async function approveReview(
   db: D1Database,
@@ -239,7 +239,7 @@ export async function approveReview(
       .bind(reviewId)
       .first<{ product_id?: string }>();
     if (!row?.product_id) {
-      return { success: false, message: 'Không tìm thấy đánh giá cần duyệt.' };
+      return { success: false, message: 'Review not found for approval.' };
     }
 
     await db.batch([
@@ -247,14 +247,14 @@ export async function approveReview(
       buildSyncProductRatingStmt(db, String(row.product_id)),
     ]);
 
-    return { success: true, message: 'Duyệt đánh giá thành công!' };
+    return { success: true, message: 'Review approved successfully!' };
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi khi duyệt đánh giá.' };
+    return { success: false, message: err?.message || 'Failed to approve review.' };
   }
 }
 
 /**
- * Quản trị viên từ chối đánh giá (đồng bộ products.rating_avg & rating_count)
+ * Admin rejects a review (syncs products.rating_avg & rating_count)
  */
 export async function rejectReview(
   db: D1Database,
@@ -267,24 +267,24 @@ export async function rejectReview(
       .bind(reviewId)
       .first<{ product_id?: string }>();
     if (!row?.product_id) {
-      return { success: false, message: 'Không tìm thấy đánh giá cần từ chối.' };
+      return { success: false, message: 'Review not found for rejection.' };
     }
 
     await db.batch([
       db
         .prepare("UPDATE product_reviews SET status = 'rejected', admin_note = ?, updated_at = datetime('now') WHERE id = ?")
-        .bind(adminNote || 'Nội dung không phù hợp', reviewId),
+        .bind(adminNote || 'Inappropriate content', reviewId),
       buildSyncProductRatingStmt(db, String(row.product_id)),
     ]);
 
-    return { success: true, message: 'Đã từ chối hiển thị đánh giá.' };
+    return { success: true, message: 'Review rejected.' };
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi khi từ chối đánh giá.' };
+    return { success: false, message: err?.message || 'Failed to reject review.' };
   }
 }
 
 /**
- * Quản trị viên xóa vĩnh viễn đánh giá (đồng bộ products.rating_avg & rating_count)
+ * Admin permanently deletes a review (syncs products.rating_avg & rating_count)
  */
 export async function deleteReview(
   db: D1Database,
@@ -296,7 +296,7 @@ export async function deleteReview(
       .bind(reviewId)
       .first<{ product_id?: string }>();
     if (!row?.product_id) {
-      return { success: false, message: 'Không tìm thấy đánh giá cần xóa.' };
+      return { success: false, message: 'Review not found for deletion.' };
     }
 
     await db.batch([
@@ -304,14 +304,14 @@ export async function deleteReview(
       buildSyncProductRatingStmt(db, String(row.product_id)),
     ]);
 
-    return { success: true, message: 'Đã xóa đánh giá thành công.' };
+    return { success: true, message: 'Review deleted successfully.' };
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi khi xóa đánh giá.' };
+    return { success: false, message: err?.message || 'Failed to delete review.' };
   }
 }
 
 /**
- * Quản trị viên lấy danh sách tất cả đánh giá (có thể lọc theo status)
+ * Admin fetches all reviews (optionally filtered by status)
  */
 export async function listAdminReviews(
   db: D1Database,

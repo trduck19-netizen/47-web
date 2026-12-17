@@ -1,5 +1,5 @@
 /**
- * Legacy Game/Giftcode Portal Cutover Gate (Chặng 1 - Đợt 1.1)
+ * Legacy Game/Giftcode Portal Cutover Gate (Phase 1 - Wave 1.1)
  *
  * Defaults to `false` (410 Gone) for Universal Mall commerce mode.
  * Legacy contract tests may pass `env.ENABLE_LEGACY_GAME_PORTAL = 'true'`
@@ -68,7 +68,7 @@ export function buildLegacyPortalGoneResponse(extraHeaders?: Record<string, stri
       success: false,
       code: LEGACY_GAME_PORTAL_DISABLED_CODE,
       error: 'Legacy game/giftcode portal has been permanently discontinued (410 Gone).',
-      message: 'Cổng game/giftcode miễn phí cũ đã ngừng hoạt động vĩnh viễn.',
+      message: 'The legacy free game/giftcode portal has been permanently discontinued.',
     }),
     {
       status: 410,

@@ -112,7 +112,7 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
       orderReference,
       status,
       statusTitle: `GHTK: ${status || 'UNKNOWN'}`,
-      description: String(body?.reason || body?.action_time || `Cập nhật trạng thái GHTK (mã ${rawStatusStr || 'unknown'})`).trim(),
+      description: String(body?.reason || body?.action_time || `GHTK status update (code ${rawStatusStr || 'unknown'})`).trim(),
       providerEventId: String(body?.hash || body?.event_id || body?.webhook_id || body?.log_id || body?.LogID || '').trim(),
       rawStatusCode: rawStatusStr,
       eventTimestamp: String(body?.action_time || body?.timestamp || body?.updated_at || '').trim(),
@@ -136,7 +136,7 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
       orderReference,
       status,
       statusTitle: `GHN: ${status || 'UNKNOWN'}`,
-      description: String(body?.Description || body?.Reason || `Cập nhật trạng thái GHN (${raw || 'unknown'})`).trim(),
+      description: String(body?.Description || body?.Reason || `GHN status update (${raw || 'unknown'})`).trim(),
       providerEventId: String(body?.EventID || body?.event_id || body?.WebhookID || body?.webhook_id || body?.LogID || '').trim(),
       rawStatusCode: raw,
       eventTimestamp: String(body?.Time || body?.time || body?.updated_date || body?.timestamp || '').trim(),
@@ -162,7 +162,7 @@ function mapCarrierWebhookPayload(carrier: CarrierCode, body: any): {
     orderReference,
     status,
     statusTitle: `Viettel Post: ${status || 'UNKNOWN'}`,
-    description: String(data?.NOTE || data?.STATUS_NAME || `Cập nhật trạng thái Viettel Post (mã ${rawStatusStr || 'unknown'})`).trim(),
+    description: String(data?.NOTE || data?.STATUS_NAME || `Viettel Post status update (code ${rawStatusStr || 'unknown'})`).trim(),
     providerEventId: String(data?.EVENT_ID || data?.LOG_ID || body?.event_id || body?.webhook_id || body?.hash || '').trim(),
     rawStatusCode: rawStatusStr,
     eventTimestamp: String(data?.ORDER_STATUSDATE || body?.timestamp || '').trim(),
@@ -188,7 +188,7 @@ function sleepMs(ms: number): Promise<void> {
 
 /**
  * POST /api/webhooks/shipping/:carrier
- * Webhook nhận cập nhật hành trình tự động từ GHTK / GHN / Viettel Post
+ * Webhook receiving automated shipment tracking updates from GHTK / GHN / Viettel Post
  * - Fail-Closed shared secret & 64KB body cap
  * - Atomic durable deduplication via shipping_webhook_events (UNIQUE carrier, tracking_code, event_key)
  * - Monotonic status ranking (never downgrades DELIVERED or higher-rank terminal status)
@@ -208,7 +208,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SHIPPING_WEBHOOK_SECRET_NOT_CONFIGURED',
-          error: 'Chưa cấu hình SHIPPING_WEBHOOK_SECRET. Webhook vận chuyển tạm khóa fail-closed cho tới khi bạn thêm secret.',
+          error: 'SHIPPING_WEBHOOK_SECRET is not configured. Shipping webhook is locked fail-closed until the secret is set.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -324,8 +324,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const healShipId = generateWebhookEventId().replace(/^swh_/, 'ship_wh_');
         const healTimeline = [
           {
-            title: 'Đồng bộ mã vận đơn từ Webhook hãng',
-            description: `Khôi phục mã vận đơn ${parsed.trackingCode} (${carrier}) cho đơn #${matchedOrder.orderCode}.`,
+            title: 'Tracking code synced from carrier webhook',
+            description: `Recovered tracking code ${parsed.trackingCode} (${carrier}) for order #${matchedOrder.orderCode}.`,
             timestamp: healIso,
             completed: true,
             current: false,
@@ -344,9 +344,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             matchedOrder.orderId,
             carrier,
             parsed.trackingCode,
-            matchedOrder.recipientName || 'Khách hàng',
+            matchedOrder.recipientName || 'Customer',
             matchedOrder.recipientPhone || '0000000000',
-            matchedOrder.recipientAddress || 'Việt Nam',
+            matchedOrder.recipientAddress || 'Vietnam',
             500 * Math.max(1, matchedOrder.quantity),
             matchedOrder.shippingFee,
             JSON.stringify(healTimeline),

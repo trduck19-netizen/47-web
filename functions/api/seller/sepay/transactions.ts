@@ -31,7 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store authentication required.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -96,7 +96,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải nhật ký giao dịch SePay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store SePay transaction logs.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -104,9 +104,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/seller/sepay/transactions/:txId/resolve
- * Chủ gian hàng tự xử lý giao dịch ngoại lệ (vì tiền nằm trực tiếp trong STK chủ shop):
- * - action = 'MARK_BANK_REFUNDED': Đánh dấu đã hoàn tiền qua ngân hàng cho khách
- * - action = 'DELIVER_ORDER': Cấp mã bù cho đơn bị chuyển muộn / chuyển thiếu đã đối soát xong
+ * Store owner resolves exception transactions directly (funds settled directly to the store bank account):
+ * - action = 'MARK_BANK_REFUNDED': Mark transaction as manually refunded to buyer via bank transfer
+ * - action = 'DELIVER_ORDER': Fulfill replacement code for a reconciled late/underpaid transfer
  */
 export const handleResolveSellerSepayTx = async (
   context: { request: Request; env: Env },
@@ -118,7 +118,7 @@ export const handleResolveSellerSepayTx = async (
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được xử lý ngoại lệ SePay.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can resolve SePay exceptions.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -130,7 +130,7 @@ export const handleResolveSellerSepayTx = async (
 
     if (action !== 'MARK_BANK_REFUNDED' && action !== 'DELIVER_ORDER') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hành động không hợp lệ (DELIVER_ORDER hoặc MARK_BANK_REFUNDED).' }),
+        JSON.stringify({ success: false, error: 'Invalid action (must be DELIVER_ORDER or MARK_BANK_REFUNDED).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -143,14 +143,14 @@ export const handleResolveSellerSepayTx = async (
 
     if (!tx) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch SePay này của gian hàng.' }),
+        JSON.stringify({ success: false, error: 'SePay transaction not found for your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (tx.status === 'RESOLVED_DELIVERED' || tx.status === 'RESOLVED_REFUNDED_BANK') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Giao dịch ngoại lệ này đã được xử lý trước đó.' }),
+        JSON.stringify({ success: false, error: 'This exception transaction has already been resolved.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -183,14 +183,14 @@ export const handleResolveSellerSepayTx = async (
               resolved_at = ?
           WHERE id = ? AND seller_id = ?
         `)
-          .bind(note || 'Chủ gian hàng xác nhận đã chuyển khoản hoàn tiền qua ngân hàng cho khách.', nowIso, tx.id, seller.id)
+          .bind(note || 'Store owner confirmed bank transfer refund to the buyer.', nowIso, tx.id, seller.id)
           .run();
         resolvedCommitted = true;
 
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Đã đánh dấu hoàn tiền ngân hàng cho giao dịch ngoại lệ.',
+            message: 'Exception transaction marked as refunded via bank transfer.',
             status: 'RESOLVED_REFUNDED_BANK',
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -202,7 +202,7 @@ export const handleResolveSellerSepayTx = async (
       if (!targetOrderId) {
         await resolveGuard.releaseReservation();
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng cần giao mã bù.' }),
+          JSON.stringify({ success: false, error: 'Missing order ID for manual code delivery.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -219,7 +219,7 @@ export const handleResolveSellerSepayTx = async (
       if (!order) {
         await resolveGuard.releaseReservation();
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng tương ứng của gian hàng.' }),
+          JSON.stringify({ success: false, error: 'Matching store order not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -231,7 +231,7 @@ export const handleResolveSellerSepayTx = async (
         || (!isPendingManualCode && ['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(String(order.status || '')))) {
         await resolveGuard.releaseReservation();
         return new Response(
-          JSON.stringify({ success: false, error: 'Đơn hàng này đã giao mã trước đó.' }),
+          JSON.stringify({ success: false, error: 'A code has already been delivered for this order.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -252,7 +252,7 @@ export const handleResolveSellerSepayTx = async (
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
-            error: 'Đơn liên shop chưa khóa vốn sỉ Ví Core; từ chối giao bù tự động để bảo vệ tiền NCC.',
+            error: 'Inter-shop order has not locked Core Wallet wholesale funds; auto-delivery refused to protect Supplier funds.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -314,7 +314,7 @@ export const handleResolveSellerSepayTx = async (
             UPDATE seller_sepay_transactions
             SET status = 'RESOLVED_DELIVERED', matched_order_id = ?, seller_resolution_note = ?, resolved_at = ?
             WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
-          `).bind(order.id, note || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, seller.id),
+          `).bind(order.id, note || 'Store owner confirmed manual physical order fulfillment.', nowIso, tx.id, seller.id),
           ...affDirectEx.settlementStatements,
           ...affHoldStmtsEx,
         ];
@@ -342,14 +342,14 @@ export const handleResolveSellerSepayTx = async (
             JSON.stringify({
               success: false,
               code: 'CONCURRENT_RESOLUTION_CONFLICT',
-              error: 'Trạng thái giao dịch hoặc đơn hàng vừa thay đổi đồng thời. Vui lòng tải lại trang.',
+              error: 'Transaction or order status changed concurrently. Please reload the page.',
             }),
             { status: 409, headers: CORS_HEADERS }
           );
         }
         resolvedCommitted = true;
         return new Response(
-          JSON.stringify({ success: true, message: 'Đã xác nhận giao đơn hàng vật lý cho khách.', status: 'RESOLVED_DELIVERED' }),
+          JSON.stringify({ success: true, message: 'Confirmed physical order fulfillment for the buyer.', status: 'RESOLVED_DELIVERED' }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
@@ -370,7 +370,7 @@ export const handleResolveSellerSepayTx = async (
           return new Response(
             JSON.stringify({
               success: false,
-              error: 'Đơn Liên Shop quá hạn cần tạo đơn mới hoặc hoàn tiền ngân hàng (không tự bóc mã kho NCC sau khi hết hạn).',
+              error: 'Expired inter-shop orders require creating a new order or issuing a bank refund (cannot auto-pull Supplier stock after expiry).',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -402,14 +402,14 @@ export const handleResolveSellerSepayTx = async (
         if (!stockCode) {
           await resolveGuard.releaseReservation();
           return new Response(
-            JSON.stringify({ success: false, error: 'Kho mã sản phẩm đã hết. Vui lòng nhập mã bù thủ công hoặc hoàn tiền ngân hàng.' }),
+            JSON.stringify({ success: false, error: 'Product code inventory is empty. Please enter a manual replacement code or issue a bank refund.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
         if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
           await resolveGuard.releaseReservation();
           return new Response(
-            JSON.stringify({ success: false, error: 'Thiếu khóa MARKETPLACE_CODE_KEY để giải mã tự động. Vui lòng nhập mã bù thủ công.' }),
+            JSON.stringify({ success: false, error: 'MARKETPLACE_CODE_KEY is not configured for auto-decryption. Please enter a manual replacement code.' }),
             { status: 503, headers: CORS_HEADERS }
           );
         }
@@ -475,7 +475,7 @@ export const handleResolveSellerSepayTx = async (
           UPDATE seller_sepay_transactions
           SET status = 'RESOLVED_DELIVERED', matched_order_id = ?, seller_resolution_note = ?, resolved_at = ?
           WHERE id = ? AND seller_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED_BANK')
-        `).bind(order.id, note || 'Chủ gian hàng đã xác nhận giao mã bù thành công.', nowIso, tx.id, seller.id));
+        `).bind(order.id, note || 'Store owner confirmed replacement code delivery.', nowIso, tx.id, seller.id));
       } else {
         stmts.push(env.DB.prepare(`
           UPDATE seller_sepay_transactions
@@ -537,7 +537,7 @@ export const handleResolveSellerSepayTx = async (
           JSON.stringify({
             success: false,
             code: 'CONCURRENT_RESOLUTION_CONFLICT',
-            error: 'Trạng thái giao dịch hoặc đơn hàng vừa thay đổi đồng thời. Vui lòng tải lại trang.',
+            error: 'Transaction or order status changed concurrently. Please reload the page.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -552,8 +552,8 @@ export const handleResolveSellerSepayTx = async (
         JSON.stringify({
           success: true,
           message: status === 'PENDING_MANUAL_CODE'
-            ? 'Đã giao mã bù. Giao dịch còn đơn hàng đang chờ giao.'
-            : 'Đã giao mã bù cho khách hàng và đóng giao dịch ngoại lệ.',
+            ? 'Replacement code delivered. This transaction still has other pending orders.'
+            : 'Replacement code delivered to buyer and exception transaction closed.',
           status,
           order_id: order.id,
         }),
@@ -566,7 +566,7 @@ export const handleResolveSellerSepayTx = async (
     }
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý giao dịch ngoại lệ.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process exception transaction.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

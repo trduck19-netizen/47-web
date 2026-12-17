@@ -1,4 +1,4 @@
--- Migration 0086: Composite Indexes for Hot Storefront, Admin, Sync, Orders, Wallet & Chat Queries (Nhóm 4)
+-- Migration 0086: Composite Indexes for Hot Storefront, Admin, Sync, Orders, Wallet & Chat Queries (Group 4)
 -- Read/Audit only — ZERO business logic or SQL query changes; idempotent CREATE INDEX IF NOT EXISTS.
 
 CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, executed_at TEXT DEFAULT (datetime('now')));

@@ -92,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   }
 
-  // Chạy mô phỏng
+  // Run simulation
   const report = await runGiveawaySimulation(env.DB, {
     forceEventId,
     bypassCooldown,

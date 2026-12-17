@@ -151,7 +151,7 @@ export async function loadOrderSnapshotForAdmin(
         orderCode: String(platformRow.order_code || platformRow.id),
         orderSource: 'PLATFORM',
         memberId: String(platformRow.member_id || platformRow.user_id || ''),
-        buyerName: String(platformRow.customer_name || platformRow.buyer_email || platformRow.customer_email || 'Khách hàng'),
+        buyerName: String(platformRow.customer_name || platformRow.buyer_email || platformRow.customer_email || 'Customer'),
         buyerEmail: String(platformRow.buyer_email || platformRow.customer_email || ''),
         buyerPhone: String(platformRow.customer_phone || ''),
         productId: String(platformRow.product_id || ''),
@@ -222,7 +222,7 @@ export async function loadOrderSnapshotForAdmin(
       parentOrderCode: sellerRow.parent_order_code || null,
       orderSource: 'MARKETPLACE',
       memberId: String(sellerRow.buyer_member_id || ''),
-      buyerName: String(variantMeta?.recipient_name || sellerRow.buyer_name || sellerRow.buyer_email || 'Khách hàng'),
+      buyerName: String(variantMeta?.recipient_name || sellerRow.buyer_name || sellerRow.buyer_email || 'Customer'),
       buyerEmail: String(sellerRow.buyer_email || ''),
       buyerPhone: String(variantMeta?.recipient_phone || ''),
       productId: String(sellerRow.product_id || ''),
@@ -320,7 +320,7 @@ async function buildConvergedAlreadyRefundedResponse(
             ? 1
             : 0,
       order: { ...snapshot.normalized, status: 'REFUNDED', paymentStatus: 'REFUNDED' },
-      message: `Đơn hàng #${snapshot.normalized.orderCode} đã được xác nhận hoàn ${refundedAmount.toLocaleString('vi-VN')} Core.`,
+      message: `Order #${snapshot.normalized.orderCode} was confirmed refunded (${refundedAmount.toLocaleString('en-US')} Core).`,
       message_en: `Order #${snapshot.normalized.orderCode} refund of ${refundedAmount.toLocaleString('en-US')} Core is confirmed.`,
     },
   };
@@ -342,7 +342,7 @@ export async function reconcileAdminOrderRefund(
         success: false,
         error_code: 'MISSING_ORDER_ID',
         rollback_confirmed: true,
-        error: 'Thiếu mã đơn hàng (:id).',
+        error: 'Missing order ID (:id).',
         error_en: 'Missing order ID (:id).',
       },
     };
@@ -356,7 +356,7 @@ export async function reconcileAdminOrderRefund(
         success: false,
         error_code: 'ORDER_NOT_FOUND',
         rollback_confirmed: true,
-        error: `Không tìm thấy đơn hàng "${cleanTarget}".`,
+        error: `Order "${cleanTarget}" not found.`,
         error_en: `Order "${cleanTarget}" was not found.`,
       },
     };
@@ -372,7 +372,7 @@ export async function reconcileAdminOrderRefund(
           success: false,
           error_code: 'INVALID_REFUND_OP_ID',
           rollback_confirmed: true,
-          error: 'Định danh thao tác hoàn tiền (check_refund_op_id) không hợp lệ.',
+          error: 'Invalid refund operation identifier (check_refund_op_id).',
           error_en: 'Invalid refund operation ID (check_refund_op_id).',
         },
       };
@@ -387,7 +387,7 @@ export async function reconcileAdminOrderRefund(
             success: false,
             error_code: 'REFUND_OP_ID_PAYLOAD_MISMATCH',
             rollback_confirmed: true,
-            error: 'Định danh refund_op_id đã được dùng cho một đơn hàng khác.',
+            error: 'refund_op_id has already been used for another order.',
             error_en: 'This refund_op_id was already used for a different order.',
           },
         };
@@ -449,7 +449,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'MISSING_ORDER_ID',
         rollback_confirmed: true,
-        error: 'Thiếu mã đơn hàng (:id).',
+        error: 'Missing order ID (:id).',
         error_en: 'Missing order ID (:id).',
       },
     };
@@ -463,7 +463,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'INVALID_REFUND_OP_ID',
         rollback_confirmed: true,
-        error: 'Bắt buộc cung cấp refund_op_id hợp lệ (8–128 ký tự) để chống hoàn tiền trùng lặp.',
+        error: 'A valid refund_op_id (8–128 characters) is required for refund idempotency.',
         error_en: 'A valid refund_op_id (8–128 chars) is required to prevent duplicate refunds.',
       },
     };
@@ -477,7 +477,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'ORDER_NOT_FOUND',
         rollback_confirmed: true,
-        error: `Không tìm thấy đơn hàng "${cleanTarget}".`,
+        error: `Order "${cleanTarget}" not found.`,
         error_en: `Order "${cleanTarget}" was not found.`,
       },
     };
@@ -497,7 +497,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'REFUND_OP_ID_PAYLOAD_MISMATCH',
           rollback_confirmed: true,
-          error: 'Định danh refund_op_id đã được gắn với một đơn hàng khác.',
+          error: 'refund_op_id is already bound to a different order.',
           error_en: 'This refund_op_id is already bound to a different order.',
         },
       };
@@ -512,7 +512,7 @@ export async function executeAdminOrderRefundAuthoritative(
     return buildConvergedAlreadyRefundedResponse(db, snapshot, null);
   }
 
-  const reason = String(params.reason || '').trim() || 'Quản trị viên hoàn tiền đơn hàng';
+  const reason = String(params.reason || '').trim() || 'Admin order refund';
   const actorName = String(params.actorName || 'Admin').trim() || 'Admin';
   const actorEmail = String(params.actorEmail || '').trim();
   const ipAddress = String(params.ipAddress || '').trim();
@@ -541,7 +541,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'ORDER_NOT_REFUNDABLE',
           rollback_confirmed: true,
-          error: `Đơn hàng #${orderCode} đang ở trạng thái "${rawUpperStatus || rawUpperPayStatus || 'PENDING'}" (chưa thu tiền) nên không đủ điều kiện hoàn tiền.`,
+          error: `Order #${orderCode} is in status "${rawUpperStatus || rawUpperPayStatus || 'PENDING'}" (unpaid) and is not eligible for refund.`,
           error_en: `Order #${orderCode} is in status "${rawUpperStatus || rawUpperPayStatus || 'PENDING'}" and is not eligible for refund.`,
         },
       };
@@ -561,7 +561,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'ORDER_ZERO_REFUND_AMOUNT',
           rollback_confirmed: true,
-          error: `Khoản đã thu của đơn #${orderCode} bằng 0 nên không thể hoàn tiền.`,
+          error: `Collected amount for order #${orderCode} is 0 and cannot be refunded.`,
           error_en: `Collected amount for order #${orderCode} is 0; cannot issue refund.`,
         },
       };
@@ -575,7 +575,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'ORDER_MISSING_RECIPIENT_WALLET',
           rollback_confirmed: true,
-          error: `Đơn hàng #${orderCode} không gắn ID thành viên nhận hoàn tiền.`,
+          error: `Order #${orderCode} has no member ID attached to receive the refund.`,
           error_en: `Order #${orderCode} has no recipient member ID for wallet refund.`,
         },
       };
@@ -593,7 +593,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'RECIPIENT_MEMBER_NOT_FOUND',
           rollback_confirmed: true,
-          error: `Không tìm thấy ví thành viên (${buyerId}) của đơn #${orderCode}.`,
+          error: `Member wallet (${buyerId}) not found for order #${orderCode}.`,
           error_en: `Recipient member wallet (${buyerId}) for order #${orderCode} was not found.`,
         },
       };
@@ -621,7 +621,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'ORDER_REFUND_PRECHECK_READ_FAILED',
           rollback_confirmed: true,
-          error: 'Không thể đọc trạng thái bảo chứng HOLD hoặc kho mã của đơn hàng trên D1; giao dịch hoàn tiền đã hủy an toàn.',
+          error: 'Unable to read escrow HOLD or code vault state from D1; refund safely aborted.',
           error_en: 'Failed to read authoritative escrow HOLD or code inventory from D1; refund aborted with zero balance mutation.',
         },
       };
@@ -670,7 +670,7 @@ export async function executeAdminOrderRefundAuthoritative(
             success: false,
             error_code: 'SELLER_LEDGER_READ_FAILED',
             rollback_confirmed: true,
-            error: 'Không thể đọc sổ cái đối soát của gian hàng trên D1; giao dịch hoàn tiền chưa thực hiện.',
+            error: 'Unable to read seller settlement ledger from D1; refund was not executed.',
             error_en: 'Failed to read authoritative seller ledger from D1; refund aborted with zero balance mutation.',
           },
         };
@@ -695,7 +695,7 @@ export async function executeAdminOrderRefundAuthoritative(
             success: false,
             error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
             rollback_confirmed: true,
-            error: `Đơn #${orderCode} đã giải ngân cho gian hàng nhưng số dư khả dụng hiện không đủ ${platformSellerClawback.toLocaleString('vi-VN')} Core để thu hồi đối ứng.`,
+            error: `Order #${orderCode} was already released to the seller, but available balance is below ${platformSellerClawback.toLocaleString('en-US')} Core required for clawback.`,
             error_en: `Order #${orderCode} was already released to the seller, whose available balance is below ${platformSellerClawback.toLocaleString('en-US')} Core required for clawback.`,
           },
         };
@@ -707,7 +707,7 @@ export async function executeAdminOrderRefundAuthoritative(
             success: false,
             error_code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
             rollback_confirmed: true,
-            error: `Số dư bảo chứng chờ giải ngân của gian hàng không đủ ${platformSellerClawback.toLocaleString('vi-VN')} Core để hoàn đơn #${orderCode}.`,
+            error: `Seller pending escrow balance is below ${platformSellerClawback.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
             error_en: `Seller pending escrow balance is below ${platformSellerClawback.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
           },
         };
@@ -891,7 +891,7 @@ export async function executeAdminOrderRefundAuthoritative(
           receiptObj.buyer_email || `${memberPre.id}@member.pine-mall.internal`,
           refundAmount,
           refundAmount,
-          `Hoàn tiền đơn hàng #${orderCode} - ${order.product_title || 'Sản phẩm'} (${reason})`,
+          `Refund for order #${orderCode} - ${order.product_title || 'Product'} (${reason})`,
           orderId,
           nowIso,
           memberPre.id
@@ -951,7 +951,7 @@ export async function executeAdminOrderRefundAuthoritative(
             orderId,
             platformSellerClawback,
             actorName,
-            `Hoàn tiền đơn sàn #${orderCode}: ${reason}`,
+            `Platform order refund #${orderCode}: ${reason}`,
             nowIso,
             sellerRow.id
           )
@@ -1012,7 +1012,7 @@ export async function executeAdminOrderRefundAuthoritative(
               success: false,
               error_code: 'REFUND_OP_ID_PAYLOAD_MISMATCH',
               rollback_confirmed: true,
-              error: 'Định danh refund_op_id đã được gắn với một đơn hàng khác.',
+              error: 'refund_op_id is already bound to a different order.',
               error_en: 'This refund_op_id is already bound to a different order.',
             },
           };
@@ -1039,7 +1039,7 @@ export async function executeAdminOrderRefundAuthoritative(
             error_code: 'ORDER_RELEASE_STATE_CHANGED_CONCURRENTLY',
             rollback_confirmed: true,
             order: postSnap.normalized,
-            error: `Trạng thái giải ngân của đơn #${orderCode} vừa thay đổi đồng thời; giao dịch hoàn tiền đã tự động hủy an toàn để tránh trừ nhầm quỹ. Vui lòng tải lại và thực hiện lại.`,
+            error: `Escrow release state for order #${orderCode} changed concurrently; refund aborted safely to prevent fund mismatch. Please reload and retry.`,
             error_en: `Escrow release state of order #${orderCode} changed concurrently; refund was safely rolled back. Please reload and retry.`,
           },
         };
@@ -1051,7 +1051,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'REFUND_BATCH_ABORTED',
           rollback_confirmed: Boolean(postSnap && String(postSnap.raw.status || '').toUpperCase() !== 'REFUNDED'),
-          error: 'Không thể hoàn tất giao dịch hoàn tiền trên D1: ' + String(batchErr?.message || batchErr),
+          error: 'Failed to finalize refund transaction on D1: ' + String(batchErr?.message || batchErr),
           error_en: 'Could not complete atomic D1 refund transaction: ' + String(batchErr?.message || batchErr),
         },
       };
@@ -1088,7 +1088,7 @@ export async function executeAdminOrderRefundAuthoritative(
         recalledCodesCount,
         reason,
         order: freshSnap?.normalized || { ...snapshot.normalized, status: 'REFUNDED', paymentStatus: 'REFUNDED' },
-        message: `Đã hoàn tiền đơn hàng #${orderCode} thành công (${refundAmount.toLocaleString('vi-VN')} Core).`,
+        message: `Refunded order #${orderCode} successfully (${refundAmount.toLocaleString('en-US')} Core).`,
         message_en: `Successfully refunded order #${orderCode} (${refundAmount.toLocaleString('en-US')} Core).`,
       },
     };
@@ -1111,7 +1111,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'SELLER_LEDGER_READ_FAILED',
         rollback_confirmed: true,
-        error: 'Không thể đọc sổ cái bảo chứng HOLD của đơn gian hàng trên D1; giao dịch hoàn tiền chưa thực hiện.',
+        error: 'Unable to read store order escrow HOLD ledger from D1; refund not executed.',
         error_en: 'Failed to read authoritative HOLD ledger from D1; refund aborted with zero balance mutation.',
       },
     };
@@ -1131,7 +1131,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'ORDER_NOT_REFUNDABLE',
         rollback_confirmed: true,
-        error: `Đơn gian hàng #${orderCode} đang ở trạng thái "${rawUpperStatus || 'PENDING_PAYMENT'}" nên không đủ điều kiện hoàn tiền.`,
+        error: `Store order #${orderCode} is in status "${rawUpperStatus || 'PENDING_PAYMENT'}" and is not eligible for refund.`,
         error_en: `Seller order #${orderCode} is in status "${rawUpperStatus || 'PENDING_PAYMENT'}" and is not eligible for refund.`,
       },
     };
@@ -1148,7 +1148,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'ORDER_ZERO_REFUND_AMOUNT',
         rollback_confirmed: true,
-        error: `Giá trị thực thanh toán của đơn #${orderCode} bằng 0 nên không thể hoàn tiền.`,
+        error: `Paid amount for order #${orderCode} is 0 and cannot be refunded.`,
         error_en: `Buyer paid amount for order #${orderCode} is 0; cannot issue refund.`,
       },
     };
@@ -1162,7 +1162,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'ORDER_MISSING_RECIPIENT_WALLET',
         rollback_confirmed: true,
-        error: `Đơn gian hàng #${orderCode} thiếu mã người mua nhận hoàn tiền.`,
+        error: `Store order #${orderCode} is missing buyer ID for refund.`,
         error_en: `Seller order #${orderCode} is missing buyer member ID.`,
       },
     };
@@ -1180,7 +1180,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'RECIPIENT_MEMBER_NOT_FOUND',
         rollback_confirmed: true,
-        error: `Không tìm thấy ví người mua (${buyerId}) của đơn #${orderCode}.`,
+        error: `Buyer wallet (${buyerId}) not found for order #${orderCode}.`,
         error_en: `Buyer wallet (${buyerId}) for order #${orderCode} was not found.`,
       },
     };
@@ -1234,7 +1234,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'SELLER_LEDGER_READ_FAILED',
         rollback_confirmed: true,
-        error: 'Không thể đọc sổ cái đối soát gian hàng trên D1; giao dịch hoàn tiền chưa thực hiện.',
+        error: 'Unable to read store settlement ledger from D1; refund not executed.',
         error_en: 'Failed to read authoritative marketplace ledger from D1; refund aborted with zero balance mutation.',
       },
     };
@@ -1272,7 +1272,7 @@ export async function executeAdminOrderRefundAuthoritative(
             code: 'INSUFFICIENT_SELLER_BACKING_FOR_DIRECT_REFUND',
             error_code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
             rollback_confirmed: true,
-            error: 'Đơn thu trực tiếp của gian hàng không thể trích từ quỹ Sàn khi không xác định được Ví Core chủ shop.',
+            error: 'Direct-payment store orders cannot be funded from platform reserves without resolving the seller owner Core Wallet.',
             error_en: 'Direct seller-gateway orders cannot draw from platform funds without a valid seller owner Core wallet.',
           },
         };
@@ -1289,7 +1289,7 @@ export async function executeAdminOrderRefundAuthoritative(
             code: 'INSUFFICIENT_SELLER_BACKING_FOR_DIRECT_REFUND',
             error_code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
             rollback_confirmed: true,
-            error: `Đơn ${paymentChannel} thu tiền trực tiếp về shop; Ví Core của chủ gian hàng hiện không đủ ${directSellerOwnerDebit.toLocaleString('vi-VN')} Core để đối ứng hoàn tiền.`,
+            error: `Order settled directly via ${paymentChannel}; store owner Core Wallet lacks ${directSellerOwnerDebit.toLocaleString('en-US')} Core required to cover the refund.`,
             error_en: `${paymentChannel} orders settle directly to the seller; seller owner Core wallet has less than ${directSellerOwnerDebit.toLocaleString('en-US')} Core required to back this refund.`,
           },
         };
@@ -1307,7 +1307,7 @@ export async function executeAdminOrderRefundAuthoritative(
             success: false,
             error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
             rollback_confirmed: true,
-            error: `Nhà cung cấp gốc của đơn liên shop #${orderCode} hiện không đủ ${directSupplierClawback.toLocaleString('vi-VN')} Core để hoàn đối ứng phần giá sỉ.`,
+            error: `Source supplier for inter-shop order #${orderCode} lacks ${directSupplierClawback.toLocaleString('en-US')} Core to cover wholesale clawback.`,
             error_en: `Original supplier for inter-shop order #${orderCode} has less than ${directSupplierClawback.toLocaleString('en-US')} Core required to claw back wholesale payout.`,
           },
         };
@@ -1322,7 +1322,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'SELLER_WALLET_NOT_FOUND',
           rollback_confirmed: true,
-          error: `Không tìm thấy sổ cái gian hàng (${sellerId}) để đối ứng hoàn tiền đơn #${orderCode}.`,
+          error: `Store ledger (${sellerId}) not found to cover refund for order #${orderCode}.`,
           error_en: `Seller ledger account (${sellerId}) was not found to back refund for order #${orderCode}.`,
         },
       };
@@ -1359,7 +1359,7 @@ export async function executeAdminOrderRefundAuthoritative(
             code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
             error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
             rollback_confirmed: true,
-            error: `Đơn #${orderCode} đã giải ngân cho gian hàng nhưng số dư khả dụng của shop (${Number(sellerRow.available_balance_core || 0).toLocaleString('vi-VN')} Core) nhỏ hơn ${releasedResellerClawback.toLocaleString('vi-VN')} Core cần thu hồi. Không tự sinh Core khống.`,
+            error: `Order #${orderCode} was already released, and seller available balance (${Number(sellerRow.available_balance_core || 0).toLocaleString('en-US')} Core) is less than ${releasedResellerClawback.toLocaleString('en-US')} Core required for clawback. Refusing to mint unbacked Core.`,
             error_en: `Order #${orderCode} was already released, and seller available balance (${Number(sellerRow.available_balance_core || 0).toLocaleString('en-US')} Core) is below the ${releasedResellerClawback.toLocaleString('en-US')} Core clawback required. Refusing unbacked Core minting.`,
           },
         };
@@ -1374,7 +1374,7 @@ export async function executeAdminOrderRefundAuthoritative(
               code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
               error_code: 'SELLER_AVAILABLE_BALANCE_INSUFFICIENT_FOR_RELEASED_REFUND',
               rollback_confirmed: true,
-              error: `Đơn liên shop #${orderCode} đã giải ngân nhưng nhà cung cấp gốc không đủ ${releasedSupplierClawback.toLocaleString('vi-VN')} Core khả dụng để thu hồi đối ứng.`,
+              error: `Inter-shop order #${orderCode} was already released, but source supplier lacks ${releasedSupplierClawback.toLocaleString('en-US')} Core available for clawback.`,
               error_en: `Released inter-shop order #${orderCode} cannot be refunded because supplier available balance is below ${releasedSupplierClawback.toLocaleString('en-US')} Core required for clawback.`,
             },
           };
@@ -1390,7 +1390,7 @@ export async function executeAdminOrderRefundAuthoritative(
             code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
             error_code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
             rollback_confirmed: true,
-            error: `Số dư bảo chứng đang giữ của gian hàng (${Number(sellerRow.pending_balance_core || 0).toLocaleString('vi-VN')} Core) không đủ ${sellerGrossCore.toLocaleString('vi-VN')} Core để hoàn đơn #${orderCode}.`,
+            error: `Seller pending escrow balance (${Number(sellerRow.pending_balance_core || 0).toLocaleString('en-US')} Core) is less than ${sellerGrossCore.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
             error_en: `Seller held escrow balance (${Number(sellerRow.pending_balance_core || 0).toLocaleString('en-US')} Core) is below ${sellerGrossCore.toLocaleString('en-US')} Core required to refund order #${orderCode}.`,
           },
         };
@@ -1418,7 +1418,7 @@ export async function executeAdminOrderRefundAuthoritative(
           success: false,
           error_code: 'CODE_EXPOSURE_CHECK_FAILED',
           rollback_confirmed: true,
-          error: 'Không thể xác minh trạng thái hiển thị mã số trên D1; giao dịch hoàn tiền đã dừng an toàn để tránh hoàn mã đã lộ về kho.',
+          error: 'Unable to verify code reveal state on D1; refund safely halted to avoid returning exposed codes to stock.',
           error_en: 'Failed to verify digital code exposure state on D1; refund aborted to prevent returning an exposed code to stock.',
         },
       };
@@ -1537,7 +1537,7 @@ export async function executeAdminOrderRefundAuthoritative(
       .prepare('INSERT INTO system_settings (key, value, updated_at) VALUES (?, ?, ?)')
       .bind(receiptKey, JSON.stringify(receiptObj), nowIso),
 
-    // 2. Conditional seller_orders transition -> REFUNDED (luôn xóa plaintext codes khi hoàn tiền — CRITICAL-08)
+    // 2. Conditional seller_orders transition -> REFUNDED (always wipe plaintext codes on refund — CRITICAL-08)
     db
       .prepare(
         `UPDATE seller_orders
@@ -1590,7 +1590,7 @@ export async function executeAdminOrderRefundAuthoritative(
             exId,
             orderCode,
             refundAmount,
-            `Hoàn tiền đơn ${orderCode} sau khi mã đã xem; mã chuyển sang RECALLED. Lý do: ${reason}`,
+            `Refunded order ${orderCode} after code reveal; code marked RECALLED. Reason: ${reason}`,
             actorName,
             reason,
             nowIso,
@@ -1648,7 +1648,7 @@ export async function executeAdminOrderRefundAuthoritative(
             `${sellerOwnerId}@seller.pine-mall.internal`,
             directSellerOwnerDebit,
             directSellerOwnerDebit,
-            `Đối ứng hoàn tiền đơn ${paymentChannel} #${orderCode} (${reason})`,
+            `Refund coverage debit for ${paymentChannel} order #${orderCode} (${reason})`,
             orderId,
             nowIso,
             sellerOwnerId
@@ -1684,7 +1684,7 @@ export async function executeAdminOrderRefundAuthoritative(
             orderId,
             directSupplierClawback,
             actorName,
-            `Hoàn đối ứng giá sỉ liên shop #${orderCode}: ${reason}`,
+            `Inter-shop wholesale refund clawback #${orderCode}: ${reason}`,
             nowIso,
             supplierSellerRow.id
           )
@@ -1729,7 +1729,7 @@ export async function executeAdminOrderRefundAuthoritative(
               orderId,
               releasedResellerClawback,
               actorName,
-              `Hoàn tiền thu hồi sau giải ngân đơn #${orderCode}: ${reason}`,
+              `Post-release refund clawback for order #${orderCode}: ${reason}`,
               nowIso,
               sellerRow.id
             )
@@ -1761,7 +1761,7 @@ export async function executeAdminOrderRefundAuthoritative(
               orderId,
               releasedSupplierClawback,
               actorName,
-              `Thu hồi phần nhà cung cấp đơn liên shop #${orderCode}: ${reason}`,
+              `Supplier share clawback for inter-shop order #${orderCode}: ${reason}`,
               nowIso,
               supplierSellerRow.id
             )
@@ -1804,7 +1804,7 @@ export async function executeAdminOrderRefundAuthoritative(
             orderId,
             sellerGrossCore,
             actorName,
-            `Hoàn tiền bảo chứng đơn gian hàng #${orderCode}: ${reason}`,
+            `Store order escrow refund #${orderCode}: ${reason}`,
             nowIso,
             sellerRow.id
           )
@@ -1843,7 +1843,7 @@ export async function executeAdminOrderRefundAuthoritative(
         receiptObj.buyer_email || `${memberPre.id}@member.pine-mall.internal`,
         refundAmount,
         refundAmount,
-        `Hoàn tiền đơn gian hàng #${orderCode} - ${so.product_name || 'Sản phẩm'} (${reason})`,
+        `Store order refund #${orderCode} - ${so.product_name || 'Product'} (${reason})`,
         orderId,
         nowIso,
         memberPre.id
@@ -1921,7 +1921,7 @@ export async function executeAdminOrderRefundAuthoritative(
             success: false,
             error_code: 'REFUND_OP_ID_PAYLOAD_MISMATCH',
             rollback_confirmed: true,
-            error: 'Định danh refund_op_id đã được gắn với một đơn hàng khác.',
+            error: 'refund_op_id is already bound to a different order.',
             error_en: 'This refund_op_id is already bound to a different order.',
           },
         };
@@ -1942,7 +1942,7 @@ export async function executeAdminOrderRefundAuthoritative(
           error_code: 'ORDER_RELEASE_STATE_CHANGED_CONCURRENTLY',
           rollback_confirmed: true,
           order: postSnap.normalized,
-          error: `Trạng thái giải ngân của đơn gian hàng #${orderCode} vừa thay đổi đồng thời; giao dịch hoàn tiền đã tự động hủy an toàn để tránh trừ nhầm quỹ bảo chứng của đơn khác. Vui lòng tải lại và thực hiện lại.`,
+          error: `Escrow state for store order #${orderCode} changed concurrently; refund safely aborted to avoid debiting another order. Please reload and retry.`,
           error_en: `Escrow release state of marketplace order #${orderCode} changed concurrently; refund was safely rolled back to prevent draining another order's escrow. Please reload and retry.`,
         },
       };
@@ -1954,7 +1954,7 @@ export async function executeAdminOrderRefundAuthoritative(
         success: false,
         error_code: 'REFUND_BATCH_ABORTED',
         rollback_confirmed: Boolean(postSnap && String(postSnap.raw.status || '').toUpperCase() !== 'REFUNDED'),
-        error: 'Không thể hoàn tất giao dịch hoàn tiền đơn gian hàng trên D1: ' + String(batchErr?.message || batchErr),
+        error: 'Failed to finalize store order refund on D1: ' + String(batchErr?.message || batchErr),
         error_en: 'Could not complete atomic D1 seller-order refund transaction: ' + String(batchErr?.message || batchErr),
       },
     };
@@ -1992,7 +1992,7 @@ export async function executeAdminOrderRefundAuthoritative(
       recalledCodesCount,
       reason,
       order: freshSnap?.normalized || { ...snapshot.normalized, status: 'REFUNDED', paymentStatus: 'REFUNDED' },
-      message: `Đã hoàn tiền đơn hàng #${orderCode} thành công (${refundAmount.toLocaleString('vi-VN')} Core).`,
+      message: `Refunded order #${orderCode} successfully (${refundAmount.toLocaleString('en-US')} Core).`,
       message_en: `Successfully refunded order #${orderCode} (${refundAmount.toLocaleString('en-US')} Core).`,
     },
   };

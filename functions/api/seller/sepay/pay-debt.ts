@@ -42,8 +42,8 @@ function resolveReplayResponseOrMismatch(
           success: false,
           code: 'IDEMPOTENCY_KEY_PAYLOAD_MISMATCH',
           error: canViewWallet
-            ? 'Idempotency-Key đã được sử dụng cho một số tiền tất toán khác. Vui lòng tạo Idempotency-Key mới cho giao dịch này.'
-            : 'Idempotency-Key đã được sử dụng cho tham số thanh toán khác.',
+            ? 'Idempotency-Key has already been used for a different settlement amount. Please generate a new Idempotency-Key for this transaction.'
+            : 'Idempotency-Key has already been used with different payment parameters.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -60,8 +60,8 @@ function resolveReplayResponseOrMismatch(
       idempotent_replay: true,
       idempotency_key: cleanIdemKey,
       message: canViewWallet
-        ? `Đã tất toán ${paidCore.toLocaleString('vi-VN')} Core công nợ phí SePay thành công!`
-        : 'Đã tất toán công nợ phí SePay thành công!',
+        ? `Successfully settled ${paidCore.toLocaleString('vi-VN')} Core of SePay fee debt!`
+        : 'SePay fee debt settled successfully!',
       paid_core: canViewWallet ? paidCore : null,
       remaining_debt_core: canViewWallet ? remainingCore : null,
       wallet_hidden: !canViewWallet,
@@ -75,8 +75,8 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller/sepay/pay-debt
- * Chủ gian hàng tất toán công nợ phí SePay trả sau (khi Admin cấu hình % phí > 0) bằng Ví Core thật của chủ shop.
- * Chạy nguyên tử 100% trong 1 `env.DB.batch([...])` kèm rào bất biến vào/ra độc lập schema + chống trùng `Idempotency-Key`.
+ * Store owner settles postpaid SePay fee debt (when Admin configures fee % > 0) using their Core Wallet.
+ * Executes 100% atomically inside a single `env.DB.batch([...])` with schema-independent entry/exit invariant guards and `Idempotency-Key` deduplication.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -84,7 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được tất toán công nợ phí SePay.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can settle SePay fee debt.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -97,8 +97,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const seller = storeAuth.seller;
     const body = (await request.json().catch(() => ({}))) as any;
 
-    // Stage A: Chặn sớm Personal User API khi công tắc thanh toán TẮT / thiếu quyền con / thiếu auto_approve
-    // TRƯỚC cả kiểm tra payload, idempotency replay & truy vấn seller_sepay_configs
+    // Stage A: Early block for Personal User API when payment toggle is OFF / missing scope / missing auto_approve
+    // BEFORE payload validation, idempotency replay, and seller_sepay_configs queries
     const preflightPerm = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
@@ -124,7 +124,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           parseUserAiWalletPermissions(storeAuth.userApiKey?.wallet_permissions).wallet_view
       );
 
-    // LOW-1: Nếu chủ tài khoản hạ daily_spend_limit về 0, chặn cứng TRƯỚC cả Stage B idempotency replay
+    // LOW-1: If the account owner lowered daily_spend_limit to 0, hard-block BEFORE Stage B idempotency replay
     if (storeAuth.authSource === 'USER_API_KEY' && storeAuth.userApiKey?.id) {
       const limitRow = await env.DB.prepare(
         'SELECT daily_spend_limit FROM user_ai_api_keys WHERE id = ? AND is_active = 1 LIMIT 1'
@@ -136,14 +136,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'WALLET_SPEND_LIMIT_ZERO',
-            error: 'Khóa API cá nhân có hạn mức chi tiêu ngày bằng 0. Vui lòng tăng hạn mức thủ công trên Web.',
+            error: 'Personal API key has a daily spend limit of 0. Please increase the limit manually on the Web portal.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
     }
 
-    // P2-3: Nếu caller truyền tường minh `amount_core`, bắt buộc là số nguyên dương >= 1 (không fail-open trừ sạch nợ)
+    // P2-3: If caller explicitly passes `amount_core`, require a positive integer >= 1 (never fail-open and debit full debt)
     let requestedAmountParam: number | null = null;
     if (body.amount_core !== undefined && body.amount_core !== null && body.amount_core !== '') {
       const parsedNum = Number(body.amount_core);
@@ -152,7 +152,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_AMOUNT',
-            error: 'Số Core cần tất toán (`amount_core`) phải là số nguyên dương lớn hơn 0.',
+            error: 'Settlement amount (`amount_core`) must be a positive integer greater than 0.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -160,7 +160,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       requestedAmountParam = parsedNum;
     }
 
-    // Optional Idempotency-Key (header ưu tiên hơn body; nếu truyền phải đúng định dạng an toàn)
+    // Optional Idempotency-Key (header takes precedence over body; must match safe ASCII format if provided)
     const rawIdemHeader =
       request.headers.get('Idempotency-Key') ??
       request.headers.get('idempotency-key') ??
@@ -172,7 +172,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_IDEMPOTENCY_KEY',
-          error: 'Idempotency-Key không hợp lệ (chỉ chấp nhận 4–128 ký tự ASCII [a-zA-Z0-9_-:.]).',
+          error: 'Invalid Idempotency-Key (must be 4-128 ASCII characters matching [a-zA-Z0-9_-:.]).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -182,7 +182,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ? `sepay_paydebt_idem_${(await computeSha256(`${seller.id}:${cleanIdemKey}`)).slice(0, 32)}`
       : `sepay_paydebt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
-    // Stage B: Durable Idempotency Replay qua khóa chính `security_logs.id` (không tiêu tốn lại hạn mức ngày)
+    // Stage B: Durable Idempotency Replay via `security_logs.id` primary key (does not re-consume daily quota)
     if (cleanIdemKey) {
       const existingAudit = await env.DB.prepare(
         `SELECT details FROM security_logs WHERE id = ? AND action = 'SELLER_SEPAY_PAY_DEBT' AND target_id = ? LIMIT 1`
@@ -198,7 +198,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Stage C: Chặn sớm hết hạn mức ngày hoặc vượt trần TRƯỚC khi đọc fee_debt_core (chống oracle tồn tại công nợ)
+    // Stage C: Early block on exhausted daily limit or exceeded cap BEFORE reading fee_debt_core (prevents debt existence oracle)
     const preflightQuota = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
@@ -213,7 +213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: preflightQuota.code || 'PAYMENT_PERMISSION_DISABLED',
           error: canViewWallet
             ? preflightQuota.error
-            : 'Giao dịch tất toán công nợ vượt quá hạn mức chi tiêu cho phép của Khóa API.',
+            : 'Debt settlement amount exceeds the allowed spend limit of this API Key.',
         }),
         { status: preflightQuota.status || 403, headers: CORS_HEADERS }
       );
@@ -223,13 +223,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(seller.id)
       .first<SellerSepayConfigRow>();
 
-    // LOW-4: Dùng Math.floor tránh làm tròn lên vượt giá trị REAL thực trong D1
+    // LOW-4: Use Math.floor to avoid rounding up above the actual REAL value in D1
     const currentDebt = Math.max(0, Math.floor(Number(cfg?.fee_debt_core || 0)));
     if (currentDebt <= 0) {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Gian hàng hiện không có công nợ phí SePay nào cần thanh toán.',
+          message: 'Your store currently has no outstanding SePay fee debt.',
           remaining_debt_core: canViewWallet ? 0 : null,
           wallet_hidden: !canViewWallet,
         }),
@@ -253,7 +253,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
           error: canViewWallet
             ? payGuard.error
-            : 'Giao dịch tất toán công nợ vượt quá hạn mức chi tiêu cho phép của Khóa API.',
+            : 'Debt settlement amount exceeds the allowed spend limit of this API Key.',
         }),
         { status: payGuard.status || 403, headers: CORS_HEADERS }
       );
@@ -272,8 +272,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .slice(0, 64) || 'unknown';
     const authSourceTag = String(storeAuth.authSource || storeAuth.authType || 'SESSION');
 
-    // Stage E: 1 Giao dịch nguyên tử duy nhất `env.DB.batch([...])`
-    // (rào vào -> trừ ví -> giảm công nợ -> ghi audit/idempotency -> rào ra -> đọc số dư nợ cuối cùng ngay trong batch)
+    // Stage E: Single atomic transaction `env.DB.batch([...])`
+    // (entry guard -> debit wallet -> reduce debt -> write audit/idempotency -> exit guard -> read final debt inside the same batch)
     let postBatchRemaining = Math.max(0, currentDebt - payAmount);
     try {
       const batchResults = await env.DB.batch([
@@ -339,7 +339,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
            END`
         ).bind(seller.owner_member_id, seller.id, auditLogId, seller.id),
 
-        // P2-2: Đọc `fee_debt_core` ngay trong cùng giao dịch batch — đồng bộ 100% với security_logs & không thể throw 500 hậu commit
+        // P2-2: Read `fee_debt_core` inside the same batch — 100% consistent with security_logs and cannot throw 500 post-commit
         env.DB.prepare('SELECT fee_debt_core FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1').bind(seller.id),
       ]);
 
@@ -351,8 +351,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await payGuard.releaseReservation();
       const errMsg = String(batchErr?.message || '');
 
-      // P1-1: Khi có `cleanIdemKey`, LUÔN kiểm tra `security_logs` trước (bất kể lỗi là `UNIQUE constraint` ở Stmt #4
-      // hay `malformed JSON` ở Stmt #1 do yêu cầu song song trùng key đã trừ sạch nợ/ví trước đó).
+      // P1-1: When `cleanIdemKey` is present, ALWAYS check `security_logs` first (whether the error was `UNIQUE constraint` on Stmt #4
+      // or `malformed JSON` on Stmt #1 caused by a concurrent duplicate-key request clearing debt/wallet first).
       if (cleanIdemKey) {
         const racedAudit = await env.DB.prepare(
           `SELECT details FROM security_logs WHERE id = ? AND action = 'SELLER_SEPAY_PAY_DEBT' AND target_id = ? LIMIT 1`
@@ -368,7 +368,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
       }
 
-      // Vi phạm rào bất biến (thiếu số dư Ví Core hoặc công nợ thay đổi đồng thời)
+      // Invariant guard violation (insufficient Core Wallet balance or concurrent debt change)
       if (/bad_pay_debt_invariant|bad_pay_debt_post_invariant|malformed JSON/i.test(errMsg)) {
         const ownerRow = await env.DB.prepare('SELECT balance FROM members WHERE id = ? LIMIT 1')
           .bind(seller.owner_member_id)
@@ -379,8 +379,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               error: canViewWallet
-                ? `Số dư Ví Core của chủ gian hàng không đủ để thanh toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay.`
-                : 'Số dư Ví Core của chủ gian hàng không đủ để tất toán công nợ phí SePay.',
+                ? `Store owner Core Wallet balance is insufficient to settle ${payAmount.toLocaleString('vi-VN')} Core of SePay fee debt.`
+                : 'Store owner Core Wallet balance is insufficient to settle SePay fee debt.',
               code: 'INSUFFICIENT_CORE_BALANCE',
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -389,7 +389,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Công nợ phí SePay của gian hàng vừa thay đổi đồng thời. Vui lòng tải lại và thử lại.',
+            error: 'Store SePay fee debt changed concurrently. Please refresh and try again.',
             code: 'DEBT_CHANGED_CONCURRENTLY',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -406,8 +406,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         ...(cleanIdemKey ? { idempotency_key: cleanIdemKey, idempotent_replay: false } : {}),
         message: canViewWallet
-          ? `Đã tất toán ${payAmount.toLocaleString('vi-VN')} Core công nợ phí SePay thành công!`
-          : 'Đã tất toán công nợ phí SePay thành công!',
+          ? `Successfully settled ${payAmount.toLocaleString('vi-VN')} Core of SePay fee debt!`
+          : 'SePay fee debt settled successfully!',
         paid_core: canViewWallet ? payAmount : null,
         remaining_debt_core: canViewWallet ? postBatchRemaining : null,
         wallet_hidden: !canViewWallet,
@@ -416,7 +416,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi thanh toán công nợ phí SePay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to settle SePay fee debt.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

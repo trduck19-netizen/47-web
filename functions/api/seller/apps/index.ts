@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Lấy danh sách ứng dụng đã cấp quyền và ứng dụng khả dụng
+// GET: List authorized apps and available ecosystem apps
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -26,14 +26,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in or provide a valid API key.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
 
     const sellerId = auth.seller.id;
 
-    // Danh sách ứng dụng đã ủy quyền cho gian hàng này
+    // Apps already authorized for this store
     const authsRes = await env.DB
       .prepare(`
         SELECT id, seller_id, app_id, app_name, token_prefix, scope, status, call_count, last_used_at, last_used_endpoint, approved_at, revoked_at, created_at
@@ -44,7 +44,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(sellerId)
       .all<any>();
 
-    // Danh sách các ứng dụng đã đăng ký trong hệ sinh thái sàn
+    // Registered apps across the marketplace ecosystem
     const appsRes = await env.DB
       .prepare('SELECT id, app_name, app_url, description, developer_email, created_at FROM seller_third_party_apps ORDER BY app_name ASC LIMIT 50')
       .all<any>();
@@ -59,13 +59,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Đăng ký ứng dụng hoặc gửi yêu cầu liên kết — bắt buộc xác thực Chủ gian hàng (OWNER)
+// POST: Register an app or submit a link request — requires Store Owner (OWNER) authentication
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -73,7 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập Chủ gian hàng hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in as Store Owner or provide a valid API key.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const action = String(body.action || 'REGISTER_APP').toUpperCase().trim();
 
-    // 1. Đăng ký ứng dụng bên thứ 3 vào hệ thống
+    // 1. Register a third-party app on the platform
     if (action === 'REGISTER_APP') {
       const appName = String(body.app_name || '').trim();
       const appUrl = String(body.app_url || '').trim();
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!appName) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng cung cấp tên ứng dụng (app_name).' }),
+          JSON.stringify({ success: false, error: 'Please provide an application name (app_name).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -109,7 +109,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Ứng dụng "${appName}" đã được đăng ký thành công trên Universal Mall.`,
+          message: `App "${appName}" has been registered on Universal Mall.`,
           app: {
             id: appId,
             app_name: appName,
@@ -123,7 +123,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 2. Tạo yêu cầu liên kết cho chính gian hàng đang xác thực
+    // 2. Create a link request for the currently authenticated store
     if (action === 'REQUEST_LINK') {
       const targetSellerSlug = String(body.seller_slug || '').trim();
       const targetSellerId = String(body.seller_id || '').trim();
@@ -134,19 +134,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!appId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng cung cấp app_id để tạo liên kết.' }),
+          JSON.stringify({ success: false, error: 'Please provide app_id to create a link request.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       if (!allowedScopes.includes(requestedScope)) {
         return new Response(
-          JSON.stringify({ success: false, error: `Scope không hợp lệ (${requestedScope}).` }),
+          JSON.stringify({ success: false, error: `Invalid scope (${requestedScope}).` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       if ((targetSellerId && targetSellerId !== auth.seller.id) || (targetSellerSlug && targetSellerSlug !== auth.seller.slug)) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Từ chối truy cập: Không thể gửi yêu cầu liên kết thay mặt gian hàng khác.' }),
+          JSON.stringify({ success: false, error: 'Access denied: Cannot submit a link request on behalf of another store.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -160,13 +160,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           INSERT INTO seller_app_authorizations (id, seller_id, app_id, app_name, token_hash, token_prefix, scope, status, call_count, created_at)
           VALUES (?, ?, ?, ?, ?, '', ?, 'PENDING', 0, ?)
         `)
-        .bind(authId, seller.id, appId, appName || 'Ứng Dụng Liên Kết', `pending_${authId}`, requestedScope, nowIso)
+        .bind(authId, seller.id, appId, appName || 'Linked App', `pending_${authId}`, requestedScope, nowIso)
         .run();
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã gửi yêu cầu liên kết tới gian hàng "${seller.name}". Yêu cầu đang chờ chủ gian hàng xét duyệt.`,
+          message: `Link request submitted to store "${seller.name}". Awaiting store owner review.`,
           authorization_id: authId,
           seller_id: seller.id,
           seller_name: seller.name,
@@ -177,12 +177,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Action không hợp lệ. Vui lòng chọn REGISTER_APP hoặc REQUEST_LINK.' }),
+      JSON.stringify({ success: false, error: 'Invalid action. Please choose REGISTER_APP or REQUEST_LINK.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

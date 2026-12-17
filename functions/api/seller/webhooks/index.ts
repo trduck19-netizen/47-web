@@ -45,7 +45,7 @@ function mapSafeWebhookRow(row: any) {
 }
 
 /**
- * Dispatcher cho /api/seller/webhooks/* (cô lập tuyệt đối theo auth.seller.id):
+ * Dispatcher for /api/seller/webhooks/* (strictly tenant-isolated by auth.seller.id):
  * - GET    /api/seller/webhooks
  * - POST   /api/seller/webhooks
  * - PATCH  /api/seller/webhooks/:id
@@ -64,7 +64,7 @@ export async function handleSellerWebhooksRequest(
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -78,7 +78,7 @@ export async function handleSellerWebhooksRequest(
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Yêu cầu đăng nhập chủ gian hàng để quản lý Webhook.',
+          error: auth.error || 'Store owner sign-in is required to manage webhooks.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -89,7 +89,7 @@ export async function handleSellerWebhooksRequest(
     const seg1 = subPathSegments[1] || '';
     const seg2 = subPathSegments[2] || '';
 
-    // 1. GET /api/seller/webhooks/deliveries — Chỉ trả nhật ký thuộc gian hàng của mình
+    // 1. GET /api/seller/webhooks/deliveries — Return delivery logs strictly for the current store
     if (method === 'GET' && seg0 === 'deliveries' && !seg1) {
       const url = new URL(request.url);
       const webhookId = (url.searchParams.get('webhook_id') || '').trim();
@@ -115,7 +115,7 @@ export async function handleSellerWebhooksRequest(
       );
     }
 
-    // 2. POST /api/seller/webhooks/deliveries/:deliveryId/retry — Kiểm sở hữu delivery.seller_id === mySellerId TRƯỚC khi retry
+    // 2. POST /api/seller/webhooks/deliveries/:deliveryId/retry — Verify ownership delivery.seller_id === mySellerId BEFORE retrying
     if (method === 'POST' && seg0 === 'deliveries' && seg1 && seg2 === 'retry') {
       const delivery = await env.DB
         .prepare('SELECT id, seller_id FROM supplier_fulfillment_deliveries WHERE id = ? LIMIT 1')
@@ -123,7 +123,7 @@ export async function handleSellerWebhooksRequest(
         .first<{ id: string; seller_id: string }>();
 
       if (!delivery) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy bản ghi gửi webhook.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Webhook delivery record not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -131,7 +131,7 @@ export async function handleSellerWebhooksRequest(
 
       if (delivery.seller_id !== mySellerId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Bạn không có quyền gửi lại webhook của gian hàng khác.' }),
+          JSON.stringify({ success: false, error: 'You do not have permission to retry another store webhook delivery.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -143,7 +143,7 @@ export async function handleSellerWebhooksRequest(
       });
     }
 
-    // 3. GET /api/seller/webhooks — Danh sách webhook & deliveries của riêng gian hàng
+    // 3. GET /api/seller/webhooks — List webhooks & deliveries belonging to the current store
     if (method === 'GET' && !seg0) {
       const [hooksRes, deliveriesRes] = await Promise.all([
         env.DB
@@ -177,14 +177,14 @@ export async function handleSellerWebhooksRequest(
       );
     }
 
-    // 4. POST /api/seller/webhooks — Tạo webhook HMAC mới cho chính gian hàng mình (bỏ qua body.seller_id)
+    // 4. POST /api/seller/webhooks — Create a new HMAC webhook for the current store (ignoring body.seller_id)
     if (method === 'POST' && !seg0) {
       const body = (await request.json().catch(() => ({}))) as any;
       const name = String(body.name || '').trim();
       const webhookUrlRaw = String(body.webhook_url || '').trim();
       if (!name || !webhookUrlRaw) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng nhập tên (name) và URL webhook HTTPS.' }),
+          JSON.stringify({ success: false, error: 'Please provide a webhook name and an HTTPS webhook URL.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -194,7 +194,7 @@ export async function handleSellerWebhooksRequest(
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Webhook URL bị chặn SSRF hoặc không phải HTTPS (${urlCheck.reason}).`,
+            error: `Webhook URL was blocked by SSRF policy or is not HTTPS (${urlCheck.reason}).`,
             reason: urlCheck.reason,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -226,7 +226,7 @@ export async function handleSellerWebhooksRequest(
         `)
         .bind(
           id,
-          mySellerId, // Bắt buộc dùng auth.seller.id, tuyệt đối bỏ qua body.seller_id
+          mySellerId, // Always bind auth.seller.id and strictly ignore body.seller_id
           name,
           urlCheck.normalizedUrl,
           encryptedSecret,
@@ -264,7 +264,7 @@ export async function handleSellerWebhooksRequest(
       );
     }
 
-    // 5. POST /api/seller/webhooks/:id/test — Ping test đúng webhook của chính gian hàng mình
+    // 5. POST /api/seller/webhooks/:id/test — Send a test ping to the current store webhook
     if (method === 'POST' && seg0 && seg1 === 'test') {
       const hook = await env.DB
         .prepare('SELECT id, seller_id, name FROM supplier_fulfillment_webhooks WHERE id = ? LIMIT 1')
@@ -272,7 +272,7 @@ export async function handleSellerWebhooksRequest(
         .first<any>();
 
       if (!hook) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy webhook.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Webhook not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -280,7 +280,7 @@ export async function handleSellerWebhooksRequest(
 
       if (hook.seller_id !== mySellerId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Bạn không có quyền gửi ping test cho webhook của gian hàng khác.' }),
+          JSON.stringify({ success: false, error: 'You do not have permission to send a test ping to another store webhook.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -306,7 +306,7 @@ export async function handleSellerWebhooksRequest(
       );
     }
 
-    // 6. PATCH /api/seller/webhooks/:id — Cập nhật webhook của chính gian hàng mình
+    // 6. PATCH /api/seller/webhooks/:id — Update the current store webhook
     if (method === 'PATCH' && seg0 && !seg1) {
       const existing = await env.DB
         .prepare('SELECT id, seller_id FROM supplier_fulfillment_webhooks WHERE id = ? LIMIT 1')
@@ -314,7 +314,7 @@ export async function handleSellerWebhooksRequest(
         .first<{ id: string; seller_id: string }>();
 
       if (!existing) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy webhook.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Webhook not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -322,7 +322,7 @@ export async function handleSellerWebhooksRequest(
 
       if (existing.seller_id !== mySellerId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Bạn không có quyền chỉnh sửa webhook của gian hàng khác.' }),
+          JSON.stringify({ success: false, error: 'You do not have permission to edit another store webhook.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -340,7 +340,7 @@ export async function handleSellerWebhooksRequest(
         const urlCheck = validateOutboundHttpsUrl(String(body.webhook_url));
         if (!urlCheck.ok || !urlCheck.normalizedUrl) {
           return new Response(
-            JSON.stringify({ success: false, error: `URL bị từ chối (${urlCheck.reason}).`, reason: urlCheck.reason }),
+            JSON.stringify({ success: false, error: `URL rejected (${urlCheck.reason}).`, reason: urlCheck.reason }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -398,7 +398,7 @@ export async function handleSellerWebhooksRequest(
       );
     }
 
-    // 7. DELETE /api/seller/webhooks/:id — Xóa webhook của chính gian hàng mình
+    // 7. DELETE /api/seller/webhooks/:id — Delete the current store webhook
     if (method === 'DELETE' && seg0 && !seg1) {
       const existing = await env.DB
         .prepare('SELECT id, seller_id FROM supplier_fulfillment_webhooks WHERE id = ? LIMIT 1')
@@ -406,7 +406,7 @@ export async function handleSellerWebhooksRequest(
         .first<{ id: string; seller_id: string }>();
 
       if (!existing) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy webhook.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Webhook not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -414,7 +414,7 @@ export async function handleSellerWebhooksRequest(
 
       if (existing.seller_id !== mySellerId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Bạn không có quyền xóa webhook của gian hàng khác.' }),
+          JSON.stringify({ success: false, error: 'You do not have permission to delete another store webhook.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -430,7 +430,7 @@ export async function handleSellerWebhooksRequest(
       });
     }
 
-    return new Response(JSON.stringify({ success: false, error: 'Route webhook gian hàng không tồn tại.' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Store webhook route does not exist.' }), {
       status: 404,
       headers: CORS_HEADERS,
     });
@@ -442,7 +442,7 @@ export async function handleSellerWebhooksRequest(
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý webhook gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process store webhook request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

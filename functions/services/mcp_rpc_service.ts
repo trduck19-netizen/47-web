@@ -1,5 +1,5 @@
 /**
- * Shared MCP JSON-RPC 2.0 Core + Seller MCP Trust Gate & Soft-Quarantine (Chặng 2 Đợt 2.2)
+ * Shared MCP JSON-RPC 2.0 Core + Seller MCP Trust Gate & Soft-Quarantine (Phase 2 — Wave 2.2)
  * Zero external MCP SDKs (< 12 KB), native Cloudflare Workers Edge compatible.
  */
 import { insertSecurityAuditLog } from './store_api_service';

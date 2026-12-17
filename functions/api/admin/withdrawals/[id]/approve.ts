@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,14 +35,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     if (!withdrawalId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Missing withdrawal request ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -53,14 +53,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!item) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Withdrawal request not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (item.status !== 'PENDING') {
       return new Response(
-        JSON.stringify({ success: false, error: `Yêu cầu rút đang ở trạng thái ${item.status}, chỉ có thể duyệt yêu cầu PENDING.` }),
+        JSON.stringify({ success: false, error: `Withdrawal request is in ${item.status} status; only PENDING requests can be approved.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -72,14 +72,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       UPDATE seller_withdrawals
       SET status = 'APPROVED',
           reviewed_by = ?,
-          review_note = 'Quản trị viên đã duyệt yêu cầu rút tiền. Chờ chuyển khoản.',
+          review_note = 'Administrator approved withdrawal request. Awaiting bank transfer.',
           updated_at = ?
       WHERE id = ? AND status = 'PENDING' AND deleted_at IS NULL
     `).bind(adminName, nowIso, withdrawalId).run();
 
     if (Number(updRes?.meta?.changes ?? 0) !== 1) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Yêu cầu rút tiền đã được xử lý đồng thời trước đó.' }),
+        JSON.stringify({ success: false, error: 'Withdrawal request was already processed concurrently.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -99,14 +99,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã duyệt yêu cầu rút ${item.amount_core.toLocaleString('vi-VN')} Core thành công. Vui lòng chuyển khoản và bấm Xác Nhận Đã Chuyển Khoản.`,
+        message: `Approved withdrawal request for ${item.amount_core.toLocaleString('vi-VN')} Core. Please complete the transfer and click Mark Paid.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     console.error('[approveWithdrawal error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

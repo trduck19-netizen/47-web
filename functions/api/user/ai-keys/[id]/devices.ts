@@ -14,13 +14,13 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/user/ai-keys/:id/devices
- * Xem danh sách thiết bị / IP kết nối đã ghi nhận (Nhóm 4)
+ * List recorded connected devices / IPs (Group 4)
  */
 export async function onRequestGet(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const keyId = params.id as string;
@@ -28,12 +28,12 @@ export async function onRequestGet(context: { request: Request; params: any; env
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xem thiết bị.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Personal AI API keys cannot inspect their own connected devices.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
 
     const memberId = auth.member.id;
@@ -43,7 +43,7 @@ export async function onRequestGet(context: { request: Request; params: any; env
       .first<{ id: string; name: string; key_prefix: string; max_devices: number }>();
 
     if (!key) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa không tồn tại.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'API key not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     const rows = await env.DB
@@ -74,13 +74,13 @@ export async function onRequestGet(context: { request: Request; params: any; env
 
 /**
  * DELETE /api/user/ai-keys/:id/devices
- * Xóa 1 thiết bị / IP kết nối để giải phóng slot cho khóa
+ * Remove a connected device / IP to free a slot for the key
  */
 export async function onRequestDelete(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const keyId = params.id as string;
@@ -88,12 +88,12 @@ export async function onRequestDelete(context: { request: Request; params: any; 
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xóa thiết bị.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Personal AI API keys cannot remove their own connected devices.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
 
     const memberId = auth.member.id;
@@ -101,7 +101,7 @@ export async function onRequestDelete(context: { request: Request; params: any; 
     const deviceRowId = String(body.deviceRowId || '').trim();
 
     if (!deviceRowId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu deviceRowId cần xóa.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing deviceRowId to remove.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const res: any = await env.DB
@@ -111,10 +111,10 @@ export async function onRequestDelete(context: { request: Request; params: any; 
 
     const changes = res?.meta?.changes || 0;
     if (changes === 0) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy thiết bị kết nối cần xóa.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Connected device record not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
-    return new Response(JSON.stringify({ success: true, message: 'Đã xóa kết nối thiết bị thành công. Slot kết nối đã được giải phóng!' }), { headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: true, message: 'Connected device removed successfully. Connection slot released!' }), { headers: CORS_HEADERS });
   } catch (err: any) {
     return new Response(JSON.stringify({ success: false, error: String(err?.message || err) }), { status: 500, headers: CORS_HEADERS });
   }

@@ -210,7 +210,7 @@ export async function checkPeerMarketRateLimit(
           ok: false,
           status: 429,
           error_code: 'RATE_LIMITED',
-          error: `Bạn thao tác quá nhanh (tối đa ${cfg.maxAttempts} lần/giờ). Vui lòng thử lại sau ${retryAfter} giây.`,
+          error: `Too many requests (max ${cfg.maxAttempts}/hour). Retry in ${retryAfter}s.`,
           headers: { 'Retry-After': String(retryAfter) },
         };
       }
@@ -230,7 +230,7 @@ export async function checkPeerMarketRateLimit(
           ok: false,
           status: 429,
           error_code: 'RATE_LIMITED',
-          error: `Bạn thao tác quá nhanh (tối đa ${cfg.maxAttempts} lần/giờ). Vui lòng thử lại sau ${retryAfter} giây.`,
+          error: `Too many requests (max ${cfg.maxAttempts}/hour). Retry in ${retryAfter}s.`,
           headers: { 'Retry-After': String(retryAfter) },
         };
       }
@@ -256,7 +256,7 @@ export async function checkPeerMarketRateLimit(
       ok: false,
       status: 503,
       error_code: 'RATE_LIMIT_UNAVAILABLE',
-      error: 'Hệ thống kiểm soát tốc độ tạm thời không khả dụng. Vui lòng thử lại sau.',
+      error: 'Rate limiting is temporarily unavailable. Please retry later.',
     };
   }
 }
@@ -284,7 +284,7 @@ async function screenPeerListingRisk(params: {
         ok: false,
         status: 403,
         error_code: 'SHOP_RISK_BLOCKED',
-        error: 'Gian hàng đang ở mức rủi ro BLOCKED và không được phép tạo/mở bán tin Mua bán trực tiếp.',
+        error: 'Store risk tier is BLOCKED and cannot create or publish Peer Direct Trade listings.',
       };
     }
   } catch (err: any) {
@@ -294,7 +294,7 @@ async function screenPeerListingRisk(params: {
         ok: false,
         status: 503,
         error_code: 'SCAM_SCREENING_UNAVAILABLE',
-        error: 'Không thể kiểm tra mức độ rủi ro gian hàng lúc này. Vui lòng thử lại sau.',
+        error: 'Unable to verify store risk status right now. Please retry later.',
       };
     }
   }
@@ -315,7 +315,7 @@ async function screenPeerListingRisk(params: {
       ok: false,
       status: 503,
       error_code: 'SCAM_SCREENING_UNAVAILABLE',
-      error: 'Không thể đối soát SĐT/STK trong nội dung tin lúc này (fail-closed). Vui lòng bỏ thông tin liên hệ hoặc thử lại sau.',
+      error: 'Unable to screen phone/bank account identifiers in listing content right now (fail-closed). Remove contact details or retry later.',
     };
   }
 
@@ -326,7 +326,7 @@ async function screenPeerListingRisk(params: {
       error_code: 'SCAM_IDENTIFIER_MATCH',
       error:
         scamCheck.reasonVi ||
-        'Phát hiện số điện thoại hoặc số tài khoản trong tin đăng trùng với danh sách cảnh báo lừa đảo.',
+        'Detected phone number or bank account in listing matching the scam risk database.',
     };
   }
 
@@ -398,7 +398,7 @@ export function validateFullPeerConfigStrict(
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-      error: 'Cấu hình Mua bán trực tiếp phải là đối tượng JSON hợp lệ.',
+      error: 'Peer Direct Trade configuration must be a valid JSON object.',
     };
   }
   if (
@@ -409,7 +409,7 @@ export function validateFullPeerConfigStrict(
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-      error: 'Các công tắc enabled, allow_create và pilot_open_all_sellers phải có kiểu boolean thật.',
+      error: 'enabled, allow_create, and pilot_open_all_sellers must be strict booleans.',
     };
   }
   if (
@@ -421,7 +421,7 @@ export function validateFullPeerConfigStrict(
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-      error: `Thời hạn giữ món (default_hold_hours) phải là số nguyên từ ${PEER_MIN_HOLD_HOURS} đến ${PEER_MAX_HOLD_HOURS} giờ.`,
+      error: `Hold duration (default_hold_hours) must be an integer between ${PEER_MIN_HOLD_HOURS} and ${PEER_MAX_HOLD_HOURS} hours.`,
     };
   }
   if (
@@ -433,14 +433,14 @@ export function validateFullPeerConfigStrict(
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-      error: `Thời hạn đề nghị (default_offer_ttl_hours) phải là số nguyên từ ${PEER_MIN_OFFER_TTL_HOURS} đến ${PEER_MAX_OFFER_TTL_HOURS} giờ.`,
+      error: `Offer TTL (default_offer_ttl_hours) must be an integer between ${PEER_MIN_OFFER_TTL_HOURS} and ${PEER_MAX_OFFER_TTL_HOURS} hours.`,
     };
   }
   if (!Array.isArray(raw.pilot_seller_ids)) {
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-      error: 'Danh sách pilot_seller_ids phải là mảng các mã gian hàng.',
+      error: 'pilot_seller_ids must be an array of store IDs.',
     };
   }
   const pilotIds: string[] = [];
@@ -450,7 +450,7 @@ export function validateFullPeerConfigStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: 'Mỗi phần tử trong pilot_seller_ids phải là chuỗi ID hợp lệ.',
+        error: 'Each item in pilot_seller_ids must be a valid string ID.',
       };
     }
     const trimmed = item.trim();
@@ -458,7 +458,7 @@ export function validateFullPeerConfigStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: 'Mã gian hàng trong pilot_seller_ids không được rỗng hoặc vượt quá 120 ký tự.',
+        error: 'Store ID in pilot_seller_ids cannot be empty or exceed 120 characters.',
       };
     }
     if (!seen.has(trimmed)) {
@@ -491,7 +491,7 @@ export function validatePeerConfigPatchStrict(
     return {
       ok: false,
       error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-      error: 'Payload cập nhật cấu hình phải là đối tượng JSON hợp lệ.',
+      error: 'Configuration update payload must be a valid JSON object.',
     };
   }
   let expectedVersion: string | undefined;
@@ -500,7 +500,7 @@ export function validatePeerConfigPatchStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: 'Trường expected_version phải là chuỗi mã phiên bản hợp lệ.',
+        error: 'expected_version must be a valid version string.',
       };
     }
     const trimmedVer = body.expected_version.trim();
@@ -508,7 +508,7 @@ export function validatePeerConfigPatchStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: 'Trường expected_version không được rỗng hoặc vượt quá 160 ký tự.',
+        error: 'expected_version cannot be empty or exceed 160 characters.',
       };
     }
     expectedVersion = trimmedVer;
@@ -520,7 +520,7 @@ export function validatePeerConfigPatchStrict(
         return {
           ok: false,
           error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-          error: `Trường ${boolKey} phải có kiểu boolean thật (true/false).`,
+          error: `Field ${boolKey} must be a strict boolean (true/false).`,
         };
       }
       patch[boolKey] = body[boolKey];
@@ -536,7 +536,7 @@ export function validatePeerConfigPatchStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: `Trường default_hold_hours phải là số nguyên từ ${PEER_MIN_HOLD_HOURS} đến ${PEER_MAX_HOLD_HOURS}.`,
+        error: `default_hold_hours must be an integer between ${PEER_MIN_HOLD_HOURS} and ${PEER_MAX_HOLD_HOURS}.`,
       };
     }
     patch.default_hold_hours = body.default_hold_hours;
@@ -551,7 +551,7 @@ export function validatePeerConfigPatchStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: `Trường default_offer_ttl_hours phải là số nguyên từ ${PEER_MIN_OFFER_TTL_HOURS} đến ${PEER_MAX_OFFER_TTL_HOURS}.`,
+        error: `default_offer_ttl_hours must be an integer between ${PEER_MIN_OFFER_TTL_HOURS} and ${PEER_MAX_OFFER_TTL_HOURS}.`,
       };
     }
     patch.default_offer_ttl_hours = body.default_offer_ttl_hours;
@@ -561,7 +561,7 @@ export function validatePeerConfigPatchStrict(
       return {
         ok: false,
         error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-        error: 'Trường pilot_seller_ids phải là mảng các chuỗi ID gian hàng.',
+        error: 'pilot_seller_ids must be an array of store ID strings.',
       };
     }
     const cleanIds: string[] = [];
@@ -571,7 +571,7 @@ export function validatePeerConfigPatchStrict(
         return {
           ok: false,
           error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-          error: 'Mỗi phần tử trong pilot_seller_ids phải là chuỗi ID hợp lệ.',
+          error: 'Each item in pilot_seller_ids must be a valid string ID.',
         };
       }
       const trimmed = item.trim();
@@ -579,7 +579,7 @@ export function validatePeerConfigPatchStrict(
         return {
           ok: false,
           error_code: 'INVALID_PEER_CONFIG_SCHEMA',
-          error: 'Mã gian hàng trong pilot_seller_ids không được rỗng hoặc vượt quá 120 ký tự.',
+          error: 'Store ID in pilot_seller_ids cannot be empty or exceed 120 characters.',
         };
       }
       if (!seen.has(trimmed)) {
@@ -669,7 +669,7 @@ export async function readPeerMarketConfigState(db: D1Database): Promise<PeerMar
       ok: false,
       state: 'READ_ERROR',
       error_code: 'PEER_CONFIG_READ_FAILED',
-      error: 'Không thể đọc cấu hình Mua bán trực tiếp từ cơ sở dữ liệu.',
+      error: 'Unable to read Peer Direct Trade configuration from database.',
       rawValue: null,
       versionNumber: 0,
       versionToken: null,
@@ -699,7 +699,7 @@ export async function readPeerMarketConfigState(db: D1Database): Promise<PeerMar
       ok: false,
       state: 'CORRUPT_DATA',
       error_code: 'CORRUPT_PEER_MARKET_CONFIG',
-      error: 'Dữ liệu cấu hình Mua bán trực tiếp trong kho không phải JSON hợp lệ.',
+      error: 'Stored Peer Direct Trade configuration is not valid JSON.',
       rawValue,
       versionNumber: 0,
       versionToken: corruptVersionToken,
@@ -816,7 +816,7 @@ export async function savePeerMarketConfigStrict(
         status: 409,
         outcome: 'conflict',
         error_code: currentState.error_code,
-        error: `${currentState.error} Cần gửi đủ cả 6 trường hợp lệ để khôi phục cấu hình.`,
+        error: `${currentState.error} Provide all 6 valid fields to restore configuration.`,
         current_version: currentState.versionToken,
       };
     }
@@ -829,7 +829,7 @@ export async function savePeerMarketConfigStrict(
       status: 409,
       outcome: 'conflict',
       error_code: 'PEER_CONFIG_CONFLICT',
-      error: 'Cấu hình đã thay đổi từ phiên quản trị khác. Vui lòng tải bản hiện hành trước khi lưu lại.',
+      error: 'Configuration was modified by another admin session. Reload the current config before saving.',
       ...(currentState.ok ? { current_config: currentState.config } : {}),
       current_version: currentState.versionToken,
     };
@@ -887,7 +887,7 @@ export async function savePeerMarketConfigStrict(
       status: 500,
       outcome: 'write_failed',
       error_code: 'PEER_CONFIG_WRITE_FAILED',
-      error: 'Ghi cấu hình Mua bán trực tiếp vào D1 thất bại. Bản nháp vẫn được giữ nguyên để thử lại.',
+      error: 'Failed to write Peer Direct Trade config to D1. Your draft is preserved for retry.',
     };
   }
 
@@ -897,7 +897,7 @@ export async function savePeerMarketConfigStrict(
       status: 500,
       outcome: 'write_failed',
       error_code: 'PEER_CONFIG_WRITE_FAILED',
-      error: 'D1 từ chối lưu cấu hình Mua bán trực tiếp. Vui lòng thử lại sau.',
+      error: 'D1 rejected Peer Direct Trade configuration save. Please retry later.',
     };
   }
 
@@ -911,7 +911,7 @@ export async function savePeerMarketConfigStrict(
         outcome: 'unverified',
         recheck_required: true,
         error_code: 'PEER_CONFIG_WRITE_UNVERIFIED',
-        error: 'Chưa xác nhận được trạng thái cấu hình trên D1. Vui lòng kiểm tra lại cấu hình trước khi gửi lưu lần nữa.',
+        error: 'Unable to verify configuration state on D1. Reload and verify before saving again.',
       };
     }
     if (afterZero.rawValue !== currentState.rawValue) {
@@ -920,7 +920,7 @@ export async function savePeerMarketConfigStrict(
         status: 409,
         outcome: 'conflict',
         error_code: 'PEER_CONFIG_CONFLICT',
-        error: 'Cấu hình đã được cập nhật đồng thời từ phiên quản trị khác. Vui lòng tải bản hiện hành.',
+        error: 'Configuration was updated concurrently by another admin session. Please reload.',
         ...(afterZero.ok ? { current_config: afterZero.config } : {}),
         current_version: afterZero.versionToken,
       };
@@ -930,7 +930,7 @@ export async function savePeerMarketConfigStrict(
       status: 500,
       outcome: 'write_failed',
       error_code: 'PEER_CONFIG_WRITE_FAILED',
-      error: 'Lệnh ghi cấu hình không làm thay đổi dữ liệu trên D1. Bản nháp được giữ nguyên để thử lại.',
+      error: 'Configuration write produced no changes on D1. Your draft is preserved for retry.',
     };
   }
 
@@ -945,7 +945,7 @@ export async function savePeerMarketConfigStrict(
         recheck_required: true,
         error_code: 'PEER_CONFIG_WRITE_UNVERIFIED',
         error:
-          'Lệnh lưu đã gửi tới D1 nhưng truy vấn đọc xác nhận bị lỗi. Vui lòng kiểm tra lại cấu hình từ D1 trước khi gửi lưu lần nữa.',
+          'Save was sent to D1 but confirmation read failed. Reload from D1 before retrying.',
       };
     }
     return {
@@ -953,7 +953,7 @@ export async function savePeerMarketConfigStrict(
       status: 500,
       outcome: 'write_failed',
       error_code: 'PEER_CONFIG_WRITE_FAILED',
-      error: 'Dữ liệu cấu hình sau khi ghi không vượt qua kiểm tra toàn vẹn.',
+      error: 'Persisted configuration failed integrity validation.',
     };
   }
 
@@ -968,7 +968,7 @@ export async function savePeerMarketConfigStrict(
         status: 409,
         outcome: 'conflict',
         error_code: 'PEER_CONFIG_CONFLICT',
-        error: 'Cấu hình vừa thay đổi từ phiên quản trị khác ngay sau lệnh ghi. Vui lòng tải bản hiện hành.',
+        error: 'Configuration changed concurrently right after write. Please reload.',
         current_config: verifyRead.config,
         current_version: verifyRead.versionToken,
       };
@@ -978,7 +978,7 @@ export async function savePeerMarketConfigStrict(
       status: 500,
       outcome: 'write_failed',
       error_code: 'PEER_CONFIG_WRITE_FAILED',
-      error: 'Đọc xác nhận sau khi ghi không khớp cấu hình vừa lưu.',
+      error: 'Post-write verification read did not match saved configuration.',
     };
   }
 
@@ -1010,32 +1010,32 @@ export function validateStrictIntegerVnd(
   max: number
 ): { ok: true; value: number } | { ok: false; error_code: string; error: string } {
   if (raw === null || raw === undefined || typeof raw === 'boolean') {
-    return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Giá VND không hợp lệ.' };
+    return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Invalid VND price.' };
   }
   let num: number;
   if (typeof raw === 'number') {
     if (!Number.isFinite(raw) || !Number.isSafeInteger(raw)) {
-      return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Giá phải là số nguyên VND hợp lệ.' };
+      return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Price must be a valid integer VND amount.' };
     }
     num = raw;
   } else if (typeof raw === 'string') {
     const trimmed = raw.trim();
     if (!/^\d+$/.test(trimmed)) {
-      return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Giá phải là số nguyên dương VND (không thập phân).' };
+      return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Price must be a positive integer VND amount (no decimals).' };
     }
     num = Number(trimmed);
     if (!Number.isSafeInteger(num)) {
-      return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Giá vượt quá phạm vi số nguyên an toàn.' };
+      return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Price exceeds safe integer range.' };
     }
   } else {
-    return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Kiểu dữ liệu giá không hợp lệ.' };
+    return { ok: false, error_code: 'INVALID_PRICE_VND', error: 'Invalid price data type.' };
   }
 
   if (num < min || num > max) {
     return {
       ok: false,
       error_code: 'PRICE_OUT_OF_RANGE',
-      error: `Giá phải nằm trong khoảng ${min.toLocaleString('vi-VN')} ₫ đến ${max.toLocaleString('vi-VN')} ₫.`,
+      error: `Price must be between ${min.toLocaleString('en-US')} VND and ${max.toLocaleString('en-US')} VND.`,
     };
   }
   return { ok: true, value: num };
@@ -1053,7 +1053,7 @@ export function validateNullableShippingFeeVnd(
     return {
       ok: false,
       error_code: 'INVALID_SHIPPING_FEE_VND',
-      error: 'Phí giao phải là số nguyên không âm VND (0 đến 50.000.000 ₫) hoặc để trống nếu chưa xác định.',
+      error: 'Shipping fee must be a non-negative integer VND (0 to 50,000,000 VND) or omitted.',
     };
   }
   return { ok: true, value: checked.value };
@@ -1121,7 +1121,7 @@ function validateSafePeerImages(raw: unknown): { ok: true; images: string[] } | 
       return {
         ok: false,
         error_code: 'INVALID_IMAGE_URL',
-        error: 'Ảnh tin đăng phải tải qua hệ thống ảnh Mua bán trực tiếp hoặc URL HTTPS hợp lệ.',
+        error: 'Listing images must be uploaded via Peer Trade media or use a valid HTTPS URL.',
       };
     }
   }
@@ -1137,7 +1137,7 @@ function validateDeliveryOptions(raw: unknown): { ok: true; options: PeerDeliver
     return {
       ok: false,
       error_code: 'INVALID_DELIVERY_OPTIONS',
-      error: 'Vui lòng chọn ít nhất 1 phương thức giao nhận hợp lệ (MEETUP hoặc SELF_SHIP).',
+      error: 'Select at least 1 valid delivery method (MEETUP or SELF_SHIP).',
     };
   }
   return { ok: true, options: valid };
@@ -1311,7 +1311,7 @@ function serializePublicListing(row: any, viewerMemberId?: string | null) {
     id: String(row.id),
     seller_member_id: String(row.seller_member_id),
     seller_id: String(row.seller_id),
-    seller_display_name: String(row.seller_display_name || row.seller_name || 'Người bán thí điểm'),
+    seller_display_name: String(row.seller_display_name || row.seller_name || 'Pilot Seller'),
     seller_shop_name: row.seller_name ? String(row.seller_name) : null,
     seller_completed_peer_trades: Number(row.seller_completed_peer_trades || 0),
     title: String(row.title || ''),
@@ -1430,7 +1430,7 @@ export async function listPeerListings(
 
   if (opts.mine) {
     if (!opts.viewerMemberId) {
-      return { ok: false, status: 401, error_code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập để xem tin của bạn.' };
+      return { ok: false, status: 401, error_code: 'UNAUTHORIZED', error: 'Please sign in to view your listings.' };
     }
     where.push('pl.seller_member_id = ?');
     binds.push(opts.viewerMemberId);
@@ -1525,7 +1525,7 @@ export async function getPeerListingDetail(
     .first<any>();
 
   if (!row) {
-    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Không tìm thấy tin đăng.' };
+    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Listing not found.' };
   }
 
   const isOwner = Boolean(viewerMemberId && String(viewerMemberId) === String(row.seller_member_id));
@@ -1534,7 +1534,7 @@ export async function getPeerListingDetail(
       ok: false,
       status: 404,
       error_code: 'LISTING_NOT_FOUND',
-      error: 'Tin đăng không tồn tại hoặc không công khai.',
+      error: 'Listing does not exist or is not public.',
     };
   }
 
@@ -1584,7 +1584,7 @@ export async function createPeerListing(
       ok: false,
       status: 403,
       error_code: 'PEER_MARKET_CREATE_PAUSED',
-      error: 'Tính năng đăng tin Mua bán trực tiếp đang tạm tắt hoặc chưa mở thí điểm.',
+      error: 'Peer Direct Trade listing creation is paused or not open for pilot.',
     };
   }
 
@@ -1594,18 +1594,18 @@ export async function createPeerListing(
       ok: false,
       status: 403,
       error_code: pilot.reason === 'SELLER_ACCOUNT_REQUIRED' ? 'SELLER_ACCOUNT_REQUIRED' : 'PEER_MARKET_PILOT_ONLY',
-      error: 'Tài khoản chưa thuộc danh sách người bán thí điểm Mua bán trực tiếp.',
+      error: 'Account is not in the Peer Direct Trade pilot seller allowlist.',
     };
   }
 
   const title = sanitizeShortText(body?.title, 140);
   if (title.length < 4) {
-    return { ok: false, status: 400, error_code: 'INVALID_TITLE', error: 'Tiêu đề cần từ 4 đến 140 ký tự.' };
+    return { ok: false, status: 400, error_code: 'INVALID_TITLE', error: 'Title must be between 4 and 140 characters.' };
   }
   const description = sanitizeShortText(body?.description, 2000);
   const condition = sanitizeShortText(body?.condition_code || 'GOOD', 24).toUpperCase() as PeerConditionCode;
   if (!VALID_CONDITIONS.has(condition)) {
-    return { ok: false, status: 400, error_code: 'INVALID_CONDITION', error: 'Tình trạng món đồ không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_CONDITION', error: 'Invalid item condition.' };
   }
   const priceCheck = validateStrictIntegerVnd(body?.price_vnd, PEER_MIN_PRICE_VND, PEER_MAX_PRICE_VND);
   if (!priceCheck.ok) {
@@ -1613,7 +1613,7 @@ export async function createPeerListing(
   }
   const areaLabel = sanitizeShortText(body?.area_label, 80);
   if (areaLabel.length < 2) {
-    return { ok: false, status: 400, error_code: 'INVALID_AREA', error: 'Vui lòng nhập khu vực công khai (ví dụ: Quận 1, TP.HCM).' };
+    return { ok: false, status: 400, error_code: 'INVALID_AREA', error: 'Please enter a public area (e.g., District 1, Ho Chi Minh City).' };
   }
   const deliveryCheck = validateDeliveryOptions(body?.delivery_options || ['MEETUP']);
   if (!deliveryCheck.ok) {
@@ -1626,7 +1626,7 @@ export async function createPeerListing(
 
   const requestedStatus = sanitizeShortText(body?.status || 'DRAFT', 16).toUpperCase();
   if (requestedStatus !== 'DRAFT' && requestedStatus !== 'ACTIVE') {
-    return { ok: false, status: 400, error_code: 'INVALID_INITIAL_STATUS', error: 'Trạng thái tạo mới chỉ chấp nhận DRAFT hoặc ACTIVE.' };
+    return { ok: false, status: 400, error_code: 'INVALID_INITIAL_STATUS', error: 'Initial status must be DRAFT or ACTIVE.' };
   }
 
   // Koda §3.1: Per-user rate limit (5 listings / hour)
@@ -1701,13 +1701,13 @@ export async function updatePeerListing(
 
   const existing = await db.prepare('SELECT * FROM peer_listings WHERE id = ? LIMIT 1').bind(listingId).first<any>();
   if (!existing) {
-    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Không tìm thấy tin đăng.' };
+    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Listing not found.' };
   }
   if (String(existing.seller_member_id) !== String(actor.id)) {
-    return { ok: false, status: 403, error_code: 'NOT_LISTING_OWNER', error: 'Bạn không phải chủ tin đăng này.' };
+    return { ok: false, status: 403, error_code: 'NOT_LISTING_OWNER', error: 'You are not the owner of this listing.' };
   }
   if (existing.status === 'SOLD') {
-    return { ok: false, status: 409, error_code: 'LISTING_ALREADY_SOLD', error: 'Tin đã hoàn tất bán, không thể chỉnh sửa.' };
+    return { ok: false, status: 409, error_code: 'LISTING_ALREADY_SOLD', error: 'Sold listings cannot be edited.' };
   }
 
   const nextStatusRaw = body?.status !== undefined ? sanitizeShortText(body.status, 16).toUpperCase() : existing.status;
@@ -1727,7 +1727,7 @@ export async function updatePeerListing(
       ok: false,
       status: 409,
       error_code: 'LISTING_LOCKED_BY_TRADE',
-      error: 'Món đồ đang được giữ trong giao dịch, không thể chỉnh sửa nội dung hoặc ẩn trực tiếp.',
+      error: 'Item is currently reserved in an active trade and cannot be edited or hidden.',
     };
   }
 
@@ -1736,7 +1736,7 @@ export async function updatePeerListing(
       ok: false,
       status: 400,
       error_code: 'INVALID_STATUS_TRANSITION',
-      error: 'Chỉ có thể chuyển trạng thái tin giữa DRAFT, ACTIVE và HIDDEN.',
+      error: 'Status can only transition between DRAFT, ACTIVE, and HIDDEN.',
     };
   }
 
@@ -1748,7 +1748,7 @@ export async function updatePeerListing(
         ok: false,
         status: 403,
         error_code: 'PEER_MARKET_CREATE_PAUSED',
-        error: 'Chức năng đăng tin mới đang tạm tắt theo cấu hình thí điểm.',
+        error: 'New listing creation is currently paused by pilot settings.',
       };
     }
     const pilot = await resolvePilotSellerForMember(db, actor.id, config);
@@ -1757,21 +1757,21 @@ export async function updatePeerListing(
         ok: false,
         status: 403,
         error_code: 'PEER_MARKET_PILOT_ONLY',
-        error: 'Tài khoản không nằm trong danh sách thí điểm hiện hành.',
+        error: 'Account is not in the active pilot allowlist.',
       };
     }
   }
 
   const title = body?.title !== undefined ? sanitizeShortText(body.title, 140) : existing.title;
   if (title.length < 4) {
-    return { ok: false, status: 400, error_code: 'INVALID_TITLE', error: 'Tiêu đề cần từ 4 đến 140 ký tự.' };
+    return { ok: false, status: 400, error_code: 'INVALID_TITLE', error: 'Title must be between 4 and 140 characters.' };
   }
   const description = body?.description !== undefined ? sanitizeShortText(body.description, 2000) : existing.description;
   const condition = (
     body?.condition_code !== undefined ? sanitizeShortText(body.condition_code, 24).toUpperCase() : existing.condition_code
   ) as PeerConditionCode;
   if (!VALID_CONDITIONS.has(condition)) {
-    return { ok: false, status: 400, error_code: 'INVALID_CONDITION', error: 'Tình trạng món đồ không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_CONDITION', error: 'Invalid item condition.' };
   }
 
   let priceVnd = Number(existing.price_vnd);
@@ -1783,7 +1783,7 @@ export async function updatePeerListing(
 
   const areaLabel = body?.area_label !== undefined ? sanitizeShortText(body.area_label, 80) : existing.area_label;
   if (areaLabel.length < 2) {
-    return { ok: false, status: 400, error_code: 'INVALID_AREA', error: 'Khu vực công khai không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_AREA', error: 'Invalid public area.' };
   }
 
   let deliveryOptionsJson = existing.delivery_options_json;
@@ -2014,7 +2014,7 @@ async function ensureBuyerSellerConversationForPeer(
         ok: false,
         status: 403,
         error_code: 'CONVERSATION_BLOCKED',
-        error: 'Cuộc hội thoại giữa hai tài khoản đang bị chặn.',
+        error: 'Conversation between these two accounts is blocked.',
       };
     }
     return { ok: true, conversationId: existing.id };
@@ -2022,7 +2022,7 @@ async function ensureBuyerSellerConversationForPeer(
 
   const nowIso = new Date().toISOString();
   const convId = genPeerId('conv');
-  const subject = `Mua bán trực tiếp: ${listingTitle}`.slice(0, 140);
+  const subject = `Direct Trade: ${listingTitle}`.slice(0, 140);
   try {
     await db
       .prepare(
@@ -2045,7 +2045,7 @@ async function ensureBuyerSellerConversationForPeer(
     if (retry && retry.status !== 'BLOCKED') {
       return { ok: true, conversationId: retry.id };
     }
-    return { ok: false, status: 500, error_code: 'CONVERSATION_INIT_FAILED', error: 'Không thể khởi tạo hội thoại trả giá.' };
+    return { ok: false, status: 500, error_code: 'CONVERSATION_INIT_FAILED', error: 'Unable to initialize offer conversation.' };
   }
 }
 
@@ -2062,7 +2062,7 @@ export async function createPeerOffer(
       ok: false,
       status: 403,
       error_code: 'PEER_MARKET_CREATE_PAUSED',
-      error: 'Tạo đề nghị giá mới hiện đang tạm dừng theo cấu hình thí điểm.',
+      error: 'Creating new offers is currently paused by pilot settings.',
     };
   }
 
@@ -2070,17 +2070,17 @@ export async function createPeerOffer(
 
   const listing = await db.prepare('SELECT * FROM peer_listings WHERE id = ? LIMIT 1').bind(listingId).first<any>();
   if (!listing) {
-    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Không tìm thấy tin đăng.' };
+    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Listing not found.' };
   }
   if (String(listing.seller_member_id) === String(actor.id)) {
-    return { ok: false, status: 400, error_code: 'SELF_DEAL_FORBIDDEN', error: 'Chủ tin không thể tự trả giá cho món đồ của chính mình.' };
+    return { ok: false, status: 400, error_code: 'SELF_DEAL_FORBIDDEN', error: 'Listing owner cannot make an offer on their own item.' };
   }
   if (listing.status !== 'ACTIVE') {
     return {
       ok: false,
       status: 409,
       error_code: listing.status === 'RESERVED' ? 'LISTING_ALREADY_RESERVED' : 'LISTING_NOT_ACTIVE',
-      error: listing.status === 'RESERVED' ? 'Món đồ này hiện đã có giao dịch giữ món.' : 'Tin đăng hiện không ở trạng thái đang mở bán.',
+      error: listing.status === 'RESERVED' ? 'This item is already reserved in an active trade.' : 'Listing is not currently active.',
     };
   }
 
@@ -2091,7 +2091,7 @@ export async function createPeerOffer(
 
   const deliveryMethod = sanitizeShortText(body?.delivery_method || 'MEETUP', 24).toUpperCase() as PeerDeliveryMethod;
   if (!VALID_DELIVERY_METHODS.has(deliveryMethod)) {
-    return { ok: false, status: 400, error_code: 'INVALID_DELIVERY_METHOD', error: 'Phương thức giao nhận không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_DELIVERY_METHOD', error: 'Invalid delivery method.' };
   }
 
   const shippingPayer = sanitizeShortText(
@@ -2099,7 +2099,7 @@ export async function createPeerOffer(
     24
   ).toUpperCase() as PeerShippingPayer;
   if (!VALID_SHIPPING_PAYERS.has(shippingPayer)) {
-    return { ok: false, status: 400, error_code: 'INVALID_SHIPPING_PAYER', error: 'Bên chịu phí giao không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_SHIPPING_PAYER', error: 'Invalid shipping payer.' };
   }
 
   const shipFeeCheck = validateNullableShippingFeeVnd(body?.shipping_fee_vnd, shippingPayer);
@@ -2113,7 +2113,7 @@ export async function createPeerOffer(
       ok: false,
       status: 400,
       error_code: 'INVALID_HOLD_HOURS',
-      error: `Thời hạn giữ món phải từ ${PEER_MIN_HOLD_HOURS} đến ${PEER_MAX_HOLD_HOURS} giờ.`,
+      error: `Hold duration must be between ${PEER_MIN_HOLD_HOURS} and ${PEER_MAX_HOLD_HOURS} hours.`,
     };
   }
 
@@ -2123,7 +2123,7 @@ export async function createPeerOffer(
       ok: false,
       status: 400,
       error_code: 'INVALID_OFFER_TTL',
-      error: `Hạn đề nghị phải từ ${PEER_MIN_OFFER_TTL_HOURS} đến ${PEER_MAX_OFFER_TTL_HOURS} giờ.`,
+      error: `Offer TTL must be between ${PEER_MIN_OFFER_TTL_HOURS} and ${PEER_MAX_OFFER_TTL_HOURS} hours.`,
     };
   }
 
@@ -2156,11 +2156,11 @@ export async function createPeerOffer(
         ok: false,
         status: 403,
         error_code: 'INVALID_CONVERSATION_ACCESS',
-        error: 'Hội thoại không khớp giữa người mua và chủ tin đăng.',
+        error: 'Conversation participants do not match buyer and listing owner.',
       };
     }
     if (conv.status === 'BLOCKED') {
-      return { ok: false, status: 403, error_code: 'CONVERSATION_BLOCKED', error: 'Cuộc hội thoại này đã bị chặn.' };
+      return { ok: false, status: 403, error_code: 'CONVERSATION_BLOCKED', error: 'This conversation is blocked.' };
     }
   } else {
     const convRes = await ensureBuyerSellerConversationForPeer(db, actor.id, String(listing.seller_id), String(listing.title));
@@ -2224,9 +2224,9 @@ export async function createPeerOffer(
     conversationId,
     senderMemberId: actor.id,
     senderRole: 'BUYER',
-    senderDisplayName: String(actor.display_name || actor.username || 'Người mua'),
+    senderDisplayName: String(actor.display_name || actor.username || 'Buyer'),
     clientMsgId: `peer_offer_${offerId}`,
-    bodyText: `Đề nghị giá ${priceCheck.value.toLocaleString('vi-VN')} ₫ cho "${listing.title}" (0 ₫ phí sàn)`,
+    bodyText: `Offer ${priceCheck.value.toLocaleString('en-US')} VND for "${listing.title}" (0 VND platform fee)`,
     cardPayload: {
       offer_id: offerId,
       listing_id: listingId,
@@ -2278,13 +2278,13 @@ export async function actOnPeerOffer(
       ok: false,
       status: 400,
       error_code: 'INVALID_OFFER_ACTION',
-      error: 'Hành động đề nghị không hợp lệ (chỉ hỗ trợ accept, reject, counter, withdraw).',
+      error: 'Invalid offer action (supported: accept, reject, counter, withdraw).',
     };
   }
 
   const offer = await db.prepare('SELECT * FROM peer_offers WHERE id = ? LIMIT 1').bind(offerId).first<any>();
   if (!offer) {
-    return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Không tìm thấy đề nghị giá.' };
+    return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Offer not found.' };
   }
 
   // Expire stale offers/holds using server time BEFORE evaluating any write action
@@ -2292,18 +2292,18 @@ export async function actOnPeerOffer(
 
   const freshOffer = await db.prepare('SELECT * FROM peer_offers WHERE id = ? LIMIT 1').bind(offerId).first<any>();
   if (!freshOffer) {
-    return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Không tìm thấy đề nghị giá.' };
+    return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Offer not found.' };
   }
 
   const isSender = String(freshOffer.sender_member_id) === String(actor.id);
   const isRecipient = String(freshOffer.recipient_member_id) === String(actor.id);
   if (!isSender && !isRecipient) {
-    return { ok: false, status: 403, error_code: 'NOT_OFFER_PARTICIPANT', error: 'Bạn không có quyền thao tác trên đề nghị này.' };
+    return { ok: false, status: 403, error_code: 'NOT_OFFER_PARTICIPANT', error: 'You do not have permission to act on this offer.' };
   }
 
   const listing = await db.prepare('SELECT * FROM peer_listings WHERE id = ? LIMIT 1').bind(freshOffer.listing_id).first<any>();
   if (!listing) {
-    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Tin đăng liên kết không tồn tại.' };
+    return { ok: false, status: 404, error_code: 'LISTING_NOT_FOUND', error: 'Linked listing does not exist.' };
   }
 
   const actorRole: 'SELLER' | 'BUYER' = String(actor.id) === String(listing.seller_member_id) ? 'SELLER' : 'BUYER';
@@ -2313,10 +2313,10 @@ export async function actOnPeerOffer(
   // --- WITHDRAW (sender only) ---
   if (action === 'withdraw') {
     if (!isSender) {
-      return { ok: false, status: 403, error_code: 'ONLY_SENDER_CAN_WITHDRAW', error: 'Chỉ người gửi đề nghị mới được rút lại.' };
+      return { ok: false, status: 403, error_code: 'ONLY_SENDER_CAN_WITHDRAW', error: 'Only the offer sender can withdraw it.' };
     }
     if (freshOffer.status !== 'PENDING') {
-      return { ok: false, status: 409, error_code: `OFFER_${freshOffer.status}`, error: 'Đề nghị không còn ở trạng thái chờ xử lý.' };
+      return { ok: false, status: 409, error_code: `OFFER_${freshOffer.status}`, error: 'Offer is no longer pending.' };
     }
     const res = await db.batch([
       db.prepare("UPDATE peer_offers SET status = 'WITHDRAWN', updated_at = ? WHERE id = ? AND status = 'PENDING'").bind(nowIso, offerId),
@@ -2329,7 +2329,7 @@ export async function actOnPeerOffer(
         .bind(genPeerId('pevt'), listing.id, offerId, actor.id, actorRole, nowIso, offerId),
     ]);
     if (Number((res[0] as any)?.meta?.changes || 0) === 0) {
-      return { ok: false, status: 409, error_code: 'OFFER_STATE_CHANGED', error: 'Trạng thái đề nghị đã thay đổi.' };
+      return { ok: false, status: 409, error_code: 'OFFER_STATE_CHANGED', error: 'Offer status has changed.' };
     }
     const updated = await db.prepare('SELECT * FROM peer_offers WHERE id = ? LIMIT 1').bind(offerId).first<any>();
     return { ok: true, status: 200, data: { offer: serializeOffer(updated) } };
@@ -2338,10 +2338,10 @@ export async function actOnPeerOffer(
   // --- REJECT (recipient only) ---
   if (action === 'reject') {
     if (!isRecipient) {
-      return { ok: false, status: 403, error_code: 'ONLY_RECIPIENT_CAN_REJECT', error: 'Chỉ bên nhận đề nghị mới được từ chối.' };
+      return { ok: false, status: 403, error_code: 'ONLY_RECIPIENT_CAN_REJECT', error: 'Only the offer recipient can reject it.' };
     }
     if (freshOffer.status !== 'PENDING') {
-      return { ok: false, status: 409, error_code: `OFFER_${freshOffer.status}`, error: 'Đề nghị không còn ở trạng thái chờ xử lý.' };
+      return { ok: false, status: 409, error_code: `OFFER_${freshOffer.status}`, error: 'Offer is no longer pending.' };
     }
     const res = await db.batch([
       db.prepare("UPDATE peer_offers SET status = 'REJECTED', updated_at = ? WHERE id = ? AND status = 'PENDING'").bind(nowIso, offerId),
@@ -2354,7 +2354,7 @@ export async function actOnPeerOffer(
         .bind(genPeerId('pevt'), listing.id, offerId, actor.id, actorRole, nowIso, offerId),
     ]);
     if (Number((res[0] as any)?.meta?.changes || 0) === 0) {
-      return { ok: false, status: 409, error_code: 'OFFER_STATE_CHANGED', error: 'Trạng thái đề nghị đã thay đổi.' };
+      return { ok: false, status: 409, error_code: 'OFFER_STATE_CHANGED', error: 'Offer status has changed.' };
     }
     const updated = await db.prepare('SELECT * FROM peer_offers WHERE id = ? LIMIT 1').bind(offerId).first<any>();
     return { ok: true, status: 200, data: { offer: serializeOffer(updated) } };
@@ -2363,7 +2363,7 @@ export async function actOnPeerOffer(
   // --- ACCEPT (recipient only, idempotent on same offer, atomic single-hold lock) ---
   if (action === 'accept') {
     if (!isRecipient) {
-      return { ok: false, status: 403, error_code: 'ONLY_RECIPIENT_CAN_ACCEPT', error: 'Chỉ bên nhận đề nghị mới được chấp nhận chốt.' };
+      return { ok: false, status: 403, error_code: 'ONLY_RECIPIENT_CAN_ACCEPT', error: 'Only the offer recipient can accept it.' };
     }
 
     // Idempotency fast-path: if THIS exact offer was already accepted, return the existing trade (T04)
@@ -2396,19 +2396,19 @@ export async function actOnPeerOffer(
         ok: false,
         status: 403,
         error_code: 'PEER_MARKET_CREATE_PAUSED',
-        error: 'Mở giao dịch mới đang tạm tắt theo cấu hình thí điểm.',
+        error: 'Opening new trades is paused by pilot settings.',
       };
     }
 
     if (freshOffer.status === 'EXPIRED' || freshOffer.expires_at <= nowIso) {
-      return { ok: false, status: 409, error_code: 'OFFER_EXPIRED', error: 'Đề nghị giá đã hết hạn, không thể chấp nhận.' };
+      return { ok: false, status: 409, error_code: 'OFFER_EXPIRED', error: 'Offer has expired and cannot be accepted.' };
     }
     if (freshOffer.status !== 'PENDING') {
       return {
         ok: false,
         status: 409,
         error_code: `OFFER_${freshOffer.status}`,
-        error: 'Đề nghị không còn hiệu lực (đã bị từ chối, rút lại hoặc trả giá lại).',
+        error: 'Offer is no longer active (rejected, withdrawn, or countered).',
       };
     }
     if (listing.status !== 'ACTIVE') {
@@ -2416,7 +2416,7 @@ export async function actOnPeerOffer(
         ok: false,
         status: 409,
         error_code: listing.status === 'RESERVED' ? 'LISTING_ALREADY_RESERVED' : 'LISTING_NOT_ACTIVE',
-        error: listing.status === 'RESERVED' ? 'Món đồ đã được giữ cho giao dịch khác.' : 'Tin đăng không còn ở trạng thái đang mở bán.',
+        error: listing.status === 'RESERVED' ? 'Item is already reserved for another trade.' : 'Listing is no longer active.',
       };
     }
 
@@ -2426,7 +2426,7 @@ export async function actOnPeerOffer(
         ? String(freshOffer.recipient_member_id)
         : String(freshOffer.sender_member_id);
     if (buyerMemberId === String(listing.seller_member_id)) {
-      return { ok: false, status: 400, error_code: 'SELF_DEAL_FORBIDDEN', error: 'Không thể tự chốt giao dịch với chính mình.' };
+      return { ok: false, status: 400, error_code: 'SELF_DEAL_FORBIDDEN', error: 'Cannot complete a trade with yourself.' };
     }
 
     const conv = await db
@@ -2438,7 +2438,7 @@ export async function actOnPeerOffer(
       String(conv.buyer_member_id) !== buyerMemberId ||
       String(conv.seller_id) !== String(listing.seller_id)
     ) {
-      return { ok: false, status: 403, error_code: 'INVALID_CONVERSATION_ACCESS', error: 'Hội thoại không khớp thành viên giao dịch.' };
+      return { ok: false, status: 403, error_code: 'INVALID_CONVERSATION_ACCESS', error: 'Conversation does not match trade participants.' };
     }
 
     const tradeId = genPeerId('ptrd');
@@ -2561,7 +2561,7 @@ export async function actOnPeerOffer(
           ok: false,
           status: 409,
           error_code: 'LISTING_ALREADY_RESERVED',
-          error: 'Món đồ vừa được giữ cho một giao dịch khác hoặc đề nghị không còn hiệu lực.',
+          error: 'Item was just reserved for another trade or offer is no longer valid.',
         };
       }
     } catch (err: any) {
@@ -2589,7 +2589,7 @@ export async function actOnPeerOffer(
           ok: false,
           status: 409,
           error_code: 'LISTING_ALREADY_RESERVED',
-          error: 'Món đồ đã có giao dịch đang giữ món hoặc tranh chấp.',
+          error: 'Item already has an active reserved or disputed trade.',
         };
       }
       throw err;
@@ -2612,9 +2612,9 @@ export async function actOnPeerOffer(
       conversationId: String(freshOffer.conversation_id),
       senderMemberId: actor.id,
       senderRole: actorRole,
-      senderDisplayName: String(actor.display_name || actor.username || (actorRole === 'SELLER' ? 'Người bán' : 'Người mua')),
+      senderDisplayName: String(actor.display_name || actor.username || (actorRole === 'SELLER' ? 'Seller' : 'Buyer')),
       clientMsgId: `peer_trade_${tradeId}`,
-      bodyText: `Đã chốt giao dịch ${tradeCode}: "${listing.title}" — ${Number(freshOffer.offered_price_vnd).toLocaleString('vi-VN')} ₫ (0 ₫ phí sàn)`,
+      bodyText: `Confirmed trade ${tradeCode}: "${listing.title}" — ${Number(freshOffer.offered_price_vnd).toLocaleString('en-US')} VND (0 VND platform fee)`,
       cardPayload: {
         offer_id: offerId,
         listing_id: String(listing.id),
@@ -2644,20 +2644,20 @@ export async function actOnPeerOffer(
 
   // --- COUNTER (recipient only) ---
   if (!isRecipient) {
-    return { ok: false, status: 403, error_code: 'ONLY_RECIPIENT_CAN_COUNTER', error: 'Chỉ bên nhận đề nghị mới được trả giá lại.' };
+    return { ok: false, status: 403, error_code: 'ONLY_RECIPIENT_CAN_COUNTER', error: 'Only the offer recipient can send a counter-offer.' };
   }
   const config = await getPeerMarketConfig(db);
   if (!config.enabled || !config.allow_create) {
-    return { ok: false, status: 403, error_code: 'PEER_MARKET_CREATE_PAUSED', error: 'Tạo đề nghị giá mới hiện đang tạm dừng.' };
+    return { ok: false, status: 403, error_code: 'PEER_MARKET_CREATE_PAUSED', error: 'Creating new offers is currently paused.' };
   }
   if (freshOffer.status === 'EXPIRED' || freshOffer.expires_at <= nowIso) {
-    return { ok: false, status: 409, error_code: 'OFFER_EXPIRED', error: 'Đề nghị cũ đã hết hạn.' };
+    return { ok: false, status: 409, error_code: 'OFFER_EXPIRED', error: 'Previous offer has expired.' };
   }
   if (freshOffer.status !== 'PENDING') {
-    return { ok: false, status: 409, error_code: `OFFER_${freshOffer.status}`, error: 'Đề nghị không còn hiệu lực để trả giá lại.' };
+    return { ok: false, status: 409, error_code: `OFFER_${freshOffer.status}`, error: 'Offer is no longer active for a counter-offer.' };
   }
   if (listing.status !== 'ACTIVE') {
-    return { ok: false, status: 409, error_code: 'LISTING_NOT_ACTIVE', error: 'Tin đăng hiện không ở trạng thái đang mở bán.' };
+    return { ok: false, status: 409, error_code: 'LISTING_NOT_ACTIVE', error: 'Listing is not currently active.' };
   }
 
   const priceCheck = validateStrictIntegerVnd(body?.offered_price_vnd, PEER_MIN_PRICE_VND, PEER_MAX_PRICE_VND);
@@ -2665,11 +2665,11 @@ export async function actOnPeerOffer(
 
   const deliveryMethod = sanitizeShortText(body?.delivery_method || freshOffer.delivery_method, 24).toUpperCase() as PeerDeliveryMethod;
   if (!VALID_DELIVERY_METHODS.has(deliveryMethod)) {
-    return { ok: false, status: 400, error_code: 'INVALID_DELIVERY_METHOD', error: 'Phương thức giao nhận không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_DELIVERY_METHOD', error: 'Invalid delivery method.' };
   }
   const shippingPayer = sanitizeShortText(body?.shipping_payer || freshOffer.shipping_payer, 24).toUpperCase() as PeerShippingPayer;
   if (!VALID_SHIPPING_PAYERS.has(shippingPayer)) {
-    return { ok: false, status: 400, error_code: 'INVALID_SHIPPING_PAYER', error: 'Bên chịu phí giao không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_SHIPPING_PAYER', error: 'Invalid shipping payer.' };
   }
   const shipFeeCheck = validateNullableShippingFeeVnd(
     body?.shipping_fee_vnd !== undefined ? body.shipping_fee_vnd : freshOffer.shipping_fee_vnd,
@@ -2679,11 +2679,11 @@ export async function actOnPeerOffer(
 
   const holdHours = body?.hold_hours !== undefined ? Number(body.hold_hours) : Number(freshOffer.hold_hours || config.default_hold_hours);
   if (!Number.isInteger(holdHours) || holdHours < PEER_MIN_HOLD_HOURS || holdHours > PEER_MAX_HOLD_HOURS) {
-    return { ok: false, status: 400, error_code: 'INVALID_HOLD_HOURS', error: 'Thời hạn giữ món không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_HOLD_HOURS', error: 'Invalid hold duration.' };
   }
   const ttlHours = body?.ttl_hours !== undefined ? Number(body.ttl_hours) : config.default_offer_ttl_hours;
   if (!Number.isInteger(ttlHours) || ttlHours < PEER_MIN_OFFER_TTL_HOURS || ttlHours > PEER_MAX_OFFER_TTL_HOURS) {
-    return { ok: false, status: 400, error_code: 'INVALID_OFFER_TTL', error: 'Hạn đề nghị không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_OFFER_TTL', error: 'Invalid offer TTL.' };
   }
 
   const newOfferId = genPeerId('poff');
@@ -2742,16 +2742,16 @@ export async function actOnPeerOffer(
   ]);
 
   if (Number((counterBatch[0] as any)?.meta?.changes || 0) === 0) {
-    return { ok: false, status: 409, error_code: 'OFFER_STATE_CHANGED', error: 'Đề nghị cũ không còn ở trạng thái chờ.' };
+    return { ok: false, status: 409, error_code: 'OFFER_STATE_CHANGED', error: 'Previous offer is no longer pending.' };
   }
 
   const cardSend = await postPeerCardToConversation(db, {
     conversationId: String(freshOffer.conversation_id),
     senderMemberId: actor.id,
     senderRole: actorRole,
-    senderDisplayName: String(actor.display_name || actor.username || 'Thành viên'),
+    senderDisplayName: String(actor.display_name || actor.username || 'Member'),
     clientMsgId: `peer_offer_${newOfferId}`,
-    bodyText: `Đề nghị giá lại ${priceCheck.value.toLocaleString('vi-VN')} ₫ cho "${listing.title}" (0 ₫ phí sàn)`,
+    bodyText: `Counter-offer ${priceCheck.value.toLocaleString('en-US')} VND for "${listing.title}" (0 VND platform fee)`,
     cardPayload: {
       offer_id: newOfferId,
       listing_id: String(listing.id),
@@ -2851,13 +2851,13 @@ export async function getPeerTradeDetail(
     .first<any>();
 
   if (!row) {
-    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Không tìm thấy giao dịch.' };
+    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Trade not found.' };
   }
 
   const isSeller = String(row.seller_member_id) === String(viewerMemberId);
   const isBuyer = String(row.buyer_member_id) === String(viewerMemberId);
   if (!isSeller && !isBuyer && !isAdmin) {
-    return { ok: false, status: 403, error_code: 'NOT_TRADE_PARTICIPANT', error: 'Bạn không có quyền xem giao dịch này.' };
+    return { ok: false, status: 403, error_code: 'NOT_TRADE_PARTICIPANT', error: 'You do not have permission to view this trade.' };
   }
 
   // Targeted single-trade expiration ONLY for authorized participant/admin when deadline has actually passed
@@ -2937,14 +2937,14 @@ export async function getPeerOfferCardStatus(
   await ensurePeerMarketSchemaReady(db);
   const offer = await db.prepare('SELECT * FROM peer_offers WHERE id = ? LIMIT 1').bind(offerId).first<any>();
   if (!offer) {
-    return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Không tìm thấy đề nghị giá.' };
+    return { ok: false, status: 404, error_code: 'OFFER_NOT_FOUND', error: 'Offer not found.' };
   }
 
   const isParticipant =
     String(offer.sender_member_id) === String(viewerMemberId) ||
     String(offer.recipient_member_id) === String(viewerMemberId);
   if (!isParticipant && !isAdmin) {
-    return { ok: false, status: 403, error_code: 'NOT_OFFER_PARTICIPANT', error: 'Bạn không có quyền xem đề nghị này.' };
+    return { ok: false, status: 403, error_code: 'NOT_OFFER_PARTICIPANT', error: 'You do not have permission to view this offer.' };
   }
 
   const nowIso = new Date().toISOString();
@@ -2999,7 +2999,7 @@ export async function actOnPeerTrade(
   await ensurePeerMarketSchemaReady(db);
   const action = sanitizeShortText(rawAction, 32).toLowerCase();
   if (!['confirm_delivery', 'confirm_receipt', 'cancel', 'report', 'update_meeting', 'resend_card'].includes(action)) {
-    return { ok: false, status: 400, error_code: 'INVALID_TRADE_ACTION', error: 'Hành động giao dịch không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_TRADE_ACTION', error: 'Invalid trade action.' };
   }
 
   const preTrade = await db
@@ -3007,7 +3007,7 @@ export async function actOnPeerTrade(
     .bind(tradeId, tradeId)
     .first<{ id: string }>();
   if (!preTrade) {
-    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Không tìm thấy giao dịch.' };
+    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Trade not found.' };
   }
 
   await expireStalePeerState(db, { tradeId: preTrade.id });
@@ -3017,13 +3017,13 @@ export async function actOnPeerTrade(
     .bind(preTrade.id)
     .first<any>();
   if (!trade) {
-    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Không tìm thấy giao dịch.' };
+    return { ok: false, status: 404, error_code: 'TRADE_NOT_FOUND', error: 'Trade not found.' };
   }
 
   const isSeller = String(trade.seller_member_id) === String(actor.id);
   const isBuyer = String(trade.buyer_member_id) === String(actor.id);
   if (!isSeller && !isBuyer) {
-    return { ok: false, status: 403, error_code: 'NOT_TRADE_PARTICIPANT', error: 'Bạn không thuộc giao dịch này.' };
+    return { ok: false, status: 403, error_code: 'NOT_TRADE_PARTICIPANT', error: 'You are not a participant in this trade.' };
   }
   const actorRole: 'SELLER' | 'BUYER' = isSeller ? 'SELLER' : 'BUYER';
   const nowIso = new Date().toISOString();
@@ -3034,9 +3034,9 @@ export async function actOnPeerTrade(
       conversationId: String(trade.conversation_id),
       senderMemberId: actor.id,
       senderRole: actorRole,
-      senderDisplayName: String(actor.display_name || actor.username || 'Thành viên'),
+      senderDisplayName: String(actor.display_name || actor.username || 'Member'),
       clientMsgId: `peer_trade_${trade.id}`,
-      bodyText: `Giao dịch ${trade.trade_code}: "${trade.item_title_snapshot}" — ${Number(trade.item_price_vnd).toLocaleString('vi-VN')} ₫ (0 ₫ phí sàn)`,
+      bodyText: `Trade ${trade.trade_code}: "${trade.item_title_snapshot}" — ${Number(trade.item_price_vnd).toLocaleString('en-US')} VND (0 VND platform fee)`,
       cardPayload: {
         offer_id: String(trade.accepted_offer_id),
         listing_id: String(trade.listing_id),
@@ -3057,14 +3057,14 @@ export async function actOnPeerTrade(
   // --- UPDATE PRIVATE MEETING / DELIVERY DETAILS (only RESERVED & non-expired) ---
   if (action === 'update_meeting') {
     if (trade.status !== 'RESERVED') {
-      return { ok: false, status: 409, error_code: 'TRADE_NOT_RESERVED', error: 'Chỉ có thể cập nhật chi tiết hẹn giao khi giao dịch đang giữ món.' };
+      return { ok: false, status: 409, error_code: 'TRADE_NOT_RESERVED', error: 'Meeting details can only be updated while trade is reserved.' };
     }
     if (!trade.seller_confirmed_delivered_at && !trade.buyer_confirmed_received_at && String(trade.hold_expires_at || '') <= nowIso) {
-      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Thời gian giữ món của giao dịch đã hết hạn.' };
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Trade reservation hold has expired.' };
     }
     const detailsPrivate = sanitizeShortText(body?.meeting_details_private, 500);
     if (!detailsPrivate) {
-      return { ok: false, status: 400, error_code: 'EMPTY_MEETING_DETAILS', error: 'Vui lòng nhập thông tin hẹn giao nhận.' };
+      return { ok: false, status: 400, error_code: 'EMPTY_MEETING_DETAILS', error: 'Please enter meetup or delivery details.' };
     }
     const updRes = await db.batch([
       db
@@ -3084,7 +3084,7 @@ export async function actOnPeerTrade(
         .bind(genPeerId('pevt'), trade.listing_id, trade.accepted_offer_id, trade.id, actor.id, actorRole, JSON.stringify({ updated_by_role: actorRole }), nowIso, trade.id, nowIso),
     ]);
     if (Number((updRes[0] as any)?.meta?.changes || 0) === 0) {
-      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Giao dịch đã hết hạn hoặc thay đổi trạng thái.' };
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Trade expired or status changed.' };
     }
     return getPeerTradeDetail(db, trade.id, actor.id);
   }
@@ -3092,19 +3092,19 @@ export async function actOnPeerTrade(
   // --- CONFIRM DELIVERY (seller only) ---
   if (action === 'confirm_delivery') {
     if (!isSeller) {
-      return { ok: false, status: 403, error_code: 'ONLY_SELLER_CONFIRMS_DELIVERY', error: 'Chỉ người bán mới được xác nhận đã giao hàng.' };
+      return { ok: false, status: 403, error_code: 'ONLY_SELLER_CONFIRMS_DELIVERY', error: 'Only the seller can confirm delivery.' };
     }
     if (trade.status === 'COMPLETED') {
       return getPeerTradeDetail(db, trade.id, actor.id);
     }
     if (trade.status !== 'RESERVED') {
-      return { ok: false, status: 409, error_code: `TRADE_${trade.status}`, error: 'Giao dịch không ở trạng thái giữ món để xác nhận giao.' };
+      return { ok: false, status: 409, error_code: `TRADE_${trade.status}`, error: 'Trade is not in RESERVED state to confirm delivery.' };
     }
     if (trade.seller_confirmed_delivered_at) {
       return getPeerTradeDetail(db, trade.id, actor.id);
     }
     if (!trade.buyer_confirmed_received_at && String(trade.hold_expires_at || '') <= nowIso) {
-      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Thời gian giữ món của giao dịch đã hết hạn.' };
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Trade reservation hold has expired.' };
     }
 
     const willComplete = Boolean(trade.buyer_confirmed_received_at);
@@ -3148,7 +3148,7 @@ export async function actOnPeerTrade(
     }
     const batchRes = await db.batch(stmts);
     if (Number((batchRes[0] as any)?.meta?.changes || 0) === 0) {
-      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Giao dịch đã hết hạn giữ món hoặc thay đổi trạng thái.' };
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Trade hold expired or status changed.' };
     }
     return getPeerTradeDetail(db, trade.id, actor.id);
   }
@@ -3156,19 +3156,19 @@ export async function actOnPeerTrade(
   // --- CONFIRM RECEIPT (buyer only) ---
   if (action === 'confirm_receipt') {
     if (!isBuyer) {
-      return { ok: false, status: 403, error_code: 'ONLY_BUYER_CONFIRMS_RECEIPT', error: 'Chỉ người mua mới được xác nhận đã nhận hàng.' };
+      return { ok: false, status: 403, error_code: 'ONLY_BUYER_CONFIRMS_RECEIPT', error: 'Only the buyer can confirm receipt.' };
     }
     if (trade.status === 'COMPLETED') {
       return getPeerTradeDetail(db, trade.id, actor.id);
     }
     if (trade.status !== 'RESERVED') {
-      return { ok: false, status: 409, error_code: `TRADE_${trade.status}`, error: 'Giao dịch không ở trạng thái giữ món để xác nhận nhận.' };
+      return { ok: false, status: 409, error_code: `TRADE_${trade.status}`, error: 'Trade is not in RESERVED state to confirm receipt.' };
     }
     if (trade.buyer_confirmed_received_at) {
       return getPeerTradeDetail(db, trade.id, actor.id);
     }
     if (!trade.seller_confirmed_delivered_at && String(trade.hold_expires_at || '') <= nowIso) {
-      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Thời gian giữ món của giao dịch đã hết hạn.' };
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Trade reservation hold has expired.' };
     }
 
     const willComplete = Boolean(trade.seller_confirmed_delivered_at);
@@ -3212,7 +3212,7 @@ export async function actOnPeerTrade(
     }
     const batchRes = await db.batch(stmts);
     if (Number((batchRes[0] as any)?.meta?.changes || 0) === 0) {
-      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Giao dịch đã hết hạn giữ món hoặc thay đổi trạng thái.' };
+      return { ok: false, status: 409, error_code: 'TRADE_EXPIRED', error: 'Trade hold expired or status changed.' };
     }
     return getPeerTradeDetail(db, trade.id, actor.id);
   }
@@ -3220,18 +3220,18 @@ export async function actOnPeerTrade(
   // --- CANCEL (only BEFORE either party confirms delivery/receipt — T06) ---
   if (action === 'cancel') {
     if (trade.status !== 'RESERVED') {
-      return { ok: false, status: 409, error_code: `TRADE_${trade.status}`, error: 'Giao dịch không ở trạng thái có thể hủy.' };
+      return { ok: false, status: 409, error_code: `TRADE_${trade.status}`, error: 'Trade is not in a cancellable state.' };
     }
     if (trade.seller_confirmed_delivered_at || trade.buyer_confirmed_received_at) {
       return {
         ok: false,
         status: 409,
         error_code: 'CANCEL_BLOCKED_AFTER_CONFIRMATION',
-        error: 'Đã có xác nhận giao hoặc nhận từ một phía. Vui lòng dùng chức năng Báo sự cố để bảo vệ món đồ thay vì hủy trực tiếp.',
+        error: 'One party has already confirmed delivery or receipt. Please report an issue instead of cancelling directly.',
       };
     }
 
-    const cancelReason = sanitizeShortText(body?.reason, 300) || 'Hai bên thỏa thuận hủy trước khi giao nhận';
+    const cancelReason = sanitizeShortText(body?.reason, 300) || 'Mutually cancelled prior to handover';
     const cancelRes = await db.batch([
       db
         .prepare(
@@ -3265,7 +3265,7 @@ export async function actOnPeerTrade(
         ok: false,
         status: 409,
         error_code: 'CANCEL_BLOCKED_AFTER_CONFIRMATION',
-        error: 'Không thể hủy vì trạng thái giao dịch vừa thay đổi hoặc đã có xác nhận từ một phía.',
+        error: 'Cannot cancel because trade state changed or one side already confirmed.',
       };
     }
     return getPeerTradeDetail(db, trade.id, actor.id);
@@ -3274,11 +3274,11 @@ export async function actOnPeerTrade(
   // --- REPORT INCIDENT (keeps listing RESERVED if currently RESERVED -> trade moves to DISPUTED) ---
   const reasonCode = sanitizeShortText(body?.reason_code || 'OTHER', 32).toUpperCase() as PeerReportReasonCode;
   if (!VALID_REPORT_REASONS.has(reasonCode)) {
-    return { ok: false, status: 400, error_code: 'INVALID_REPORT_REASON', error: 'Mã lý do báo sự cố không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_REPORT_REASON', error: 'Invalid incident report reason code.' };
   }
   const reasonDetail = sanitizeShortText(body?.reason_detail || body?.reason, 1000);
   if (reasonDetail.length < 5) {
-    return { ok: false, status: 400, error_code: 'REPORT_DETAIL_TOO_SHORT', error: 'Vui lòng mô tả sự cố tối thiểu 5 ký tự.' };
+    return { ok: false, status: 400, error_code: 'REPORT_DETAIL_TOO_SHORT', error: 'Please describe the issue in at least 5 characters.' };
   }
   const eventIdRef = sanitizeShortText(body?.event_id, 80) || null;
   const reportId = genPeerId('prep');
@@ -3377,24 +3377,24 @@ export async function resolveAdminPeerReport(
   await ensurePeerMarketSchemaReady(db);
   const report = await db.prepare('SELECT * FROM peer_trade_reports WHERE id = ? LIMIT 1').bind(reportId).first<any>();
   if (!report) {
-    return { ok: false, status: 404, error_code: 'REPORT_NOT_FOUND', error: 'Không tìm thấy báo cáo sự cố.' };
+    return { ok: false, status: 404, error_code: 'REPORT_NOT_FOUND', error: 'Incident report not found.' };
   }
   if (report.status !== 'OPEN' && report.status !== 'IN_REVIEW') {
     return {
       ok: false,
       status: 409,
       error_code: 'REPORT_ALREADY_RESOLVED',
-      error: 'Báo cáo sự cố này đã được xử lý trước đó.',
+      error: 'This incident report has already been resolved.',
     };
   }
 
   const nextStatus = sanitizeShortText(body?.status || 'RESOLVED_CLOSED', 32).toUpperCase() as PeerReportStatus;
   if (!VALID_ADMIN_RESOLUTIONS.has(nextStatus)) {
-    return { ok: false, status: 400, error_code: 'INVALID_RESOLUTION_STATUS', error: 'Trạng thái xử lý không hợp lệ.' };
+    return { ok: false, status: 400, error_code: 'INVALID_RESOLUTION_STATUS', error: 'Invalid resolution status.' };
   }
   const resolutionNote = sanitizeShortText(body?.admin_resolution || body?.resolution, 1000);
   if (resolutionNote.length < 4) {
-    return { ok: false, status: 400, error_code: 'RESOLUTION_NOTE_REQUIRED', error: 'Vui lòng nhập kết quả xử lý tối thiểu 4 ký tự.' };
+    return { ok: false, status: 400, error_code: 'RESOLUTION_NOTE_REQUIRED', error: 'Please provide a resolution note of at least 4 characters.' };
   }
 
   const [trade, listing] = await Promise.all([
@@ -3408,7 +3408,7 @@ export async function resolveAdminPeerReport(
         ok: false,
         status: 409,
         error_code: 'TRADE_ALREADY_COMPLETED',
-        error: 'Giao dịch đã hoàn tất (SOLD), không thể mở bán lại tin đăng.',
+        error: 'Trade is already completed (SOLD); listing cannot be reopened.',
       };
     }
     if (listing && listing.status !== 'RESERVED') {
@@ -3416,7 +3416,7 @@ export async function resolveAdminPeerReport(
         ok: false,
         status: 409,
         error_code: 'LISTING_NOT_RESERVED',
-        error: 'Tin đăng không còn ở trạng thái giữ món (RESERVED) để mở bán lại.',
+        error: 'Listing is no longer RESERVED and cannot be reopened.',
       };
     }
   } else if (nextStatus === 'RESOLVED_MARK_COMPLETED') {
@@ -3428,7 +3428,7 @@ export async function resolveAdminPeerReport(
         ok: false,
         status: 409,
         error_code: 'TRADE_CANNOT_COMPLETE',
-        error: 'Giao dịch hoặc tin đăng không ở trạng thái phù hợp để chốt hoàn tất.',
+        error: 'Trade or listing is not in a valid state to finalize completion.',
       };
     }
   }
@@ -3537,7 +3537,7 @@ export async function resolveAdminPeerReport(
         ok: false,
         status: 409,
         error_code: 'REPORT_ALREADY_RESOLVED',
-        error: 'Trạng thái báo cáo hoặc giao dịch đã thay đổi đồng thời.',
+        error: 'Report or trade status changed concurrently.',
       };
     }
     throw err;

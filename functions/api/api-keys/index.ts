@@ -39,7 +39,7 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_news_full', 'Toàn Quyền Tin Tức (News Full Access)', ?, ?, 'NEWS_FULL', 'Toàn quyền viết bài, sửa nội dung, xóa bài vĩnh viễn và đặt lịch hẹn đăng bài chuẩn SEO.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_news_full', 'News Full Access', ?, ?, 'NEWS_FULL', 'Full access to write, edit, permanently delete, and schedule SEO news articles.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
@@ -51,7 +51,7 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_missions_full', 'Toàn Quyền Nhiệm Vụ (Missions Full Access)', ?, ?, 'MISSIONS_FULL', 'Toàn quyền tạo chiến dịch nhiệm vụ, nạp kho code thưởng, duyệt và từ chối bài nộp.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_missions_full', 'Missions Full Access', ?, ?, 'MISSIONS_FULL', 'Full access to create mission campaigns, load reward code stock, and approve/reject submissions.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
@@ -63,7 +63,7 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_missions_review', 'Thẩm Định Nhiệm Vụ Pine AI (Missions Reviewer)', ?, ?, 'MISSIONS_REVIEW', 'Dành riêng cho AI Pine tra cứu danh sách nộp chờ duyệt và gửi kết quả thẩm định tự động.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_missions_review', 'Pine AI Missions Reviewer', ?, ?, 'MISSIONS_REVIEW', 'Dedicated for Pine AI to inspect pending mission submissions and submit automated review results.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires30d, nowIso).run().catch(() => {});
   }
 
@@ -75,11 +75,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_admin_full', 'Toàn Quyền Quản Trị & Đồng Bộ (Master Admin Full)', ?, ?, 'ADMIN_FULL', 'Toàn quyền quản trị cấp cao, gọi được mọi API admin và đồng bộ dữ liệu hai chiều.', '', '', 1, '', ?)
+      VALUES ('ak_preset_admin_full', 'Master Admin & Sync Full Access', ?, ?, 'ADMIN_FULL', 'Full high-level administrative access to invoke all admin APIs and perform two-way data sync.', '', '', 1, '', ?)
     `).bind(keyHash, keyPrefix, nowIso).run().catch(() => {});
   }
 
-  // 5. Preset Versatile Multi-Scope Key (Khóa API Đa Năng - 1 mã set mọi quyền)
+  // 5. Preset Versatile Multi-Scope Key (Single key for configuring all scopes)
   const hasMulti = list.some((r) => r.id === 'ak_preset_multi_versatile');
   if (!hasMulti) {
     const rawKey = generateSecureRandomKey('wcg_multi');
@@ -88,11 +88,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const multiScope = 'NEWS_FULL,MISSIONS_FULL,GAMES_FULL,GIVEAWAYS_FULL,EVENT_SCHEDULER_FULL,STORE_FULL,MEMBERS_FULL,SYNC_FULL,API_KEYS_FULL';
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_multi_versatile', 'Khóa API Đa Năng (Universal Versatile Key)', ?, ?, ?, 'Khóa API Đa Năng cho phép Quản trị viên dùng 1 mã duy nhất để cấu hình và set linh hoạt mọi quyền trên web.', '', '', 1, '', ?)
+      VALUES ('ak_preset_multi_versatile', 'Universal Versatile Key', ?, ?, ?, 'Versatile API key allowing administrators to use a single key to flexibly configure and assign all platform scopes.', '', '', 1, '', ?)
     `).bind(keyHash, keyPrefix, multiScope, nowIso).run().catch(() => {});
   }
 
-  // 6. Preset Giveaways Full Key (Toàn Quyền Quản Lý Giveaway)
+  // 6. Preset Giveaways Full Key (Full Giveaway Management)
   const hasGiveaways = list.some((r) => String(r.scope).toUpperCase() === 'GIVEAWAYS_FULL' || r.id === 'ak_preset_giveaways_full');
   if (!hasGiveaways) {
     const rawKey = generateSecureRandomKey('wcg_gw');
@@ -100,11 +100,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_giveaways_full', 'Toàn Quyền Giveaway (Giveaways Full Access)', ?, ?, 'GIVEAWAYS_FULL', 'Toàn quyền quản trị chiến dịch Giveaway, thêm/sửa/xóa đợt phát, nạp kho mã giftcode, bật tắt sự kiện và reset thời gian hồi chiêu.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_giveaways_full', 'Giveaways Full Access', ?, ?, 'GIVEAWAYS_FULL', 'Full access to manage giveaway campaigns, create/edit/delete drops, load giftcode stock, toggle events, and reset cooldowns.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
-  // 7. Preset Event Scheduler Full Key (Toàn Quyền Lịch Sự Kiện & Đếm Ngược)
+  // 7. Preset Event Scheduler Full Key (Full Event Scheduler & Countdown Access)
   const hasEventScheduler = list.some((r) => String(r.scope).toUpperCase() === 'EVENT_SCHEDULER_FULL' || r.id === 'ak_preset_event_scheduler_full');
   if (!hasEventScheduler) {
     const rawKey = generateSecureRandomKey('wcg_ev');
@@ -112,11 +112,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_event_scheduler_full', 'Toàn Quyền Lịch Sự Kiện & Đếm Ngược (Event Scheduler Full)', ?, ?, 'EVENT_SCHEDULER_FULL', 'Toàn quyền tạo lịch đếm ngược tự động, lên lịch phát code/flash sale, bật tắt trạng thái và ghim banner.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_event_scheduler_full', 'Event Scheduler & Countdown Full Access', ?, ?, 'EVENT_SCHEDULER_FULL', 'Full access to schedule automated countdowns, plan code drops/flash sales, toggle status, and pin banners.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
-  // 8. Preset Telegram Full Key (Toàn Quyền Quản Lý & Điều Hành Telegram)
+  // 8. Preset Telegram Full Key (Full Telegram Management)
   const hasTelegram = list.some((r) => String(r.scope).toUpperCase() === 'TELEGRAM_FULL' || r.id === 'ak_preset_telegram_full');
   if (!hasTelegram) {
     const rawKey = generateSecureRandomKey('wcg_tg');
@@ -124,11 +124,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_telegram_full', 'Toàn Quyền Telegram (Telegram Full & Management)', ?, ?, 'TELEGRAM_FULL', 'Toàn quyền điều hành bot và nhóm Telegram qua POST /api/telegram/manage và đăng thông báo tự động.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_telegram_full', 'Telegram Full & Management', ?, ?, 'TELEGRAM_FULL', 'Full access to operate Telegram bots and groups via POST /api/telegram/manage and broadcast automated alerts.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
-  // 9. Preset Universal Mall Master Key (Toàn Quyền Sàn TMĐT Đa Ngành)
+  // 9. Preset Universal Mall Master Key (Full Multi-Industry Platform Access)
   const hasUniversalMall = list.some((r) => r.id === 'ak_preset_universal_admin_master');
   if (!hasUniversalMall) {
     const rawKey = generateSecureRandomKey('wcg_mall');
@@ -137,11 +137,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const mallScopes = 'UNIVERSAL_MALL_FULL,ADMIN_FULL,PRODUCTS_FULL,CATEGORIES_FULL,VOUCHERS_FULL,SHIPPING_FULL,PLATFORM_LEADS_FULL,ORDERS_FULL,MEMBERS_FULL,WALLET_MANAGE,SEPAY_FULL,MARKETPLACE_MANAGE,STORE_FULL,SYNC_FULL';
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_universal_admin_master', 'Toàn Quyền Nền Tảng Sàn Đa Ngành (Universal Mall Platform Master)', ?, ?, ?, 'Toàn quyền điều hành toàn bộ Sàn TMĐT Đa Ngành: Sản phẩm, Danh mục, Vouchers, Vận chuyển bưu chính, Khách hàng B2B, Đơn hàng, Ví tiền và Cổng SePay.', '', '', 1, '', ?)
+      VALUES ('ak_preset_universal_admin_master', 'Universal Mall Platform Master', ?, ?, ?, 'Full access to operate the entire multi-industry platform: Products, Categories, Vouchers, Carrier Shipping, B2B Leads, Orders, Wallets, and SePay Gateway.', '', '', 1, '', ?)
     `).bind(keyHash, keyPrefix, mallScopes, nowIso).run().catch(() => {});
   }
 
-  // 10. Preset Products & Categories Key (Toàn Quyền Sản Phẩm & Danh Mục Đa Ngành)
+  // 10. Preset Products & Categories Key (Full Multi-Industry Products & Categories)
   const hasProductsManage = list.some((r) => r.id === 'ak_preset_products_manage');
   if (!hasProductsManage) {
     const rawKey = generateSecureRandomKey('wcg_prd');
@@ -149,11 +149,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_products_manage', 'Toàn Quyền Sản Phẩm & Danh Mục (Products & Categories Full)', ?, ?, 'PRODUCTS_FULL,CATEGORIES_FULL,STORE_FULL', 'Toàn quyền thêm/sửa/xóa sản phẩm đa ngành (vật lý & số), quản lý biến thể SKU, hình ảnh, thông số kỹ thuật và cấu trúc ngành hàng.', ?, '', 1, '', ?)
+      VALUES ('ak_preset_products_manage', 'Products & Categories Full Access', ?, ?, 'PRODUCTS_FULL,CATEGORIES_FULL,STORE_FULL', 'Full access to create/edit/delete multi-industry products (physical & digital), manage SKU variants, images, specs, and industry hierarchy.', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
-  // 11. Preset Vouchers & Shipping Key (Toàn Quyền Voucher & Vận Chuyển Bưu Chính)
+  // 11. Preset Vouchers & Shipping Key (Full Vouchers & Carrier Shipping)
   const hasVouchersShipping = list.some((r) => r.id === 'ak_preset_vouchers_shipping');
   if (!hasVouchersShipping) {
     const rawKey = generateSecureRandomKey('wcg_shp');
@@ -161,11 +161,11 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_vouchers_shipping', 'Toàn Quyền Voucher & Vận Chuyển (Vouchers & Shipping Full)', ?, ?, 'VOUCHERS_FULL,SHIPPING_FULL,ORDERS_FULL', 'Toàn quyền quản trị mã giảm giá 2 tầng (Mã Sàn & Mã Shop), tạo và tra cứu vận đơn bưu chính tự động (GHTK, GHN, Viettel Post).', ?, '', 1, '', ?)
+      VALUES ('ak_preset_vouchers_shipping', 'Vouchers & Shipping Full Access', ?, ?, 'VOUCHERS_FULL,SHIPPING_FULL,ORDERS_FULL', 'Full access to manage 2-tier vouchers (Platform & Shop) and create/track carrier shipments (GHTK, GHN, Viettel Post).', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 
-  // 12. Preset Platform Leads Key (Toàn Quyền Khách Hàng Nền Tảng B2B)
+  // 12. Preset Platform Leads Key (Full B2B Platform Leads Access)
   const hasPlatformLeads = list.some((r) => r.id === 'ak_preset_platform_leads');
   if (!hasPlatformLeads) {
     const rawKey = generateSecureRandomKey('wcg_lead');
@@ -173,14 +173,14 @@ async function ensureDefaultPresetKeys(env: Env) {
     const keyPrefix = `${rawKey.slice(0, 12)}••••••••••••••••••••${rawKey.slice(-4)}`;
     await env.DB.prepare(`
       INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
-      VALUES ('ak_preset_platform_leads', 'Toàn Quyền Khách Hàng Nền Tảng B2B (Platform Leads Full)', ?, ?, 'PLATFORM_LEADS_FULL', 'Toàn quyền tra cứu, tiếp nhận và xử lý danh sách khách hàng doanh nghiệp đăng ký thuê sàn TMĐT đa ngành (Platform Solutions).', ?, '', 1, '', ?)
+      VALUES ('ak_preset_platform_leads', 'B2B Platform Leads Full Access', ?, ?, 'PLATFORM_LEADS_FULL', 'Full access to query, receive, and process enterprise leads registered for multi-industry e-commerce platform leasing (Platform Solutions).', ?, '', 1, '', ?)
     `).bind(keyHash, keyPrefix, expires90d, nowIso).run().catch(() => {});
   }
 }
 
 /**
  * GET /api/api-keys
- * Lấy danh sách toàn bộ các Khóa API trong hệ thống kèm thông tin phân quyền & thời hạn
+ * List all system API keys with permission scopes and expiration metadata
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -188,15 +188,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
     let adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
-      // Cho phép phiên đăng nhập ADMIN thường xem danh sách với capabilities hạn chế (canManageMasterKey=false),
-      // nhưng TUYỆT ĐỐI CHẶN các khóa API quyền thấp (MISSIONS_FULL, NEWS_FULL...) leo thang vào /api/api-keys.
+      // Allow standard ADMIN sessions to view the list with restricted capabilities (canManageMasterKey=false),
+      // while STRICTLY BLOCKING lower-privilege API keys (MISSIONS_FULL, NEWS_FULL, etc.) from escalating into /api/api-keys.
       const sessionFallback = await verifyAdminAuth(request, env, 'NEWS_FULL');
       if (sessionFallback.authorized && sessionFallback.adminRole === 'ADMIN') {
         adminCheck = sessionFallback;
@@ -204,7 +204,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL hoặc tài khoản quản trị.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. Requires API_KEYS_FULL permission or an administrator account.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -223,16 +223,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const regularKeys = allRows.filter((r: any) => r.id !== 'key_system_master');
     const hasCloudflareEnvKey = Boolean(env.ADMIN_API_KEY && env.ADMIN_API_KEY.trim().length >= 16);
 
-    // Master Key hệ thống: hỗ trợ tạm thời mở khóa tạo/xoay trực tiếp từ Web Admin (lưu băm SHA-256 trong D1, 0 raw_key)
-    // đồng thời tương thích song song khi sau này chuyển sang Cloudflare Pages Secret.
+    // System Master Key: supports temporary creation/rotation directly from Web Admin (stored as SHA-256 hash in D1, zero raw_key)
+    // while remaining compatible when migrating later to Cloudflare Pages Secret.
     const masterKeyInfo = {
       id: 'key_system_master',
-      key_name: d1MasterRow?.key_name || 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)',
+      key_name: d1MasterRow?.key_name || 'ADMIN_API_KEY (Supreme Master Admin Access)',
       key_prefix: d1MasterRow?.key_prefix || '',
       scope: 'ADMIN_FULL',
       description:
         d1MasterRow?.description ||
-        'Quyền tối cao: Toàn quyền đồng bộ hệ thống, quản lý cơ sở dữ liệu D1/KV, truy cập mọi API admin.',
+        'Supreme permission: full system sync, D1/KV database management, and access to all admin APIs.',
       is_master: true,
       has_admin_generated_key: Boolean(d1MasterRow),
       has_cloudflare_env_key: hasCloudflareEnvKey,
@@ -265,7 +265,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi tải danh sách API keys.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading API keys list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -273,7 +273,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/api-keys
- * Tạo khóa API mới kèm phân quyền và thời hạn hiệu lực (Time-based Permission)
+ * Create a new API key with scopes and time-based expiration
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -281,7 +281,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -289,7 +289,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL hoặc SUPER_ADMIN.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. Requires API_KEYS_FULL permission or SUPER_ADMIN.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -308,14 +308,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const isMasterKeyCreate = Boolean(is_master || requestedId === 'key_system_master');
     const resolvedKeyName = isMasterKeyCreate
-      ? String(key_name || 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)').trim()
+      ? String(key_name || 'ADMIN_API_KEY (Supreme Master Admin Access)').trim()
       : typeof key_name === 'string'
       ? key_name.trim()
       : '';
 
     if (!resolvedKeyName) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng đặt tên định danh cho khóa API.' }),
+        JSON.stringify({ success: false, message: 'Please provide a name for the API key.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -334,7 +334,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const grantsPrivilegedAccess =
       isMasterKeyCreate || containsTier0RestrictedScope(parsedScopesUpper);
 
-    // Chống leo thang đặc quyền (Rule 10.3): Chỉ SUPER_ADMIN, OWNER_MASTER hoặc khóa ADMIN_FULL mới được phát hành khóa Tier-0 / ADMIN_FULL
+    // Prevent privilege escalation (Rule 10.3): only SUPER_ADMIN, OWNER_MASTER, or ADMIN_FULL keys may issue Tier-0 / ADMIN_FULL keys
     if (grantsPrivilegedAccess) {
       const callerHasSuperPrivilege =
         adminCheck.adminRole === 'SUPER_ADMIN' ||
@@ -346,7 +346,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'FORBIDDEN_TIER0_SCOPE',
-            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền khởi tạo khóa sở hữu quyền Tier-0 / ADMIN_FULL.',
+            message: 'Only SUPER_ADMIN (Platform Owner) or Master Key may create keys with Tier-0 / ADMIN_FULL permissions.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -387,7 +387,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const resolvedDesc =
       description?.trim() ||
       (isMasterKeyCreate
-        ? 'Khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) tạo từ Web Quản Trị — lưu băm SHA-256 trong D1, có thể chuyển sang Cloudflare Secret sau.'
+        ? 'ADMIN_API_KEY (Supreme Master Admin Access) created from Web Admin — stored as SHA-256 hash in D1; can be migrated to Cloudflare Secret later.'
         : '');
 
     if (isMasterKeyCreate) {
@@ -443,8 +443,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: isMasterKeyCreate
-          ? 'Đã khởi tạo mới khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) thành công.'
-          : 'Khởi tạo khóa API thành công.',
+          ? 'Created new ADMIN_API_KEY (Supreme Master Admin Access) successfully.'
+          : 'API key created successfully.',
         key: {
           id,
           key_name: resolvedKeyName,
@@ -463,7 +463,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo khóa API mới.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating new API key.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

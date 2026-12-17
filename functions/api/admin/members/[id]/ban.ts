@@ -56,12 +56,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing member ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    let reason = 'Vi phạm quy định hệ thống';
+    let reason = 'Violation of platform policies';
     try {
       const body: any = await request.json();
       if (body?.reason) reason = String(body.reason).trim();
@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Member "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -90,13 +90,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (targetRoleUpper === 'SUPER_ADMIN') {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN_SUPER_ADMIN_TARGET', error: 'Không thể khóa tài khoản SUPER_ADMIN tối cao.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_SUPER_ADMIN_TARGET', error: 'Cannot ban a SUPER_ADMIN account.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
     if (targetRoleUpper === 'ADMIN' && !callerIsSuper) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN_ADMIN_TARGET', error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền khóa tài khoản ADMIN.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_ADMIN_TARGET', error: 'Only SUPER_ADMIN or an ADMIN_FULL key may ban an ADMIN account.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -142,7 +142,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã khóa tài khoản thành viên "${member.display_name || member.username}".`,
+        message: `Banned member account "${member.display_name || member.username}".`,
         member: {
           id: member.id,
           username: member.username,
@@ -154,7 +154,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi khóa tài khoản: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while banning account: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/admin/code-reports/:id/resolve
- * Xử lý báo cáo lỗi giftcode (Confirmed | Invalid | Dismiss)
+ * Resolve giftcode error report (Confirmed | Invalid | Dismiss)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -37,7 +37,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SUBMISSIONS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: GAMES_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -45,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const reportId = String(params.id || '').trim();
     if (!reportId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu report id' }),
+        JSON.stringify({ success: false, error: 'Missing report id' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -59,7 +59,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!report) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy báo cáo lỗi với ID này.' }),
+        JSON.stringify({ success: false, error: 'No error report found with this ID.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -77,7 +77,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       targetStatus = 'DISMISSED';
     } else {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hành động không hợp lệ. Chỉ chấp nhận: confirmed, invalid, dismiss.' }),
+        JSON.stringify({ success: false, error: 'Invalid action. Accepted values: confirmed, invalid, dismiss.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -115,13 +115,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         action: rawAction,
         status: targetStatus,
         resolved_by: adminActor,
-        message: 'Đã cập nhật trạng thái báo cáo thành công.',
+        message: 'Report status updated successfully.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi xử lý báo cáo: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while resolving report: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

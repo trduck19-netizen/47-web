@@ -8,7 +8,7 @@ import { getSettingD1 } from './d1_service';
 import { computeSha256 } from './mission_service';
 
 /**
- * Kiểm tra xem chuỗi hash có phải định dạng Bcrypt ($2a$, $2b$, $2y$) hay không.
+ * Checks whether a hash string uses the Bcrypt format ($2a$, $2b$, $2y$).
  */
 export function isBcryptHash(hash: string | undefined | null): boolean {
   if (!hash || typeof hash !== 'string') return false;
@@ -17,7 +17,7 @@ export function isBcryptHash(hash: string | undefined | null): boolean {
 }
 
 /**
- * Xác thực mật khẩu đối với mã băm Bcrypt (dành cho người dùng đồng bộ từ codegame.store)
+ * Verifies a password against a Bcrypt hash (for users synced from codegame.store)
  */
 export async function verifyBcryptPassword(password: string, hash: string): Promise<boolean> {
   if (!password || !hash) return false;
@@ -247,9 +247,9 @@ export async function verifyToken(
 }
 
 /**
- * Tạo Khóa Kiểm Toán Tạm Thời (Temporary Read-Only Audit Token)
- * Mặc định có hiệu lực trong 2 giờ (7.200.000 ms).
- * Được ký bằng mã băm HMAC-SHA256, tự động hết hạn và bị vô hiệu hóa sau đúng thời gian đã định.
+ * Creates a Temporary Read-Only Audit Token.
+ * Valid for 2 hours by default (7,200,000 ms).
+ * Signed with HMAC-SHA256 and automatically expires after the configured TTL.
  */
 export async function createTemporaryAuditToken(
   secret: string,
@@ -288,8 +288,8 @@ export async function createTemporaryAuditToken(
 }
 
 /**
- * Xác thực Khóa Kiểm Toán Tạm Thời (Temporary Read-Only Audit Token)
- * Kiểm tra hạn thời gian thực (Time-to-Live) và chữ ký số mật mã.
+ * Verifies a Temporary Read-Only Audit Token.
+ * Checks real-time expiration (Time-to-Live) and cryptographic signature.
  */
 export async function verifyTemporaryAuditToken(
   token: string,
@@ -306,7 +306,7 @@ export async function verifyTemporaryAuditToken(
 
   const parts = clean.replace('wcg_audit_temp_', '').split('_');
   if (parts.length < 3) {
-    return { valid: false, expired: false, remainingSeconds: 0, error: 'Định dạng token kiểm toán không hợp lệ.' };
+    return { valid: false, expired: false, remainingSeconds: 0, error: 'Invalid audit token format.' };
   }
 
   const sig = parts.pop()!;
@@ -315,7 +315,7 @@ export async function verifyTemporaryAuditToken(
   const expiresAtMs = parseInt(expiresAtStr, 10);
 
   if (isNaN(expiresAtMs) || expiresAtMs <= 0) {
-    return { valid: false, expired: false, remainingSeconds: 0, error: 'Mốc thời gian hết hạn của token không hợp lệ.' };
+    return { valid: false, expired: false, remainingSeconds: 0, error: 'Invalid audit token expiration timestamp.' };
   }
 
   const now = Date.now();
@@ -324,7 +324,7 @@ export async function verifyTemporaryAuditToken(
       valid: false,
       expired: true,
       remainingSeconds: 0,
-      error: 'Khóa kiểm toán tạm thời đã hết thời hạn 2 giờ và đã bị hệ thống tự động vô hiệu hóa.',
+      error: 'Temporary audit key has exceeded its 2-hour validity window and was automatically revoked.',
     };
   }
 
@@ -336,7 +336,7 @@ export async function verifyTemporaryAuditToken(
       valid: false,
       expired: false,
       remainingSeconds: 0,
-      error: 'Hệ thống chưa cấu hình secret xác thực kiểm toán hợp lệ (Fail-closed).',
+      error: 'Audit verification secret is not properly configured on the server (Fail-closed).',
     };
   }
 
@@ -351,7 +351,7 @@ export async function verifyTemporaryAuditToken(
       const expectedSig = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('').substring(0, 20);
 
       if (sig === expectedSig) {
-        // Kiểm tra fail-closed trạng thái active & thu hồi trong D1 khi có kết nối DB
+        // Fail-closed verification of active/revoked status in D1 when DB is connected
         if (db) {
           try {
             const activeData = await getSettingD1<any>(db, 'wcg_active_temp_audit_token_v1');
@@ -360,7 +360,7 @@ export async function verifyTemporaryAuditToken(
                 valid: false,
                 expired: false,
                 remainingSeconds: 0,
-                error: 'Khóa kiểm toán này đã bị Quản trị viên thu hồi hoặc không còn hiệu lực.',
+                error: 'This audit key has been revoked by an Administrator or is no longer active.',
               };
             }
           } catch {
@@ -368,7 +368,7 @@ export async function verifyTemporaryAuditToken(
               valid: false,
               expired: false,
               remainingSeconds: 0,
-              error: 'Không thể xác thực trạng thái khóa kiểm toán trên D1.',
+              error: 'Unable to verify audit key status in D1.',
             };
           }
         }
@@ -382,12 +382,12 @@ export async function verifyTemporaryAuditToken(
     } catch {}
   }
 
-  return { valid: false, expired: false, remainingSeconds: 0, error: 'Chữ ký mật mã của token kiểm toán không chính xác.' };
+  return { valid: false, expired: false, remainingSeconds: 0, error: 'Invalid cryptographic signature for audit token.' };
 }
 
 /**
- * Xác thực danh tính người dùng dựa trên D1 Database session_token hoặc mã ký JWT hợp lệ.
- * Tuyệt đối không chấp nhận token giả mạo, token rỗng hoặc unsigned token.
+ * Authenticates a user via a valid D1 Database session_token or signed JWT token.
+ * Strictly rejects forged, empty, or unsigned tokens.
  */
 function matchesUserApiScope(allowedScopes: string[], reqScope: string): boolean {
   if (!reqScope) return true;
@@ -419,7 +419,7 @@ export async function authenticateCaller(
   const clean = token.replace(/^Bearer\s+/i, '').trim();
   if (!clean) return { authenticated: false, member: null };
 
-  // 0. Xác thực Khóa API cá nhân của người dùng (Personal User API Key: wcg_ai_usr_...)
+  // 0. Authenticate Personal User API Key (wcg_ai_usr_...)
   if (clean.startsWith('wcg_ai_usr_')) {
     try {
       const keyHash = await computeSha256(clean);
@@ -434,7 +434,7 @@ export async function authenticateCaller(
 
       if (apiKey) {
         if (apiKey.expires_at && new Date(apiKey.expires_at).getTime() < Date.now()) {
-          return { authenticated: false, member: null, error: 'Khóa API đã hết hạn' };
+          return { authenticated: false, member: null, error: 'API key has expired' };
         }
         const member = await db
           .prepare('SELECT * FROM members WHERE id = ? LIMIT 1')
@@ -456,7 +456,7 @@ export async function authenticateCaller(
                 authType: 'USER_AI_KEY',
                 authSource: 'USER_API_KEY',
                 apiKey,
-                error: `Khóa API không có quyền truy cập phạm vi này`,
+                error: `API key lacks permission for this scope`,
                 required_scope: options.requiredScope,
               };
             }
@@ -475,9 +475,9 @@ export async function authenticateCaller(
     return { authenticated: false, member: null };
   }
 
-  // 1. Token có chữ ký HMAC-SHA256 (pine_edge_tok_ / wcg_edge_tok_): xác thực chữ ký trong RAM trước (0 D1 RTT),
-  // rồi tra trực tiếp theo id/username. Nếu token có tiền tố ký số nhưng chữ ký sai hoặc quá hạn >30 ngày -> fail-closed ngay,
-  // TUYỆT ĐỐI không rơi xuống nhánh fallback WHERE session_token = ? (vô hiệu hóa TTL 30 ngày & xoay JWT_SECRET).
+  // 1. HMAC-SHA256 signed token (pine_edge_tok_ / wcg_edge_tok_): verify signature in RAM first (0 D1 RTT),
+  // then look up directly by id/username. If a signed-prefix token has a bad signature or exceeds 30d TTL -> fail-closed immediately,
+  // NEVER fall through to WHERE session_token = ? (which would bypass 30-day TTL & JWT_SECRET rotation).
   const isSignedToken = clean.startsWith('pine_edge_tok_') || clean.startsWith('wcg_edge_tok_');
   if (isSignedToken) {
     try {
@@ -502,7 +502,7 @@ export async function authenticateCaller(
     return { authenticated: false, member: null };
   }
 
-  // 2. Fallback: chỉ áp dụng cho session_token truyền thống không mang tiền tố ký số
+  // 2. Fallback: applies only to legacy unsigned session_token values
   try {
     const memberBySession = await db
       .prepare('SELECT * FROM members WHERE session_token = ? LIMIT 1')
@@ -543,7 +543,7 @@ export function hasLocalPassword(passwordHash: unknown): boolean {
 }
 
 /**
- * Xác thực quyền Quản trị viên (Admin) cho các thao tác nhạy cảm.
+ * Verifies Administrator (Admin) privileges for sensitive operations.
  */
 export async function authenticateAdmin(
   db: D1Database,
@@ -554,17 +554,17 @@ export async function authenticateAdmin(
   const clean = token.replace(/^Bearer\s+/i, '').trim();
   if (!clean) return { authenticated: false, adminId: null, isMasterSecret: false };
 
-  // CẤM TUYỆT ĐỐI: Khóa AI của người dùng không bao giờ được cấp quyền Quản trị viên
+  // STRICTLY FORBIDDEN: Personal user AI API keys may never elevate to Admin privileges
   if (clean.startsWith('wcg_ai_usr_')) {
     return { authenticated: false, adminId: null, isMasterSecret: false };
   }
 
-  // 1. Master Admin API Key match (Tách bạch độc lập khỏi sync secret)
+  // 1. Master Admin API Key match (isolated independently from sync secret)
   if (env.ADMIN_API_KEY && env.ADMIN_API_KEY.length >= 16 && clean === env.ADMIN_API_KEY.trim()) {
     return { authenticated: true, adminId: 'admin_api_master', isMasterSecret: true };
   }
 
-  // 1.5. Khóa ADMIN_API_KEY / ADMIN_FULL tạo từ Trang Quản Trị (lưu băm SHA-256 trong D1 mission_ai_api_keys)
+  // 1.5. ADMIN_API_KEY / ADMIN_FULL keys created from Admin Portal (stored as SHA-256 hashes in D1 mission_ai_api_keys)
   if (db) {
     try {
       const encoder = new TextEncoder();
@@ -604,7 +604,7 @@ export async function authenticateAdmin(
     } catch {}
   }
 
-  // 2. Kiểm tra tài khoản Quản trị viên trong Database (Rule 10.3: chỉ dựa trên Role từ DB/JWT, cấm hardcode username)
+  // 2. Verify Admin account role in Database (Rule 10.3: strictly based on DB/JWT role, never hardcoded usernames)
   const auth = await authenticateCaller(db, clean, env.JWT_SECRET);
   if (auth.authenticated && auth.member) {
     const role = String(auth.member.role || '').toUpperCase();
@@ -617,7 +617,7 @@ export async function authenticateAdmin(
 }
 
 /**
- * Kiểm tra scope của Khóa API AI
+ * Checks AI API Key scope
  */
 export function checkAiScope(
   auth: any,
@@ -637,7 +637,7 @@ export function checkAiScope(
   if (!hasScope) {
     return {
       allowed: false,
-      error: 'Khóa API không có quyền truy cập phạm vi này',
+      error: 'API key lacks permission for this scope',
       required_scope: requiredScope,
     };
   }

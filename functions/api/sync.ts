@@ -163,7 +163,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
     }
   }
 
-  // 1.5. Khóa Kiểm Toán Tạm Thời (Tự hủy sau 2 giờ - CHỈ CHO PHÉP ĐỌC GET)
+  // 1.5. Temporary Audit Key (Auto-expires after 2 hours - READ-ONLY GET)
   if (incomingAuthToken.startsWith('wcg_audit_temp_')) {
     const candidateSecrets = [env.JWT_SECRET].filter(Boolean) as string[];
     const auditCheck = await verifyTemporaryAuditToken(incomingAuthToken, candidateSecrets, env.DB);
@@ -172,7 +172,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
         return {
           authorized: false,
           status: 403,
-          error: 'Khóa kiểm toán tạm thời chỉ có quyền ĐỌC (GET). Mọi thao tác ghi/sửa dữ liệu đều bị nghiêm cấm.',
+          error: 'Temporary audit keys are READ-ONLY (GET). All write/modify operations are prohibited.',
         };
       }
       return { authorized: true, status: 200, isSuperAdmin: false };
@@ -180,12 +180,12 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
       return {
         authorized: false,
         status: 401,
-        error: auditCheck.error || 'Khóa kiểm toán tạm thời đã hết hạn sau 2 giờ.',
+        error: auditCheck.error || 'Temporary audit key has expired after 2 hours.',
       };
     }
   }
 
-  // 1.8. Dynamic Admin API Keys from D1 (Bảng mission_ai_api_keys có scope SYNC_FULL hoặc ADMIN_FULL)
+  // 1.8. Dynamic Admin API Keys from D1 (mission_ai_api_keys table with SYNC_FULL or ADMIN_FULL scope)
   if (incomingAuthToken && env.DB) {
     try {
       const hash = await computeSha256(incomingAuthToken);
@@ -199,7 +199,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
             return {
               authorized: false,
               status: 401,
-              error: `Khóa API đã hết hạn sử dụng vào lúc ${new Date(expTime).toLocaleString('vi-VN')}.`,
+              error: `API key expired at ${new Date(expTime).toISOString()}.`,
             };
           }
         }
@@ -231,7 +231,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
                 .first<any>()
             );
           if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
-            return { authorized: false, status: 401, error: 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.' };
+            return { authorized: false, status: 401, error: 'Session has been revoked. Please sign in again.' };
           }
         }
       }
@@ -243,11 +243,11 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
     }
 
     if (!member) {
-      return { authorized: false, status: 401, error: 'Phiên đăng nhập không tồn tại hoặc đã hết hạn.' };
+      return { authorized: false, status: 401, error: 'Session does not exist or has expired.' };
     }
 
     if (member.status === 'BANNED') {
-      return { authorized: false, status: 403, error: 'Tài khoản của bạn đã bị khóa.' };
+      return { authorized: false, status: 403, error: 'Your account has been suspended.' };
     }
 
     // Role check: Only ADMIN or SUPER_ADMIN can manage sync data
@@ -259,7 +259,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
     return {
       authorized: false,
       status: 403,
-      error: 'Quyền truy cập bị từ chối: Tài khoản của bạn không có quyền quản trị viên (Admin).',
+      error: 'Access denied: your account does not have Administrator privileges.',
     };
   }
 
@@ -267,7 +267,7 @@ async function isAuthorized(request: Request, env: Env): Promise<AuthResult> {
   return {
     authorized: false,
     status: 401,
-    error: 'Yêu cầu đăng nhập hoặc khóa bảo mật quản trị (Admin Token / X-Sync-Key).',
+    error: 'Administrator authentication required (Admin Token / X-Sync-Key).',
   };
 }
 
@@ -309,8 +309,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           code: rejectStatus === 403 ? 'SYNC_FORBIDDEN' : 'SYNC_UNAUTHORIZED',
           error: authResult.error || (rejectStatus === 403 ? 'Forbidden' : 'Unauthorized'),
           message: rejectStatus === 403
-            ? 'Thông tin xác thực không có quyền đồng bộ dữ liệu quản trị.'
-            : 'Thông tin xác thực không hợp lệ hoặc đã hết hạn.',
+            ? 'Credentials do not have permission to sync administrative data.'
+            : 'Credentials are invalid or expired.',
           message_en: rejectStatus === 403
             ? 'The supplied credentials are not allowed to sync admin data.'
             : 'The supplied credentials are invalid or expired.',
@@ -380,7 +380,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error: authResult.error || (authResult.status === 403 ? 'Forbidden' : 'Unauthorized'),
-            message: authResult.status === 403 ? 'Bạn không có quyền truy cập dữ liệu quản trị này.' : 'Yêu cầu đăng nhập quản trị.',
+            message: authResult.status === 403 ? 'You do not have permission to access this administrative data.' : 'Administrator sign-in required.',
           }),
           { status: authResult.status, headers: CORS_HEADERS }
         );
@@ -413,7 +413,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   claimed_codes: clm,
                   total_codes: tot,
                   description: g.description || fb.description || '',
-                  rewards: g.rewards || fb.rewards || 'Code ngẫu nhiên',
+                  rewards: g.rewards || fb.rewards || 'Random Code',
                   start_time: g.start_time || fb.start_time || null,
                   end_time: g.end_time || fb.end_time || null,
                   cover_image_url: g.cover_image_url || fb.cover_image_url || (slug ? `/game_icons/${slug}.webp` : null),
@@ -492,7 +492,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const PUBLIC_CACHE_TTL_MS = 300000;
 
     if (isPublicCacheable && cacheEpochKey) {
-      // 1. Isolate in-memory cache (CHỈ HIT khi epoch + includeGames khớp 100%)
+      // 1. Isolate in-memory cache (ONLY HIT when epoch + includeGames match 100%)
       if (
         globalScope.__wcg_public_sync_cache &&
         globalScope.__wcg_public_sync_cache.epochKey === cacheEpochKey &&
@@ -660,7 +660,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           };
         });
 
-        // Mặc định ưu tiên hàng còn lên trên đầu
+        // Prioritize in-stock items first by default
         rawStoreProducts.sort((a: any, b: any) => {
           const inStockA = (Number(a.stock_quantity) || 0) > 0 ? 1 : 0;
           const inStockB = (Number(b.stock_quantity) || 0) > 0 ? 1 : 0;
@@ -745,7 +745,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           }
         }
 
-        // Mặc định ưu tiên hàng còn lên trên đầu
+        // Prioritize in-stock items first by default
         rawUtilities.sort((a: any, b: any) => {
           const inStockA = (Number(a.stock_quantity) || 0) > 0 ? 1 : 0;
           const inStockB = (Number(b.stock_quantity) || 0) > 0 ? 1 : 0;
@@ -782,7 +782,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           const historyFromMeta = Array.isArray(meta.claim_history) ? meta.claim_history : [];
           const effectiveHistory = historyFromD1.length > 0 ? historyFromD1 : historyFromMeta;
 
-          // Bỏ bẫy mảng rỗng: nếu effectivePool có mảng thật (> 0) thì dùng, ngược lại lấy trực tiếp trường số nguyên remaining_codes từ bảng D1 SQL giveaways
+          // Avoid empty-array trap: use effectivePool if non-empty (> 0), otherwise read integer remaining_codes directly from D1 giveaways table
           const realRemaining = (Array.isArray(effectivePool) && effectivePool.length > 0)
             ? effectivePool.length
             : Math.max(0, Number(g.remaining_codes !== undefined && g.remaining_codes !== null ? g.remaining_codes : (meta.remaining_codes ?? fallback.remaining_codes ?? 0)));
@@ -819,9 +819,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             waiting_users_min: g.waiting_users_min !== undefined ? Number(g.waiting_users_min) : Number(meta.waiting_users_min || 0),
             waiting_users_max: g.waiting_users_max !== undefined ? Number(g.waiting_users_max) : Number(meta.waiting_users_max || 0),
             custom_banner_enabled: g.custom_banner_enabled !== undefined ? Boolean(g.custom_banner_enabled) : Boolean(meta.custom_banner_enabled || (g.custom_banner_link && String(g.custom_banner_link).trim() !== '')),
-            custom_banner_text: g.custom_banner_text || meta.custom_banner_text || 'Tham gia nhóm zalo của web tại đây',
+            custom_banner_text: g.custom_banner_text || meta.custom_banner_text || 'Join our community group here',
             custom_banner_link: g.custom_banner_link || meta.custom_banner_link || '',
-            rewards: g.rewards || meta.rewards || fallback.rewards || 'Code ngẫu nhiên',
+            rewards: g.rewards || meta.rewards || fallback.rewards || 'Random Code',
             description: g.description || meta.description || fallback.description || '',
             virtual_claimed_offset: g.virtual_claimed_offset !== undefined ? Number(g.virtual_claimed_offset) : Number(meta.virtual_claimed_offset ?? fallback.virtual_claimed_offset ?? 0),
             show_claimed_count: g.show_claimed_count !== undefined ? Boolean(g.show_claimed_count) : (meta.show_claimed_count !== undefined ? Boolean(meta.show_claimed_count) : (fallback.show_claimed_count !== false)),
@@ -1205,7 +1205,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 orderCode: String(o.order_code || o.id),
                 orderSource: 'PLATFORM',
                 memberId: String(o.member_id || o.memberId || o.user_id || ''),
-                buyerName: String(o.buyer_display_name || o.buyer_name || o.customer_name || o.buyerName || o.buyer_email || o.customer_email || o.buyerEmail || 'Khách hàng'),
+                buyerName: String(o.buyer_display_name || o.buyer_name || o.customer_name || o.buyerName || o.buyer_email || o.customer_email || o.buyerEmail || 'Customer'),
                 buyerEmail: String(o.buyer_email || o.customer_email || o.buyerEmail || ''),
                 productId: String(o.product_id || o.productId || ''),
                 productTitle: String(o.product_title || o.productTitle || ''),
@@ -1276,7 +1276,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                   parentOrderCode: so.parent_order_code ? String(so.parent_order_code) : undefined,
                   orderSource: 'MARKETPLACE',
                   memberId: String(so.buyer_member_id || ''),
-                  buyerName: String(so.resolved_buyer_name || so.buyer_name || so.buyer_email || 'Khách hàng'),
+                  buyerName: String(so.resolved_buyer_name || so.buyer_name || so.buyer_email || 'Customer'),
                   buyerEmail: String(so.buyer_email || ''),
                   buyerPhone: shipPhoneVal,
                   productId: String(so.product_id || ''),
@@ -1367,7 +1367,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                 balanceBefore: Math.max(0, Number(tx.balance_before ?? tx.balanceBefore) || 0),
                 balanceAfter: Math.max(0, Number(tx.balance_after ?? tx.balanceAfter) || 0),
                 status: String(tx.status || 'COMPLETED'),
-                note: String(tx.description || tx.note || 'Giao dịch ví'),
+                note: String(tx.description || tx.note || 'Wallet transaction'),
                 createdAt: tx.created_at || tx.createdAt || new Date().toISOString(),
               };
             });
@@ -1582,7 +1582,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Database Cloudflare D1 (env.DB) chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 Database (env.DB) is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -1623,7 +1623,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const evt = body.event;
           const evtTime = Number(evt.timestamp) || 0;
           const nowMs = Date.now();
-          const isTimestampValid = Math.abs(nowMs - evtTime) < 300000; // Cho phép sai lệch đồng hồ tối đa 5 phút giữa client và server
+          const isTimestampValid = Math.abs(nowMs - evtTime) < 300000; // Allow up to 5 minutes clock skew between client and server
 
           let isEventAuthentic = isTimestampValid;
 
@@ -1685,9 +1685,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
             if (!exists) {
               evt.serverTimestamp = nowMs;
-              evt.scheduledFireTime = nowMs; // Nổ luôn lập tức
+              evt.scheduledFireTime = nowMs; // Fire immediately
               evt.isRealUser = true;
-              evt.is_simulated = false; // Bắt buộc: false cho sự kiện thật từ client
+              evt.is_simulated = false; // Mandatory: false for real client events
               if (evt.type === 'CLAIM_GIVEAWAY') {
                 evt.productId = evt.productId || evt.giveawayId || null;
                 evt.targetId = evt.productId || evt.giveawayId || null;
@@ -1698,7 +1698,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 evt.targetId = evt.targetId || null;
               }
 
-              // Layer 2: Server Priority Gate & Anti-Spam (Cho phép người dùng thật lan tỏa tức thì)
+              // Layer 2: Server Priority Gate & Anti-Spam (Allow real user events to propagate immediately)
               let allowEventIntoQueue = true;
               if (evt.type === 'COPY_CODE') {
                 const targetKey = evt.gameSlug || evt.gameName || '';
@@ -1708,7 +1708,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   return (!targetKey || !eTarget || targetKey === eTarget);
                 });
                 if (recentCopy && recentCopy.timestamp && (nowMs - Number(recentCopy.timestamp) < cdMs)) {
-                  allowEventIntoQueue = false; // Chống spam cùng 1 game trong khoảng thời gian CD
+                  allowEventIntoQueue = false; // Prevent spamming the same game during cooldown
                 }
               }
 
@@ -1798,7 +1798,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             await setSettingD1(env.DB, 'wcg_admin_submissions_v4', sliced);
           }
           return new Response(
-            JSON.stringify({ success: true, message: 'Đã gửi duyệt' }),
+            JSON.stringify({ success: true, message: 'Submitted for review' }),
             { headers: CORS_HEADERS }
           );
         }
@@ -1808,7 +1808,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error: authResult.error || (authResult.status === 403 ? 'Forbidden' : 'Unauthorized'),
-          message: authResult.status === 403 ? 'Bạn không có quyền ghi dữ liệu quản trị này.' : 'Yêu cầu quyền quản trị.',
+          message: authResult.status === 403 ? 'You do not have permission to write this administrative data.' : 'Administrator permission required.',
         }),
         { status: authResult.status, headers: CORS_HEADERS }
       );
@@ -1836,7 +1836,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (globalThis as any).__wcg_public_sync_cache = null;
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
         return new Response(
-          JSON.stringify({ success: true, message: 'Đã cập nhật danh mục games_v5 vào D1 thành công!' }),
+          JSON.stringify({ success: true, message: 'Updated games_v5 catalog in D1 successfully!' }),
           { headers: CORS_HEADERS }
         );
       }
@@ -1849,7 +1849,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
         
         return new Response(
-          JSON.stringify({ success: true, message: 'Đã cập nhật custom_free_codes_v1 vào D1 thành công!' }),
+          JSON.stringify({ success: true, message: 'Updated custom_free_codes_v1 in D1 successfully!' }),
           { headers: CORS_HEADERS }
         );
       }
@@ -1861,7 +1861,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: `Safeguard từ chối: Danh sách gửi lên (${incoming.length} game) làm giảm hơn 50% số lượng game hiện có (${existing.length} game). Bản sao lưu an toàn đã được lưu vào wcg_upcoming_games_backup_v1. Thêm cờ force_bulk_delete: true nếu đây là thao tác cố ý.`,
+              error: `Safeguard rejected: incoming list (${incoming.length} items) reduces existing count (${existing.length} items) by more than 50%. A safety backup was saved to wcg_upcoming_games_backup_v1. Pass force_bulk_delete: true if intentional.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -1878,7 +1878,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (globalThis as any).__wcg_public_sync_cache = null;
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
         return new Response(
-          JSON.stringify({ success: true, message: `Đã cập nhật ${vKey} vào D1 thành công!` }),
+          JSON.stringify({ success: true, message: `Updated ${vKey} in D1 successfully!` }),
           { headers: CORS_HEADERS }
         );
       }
@@ -1900,23 +1900,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (globalThis as any).__wcg_public_sync_cache = null;
         await invalidateCatalogEdgeCache(context as any, request, env).catch(() => {});
         return new Response(
-          JSON.stringify({ success: true, message: `Đã cập nhật ${vKey} vào D1 thành công!` }),
+          JSON.stringify({ success: true, message: `Updated ${vKey} in D1 successfully!` }),
           { headers: CORS_HEADERS }
         );
       }
     }
 
-    // Action: Quản lý Snapshot dữ liệu an toàn trước di dời (Task 3 Architecture)
+    // Action: Manage safe pre-migration data snapshots (Task 3 Architecture)
     // Delegated snapshot, repair, backfill, crawler & admin maintenance actions (Wave 2 modularization)
     const syncActionCtx = { context, env, request, body, authResult, authorized, timestamp, CORS_HEADERS };
     const repairMaintRes = await handleSyncRepairAndMaintenancePostActions(syncActionCtx);
     if (repairMaintRes) return repairMaintRes;
 
 
-    // Action: Xóa sạch toàn bộ các mã test và tài khoản test còn sót lại (Rule 7 SSOT)
+    // Action: Purge all remaining test codes and test accounts (Rule 7 SSOT)
     if (body.action === 'admin_purge_remaining_test_artifacts' && env.DB) {
       if (!authorized) {
-        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Yêu cầu quyền Quản trị viên.' }), { status: 403, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required.' }), { status: 403, headers: CORS_HEADERS });
       }
       try {
         const remainingTestUsernames = [
@@ -1941,7 +1941,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           'attacker-forged-admin-1789098860079'
         ];
 
-        // 1. Xóa các tài khoản test còn lại
+        // 1. Delete remaining test accounts
         const placeholders = remainingTestUsernames.map(() => '?').join(', ');
         const idPlaceholders = remainingTestIds.map(() => '?').join(', ');
         const delMemRes = await env.DB.prepare(`DELETE FROM members WHERE username IN (${placeholders}) OR id IN (${idPlaceholders})`).bind(...remainingTestUsernames, ...remainingTestIds).run();
@@ -1957,7 +1957,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
         }
 
-        // 2. Xóa 5 mã test trong customFreeCodes và D1 table codes
+        // 2. Delete 5 test codes from customFreeCodes and D1 codes table
         const testCodeValues = [
           'ACCESS GRANTED',
           'MACRO!',
@@ -1978,7 +1978,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const codePlaceholders = testCodeValues.map(() => '?').join(', ');
         const delCodesRes = await env.DB.prepare(`DELETE FROM codes WHERE UPPER(code) IN (${codePlaceholders})`).bind(...testCodeValues.map(c => c.toUpperCase())).run().catch(() => null);
 
-        // 3. Xóa mã TESTCODE2 khỏi kho Giveaway Tiên Nghịch Mobile (gw_1791639381997_w49)
+        // 3. Remove TESTCODE2 from Tien Nghich Mobile giveaway pool (gw_1791639381997_w49)
         const delGwCodesRes = await env.DB.prepare("DELETE FROM giveaway_codes WHERE giveaway_id = 'gw_1791639381997_w49' AND (UPPER(code_content) LIKE 'TEST%' OR code_content = 'TESTCODE2')").run().catch(() => null);
 
         const giveawaysRaw = await getSettingD1(env.DB, 'wcg_admin_giveaways_v4', []);
@@ -2026,7 +2026,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         return new Response(JSON.stringify({
           success: true,
-          message: 'Đã dọn dẹp sạch sẽ toàn bộ mã test và tài khoản test còn lại trên D1 và KV!',
+          message: 'Purged all remaining test codes and test accounts across D1 and KV!',
           deletedMembersD1: (delMemRes as any)?.meta?.changes || 0,
           cleanedMembersAdmin: cleanedMembersCount,
           cleanedCustomCodes: cleanedCustomCodesCount,
@@ -2039,10 +2039,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Action: Chuẩn hóa toàn vẹn metadata & trạng thái sự kiện Tiên Nghịch Mobile (D1 & KV SSOT)
+    // Action: Normalize metadata and state for Tien Nghich Mobile event (D1 & KV SSOT)
     if (body.action === 'admin_repair_tien_nghich_giveaway' && env.DB) {
       if (!authorized) {
-        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Yêu cầu quyền Quản trị viên.' }), { status: 403, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required.' }), { status: 403, headers: CORS_HEADERS });
       }
       try {
         const gwId = 'gw_1791639381997_w49';
@@ -2058,14 +2058,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           'C1026ZM10492180FR1', 'C1025CH105232713GV'
         ];
 
-        // 1. Cập nhật bảng D1 giveaways với đầy đủ metadata chuẩn và số lượng mã chuẩn
+        // 1. Update D1 giveaways table with canonical metadata and code count
         await env.DB.prepare(`
           UPDATE giveaways
-          SET title = 'Code riêng Tiên Nghịch Mobile',
+          SET title = 'Exclusive Code - Tien Nghich Mobile',
               game_slug = 'tien-nghich-mobile',
-              game_name = 'Tiên Nghịch Mobile',
-              description = 'Code dùng cho 1 tài khoản, 1 loại dùng 1 lần.',
-              rewards = 'Code ngẫu nhiên',
+              game_name = 'Tien Nghich Mobile',
+              description = 'Single-account code, one-time use per type.',
+              rewards = 'Random Code',
               cover_image_url = '/game_icons/tien-nghich-mobile.webp',
               game_icon_url = '/game_icons/tien-nghich-mobile.webp',
               start_time = '2026-10-10',
@@ -2083,7 +2083,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           WHERE id = ?
         `).bind(nowIso, gwId).run();
 
-        // 2. Batch sync 30 mã vào bảng giveaway_codes
+        // 2. Batch sync 30 codes into giveaway_codes table
         await env.DB.prepare("DELETE FROM giveaway_codes WHERE giveaway_id = ? AND status = 'AVAILABLE'").bind(gwId).run().catch(() => {});
         const codeStmts: D1PreparedStatement[] = [];
         for (let i = 0; i < tnCodes30.length; i++) {
@@ -2100,7 +2100,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           await env.DB.batch(codeStmts).catch(() => {});
         }
 
-        // 3. Cập nhật wcg_admin_giveaways_v4 và gỡ sạch cờ clear_pool
+        // 3. Update wcg_admin_giveaways_v4 and clear clear_pool flag
         const giveawaysRaw = await getSettingD1(env.DB, 'wcg_admin_giveaways_v4', []);
         if (Array.isArray(giveawaysRaw)) {
           const updatedGiveaways = giveawaysRaw.map((gw: any) => {
@@ -2108,11 +2108,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               const { clear_pool, admin_clear_pool, ...cleanGw } = gw;
               return {
                 ...cleanGw,
-                title: 'Code riêng Tiên Nghịch Mobile',
+                title: 'Exclusive Code - Tien Nghich Mobile',
                 game_slug: 'tien-nghich-mobile',
-                game_name: 'Tiên Nghịch Mobile',
-                description: 'Code dùng cho 1 tài khoản, 1 loại dùng 1 lần.',
-                rewards: 'Code ngẫu nhiên',
+                game_name: 'Tien Nghich Mobile',
+                description: 'Single-account code, one-time use per type.',
+                rewards: 'Random Code',
                 cover_image_url: '/game_icons/tien-nghich-mobile.webp',
                 game_icon_url: '/game_icons/tien-nghich-mobile.webp',
                 start_time: '2026-10-10',
@@ -2135,7 +2135,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           await setSettingD1(env.DB, 'wcg_admin_giveaways_v4', updatedGiveaways);
         }
 
-        // 4. Cập nhật wcg_master_state_v4
+        // 4. Update wcg_master_state_v4
         const masterRaw = await getSettingD1(env.DB, 'wcg_master_state_v4', {}).catch(() => ({}));
         if (masterRaw && Array.isArray(masterRaw.giveaways)) {
           masterRaw.giveaways = masterRaw.giveaways.map((gw: any) => {
@@ -2143,11 +2143,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               const { clear_pool, admin_clear_pool, ...cleanGw } = gw;
               return {
                 ...cleanGw,
-                title: 'Code riêng Tiên Nghịch Mobile',
+                title: 'Exclusive Code - Tien Nghich Mobile',
                 game_slug: 'tien-nghich-mobile',
-                game_name: 'Tiên Nghịch Mobile',
-                description: 'Code dùng cho 1 tài khoản, 1 loại dùng 1 lần.',
-                rewards: 'Code ngẫu nhiên',
+                game_name: 'Tien Nghich Mobile',
+                description: 'Single-account code, one-time use per type.',
+                rewards: 'Random Code',
                 cover_image_url: '/game_icons/tien-nghich-mobile.webp',
                 game_icon_url: '/game_icons/tien-nghich-mobile.webp',
                 start_time: '2026-10-10',
@@ -2175,7 +2175,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         return new Response(JSON.stringify({
           success: true,
-          message: 'Đã chuẩn hóa toàn vẹn metadata và trạng thái sự kiện Tiên Nghịch Mobile trên D1 và KV!',
+          message: 'Normalized metadata and status for Tien Nghich Mobile event across D1 and KV!',
           remaining_codes: 30,
           claimed_codes: 22,
           total_codes: 52,
@@ -2186,7 +2186,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Action: Đối soát và đồng bộ chuẩn hóa số dư thành viên theo sổ cái wallet_transactions
+    // Action: Reconcile and normalize member balances against wallet_transactions ledger
     if (body.action === 'reconcile_member_balances' && env.DB) {
       try {
         const [memRes, txRes] = await Promise.all([
@@ -2226,7 +2226,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Đã đối soát và khôi phục số dư cho ${reconciled.length} thành viên khớp 100% với sổ cái giao dịch.`,
+            message: `Reconciled and restored balances for ${reconciled.length} member(s) matching the transaction ledger 100%.`,
             reconciled,
           }),
           { headers: CORS_HEADERS }
@@ -2239,11 +2239,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Action: Di chuyển tài khoản, mật khẩu (Bcrypt) và số dư từ codegame.store sang codegame.shop
+    // Action: Migrate accounts, Bcrypt password hashes, and balances from codegame.store to codegame.shop
     if (body.action === 'migrate_store_accounts' && env.DB && Array.isArray(body.accounts)) {
       if (!authorized) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Unauthorized: Bạn cần quyền Quản trị viên để thực hiện chuyển đổi dữ liệu.' }),
+          JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission is required to perform data migration.' }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
@@ -2252,7 +2252,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         await ensureSchemaUpgrades(env.DB);
         const accounts = body.accounts;
 
-        // 1. Lấy danh sách ID, username, email hiện tại trong bảng members để chống va chạm
+        // 1. Fetch existing IDs, usernames, and emails in members table to prevent collisions
         const existingMembers = await env.DB.prepare("SELECT id, LOWER(TRIM(username)) AS username, LOWER(TRIM(email)) AS email FROM members").all<any>();
         const existingIdSet = new Set<string>();
         const existingUsernameSet = new Set<string>();
@@ -2286,19 +2286,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const lowerEmail = rawEmail.toLowerCase();
           const balance = Math.max(0, Number(acc.balance) || 0);
 
-          // Kiểm tra va chạm: Bỏ qua nếu ID, Username hoặc Email đã tồn tại trên .shop
+          // Collision check: skip if ID, username, or email already exists on .shop
           if (existingIdSet.has(rawId) || existingUsernameSet.has(lowerUsername) || existingEmailSet.has(lowerEmail)) {
             totalSkipped++;
             skippedList.push({
               username: rawUsername,
               email: rawEmail,
               balance,
-              reason: existingIdSet.has(rawId) ? 'Trùng ID' : (existingUsernameSet.has(lowerUsername) ? 'Trùng Username' : 'Trùng Email'),
+              reason: existingIdSet.has(rawId) ? 'Duplicate ID' : (existingUsernameSet.has(lowerUsername) ? 'Duplicate Username' : 'Duplicate Email'),
             });
             continue;
           }
 
-          // Đánh dấu vào set để tránh trùng lặp trong chính danh sách import
+          // Mark in sets to avoid duplicates within the import batch itself
           existingIdSet.add(rawId);
           existingUsernameSet.add(lowerUsername);
           existingEmailSet.add(lowerEmail);
@@ -2309,7 +2309,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const passwordHash = String(acc.password_hash || '').trim();
           const createdAt = acc.created_at || new Date().toISOString();
 
-          // Thêm lệnh INSERT member
+          // Queue INSERT member statement
           stmts.push(
             env.DB.prepare(`
               INSERT INTO members (id, username, display_name, full_name, email, phone, role, balance, total_spent, status, salt, password_hash, created_at, updated_at)
@@ -2317,14 +2317,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             `).bind(rawId, rawUsername, rawUsername, rawUsername, rawEmail, role, balance, status, salt, passwordHash, createdAt)
           );
 
-          // Nếu có số dư ví > 0, thêm bản ghi giao dịch số dư vào wallet_transactions để kiểm toán sổ cái
+          // If wallet balance > 0, append ledger audit record in wallet_transactions
           if (balance > 0) {
             const txId = `TX-STORE-MIGRATE-${rawId.slice(0, 8)}`;
             const txTime = acc.wallet_updated_at || acc.created_at || new Date().toISOString();
             stmts.push(
               env.DB.prepare(`
                 INSERT INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
-                VALUES (?, ?, ?, 'ADMIN_ADJUST', ?, 0, ?, 'Đồng bộ số dư chuyển đổi từ codegame.store', 'COMPLETED', ?)
+                VALUES (?, ?, ?, 'ADMIN_ADJUST', ?, 0, ?, 'Migrated wallet balance sync from codegame.store', 'COMPLETED', ?)
               `).bind(txId, rawId, rawEmail, balance, balance, txTime)
             );
             totalBalanceMigrated += balance;
@@ -2334,7 +2334,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           insertedList.push({ username: rawUsername, email: rawEmail, balance });
         }
 
-        // Thực thi theo batch 50 statements một lần
+        // Execute in batches of 50 statements
         const BATCH_SIZE = 50;
         for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
           const batch = stmts.slice(i, i + BATCH_SIZE);
@@ -2344,7 +2344,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Chuyển đổi thành công ${totalInserted} tài khoản từ codegame.store sang codegame.shop (bỏ qua ${totalSkipped} tài khoản trùng/admin). Tổng số dư ví đã chuyển: ${totalBalanceMigrated.toLocaleString('vi-VN')} VNĐ.`,
+            message: `Migrated ${totalInserted} account(s) from codegame.store to codegame.shop (skipped ${totalSkipped} duplicate/admin account(s)). Total wallet balance migrated: ${totalBalanceMigrated.toLocaleString('en-US')} VND.`,
             totalProcessed: accounts.length,
             totalInserted,
             totalSkipped,
@@ -2391,7 +2391,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SUPER_ADMIN_REQUIRED',
-            error: 'Lệnh reset toàn bộ ví và doanh thu chỉ dành cho SUPER_ADMIN hoặc khóa Master.',
+            error: 'Resetting all wallets and revenue is restricted to SUPER_ADMIN or Master Key.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -2412,7 +2412,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã reset toàn bộ ví thành viên và tổng doanh thu về 0 đồng trên hệ thống Cloudflare D1!',
+          message: 'Reset all member wallets and total revenue to 0 on Cloudflare D1!',
           timestamp,
         }),
         { headers: CORS_HEADERS }
@@ -2427,7 +2427,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'SUPER_ADMIN_REQUIRED',
-              error: 'Thao tác xóa sạch bảng giao dịch ví chỉ dành cho SUPER_ADMIN hoặc khóa Master.',
+              error: 'Purging the wallet transactions table is restricted to SUPER_ADMIN or Master Key.',
             }),
             { status: 403, headers: CORS_HEADERS }
           );
@@ -2441,7 +2441,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'SUPER_ADMIN_REQUIRED',
-                error: 'Thao tác xóa sạch bảng đơn hàng chỉ dành cho SUPER_ADMIN hoặc khóa Master.',
+                error: 'Purging the orders table is restricted to SUPER_ADMIN or Master Key.',
               }),
               { status: 403, headers: CORS_HEADERS }
             );
@@ -2904,7 +2904,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           } else if (!rawIncomingKey || rawIncomingKey.includes('••••')) {
             effectiveSepayKey = existingValidKey;
           } else if (isDummySepayApiKey(rawIncomingKey)) {
-            // Chặn triệt để khóa mẫu / giả mạo (SEPAY_KEY_MUSE_ACTIVE, CHANGE_ME, YOUR_API_KEY, placeholder, sample, dummy, test_key)
+            // Strictly block sample/placeholder keys (SEPAY_KEY_MUSE_ACTIVE, CHANGE_ME, YOUR_API_KEY, placeholder, sample, dummy, test_key)
             effectiveSepayKey = '';
           } else {
             effectiveSepayKey = rawIncomingKey;
@@ -3084,7 +3084,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
             if (unapprovedMissing.length > 0 && !body.force_bulk_delete) {
               await setSettingD1(env.DB, 'wcg_news_articles_backup_v1', existingNews);
-              console.warn(`[News Safeguard] CHỐT CHẶN GHI ĐÈ: Nhận ${incomingNews.length} bài nhưng server có ${existingNews.length} bài. Tự động bảo toàn ${unapprovedMissing.length} bài viết không bị xóa nhầm.`);
+              console.warn(`[News Safeguard] OVERWRITE GUARD: Received ${incomingNews.length} articles while server has ${existingNews.length}. Preserving ${unapprovedMissing.length} article(s) from accidental deletion.`);
             }
 
             finalArticles.sort((a: any, b: any) => {

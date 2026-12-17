@@ -131,7 +131,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         giveaways.forEach((gw) => {
           if (!gw || !gw.id) return;
           const realClaimed = (Number(gw.claimed_codes) || 0) + (realGiveawayClaimedCounts[gw.id] || 0);
-          // BẢNG ADMIN LÀ CHÂN LÝ: Số ảo theo đúng virtual_claimed_offset, không cộng hourlyGrowth ngoại tuyến
+          // ADMIN TABLE IS SSOT: virtual count follows virtual_claimed_offset exactly without offline hourlyGrowth additions
           const virtualBase = Math.max(0, Number(gw.virtual_claimed_offset) || 0);
           const computedClaimed = realClaimed + virtualBase;
           const totalClaimed = computedClaimed;
@@ -167,7 +167,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     waitUntil: typeof context.waitUntil === 'function' ? (p) => context.waitUntil(p) : undefined,
   });
 
-  // Không trả client_ip trong phản hồi /api/stats đang bật public CDN cache (tránh lộ IP người dùng A sang người dùng B)
+  // Do not return client_ip in public CDN-cached /api/stats responses (prevents leaking user A's IP to user B)
   const responseData = {
     total_games: catalogStats.totalGames,
     active_games: catalogStats.activeGames,

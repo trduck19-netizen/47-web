@@ -57,7 +57,7 @@ export async function handleAdminDigitalFeaturesRequest(
     return new Response(null, { status: 204, headers: getDigitalAdminCorsHeaders(request) });
   }
   if (!env.DB) {
-    return jsonResp(request, { success: false, error: 'Database chưa sẵn sàng.' }, 500);
+    return jsonResp(request, { success: false, error: 'Database is not ready.' }, 500);
   }
 
   try {
@@ -74,7 +74,7 @@ export async function handleAdminDigitalFeaturesRequest(
         {
           success: false,
           code: auth.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
-          error: auth.error || `Yêu cầu quyền Quản trị viên (${requiredScope}).`,
+          error: auth.error || `Administrator permission required (${requiredScope}).`,
         },
         auth.statusCode || 401
       );
@@ -188,10 +188,10 @@ export async function handleAdminDigitalFeaturesRequest(
       return jsonResp(request, { success: true, feature: res.feature }, 200);
     }
 
-    return jsonResp(request, { success: false, error: 'Route quản trị tính năng hàng số không tồn tại.' }, 404);
+    return jsonResp(request, { success: false, error: 'Admin digital features route not found.' }, 404);
   } catch (err: any) {
     console.error('[AdminDigitalFeaturesAPI Error]', err);
-    return jsonResp(request, { success: false, error: err?.message || 'Lỗi máy chủ.' }, 500);
+    return jsonResp(request, { success: false, error: err?.message || 'Internal server error.' }, 500);
   }
 }
 

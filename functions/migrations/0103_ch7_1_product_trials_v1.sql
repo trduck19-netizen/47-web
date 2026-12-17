@@ -1,5 +1,5 @@
--- Migration 0103: Chặng 7 Pha B Đợt 7.1 — One-Tap Product Trials (R2_PREVIEW 15MB & REMOTE_MCP_TRIAL)
--- Tuân thủ ISSUE-410 & Đợt 7.1: KHÔNG tham chiếu sớm sellers.r2_used_bytes (chỉ thêm ở Đợt 7.5).
+-- Migration 0103: Phase 7 Part B Wave 7.1 — One-Tap Product Trials (R2_PREVIEW 15MB & REMOTE_MCP_TRIAL)
+-- Follows ISSUE-410 & Wave 7.1: Do NOT prematurely reference sellers.r2_used_bytes (added in Wave 7.5).
 
 ALTER TABLE seller_product_digital_configs ADD COLUMN trial_mode TEXT NOT NULL DEFAULT 'NONE';
 ALTER TABLE seller_product_digital_configs ADD COLUMN trial_duration_seconds INTEGER NOT NULL DEFAULT 900;

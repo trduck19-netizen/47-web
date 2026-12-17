@@ -1,5 +1,5 @@
--- Migration 0101: Chặng 5 Đợt 5.3 — Zero-Result Search Demand Stats (Hybrid Search @cf/baai/bge-m3 + Vectorize Optional Bindings)
--- Tuân thủ ISSUE-410 & Rule 15 ($0 optional bindings).
+-- Migration 0101: Phase 5 Wave 5.3 — Zero-Result Search Demand Stats (Hybrid Search @cf/baai/bge-m3 + Vectorize Optional Bindings)
+-- Follows ISSUE-410 & Rule 15 ($0 optional bindings).
 
 CREATE TABLE IF NOT EXISTS zero_result_search_stats (
   query_hash TEXT PRIMARY KEY,

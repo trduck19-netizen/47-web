@@ -1,7 +1,7 @@
 -- 0092_intershop_affiliate_direct_settlement_v1.sql
--- Đối soát Liên Shop Trực Tiếp (Zero Platform Custody):
--- - SUPPLIER_DIRECT: Khách thanh toán trực tiếp qua cổng của NCC (Shop A); Shop A nợ Shop B hoa hồng + chênh lệch giá bán.
--- - RESELLER_DIRECT: Khách thanh toán trực tiếp qua cổng của Shop Gán (Shop B) trong hạn mức tín dụng; Shop B nợ Shop A tiền hàng giá sỉ.
+-- Direct Inter-Shop Affiliate Settlement (Zero Platform Custody):
+-- - SUPPLIER_DIRECT: Buyer pays directly via the Supplier's gateway (Shop A); Shop A owes Shop B commission + resale markup.
+-- - RESELLER_DIRECT: Buyer pays directly via the Reseller's gateway (Shop B) within credit limit; Shop B owes Shop A wholesale cost.
 
 ALTER TABLE seller_affiliate_partnerships ADD COLUMN settlement_mode TEXT NOT NULL DEFAULT 'SUPPLIER_DIRECT';
 ALTER TABLE seller_affiliate_partnerships ADD COLUMN reseller_credit_limit_vnd INTEGER NOT NULL DEFAULT 0;

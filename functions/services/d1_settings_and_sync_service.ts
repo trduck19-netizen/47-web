@@ -1,6 +1,6 @@
 /**
  * D1 Settings Cache, Sub-Schemas, Catalog/Member Sync, Quota & Translations Service
- * Extracted from functions/services/d1_service.ts (Wave 2 — Chặng 10A Strangler-Facade).
+ * Extracted from functions/services/d1_service.ts (Wave 2 — Phase 10A Strangler-Facade).
  * Re-exported 100% through d1_service.ts to preserve all existing caller imports.
  */
 import canonicalBackupState from '../data/compact_canonical_state.json';
@@ -289,12 +289,12 @@ CREATE INDEX IF NOT EXISTS idx_translations_lookup ON translations(object_type, 
 export const INITIAL_DATA_SQL = `
 INSERT OR IGNORE INTO store_products (id, title, game_slug, game_name, original_price, discount_percent, current_price, stock_quantity, is_active)
 VALUES
-  ('sp_1', 'Gói Nạp Khởi Đầu Tân Thủ Siêu Cấp', 'honkai-star-rail', 'Honkai: Star Rail', 100000, 50, 50000, 0, 1),
-  ('sp_2', 'Combo Nạp VIP Kèm Thẻ Quà Tặng', 'genshin-impact', 'Genshin Impact', 250000, 40, 150000, 0, 1),
-  ('sp_3', 'Nạp Kim Cương 520 + Tặng 200', 'free-fire', 'Free Fire', 120000, 25, 90000, 0, 1),
-  ('sp_4', 'Gói UC Battle Royale Pro', 'pubg-mobile', 'PUBG Mobile', 200000, 30, 140000, 0, 1),
-  ('sp_5', 'Nạp Robux Premium 1000R$', 'roblox', 'Roblox', 300000, 33, 200000, 0, 1),
-  ('sp_6', 'Gói Quân Huy Vĩnh Viễn Mùa 2026', 'lien-quan-mobile', 'Liên Quân Mobile', 150000, 20, 120000, 0, 1);
+  ('sp_1', 'Starter Top-Up Super Pack', 'honkai-star-rail', 'Honkai: Star Rail', 100000, 50, 50000, 0, 1),
+  ('sp_2', 'VIP Top-Up Combo With Gift Card', 'genshin-impact', 'Genshin Impact', 250000, 40, 150000, 0, 1),
+  ('sp_3', '520 Diamonds Top-Up + 200 Bonus', 'free-fire', 'Free Fire', 120000, 25, 90000, 0, 1),
+  ('sp_4', 'Battle Royale Pro UC Pack', 'pubg-mobile', 'PUBG Mobile', 200000, 30, 140000, 0, 1),
+  ('sp_5', 'Robux Premium 1000R$ Top-Up', 'roblox', 'Roblox', 300000, 33, 200000, 0, 1),
+  ('sp_6', 'Season 2026 Permanent Vouchers Pack', 'lien-quan-mobile', 'Arena of Valor (Lien Quan Mobile)', 150000, 20, 120000, 0, 1);
 `;
 
 export function splitSqlStatements(sql: string): string[] {
@@ -454,7 +454,7 @@ export async function ensureGiveawaySchema(db: D1Database): Promise<void> {
       await db.prepare('ALTER TABLE giveaways ADD COLUMN custom_banner_enabled INTEGER NOT NULL DEFAULT 0;').run().catch(() => {});
     }
     if (!cols.has('custom_banner_text')) {
-      await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_text TEXT DEFAULT 'Tham gia nhóm zalo của web tại đây';").run().catch(() => {});
+      await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_text TEXT DEFAULT 'Join our official community group here';").run().catch(() => {});
     }
     if (!cols.has('custom_banner_link')) {
       await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_link TEXT DEFAULT '';").run().catch(() => {});
@@ -515,7 +515,7 @@ export async function ensureOrdersSchema(db: D1Database): Promise<void> {
       ['member_id', 'TEXT'],
       ['buyer_email', 'TEXT'],
       ['customer_email', 'TEXT'],
-      ['customer_name', "TEXT DEFAULT 'Khách hàng'"],
+      ['customer_name', "TEXT DEFAULT 'Customer'"],
       ['customer_phone', "TEXT DEFAULT ''"],
       ['product_type', "TEXT DEFAULT 'physical'"],
       ['subtotal_amount', 'INTEGER DEFAULT 0'],
@@ -1123,8 +1123,8 @@ export async function syncUtilitiesToD1(db: D1Database, utilities: any[]): Promi
 }
 
 /**
- * Hàm khử trùng lặp giftcode trong kho (Pool Deduplication)
- * Đảm bảo 100% kho mã luôn chỉ chứa các chuỗi mã duy nhất, không bao giờ bị nhân bản.
+ * Giftcode Pool Deduplication helper
+ * Ensures the code pool always contains 100% unique code strings without duplicates.
  */
 export function deduplicatePoolCodes(codes: any[]): string[] {
   if (!Array.isArray(codes)) return [];
@@ -1197,7 +1197,7 @@ export async function syncGiveawaysToD1(db: D1Database, giveaways: any[]): Promi
     const waitingUsersMin = Math.max(0, Number(gw.waiting_users_min ?? gw.waitingUsersMin ?? 0));
     const waitingUsersMax = Math.max(0, Number(gw.waiting_users_max ?? gw.waitingUsersMax ?? 0));
     const customBannerEnabled = (gw.custom_banner_enabled === false || (gw as any).customBannerEnabled === false) ? 0 : 1;
-    const customBannerText = String(gw.custom_banner_text || (gw as any).customBannerText || 'Tham gia nhóm zalo của web tại đây').trim();
+    const customBannerText = String(gw.custom_banner_text || (gw as any).customBannerText || 'Join our official community group here').trim();
     const customBannerLink = String(gw.custom_banner_link || (gw as any).customBannerLink || 'https://zalo.me/g/qdtlmj2tebfa0baraedg').trim();
     const showClaimed = (gw.show_claimed_count !== false && (gw as any).showClaimedCount !== false) ? 1 : 0;
     const virtualOffset = Number(gw.virtual_claimed_offset ?? gw.virtualClaimedOffset ?? 0);
@@ -1288,7 +1288,7 @@ export async function syncGiveawaysToD1(db: D1Database, giveaways: any[]): Promi
         created_at = COALESCE(giveaways.created_at, excluded.created_at)
     `).bind(
       gw.id,
-      gw.title || gw.rewards || 'Chiến dịch Giveaway',
+      gw.title || gw.rewards || 'Giveaway Campaign',
       gw.game_slug || gw.gameSlug || 'giveaway',
       gw.game_name || gw.gameName || 'Game',
       description,
@@ -1812,7 +1812,7 @@ export async function syncTransactionsToD1(db: D1Database, transactions: any[]):
       const amount = Number(tx.amount) || 0;
       const balanceBefore = Math.max(0, Number(tx.balanceBefore ?? tx.balance_before) || 0);
       const balanceAfter = Math.max(0, Number(tx.balanceAfter ?? tx.balance_after) || 0);
-      const description = String(tx.note || tx.description || 'Giao dịch ví').trim();
+      const description = String(tx.note || tx.description || 'Wallet transaction').trim();
       const status = ['COMPLETED', 'PENDING', 'FAILED'].includes(String(tx.status).toUpperCase())
         ? String(tx.status).toUpperCase()
         : 'COMPLETED';
@@ -2207,7 +2207,7 @@ export async function getPaginatedVirtualAggregatesD1(
 
 
 /**
- * Lấy danh sách bản dịch nội dung từ Cloudflare D1
+ * Fetches content translations from Cloudflare D1
  */
 export async function getTranslationsD1(
   db: D1Database,
@@ -2238,7 +2238,7 @@ export async function getTranslationsD1(
 }
 
 /**
- * Lưu hoặc cập nhật bản dịch nội dung trong Cloudflare D1
+ * Saves or updates content translations in Cloudflare D1
  */
 export async function saveTranslationD1(
   db: D1Database,

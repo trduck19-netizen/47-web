@@ -67,7 +67,7 @@ async function authorizeD1GuardRequest(request: Request, env: Env) {
         JSON.stringify({
           success: false,
           code: status === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền Tier-0 D1_GUARD_MANAGE hoặc SUPER_ADMIN.',
+          error: auth.error || 'Tier-0 D1_GUARD_MANAGE or SUPER_ADMIN permission required.',
         }),
         { status, headers: CORS_HEADERS }
       ),
@@ -80,7 +80,7 @@ async function authorizeD1GuardRequest(request: Request, env: Env) {
         JSON.stringify({
           success: false,
           code: 'TIER0_D1_GUARD_REQUIRED',
-          error: 'Chỉ SUPER_ADMIN hoặc khóa có quyền Tier-0 D1_GUARD_MANAGE mới được phép quản lý Kill Switch D1.',
+          error: 'Only SUPER_ADMIN or a key with Tier-0 D1_GUARD_MANAGE scope may manage the D1 Kill Switch.',
         }),
         { status: 403, headers: CORS_HEADERS }
       ),
@@ -148,7 +148,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'D1_GUARD_KV_READ_ERROR',
-          error: 'Không đọc được trạng thái Cầu Dao D1 từ KV (lỗi tạm thời). Vui lòng thử lại.',
+          error: 'Unable to read D1 Circuit Breaker state from KV (transient error). Please try again.',
           config_status: configRead.status,
           state_status: stateRead.status,
           kv_bound: Boolean(env.D1_GUARD_KV),
@@ -173,7 +173,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình D1 Guard.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load D1 Guard configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -190,7 +190,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'D1_GUARD_KV_NOT_BOUND',
-          error: 'Chưa gắn binding KV D1_GUARD_KV cho Pages project.',
+          error: 'KV binding D1_GUARD_KV is not attached to the Pages project.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -206,7 +206,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'D1_GUARD_KV_READ_ERROR',
-          error: 'Không đọc được cấu hình/trạng thái hiện tại từ KV nên đã hủy lưu để tránh ghi đè sai. Vui lòng thử lại.',
+          error: 'Unable to read current config/state from KV; save aborted to prevent incorrect overwrite. Please try again.',
           config_status: prevConfigRead.status,
           state_status: prevStateRead.status,
         }),
@@ -220,7 +220,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (Object.prototype.hasOwnProperty.call(body, 'enabled')) {
       if (typeof body.enabled !== 'boolean') {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_ENABLED', error: 'Trường enabled phải là boolean.' }),
+          JSON.stringify({ success: false, code: 'INVALID_ENABLED', error: 'Field enabled must be a boolean.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -235,7 +235,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_MODE',
-            error: 'Chế độ mode chỉ chấp nhận AUTO, FORCE_ON hoặc FORCE_OFF.',
+            error: 'Mode only accepts AUTO, FORCE_ON, or FORCE_OFF.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -251,7 +251,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_WARN_THRESHOLD',
-            error: 'Ngưỡng cảnh báo warn_rows_read không hợp lệ (>= 0).',
+            error: 'Invalid warning threshold warn_rows_read (must be >= 0).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -267,7 +267,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_TRIP_THRESHOLD',
-            error: 'Ngưỡng ngắt trip_rows_read không hợp lệ (>= 100).',
+            error: 'Invalid trip threshold trip_rows_read (must be >= 100).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -280,7 +280,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'TRIP_BELOW_WARN',
-          error: 'Ngưỡng ngắt trip_rows_read phải lớn hơn hoặc bằng ngưỡng cảnh báo warn_rows_read.',
+          error: 'Trip threshold trip_rows_read must be greater than or equal to warning threshold warn_rows_read.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -294,7 +294,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_BILLING_CYCLE_DAY',
-            error: 'Ngày bắt đầu chu kỳ billing_cycle_day phải là số nguyên từ 1 đến 31 (tự kẹp theo số ngày thực của tháng).',
+            error: 'Billing cycle start day (billing_cycle_day) must be an integer from 1 to 31 (clamped to actual days in month).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -447,7 +447,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình D1 Guard.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save D1 Guard configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -464,7 +464,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'D1_GUARD_KV_NOT_BOUND',
-          error: 'Chưa gắn binding KV D1_GUARD_KV.',
+          error: 'KV binding D1_GUARD_KV is not attached.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -474,7 +474,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const action = String(body?.action || 'run_now').toLowerCase().trim();
     if (action !== 'run_now') {
       return new Response(
-        JSON.stringify({ success: false, code: 'UNSUPPORTED_ACTION', error: 'Action chỉ hỗ trợ run_now.' }),
+        JSON.stringify({ success: false, code: 'UNSUPPORTED_ACTION', error: 'Only the run_now action is supported.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -487,7 +487,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SERVER_MISCONFIGURED',
-          error: 'D1_GUARD_CRON_SECRET phải có tối thiểu 16 ký tự.',
+          error: 'D1_GUARD_CRON_SECRET must be at least 16 characters.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -512,8 +512,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             code: runResult?.analyticsError ? 'D1_GUARD_ANALYTICS_ERROR' : 'D1_GUARD_WORKER_CALL_FAILED',
             error: runResult?.analyticsError
-              ? `Kiểm tra D1 thất bại: ${String(runResult.analyticsError).slice(0, 300)}`
-              : `Worker /run-now trả HTTP ${workerRes.status}.`,
+              ? `D1 check failed: ${String(runResult.analyticsError).slice(0, 300)}`
+              : `Worker /run-now returned HTTP ${workerRes.status}.`,
             run_result: runResult,
             config: failedConfigRead.config,
             state: failedStateRead.state,
@@ -532,7 +532,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'D1_GUARD_ANALYTICS_ERROR',
-            error: `Kiểm tra D1 thất bại: ${String(runResult.analyticsError).slice(0, 300)}`,
+            error: `D1 check failed: ${String(runResult.analyticsError).slice(0, 300)}`,
             run_result: runResult,
             config: runResult.config,
             state: runResult.state,
@@ -545,7 +545,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'D1_GUARD_WORKER_UNCONFIGURED',
-          error: 'Chưa cấu hình D1_GUARD_WORKER_URL hoặc D1_GUARD_CRON_SECRET.',
+          error: 'D1_GUARD_WORKER_URL or D1_GUARD_CRON_SECRET is not configured.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -570,7 +570,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kích hoạt kiểm tra D1 Guard.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to trigger D1 Guard check.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

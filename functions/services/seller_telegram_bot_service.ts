@@ -825,7 +825,7 @@ export async function syncBotWebhookAndMenu(params: {
   const webhookUrl = buildSellerWebhookUrl(origin, bot.bot_public_id);
   const whRes = await telegramSetWebhook(botToken, webhookUrl, webhookSecret, fetchImpl);
   const miniAppUrl = buildSellerMiniAppUrl(origin, sellerSlug, bot.default_lang || 'vi');
-  const menuLabel = bot.default_lang === 'en' ? 'Open Store' : 'Mở Gian Hàng';
+  const menuLabel = 'Open Store';
   const menuRes = whRes.ok
     ? await telegramSetChatMenuButton(botToken, menuLabel, miniAppUrl, fetchImpl)
     : { ok: false, description: 'Skipped because setWebhook failed' };
@@ -990,7 +990,7 @@ export async function listSellerProductsWithTelegramChannels(
 }
 
 function formatVnd(amount: number): string {
-  return `${Math.round(amount).toLocaleString('vi-VN')}đ`;
+  return `${Math.round(amount).toLocaleString('en-US')} VND`;
 }
 
 function formatCoreLabel(amount: number): string {
@@ -1001,14 +1001,14 @@ function channelBadgeText(mode: ProductTelegramChannelMode, lang: SellerBotLang)
   if (mode === 'BOT_CHAT_DIRECT') {
     return lang === 'en'
       ? '⚡ Bot Chat (Instant auto-code delivery)'
-      : '⚡ Bán trực tiếp tại Chat Bot (Giao mã tự động)';
+      : '⚡ Bot Chat (Instant auto-code delivery)';
   }
   if (mode === 'MINI_APP_REDIRECT') {
     return lang === 'en'
       ? '🛒 Store Mini App (Variants / Note / Shipping)'
-      : '🛒 Mở Gian hàng Mini App (Biến thể / Ghi chú / Giao hàng)';
+      : '🛒 Store Mini App (Variants / Note / Shipping)';
   }
-  return lang === 'en' ? '🚫 Hidden from Bot' : '🚫 Đang ẩn khỏi Bot';
+  return '🚫 Hidden from Bot';
 }
 
 export async function createTelegramBotDirectOrder(params: {
@@ -1058,7 +1058,7 @@ export async function createTelegramBotDirectOrder(params: {
     return {
       ok: false,
       code: 'MINI_APP_ONLY_PRODUCT',
-      message_vi: 'Sản phẩm này bán qua Gian hàng Mini App (có biến thể/ghi chú/giao hàng). Vui lòng bấm nút Mở Gian hàng bên dưới.',
+      message_vi: 'This item is sold via the Store Mini App (variants/notes/shipping). Please tap Open Store below.',
       message_en: 'This item is sold via the Store Mini App (variants/notes/shipping). Please tap Open Store below.',
     };
   }
@@ -1066,7 +1066,7 @@ export async function createTelegramBotDirectOrder(params: {
     return {
       ok: false,
       code: 'INVALID_PRICE',
-      message_vi: 'Giá sản phẩm không hợp lệ.',
+      message_vi: 'Invalid product price.',
       message_en: 'Invalid product price.',
     };
   }
@@ -1074,7 +1074,7 @@ export async function createTelegramBotDirectOrder(params: {
     return {
       ok: false,
       code: 'AFFILIATE_USE_MINIAPP',
-      message_vi: 'Sản phẩm liên shop hiện chỉ hỗ trợ đặt qua nút Mở Gian hàng Mini App.',
+      message_vi: 'Inter-shop affiliate items are currently checked out via the Store Mini App.',
       message_en: 'Inter-shop affiliate items are currently checked out via the Store Mini App.',
     };
   }
@@ -1105,7 +1105,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'PLATFORM_WALLET_DISABLED',
-        message_vi: 'Ví của sàn hiện đang tạm tắt. Vui lòng chọn VietQR SePay hoặc MoMo.',
+        message_vi: 'Platform Core Wallet is temporarily disabled. Please choose VietQR SePay or MoMo.',
         message_en: 'Platform wallet is currently disabled. Please pay via VietQR SePay or MoMo.',
       };
     }
@@ -1113,7 +1113,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'MEMBER_NOT_LINKED',
-        message_vi: 'Bạn cần liên kết tài khoản Universal Mall trước khi thanh toán bằng Ví Core.',
+        message_vi: 'Please link your Universal Mall account before paying with Core Wallet.',
         message_en: 'Please link your Universal Mall account before paying with Core Wallet.',
       };
     }
@@ -1124,7 +1124,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'SELF_PURCHASE_FORBIDDEN',
-        message_vi: 'Chủ gian hàng không được phép tự mua sản phẩm của chính gian hàng mình bằng Ví Core.',
+        message_vi: 'Store owners cannot purchase their own products using Core Wallet.',
         message_en: 'Shop owners cannot purchase products from their own store via Core Wallet.',
       };
     }
@@ -1132,7 +1132,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'SERVER_MISCONFIGURED',
-        message_vi: 'Hệ thống kho mã tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
+        message_vi: 'Code vault service is temporarily unavailable. Please try again later.',
         message_en: 'Code vault encryption is temporarily unavailable. Please try again later.',
       };
     }
@@ -1156,7 +1156,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'MEMBER_NOT_FOUND',
-        message_vi: 'Không tìm thấy tài khoản Universal Mall đã liên kết.',
+        message_vi: 'Linked Universal Mall account not found.',
         message_en: 'Linked Universal Mall account not found.',
       };
     }
@@ -1164,7 +1164,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'MEMBER_BANNED',
-        message_vi: 'Tài khoản Universal Mall của bạn hiện đang bị khóa, không thể thanh toán Ví Core.',
+        message_vi: 'Your Universal Mall account is suspended and cannot pay with Core Wallet.',
         message_en: 'Your Universal Mall account is banned and cannot spend Core Wallet balance.',
       };
     }
@@ -1173,7 +1173,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'INSUFFICIENT_CORE_BALANCE',
-        message_vi: `Số dư Ví Core hiện tại (${formatCoreLabel(balanceBefore)}) không đủ để mua (${formatCoreLabel(product.price_core)}).`,
+        message_vi: `Insufficient Core Wallet balance (${formatCoreLabel(balanceBefore)}) for this item (${formatCoreLabel(product.price_core)}).`,
         message_en: `Your Core Wallet balance (${formatCoreLabel(balanceBefore)}) is insufficient (${formatCoreLabel(product.price_core)} required).`,
       };
     }
@@ -1181,7 +1181,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'OUT_OF_STOCK',
-        message_vi: 'Sản phẩm hiện đã hết mã trong kho. Vui lòng chọn sản phẩm khác.',
+        message_vi: 'This product is currently out of stock. Please choose another item.',
         message_en: 'This item is currently out of stock.',
       };
     }
@@ -1193,7 +1193,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'CODE_DECRYPT_ERROR',
-        message_vi: 'Không thể giải mã sản phẩm từ kho. Vui lòng báo chủ shop.',
+        message_vi: 'Unable to decrypt code from vault. Please notify the store owner.',
         message_en: 'Unable to decrypt vault code. Please contact the shop owner.',
       };
     }
@@ -1342,7 +1342,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'CONCURRENT_CONFLICT',
-        message_vi: 'Kho mã hoặc số dư vừa thay đổi đồng thời. Vui lòng thử bấm lại.',
+        message_vi: 'Stock or wallet balance changed concurrently. Please try again.',
         message_en: 'Inventory or wallet balance changed concurrently. Please try again.',
       };
     }
@@ -1355,7 +1355,7 @@ export async function createTelegramBotDirectOrder(params: {
         type: 'HOLD',
         amountCore: product.price_core,
         actor: 'telegram_bot_core',
-        reason: `Đơn Bot Telegram ${orderCode} (Ví Core, tạm giữ toàn bộ giá trị đơn)`,
+        reason: `Telegram Bot order ${orderCode} (Core Wallet, full order escrow hold)`,
         idempotencyId: `ledg_hold_${orderId}`,
       });
       if (!ledgerRes?.success) {
@@ -1437,7 +1437,7 @@ export async function createTelegramBotDirectOrder(params: {
     return {
       ok: false,
       code: 'MAX_PENDING_ORDERS_REACHED',
-      message_vi: `Bạn đang có ${MAX_PENDING_BOT_ORDERS_PER_USER} đơn chờ thanh toán chưa hoàn tất. Vui lòng thanh toán hoặc vào /orders hủy đơn cũ trước khi tạo đơn mới.`,
+      message_vi: `You already have ${MAX_PENDING_BOT_ORDERS_PER_USER} pending orders. Please pay or cancel an existing order in /orders before creating a new one.`,
       message_en: `You already have ${MAX_PENDING_BOT_ORDERS_PER_USER} unpaid pending orders. Please pay or cancel an existing order in /orders first.`,
     };
   }
@@ -1452,7 +1452,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: elig.reason || 'SEPAY_UNAVAILABLE',
-        message_vi: 'Shop chưa kích hoạt VietQR SePay trực tiếp. Vui lòng chọn phương thức khác hoặc mở Gian hàng Mini App.',
+        message_vi: 'Store has not enabled Direct VietQR SePay. Please pick another method or open the Store Mini App.',
         message_en: 'Shop direct VietQR SePay is not enabled. Please choose another method or open the Store Mini App.',
       };
     }
@@ -1468,8 +1468,8 @@ export async function createTelegramBotDirectOrder(params: {
         ok: false,
         code: elig.reason || 'MOMO_UNAVAILABLE',
         message_vi: canOfferCore
-          ? 'Shop chưa kích hoạt MoMo trực tiếp (hoặc giá dưới 1.000đ). Vui lòng chọn VietQR SePay hoặc Ví Core.'
-          : 'Shop chưa kích hoạt MoMo trực tiếp (hoặc giá dưới 1.000đ). Vui lòng chọn VietQR SePay.',
+          ? 'Store has not enabled Direct MoMo (or price is under 1,000 VND). Please choose VietQR SePay or Core Wallet.'
+          : 'Store has not enabled Direct MoMo (or price is under 1,000 VND). Please choose VietQR SePay.',
         message_en: canOfferCore
           ? 'Shop direct MoMo is unavailable (or amount < 1,000 VND). Please try VietQR SePay or Core Wallet.'
           : 'Shop direct MoMo is unavailable (or amount < 1,000 VND). Please try VietQR SePay.',
@@ -1490,7 +1490,7 @@ export async function createTelegramBotDirectOrder(params: {
     return {
       ok: false,
       code: 'OUT_OF_STOCK',
-      message_vi: 'Sản phẩm hiện đã hết mã trong kho. Vui lòng chọn sản phẩm khác.',
+      message_vi: 'This product is currently out of stock. Please choose another item.',
       message_en: 'This item is currently out of stock.',
     };
   }
@@ -1606,7 +1606,7 @@ export async function createTelegramBotDirectOrder(params: {
     return {
       ok: false,
       code: 'RESERVE_CONFLICT',
-      message_vi: 'Mã sản phẩm vừa có khách khác giữ chỗ hoặc bạn đã đạt giới hạn đơn chờ. Vui lòng thử lại.',
+      message_vi: 'Item was just reserved by another buyer or pending limit reached. Please retry.',
       message_en: 'Stock was just reserved by another buyer or pending limit reached. Please retry.',
     };
   }
@@ -1633,7 +1633,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'MOMO_SESSION_FAILED',
-        message_vi: momoErr?.message || 'Cổng MoMo hiện gặp lỗi cấu hình/kết nối. Bạn có thể chuyển sang VietQR SePay.',
+        message_vi: momoErr?.message || 'MoMo gateway configuration/connection error. You can switch to VietQR SePay.',
         message_en: momoErr?.message || 'MoMo gateway configuration or connection error. Please try VietQR SePay.',
       };
     }
@@ -1644,7 +1644,7 @@ export async function createTelegramBotDirectOrder(params: {
       return {
         ok: false,
         code: 'MOMO_SESSION_FAILED',
-        message_vi: session.message || 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang VietQR SePay.',
+        message_vi: session.message || 'MoMo gateway did not respond. You can switch to VietQR SePay.',
         message_en: session.message || 'MoMo gateway did not respond. Please try VietQR SePay.',
       };
     }
@@ -1930,26 +1930,26 @@ export async function notifySellerTelegramBotOrderSettled(
               `💰 Paid: <b>${escapeTelegramHtml(formatVnd(order.price_core))}</b>\n\n` +
               `🔑 <b>Your Code / Account:</b>\n<code>${escapeTelegramHtml(finalCode)}</code>\n\n` +
               `<i>Tip: Tap the code above to copy. Use /orders anytime to view your order history.</i>`
-            : `✅ <b>Thanh toán thành công — Giao mã tự động!</b>\n\n` +
-              `📦 Sản phẩm: <b>${escapeTelegramHtml(order.product_name)}</b>\n` +
-              `🧾 Mã đơn: <code>${escapeTelegramHtml(order.order_code)}</code>\n` +
-              `💰 Số tiền: <b>${escapeTelegramHtml(formatVnd(order.price_core))}</b>\n\n` +
-              `🔑 <b>Mã sản phẩm / Tài khoản của bạn:</b>\n<code>${escapeTelegramHtml(finalCode)}</code>\n\n` +
-              `<i>Mẹo: Chạm vào mã ở trên để sao chép. Gõ /orders bất cứ lúc nào để xem lại đơn.</i>`
+            : `✅ <b>Payment Confirmed — Auto Code Delivered!</b>\n\n` +
+              `📦 Product: <b>${escapeTelegramHtml(order.product_name)}</b>\n` +
+              `🧾 Order: <code>${escapeTelegramHtml(order.order_code)}</code>\n` +
+              `💰 Amount: <b>${escapeTelegramHtml(formatVnd(order.price_core))}</b>\n\n` +
+              `🔑 <b>Your Product Code / Account:</b>\n<code>${escapeTelegramHtml(finalCode)}</code>\n\n` +
+              `<i>Tip: Tap the code above to copy. Send /orders anytime to view your order history.</i>`
           : lang === 'en'
             ? `✅ <b>Payment Confirmed!</b>\n📦 Product: <b>${escapeTelegramHtml(order.product_name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(order.order_code)}</code>\n⏳ The shop owner will fulfill your order shortly.`
-            : `✅ <b>Đã nhận thanh toán thành công!</b>\n📦 Sản phẩm: <b>${escapeTelegramHtml(order.product_name)}</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(order.order_code)}</code>\n⏳ Chủ shop sẽ sớm gửi thông tin bàn giao cho bạn.`;
+            : `✅ <b>Payment Received!</b>\n📦 Product: <b>${escapeTelegramHtml(order.product_name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(order.order_code)}</code>\n⏳ The store owner will fulfill your order shortly.`;
 
         const deliveryMarkup = finalCode
           ? {
               inline_keyboard: [
                 [
                   {
-                    text: lang === 'en' ? '🛠️ Report Issue / Support' : '🛠️ Báo lỗi / Hỗ trợ đơn',
+                    text: '🛠️ Report Issue / Support',
                     callback_data: `rp:${orderId}`,
                   },
                   {
-                    text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi',
+                    text: '📦 My Orders',
                     callback_data: 'o:list',
                   },
                 ],
@@ -2023,11 +2023,11 @@ export async function notifySellerTelegramBotOrderSettled(
       if (shouldNotifyOwner) {
         const sourceTag = botOrder ? '🤖 Bot Telegram' : '🌐 Web Universal Mall';
         const ownerHtml =
-          `🔔 <b>Đơn hàng mới đã thanh toán (${sourceTag})</b>\n` +
-          `🧾 Mã đơn: <code>${escapeTelegramHtml(order.order_code)}</code>\n` +
-          `📦 Sản phẩm: <b>${escapeTelegramHtml(order.product_name)}</b>\n` +
-          `💰 Giá trị: <b>${escapeTelegramHtml(formatVnd(order.price_core))}</b> (${escapeTelegramHtml(paymentChannel)})\n` +
-          `👤 Khách: ${escapeTelegramHtml(order.buyer_name || 'Khách hàng')}`;
+          `🔔 <b>New Paid Order (${sourceTag})</b>\n` +
+          `🧾 Order: <code>${escapeTelegramHtml(order.order_code)}</code>\n` +
+          `📦 Product: <b>${escapeTelegramHtml(order.product_name)}</b>\n` +
+          `💰 Amount: <b>${escapeTelegramHtml(formatVnd(order.price_core))}</b> (${escapeTelegramHtml(paymentChannel)})\n` +
+          `👤 Buyer: ${escapeTelegramHtml(order.buyer_name || 'Customer')}`;
 
         const ownRes = await telegramSendMessage(botToken, bot.owner_notify_chat_id, ownerHtml, undefined, fetchImpl);
         if (ownRes.ok) {
@@ -2121,10 +2121,10 @@ export async function notifySellerTelegramBotOrderSettled(
 
           if (Number((claimAlert as any)?.meta?.changes ?? (claimAlert as any)?.changes ?? 0) === 1) {
             const alertHtml =
-              `⚠️ <b>Cảnh báo sắp hết kho mã!</b>\n` +
-              `📦 Sản phẩm: <b>${escapeTelegramHtml(prodInfo.name)}</b>\n` +
-              `📉 Tồn kho còn lại: <b>${remaining}</b> mã (ngưỡng cảnh báo: ${threshold})\n` +
-              `👉 Vui lòng nạp thêm mã vào Kho Mã trên Seller Portal để Bot tiếp tục giao tự động.`;
+              `⚠️ <b>Low Code Stock Alert!</b>\n` +
+              `📦 Product: <b>${escapeTelegramHtml(prodInfo.name)}</b>\n` +
+              `📉 Remaining Stock: <b>${remaining}</b> code(s) (threshold: ${threshold})\n` +
+              `👉 Please restock in Seller Portal so the Bot can continue auto-delivering.`;
             const alertRes = await telegramSendMessage(botToken, bot.owner_notify_chat_id, alertHtml, undefined, fetchImpl);
             if (alertRes.ok) {
               lowStockAlerts++;
@@ -2157,11 +2157,11 @@ function buildMainMenuMarkup(
 ): Record<string, any> {
   const miniAppUrl = buildSellerMiniAppUrl(origin, sellerSlug, lang);
   const accountAndOrdersRow: any[] = [
-    { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
+    { text: '📦 My Orders', callback_data: 'o:list' },
   ];
   if (walletEnabled) {
     accountAndOrdersRow.push({
-      text: lang === 'en' ? '🔗 Link Core Wallet' : '🔗 Liên kết Ví Core',
+      text: '🔗 Link Core Wallet',
       callback_data: 'u:link',
     });
   }
@@ -2169,26 +2169,26 @@ function buildMainMenuMarkup(
     inline_keyboard: [
       [
         {
-          text: lang === 'en' ? '⚡ Instant Buy in Chat (Auto-Code)' : '⚡ Mua nhanh tại Chat (Giao mã tự động)',
+          text: '⚡ Instant Buy in Chat (Auto-Code)',
           callback_data: 'p:chat:0',
         },
       ],
       [
         {
-          text: lang === 'en' ? '🛒 Open Store Mini App (All Items)' : '🛒 Mở Gian hàng Mini App (Đủ ảnh & Biến thể)',
+          text: '🛒 Open Store Mini App (All Items)',
           web_app: { url: miniAppUrl },
         },
       ],
       [
         {
-          text: lang === 'en' ? '📋 Browse All Products' : '📋 Xem toàn bộ danh mục (Rõ kênh bán)',
+          text: '📋 Browse All Products',
           callback_data: 'p:all:0',
         },
       ],
       accountAndOrdersRow,
       [
-        { text: lang === 'en' ? '💬 Support & Warranty' : '💬 Hỗ trợ & Bảo hành', callback_data: 'h:support' },
-        { text: lang === 'en' ? '🇻🇳 Tiếng Việt' : '🇬🇧 English', callback_data: lang === 'en' ? 'l:vi' : 'l:en' },
+        { text: '💬 Support & Warranty', callback_data: 'h:support' },
+        { text: lang === 'en' ? '🇻🇳 Vietnamese' : '🇬🇧 English', callback_data: lang === 'en' ? 'l:vi' : 'l:en' },
       ],
     ],
   };
@@ -2325,7 +2325,7 @@ export async function notifySellerTelegramRestockWatchers(
     const html =
       lang === 'en'
         ? `🔔 <b>Back in Stock!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Price: <b>${escapeTelegramHtml(formatVnd(Number(prod.price_core || 0)))}</b>\n📊 Available now: <b>${currentStock}</b>\n\n<i>Tap below to buy before it sells out again!</i>`
-        : `🔔 <b>Hàng đã về kho!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Giá bán: <b>${escapeTelegramHtml(formatVnd(Number(prod.price_core || 0)))}</b>\n📊 Tồn kho hiện có: <b>${currentStock}</b>\n\n<i>Bấm nút bên dưới để mua ngay kẻo hết!</i>`;
+        : `🔔 <b>Back in Stock!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Price: <b>${escapeTelegramHtml(formatVnd(Number(prod.price_core || 0)))}</b>\n📊 Available Stock: <b>${currentStock}</b>\n\n<i>Tap below to buy before it sells out!</i>`;
 
     const sendRes = await telegramSendMessage(
       botToken,
@@ -2334,7 +2334,7 @@ export async function notifySellerTelegramRestockWatchers(
       {
         inline_keyboard: [
           [{ text: lang === 'en' ? '⚡ View & Buy Now' : '⚡ Xem & Mua ngay', callback_data: `i:${prod.id}` }],
-          [{ text: lang === 'en' ? '🛒 Open Mini App' : '🛒 Mở Mini App', web_app: { url: miniUrl } }],
+          [{ text: '🛒 Open Mini App', web_app: { url: miniUrl } }],
         ],
       },
       fetchImpl
@@ -2457,7 +2457,7 @@ export async function processSellerTelegramUpdate(params: {
           await telegramAnswerCallbackQuery(
             botToken,
             String(callback.id),
-            lang === 'en' ? 'Too many requests. Please wait a moment.' : 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây.',
+            'Too many requests. Please wait a moment.',
             true,
             fetchImpl
           ).catch(() => {});
@@ -2467,7 +2467,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⏳ You are sending messages too quickly. Please wait ~1 minute before continuing.'
-            : '⏳ Bạn đang gửi thao tác quá nhanh. Vui lòng chờ khoảng 1 phút rồi thử lại.',
+            : '⏳ You are sending requests too quickly. Please wait about 1 minute and try again.',
           undefined,
           fetchImpl
         );
@@ -2486,9 +2486,9 @@ export async function processSellerTelegramUpdate(params: {
         ? `Welcome to <b>${escapeTelegramHtml(seller.name)}</b> official Telegram Store!\n\n` +
           `• <b>⚡ Instant Bot Chat:</b> Auto-vault digital codes (${walletEnabled ? 'VietQR / MoMo / Core Wallet' : 'VietQR / MoMo'}).\n` +
           `• <b>🛒 Store Mini App:</b> Physical items, variants, vouchers & full gallery.`
-        : `Chào mừng bạn đến với Gian hàng Telegram chính thức của <b>${escapeTelegramHtml(seller.name)}</b>!\n\n` +
-          `• <b>⚡ Mua nhanh tại Chat:</b> Sản phẩm số giao mã tự động (${walletEnabled ? 'VietQR / MoMo / Ví Core' : 'VietQR / MoMo'}).\n` +
-          `• <b>🛒 Mở Gian hàng Mini App:</b> Hàng vật lý, chọn biến thể, mã giảm giá & ảnh đầy đủ.`);
+        : `Welcome to the official Telegram Store of <b>${escapeTelegramHtml(seller.name)}</b>!\n\n` +
+          `• <b>⚡ Instant Buy in Chat:</b> Auto-delivered digital items (${walletEnabled ? 'VietQR / MoMo / Core Wallet' : 'VietQR / MoMo'}).\n` +
+          `• <b>🛒 Store Mini App:</b> Physical items, variants, vouchers & full gallery.`);
     const text = notice ? `${notice}\n\n${baseText}` : baseText;
     await telegramSendMessage(botToken, tgChatId, text, buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled), fetchImpl);
   };
@@ -2516,14 +2516,14 @@ export async function processSellerTelegramUpdate(params: {
           `⚡ <b>Bot Chat (Auto-Code):</b> ${chatCount} items\n` +
           `🛒 <b>Store Mini App (Variants/Shipping):</b> ${miniCount} items\n` +
           `<i>Each button shows exactly where that product is purchased.</i>`
-        : `🛍️ <b>Danh mục ${escapeTelegramHtml(seller.name)}</b> (Trang ${currentPage + 1}/${totalPages})\n` +
-          `⚡ <b>Mua trực tiếp tại Chat (Giao mã tự động):</b> ${chatCount} món\n` +
-          `🛒 <b>Mua qua Gian hàng Mini App (Biến thể/Giao hàng):</b> ${miniCount} món\n` +
-          `<i>Mỗi sản phẩm đều ghi rõ kênh bán để bạn chọn nhanh.</i>`;
+        : `🛍️ <b>${escapeTelegramHtml(seller.name)} Catalog</b> (Page ${currentPage + 1}/${totalPages})\n` +
+          `⚡ <b>Instant Chat Checkout (Auto-Code):</b> ${chatCount} item(s)\n` +
+          `🛒 <b>Store Mini App (Variants/Shipping):</b> ${miniCount} item(s)\n` +
+          `<i>Each product indicates its sales channel for fast checkout.</i>`;
 
     const rows: any[][] = [
       [
-        { text: filter === 'all' ? (lang === 'en' ? '• All' : '• Tất cả') : (lang === 'en' ? 'All' : 'Tất cả'), callback_data: 'p:all:0' },
+        { text: filter === 'all' ? '• All' : 'All', callback_data: 'p:all:0' },
         { text: filter === 'chat' ? '• ⚡ Chat Bot' : '⚡ Chat Bot', callback_data: 'p:chat:0' },
         { text: filter === 'mini' ? '• 🛒 Mini App' : '🛒 Mini App', callback_data: 'p:mini:0' },
       ],
@@ -2539,7 +2539,7 @@ export async function processSellerTelegramUpdate(params: {
     if (slice.length === 0) {
       rows.push([
         {
-          text: lang === 'en' ? '🛒 Open Store Mini App' : '🛒 Mở Gian hàng Mini App',
+          text: '🛒 Open Store Mini App',
           web_app: { url: buildSellerMiniAppUrl(origin, seller.slug, lang) },
         },
       ]);
@@ -2547,7 +2547,7 @@ export async function processSellerTelegramUpdate(params: {
 
     const navRow: any[] = [];
     if (currentPage > 0) navRow.push({ text: '⬅️', callback_data: `p:${filter}:${currentPage - 1}` });
-    navRow.push({ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' });
+    navRow.push({ text: '🏠 Home', callback_data: 'm:home' });
     if (currentPage + 1 < totalPages) navRow.push({ text: '➡️', callback_data: `p:${filter}:${currentPage + 1}` });
     rows.push(navRow);
 
@@ -2561,7 +2561,7 @@ export async function processSellerTelegramUpdate(params: {
       await telegramSendMessage(
         botToken,
         tgChatId,
-        lang === 'en' ? '❌ Product is no longer available.' : '❌ Sản phẩm không còn tồn tại hoặc đã tạm ẩn.',
+        '❌ Product is no longer available.',
         buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
@@ -2593,7 +2593,7 @@ export async function processSellerTelegramUpdate(params: {
         if (sepayOk) {
           rows.push([
             {
-              text: lang === 'en' ? `🏦 Buy via VietQR SePay (${formatVnd(prod.price_core)})` : `🏦 Mua ngay bằng VietQR SePay (${formatVnd(prod.price_core)})`,
+              text: `🏦 Buy via VietQR SePay (${formatVnd(prod.price_core)})`,
               callback_data: `b:sepay:${prod.id}`,
             },
           ]);
@@ -2601,7 +2601,7 @@ export async function processSellerTelegramUpdate(params: {
         if (momoOk) {
           rows.push([
             {
-              text: lang === 'en' ? `💜 Buy via MoMo (${formatVnd(prod.price_core)})` : `💜 Mua ngay bằng MoMo (${formatVnd(prod.price_core)})`,
+              text: `💜 Buy via MoMo (${formatVnd(prod.price_core)})`,
               callback_data: `b:momo:${prod.id}`,
             },
           ]);
@@ -2609,7 +2609,7 @@ export async function processSellerTelegramUpdate(params: {
         if (uqrOk) {
           rows.push([
             {
-              text: lang === 'en' ? `🌐 Pay via Universal QR (${formatVnd(prod.price_core)})` : `🌐 Thanh toán Universal QR Quốc Tế (${formatVnd(prod.price_core)})`,
+              text: `🌐 Pay via Universal QR (${formatVnd(prod.price_core)})`,
               web_app: { url: miniAppProdUrl },
             },
           ]);
@@ -2617,13 +2617,13 @@ export async function processSellerTelegramUpdate(params: {
         if (walletEnabled && customer?.linked_member_id) {
           rows.push([
             {
-              text: lang === 'en' ? `💎 Pay with Core Wallet (${formatCoreLabel(prod.price_core)})` : `💎 Thanh toán Ví Core (${formatCoreLabel(prod.price_core)})`,
+              text: `💎 Pay with Core Wallet (${formatCoreLabel(prod.price_core)})`,
               callback_data: `b:core:${prod.id}`,
             },
           ]);
         }
       } else if (prod.real_stock <= 0 && !prod.is_affiliate) {
-        // Wave 2.3: Out-of-stock Restock Watch toggle ("🔔 Báo tôi khi có hàng")
+        // Wave 2.3: Out-of-stock Restock Watch toggle ("🔔 Notify Me When Back in Stock")
         const existingWatch = await db
           .prepare(
             `SELECT id, status FROM seller_telegram_stock_watches
@@ -2634,14 +2634,14 @@ export async function processSellerTelegramUpdate(params: {
         if (existingWatch?.status === 'ACTIVE') {
           rows.push([
             {
-              text: lang === 'en' ? '🔕 Cancel Restock Alert' : '🔕 Hủy nhắc khi có hàng',
+              text: '🔕 Cancel Restock Alert',
               callback_data: `w:off:${prod.id}`,
             },
           ]);
         } else {
           rows.push([
             {
-              text: lang === 'en' ? '🔔 Notify Me When Back in Stock' : '🔔 Báo tôi khi có hàng',
+              text: '🔔 Notify Me When Back in Stock',
               callback_data: `w:on:${prod.id}`,
             },
           ]);
@@ -2651,21 +2651,21 @@ export async function processSellerTelegramUpdate(params: {
 
     rows.push([
       {
-        text: lang === 'en' ? '🛒 Open Product in Store Mini App' : '🛒 Mở sản phẩm trong Gian hàng Mini App',
+        text: '🛒 Open Product in Store Mini App',
         web_app: { url: miniAppProdUrl },
       },
     ]);
     rows.push([
-      { text: lang === 'en' ? '⬅️ Back to Catalog' : '⬅️ Quay lại danh mục', callback_data: 'p:all:0' },
-      { text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' },
+      { text: '⬅️ Back to Catalog', callback_data: 'p:all:0' },
+      { text: '🏠 Home', callback_data: 'm:home' },
     ]);
 
     const descSnippet = prod.description ? `\n📝 ${escapeTelegramHtml(prod.description.slice(0, 220))}` : '';
     const detailHtml =
       `📦 <b>${escapeTelegramHtml(prod.name)}</b>\n` +
-      `💰 ${lang === 'en' ? 'Price' : 'Giá bán'}: <b>${escapeTelegramHtml(formatVnd(prod.price_core))}</b>\n` +
-      `📍 ${lang === 'en' ? 'Sales Channel' : 'Kênh bán'}: <b>${escapeTelegramHtml(channelLine)}</b>\n` +
-      `📊 ${lang === 'en' ? 'Stock' : 'Tồn kho'}: <b>${prod.real_stock}</b> · 🛡️ ${lang === 'en' ? 'Warranty' : 'Bảo hành'}: ${prod.warranty_hours}h` +
+      `💰 Price: <b>${escapeTelegramHtml(formatVnd(prod.price_core))}</b>\n` +
+      `📍 Sales Channel: <b>${escapeTelegramHtml(channelLine)}</b>\n` +
+      `📊 Stock: <b>${prod.real_stock}</b> · 🛡️ Warranty: ${prod.warranty_hours}h` +
       descSnippet;
 
     await telegramSendMessage(botToken, tgChatId, detailHtml, { inline_keyboard: rows }, fetchImpl);
@@ -2689,7 +2689,7 @@ export async function processSellerTelegramUpdate(params: {
       await telegramSendMessage(
         botToken,
         tgChatId,
-        lang === 'en' ? '📦 You have no orders in this shop yet.' : '📦 Bạn chưa có đơn hàng nào tại gian hàng này.',
+        '📦 You have no orders in this shop yet.',
         buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
@@ -2706,21 +2706,21 @@ export async function processSellerTelegramUpdate(params: {
       if (o.status === 'PAID' || o.status === 'DELIVERED') {
         buttons.push([
           { text: `🔑 ${o.order_code}`, callback_data: `r:${o.id}` },
-          { text: lang === 'en' ? '🛠️ Report Issue' : '🛠️ Báo lỗi', callback_data: `rp:${o.id}` },
+          { text: '🛠️ Report Issue', callback_data: `rp:${o.id}` },
         ]);
       } else if (o.status === 'COMPLETED' || o.status === 'REPORTED' || o.status === 'DISPUTED') {
         buttons.push([{ text: `🔑 ${o.order_code}`, callback_data: `r:${o.id}` }]);
       } else if (o.status === 'PENDING_PAYMENT') {
         buttons.push([
           { text: `🔄 ${o.order_code}`, callback_data: `r:${o.id}` },
-          { text: lang === 'en' ? '❌ Cancel' : '❌ Hủy đơn', callback_data: `x:${o.id}` },
+          { text: '❌ Cancel', callback_data: `x:${o.id}` },
         ]);
       }
     }
-    buttons.push([{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }]);
+    buttons.push([{ text: '🏠 Home', callback_data: 'm:home' }]);
 
     const html =
-      (lang === 'en' ? '📦 <b>Your Recent Bot Orders:</b>\n\n' : '📦 <b>Đơn hàng Bot gần đây của bạn:</b>\n\n') +
+      '📦 <b>Your Recent Bot Orders:</b>\n\n' +
       lines.join('\n');
     await telegramSendMessage(botToken, tgChatId, html, { inline_keyboard: buttons }, fetchImpl);
   };
@@ -2736,7 +2736,7 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          '❌ Không tìm thấy sản phẩm số hợp lệ thuộc gian hàng của bạn để nạp kho.',
+          '❌ No valid digital product found in your store to restock.',
           undefined,
           fetchImpl
         );
@@ -2757,18 +2757,18 @@ export async function processSellerTelegramUpdate(params: {
 
       const modeHint =
         mode === 'STOCK_BLOCK'
-          ? 'Gửi các khối nhiều dòng ngăn cách nhau bằng 1 dòng chứa dấu <code>|</code> hoặc <code>---</code>.'
-          : 'Gửi danh sách mã, <b>mỗi dòng 1 mã/tài khoản</b>.';
+          ? 'Send multi-line blocks separated by a line containing <code>|</code> or <code>---</code>.'
+          : 'Send a list of codes, <b>one code/account per line</b>.';
       await telegramSendMessage(
         botToken,
         tgChatId,
-        `📥 <b>Chế độ nhập kho nhanh (${mode === 'STOCK_BLOCK' ? 'Khối nhiều dòng' : 'Từng dòng'})</b>\n` +
-          `📦 Sản phẩm: <b>${escapeTelegramHtml(target.name)}</b> (Tồn hiện tại: <b>${target.real_stock}</b>)\n\n` +
+        `📥 <b>Quick Restock Mode (${mode === 'STOCK_BLOCK' ? 'Multi-line Blocks' : 'Line-by-Line'})</b>\n` +
+          `📦 Product: <b>${escapeTelegramHtml(target.name)}</b> (Current stock: <b>${target.real_stock}</b>)\n\n` +
           `${modeHint}\n` +
-          `• Tối đa <b>${OWNER_STOCK_MAX_ITEMS_PER_MSG}</b> mã mỗi tin nhắn (tự mã hóa AES-256-GCM & lọc trùng).\n` +
-          `• Phiên nhập kho tự hết hạn sau <b>10 phút</b>.`,
+          `• Up to <b>${OWNER_STOCK_MAX_ITEMS_PER_MSG}</b> codes per message (auto AES-256-GCM encrypted & deduplicated).\n` +
+          `• Restock session auto-expires in <b>10 minutes</b>.`,
         {
-          inline_keyboard: [[{ text: '❌ Hủy nhập kho', callback_data: 'st:cancel' }]],
+          inline_keyboard: [[{ text: '❌ Cancel Restock', callback_data: 'st:cancel' }]],
         },
         fetchImpl
       );
@@ -2779,7 +2779,7 @@ export async function processSellerTelegramUpdate(params: {
       await telegramSendMessage(
         botToken,
         tgChatId,
-        '📦 Gian hàng chưa có sản phẩm số nào để nạp kho qua Bot. Hãy tạo sản phẩm trong Kênh Người Bán trước.',
+        '📦 Your store has no digital products to restock via Bot yet. Create one in Seller Portal first.',
         undefined,
         fetchImpl
       );
@@ -2789,17 +2789,17 @@ export async function processSellerTelegramUpdate(params: {
     const modeCode = mode === 'STOCK_BLOCK' ? 'B' : 'L';
     const buttons: any[][] = autoVaultProducts.slice(0, 12).map((p) => [
       {
-        text: `${mode === 'STOCK_BLOCK' ? '🧱' : '📥'} ${p.name.slice(0, 32)} (tồn: ${p.real_stock})`,
+        text: `${mode === 'STOCK_BLOCK' ? '🧱' : '📥'} ${p.name.slice(0, 32)} (stock: ${p.real_stock})`,
         callback_data: `st:pick:${modeCode}:${p.id}`,
       },
     ]);
-    buttons.push([{ text: '❌ Đóng', callback_data: 'st:cancel' }]);
+    buttons.push([{ text: '❌ Close', callback_data: 'st:cancel' }]);
 
     await telegramSendMessage(
       botToken,
       tgChatId,
-      `🔐 <b>Nhập kho nhanh cho Chủ shop (${mode === 'STOCK_BLOCK' ? '/stock_block — Khối |' : '/stock — Từng dòng'})</b>\n` +
-        `Chọn sản phẩm bạn muốn nạp thêm mã kho ngay trong chat:`,
+      `🔐 <b>Owner Quick Restock (${mode === 'STOCK_BLOCK' ? '/stock_block — Block |' : '/stock — Line'})</b>\n` +
+        `Select a product to add codes directly in chat:`,
       { inline_keyboard: buttons },
       fetchImpl
     );
@@ -2815,7 +2815,7 @@ export async function processSellerTelegramUpdate(params: {
           await sendWelcome(
             lang === 'en'
               ? '⛔ Core Wallet linking is temporarily disabled while the Platform Wallet is turned off. You can still buy via VietQR / MoMo.'
-              : '⛔ Tính năng liên kết Ví Core đang tạm tắt do Ví Sàn tạm ngừng. Bạn vẫn có thể mua nhanh bằng VietQR / MoMo.'
+              : '⛔ Core Wallet linking is paused while Platform Wallet is disabled. You can still buy via VietQR / MoMo.'
           );
           return { handled: true, action: 'start_link_disabled_wallet_off' };
         }
@@ -2832,7 +2832,7 @@ export async function processSellerTelegramUpdate(params: {
           await sendWelcome(
             lang === 'en'
               ? '⚠️ Link token is invalid or expired. Please generate a fresh link from Universal Mall.'
-              : '⚠️ Mã liên kết đã hết hạn hoặc không hợp lệ. Vui lòng tạo lại mã mới trên Universal Mall.'
+              : '⚠️ Link token is invalid or expired. Please generate a new link token on Universal Mall.'
           );
           return { handled: true, action: 'start_link_expired' };
         }
@@ -2876,7 +2876,7 @@ export async function processSellerTelegramUpdate(params: {
           await sendWelcome(
             lang === 'en'
               ? '⚠️ Link token was already used or could not be bound. Please generate a fresh link.'
-              : '⚠️ Mã liên kết đã được dùng hoặc không thể gắn tài khoản. Vui lòng tạo lại mã mới.'
+              : '⚠️ Link token was already used or could not bind account. Please generate a new token.'
           );
           return { handled: true, action: 'start_link_expired' };
         }
@@ -2884,7 +2884,7 @@ export async function processSellerTelegramUpdate(params: {
         await sendWelcome(
           lang === 'en'
             ? '✅ <b>Universal Mall account linked!</b> You can now pay with your Core Wallet directly in this Bot.'
-            : '✅ <b>Liên kết tài khoản Universal Mall thành công!</b> Bạn đã có thể thanh toán nhanh bằng Ví Core ngay trong Bot.'
+            : '✅ <b>Universal Mall account linked!</b> You can now pay instantly with Core Wallet in this Bot.'
         );
         return { handled: true, action: 'start_link_success' };
       }
@@ -2907,7 +2907,7 @@ export async function processSellerTelegramUpdate(params: {
         .bind(lang, seller.id, tgUserId)
         .run()
         .catch(() => {});
-      await sendWelcome(lang === 'en' ? '🌐 Language switched to English.' : '🌐 Đã chuyển ngôn ngữ sang Tiếng Việt.');
+      await sendWelcome(lang === 'en' ? '🌐 Language switched to English.' : '🌐 Language preference updated.');
       return { handled: true, action: 'lang' };
     }
     if (text.startsWith('/unlink')) {
@@ -2923,7 +2923,7 @@ export async function processSellerTelegramUpdate(params: {
       await sendWelcome(
         lang === 'en'
           ? '🔓 Core Wallet unlinked from this Bot. You can still buy anytime via VietQR / MoMo.'
-          : '🔓 Đã hủy liên kết Ví Core khỏi Bot này. Bạn vẫn có thể mua nhanh bằng VietQR / MoMo.'
+          : '🔓 Unlinked Core Wallet from this Bot. You can still pay via VietQR / MoMo.'
       );
       return { handled: true, action: 'unlink' };
     }
@@ -2934,7 +2934,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⛔ Core Wallet linking is temporarily disabled while the Platform Wallet is turned off. Please pay via VietQR / MoMo.'
-            : '⛔ Liên kết Ví Core hiện đang tạm tắt do Ví Sàn tạm ngừng. Bạn vẫn có thể mua hàng nhanh bằng VietQR / MoMo.',
+            : '⛔ Core Wallet linking is disabled while Platform Wallet is paused. You can still check out via VietQR / MoMo.',
           buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
           fetchImpl
         );
@@ -2946,11 +2946,11 @@ export async function processSellerTelegramUpdate(params: {
         tgChatId,
         lang === 'en'
           ? `🔗 <b>Link Core Wallet</b>\nOpen the Store Mini App or log in at Universal Mall to generate a 1-time link for <b>@${escapeTelegramHtml(bot.bot_username)}</b>.\n\nCurrent status: <b>${customer?.linked_member_id ? 'Linked ✅' : 'Not linked (Guest VietQR/MoMo ready)'}</b>`
-          : `🔗 <b>Liên kết Ví Core Universal Mall</b>\nMở Gian hàng Mini App hoặc đăng nhập Universal Mall để tạo liên kết 1 lần với <b>@${escapeTelegramHtml(bot.bot_username)}</b>.\n\nTrạng thái hiện tại: <b>${customer?.linked_member_id ? 'Đã liên kết ✅' : 'Chưa liên kết (vẫn mua nhanh bằng VietQR/MoMo bình thường)'}</b>`,
+          : `🔗 <b>Link Universal Mall Core Wallet</b>\nOpen the Store Mini App or sign in on Universal Mall to create a one-time link with <b>@${escapeTelegramHtml(bot.bot_username)}</b>.\n\nCurrent status: <b>${customer?.linked_member_id ? 'Linked ✅' : 'Not linked (VietQR/MoMo guest checkout still works)'}</b>`,
         {
           inline_keyboard: [
-            [{ text: lang === 'en' ? '🛒 Open Store Mini App' : '🛒 Mở Gian hàng Mini App', web_app: { url: miniAppUrl } }],
-            [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+            [{ text: '🛒 Open Store Mini App', web_app: { url: miniAppUrl } }],
+            [{ text: '🏠 Home', callback_data: 'm:home' }],
           ],
         },
         fetchImpl
@@ -2963,10 +2963,10 @@ export async function processSellerTelegramUpdate(params: {
         ? '\n🔐 <i>Owner: /stock, /stock_block, /source_scan, /source_mode [approval|auto]</i>'
         : '';
       const supportHtml =
-        `💬 <b>${escapeTelegramHtml(seller.name)} — ${lang === 'en' ? 'Support & Warranty' : 'Hỗ trợ & Bảo hành'}</b>\n\n` +
+        `💬 <b>${escapeTelegramHtml(seller.name)} — Support & Warranty</b>\n\n` +
         (bot.support_contact ? `📞 ${lang === 'en' ? 'Support' : 'CSKH'}: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
-        (warranty ? `🛡️ ${lang === 'en' ? 'Warranty' : 'Bảo hành'}: ${escapeTelegramHtml(warranty)}\n` : '') +
-        (isSafeHttpsUrl(bot.channel_url) ? `📢 ${lang === 'en' ? 'Channel' : 'Kênh thông báo'}: ${escapeTelegramHtml(bot.channel_url)}\n` : '') +
+        (warranty ? `🛡️ Warranty: ${escapeTelegramHtml(warranty)}\n` : '') +
+        (isSafeHttpsUrl(bot.channel_url) ? `📢 Channel: ${escapeTelegramHtml(bot.channel_url)}\n` : '') +
         `\n<i>Commands: ${walletEnabled ? '/start, /shop, /orders, /link, /lang, /help' : '/start, /shop, /orders, /lang, /help'}</i>${ownerCmdHint}`;
       await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled), fetchImpl);
       return { handled: true, action: 'help' };
@@ -2980,7 +2980,7 @@ export async function processSellerTelegramUpdate(params: {
       return { handled: true, action: isBlock ? 'owner_stock_block_prompt' : 'owner_stock_prompt' };
     }
 
-    // Chặng 10B: Owner-only API Sourcing Bot commands (/source_scan & /source_mode)
+    // Phase 10B: Owner-only API Sourcing Bot commands (/source_scan & /source_mode)
     if (
       text === '/source_scan' ||
       text.startsWith('/source_scan ') ||
@@ -2993,7 +2993,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⛔ Owner-only command. Only the verified shop owner chat can run sourcing controls.'
-            : '⛔ Lệnh chỉ dành cho chủ gian hàng đã xác minh.',
+            : '⛔ This command is restricted to the verified store owner.',
           undefined,
           fetchImpl
         );
@@ -3011,7 +3011,7 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            `⚠️ Không thể quét nguồn hàng: ${escapeTelegramHtml(scanRes.error || scanRes.code || 'UNKNOWN_ERROR')}`,
+            `⚠️ Sourcing scan failed: ${escapeTelegramHtml(scanRes.error || scanRes.code || 'UNKNOWN_ERROR')}`,
             undefined,
             fetchImpl
           );
@@ -3020,10 +3020,10 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          `🛰️ <b>Quét nguồn hàng API hoàn tất</b>\n` +
-            `⚙️ Chế độ hiệu lực: <code>${escapeTelegramHtml(scanRes.effectiveMode)}</code>\n` +
-            `🔎 Đã quét: <b>${scanRes.scanned || 0}</b> | ⚡ Tự đăng: <b>${scanRes.autoPublished || 0}</b> | ⏳ Chờ duyệt: <b>${scanRes.queuedApproval || 0}</b>\n` +
-            `🛡️ Bỏ qua (Anti-Loss/Trần giá): <b>${scanRes.skippedGuard || 0}</b> | ♻️ Trùng cũ: <b>${scanRes.skippedExisting || 0}</b>`,
+          `🛰️ <b>API Sourcing Scan Completed</b>\n` +
+            `⚙️ Effective Mode: <code>${escapeTelegramHtml(scanRes.effectiveMode)}</code>\n` +
+            `🔎 Scanned: <b>${scanRes.scanned || 0}</b> | ⚡ Auto-Published: <b>${scanRes.autoPublished || 0}</b> | ⏳ Pending Approval: <b>${scanRes.queuedApproval || 0}</b>\n` +
+            `🛡️ Filtered (Anti-Loss/Price Cap): <b>${scanRes.skippedGuard || 0}</b> | ♻️ Existing: <b>${scanRes.skippedExisting || 0}</b>`,
           undefined,
           fetchImpl
         );
@@ -3036,7 +3036,7 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          '⚠️ Chưa cấu hình URL nguồn hàng API. Hãy vào Kênh Người Bán → Bot Telegram → Săn nguồn hàng API để cài đặt trước.',
+          '⚠️ API sourcing URL is not configured yet. Configure it in Seller Portal → Telegram Bot → API Sourcing first.',
           undefined,
           fetchImpl
         );
@@ -3046,8 +3046,8 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          `⚙️ Chế độ hiện tại: <code>${escapeTelegramHtml(existingCfg.publish_mode)}</code>\n` +
-            `Dùng <code>/source_mode approval</code> (duyệt tay trước khi đăng) hoặc <code>/source_mode auto</code> (tự động đăng).`,
+          `⚙️ Current Mode: <code>${escapeTelegramHtml(existingCfg.publish_mode)}</code>\n` +
+            `Use <code>/source_mode approval</code> (manual approval) or <code>/source_mode auto</code> (auto-publish).`,
           undefined,
           fetchImpl
         );
@@ -3065,7 +3065,7 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          `⛔ Không thể đổi chế độ: ${escapeTelegramHtml(updRes.error)}`,
+          `⛔ Unable to switch mode: ${escapeTelegramHtml(updRes.error)}`,
           undefined,
           fetchImpl
         );
@@ -3074,7 +3074,7 @@ export async function processSellerTelegramUpdate(params: {
       await telegramSendMessage(
         botToken,
         tgChatId,
-        `✅ Đã chuyển chế độ Bot săn nguồn hàng sang <b>${escapeTelegramHtml(updRes.config.publish_mode)}</b>.`,
+        `✅ Switched Sourcing Bot mode to <b>${escapeTelegramHtml(updRes.config.publish_mode)}</b>.`,
         undefined,
         fetchImpl
       );
@@ -3102,7 +3102,7 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            '⌛ Phiên nhập kho đã hết hạn (quá 10 phút). Gõ /stock hoặc /stock_block để mở phiên mới.',
+            '⌛ Restock session expired (over 10 minutes). Send /stock or /stock_block to start a new session.',
             undefined,
             fetchImpl
           );
@@ -3114,8 +3114,8 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            '⚠️ Không nhận diện được mã hợp lệ nào. Gửi lại danh sách mã hoặc bấm Hủy nhập kho.',
-            { inline_keyboard: [[{ text: '❌ Hủy nhập kho', callback_data: 'st:cancel' }]] },
+            '⚠️ No valid codes detected. Send the list again or tap Cancel Restock.',
+            { inline_keyboard: [[{ text: '❌ Cancel Restock', callback_data: 'st:cancel' }]] },
             fetchImpl
           );
           return { handled: true, action: 'owner_stock_empty' };
@@ -3124,8 +3124,8 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            `⚠️ Mỗi tin nhắn nhập kho qua Bot tối đa <b>${OWNER_STOCK_MAX_ITEMS_PER_MSG}</b> mã (bạn vừa gửi ${parsed.items.length} mã). Hãy chia nhỏ tin nhắn hoặc dùng Kênh Người Bán (tối đa 1.000 mã/lần).`,
-            { inline_keyboard: [[{ text: '❌ Hủy nhập kho', callback_data: 'st:cancel' }]] },
+            `⚠️ Bot restock accepts up to <b>${OWNER_STOCK_MAX_ITEMS_PER_MSG}</b> codes per message (you sent ${parsed.items.length}). Split your message or use Seller Portal (up to 1,000/batch).`,
+            { inline_keyboard: [[{ text: '❌ Cancel Restock', callback_data: 'st:cancel' }]] },
             fetchImpl
           );
           return { handled: true, action: 'owner_stock_over_limit' };
@@ -3136,7 +3136,7 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            '❌ Máy chủ chưa cấu hình khóa mã hóa kho mã (MARKETPLACE_CODE_KEY). Không thể nhập kho lúc này.',
+            '❌ Server is missing code vault encryption key (MARKETPLACE_CODE_KEY). Cannot restock right now.',
             undefined,
             fetchImpl
           );
@@ -3164,7 +3164,7 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            '❌ Sản phẩm mục tiêu không còn hợp lệ (chỉ hỗ trợ sản phẩm số giao tự động AUTO_VAULT).',
+            '❌ Target product is no longer eligible (only AUTO_VAULT digital products are supported).',
             undefined,
             fetchImpl
           );
@@ -3282,13 +3282,13 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          `✅ <b>Nhập kho thành công!</b>\n` +
-            `📦 Sản phẩm: <b>${escapeTelegramHtml(targetProd.name)}</b>\n` +
-            `➕ Đã thêm mới: <b>${addedCount}</b> mã\n` +
-            `♻️ Bỏ qua trùng lặp: <b>${duplicateCount}</b> mã` +
-            (parsed.skippedTooLong > 0 ? `\n⚠️ Bỏ qua quá dài (>2000 ký tự): <b>${parsed.skippedTooLong}</b>` : '') +
-            `\n📊 Tồn kho hiện tại: <b>${newStock}</b>` +
-            (restockNotified > 0 ? `\n🔔 Đã báo có hàng lại cho <b>${restockNotified}</b> khách đang chờ.` : ''),
+          `✅ <b>Restock Successful!</b>\n` +
+            `📦 Product: <b>${escapeTelegramHtml(targetProd.name)}</b>\n` +
+            `➕ Added: <b>${addedCount}</b> code(s)\n` +
+            `♻️ Duplicates skipped: <b>${duplicateCount}</b> code(s)` +
+            (parsed.skippedTooLong > 0 ? `\n⚠️ Skipped too long (>2000 chars): <b>${parsed.skippedTooLong}</b>` : '') +
+            `\n📊 Current Stock: <b>${newStock}</b>` +
+            (restockNotified > 0 ? `\n🔔 Notified <b>${restockNotified}</b> waiting customer(s).` : ''),
           undefined,
           fetchImpl
         );
@@ -3308,7 +3308,7 @@ export async function processSellerTelegramUpdate(params: {
       await telegramAnswerCallbackQuery(botToken, cbId, undefined, false, fetchImpl).catch(() => {});
     }
 
-    // Chặng 10B: Owner-only sourcing candidate approve/reject callbacks (src_ok:<id> | src_no:<id>)
+    // Phase 10B: Owner-only sourcing candidate approve/reject callbacks (src_ok:<id> | src_no:<id>)
     if (data.startsWith('src_ok:') || data.startsWith('src_no:')) {
       if (!isVerifiedOwnerPrivateChat) {
         await telegramSendMessage(
@@ -3316,7 +3316,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⛔ Owner-only action. Only the verified shop owner can approve or reject sourcing items.'
-            : '⛔ Thao tác chỉ dành cho chủ gian hàng đã xác minh.',
+            : '⛔ Action is restricted to the verified store owner.',
           undefined,
           fetchImpl
         );
@@ -3335,8 +3335,8 @@ export async function processSellerTelegramUpdate(params: {
           botToken,
           tgChatId,
           decRes.alreadyProcessed
-            ? `ℹ️ Sản phẩm ứng viên <code>${escapeTelegramHtml(candidateId)}</code> đã được xử lý trước đó.`
-            : `❌ Không thể xử lý ứng viên: ${escapeTelegramHtml(decRes.error)}`,
+            ? `ℹ️ Candidate <code>${escapeTelegramHtml(candidateId)}</code> was already processed.`
+            : `❌ Failed to process candidate: ${escapeTelegramHtml(decRes.error)}`,
           undefined,
           fetchImpl
         );
@@ -3349,10 +3349,10 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          `✅ <b>Đã duyệt & đăng lên gian hàng qua MCP!</b>\n` +
+          `✅ <b>Approved & Published to Store via MCP!</b>\n` +
             `📦 <b>${escapeTelegramHtml(decRes.title || candidateId)}</b>\n` +
             `🆔 Product ID: <code>${escapeTelegramHtml(decRes.productId || '')}</code>\n` +
-            `🔑 Mã kho đã đồng bộ: <b>${decRes.insertedCodes || 0}</b>`,
+            `🔑 Synced vault codes: <b>${decRes.insertedCodes || 0}</b>`,
           undefined,
           fetchImpl
         );
@@ -3361,7 +3361,7 @@ export async function processSellerTelegramUpdate(params: {
       await telegramSendMessage(
         botToken,
         tgChatId,
-        `🗑️ Đã bỏ qua sản phẩm ứng viên <b>${escapeTelegramHtml(decRes.title || candidateId)}</b>.`,
+        `🗑️ Rejected sourcing candidate <b>${escapeTelegramHtml(decRes.title || candidateId)}</b>.`,
         undefined,
         fetchImpl
       );
@@ -3379,7 +3379,7 @@ export async function processSellerTelegramUpdate(params: {
         .bind(lang, seller.id, tgUserId)
         .run()
         .catch(() => {});
-      await sendWelcome(lang === 'en' ? '🌐 Switched to English.' : '🌐 Đã chuyển sang Tiếng Việt.');
+      await sendWelcome(lang === 'en' ? '🌐 Switched to English.' : '🌐 Language preference updated.');
       return { handled: true, action: 'cb_lang' };
     }
     if (data === 'o:list') {
@@ -3389,10 +3389,10 @@ export async function processSellerTelegramUpdate(params: {
     if (data === 'h:support') {
       const warranty = lang === 'en' ? bot.warranty_note_en || bot.warranty_note_vi : bot.warranty_note_vi || bot.warranty_note_en;
       const supportHtml =
-        `💬 <b>${escapeTelegramHtml(seller.name)} — ${lang === 'en' ? 'Support & Warranty' : 'Hỗ trợ & Bảo hành'}</b>\n\n` +
-        (bot.support_contact ? `📞 ${lang === 'en' ? 'Contact' : 'Liên hệ'}: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
-        (warranty ? `🛡️ ${lang === 'en' ? 'Policy' : 'Chính sách'}: ${escapeTelegramHtml(warranty)}\n` : '') +
-        (isSafeHttpsUrl(bot.channel_url) ? `📢 ${lang === 'en' ? 'Channel' : 'Kênh'}: ${escapeTelegramHtml(bot.channel_url)}` : '');
+        `💬 <b>${escapeTelegramHtml(seller.name)} — Support & Warranty</b>\n\n` +
+        (bot.support_contact ? `📞 Contact: ${escapeTelegramHtml(bot.support_contact)}\n` : '') +
+        (warranty ? `🛡️ Policy: ${escapeTelegramHtml(warranty)}\n` : '') +
+        (isSafeHttpsUrl(bot.channel_url) ? `📢 Channel: ${escapeTelegramHtml(bot.channel_url)}` : '');
       await telegramSendMessage(botToken, tgChatId, supportHtml, buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled), fetchImpl);
       return { handled: true, action: 'cb_support' };
     }
@@ -3403,7 +3403,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⛔ Core Wallet linking is currently disabled while the Platform Wallet is turned off. You can pay directly with VietQR / MoMo.'
-            : '⛔ Chức năng liên kết Ví Core hiện đang tạm tắt do Ví Sàn tạm ngừng. Vui lòng thanh toán trực tiếp qua VietQR / MoMo.',
+            : '⛔ Core Wallet linking is paused while Platform Wallet is disabled. Please pay directly via VietQR / MoMo.',
           buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
           fetchImpl
         );
@@ -3415,11 +3415,11 @@ export async function processSellerTelegramUpdate(params: {
         tgChatId,
         lang === 'en'
           ? `🔗 <b>Core Wallet Status:</b> ${customer?.linked_member_id ? 'Linked ✅' : 'Guest Mode (VietQR / MoMo ready)'}\nTo link your Universal Mall Core Wallet, sign in on the web store and create a 1-time bot link.`
-          : `🔗 <b>Trạng thái Ví Core:</b> ${customer?.linked_member_id ? 'Đã liên kết ✅' : 'Chế độ Khách nhanh (mua ngay bằng VietQR / MoMo)'}\nĐể dùng Ví Core, hãy đăng nhập Universal Mall và tạo liên kết 1 lần cho Bot này.`,
+          : `🔗 <b>Core Wallet Status:</b> ${customer?.linked_member_id ? 'Linked ✅' : 'Guest Mode (instant checkout via VietQR / MoMo)'}\nTo use Core Wallet, sign in on Universal Mall and create a one-time link for this Bot.`,
         {
           inline_keyboard: [
-            [{ text: lang === 'en' ? '🛒 Open Store Mini App' : '🛒 Mở Gian hàng Mini App', web_app: { url: miniAppUrl } }],
-            [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+            [{ text: '🛒 Open Store Mini App', web_app: { url: miniAppUrl } }],
+            [{ text: '🏠 Home', callback_data: 'm:home' }],
           ],
         },
         fetchImpl
@@ -3444,7 +3444,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⛔ Core Wallet payment is temporarily disabled. Please pay via VietQR SePay or MoMo.'
-            : '⛔ Thanh toán Ví Core hiện đang tạm tắt. Vui lòng chọn VietQR SePay hoặc MoMo.',
+            : '⛔ Core Wallet checkout is temporarily disabled. Please select VietQR SePay or MoMo.',
           buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
           fetchImpl
         );
@@ -3455,7 +3455,7 @@ export async function processSellerTelegramUpdate(params: {
       const products = await listSellerProductsWithTelegramChannels(db, seller.id);
       const prod = products.find((p) => p.id === prodId && p.channel_mode === 'BOT_CHAT_DIRECT');
       if (!prod) {
-        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Product unavailable.' : '❌ Sản phẩm không khả dụng.', undefined, fetchImpl);
+        await telegramSendMessage(botToken, tgChatId, '❌ Product unavailable.', undefined, fetchImpl);
         return { handled: true, action: 'cb_core_missing' };
       }
       const tapNonce = Array.from(crypto.getRandomValues(new Uint8Array(3)))
@@ -3466,11 +3466,11 @@ export async function processSellerTelegramUpdate(params: {
         tgChatId,
         lang === 'en'
           ? `💎 <b>Confirm Core Wallet Payment</b>\n\n📦 Product: <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Deduct: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b>\n\nTap Confirm to pay and receive your code instantly.`
-          : `💎 <b>Xác nhận thanh toán bằng Ví Core</b>\n\n📦 Sản phẩm: <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Số tiền trừ ví: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b>\n\nBấm Xác nhận để trừ ví và nhận mã ngay lập tức.`,
+          : `💎 <b>Confirm Core Wallet Payment</b>\n\n📦 Product: <b>${escapeTelegramHtml(prod.name)}</b>\n💰 Debit Amount: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b>\n\nTap Confirm to deduct from Core Wallet and receive your code instantly.`,
         {
           inline_keyboard: [
-            [{ text: lang === 'en' ? `✅ Confirm (-${formatCoreLabel(prod.price_core)})` : `✅ Xác nhận trừ ${formatCoreLabel(prod.price_core)}`, callback_data: `c:core:${prod.id}:${prod.price_core}:${tapNonce}` }],
-            [{ text: lang === 'en' ? '❌ Cancel' : '❌ Hủy bỏ', callback_data: `i:${prod.id}` }],
+            [{ text: `✅ Confirm (-${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}:${tapNonce}` }],
+            [{ text: '❌ Cancel', callback_data: `i:${prod.id}` }],
           ],
         },
         fetchImpl
@@ -3485,7 +3485,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? '⛔ Core Wallet payment is temporarily disabled. Please pay via VietQR SePay or MoMo.'
-            : '⛔ Thanh toán Ví Core hiện đang tạm tắt. Vui lòng chọn VietQR SePay hoặc MoMo.',
+            : '⛔ Core Wallet checkout is temporarily disabled. Please select VietQR SePay or MoMo.',
           buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
           fetchImpl
         );
@@ -3547,7 +3547,7 @@ export async function processSellerTelegramUpdate(params: {
       const products = await listSellerProductsWithTelegramChannels(db, seller.id);
       const prod = products.find((p) => p.id === prodId);
       if (!prod) {
-        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Product unavailable.' : '❌ Sản phẩm không khả dụng.', undefined, fetchImpl);
+        await telegramSendMessage(botToken, tgChatId, '❌ Product unavailable.', undefined, fetchImpl);
         return { handled: true, action: 'cb_buy_missing' };
       }
       if (isCore && expectedCorePrice !== null && prod.price_core !== expectedCorePrice) {
@@ -3559,11 +3559,11 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `⚠️ <b>Price Changed!</b>\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\nNew price: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b> (was ${escapeTelegramHtml(formatCoreLabel(expectedCorePrice))}).\nPlease re-confirm before paying.`
-            : `⚠️ <b>Giá sản phẩm vừa thay đổi!</b>\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\nGiá mới: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b> (trước đó: ${escapeTelegramHtml(formatCoreLabel(expectedCorePrice))}).\nVui lòng xác nhận lại nếu bạn vẫn muốn mua.`,
+            : `⚠️ <b>Product Price Updated!</b>\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\nNew Price: <b>${escapeTelegramHtml(formatCoreLabel(prod.price_core))}</b> (previous: ${escapeTelegramHtml(formatCoreLabel(expectedCorePrice))}).\nPlease confirm again if you still want to buy.`,
           {
             inline_keyboard: [
-              [{ text: lang === 'en' ? `✅ Confirm New Price (-${formatCoreLabel(prod.price_core)})` : `✅ Xác nhận giá mới (${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}:${freshNonce}` }],
-              [{ text: lang === 'en' ? '❌ Cancel' : '❌ Hủy bỏ', callback_data: `i:${prod.id}` }],
+              [{ text: `✅ Confirm New Price (-${formatCoreLabel(prod.price_core)})`, callback_data: `c:core:${prod.id}:${prod.price_core}:${freshNonce}` }],
+              [{ text: '❌ Cancel', callback_data: `i:${prod.id}` }],
             ],
           },
           fetchImpl
@@ -3603,7 +3603,7 @@ export async function processSellerTelegramUpdate(params: {
         const html =
           lang === 'en'
             ? `✅ <b>Core Wallet Payment Successful!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n🔑 <b>Code:</b>\n<code>${escapeTelegramHtml(orderRes.deliveredCode)}</code>`
-            : `✅ <b>Thanh toán Ví Core thành công!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n🔑 <b>Mã sản phẩm của bạn:</b>\n<code>${escapeTelegramHtml(orderRes.deliveredCode)}</code>`;
+            : `✅ <b>Core Wallet Payment Confirmed!</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n🔑 <b>Your Product Code:</b>\n<code>${escapeTelegramHtml(orderRes.deliveredCode)}</code>`;
         await telegramSendMessage(
           botToken,
           tgChatId,
@@ -3612,12 +3612,12 @@ export async function processSellerTelegramUpdate(params: {
             inline_keyboard: [
               [
                 {
-                  text: lang === 'en' ? '🛠️ Report Issue / Support' : '🛠️ Báo lỗi / Hỗ trợ đơn',
+                  text: '🛠️ Report Issue / Support',
                   callback_data: `rp:${orderRes.orderId}`,
                 },
-                { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
+                { text: '📦 My Orders', callback_data: 'o:list' },
               ],
-              [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+              [{ text: '🏠 Home', callback_data: 'm:home' }],
             ],
           },
           fetchImpl
@@ -3629,17 +3629,17 @@ export async function processSellerTelegramUpdate(params: {
         const html =
           lang === 'en'
             ? `💜 <b>MoMo Payment Ready (Hold ${BOT_ORDER_HOLD_MINUTES} min)</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n💰 Amount: <b>${escapeTelegramHtml(formatVnd(orderRes.amountVnd))}</b>\n\nTap the button below to pay via MoMo. Your code will be sent here automatically.`
-            : `💜 <b>Đơn MoMo đã sẵn sàng (Giữ mã ${BOT_ORDER_HOLD_MINUTES} phút)</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n💰 Số tiền: <b>${escapeTelegramHtml(formatVnd(orderRes.amountVnd))}</b>\n\nBấm nút bên dưới để thanh toán MoMo. Bot sẽ tự gửi mã ngay khi nhận tiền.`;
+            : `💜 <b>MoMo Order Ready (Reserved for ${BOT_ORDER_HOLD_MINUTES}m)</b>\n\n📦 <b>${escapeTelegramHtml(prod.name)}</b>\n🧾 Order: <code>${escapeTelegramHtml(orderRes.orderCode)}</code>\n💰 Amount: <b>${escapeTelegramHtml(formatVnd(orderRes.amountVnd))}</b>\n\nTap below to pay via MoMo. The Bot will auto-deliver your code upon payment.`;
         await telegramSendMessage(
           botToken,
           tgChatId,
           html,
           {
             inline_keyboard: [
-              [{ text: lang === 'en' ? '💜 Pay with MoMo Now' : '💜 Thanh toán MoMo ngay', url: orderRes.momoPayUrl }],
+              [{ text: '💜 Pay with MoMo Now', url: orderRes.momoPayUrl }],
               [
-                { text: lang === 'en' ? '🔄 Check / Get Code' : '🔄 Kiểm tra / Nhận mã', callback_data: `r:${orderRes.orderId}` },
-                { text: lang === 'en' ? '❌ Cancel Order' : '❌ Hủy đơn chờ', callback_data: `x:${orderRes.orderId}` },
+                { text: '🔄 Check / Get Code', callback_data: `r:${orderRes.orderId}` },
+                { text: '❌ Cancel Order', callback_data: `x:${orderRes.orderId}` },
               ],
             ],
           },
@@ -3657,17 +3657,17 @@ export async function processSellerTelegramUpdate(params: {
               `🏛️ Bank: <b>${escapeTelegramHtml(orderRes.bankName || '')}</b> · Acc: <code>${escapeTelegramHtml(orderRes.accountNumber || '')}</code>\n` +
               `📝 Transfer Memo: <code>${escapeTelegramHtml(orderRes.groupCode || orderRes.orderCode)}</code>\n\n` +
               `<i>Your code will be delivered automatically in chat as soon as the transfer arrives.</i>`
-            : `🏦 <b>Quét VietQR thanh toán (Giữ mã ${BOT_ORDER_HOLD_MINUTES} phút)</b>\n` +
+            : `🏦 <b>Scan VietQR to Pay (Reserved for ${BOT_ORDER_HOLD_MINUTES}m)</b>\n` +
               `📦 <b>${escapeTelegramHtml(prod.name)}</b>\n` +
-              `💰 Số tiền: <b>${escapeTelegramHtml(formatVnd(orderRes.amountVnd))}</b>\n` +
-              `🏛️ Ngân hàng: <b>${escapeTelegramHtml(orderRes.bankName || '')}</b> · STK: <code>${escapeTelegramHtml(orderRes.accountNumber || '')}</code>\n` +
-              `📝 Nội dung CK: <code>${escapeTelegramHtml(orderRes.groupCode || orderRes.orderCode)}</code>\n\n` +
-              `<i>Chuyển đúng số tiền & nội dung — Bot sẽ tự động trả mã ngay vào chat trong vài giây.</i>`;
+              `💰 Amount: <b>${escapeTelegramHtml(formatVnd(orderRes.amountVnd))}</b>\n` +
+              `🏛️ Bank: <b>${escapeTelegramHtml(orderRes.bankName || '')}</b> · Account: <code>${escapeTelegramHtml(orderRes.accountNumber || '')}</code>\n` +
+              `📝 Transfer Note: <code>${escapeTelegramHtml(orderRes.groupCode || orderRes.orderCode)}</code>\n\n` +
+              `<i>Transfer the exact amount & note — the Bot will auto-deliver your code in seconds.</i>`;
         const markup = {
           inline_keyboard: [
             [
-              { text: lang === 'en' ? '🔄 Check Payment / Get Code' : '🔄 Kiểm tra / Nhận mã', callback_data: `r:${orderRes.orderId}` },
-              { text: lang === 'en' ? '❌ Cancel Order' : '❌ Hủy đơn chờ', callback_data: `x:${orderRes.orderId}` },
+              { text: '🔄 Check Payment / Get Code', callback_data: `r:${orderRes.orderId}` },
+              { text: '❌ Cancel Order', callback_data: `x:${orderRes.orderId}` },
             ],
           ],
         };
@@ -3687,10 +3687,10 @@ export async function processSellerTelegramUpdate(params: {
         cancelRes.cancelled
           ? lang === 'en'
             ? '✅ Pending order cancelled and reserved stock released.'
-            : '✅ Đã hủy đơn chờ thanh toán và giải phóng mã giữ chỗ.'
+            : '✅ Cancelled pending order and released reserved code.'
           : lang === 'en'
             ? 'ℹ️ Order is no longer pending cancellation.'
-            : 'ℹ️ Đơn hàng không còn ở trạng thái chờ thanh toán.',
+            : 'ℹ️ Order is no longer pending payment.',
         buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );
@@ -3711,7 +3711,7 @@ export async function processSellerTelegramUpdate(params: {
         .first<any>();
 
       if (!row) {
-        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Order not found.' : '❌ Không tìm thấy đơn hàng.', undefined, fetchImpl);
+        await telegramSendMessage(botToken, tgChatId, '❌ Order not found.', undefined, fetchImpl);
         return { handled: true, action: 'cb_recheck_missing' };
       }
 
@@ -3752,12 +3752,12 @@ export async function processSellerTelegramUpdate(params: {
                 inline_keyboard: [
                   [
                     {
-                      text: lang === 'en' ? '🛠️ Report Issue / Support' : '🛠️ Báo lỗi / Hỗ trợ đơn',
+                      text: '🛠️ Report Issue / Support',
                       callback_data: `rp:${row.id}`,
                     },
-                    { text: lang === 'en' ? '📦 My Orders' : '📦 Đơn hàng của tôi', callback_data: 'o:list' },
+                    { text: '📦 My Orders', callback_data: 'o:list' },
                   ],
-                  [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+                  [{ text: '🏠 Home', callback_data: 'm:home' }],
                 ],
               }
             : buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled);
@@ -3766,7 +3766,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Replacement Code)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`
-            : `🔑 <b>Đơn hàng ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Mã đổi mới)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`,
+            : `🔑 <b>Order ${escapeTelegramHtml(row.order_code)}</b>${row.replacement_code ? ' (Replacement)' : ''}\n📦 ${escapeTelegramHtml(row.product_name)}\n\n<code>${escapeTelegramHtml(displayCode)}</code>`,
           recallMarkup,
           fetchImpl
         );
@@ -3776,7 +3776,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `⏳ Order <code>${escapeTelegramHtml(row.order_code)}</code> is still waiting for payment confirmation.`
-            : `⏳ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> vẫn đang chờ xác nhận thanh toán. Hệ thống sẽ tự gửi mã ngay khi tiền về.`,
+            : `⏳ Order <code>${escapeTelegramHtml(row.order_code)}</code> is still awaiting payment confirmation. Your code will arrive automatically once settled.`,
           undefined,
           fetchImpl
         );
@@ -3786,7 +3786,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> status: <b>${escapeTelegramHtml(row.status)}</b>.`
-            : `ℹ️ Trạng thái đơn <code>${escapeTelegramHtml(row.order_code)}</code>: <b>${escapeTelegramHtml(row.status)}</b>.`,
+            : `ℹ️ Status for order <code>${escapeTelegramHtml(row.order_code)}</code>: <b>${escapeTelegramHtml(row.status)}</b>.`,
           undefined,
           fetchImpl
         );
@@ -3813,13 +3813,13 @@ export async function processSellerTelegramUpdate(params: {
           await telegramSendMessage(
             botToken,
             tgChatId,
-            '⚠️ Chưa đóng được phiên nhập kho nhanh do lỗi hệ thống. Vui lòng bấm Hủy lại sau ít phút.',
+            '⚠️ Failed to close quick restock session due to a system error. Please tap Cancel again shortly.',
             undefined,
             fetchImpl
           );
           return { handled: true, action: 'cb_owner_stock_cancel_failed' };
         }
-        await telegramSendMessage(botToken, tgChatId, '✅ Đã đóng phiên nhập kho nhanh.', undefined, fetchImpl);
+        await telegramSendMessage(botToken, tgChatId, '✅ Quick restock session closed.', undefined, fetchImpl);
         return { handled: true, action: 'cb_owner_stock_cancelled' };
       }
       const parts = data.split(':');
@@ -3839,7 +3839,7 @@ export async function processSellerTelegramUpdate(params: {
         await telegramSendMessage(
           botToken,
           tgChatId,
-          lang === 'en' ? '❌ Product is no longer available.' : '❌ Sản phẩm không còn khả dụng.',
+          '❌ Product is no longer available.',
           undefined,
           fetchImpl
         );
@@ -3860,8 +3860,8 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `🔕 Cancelled restock alert for <b>${escapeTelegramHtml(prod.name)}</b>.`
-            : `🔕 Đã hủy thông báo có hàng cho <b>${escapeTelegramHtml(prod.name)}</b>.`,
-          { inline_keyboard: [[{ text: lang === 'en' ? '⬅️ Back to Product' : '⬅️ Xem lại sản phẩm', callback_data: `i:${prod.id}` }]] },
+            : `🔕 Cancelled restock alert for <b>${escapeTelegramHtml(prod.name)}</b>.`,
+          { inline_keyboard: [[{ text: '⬅️ Back to Product', callback_data: `i:${prod.id}` }]] },
           fetchImpl
         );
         return { handled: true, action: 'cb_watch_off' };
@@ -3880,7 +3880,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `⚠️ You can watch up to ${MAX_ACTIVE_STOCK_WATCHES_PER_USER} out-of-stock products at a time in this shop.`
-            : `⚠️ Bạn chỉ có thể bật tối đa ${MAX_ACTIVE_STOCK_WATCHES_PER_USER} sản phẩm chờ hàng cùng lúc tại gian hàng này.`,
+            : `⚠️ You can watch at most ${MAX_ACTIVE_STOCK_WATCHES_PER_USER} out-of-stock products at a time in this store.`,
           undefined,
           fetchImpl
         );
@@ -3909,11 +3909,11 @@ export async function processSellerTelegramUpdate(params: {
         tgChatId,
         lang === 'en'
           ? `🔔 <b>Restock Alert Enabled!</b>\nWe will message you here as soon as <b>${escapeTelegramHtml(prod.name)}</b> is back in stock.`
-          : `🔔 <b>Đã bật nhắc có hàng!</b>\nBot sẽ nhắn tin ngay cho bạn khi <b>${escapeTelegramHtml(prod.name)}</b> được chủ shop nạp kho.`,
+          : `🔔 <b>Restock Alert Enabled!</b>\nYou will be notified immediately when <b>${escapeTelegramHtml(prod.name)}</b> is back in stock.`,
         {
           inline_keyboard: [
-            [{ text: lang === 'en' ? '🔕 Cancel Alert' : '🔕 Hủy nhắc', callback_data: `w:off:${prod.id}` }],
-            [{ text: lang === 'en' ? '🏠 Home' : '🏠 Menu chính', callback_data: 'm:home' }],
+            [{ text: '🔕 Cancel Alert', callback_data: `w:off:${prod.id}` }],
+            [{ text: '🏠 Home', callback_data: 'm:home' }],
           ],
         },
         fetchImpl
@@ -3937,7 +3937,7 @@ export async function processSellerTelegramUpdate(params: {
         .first<any>();
 
       if (!row) {
-        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Order not found.' : '❌ Không tìm thấy đơn hàng.', undefined, fetchImpl);
+        await telegramSendMessage(botToken, tgChatId, '❌ Order not found.', undefined, fetchImpl);
         return { handled: true, action: 'cb_report_missing' };
       }
       if (row.status === 'REPORTED' || row.status === 'DISPUTED') {
@@ -3946,7 +3946,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> already has an open issue report awaiting seller resolution.`
-            : `ℹ️ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã được ghi nhận báo lỗi và đang chờ chủ shop xử lý.`,
+            : `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> already has an open issue report awaiting seller resolution.`,
           undefined,
           fetchImpl
         );
@@ -3959,7 +3959,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> is in status <b>${escapeTelegramHtml(row.status)}</b> and cannot be auto-reported.${contactHint}`
-            : `ℹ️ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đang ở trạng thái <b>${escapeTelegramHtml(row.status)}</b> nên không thể gửi báo lỗi tự động.${contactHint}`,
+            : `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> is in status <b>${escapeTelegramHtml(row.status)}</b> and cannot submit an automated issue report.${contactHint}`,
           undefined,
           fetchImpl
         );
@@ -3975,7 +3975,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `⌛ Order <code>${escapeTelegramHtml(row.order_code)}</code> is past its ${warrantyHours}h automatic warranty window.${contactHint}`
-            : `⌛ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã quá hạn bảo hành tự động ${warrantyHours} giờ.${contactHint}`,
+            : `⌛ Order <code>${escapeTelegramHtml(row.order_code)}</code> has passed the ${warrantyHours}h automatic warranty window.${contactHint}`,
           undefined,
           fetchImpl
         );
@@ -3987,22 +3987,22 @@ export async function processSellerTelegramUpdate(params: {
         tgChatId,
         lang === 'en'
           ? `🛠️ <b>Report Issue — Order ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\nPlease select the issue reason to notify the shop owner immediately:`
-          : `🛠️ <b>Báo lỗi / Hỗ trợ — Đơn ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\nVui lòng chọn lý do sự cố để chuyển ngay cho chủ shop kiểm tra & đổi mã/hoàn tiền:`,
+          : `🛠️ <b>Report Issue — Order ${escapeTelegramHtml(row.order_code)}</b>\n📦 ${escapeTelegramHtml(row.product_name)}\n\nSelect the issue reason so the seller can inspect and replace or refund:`,
         {
           inline_keyboard: [
             [
               {
-                text: lang === 'en' ? '❌ Code Not Working / Wrong Code' : '❌ Mã không hoạt động / Sai mã',
+                text: '❌ Code Not Working / Wrong Code',
                 callback_data: `rpr:not_working:${row.id}`,
               },
             ],
             [
               {
-                text: lang === 'en' ? '⌛ Code Expired / Already Used' : '⌛ Mã đã hết hạn / Đã dùng',
+                text: '⌛ Code Expired / Already Used',
                 callback_data: `rpr:expired:${row.id}`,
               },
             ],
-            [{ text: lang === 'en' ? '⬅️ Back' : '⬅️ Quay lại', callback_data: `r:${row.id}` }],
+            [{ text: '⬅️ Back', callback_data: `r:${row.id}` }],
           ],
         },
         fetchImpl
@@ -4036,7 +4036,7 @@ export async function processSellerTelegramUpdate(params: {
         .first<any>();
 
       if (!row) {
-        await telegramSendMessage(botToken, tgChatId, lang === 'en' ? '❌ Order not found.' : '❌ Không tìm thấy đơn hàng.', undefined, fetchImpl);
+        await telegramSendMessage(botToken, tgChatId, '❌ Order not found.', undefined, fetchImpl);
         return { handled: true, action: 'cb_report_missing' };
       }
 
@@ -4050,7 +4050,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `⌛ Order <code>${escapeTelegramHtml(row.order_code)}</code> is past its ${warrantyHours}h automatic warranty window.${contactHint}`
-            : `⌛ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã quá hạn bảo hành tự động ${warrantyHours} giờ.${contactHint}`,
+            : `⌛ Order <code>${escapeTelegramHtml(row.order_code)}</code> has passed the ${warrantyHours}h automatic warranty window.${contactHint}`,
           undefined,
           fetchImpl
         );
@@ -4102,7 +4102,7 @@ export async function processSellerTelegramUpdate(params: {
           tgChatId,
           lang === 'en'
             ? `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> was already reported or is no longer eligible.`
-            : `ℹ️ Đơn <code>${escapeTelegramHtml(row.order_code)}</code> đã được báo lỗi trước đó hoặc không còn hợp lệ.`,
+            : `ℹ️ Order <code>${escapeTelegramHtml(row.order_code)}</code> was already reported or is no longer eligible.`,
           undefined,
           fetchImpl
         );
@@ -4131,16 +4131,16 @@ export async function processSellerTelegramUpdate(params: {
 
       // Notify verified shop owner chat immediately
       if (bot.owner_notify_chat_id) {
-        const reasonLabel = validReason === 'expired' ? 'Mã hết hạn / Đã dùng' : 'Mã không hoạt động / Sai mã';
+        const reasonLabel = validReason === 'expired' ? 'Code Expired / Already Used' : 'Code Not Working / Wrong Code';
         await telegramSendMessage(
           botToken,
           bot.owner_notify_chat_id,
-          `⚠️ <b>Khách báo lỗi đơn Bot Telegram!</b>\n` +
-            `🧾 Mã đơn: <code>${escapeTelegramHtml(row.order_code)}</code>\n` +
-            `📦 Sản phẩm: <b>${escapeTelegramHtml(row.product_name)}</b>\n` +
-            `❗ Lý do: <b>${reasonLabel}</b>\n` +
-            `👤 Khách: ${escapeTelegramHtml(tgUsername ? `@${tgUsername}` : tgFirstName || tgUserId)}\n\n` +
-            `<i>Vui lòng vào Kênh Người Bán để đổi mã mới hoặc hoàn tiền kịp thời.</i>`,
+          `⚠️ <b>Customer Reported a Telegram Bot Order Issue!</b>\n` +
+            `🧾 Order: <code>${escapeTelegramHtml(row.order_code)}</code>\n` +
+            `📦 Product: <b>${escapeTelegramHtml(row.product_name)}</b>\n` +
+            `❗ Reason: <b>${reasonLabel}</b>\n` +
+            `👤 Customer: ${escapeTelegramHtml(tgUsername ? `@${tgUsername}` : tgFirstName || tgUserId)}\n\n` +
+            `<i>Please open Seller Portal to issue a replacement code or refund promptly.</i>`,
           undefined,
           fetchImpl
         ).catch(() => {});
@@ -4149,14 +4149,14 @@ export async function processSellerTelegramUpdate(params: {
       const supportHint = bot.support_contact
         ? lang === 'en'
           ? `\n📞 Direct support: ${escapeTelegramHtml(bot.support_contact)}`
-          : `\n📞 CSKH trực tiếp: ${escapeTelegramHtml(bot.support_contact)}`
+          : `\n📞 Direct Support: ${escapeTelegramHtml(bot.support_contact)}`
         : '';
       await telegramSendMessage(
         botToken,
         tgChatId,
         lang === 'en'
           ? `✅ <b>Issue Report Submitted!</b>\n🧾 Order: <code>${escapeTelegramHtml(row.order_code)}</code>\nThe shop owner has been alerted to replace your code or issue a refund.${supportHint}`
-          : `✅ <b>Đã gửi báo lỗi thành công!</b>\n🧾 Mã đơn: <code>${escapeTelegramHtml(row.order_code)}</code>\nChủ shop đã nhận cảnh báo để kiểm tra, đổi mã mới hoặc hoàn tiền cho bạn.${supportHint}`,
+          : `✅ <b>Issue Report Submitted!</b>\n🧾 Order: <code>${escapeTelegramHtml(row.order_code)}</code>\nThe store owner has been notified to review, replace, or refund your order.${supportHint}`,
         buildMainMenuMarkup(origin, seller.slug, lang, walletEnabled),
         fetchImpl
       );

@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Router Quản trị Cổng Alipay Gian Hàng (/api/admin/seller-alipay/*)
+ * Admin Seller Alipay Gateway Router (/api/admin/seller-alipay/*)
  */
 export async function handleAdminSellerAlipayRequest(
   context: { request: Request; env: Env },
@@ -42,7 +42,7 @@ export async function handleAdminSellerAlipayRequest(
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_GATEWAYS_MANAGE).',
+          error: auth.error || 'Administrator permission required (SELLER_GATEWAYS_MANAGE).',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -182,7 +182,7 @@ export async function handleAdminSellerAlipayRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã cập nhật chính sách Cổng Alipay & tỷ giá FX toàn sàn.',
+          message: 'Updated platform-wide Alipay Gateway policy & FX rates.',
           policy: {
             direct_alipay_global_enabled: nextConfig.direct_alipay_global_enabled,
             alipay_estimated_fee_pct: nextConfig.alipay_estimated_fee_pct,
@@ -209,7 +209,7 @@ export async function handleAdminSellerAlipayRequest(
 
       if (!existing) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Gian hàng này chưa khởi tạo cấu hình Alipay riêng.' }),
+          JSON.stringify({ success: false, error: 'This store has not initialized a direct Alipay configuration.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -226,7 +226,7 @@ export async function handleAdminSellerAlipayRequest(
               updated_at = ?
           WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0
         `)
-          .bind(reason || 'Khóa khẩn cấp cổng Alipay bởi Quản trị viên', nowIso, targetSellerId)
+          .bind(reason || 'Emergency Alipay gateway lock by administrator', nowIso, targetSellerId)
           .run();
 
         const transitioned = Number(lockRes?.meta?.changes ?? lockRes?.changes ?? 0) > 0;
@@ -256,7 +256,7 @@ export async function handleAdminSellerAlipayRequest(
             entityId: targetSellerId,
             delta: -15,
             reasonCode: 'ALIPAY_ADMIN_LOCKED',
-            reasonText: reason ? `Khóa khẩn cấp cổng Direct Alipay: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct Alipay',
+            reasonText: reason ? `Emergency Direct Alipay gateway lock: ${reason}` : 'Administrator emergency locked Direct Alipay gateway',
             counterpartyId: '',
             refType: 'SELLER_ALIPAY',
             refId: targetSellerId,
@@ -294,8 +294,8 @@ export async function handleAdminSellerAlipayRequest(
         JSON.stringify({
           success: true,
           message: locked
-            ? `Đã khóa khẩn cấp cổng Alipay của gian hàng ${targetSellerId}.`
-            : `Đã mở khóa cổng Alipay cho gian hàng ${targetSellerId}.`,
+            ? `Emergency locked Alipay gateway for store ${targetSellerId}.`
+            : `Unlocked Alipay gateway for store ${targetSellerId}.`,
           seller_id: targetSellerId,
           admin_locked: locked,
           already_locked: locked ? duplicateLockSkipped : false,
@@ -308,7 +308,7 @@ export async function handleAdminSellerAlipayRequest(
     if (method === 'POST' && segments.length === 3 && segments[0] === 'transactions' && segments[2] === 'resolve') {
       const txId = decodeURIComponent(segments[1]);
       const body = (await request.json().catch(() => ({}))) as any;
-      const note = String(body.note || 'Quản trị viên xác nhận đã xử lý giao dịch Alipay').trim();
+      const note = String(body.note || 'Administrator confirmed Alipay transaction has been handled').trim();
 
       const txRow = await env.DB.prepare(
         'SELECT id, shop_id, gateway_trans_id, status FROM seller_alipay_transactions WHERE id = ? LIMIT 1'
@@ -317,7 +317,7 @@ export async function handleAdminSellerAlipayRequest(
         .first<any>();
       if (!txRow) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch Alipay.' }),
+          JSON.stringify({ success: false, error: 'Alipay transaction not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -340,13 +340,13 @@ export async function handleAdminSellerAlipayRequest(
       }).catch(() => {});
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã cập nhật trạng thái xử lý giao dịch Alipay.' }),
+        JSON.stringify({ success: true, message: 'Updated Alipay transaction resolution status.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Tuyến quản trị Alipay gian hàng không tồn tại.' }),
+      JSON.stringify({ success: false, error: 'Admin seller Alipay route not found.' }),
       { status: 404, headers: CORS_HEADERS }
     );
   } catch (err: any) {
@@ -357,7 +357,7 @@ export async function handleAdminSellerAlipayRequest(
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ quản trị Alipay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Admin seller Alipay server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * PUT /api/admin/crawler/sources/:id
- * Chỉnh sửa nguồn cào (bật/tắt, đổi URL, đổi tên)
+ * Update crawler source (toggle, change URL, rename)
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -49,7 +49,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CRAWLER_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: CRAWLER_MANAGE, GAMES_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -65,7 +65,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -87,7 +87,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const idx = sources.findIndex((s) => s.id === sourceId);
     if (idx === -1) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy nguồn cào với ID này' }),
+        JSON.stringify({ success: false, error: 'Crawler source not found with this ID' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -127,14 +127,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Cập nhật nguồn cào thành công.',
+        message: 'Updated crawler source successfully.',
         source: updated,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi cập nhật nguồn cào' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to update crawler source' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -142,7 +142,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/admin/crawler/sources/:id
- * Xóa nguồn cào
+ * Delete crawler source
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -159,7 +159,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CRAWLER_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: CRAWLER_MANAGE, GAMES_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -189,7 +189,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (sources.length === initialLength) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy nguồn cào với ID này' }),
+        JSON.stringify({ success: false, error: 'Crawler source not found with this ID' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -216,14 +216,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã xóa nguồn cào thành công.',
+        message: 'Deleted crawler source successfully.',
         deletedId: sourceId,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi xóa nguồn cào' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to delete crawler source' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -8,7 +8,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/vouchers/verify
- * Kiểm tra tính hợp lệ của Mã Giảm Giá Sàn (tối ưu sản phẩm số) trên GIÁ GỐC TRƯỚC GIẢM.
+ * Validate a Platform Voucher (digital-product optimized) against the original pre-discount price.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -16,7 +16,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -28,7 +28,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!code || typeof code !== 'string') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng cung cấp mã giảm giá cần kiểm tra.' }),
+        JSON.stringify({ success: false, message: 'Please provide a voucher code to verify.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -46,7 +46,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           valid: false,
-          message: result.error || 'Mã giảm giá không hợp lệ.',
+          message: result.error || 'Invalid voucher code.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -57,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         valid: true,
-        message: 'Áp dụng mã giảm giá sàn thành công!',
+        message: 'Platform voucher applied successfully!',
         data: {
           id: voucher.id,
           code: voucher.code,
@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi kiểm tra mã giảm giá.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error verifying voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

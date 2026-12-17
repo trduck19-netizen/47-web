@@ -1,4 +1,4 @@
--- Migration 0098: Đợt 4.5 — Seller Remote MCP Bridge (seller_mcp_endpoints + seller_mcp_call_logs)
+-- Migration 0098: Wave 4.5 — Seller Remote MCP Bridge (seller_mcp_endpoints + seller_mcp_call_logs)
 -- Strictly separate CREATE UNIQUE INDEX / CREATE INDEX after CREATE TABLE per ISSUE-410.
 -- NOTE: Do NOT place UNIQUE on seller_mcp_call_logs.idempotency_key (retries log multiple attempts).
 

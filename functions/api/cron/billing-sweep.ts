@@ -52,7 +52,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'SERVER_MISCONFIGURED',
-        error: 'Thiếu biến môi trường CRON_SECRET (>= 16 ký tự) cho tác vụ quét chu kỳ thanh toán (Fail-Closed).',
+        error: 'Missing CRON_SECRET environment variable (>= 16 characters) for billing sweep cron (Fail-Closed).',
       }),
       { status: 503, headers: CORS_HEADERS }
     );
@@ -66,14 +66,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   if (!supplied || !timingSafeEqualStr(supplied, configuredSecret)) {
     return new Response(
-      JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Sai hoặc thiếu CRON_SECRET.' }),
+      JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Invalid or missing CRON_SECRET.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
 
   if (!env.DB) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }),
+      JSON.stringify({ success: false, error: 'Database is not ready.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -259,7 +259,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     promoRetentionAudit = { ok: false, error: String(err?.message || 'Promo retention audit failed') };
   }
 
-  // 10. Universal QR Payment Intents Expiry Sweep (Chặng 8.3)
+  // 10. Universal QR Payment Intents Expiry Sweep (Phase 8.3)
   let universalQrSweep: Record<string, any> = { ok: true, expired_intents: 0 };
   try {
     universalQrSweep = await sweepExpiredUniversalQrIntents(env.DB, 100);
@@ -267,7 +267,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     universalQrSweep = { ok: false, expired_intents: 0, error: String(err?.message || 'Universal QR sweep failed') };
   }
 
-  // 11. Seller Pro SaaS Grace-Period Downgrade Sweep (Đợt P1 #4)
+  // 11. Seller Pro SaaS Grace-Period Downgrade Sweep (Wave P1 #4)
   let saasProDowngrade: Record<string, any> = { ok: true, downgraded_count: 0 };
   try {
     const res = await downgradeExpiredProSellers(env.DB);
@@ -285,7 +285,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   }
 
-  // 12. Contract SLA Dispute Breach Sweep (Chặng 5.2 / Đợt 3 P1-29)
+  // 12. Contract SLA Dispute Breach Sweep (Phase 5.2 / Wave 3 P1-29)
   let disputeSlaSweep: Record<string, any> = { ok: true, breached_count: 0 };
   try {
     const slaCols = await getCronTableCols(env.DB, 'seller_disputes');

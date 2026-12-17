@@ -61,13 +61,13 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
   await ensureTelegramSchema(env.DB);
 
   try {
-    // 1. Thống kê số user liên kết
+    // 1. Linked user statistics
     const linkedUserRes: any = await env.DB.prepare(
       "SELECT COUNT(*) as count FROM members WHERE telegram_chat_id IS NOT NULL AND telegram_chat_id != '' AND telegram_chat_id NOT LIKE 'web:%'"
     ).first();
     const totalLinkedUsers = linkedUserRes?.count || 0;
 
-    // 2. Thống kê số lượt theo dõi theo game (Top 20 game được theo dõi nhiều nhất)
+    // 2. Follow counts by game (Top 20 most followed games)
     const subsRes: any = await env.DB.prepare(`
       SELECT game_slug, COUNT(*) as count 
       FROM telegram_subscriptions 
@@ -77,7 +77,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     `).all();
     const subscriptionsByGame = subsRes.results || [];
 
-    // 3. Số DM đã gửi trong 7 ngày gần nhất
+    // 3. DMs sent in the last 7 days
     const dm7dRes: any = await env.DB.prepare(`
       SELECT COUNT(*) as count 
       FROM telegram_posted_log 
@@ -86,13 +86,13 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     `).first().catch(() => ({ count: 0 }));
     const totalDmSent7d = dm7dRes?.count || 0;
 
-    // 4. Số DM đang chờ trong telegram_pending_dm
+    // 4. Pending DMs in telegram_pending_dm
     const pendingDmRes: any = await env.DB.prepare(
       'SELECT COUNT(*) as count FROM telegram_pending_dm'
     ).first().catch(() => ({ count: 0 }));
     const totalPendingDm = pendingDmRes?.count || 0;
 
-    // 5. 20 bài đăng nhóm gần nhất
+    // 5. 20 most recent group posts
     const logsRes: any = await env.DB.prepare(`
       SELECT id, message_id, kind, ref_key, target, thread_id, content_snippet, posted_at 
       FROM telegram_posted_log 
@@ -102,7 +102,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     `).all();
     const recentPosts = logsRes.results || [];
 
-    // 6. 20 tin DM gần nhất (ẩn chat_id đầy đủ của người dùng)
+    // 6. 20 most recent DMs (masking full user chat_id)
     const dmLogsRes: any = await env.DB.prepare(`
       SELECT id, message_id, kind, ref_key, 
         CASE 
@@ -117,7 +117,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     `).all().catch(() => ({ results: [] }));
     const recentDms = dmLogsRes.results || [];
 
-    // 4. Lấy cấu hình kết nối Telegram (hợp nhất từ Cloudflare Env và D1 system_settings)
+    // 4. Load Telegram connection config (merged from Cloudflare Env and D1 system_settings)
     const effectiveConfig = await getEffectiveTelegramConfig(env);
     const botToken = effectiveConfig.bot_token;
 
@@ -135,8 +135,8 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
       bot_username: effectiveConfig.bot_username || null,
       group_link: effectiveConfig.group_link || null,
       admin_chat_id_configured: effectiveConfig.admin_chat_id
-        ? `Đã cấu hình (${effectiveConfig.admin_chat_id.slice(0, 4)}***)`
-        : 'Chưa cấu hình',
+        ? `Configured (${effectiveConfig.admin_chat_id.slice(0, 4)}***)`
+        : 'Not configured',
     };
 
     const rawConfig = {
@@ -212,13 +212,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const effectiveConfig = await getEffectiveTelegramConfig(env);
   const botToken = effectiveConfig.bot_token;
 
-  // ACTION 0: Lưu Cấu Hình Kết Nối Vào D1 Database (system_settings)
+  // ACTION 0: Save Telegram Connection Config to D1 Database (system_settings)
   if (action === 'save_config') {
     const cfg = body.config || {};
     const ok = await saveTelegramConfigToDb(env, cfg);
     if (!ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không thể lưu cấu hình vào cơ sở dữ liệu D1.' }),
+        JSON.stringify({ success: false, error: 'Unable to save configuration to D1 database.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -236,14 +236,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình kết nối Telegram thành công!',
+        message: 'Telegram connection configuration saved successfully!',
         webhook_result: webhookResult,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // ACTION 1: Gửi tin thử tới TELEGRAM_ADMIN_CHAT_ID (Tuyệt đối không gửi lên nhóm thật theo Mục 3.5)
+  // ACTION 1: Send test message to TELEGRAM_ADMIN_CHAT_ID (never send to live group per Section 3.5)
   if (action === 'send_test') {
     const adminChatId = effectiveConfig.admin_chat_id;
     if (!adminChatId) {
@@ -251,7 +251,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         JSON.stringify({
           success: false,
           error: 'admin_chat_id_missing',
-          message: 'Chưa cấu hình Chat ID cá nhân của quản trị viên (Admin Chat ID). Nút gửi thử chỉ cho phép gửi tới chat ID cá nhân.',
+          message: 'Admin personal Chat ID is not configured. Test messages may only be sent to the personal admin chat ID.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -262,7 +262,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         JSON.stringify({
           success: false,
           error: 'bot_token_missing',
-          message: 'Chưa cấu hình Telegram Bot Token.',
+          message: 'Telegram Bot Token is not configured.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -277,15 +277,15 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
           '',
           escHtml(customText),
           '',
-          `⏰ Thời gian: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+          `⏰ Time: ${new Date().toISOString()}`,
         ].join('\n')
       : [
-          `🧪 <b>[TEST] Tin Nhắn Thử Nghiệm Từ Quản Trị Viên ${escHtml(brand.brandName)}</b>`,
+          `🧪 <b>[TEST] Admin Test Message from ${escHtml(brand.brandName)}</b>`,
           '',
-          `Đây là tin nhắn kiểm tra kết nối hệ thống Telegram Bot với website ${escHtml(brand.brandName)} (universal-mall-shop.pages.dev).`,
-          `⏰ Thời gian: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
-          '✅ <b>Trạng thái:</b> Kết nối Telegram Bot hoạt động hoàn hảo!',
-          '📌 <i>Lưu ý: Bạn có thể tự xóa tin nhắn thử nghiệm này sau khi kiểm tra.</i>',
+          `This message verifies the Telegram Bot connection with ${escHtml(brand.brandName)} (universal-mall-shop.pages.dev).`,
+          `⏰ Time: ${new Date().toISOString()}`,
+          '✅ <b>Status:</b> Telegram Bot connection is working properly!',
+          '📌 <i>Note: You may delete this test message after verification.</i>',
         ].join('\n');
 
     const sendRes = await sendTelegramApiMessage(botToken, adminChatId, testMessage, { parse_mode: 'HTML' });
@@ -295,7 +295,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         JSON.stringify({
           success: false,
           error: sendRes.error,
-          message: `Lỗi gửi tin nhắn thử nghiệm tới admin: ${sendRes.error}`,
+          message: `Error sending test message to admin: ${sendRes.error}`,
         }),
         { status: 500, headers: CORS_HEADERS }
       );
@@ -315,7 +315,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã gửi tin nhắn thử nghiệm thành công tới TELEGRAM_ADMIN_CHAT_ID.',
+        message: 'Test message sent successfully to TELEGRAM_ADMIN_CHAT_ID.',
         message_id: messageId,
         target_chat_id: adminChatId,
       }),
@@ -323,11 +323,11 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     );
   }
 
-  // ACTION 2: Kích hoạt / Cập nhật Webhook (Mục 3.5)
+  // ACTION 2: Register / Update Webhook (Section 3.5)
   if (action === 'set_webhook') {
     if (!botToken) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chưa cấu hình TELEGRAM_BOT_TOKEN' }),
+        JSON.stringify({ success: false, error: 'TELEGRAM_BOT_TOKEN is not configured' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -346,7 +346,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       parsedWebhookUrl = new URL(customUrl);
     } catch {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_WEBHOOK_URL', error: 'URL Telegram Webhook không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_WEBHOOK_URL', error: 'Invalid Telegram Webhook URL.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -359,7 +359,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         JSON.stringify({
           success: false,
           code: 'INVALID_WEBHOOK_URL',
-          error: 'URL Telegram Webhook phải thuộc tên miền hợp lệ của sàn với đường dẫn /api/telegram/webhook (HTTPS).',
+          error: 'Telegram Webhook URL must use an authorized platform HTTPS domain with path /api/telegram/webhook.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -370,7 +370,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         JSON.stringify({
           success: false,
           code: 'MISSING_WEBHOOK_SECRET',
-          error: 'Thiếu webhook_secret (>= 16 ký tự). Vui lòng lưu cấu hình Telegram trước để hệ thống tự sinh secret an toàn rồi mới kích hoạt Webhook.',
+          error: 'Missing webhook_secret (>= 16 characters). Please save Telegram settings first to generate a secure secret before activating the Webhook.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -383,11 +383,11 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     });
   }
 
-  // ACTION 3: Tra cứu trạng thái Webhook hiện tại
+  // ACTION 3: Query current Webhook status
   if (action === 'get_webhook_info') {
     if (!botToken) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chưa cấu hình TELEGRAM_BOT_TOKEN' }),
+        JSON.stringify({ success: false, error: 'TELEGRAM_BOT_TOKEN is not configured' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -398,7 +398,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     });
   }
 
-  return new Response(JSON.stringify({ success: false, error: 'Hành động không hợp lệ' }), {
+  return new Response(JSON.stringify({ success: false, error: 'Invalid action' }), {
     status: 400,
     headers: CORS_HEADERS,
   });

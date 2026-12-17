@@ -27,7 +27,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Không có quyền cập nhật mã giảm giá.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'No permission to update vouchers.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -41,7 +41,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mã giảm giá không tồn tại.' }),
+        JSON.stringify({ success: false, error: 'Voucher not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const currentAdminStatus = String(existing.admin_status || 'PENDING').toUpperCase();
 
-    // Chỉ có toggle is_active hay sửa nội dung/điều kiện?
+    // Is this only toggling is_active or modifying voucher terms/conditions?
     const hasCoreEdit =
       body.title !== undefined ||
       body.description !== undefined ||
@@ -69,12 +69,12 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       body.usage_limit !== undefined;
 
     if (!hasCoreEdit && body.is_active !== undefined) {
-      // Bật/tắt trạng thái trên mã đã APPROVED -> giữ nguyên APPROVED; cấm tự bật nếu đang REJECTED/SUSPENDED
+      // Toggle active state on APPROVED vouchers -> preserve APPROVED; forbid self-enabling if REJECTED/SUSPENDED
       if (currentAdminStatus === 'REJECTED' || currentAdminStatus === 'SUSPENDED') {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Mã đang bị Admin từ chối hoặc khóa. Vui lòng chỉnh sửa nội dung và gửi duyệt lại.',
+            error: 'This voucher was rejected or suspended by Admin. Please update its details and resubmit for review.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -90,7 +90,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           success: true,
           is_active: nextActive,
           admin_status: currentAdminStatus,
-          message: nextActive ? 'Đã kích hoạt mã giảm giá.' : 'Đã tạm dừng mã giảm giá.',
+          message: nextActive ? 'Voucher activated.' : 'Voucher paused.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -115,13 +115,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       (nextDiscountType !== existing.discount_type || Number(nextDiscountValue) !== Number(existing.discount_value))
     ) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không thể thay đổi mức giảm khi mã đã có lượt sử dụng.' }),
+        JSON.stringify({ success: false, error: 'Cannot change discount value after the voucher has already been redeemed.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (nextDiscountType === 'PERCENT' && nextDiscountValue > policy.max_percent_discount) {
       return new Response(
-        JSON.stringify({ success: false, error: `Mức giảm % tối đa là ${policy.max_percent_discount}%.` }),
+        JSON.stringify({ success: false, error: `Maximum percentage discount is ${policy.max_percent_discount}%.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -184,7 +184,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const nextExpires = body.expires_at !== undefined ? (body.expires_at ? String(body.expires_at).trim() : null) : existing.expires_at;
     const nowIso = new Date().toISOString();
 
-    // Sửa mức giảm / điều kiện cốt lõi -> bắt buộc đưa về PENDING chờ Admin duyệt lại
+    // Changing discount or core conditions -> must reset status to PENDING for Admin re-approval
     await env.DB
       .prepare(`
         UPDATE seller_vouchers
@@ -242,13 +242,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         success: true,
         admin_status: 'PENDING',
         voucher: updated,
-        message: 'Đã cập nhật mã và gửi lại Admin phê duyệt.',
+        message: 'Voucher updated and resubmitted for Admin approval.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật mã giảm giá.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to update voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -261,7 +261,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Không có quyền xóa mã giảm giá.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'No permission to delete vouchers.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -274,7 +274,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!res?.meta?.changes) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mã giảm giá không tồn tại.' }),
+        JSON.stringify({ success: false, error: 'Voucher not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -283,7 +283,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(JSON.stringify({ success: true }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa mã giảm giá.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to delete voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

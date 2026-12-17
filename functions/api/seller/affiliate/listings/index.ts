@@ -16,20 +16,20 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/seller/affiliate/listings
- * Shop Gán xem danh sách các sản phẩm mình đã gán bán lại (Nhóm 2)
+ * Reseller lists all linked resale products (Group 2)
  */
 export async function onRequestGet(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const reseller = auth.seller;
@@ -61,27 +61,27 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       listings: result.results || []
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy danh sách listing.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to fetch listings.' }), { status: 500, headers: CORS_HEADERS });
   }
 }
 
 /**
  * POST /api/seller/affiliate/listings
- * Shop Gán gán sản phẩm của NCC sang gian hàng mình (Nhóm 2)
- * Thiết lập mức tăng, chế độ giá (FORMULA/LOCKED), hiển thị NCC, kiểm tra MAP và chặn tầng 2
+ * Reseller links a Supplier product to their store (Group 2)
+ * Configures markup, pricing mode (FORMULA/LOCKED), supplier attribution, MAP check, and tier-2 block
  */
 export async function onRequestPost(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Gian hàng không tồn tại hoặc chưa kích hoạt.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Store does not exist or is not activated.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const reseller = auth.seller;
@@ -91,7 +91,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     const mConfig = await getMarketplaceConfig(env.DB);
     if (!mConfig.affiliate_enabled) {
-      return new Response(JSON.stringify({ success: false, error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Inter-shop affiliate resale is currently disabled by an Administrator.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const body: any = await request.json().catch(() => ({}));
@@ -100,32 +100,32 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const markupType = body.markup_type === 'FIXED' ? 'FIXED' : 'PERCENT';
     const markupValue = Math.max(0, Number(body.markup_value) || 0);
     const priceMode = body.price_mode === 'LOCKED' ? 'LOCKED' : 'FORMULA';
-    const showSupplier = body.show_supplier === 0 ? 0 : 1; // Mặc định 1 (BẬT)
+    const showSupplier = body.show_supplier === 0 ? 0 : 1; // Default 1 (ON)
 
     if (markupType === 'PERCENT' && markupValue > mConfig.affiliate_max_markup_pct) {
       return new Response(JSON.stringify({
         success: false,
-        error: `Biên lợi nhuận phần trăm (${markupValue}%) vượt quá trần cho phép (${mConfig.affiliate_max_markup_pct}%).`,
+        error: `Percentage markup (${markupValue}%) exceeds the maximum allowed (${mConfig.affiliate_max_markup_pct}%).`,
         code: 'MAX_MARKUP_EXCEEDED'
       }), { status: 400, headers: CORS_HEADERS });
     }
 
     if (!partnershipId || !supplierProductId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu partnership_id hoặc supplier_product_id.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing partnership_id or supplier_product_id.' }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // 1. Kiểm tra quan hệ đối tác đã APPROVED
+    // 1. Verify partnership is APPROVED
     const partnership = await env.DB
       .prepare('SELECT id, supplier_seller_id, reseller_seller_id, status FROM seller_affiliate_partnerships WHERE id = ? AND reseller_seller_id = ? LIMIT 1')
       .bind(partnershipId, reseller.id)
       .first<any>();
 
     if (!partnership || partnership.status !== 'APPROVED') {
-      return new Response(JSON.stringify({ success: false, error: 'Liên kết đối tác không hợp lệ hoặc chưa được duyệt.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Partnership is invalid or not yet approved.' }), { status: 403, headers: CORS_HEADERS });
     }
 
-    // 2. Kiểm tra sản phẩm NCC:
-    // CHẶN GÁN TẦNG 2 TUYỆT ĐỐI (Single-tier guard): Sản phẩm phải là gốc (origin_product_id IS NULL)
+    // 2. Verify Supplier product:
+    // STRICT TIER-2 BLOCK (Single-tier guard): Product must be original (origin_product_id IS NULL)
     const origProduct = await env.DB
       .prepare(`
         SELECT * FROM seller_products 
@@ -139,12 +139,12 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       .first<any>();
 
     if (!origProduct) {
-      return new Response(JSON.stringify({ success: false, error: 'Sản phẩm này không tồn tại hoặc Nhà Cung Cấp chưa mở bán lại.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'This product does not exist or is not enabled for resale by the Supplier.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if ((origProduct.status && origProduct.status !== 'APPROVED') || Number(origProduct.is_paused || 0) === 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'SUPPLIER_DISABLED', error: 'Sản phẩm gốc hiện chưa được duyệt hoặc đang tạm ngưng bán.' }),
+        JSON.stringify({ success: false, code: 'SUPPLIER_DISABLED', error: 'The original product is not approved or is currently suspended.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -160,7 +160,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       Number(supSellerRow.is_vacation || 0) === 1
     ) {
       return new Response(
-        JSON.stringify({ success: false, code: 'SUPPLIER_DISABLED', error: 'Gian hàng Nhà Cung Cấp hiện không mở bán hoặc đang tạm nghỉ.' }),
+        JSON.stringify({ success: false, code: 'SUPPLIER_DISABLED', error: 'The Supplier store is currently inactive or on vacation.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -168,27 +168,27 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     if (origProduct.is_affiliate === 1 || origProduct.origin_product_id) {
       return new Response(JSON.stringify({
         success: false,
-        error: 'Sản phẩm này đã là listing gán từ shop khác. Sàn chỉ cho phép gán bán lại tối đa 1 tầng.',
+        error: 'This product is already a resale listing from another store. The platform only permits single-tier resale.',
         code: 'MULTI_TIER_RESELL_FORBIDDEN'
       }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // Chặn vòng lặp A -> B -> A
+    // Prevent loop A -> B -> A
     if (origProduct.seller_id === reseller.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Không thể gán sản phẩm của chính mình.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You cannot link your own product for resale.' }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // Kiểm tra xem đã gán sản phẩm này trước đó chưa
+    // Check if this product was already linked
     const existingListing = await env.DB
       .prepare("SELECT id FROM seller_affiliate_listings WHERE partnership_id = ? AND supplier_product_id = ? AND reseller_seller_id = ? AND status != 'HIDDEN' LIMIT 1")
       .bind(partnershipId, supplierProductId, reseller.id)
       .first<any>();
 
     if (existingListing) {
-      return new Response(JSON.stringify({ success: false, error: 'Sản phẩm này đã được gán vào gian hàng của bạn.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'This product is already linked to your store.' }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // 3. Tính toán giá bán & áp dụng MAP
+    // 3. Compute selling price & enforce MAP
     const basePrice = Number(origProduct.price_core) || 0;
     const mapPrice = Number(origProduct.resell_map_price) || 0;
     const isPhysical = String(origProduct.product_type || '').toLowerCase() === 'physical';
@@ -213,7 +213,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
         JSON.stringify({
           success: false,
           code: 'ANTI_LOSS_FORBIDDEN',
-          error: `Giá bán lại (${finalSellingPrice.toLocaleString('vi-VN')}đ) làm âm lợi nhuận hoặc thấp hơn giá vốn NCC (${basePrice.toLocaleString('vi-VN')}đ).`,
+          error: `Resale price (${finalSellingPrice.toLocaleString('vi-VN')} VND) results in negative margin or is below Supplier base cost (${basePrice.toLocaleString('vi-VN')} VND).`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -226,7 +226,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Giá bán lại (${finalSellingPrice.toLocaleString('vi-VN')}đ) vượt trần cho phép (${maxAllowedSellingPrice.toLocaleString('vi-VN')}đ theo biên lợi nhuận tối đa ${mConfig.affiliate_max_markup_pct}%).`,
+          error: `Resale price (${finalSellingPrice.toLocaleString('vi-VN')} VND) exceeds the allowed cap (${maxAllowedSellingPrice.toLocaleString('vi-VN')} VND based on max markup ${mConfig.affiliate_max_markup_pct}%).`,
           code: 'MAX_MARKUP_EXCEEDED',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -234,8 +234,8 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     }
     const lockedPrice = priceMode === 'LOCKED' ? finalSellingPrice : null;
 
-    // 4. Tạo bản ghi sản phẩm hiển thị trên gian hàng của Shop B (seller_products)
-    // KẾ THỪA 100% METADATA GỐC TỪ NCC (Không cho Shop B tự ý sửa)
+    // 4. Create product record displayed on Shop B (seller_products)
+    // INHERIT 100% OF ORIGINAL METADATA FROM SUPPLIER (Shop B cannot override)
     const resellerProductId = `prd_aff_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
@@ -286,7 +286,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       )
       .run();
 
-    // 5. Tạo bản ghi liên kết listing (seller_affiliate_listings)
+    // 5. Create affiliate listing link record (seller_affiliate_listings)
     const listingId = `sal_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
     await env.DB
       .prepare(`
@@ -315,14 +315,14 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     return new Response(JSON.stringify({
       success: true,
-      message: `Đã gán thành công sản phẩm "${origProduct.name}" vào gian hàng của bạn.`,
+      message: `Successfully linked product "${origProduct.name}" to your store.`,
       listing_id: listingId,
       reseller_product_id: resellerProductId,
       selling_price: finalSellingPrice,
       is_map_enforced: split.isMapEnforced,
-      warning: split.isMapEnforced ? `Giá bán được tự động điều chỉnh về mức giá sàn MAP (${mapPrice.toLocaleString('vi-VN')} đ) do Nhà Cung Cấp yêu cầu.` : null,
+      warning: split.isMapEnforced ? `Selling price was automatically adjusted to the Supplier MAP floor (${mapPrice.toLocaleString('vi-VN')} VND).` : null,
     }), { status: 201, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi gán sản phẩm.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to link product.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

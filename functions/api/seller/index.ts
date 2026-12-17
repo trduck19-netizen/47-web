@@ -80,7 +80,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Lấy thông tin gian hàng của thành viên hiện tại hoặc khóa API
+// GET: Fetch store profile for the current member or Store API key
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -99,7 +99,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     };
 
     if (!storeAuth.authorized || !storeAuth.seller) {
-      // Nếu là phiên web nhưng chưa có gian hàng -> trả has_seller: false để web hiển thị form mở gian hàng
+      // If authenticated via web session without a store yet -> return has_seller: false so the UI shows store registration
       if (storeAuth.authType === 'MEMBER_SESSION' && storeAuth.status === 404) {
         return new Response(
           JSON.stringify({
@@ -112,7 +112,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         );
       }
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API gian hàng hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid store API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -130,7 +130,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       if (refreshedSeller) seller = refreshedSeller;
     }
 
-    // Thống kê nhanh (§4) — gom vào 1 lượt song song/batch thay cho 5-7 RTT tuần tự
+    // Quick stats (§4) — executed in parallel/batch instead of 5-7 sequential RTTs
     const stmtTodayRev = env.DB
       .prepare(`
         SELECT COALESCE(SUM(price_core), 0) as total
@@ -332,13 +332,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Đăng ký mở gian hàng mới
+// POST: Register a new store
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -346,7 +346,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để đăng ký gian hàng.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to register a store.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -369,7 +369,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!name || name.trim().length < 3 || name.trim().length > 50) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tên gian hàng phải từ 3 đến 50 ký tự.' }),
+        JSON.stringify({ success: false, error: 'Store name must be between 3 and 50 characters.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -383,7 +383,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!cleanSlug || cleanSlug.length < 3 || cleanSlug.length > 50) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đường dẫn gian hàng (slug) không hợp lệ (3-50 ký tự thường, số, dấu gạch ngang).' }),
+        JSON.stringify({ success: false, error: 'Invalid store slug (3-50 lowercase letters, digits, or hyphens).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -401,8 +401,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ? String(payment_guarantee_policy).replace(/[<>]/g, '').trim().slice(0, 400)
       : null;
 
-    // 1. P1-10 (H2-3): Kiểm tra 1 shop / 1 member (gồm cả bản ghi đã xóa mềm / SUSPENDED)
-    // Cho phép nộp lại khi hồ sơ trước ở trạng thái REJECTED chưa xóa mềm, hoặc nâng cấp gian hàng mặc định DORMANT tại chỗ; mọi trạng thái khác trả 403.
+    // 1. P1-10 (H2-3): Enforce 1 store per member (including soft-deleted / SUSPENDED records)
+    // Allow resubmission if prior record is non-deleted REJECTED, or in-place upgrade from DORMANT; all other states return 403.
     const existingOwnShop = await env.DB
       .prepare('SELECT id, status, reject_reason, deleted_at FROM sellers WHERE owner_member_id = ? LIMIT 1')
       .bind(member.id)
@@ -415,12 +415,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (existingOwnShop.deleted_at || (ownStatus !== 'REJECTED' && ownStatus !== 'DORMANT')) {
         const reasonMsg =
           ownStatus === 'PENDING'
-            ? 'Hồ sơ gian hàng của bạn đang chờ quản trị viên duyệt.'
+            ? 'Your store application is awaiting administrator approval.'
             : ownStatus === 'TRIAL' || ownStatus === 'ACTIVE'
-              ? 'Mỗi thành viên chỉ được sở hữu 1 gian hàng duy nhất.'
+              ? 'Each member may own at most 1 store.'
               : ownStatus === 'SUSPENDED' || ownStatus === 'BANNED'
-                ? 'Gian hàng của bạn đang bị tạm khóa/đình chỉ, không thể tự mở khóa bằng đăng ký lại.'
-                : 'Không thể đăng ký lại gian hàng với trạng thái hiện tại.';
+                ? 'Your store is suspended and cannot be unlocked by re-registering.'
+                : 'Cannot re-register a store in its current status.';
         return new Response(
           JSON.stringify({
             success: false,
@@ -432,8 +432,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 2. P1-10 (H2-3): Kiểm tra trùng slug trên TOÀN BẢNG (kể cả deleted_at IS NOT NULL do UNIQUE(slug))
-    // và trùng tên trên các gian hàng đang hoạt động
+    // 2. P1-10 (H2-3): Check duplicate slug across the ENTIRE table (including deleted_at IS NOT NULL due to UNIQUE(slug))
+    // and duplicate store name across active stores
     const conflictCheck = await env.DB
       .prepare(
         `SELECT id FROM sellers
@@ -449,13 +449,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_SLUG_OR_NAME_CONFLICT',
-          error: 'Tên gian hàng hoặc đường dẫn (slug) đã được người khác sử dụng.',
+          error: 'Store name or URL slug is already in use by another seller.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Kiểm tra số tài khoản ngân hàng trùng nếu có nhập
+    // 3. Check duplicate bank account number if provided
     if (
       auth.authSource === 'USER_API_KEY' &&
       (cleanBankName || cleanBankAccount || cleanBankAccountName)
@@ -464,7 +464,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_OPERATION',
-          error: 'Thiết lập hoặc thay đổi tài khoản ngân hàng nhận tiền của gian hàng bắt buộc thực hiện trực tiếp trên phiên Web.',
+          error: 'Setting or changing the store payout bank account must be performed directly in an interactive web session.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -487,14 +487,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_BANK_ACCOUNT_CONFLICT',
-            error: 'Số tài khoản ngân hàng này đã được liên kết với một gian hàng khác.',
+            error: 'This bank account number is already linked to another store.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
     }
 
-    // Chặng 10B: Auto-Shop Anti-Spam Guard (reserved slugs, banned account, 24h IP/device velocity, soft risk)
+    // Phase 10B: Auto-Shop Anti-Spam Guard (reserved slugs, banned account, 24h IP/device velocity, soft risk)
     const onboardingGuard = await evaluateAutoShopOnboardingGuard({
       db: env.DB,
       request,
@@ -515,7 +515,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: onboardingGuard.blockCode || 'AUTO_SHOP_BLOCKED',
-          error: onboardingGuard.blockError || 'Yêu cầu mở gian hàng bị chặn bởi bộ lọc chống spam.',
+          error: onboardingGuard.blockError || 'Store registration was blocked by the anti-spam filter.',
           risk_score: onboardingGuard.riskScore,
           reasons: onboardingGuard.reasons,
         }),
@@ -680,7 +680,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_REGISTRATION_CONFLICT',
-            error: 'Thông tin đăng ký gian hàng (đường dẫn slug, tên shop, chủ sở hữu hoặc số tài khoản ngân hàng) bị trùng lặp hoặc thay đổi đồng thời.',
+            error: 'Store registration details (slug, store name, owner, or bank account) conflict with an existing or concurrent submission.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -969,12 +969,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         message:
           finalApprovalMode === 'AUTO'
-            ? `Gian hàng đã được tự động duyệt vào trạng thái ${finalStatus}.`
+            ? `Store was auto-approved into status ${finalStatus}.`
             : finalApprovalMode === 'AUTO_PROVISION_PROFILE'
-              ? 'Gian hàng đã được kích hoạt vào giai đoạn Dùng thử (TRIAL).'
+              ? 'Store has been activated in Trial mode (TRIAL).'
               : riskSync?.assessment?.held_pending
-                ? 'Hồ sơ gian hàng đã gửi và được tạm giữ để rà soát an toàn thanh toán.'
-                : 'Hồ sơ mở gian hàng đã được gửi và đang chờ duyệt.',
+                ? 'Store application submitted and held for payment safety review.'
+                : 'Store registration application submitted and pending review.',
         seller_id: sellerId,
         status: finalStatus,
         approval_mode: finalApprovalMode,
@@ -999,19 +999,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_REGISTRATION_CONFLICT',
-          error: 'Thông tin đăng ký gian hàng bị trùng lặp. Vui lòng kiểm tra lại đường dẫn (slug), tên shop hoặc số tài khoản.',
+          error: 'Duplicate store registration details. Please verify your slug, store name, or bank account number.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'SELLER_REGISTER_ERROR', error: 'Lỗi hệ thống khi xử lý đăng ký gian hàng.' }),
+      JSON.stringify({ success: false, code: 'SELLER_REGISTER_ERROR', error: 'System error while processing store registration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PUT: Cập nhật thông tin & trang trí gian hàng (tên shop, giờ hỗ trợ, chính sách, mô tả, avatar, cover, chủ đề bìa, thông báo ghim)
+// PUT: Update store info & branding (name, support hours, policy, description, avatar, cover, theme, pinned notice)
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -1019,7 +1019,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API gian hàng hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid store API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -1048,7 +1048,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       shop_categories,
     } = body;
 
-    // HARD-BLOCK BẢO MẬT: Khóa API cá nhân TUYỆT ĐỐI KHÔNG được thay đổi tài khoản ngân hàng nhận tiền của gian hàng
+    // SECURITY HARD-BLOCK: Personal API keys MUST NEVER modify the store payout bank account
     if (
       storeAuth.authSource === 'USER_API_KEY' &&
       ((bank_name !== undefined && String(bank_name || '').trim().length > 0) ||
@@ -1059,13 +1059,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_OPERATION',
-          error: 'Thay đổi tài khoản ngân hàng nhận tiền của gian hàng bắt buộc thực hiện trực tiếp trên phiên Web.',
+          error: 'Changing the store payout bank account must be performed directly in an interactive web session.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // BL-18: Cấm gian hàng đang BLOCKED / fraud_banned / đang chờ duyệt HIGH|BLOCKED tự đổi SĐT hoặc STK ngân hàng để tẩy điểm rủi ro
+    // BL-18: Prevent BLOCKED / fraud_banned / pending-review HIGH|BLOCKED stores from changing phone or bank account to evade risk scoring
     const reqPhoneTrim = contact_phone !== undefined ? String(contact_phone || '').trim() : '';
     const reqBankAcctTrim = bank_account !== undefined ? String(bank_account || '').trim() : '';
     const reqBankNameTrim = bank_name !== undefined ? String(bank_name || '').trim() : '';
@@ -1096,7 +1096,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'RISK_REVIEW_LOCKED_IDENTIFIERS',
-            error: 'Không thể thay đổi SĐT hoặc STK ngân hàng khi gian hàng đang bị chặn rủi ro hoặc đang chờ Quản trị viên xét duyệt.',
+            error: 'Cannot change phone number or bank account while the store is risk-blocked or pending Administrator review.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -1108,7 +1108,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const trimmedName = name.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
       if (trimmedName.length < 3 || trimmedName.length > 50) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Tên gian hàng phải từ 3 đến 50 ký tự.' }),
+          JSON.stringify({ success: false, error: 'Store name must be between 3 and 50 characters.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1118,7 +1118,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         .first<any>();
       if (dupName) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Tên gian hàng này đã được người khác sử dụng.' }),
+          JSON.stringify({ success: false, error: 'This store name is already taken.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -1336,8 +1336,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: riskSync?.assessment?.held_pending
-          ? 'Đã cập nhật thông tin nhưng gian hàng tạm chuyển Chờ duyệt để kiểm tra an toàn thanh toán.'
-          : 'Đã cập nhật thông tin và giao diện gian hàng thành công.',
+          ? 'Store info updated, and the store was temporarily moved to Pending Review for payment safety verification.'
+          : 'Store details and appearance updated successfully.',
         seller: enrichedUpdatedSeller,
         effective_quotas: resolveSellerEffectiveQuotas(
           mergedSeller,
@@ -1359,13 +1359,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PATCH: Bật/tắt chế độ nghỉ bán 1 chạm (§6.4)
+// PATCH: One-tap vacation mode toggle (§6.4)
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -1373,7 +1373,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API gian hàng hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid store API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -1392,13 +1392,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         is_vacation: vacationVal,
-        message: vacationVal === 1 ? 'Đã bật chế độ nghỉ bán. Toàn bộ sản phẩm sẽ tạm ẩn ngoài web khách.' : 'Đã tắt chế độ nghỉ bán. Gian hàng đã mở lại bình thường.',
+        message: vacationVal === 1 ? 'Vacation mode enabled. All products are temporarily hidden from the storefront.' : 'Vacation mode disabled. Your store is open for sales again.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

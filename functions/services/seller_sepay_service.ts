@@ -154,7 +154,7 @@ async function importFailClosedAesKey(secretKeyStr?: string): Promise<CryptoKey>
   if (cleanKey.length < 16) {
     throw new SellerSepayConfigError(
       'SERVER_MISCONFIGURED',
-      'Thiếu biến môi trường MARKETPLACE_CODE_KEY (>= 16 ký tự) để mã hóa bảo mật SePay API Token (Fail-Closed).',
+      'Missing MARKETPLACE_CODE_KEY environment variable (>= 16 chars) to encrypt SePay API Token (Fail-Closed).',
       503
     );
   }
@@ -165,7 +165,7 @@ async function importFailClosedAesKey(secretKeyStr?: string): Promise<CryptoKey>
 export async function encryptSellerSepayToken(plainToken: string, secretKeyStr?: string): Promise<string> {
   const clean = (plainToken || '').trim();
   if (!clean) {
-    throw new SellerSepayConfigError('INVALID_TOKEN', 'SePay API Token không được để trống.', 400);
+    throw new SellerSepayConfigError('INVALID_TOKEN', 'SePay API Token cannot be empty.', 400);
   }
   const key = await importFailClosedAesKey(secretKeyStr);
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -183,16 +183,16 @@ export async function encryptSellerSepayToken(plainToken: string, secretKeyStr?:
 
 export async function decryptSellerSepayToken(cipherText: string, secretKeyStr?: string): Promise<string> {
   if (!cipherText || !cipherText.startsWith('enc_sep_v1:')) {
-    throw new SellerSepayConfigError('INVALID_CIPHERTEXT', 'Định dạng token mã hóa không hợp lệ.', 400);
+    throw new SellerSepayConfigError('INVALID_CIPHERTEXT', 'Invalid encrypted token format.', 400);
   }
   const parts = cipherText.split(':');
   if (parts.length !== 3) {
-    throw new SellerSepayConfigError('INVALID_CIPHERTEXT', 'Cấu trúc mã hóa enc_sep_v1 không hợp lệ.', 400);
+    throw new SellerSepayConfigError('INVALID_CIPHERTEXT', 'Invalid enc_sep_v1 ciphertext structure.', 400);
   }
   const ivMatches = parts[1].match(/.{1,2}/g);
   const cipherMatches = parts[2].match(/.{1,2}/g);
   if (!ivMatches || !cipherMatches) {
-    throw new SellerSepayConfigError('INVALID_CIPHERTEXT', 'Dữ liệu hex mã hóa bị hỏng.', 400);
+    throw new SellerSepayConfigError('INVALID_CIPHERTEXT', 'Corrupted encrypted hex payload.', 400);
   }
   const key = await importFailClosedAesKey(secretKeyStr);
   const iv = new Uint8Array(ivMatches.map((h) => parseInt(h, 16)));
@@ -357,7 +357,7 @@ export async function fetchSepayBankAccounts(
 }> {
   const clean = (apiToken || '').trim();
   if (!clean) {
-    return { success: false, accounts: [], error: 'Thiếu SePay API Token.' };
+    return { success: false, accounts: [], error: 'Missing SePay API Token.' };
   }
   try {
     const controller = new AbortController();
@@ -376,7 +376,7 @@ export async function fetchSepayBankAccounts(
         success: false,
         accounts: [],
         httpStatus: res.status,
-        error: `SePay từ chối kết nối (HTTP ${res.status}). Vui lòng kiểm tra lại API Token.`,
+        error: `SePay rejected connection (HTTP ${res.status}). Please check your API Token.`,
       };
     }
     const json: any = await res.json().catch(() => ({}));
@@ -397,7 +397,7 @@ export async function fetchSepayBankAccounts(
     return {
       success: false,
       accounts: [],
-      error: err?.name === 'AbortError' ? 'Hết thời gian kết nối tới SePay (8 giây).' : (err?.message || 'Lỗi kết nối tới SePay.'),
+      error: err?.name === 'AbortError' ? 'Connection to SePay timed out (8 seconds).' : (err?.message || 'Failed to connect to SePay.'),
     };
   }
 }
@@ -520,7 +520,7 @@ export async function settleDirectSepayTransfer(
   const duplicateResult = (): DirectSepaySettleResult => ({
     success: true,
     status: 'DUPLICATE_IDEMPOTENT',
-    message: `Giao dịch ${sepayTxId} đã được xử lý trước đó cho gian hàng ${sellerId}.`,
+    message: `Transaction ${sepayTxId} has already been processed for store ${sellerId}.`,
     sepayTxId,
   });
   const existingTx = await findExistingTx();
@@ -548,7 +548,7 @@ export async function settleDirectSepayTransfer(
         accountNumber,
         amount,
         content,
-        `STK nhận (${accountNumber}) không khớp STK cấu hình của shop (${config.account_number}).`,
+        `Receiving account (${accountNumber}) does not match configured store account (${config.account_number}).`,
         nowIso
       )
       .run()
@@ -560,8 +560,8 @@ export async function settleDirectSepayTransfer(
         sellerId,
         eventType: 'payment_mismatch',
         webhookEventName: 'billing.payment_mismatch',
-        title: 'Sai số tài khoản nhận Direct SePay',
-        message: `Giao dịch ${sepayTxId} (+${amount.toLocaleString('vi-VN')}đ) đổ về STK ${accountNumber} không khớp STK cấu hình (${config.account_number}).`,
+        title: 'Direct SePay Receiving Account Mismatch',
+        message: `Transaction ${sepayTxId} (+${amount.toLocaleString('en-US')} VND) went to account ${accountNumber}, mismatching configured account (${config.account_number}).`,
         payloadData: {
           exception_code: 'ACCOUNT_MISMATCH',
           received_account: accountNumber,
@@ -575,7 +575,7 @@ export async function settleDirectSepayTransfer(
     return {
       success: true,
       status: 'ACCOUNT_MISMATCH',
-      message: `Số tài khoản nhận (${accountNumber}) không khớp với tài khoản đã cấu hình của gian hàng.`,
+      message: `Receiving account (${accountNumber}) does not match configured store account.`,
       sepayTxId,
     };
   }
@@ -711,12 +711,12 @@ export async function settleDirectSepayTransfer(
     await recordSellerTx({
       status: 'UNMATCHED',
       exceptionCode: 'UNMATCHED',
-      note: `Không tìm thấy đơn hàng khớp nội dung "${content}" của gian hàng này.`,
+      note: `No order found matching transfer note "${content}" for this store.`,
     });
     return {
       success: true,
       status: 'UNMATCHED',
-      message: 'Không tìm thấy đơn hàng tương ứng của gian hàng. Đã ghi vào nhật ký SePay gian hàng.',
+      message: 'No matching store order found. Logged in store SePay history.',
       sepayTxId,
     };
   }
@@ -736,12 +736,12 @@ export async function settleDirectSepayTransfer(
       parentOrderId,
       orderId: primaryOrder.id,
       buyerMemberId: buyerId,
-      note: `Khách chuyển khoản lặp lại (+${amount.toLocaleString('vi-VN')}đ) cho đơn đã hoàn tất. Chủ shop kiểm tra hoàn tiền ngân hàng cho khách.`,
+      note: `Duplicate bank transfer (+${amount.toLocaleString('en-US')} VND) for already completed order. Store owner should review bank refund.`,
     });
     return {
       success: true,
       status: 'DUPLICATE_PAYMENT',
-      message: 'Đơn hàng đã thanh toán trước đó. Đã ghi nhận giao dịch chuyển trùng để chủ shop xử lý.',
+      message: 'Order was already paid. Duplicate transfer logged for seller review.',
       sepayTxId,
       matchedOrderIds: matchedOrders.map((o) => o.id),
     };
@@ -764,12 +764,12 @@ export async function settleDirectSepayTransfer(
       parentOrderId,
       orderId: primaryOrder.id,
       buyerMemberId: buyerId,
-      note: `Khách chuyển ${amount.toLocaleString('vi-VN')}đ sau khi đơn đã quá hạn 15 phút (mã đã hoàn kho). Chủ shop có thể bấm Giao mã bù hoặc Hoàn ngân hàng.`,
+      note: `Customer transferred ${amount.toLocaleString('en-US')} VND after the 15-minute order expiry window (stock restored). Store owner may deliver manually or refund.`,
     });
     return {
       success: true,
       status: 'EXPIRED_PAYMENT',
-      message: 'Đơn hàng đã hết hạn 15 phút. Đã ghi nhận giao dịch muộn để chủ shop xử lý trên Seller Center.',
+      message: 'Order expired after 15 minutes. Late transfer logged for resolution in Seller Portal.',
       sepayTxId,
       matchedOrderIds: matchedOrders.map((o) => o.id),
     };
@@ -791,12 +791,12 @@ export async function settleDirectSepayTransfer(
         parentOrderId,
         orderId: primaryOrder.id,
         buyerMemberId: buyerId,
-        note: `Đơn cha đang trong quá trình thanh toán Ví Core (PAYING_CORE); tạm chặn chốt kép qua Direct SePay.`,
+        note: `Parent order is currently paying via Core Wallet (PAYING_CORE); blocked duplicate Direct SePay settlement.`,
       });
       return {
         success: true,
         status: 'DUPLICATE_PAYMENT',
-        message: 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), không chốt kép qua Direct SePay.',
+        message: 'Order is being settled via Core Wallet (PAYING_CORE); duplicate Direct SePay settlement blocked.',
         sepayTxId,
         matchedOrderIds: pendingOrders.map((o) => o.id),
       };
@@ -808,12 +808,12 @@ export async function settleDirectSepayTransfer(
         parentOrderId,
         orderId: primaryOrder.id,
         buyerMemberId: buyerId,
-        note: `Từ chối chốt đơn Direct SePay vì đơn cha có áp dụng Mã Giảm Giá Sàn (${String(parentRow.platform_voucher_code || '')}).`,
+        note: `Rejected Direct SePay settlement because parent order applied a Platform Voucher (${String(parentRow.platform_voucher_code || '')}).`,
       });
       return {
         success: true,
         status: 'PLATFORM_VOUCHER_CORE_ONLY',
-        message: 'Đơn hàng có áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core, không hỗ trợ chốt qua Direct SePay.',
+        message: 'Orders using a Platform Voucher must be paid via Core Wallet and cannot settle through Direct SePay.',
         sepayTxId,
         matchedOrderIds: pendingOrders.map((o) => o.id),
       };
@@ -827,12 +827,12 @@ export async function settleDirectSepayTransfer(
       parentOrderId,
       orderId: primaryOrder.id,
       buyerMemberId: buyerId,
-      note: `Chuyển thiếu tiền: nhận ${amount.toLocaleString('vi-VN')}đ / cần ${requiredAmount.toLocaleString('vi-VN')}đ. Chủ shop kiểm tra và xử lý.`,
+      note: `Underpayment: received ${amount.toLocaleString('en-US')} VND / required ${requiredAmount.toLocaleString('en-US')} VND. Store owner review required.`,
     });
     return {
       success: true,
       status: 'UNDERPAID',
-      message: `Số tiền chuyển (${amount.toLocaleString('vi-VN')}đ) chưa đủ (${requiredAmount.toLocaleString('vi-VN')}đ). Đã ghi nhận ngoại lệ cho chủ shop.`,
+      message: `Transfer amount (${amount.toLocaleString('en-US')} VND) is below required total (${requiredAmount.toLocaleString('en-US')} VND). Exception logged for seller.`,
       sepayTxId,
       matchedOrderIds: pendingOrders.map((o) => o.id),
     };
@@ -864,7 +864,7 @@ export async function settleDirectSepayTransfer(
   const directAffOrderSet = new Set<string>();
   const resolvedAffByOrderId = new Map<string, Awaited<ReturnType<typeof resolveDirectAffiliateOrderSettlement>>>();
 
-  // Fail-closed: Kiểm tra toàn bộ đơn Affiliate cần bảo chứng Ví Core trước khi nhả mã (CRITICAL-05)
+  // Fail-closed: Verify all Affiliate orders have Core Wallet wholesale reserve before releasing codes (CRITICAL-05)
   for (const co of pendingOrders) {
     const affDirectPre = await resolveDirectAffiliateOrderSettlement(db, co, 'DIRECT_SEPAY', walletEnabled);
     resolvedAffByOrderId.set(String(co.id), affDirectPre);
@@ -877,12 +877,12 @@ export async function settleDirectSepayTransfer(
         parentOrderId,
         orderId: co.id,
         buyerMemberId: buyerId,
-        note: `Fail-closed: Đơn liên shop ${co.order_code || co.id} chưa khóa vốn sỉ Ví Core (affiliate_wholesale_reserved_core = 0); chặn tự động giao mã.`,
+        note: `Fail-closed: Inter-shop order ${co.order_code || co.id} lacks reserved Core Wallet wholesale funds (affiliate_wholesale_reserved_core = 0); auto-delivery blocked.`,
       });
       return {
         success: true,
         status: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
-        message: `Đơn liên shop ${co.order_code || co.id} chưa khóa vốn sỉ Ví Core nên tạm chặn giao mã tự động.`,
+        message: `Inter-shop order ${co.order_code || co.id} lacks reserved Core Wallet wholesale funds; auto-delivery blocked.`,
         sepayTxId,
         matchedOrderIds: pendingOrders.map((o) => o.id),
       };
@@ -1296,7 +1296,7 @@ export async function settleDirectSepayTransfer(
     } else if (isAff && reservedWholesale > 0 && co.supplier_seller_id) {
       const supplierId = String(co.supplier_seller_id);
       const holdLedgerId = `ledg_hold_sp_${co.id}`;
-      const holdReason = `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (nguồn trích từ Ví Core chủ shop bán lại ${sellerId}, 0% phí Sàn)`;
+      const holdReason = `Wholesale payout for Inter-Shop order ${co.order_code} (deducted from reseller Core Wallet ${sellerId}, 0% platform fee)`;
       settlementStatements.push(
         db
           .prepare(`
@@ -1355,10 +1355,10 @@ export async function settleDirectSepayTransfer(
   }
 
   const finalNote = anyManualCode
-    ? `Đã nhận ${amount.toLocaleString('vi-VN')}đ — chờ giao mã thủ công.`
+    ? `Received ${amount.toLocaleString('en-US')} VND — pending manual code delivery.`
     : isOverpaid
-      ? `Thành công (+thừa ${excessAmount.toLocaleString('vi-VN')}đ so với ${requiredAmount.toLocaleString('vi-VN')}đ). Chủ shop chủ động xử lý tiền thừa nếu có.`
-      : `Đã nhận đủ ${amount.toLocaleString('vi-VN')}đ qua SePay riêng của gian hàng (${pendingOrders.length} đơn, phí Sàn: ${totalFeeCore} Core).`;
+      ? `Settled (+${excessAmount.toLocaleString('en-US')} VND excess over ${requiredAmount.toLocaleString('en-US')} VND). Seller may handle excess refund if needed.`
+      : `Received full ${amount.toLocaleString('en-US')} VND via store Direct SePay (${pendingOrders.length} order(s), platform fee: ${totalFeeCore} Core).`;
 
   // The NOT NULL status constraints abort the whole batch if another writer won the
   // transfer or changed an order after the initial read.
@@ -1431,12 +1431,12 @@ export async function settleDirectSepayTransfer(
         parentOrderId,
         orderId: primaryOrder.id,
         buyerMemberId: buyerId,
-        note: `Khách chuyển khoản trùng (+${amount.toLocaleString('vi-VN')}đ) khi đơn hàng đã được chốt qua luồng khác. Chủ shop kiểm tra hoàn tiền cho khách.`,
+        note: `Duplicate transfer (+${amount.toLocaleString('en-US')} VND) received after order was settled via another channel. Seller should review refund.`,
       }).catch(() => {});
       return {
         success: true,
         status: 'DUPLICATE_PAYMENT',
-        message: 'Đơn hàng đã được xử lý trước đó. Đã ghi nhận giao dịch chuyển trùng cần hoàn tiền.',
+        message: 'Order was already settled. Duplicate transfer recorded for refund review.',
         sepayTxId,
         matchedOrderIds: pendingOrders.map((o) => o.id),
       };

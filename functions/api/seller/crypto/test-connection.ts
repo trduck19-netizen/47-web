@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra kết nối Crypto.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can test the Crypto connection.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -42,7 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'USER_API_KEY_FORBIDDEN',
-          error: 'Khóa API cá nhân không được phép kiểm tra kết nối cổng Crypto. Vui lòng thao tác trên Web.',
+          error: 'Personal API keys are not permitted to test the Crypto gateway connection. Please use the web portal.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -62,8 +62,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error: isX402
-            ? 'Vui lòng lưu ví EVM và mạng X402_DIRECT trước khi kiểm tra kết nối.'
-            : 'Vui lòng lưu API Key Crypto trước khi kiểm tra kết nối.',
+            ? 'Please save your EVM wallet and X402_DIRECT network before testing the connection.'
+            : 'Please save your Crypto API Key before testing the connection.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra kết nối cổng Crypto.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to test Crypto gateway connection.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -1,5 +1,5 @@
 /**
- * Explicit Router for Universal QR Payment Core (Chặng 8.3)
+ * Explicit Router for Universal QR Payment Core (Phase 8.3)
  * Mounted inside seller_gateways_routes.ts (+0 lines added to functions/_worker.ts) BEFORE catch-all /api* 404.
  */
 import * as adminSellerQrGatewaysApi from '../api/admin/seller-qr-gateways/index';

@@ -1,9 +1,9 @@
 /**
  * Shared Seller Direct Payment Gateway Engine
- * - Dùng chung cho MoMo (Đợt 1), ZaloPay (Đợt 2), VNPay (Đợt 3)
- * - Rule 10.2: Mã hóa credentials Fail-Closed AES-256-GCM bằng MARKETPLACE_CODE_KEY
- * - Zero Platform Custody: Tiền về thẳng tài khoản merchant của từng shop, Sàn không giữ tiền
- * - Quyết toán nguyên tử: Giao mã số 0 giây / hàng vật lý PROCESSING 168h / Affiliate 3 bên
+ * - Shared across MoMo (Wave 1), ZaloPay (Wave 2), VNPay (Wave 3)
+ * - Rule 10.2: Fail-Closed AES-256-GCM credential encryption via MARKETPLACE_CODE_KEY
+ * - Zero Platform Custody: Funds settle directly into each seller merchant account; platform holds zero custody
+ * - Atomic settlement: Instant 0s digital delivery / physical PROCESSING 168h / 3-party Affiliate
  */
 import { decryptCode, readPlatformWalletEnabledStrict } from './marketplace_service';
 import { checkAndExpireSellerOrdersD1 } from './d1_service';
@@ -218,7 +218,7 @@ async function importFailClosedAesKey(secretKeyStr?: string): Promise<CryptoKey>
   if (cleanKey.length < 16) {
     throw new SellerGatewayConfigError(
       'SERVER_MISCONFIGURED',
-      'Thiếu biến môi trường MARKETPLACE_CODE_KEY (>= 16 ký tự) để mã hóa bảo mật khóa cổng thanh toán (Fail-Closed).',
+      'Missing MARKETPLACE_CODE_KEY environment variable (>= 16 chars) for payment gateway secret encryption (Fail-Closed).',
       500
     );
   }
@@ -229,7 +229,7 @@ async function importFailClosedAesKey(secretKeyStr?: string): Promise<CryptoKey>
 export async function encryptGatewaySecret(plainSecret: string, secretKeyStr?: string): Promise<string> {
   const clean = (plainSecret || '').trim();
   if (!clean) {
-    throw new SellerGatewayConfigError('INVALID_SECRET', 'Khóa bí mật cổng thanh toán không được để trống.', 400);
+    throw new SellerGatewayConfigError('INVALID_SECRET', 'Payment gateway secret key cannot be empty.', 400);
   }
   const key = await importFailClosedAesKey(secretKeyStr);
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -249,16 +249,16 @@ export async function encryptGatewaySecret(plainSecret: string, secretKeyStr?: s
 
 export async function decryptGatewaySecret(cipherText: string, secretKeyStr?: string): Promise<string> {
   if (!cipherText || !cipherText.startsWith('enc_gw_v1:')) {
-    throw new SellerGatewayConfigError('INVALID_CIPHERTEXT', 'Định dạng khóa mã hóa không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('INVALID_CIPHERTEXT', 'Invalid encrypted key format.', 400);
   }
   const parts = cipherText.split(':');
   if (parts.length !== 3) {
-    throw new SellerGatewayConfigError('INVALID_CIPHERTEXT', 'Cấu trúc mã hóa enc_gw_v1 không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('INVALID_CIPHERTEXT', 'Invalid enc_gw_v1 ciphertext structure.', 400);
   }
   const ivMatches = parts[1].match(/.{1,2}/g);
   const cipherMatches = parts[2].match(/.{1,2}/g);
   if (!ivMatches || !cipherMatches) {
-    throw new SellerGatewayConfigError('INVALID_CIPHERTEXT', 'Dữ liệu hex mã hóa bị hỏng.', 400);
+    throw new SellerGatewayConfigError('INVALID_CIPHERTEXT', 'Corrupted encrypted hex payload.', 400);
   }
   const key = await importFailClosedAesKey(secretKeyStr);
   const iv = new Uint8Array(ivMatches.map((h) => parseInt(h, 16)));
@@ -699,7 +699,7 @@ export function buildDirectAffiliateHoldStmts(
 
   const supplierId = String(co.supplier_seller_id);
   const ledgerId = `ledg_hold_dir_${co.id}`;
-  const reason = `Thanh toán giá sỉ đơn Liên Shop ${co.order_code} (${paymentMethod}, nguồn trích từ Ví Core shop bán lại ${sellerId})`;
+  const reason = `Wholesale payout for Inter-Shop order ${co.order_code} (${paymentMethod}, deducted from reseller Core Wallet ${sellerId})`;
 
   return [
     db
@@ -736,9 +736,9 @@ export function buildDirectAffiliateHoldStmts(
 }
 
 /**
- * Quyết toán danh sách đơn con PENDING_PAYMENT của 1 gian hàng khi cổng trực tiếp xác nhận đã trả tiền:
- * - Zero Platform Custody: KHÔNG cộng tiền vào available_balance_core của shop.
- * - Giao mã số 0s hoặc chuyển hàng vật lý PROCESSING 168h, chốt Affiliate 3 bên & Daily Billing.
+ * Settle PENDING_PAYMENT child orders for a store once direct gateway confirms payment:
+ * - Zero Platform Custody: Do NOT credit seller available_balance_core.
+ * - Deliver digital codes in 0s or transition physical orders to PROCESSING (168h), settle 3-party Affiliate & Daily Billing.
  */
 export async function settleDirectGatewayOrders(
   input: DirectGatewaySettlementInput
@@ -1049,7 +1049,7 @@ export async function settleDirectGatewayOrders(
           }
         }
       } else if (isRemoteMcp) {
-        // Đợt 4.5 2-Phase Transaction:
+        // Wave 4.5 2-Phase Transaction:
         // Phase 1: Atomic D1 CAS lock PENDING_PAYMENT -> PAID + pending_manual_code = 1 BEFORE network fetch
         const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
         const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
@@ -1521,8 +1521,8 @@ export async function settleDirectGatewayOrders(
         const pushTask = Promise.allSettled(
           buyerIds.map((bid) =>
             sendWebPushToMember(db, env, bid, {
-              title: 'Thanh toán đơn hàng thành công',
-              body: `Đơn hàng của bạn (${paymentChannel}) đã được xác nhận.`,
+              title: 'Order Payment Successful',
+              body: `Your order (${paymentChannel}) has been confirmed.`,
               url: '/orders',
               tag: `order-${parentOrderId || sellerId}`,
             })
@@ -1699,14 +1699,14 @@ export async function resolveDirectGatewayExceptionTransaction(
   if (!tx) {
     throw new SellerGatewayConfigError(
       'TX_NOT_FOUND',
-      `Không tìm thấy giao dịch ${gatewayLabel} thuộc gian hàng của bạn.`,
+      `No ${gatewayLabel} transaction found for your store.`,
       404
     );
   }
   if (tx.status === 'RESOLVED_DELIVERED' || tx.status === 'RESOLVED_REFUNDED') {
     throw new SellerGatewayConfigError(
       'TX_ALREADY_RESOLVED',
-      `Giao dịch ngoại lệ ${gatewayLabel} này đã được xử lý trước đó.`,
+      `This ${gatewayLabel} exception transaction has already been resolved.`,
       400
     );
   }
@@ -1719,7 +1719,7 @@ export async function resolveDirectGatewayExceptionTransaction(
       if (msg.includes('malformed json') || msg.includes('bad_invariant')) {
         throw new SellerGatewayConfigError(
           'CONCURRENT_RESOLUTION_CONFLICT',
-          `Giao dịch ${gatewayLabel}, đơn hàng hoặc mã kho vừa thay đổi đồng thời. Vui lòng tải lại.`,
+          `${gatewayLabel} transaction, order, or inventory code changed concurrently. Please reload.`,
           409
         );
       }
@@ -1748,8 +1748,8 @@ export async function resolveDirectGatewayExceptionTransaction(
   if (action === 'MARK_REFUNDED') {
     const defaultNote =
       gatewayLabel === 'Crypto'
-        ? 'Chủ gian hàng xác nhận đã hoàn tiền Crypto thủ công cho khách.'
-        : 'Chủ gian hàng xác nhận đã hoàn tiền Alipay cho khách.';
+        ? 'Store owner confirmed manual Crypto refund to customer.'
+        : 'Store owner confirmed Alipay refund to customer.';
     await runGuardedBatch([
       db
         .prepare(`
@@ -1780,14 +1780,14 @@ export async function resolveDirectGatewayExceptionTransaction(
     return {
       success: true,
       status: 'RESOLVED_REFUNDED',
-      message: `Đã đánh dấu hoàn tiền giao dịch ngoại lệ ${gatewayLabel}.`,
+      message: `Marked ${gatewayLabel} exception transaction as refunded.`,
     };
   }
 
   // DELIVER_ORDER
   const targetOrderId = String(params.orderId || tx.order_id || '').trim();
   if (!targetOrderId) {
-    throw new SellerGatewayConfigError('ORDER_ID_REQUIRED', 'Thiếu mã đơn hàng cần giao mã bù.', 400);
+    throw new SellerGatewayConfigError('ORDER_ID_REQUIRED', 'Missing order ID for manual replacement delivery.', 400);
   }
   const hasPayeeCol = await hasOrderGatewayPayeeColumn(db);
   const payeeOrderPredicate = hasPayeeCol ? 'COALESCE(gateway_payee_seller_id, seller_id) = ?' : 'seller_id = ?';
@@ -1796,14 +1796,14 @@ export async function resolveDirectGatewayExceptionTransaction(
     .bind(targetOrderId, sellerId)
     .first<any>();
   if (!order) {
-    throw new SellerGatewayConfigError('ORDER_NOT_FOUND', 'Không tìm thấy đơn hàng tương ứng của gian hàng.', 404);
+    throw new SellerGatewayConfigError('ORDER_NOT_FOUND', 'Matching store order not found.', 404);
   }
   const isPendingManualCode =
     tx.status === 'PENDING_MANUAL_CODE' &&
     Number(order.pending_manual_code) === 1 &&
     order.gateway_trans_id === tx.gateway_trans_id;
   if (!isPendingManualCode && ['PAID', 'COMPLETED', 'DELIVERED'].includes(String(order.status || ''))) {
-    throw new SellerGatewayConfigError('ORDER_ALREADY_DELIVERED', 'Đơn hàng này đã giao mã trước đó.', 400);
+    throw new SellerGatewayConfigError('ORDER_ALREADY_DELIVERED', 'This order has already been fulfilled.', 400);
   }
 
   const allowExpiredStatus = String(tx.status || '').toUpperCase() === 'EXPIRED_PAYMENT';
@@ -1825,7 +1825,7 @@ export async function resolveDirectGatewayExceptionTransaction(
     if (order.status === 'EXPIRED' && Number(order.is_affiliate_order || 0) === 1) {
       throw new SellerGatewayConfigError(
         'AFFILIATE_EXPIRED_CANNOT_AUTO_PICK',
-        'Đơn Liên Shop vật lý quá hạn cần tạo đơn mới hoặc hoàn tiền.',
+        'Expired physical Inter-Shop order requires a new order or refund.',
         400
       );
     }
@@ -1878,7 +1878,7 @@ export async function resolveDirectGatewayExceptionTransaction(
               resolved_at = ?
           WHERE id = ? AND shop_id = ? AND status NOT IN ('RESOLVED_DELIVERED', 'RESOLVED_REFUNDED')
         `)
-        .bind(order.id, note?.trim() || 'Chủ shop đã xác nhận giao đơn vật lý bù.', nowIso, tx.id, sellerId),
+        .bind(order.id, note?.trim() || 'Store owner confirmed replacement physical fulfillment.', nowIso, tx.id, sellerId),
       ...affDirectEx.settlementStatements
     );
     if (order.parent_order_id) {
@@ -1910,7 +1910,7 @@ export async function resolveDirectGatewayExceptionTransaction(
       success: true,
       status: 'RESOLVED_DELIVERED',
       orderId: order.id,
-      message: 'Đã xác nhận giao đơn hàng vật lý cho khách.',
+      message: 'Confirmed physical order fulfillment for customer.',
     };
   }
 
@@ -1931,7 +1931,7 @@ export async function resolveDirectGatewayExceptionTransaction(
     if (!reservedCode && Number(order.is_affiliate_order || 0) === 1) {
       throw new SellerGatewayConfigError(
         'AFFILIATE_EXPIRED_CANNOT_AUTO_PICK',
-        'Đơn Liên Shop quá hạn cần tạo đơn mới hoặc hoàn tiền.',
+        'Expired Inter-Shop order requires a new order or refund.',
         400
       );
     }
@@ -1946,7 +1946,7 @@ export async function resolveDirectGatewayExceptionTransaction(
     if (!stockCode) {
       throw new SellerGatewayConfigError(
         'OUT_OF_STOCK',
-        'Kho mã sản phẩm đã hết. Vui lòng nhập mã bù thủ công hoặc đánh dấu hoàn tiền.',
+        'Product code vault is out of stock. Please enter a manual replacement code or mark refunded.',
         400
       );
     }
@@ -1954,7 +1954,7 @@ export async function resolveDirectGatewayExceptionTransaction(
     if (!env.MARKETPLACE_CODE_KEY || env.MARKETPLACE_CODE_KEY.trim().length < 16) {
       throw new SellerGatewayConfigError(
         'SERVER_MISCONFIGURED',
-        'Thiếu khóa MARKETPLACE_CODE_KEY để giải mã tự động.',
+        'Missing MARKETPLACE_CODE_KEY for automatic decryption.',
         500
       );
     }
@@ -2044,7 +2044,7 @@ export async function resolveDirectGatewayExceptionTransaction(
       `)
       .bind(
         order.id,
-        note?.trim() || `Chủ shop đã giao mã bù thành công cho giao dịch ${gatewayLabel}.`,
+        note?.trim() || `Store owner delivered replacement code for ${gatewayLabel} transaction.`,
         nowIso,
         tx.id,
         sellerId
@@ -2116,6 +2116,6 @@ export async function resolveDirectGatewayExceptionTransaction(
     success: true,
     status: 'RESOLVED_DELIVERED',
     orderId: order.id,
-    message: `Đã giao mã bù cho khách hàng và đóng giao dịch ngoại lệ ${gatewayLabel}.`,
+    message: `Replacement code delivered to customer and ${gatewayLabel} exception closed.`,
   };
 }

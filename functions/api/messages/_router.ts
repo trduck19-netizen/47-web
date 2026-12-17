@@ -58,7 +58,7 @@ async function resolveActor(
       return {
         ok: false,
         response: jsonNoStore(
-          { success: false, error_code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập để sử dụng tính năng nhắn tin.' },
+          { success: false, error_code: 'UNAUTHORIZED', error: 'Please sign in to use messaging.' },
           401
         ),
       };
@@ -69,7 +69,7 @@ async function resolveActor(
       return {
         ok: false,
         response: jsonNoStore(
-          { success: false, error_code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED', error: auth.error || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' },
+          { success: false, error_code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED', error: auth.error || 'Session is invalid or expired.' },
           status
         ),
       };
@@ -79,7 +79,7 @@ async function resolveActor(
       actor: {
         role: 'BUYER',
         memberId: String(auth.member.id),
-        displayName: String(auth.member.display_name || auth.member.username || 'Khách hàng'),
+        displayName: String(auth.member.display_name || auth.member.username || 'Customer'),
       },
     };
   }
@@ -93,7 +93,7 @@ async function resolveActor(
           {
             success: false,
             error_code: storeAuth.status === 429 ? 'RATE_LIMITED' : 'STORE_UNAUTHORIZED',
-            error: storeAuth.error || 'Yêu cầu quyền truy cập gian hàng hợp lệ.',
+            error: storeAuth.error || 'Valid store access permission is required.',
           },
           storeAuth.status || 401
         ),
@@ -115,7 +115,7 @@ async function resolveActor(
       actor: {
         role: 'SELLER',
         memberId: String(storeAuth.memberId || storeAuth.member?.id || storeAuth.seller.owner_member_id || storeAuth.seller.id),
-        displayName: String(storeAuth.seller.name || storeAuth.seller.slug || 'Gian hàng'),
+        displayName: String(storeAuth.seller.name || storeAuth.seller.slug || 'Store'),
         sellerId: String(storeAuth.seller.id),
         sellerSubRole: subRole,
       },
@@ -138,7 +138,7 @@ async function resolveActor(
         {
           success: false,
           error_code: hasAnyCredential ? 'FORBIDDEN_ADMIN_SCOPE' : 'ADMIN_UNAUTHORIZED',
-          error: adminAuth.error || 'Yêu cầu quyền Quản trị viên (MESSAGES_MANAGE).',
+          error: adminAuth.error || 'Administrator permission (MESSAGES_MANAGE) is required.',
         },
         hasAnyCredential ? 403 : 401
       ),
@@ -150,7 +150,7 @@ async function resolveActor(
     actor: {
       role: 'ADMIN',
       memberId: String(adminAuth.adminId || 'admin'),
-      displayName: String(adminAuth.adminName || 'CSKH Sàn'),
+      displayName: String(adminAuth.adminName || 'Platform Support'),
       adminRole: adminAuth.adminRole,
       isSuperAdminOwner: Boolean(adminAuth.isSuperAdminOwner) || hasScope(adminAuth.scope, 'MESSAGES_OVERSIGHT'),
     },
@@ -171,10 +171,10 @@ export async function handlePortalMessagingRequest(
 
   try {
     if (!env.DB) {
-      return jsonNoStore({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database chưa sẵn sàng.' }, 500);
+      return jsonNoStore({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database is not ready.' }, 500);
     }
 
-    // Kiểm tra xác thực TRƯỚC khi chạy ensureMessagingSchemaReady để tránh tốn truy vấn D1 cho các request 401/403
+    // Verify authentication BEFORE running ensureMessagingSchemaReady to avoid wasting D1 queries on 401/403 requests
     const authRes = await resolveActor(portalRole, request, env);
     if (!authRes.ok) {
       return authRes.response;
@@ -364,7 +364,7 @@ export async function handlePortalMessagingRequest(
                 .then(({ isWebPushConfigured, sendWebPushToMember }) => {
                   if (!isWebPushConfigured(env)) return;
                   return sendWebPushToMember(env.DB, env, recipientMemberId, {
-                    title: 'Tin nhắn mới trên Pine Universal Mall',
+                    title: 'New message on Pine Universal Mall',
                     body: String(body.body || body.message || '').slice(0, 120),
                     url: '/messages',
                     tag: `chat-${conversationId}`,
@@ -444,11 +444,11 @@ export async function handlePortalMessagingRequest(
       return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
     }
 
-    return jsonNoStore({ success: false, error_code: 'NOT_FOUND', error: 'Endpoint nhắn tin không tồn tại.' }, 404);
+    return jsonNoStore({ success: false, error_code: 'NOT_FOUND', error: 'Messaging endpoint not found.' }, 404);
   } catch (err: any) {
     console.error(`[Messaging ${portalRole} error]`, err?.message || err);
     return jsonNoStore(
-      { success: false, error_code: 'MESSAGING_INTERNAL_ERROR', error: err?.message || 'Lỗi máy chủ nhắn tin.' },
+      { success: false, error_code: 'MESSAGING_INTERNAL_ERROR', error: err?.message || 'Messaging server error.' },
       500
     );
   }

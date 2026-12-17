@@ -55,7 +55,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!memberId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:memberId).' }),
+        JSON.stringify({ success: false, error: 'Missing member ID (:memberId).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -69,7 +69,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${memberId}".` }),
+        JSON.stringify({ success: false, error: `Member "${memberId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -127,7 +127,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy thông tin ví: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching wallet info: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

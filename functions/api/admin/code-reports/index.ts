@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/code-reports
- * Danh sách báo mã lỗi + đếm số người cùng báo + phân trang chuẩn
+ * List reported broken codes with reporter counts and standard pagination
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SUBMISSIONS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: GAMES_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
     const offset = (page - 1) * limit;
 
-    // 1. Thống kê số lượng từng trạng thái
+    // 1. Count reports by status
     const countsRes = await env.DB.prepare(`
       SELECT 
         COUNT(*) as total,
@@ -73,7 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       dismissed: countsRes?.dismissed || 0,
     };
 
-    // 2. Xây dựng câu truy vấn lọc
+    // 2. Build filtered query
     const whereClauses: string[] = ['1=1'];
     const binds: any[] = [];
 
@@ -95,7 +95,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const whereSql = whereClauses.join(' AND ');
 
-    // Đếm tổng số bản ghi khớp bộ lọc
+    // Count total records matching filters
     const filteredCountRes = await env.DB.prepare(`
       SELECT COUNT(*) as cnt 
       FROM code_reports r 
@@ -105,7 +105,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const filteredTotal = filteredCountRes?.cnt || 0;
     const totalPages = Math.ceil(filteredTotal / limit) || 1;
 
-    // Lấy dữ liệu kèm số người khác nhau đã báo cùng mã
+    // Fetch records along with distinct reporter counts per code
     const queryBinds = [...binds, limit, offset];
     const reportsRes = await env.DB.prepare(`
       SELECT 
@@ -139,7 +139,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy danh sách báo lỗi mã: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching code reports: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

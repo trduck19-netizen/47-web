@@ -76,7 +76,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       status: 'ONLINE',
       endpoint: 'SePay Webhook Receiver (Cloudflare D1 Production-Ready)',
       service: 'Universal Mall & Admin Portal',
-      currencyRule: '1 VND = 1 VND (Trực tiếp tiền VNĐ Sàn Universal Mall)',
+      currencyRule: '1 VND = 1 VND (Direct VND on Universal Mall)',
       database: 'Cloudflare D1 (Edge SQLite)',
       idempotency: 'UNIQUE constraint (sepay_transactions.transaction_id)',
       dbReady: isDbReady,
@@ -90,16 +90,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 async function broadcastRealDepositToHub(env: Env, member: any, amount: number, creditedCore: number): Promise<void> {
   try {
     const hub = await getRealEventsHub(env);
-    const rawMemberName = member?.display_name || member?.username || member?.displayName || 'Thành viên';
+    const rawMemberName = member?.display_name || member?.username || member?.displayName || 'Member';
     const maskedName = rawMemberName.length > 3
       ? `${rawMemberName.slice(0, 2)}***${rawMemberName.slice(-1)}`
       : `${rawMemberName.slice(0, 1)}**`;
     hub.events.unshift({
       id: `dep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'DEPOSIT_WALLET',
-      title: 'Nạp tiền ví thành công',
-      message: `${maskedName} vừa nạp thành công ${amount.toLocaleString('vi-VN')}đ (+${creditedCore} Core)`,
-      timeAgo: 'vừa xong',
+      title: 'Wallet top-up successful',
+      message: `${maskedName} topped up ${amount.toLocaleString('en-US')} VND (+${creditedCore} Core)`,
+      timeAgo: 'just now',
       userName: maskedName,
       depositAmount: amount,
       isRealUser: true,
@@ -118,13 +118,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Database Cloudflare D1 (env.DB) chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 Database (env.DB) is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Nạp cấu hình xác thực dành riêng cho SePay Webhook TRƯỚC KHI đọc body hay ghi D1
-    // Tuyệt đối không dùng ADMIN_SYNC_SECRET làm khóa dự phòng cho webhook công khai.
+    // 1. Load dedicated SePay Webhook auth configuration BEFORE reading body or writing to D1
+    // Never use ADMIN_SYNC_SECRET as a fallback key for public webhooks.
     let configuredApiKey =
       sanitizeConfiguredSepayKey(env.SEPAY_WEBHOOK_SECRET) ||
       sanitizeConfiguredSepayKey(env.SEPAY_API_KEY);
@@ -169,14 +169,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SEPAY_CONFIG_READ_FAILED',
-            error: 'Không thể đọc cấu hình SePay từ D1. Vui lòng thử lại.',
+            error: 'Unable to read SePay configuration from D1. Please try again.',
           }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
     }
 
-    // Fail-closed: nếu chưa cấu hình khóa bí mật SePay -> từ chối 503 trước khi đọc body / ghi D1
+    // Fail-closed: if SePay secret key is unconfigured -> reject with 503 before reading body / writing D1
     if (!configuredApiKey) {
       const { count, shouldLog } = recordRateLimitedAuthFailure('sepay_webhook_unconfigured');
       if (shouldLog) {
@@ -189,13 +189,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SEPAY_WEBHOOK_NOT_CONFIGURED',
-          error: 'SePay Webhook chưa được cấu hình khóa xác thực trên máy chủ.',
+          error: 'SePay Webhook authentication key is not configured on the server.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Xác thực header chuẩn SePay TRƯỚC KHI đọc JSON body và dùng duy nhất so sánh hằng thời gian
+    // 2. Verify standard SePay header BEFORE reading JSON body using constant-time comparison only
     const incomingApiKey = (
       request.headers.get('Authorization') ||
       request.headers.get('apikey') ||
@@ -218,18 +218,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           windowCount: count,
         });
       }
-      // Chặn toàn bộ ghi D1 (sepay_transactions, orders, wallet_transactions, system_settings)
+      // Block all D1 writes (sepay_transactions, orders, wallet_transactions, system_settings)
       return new Response(
         JSON.stringify({
           success: false,
           code: 'SEPAY_WEBHOOK_UNAUTHORIZED',
-          error: 'Unauthorized: SePay Webhook yêu cầu API Key chính xác. Truy cập bị từ chối.',
+          error: 'Unauthorized: SePay Webhook requires a valid API Key. Access denied.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Chỉ đọc body có giới hạn byte và kiểm schema sau khi xác thực đạt
+    // 3. Read byte-bounded body and validate schema only after auth succeeds
     const bodyRes = await readJsonBodyWithLimit<any>(request, MAX_SEPAY_WEBHOOK_BODY_BYTES);
     if (!bodyRes.ok) {
       return new Response(
@@ -245,7 +245,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    // 4. Phân tích tham số chuẩn của SePay Webhook
+    // 4. Parse standard SePay Webhook fields
     const transactionId = String(
       payload.id || payload.transactionId || payload.transaction_id || payload.referenceCode || payload.code || ''
     ).trim();
@@ -255,22 +255,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const accountNumber = String(payload.accountNumber || payload.account_number || payload.subAccount || payload.sub_account || '').trim();
     const transferType = String(payload.transferType || payload.transfer_type || 'in').toLowerCase();
 
-    // 3. Chỉ nhận tiền vào (transferType == 'in') và amount > 0
+    // 3. Accept incoming transfers only (transferType == 'in') with amount > 0
     if (transferType !== 'in' || amount <= 0) {
       return new Response(
-        JSON.stringify({ success: true, message: 'Bỏ qua giao dịch tiền ra hoặc số tiền bằng 0.' }),
+        JSON.stringify({ success: true, message: 'Ignored outgoing transaction or zero amount.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     if (!transactionId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mã định danh giao dịch (transaction_id).' }),
+        JSON.stringify({ success: false, message: 'Missing transaction identifier (transaction_id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 3b. Đối chiếu STK nhận với cấu hình wcg_admin_sepay_v4.accountNumber nếu đã cấu hình (HIGH-04)
+    // 3b. Match receiving account number against wcg_admin_sepay_v4.accountNumber if configured (HIGH-04)
     if (configuredAccountNumber) {
       const incomingAccNorm = accountNumber.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
       if (!incomingAccNorm || incomingAccNorm !== configuredAccountNumber) {
@@ -281,14 +281,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           amount,
           content,
           status: 'FAILED',
-          note: `ACCOUNT_MISMATCH: STK nhận "${accountNumber}" không khớp STK nhận của Sàn (${configuredAccountNumber}). Không cộng tiền.`,
+          note: `ACCOUNT_MISMATCH: Receiving account "${accountNumber}" does not match configured platform account (${configuredAccountNumber}). Balance not credited.`,
           action: 'SEPAY_EXCEPTION',
         });
         return new Response(
           JSON.stringify({
             success: true,
             status: 'ACCOUNT_MISMATCH',
-            message: 'Số tài khoản nhận trong webhook không khớp cấu hình tài khoản của Sàn. Đã ghi nhận ngoại lệ.',
+            message: 'Receiving bank account in webhook does not match platform configuration. Exception recorded.',
             transactionId,
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -296,7 +296,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4. Kiểm tra Idempotency trước khi xử lý (nếu transaction_id đã tồn tại)
+    // 4. Check idempotency before processing (if transaction_id already exists)
     const existingTx = await env.DB.prepare(`
       SELECT id, status, member_id FROM sepay_transactions WHERE transaction_id = ? LIMIT 1
     `).bind(transactionId).first<any>();
@@ -308,7 +308,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           status: existingTx.status === 'IGNORED_WALLET_DISABLED' ? 'IGNORED_WALLET_DISABLED' : 'DUPLICATE_IDEMPOTENT',
           ignored: existingTx.status === 'IGNORED_WALLET_DISABLED',
           code: existingTx.status === 'IGNORED_WALLET_DISABLED' ? 'IGNORED_WALLET_DISABLED' : undefined,
-          message: `Giao dịch ${transactionId} đã được xử lý trước đó. Bỏ qua cộng tiền lần 2 để đảm bảo Idempotency.`,
+          message: `Transaction ${transactionId} was already processed. Skipping duplicate credit for idempotency.`,
           transactionId,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -316,7 +316,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 4a. Fail-Closed Platform Wallet Kill-Switch:
-    // Khi Ví Sàn TẮT, tuyệt đối KHÔNG cộng balance / tạo escrow / chốt đơn Platform QR; ghi nhận audit trail để đối soát hoàn thủ công.
+    // When Platform Wallet is OFF, NEVER credit balance / create escrow / settle Platform QR; record audit trail for manual refund reconciliation.
     const walletGate = await readPlatformWalletEnabledStrict(env.DB);
     if (!walletGate.enabled) {
       const ignoredNote = `Platform wallet disabled (${walletGate.status}) — recorded without balance/escrow credit`;
@@ -361,7 +361,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: 'IGNORED_WALLET_DISABLED',
           status: 'IGNORED_WALLET_DISABLED',
           transactionId,
-          message: 'Ví Sàn hiện đang tạm tắt. Giao dịch đã được ghi nhận an toàn để đối soát hoàn thủ công.',
+          message: 'Platform Wallet is currently disabled. Transaction safely logged for manual refund reconciliation.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -369,8 +369,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const cleanContent = content.replace(/\u00a0/g, ' ').trim();
 
-    // 4b. Kiểm tra xem giao dịch có phải là thanh toán ĐƠN HÀNG TRỰC TIẾP (Direct QR Order) hay không
-    // Cú pháp: UM ORD-QR-... hoặc ORD-QR-... hoặc UNIMALL ORD-... hoặc WCG ORD-... hoặc CGM-...
+    // 4b. Check whether transaction is a Direct QR Order payment
+    // Pattern: UM ORD-QR-... or ORD-QR-... or UNIMALL ORD-... or WCG ORD-... or CGM-...
     const orderIdMatch = cleanContent.match(/\b(ORD(?:-QR)?-[A-Za-z0-9_-]+)\b/i) ||
       cleanContent.match(/\b(CGM-[A-Za-z0-9_-]+)\b/i) ||
       cleanContent.match(/(?:UM|UNIMALL|WCG|COD)\s*[:\-\s]?\s*(ORD[A-Za-z0-9_-]+)/i) ||
@@ -383,8 +383,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ).bind(orderId).first<any>();
 
       if (matchedOrder) {
-        // TÌNH HUỐNG 1: Đơn hàng đã hoàn tất trước đó (Khách chuyển trùng / chuyển lần 2)
-        // Quy tắc: 1 lần thanh toán chỉ giao 1 mã. Không giao mã lần 2, ghi nhận FAILED/DUPLICATE_PAYMENT để admin xử lý thủ công.
+        // CASE 1: Order was already completed previously (duplicate / second transfer)
+        // Rule: one payment delivers once. Do not deliver again; record FAILED/DUPLICATE_PAYMENT for manual admin review.
         if (matchedOrder.status === 'COMPLETED' || matchedOrder.payment_status === 'PAID') {
           await recordSepayExceptionD1(env.DB, {
             transactionId,
@@ -395,7 +395,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             orderId: matchedOrder.id,
             memberId: matchedOrder.member_id,
             status: 'FAILED',
-            note: `DUPLICATE_PAYMENT: Đơn hàng ${matchedOrder.id} đã hoàn tất trước đó, khách chuyển tiền lần 2 (+${amount.toLocaleString('vi-VN')}đ). Không giao thêm mã. Chờ admin xử lý.`,
+            note: `DUPLICATE_PAYMENT: Order ${matchedOrder.id} was already completed; customer transferred a second time (+${amount.toLocaleString('en-US')} VND). No additional codes delivered. Awaiting admin review.`,
             action: 'SEPAY_DUPLICATE_PAYMENT',
           });
 
@@ -403,7 +403,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: true,
               status: 'DUPLICATE_PAYMENT',
-              message: `Đơn hàng ${matchedOrder.id} đã hoàn tất trước đó. Không giao thêm mã. Ghi nhận giao dịch lần 2 để quản trị viên xử lý thủ công.`,
+              message: `Order ${matchedOrder.id} was already completed. No additional codes delivered. Logged duplicate transfer for manual admin review.`,
               transactionId,
               orderId: matchedOrder.id,
             }),
@@ -411,8 +411,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        // TÌNH HUỐNG 2: Đơn hàng đã hết hạn (> 15 phút) hoặc đã bị hủy
-        // Quy tắc: Không giao mã (vì mã đã được trả về kho hoặc bán cho người khác), ghi nhận EXPIRED_PAYMENT để admin xử lý thủ công.
+        // CASE 2: Order expired (> 15 minutes) or was cancelled
+        // Rule: do not deliver codes (stock already returned or sold); record EXPIRED_PAYMENT for manual admin review.
         const isOrderExpired = matchedOrder.status === 'CANCELLED' ||
           matchedOrder.payment_status === 'EXPIRED' ||
           (matchedOrder.expires_at && new Date(matchedOrder.expires_at).getTime() <= Date.now());
@@ -428,7 +428,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             orderId: matchedOrder.id,
             memberId: matchedOrder.member_id,
             status: 'FAILED',
-            note: `EXPIRED_PAYMENT: Khách chuyển tiền (+${amount.toLocaleString('vi-VN')}đ) sau khi đơn hàng ${matchedOrder.id} đã hết hạn 15 phút (mã đã trả về kho). Không giao mã. Chờ admin xử lý.`,
+            note: `EXPIRED_PAYMENT: Customer transferred (+${amount.toLocaleString('en-US')} VND) after order ${matchedOrder.id} expired past 15 minutes (stock returned). No codes delivered. Awaiting admin review.`,
             action: 'SEPAY_EXPIRED_PAYMENT',
           });
 
@@ -436,7 +436,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: true,
               status: 'EXPIRED_PAYMENT',
-              message: `Đơn hàng ${matchedOrder.id} đã hết hạn (quá 15 phút). Không giao mã. Đã ghi nhận khoản tiền để quản trị viên xử lý thủ công.`,
+              message: `Order ${matchedOrder.id} expired (over 15 minutes). No codes delivered. Payment recorded for manual admin review.`,
               transactionId,
               orderId: matchedOrder.id,
             }),
@@ -444,8 +444,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        // TÌNH HUỐNG 3: Chuyển thiếu tiền
-        // Quy tắc: Không hoàn tất đơn, không giao mã, ghi nhận UNDERPAID để quản trị viên xử lý thủ công.
+        // CASE 3: Underpaid transfer
+        // Rule: do not settle order or deliver codes; record UNDERPAID for manual admin review.
         const requiredAmount = Number(matchedOrder.total_amount || 0);
         if (amount < requiredAmount) {
           await recordSepayExceptionD1(env.DB, {
@@ -457,7 +457,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             orderId: matchedOrder.id,
             memberId: matchedOrder.member_id,
             status: 'FAILED',
-            note: `UNDERPAID: Chuyển thiếu tiền cho đơn ${matchedOrder.id} (nhận ${amount.toLocaleString('vi-VN')}đ, cần ${requiredAmount.toLocaleString('vi-VN')}đ). Không giao mã. Chờ admin xử lý.`,
+            note: `UNDERPAID: Insufficient transfer for order ${matchedOrder.id} (received ${amount.toLocaleString('en-US')} VND, required ${requiredAmount.toLocaleString('en-US')} VND). No codes delivered. Awaiting admin review.`,
             action: 'SEPAY_UNDERPAID',
           });
 
@@ -465,7 +465,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: true,
               status: 'UNDERPAID',
-              message: `Số tiền chuyển (${amount.toLocaleString('vi-VN')}đ) không đủ đơn hàng (${requiredAmount.toLocaleString('vi-VN')}đ). Đã ghi nhận để quản trị viên xử lý thủ công.`,
+              message: `Transferred amount (${amount.toLocaleString('en-US')} VND) is less than required (${requiredAmount.toLocaleString('en-US')} VND). Recorded for manual admin review.`,
               transactionId,
               orderId: matchedOrder.id,
               received: amount,
@@ -475,8 +475,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           );
         }
 
-        // TÌNH HUỐNG 4: Chuyển đúng tiền, đúng hạn
-        // Quy tắc: Hoàn tất đơn, giao mã ngay vào kho khách, số dư Core không đổi.
+        // CASE 4: Exact amount received within window
+        // Rule: settle order, deliver codes immediately to customer vault, Core wallet balance unchanged.
         const completeResult = await completeQrOrderD1(env.DB, {
           orderId: matchedOrder.id,
           sepayTxId: transactionId,
@@ -509,7 +509,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: true,
               status: 'COMPLETED',
-              message: `Thanh toán đơn hàng QR thành công! Đã giao ${completeResult.deliveredCodes?.length || 1} mã quà tặng cho khách.`,
+              message: `QR order paid successfully! Delivered ${completeResult.deliveredCodes?.length || 1} code(s) to customer.`,
               transactionId,
               orderId: matchedOrder.id,
               deliveredCodes: completeResult.deliveredCodes,
@@ -521,7 +521,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               status: completeResult.reason || 'FAILED',
-              message: `Không thể hoàn tất đơn hàng QR: ${completeResult.reason}`,
+              message: `Unable to complete QR order: ${completeResult.reason}`,
               transactionId,
               orderId: matchedOrder.id,
             }),
@@ -531,8 +531,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4c. ĐÓNG NHÁNH LEGACY: Tuyệt đối không tất toán đơn sàn seller_orders qua webhook Sàn (HIGH-04)
-    // Mọi đơn gian hàng chỉ được thanh toán bằng Ví Core (pay-core) hoặc Webhook SePay riêng của gian hàng.
+    // 4c. LEGACY BRANCH CLOSED: never settle seller_orders through Platform Webhook (HIGH-04)
+    // All store orders must be paid via Core Wallet (pay-core) or the store's dedicated SePay Webhook.
     if (orderIdMatch) {
       const orderCandidate = orderIdMatch[1].trim();
       const matchedSellerOrder = await env.DB.prepare(
@@ -550,14 +550,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           orderId: matchedSellerOrder.id,
           memberId: matchedSellerOrder.buyer_member_id || null,
           status: 'FAILED',
-          note: `LEGACY_SELLER_ORDER_CLOSED: Giao dịch gửi vào STK Sàn kèm mã đơn gian hàng ${orderCode} (+${amount.toLocaleString('vi-VN')}đ). Đã đóng luồng tất toán legacy; chờ quản trị viên đối soát thủ công.`,
+          note: `LEGACY_SELLER_ORDER_CLOSED: Transfer sent to platform account referencing store order ${orderCode} (+${amount.toLocaleString('en-US')} VND). Legacy settlement path is closed; awaiting manual admin reconciliation.`,
           action: 'SEPAY_EXCEPTION',
         });
         return new Response(
           JSON.stringify({
             success: true,
             status: 'LEGACY_SELLER_ORDER_CLOSED',
-            message: `Luồng tất toán đơn gian hàng ${orderCode} qua Webhook Sàn đã đóng; giao dịch đã được ghi nhận đối soát thủ công.`,
+            message: `Settling store order ${orderCode} via Platform Webhook is closed; transaction recorded for manual reconciliation.`,
             transactionId,
             orderId: matchedSellerOrder.id,
           }),
@@ -566,15 +566,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 5. Trích xuất tài khoản thành viên từ nội dung chuyển khoản (Luồng nạp Core ví truyền thống)
-    // Cú pháp chuẩn: WCG <mã thành viên>
+    // 5. Extract member account from transfer content (standard Core wallet top-up flow)
+    // Standard format: WCG <member_id>
     const escapedPrefix = configuredPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const prefixRegex = new RegExp(`(?:^|\\s|[^A-Za-z0-9])${escapedPrefix}\\s+([A-Za-z0-9_\\-\\.\\@]+)`, 'i');
     const fallbackPrefixRegex = new RegExp(`(?:^|\\s|[^A-Za-z0-9])${escapedPrefix}\\s*([A-Za-z0-9_\\-\\.\\@]+)`, 'i');
     const prefixMatch = cleanContent.match(prefixRegex) || cleanContent.match(fallbackPrefixRegex);
     let rawTarget = prefixMatch ? prefixMatch[1].trim() : '';
 
-    // Dự phòng 1: Nếu người dùng ghi trực tiếp mã người dùng usr... mà quên tiền tố WCG
+    // Fallback 1: user wrote member ID usr... directly without the WCG prefix
     if (!rawTarget) {
       const directIdMatch = cleanContent.match(/\b(usr[A-Za-z0-9_-]+)\b/i);
       if (directIdMatch) {
@@ -582,13 +582,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Loại bỏ dấu câu ở cuối nếu app ngân hàng tự đính kèm
+    // Strip trailing punctuation appended by banking apps
     rawTarget = rawTarget.replace(/[.,;:!?]+$/, '').trim();
 
     let matchedMember: any = null;
 
     if (rawTarget) {
-      // Tra cứu trực tiếp trên các cột có index (id PRIMARY KEY, username, email)
+      // Look up directly on indexed columns (id PRIMARY KEY, username, email)
       matchedMember = await env.DB.prepare(`
         SELECT id, username, display_name, email, role, balance, status
         FROM members
@@ -596,8 +596,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         LIMIT 1
       `).bind(rawTarget, rawTarget, rawTarget).first<any>();
 
-      // Hỗ trợ trường hợp app ngân hàng lọc bỏ ký tự đặc biệt / dấu gạch dưới / gạch ngang
-      // (VD: TPBank, Vietcombank chuyển "usr_1790773913476_ne01" thành "usr1790773913476ne01")
+      // Support banking apps that strip special characters / underscores / hyphens
+      // (e.g., TPBank, Vietcombank convert "usr_1790773913476_ne01" to "usr1790773913476ne01")
       if (!matchedMember) {
         const cleanRawTarget = rawTarget.replace(/[^a-zA-Z0-9]/g, '');
         if (cleanRawTarget) {
@@ -612,10 +612,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Đã xóa Dự phòng 2 (SELECT * FROM members full-table scan — HIGH-04) để chống D1 rows-read & ghi nhầm tài khoản.
-    // Không khớp chính xác mã thành viên qua truy vấn có index -> Lưu trạng thái FAILED (đối soát thủ công).
+    // Removed Fallback 2 (SELECT * FROM members full-table scan — HIGH-04) to prevent excessive D1 reads & misattributed credits.
+    // No exact member match via indexed lookup -> store as FAILED for manual reconciliation.
     if (!matchedMember) {
-      const unmatchedNote = `UNMATCHED: Không khớp tài khoản thành viên từ nội dung "${content}" (rawTarget="${rawTarget}")`;
+      const unmatchedNote = `UNMATCHED: No member account matched transfer memo "${content}" (rawTarget="${rawTarget}")`;
       try {
         const existingTx = await env.DB.prepare(
           "SELECT id FROM sepay_transactions WHERE transaction_id = ? LIMIT 1"
@@ -642,7 +642,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           status: 'UNMATCHED',
-          message: `Giao dịch ${transactionId} đã được ghi nhận nhưng không khớp cú pháp "${configuredPrefix} <mã thành viên>" hoặc không tìm thấy tài khoản (nội dung: "${content}"). Đã lưu vào hệ thống để admin duyệt nạp thủ công.`,
+          message: `Transaction ${transactionId} recorded but did not match format "${configuredPrefix} <member_id>" or account not found (memo: "${content}"). Saved for manual admin credit review.`,
           transactionId,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -660,19 +660,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           status: 'ACCOUNT_BANNED',
-          message: 'Tài khoản người dùng đã bị khóa. Không thể tự động cộng tiền.',
+          message: 'User account is suspended. Automatic top-up is disabled.',
           transactionId,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
-    // 6. Tính toán số tiền quy đổi (1 VND = 1 Core hoặc theo tỷ lệ cấu hình admin)
+    // 6. Compute converted amount (1 VND = 1 Core or admin-configured exchange rate)
     const creditedCore = Math.round(amount * autoCreditRatio);
     const txId = `TX-DEP-${transactionId}`;
     const manualOverrideTxId = `TX-MANUAL-${transactionId}`;
 
-    // 7. Thực thi ACID Transaction Batch chuẩn fail-closed trên Cloudflare D1 (giống admin/sepay-credit.ts)
+    // 7. Execute fail-closed ACID Transaction Batch on Cloudflare D1 (same pattern as admin/sepay-credit.ts)
     try {
       const stmtGuard = env.DB.prepare(`
         SELECT CASE
@@ -717,7 +717,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         matchedMember.email || `${matchedMember.id}@member.pine-mall.internal`,
         creditedCore,
         creditedCore,
-        `Nạp tiền tự động SePay #${transactionId}`,
+        `Automatic SePay top-up #${transactionId}`,
         matchedMember.id
       );
 
@@ -732,18 +732,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3, stmtPostGuard]);
 
-      // Lấy số dư mới sau khi cộng
+      // Read updated balance after credit
       const updatedMem = await env.DB.prepare('SELECT balance FROM members WHERE id = ?').bind(matchedMember.id).first<any>();
       const newBalance = updatedMem ? Number(updatedMem.balance) : Number(matchedMember.balance || 0) + creditedCore;
 
-      // Broadcast sự kiện người dùng thật cho Marketing FOMO Toast (không ghi tốn quota KV)
+      // Broadcast real user event for Marketing FOMO Toast (without consuming KV write quota)
       await broadcastRealDepositToHub(env, matchedMember, amount, creditedCore);
 
       return new Response(
         JSON.stringify({
           success: true,
           status: 'SUCCESS',
-          message: `Nạp tiền thành công! Đã cộng +${creditedCore.toLocaleString('vi-VN')} Core cho ${matchedMember.display_name || matchedMember.username}.`,
+          message: `Top-up successful! Credited +${creditedCore.toLocaleString('en-US')} Core to ${matchedMember.display_name || matchedMember.username}.`,
           transactionId,
           creditedCore,
           newBalance,
@@ -753,7 +753,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       const msg = batchErr?.message || String(batchErr);
 
-      // Bắt chính xác mã lỗi UNIQUE constraint hoặc invariant để đảm bảo Idempotency chuẩn cấp sản xuất
+      // Catch UNIQUE constraint or invariant error precisely for production-grade idempotency
       if (
         /bad_sepay_dup_invariant|malformed JSON|SQLITE_CONSTRAINT_UNIQUE|UNIQUE constraint failed: sepay_transactions\.transaction_id|UNIQUE constraint failed: wallet_transactions\.id/i.test(msg) ||
         (msg.includes('UNIQUE') && msg.includes('sepay_transactions'))
@@ -762,7 +762,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: true,
             status: 'DUPLICATE_IDEMPOTENT',
-            message: `Giao dịch ${transactionId} đã được xử lý trước đó. Bỏ qua cộng tiền lần 2 để đảm bảo Idempotency.`,
+            message: `Transaction ${transactionId} was already processed. Skipping duplicate credit for idempotency.`,
             transactionId,
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -776,7 +776,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Lỗi máy chủ khi xử lý webhook: ' + (err?.message || String(err)),
+        error: 'Server error processing webhook: ' + (err?.message || String(err)),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

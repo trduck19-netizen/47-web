@@ -9,7 +9,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/vouchers/redeem
- * Ghi nhận trừ lượt dùng Mã Giảm Giá Sàn trong D1 kèm chống race per_user_limit.
+ * Record platform voucher redemption in D1 with per_user_limit race protection.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -17,7 +17,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAdmin && !callerMember) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để áp dụng mã giảm giá.' }),
+        JSON.stringify({ success: false, message: 'Please sign in to apply a voucher.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -44,7 +44,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!code || typeof code !== 'string') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mã giảm giá.' }),
+        JSON.stringify({ success: false, message: 'Missing voucher code.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -52,7 +52,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanOrderId = String(order_id || '').trim();
     if (!cleanOrderId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mã đơn hàng (order_id).' }),
+        JSON.stringify({ success: false, message: 'Missing order_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -102,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!orderOwnerId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy đơn hàng tương ứng.' }),
+        JSON.stringify({ success: false, message: 'Matching order not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -112,7 +112,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ORDER_NOT_PAID',
-          message: 'Chỉ có thể ghi nhận mã giảm giá cho đơn hàng đã thanh toán hợp lệ.',
+          message: 'Vouchers can only be redeemed for validly paid orders.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -120,7 +120,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAdmin && callerMember.id !== orderOwnerId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Bạn không có quyền áp dụng mã cho đơn hàng của người khác.' }),
+        JSON.stringify({ success: false, message: 'You do not have permission to apply a voucher to another user\'s order.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -135,14 +135,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!targetVoucher) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã giảm giá không tồn tại trên hệ thống.' }),
+        JSON.stringify({ success: false, message: 'Voucher does not exist.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (!targetVoucher.is_active) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã giảm giá đang bị tạm khóa hoặc không còn hoạt động.' }),
+        JSON.stringify({ success: false, message: 'Voucher is currently paused or inactive.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -150,13 +150,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const now = new Date();
     if (targetVoucher.start_date && new Date(targetVoucher.start_date) > now) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã giảm giá chưa đến thời gian áp dụng.' }),
+        JSON.stringify({ success: false, message: 'Voucher is not yet active.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (targetVoucher.end_date && new Date(targetVoucher.end_date) < now) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã giảm giá đã hết hạn sử dụng.' }),
+        JSON.stringify({ success: false, message: 'Voucher has expired.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -172,7 +172,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!claimRes.ok) {
       return new Response(
-        JSON.stringify({ success: false, message: claimRes.error || 'Không thể áp dụng mã giảm giá.' }),
+        JSON.stringify({ success: false, message: claimRes.error || 'Unable to apply voucher.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -182,8 +182,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         already_redeemed: Boolean(claimRes.alreadyRedeemed),
         message: claimRes.alreadyRedeemed
-          ? 'Mã giảm giá đã được áp dụng cho đơn hàng này.'
-          : `Đã ghi nhận áp dụng mã ${cleanCode} thành công.`,
+          ? 'Voucher has already been applied to this order.'
+          : `Voucher ${cleanCode} redeemed successfully.`,
         data: {
           code: cleanCode,
           usage_count: claimRes.usageCount || Number(targetVoucher.usage_count || 0) + 1,
@@ -195,7 +195,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi ghi nhận sử dụng mã.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error recording voucher redemption.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/members
- * Danh sách thành viên + lọc theo role, status + tìm kiếm + phân trang
+ * List members with role/status filtering, search, and pagination
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cơ sở dữ liệu Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MEMBERS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền MEMBERS_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: MEMBERS_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -90,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const members = (rows?.results || []).map((m: any) => ({
       id: m.id,
       username: m.email ? m.email.split('@')[0] : m.id,
-      displayName: m.full_name || m.email || 'Thành viên',
+      displayName: m.full_name || m.email || 'Member',
       email: m.email || '',
       phone: m.phone || '',
       role: m.role || 'customer',
@@ -115,7 +115,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy danh sách thành viên: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching member list: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

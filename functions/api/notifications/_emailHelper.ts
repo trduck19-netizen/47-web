@@ -1,4 +1,4 @@
-// Helper gửi email đa nhà cung cấp (Resend & Brevo) và tạo template Cyberpunk cho Pine Universal Mall
+// Multi-provider email helper (Resend & Brevo) and Cyberpunk HTML template builder for Pine Universal Mall
 import { sendViaProviderConfig } from '../../services/email_service';
 
 export interface EmailProviderConfig {
@@ -13,7 +13,7 @@ export const DEFAULT_EMAIL_CONFIG: EmailProviderConfig = {
   provider: 'resend',
   apiKey: '',
   senderEmail: '',
-  senderName: 'Pine Universal Mall - Thông Báo Sự Kiện & Code Game',
+  senderName: 'Pine Universal Mall - Event & Deal Alerts',
   isEnabled: false,
 };
 
@@ -25,7 +25,7 @@ export interface SendEmailPayload {
 }
 
 /**
- * Gửi email qua Resend API (SSOT via email_service.ts)
+ * Send email via Resend API (SSOT via email_service.ts)
  */
 export async function sendViaResend(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; code?: string; error?: string }> {
   const res = await sendViaProviderConfig(
@@ -41,7 +41,7 @@ export async function sendViaResend(config: EmailProviderConfig, payload: SendEm
 }
 
 /**
- * Gửi email qua Brevo API (SSOT via email_service.ts)
+ * Send email via Brevo API (SSOT via email_service.ts)
  */
 export async function sendViaBrevo(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; code?: string; error?: string }> {
   const res = await sendViaProviderConfig(
@@ -57,14 +57,14 @@ export async function sendViaBrevo(config: EmailProviderConfig, payload: SendEma
 }
 
 /**
- * Điều phối gửi email theo cấu hình (SSOT via email_service.ts)
+ * Dispatch email based on active provider configuration (SSOT via email_service.ts)
  */
 export async function dispatchEmail(config: EmailProviderConfig, payload: SendEmailPayload): Promise<{ success: boolean; id?: string; code?: string; error?: string }> {
   if (!config.isEnabled) {
-    return { success: false, code: 'EMAIL_DISABLED', error: 'Tính năng gửi email hiện đang tạm tắt trong Cài đặt Admin.' };
+    return { success: false, code: 'EMAIL_DISABLED', error: 'Email notifications are currently disabled in Admin Settings.' };
   }
   if (!config.apiKey || !config.apiKey.trim()) {
-    return { success: false, code: 'EMAIL_PROVIDER_NOT_CONFIGURED', error: 'Chưa cấu hình API Key cho nhà cung cấp email.' };
+    return { success: false, code: 'EMAIL_PROVIDER_NOT_CONFIGURED', error: 'Email provider API key is not configured.' };
   }
 
   if (config.provider === 'brevo') {
@@ -86,7 +86,7 @@ export async function dispatchEmail(config: EmailProviderConfig, payload: SendEm
 }
 
 /**
- * Đảm bảo các bảng D1 notification tồn tại (Runtime Auto-heal)
+ * Ensure D1 notification tables exist (Runtime Auto-heal)
  */
 export async function ensureNotificationTablesD1(db: any): Promise<void> {
   if (!db) return;
@@ -141,7 +141,7 @@ export interface EmailTemplateParams {
 }
 
 /**
- * Trình tạo mẫu HTML Email phong cách Cyberpunk Dark Mode theo thương hiệu sàn động
+ * Cyberpunk Dark Mode HTML email template builder using dynamic platform branding
  */
 export function buildCyberpunkEmailHtml(params: EmailTemplateParams): string {
   const brandName = (params.brandName || 'Pine Universal Mall').trim();
@@ -151,22 +151,22 @@ export function buildCyberpunkEmailHtml(params: EmailTemplateParams): string {
   const unsubUrl = params.unsubscribeUrl || `${origin}/?action=unsubscribe`;
 
   let badgeColor = '#06b6d4'; // teal
-  let badgeText = params.badgeTitle || `THÔNG BÁO TỪ ${brandUpper}`;
+  let badgeText = params.badgeTitle || `NOTIFICATION FROM ${brandUpper}`;
   if (params.type === 'CODE_DROP') {
     badgeColor = '#10b981'; // emerald
-    badgeText = params.badgeTitle || '🎁 GIFTCODE MỚI ĐÃ CẬP NHẬT';
+    badgeText = params.badgeTitle || '🎁 NEW GIFTCODES UPDATED';
   } else if (params.type === 'GIVEAWAY') {
     badgeColor = '#f59e0b'; // amber
-    badgeText = params.badgeTitle || '⚡ SỰ KIỆN PHÁT CODE MIỄN PHÍ';
+    badgeText = params.badgeTitle || '⚡ FREE CODE DROP EVENT';
   } else if (params.type === 'FLASH_SALE') {
     badgeColor = '#ef4444'; // rose/red
-    badgeText = params.badgeTitle || '🔥 FLASH SALE GIỜ VÀNG GIẢM GIÁ';
+    badgeText = params.badgeTitle || '🔥 FLASH SALE DEAL ALERT';
   } else if (params.type === 'TEST') {
     badgeColor = '#8b5cf6'; // purple
-    badgeText = params.badgeTitle || '🧪 EMAIL THỬ NGHIỆM HỆ THỐNG';
+    badgeText = params.badgeTitle || '🧪 SYSTEM TEST EMAIL';
   }
 
-  // Khối danh sách mã code nếu có
+  // Code list block if provided
   let codesHtml = '';
   if (params.codes && params.codes.length > 0) {
     const items = params.codes.map((c) => `
@@ -176,18 +176,18 @@ export function buildCyberpunkEmailHtml(params: EmailTemplateParams): string {
             ${c.code}
           </span>
           <span style="font-size: 11px; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); padding: 2px 8px; border-radius: 4px; font-weight: bold;">
-            CÒN HẠN
+            ACTIVE
           </span>
         </div>
-        ${c.rewards ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">🎁 Phần thưởng: <strong style="color: #cbd5e1;">${c.rewards}</strong></div>` : ''}
-        ${c.expires ? `<div style="font-size: 11px; color: #64748b; margin-top: 2px;">⏳ Hạn dùng: ${c.expires}</div>` : ''}
+        ${c.rewards ? `<div style="font-size: 12px; color: #94a3b8; margin-top: 4px;">🎁 Rewards: <strong style="color: #cbd5e1;">${c.rewards}</strong></div>` : ''}
+        ${c.expires ? `<div style="font-size: 11px; color: #64748b; margin-top: 2px;">⏳ Expires: ${c.expires}</div>` : ''}
       </div>
     `).join('');
 
     codesHtml = `
       <div style="margin: 20px 0;">
         <div style="font-size: 13px; font-weight: bold; color: #e2e8f0; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px;">
-          Danh Sách Mã Code Dành Cho Bạn:
+          Your Code List:
         </div>
         ${items}
       </div>
@@ -206,7 +206,7 @@ export function buildCyberpunkEmailHtml(params: EmailTemplateParams): string {
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #030712; padding: 24px 12px;">
     <tr>
       <td align="center">
-        <!-- Container chính -->
+        <!-- Main container -->
         <table role="presentation" width="100%" style="max-width: 600px; background: linear-gradient(180deg, #0f172a 0%, #0b0f19 100%); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; overflow: hidden; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);" cellspacing="0" cellpadding="0">
           
           <!-- Header Logo -->
@@ -253,12 +253,12 @@ export function buildCyberpunkEmailHtml(params: EmailTemplateParams): string {
               <!-- CTA Button -->
               <div style="text-align: center; margin: 28px 0 16px;">
                 <a href="${ctaUrl}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%); color: #ffffff; text-decoration: none; font-weight: bold; font-size: 14px; padding: 13px 32px; border-radius: 12px; box-shadow: 0 4px 20px rgba(37, 99, 235, 0.4); text-transform: uppercase; letter-spacing: 0.5px;">
-                  ${params.ctaText || 'Mở Trang Nhận Quà Ngay'} &rarr;
+                  ${params.ctaText || 'Open Rewards Page Now'} &rarr;
                 </a>
               </div>
 
               <div style="text-align: center; font-size: 12px; color: #64748b; margin-top: 8px;">
-                Hoặc truy cập trực tiếp: <a href="${origin}" style="color: #38bdf8; text-decoration: underline;">https://universal-mall-shop.pages.dev</a>
+                Or visit directly: <a href="${origin}" style="color: #38bdf8; text-decoration: underline;">https://universal-mall-shop.pages.dev</a>
               </div>
             </td>
           </tr>
@@ -267,12 +267,12 @@ export function buildCyberpunkEmailHtml(params: EmailTemplateParams): string {
           <tr>
             <td style="padding: 20px 28px; background: rgba(3, 7, 18, 0.8); border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; color: #64748b; line-height: 1.6;">
               <p style="margin: 0 0 8px;">
-                Bạn nhận được email này vì đã đăng ký thông báo tại <strong>${brandName}</strong>.
+                You are receiving this email because you subscribed to notifications at <strong>${brandName}</strong>.
               </p>
               <p style="margin: 0;">
-                Nếu không muốn tiếp tục nhận email này, bạn có thể 
+                If you no longer wish to receive these emails, you can 
                 <a href="${unsubUrl}" style="color: #94a3b8; text-decoration: underline;">
-                  hủy đăng ký nhận tin tại đây
+                  unsubscribe here
                 </a>.
               </p>
             </td>

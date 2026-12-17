@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/admin/crawler/trigger
- * Kích hoạt yêu cầu quét crawler tức thì (On-demand Crawl Trigger)
+ * Trigger an immediate crawler run (On-demand Crawl Trigger)
  * Body: { target?: 'ALL' | 'GAMES' | 'UPCOMING' | 'NEWS'; specificGameSlug?: string }
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -42,7 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CRAWLER_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: CRAWLER_MANAGE, GAMES_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -74,7 +74,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       status: 'QUEUED',
     };
 
-    // Lưu trigger record vào system_settings để crawler engine / GitHub Action kiểm tra
+    // Save trigger record to system_settings for the crawler engine / GitHub Action to pick up
     await env.DB.prepare(`
       INSERT INTO system_settings (key, value, updated_at)
       VALUES (?, ?, ?)
@@ -91,14 +91,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã kích hoạt yêu cầu chạy crawler thành công.',
+        message: 'Triggered crawler run successfully.',
         job: triggerRecord,
       }),
       { status: 202, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi kích hoạt crawler' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to trigger crawler' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

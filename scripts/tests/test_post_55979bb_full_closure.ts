@@ -862,7 +862,7 @@ async function main() {
       });
       assert.equal(cancelRes.handled, true);
       assert.equal(cancelRes.action, 'cb_owner_stock_cancel_failed');
-      assert.ok(sentMessages.some((m) => m.includes('Chưa đóng được phiên nhập kho nhanh')), 'st:cancel fault must notify owner honestly');
+      assert.ok(sentMessages.some((m) => m.includes('Failed to close quick restock session')), 'st:cancel fault must notify owner honestly');
     } finally {
       raw.close();
     }

@@ -102,7 +102,7 @@ async function loadProducts(env: any): Promise<ProductInput[]> {
  * Fetch giveaways from D1 with authoritative COUNT(giveaway_codes AVAILABLE) priority
  */
 async function loadGiveaways(env: any): Promise<GiveawayInput[]> {
-  // Authoritative: Đọc từ Cloudflare D1 (Read Replica cho route đọc công khai)
+  // Authoritative: Read from Cloudflare D1 (read replica for public read routes)
   const readDb = getPublicReadDb(env) || env?.DB;
   if (readDb) {
     try {
@@ -196,7 +196,7 @@ export async function generateAndPersistSnapshot(env: any): Promise<GlobalMetric
       const prod = prodMap.get(pId);
       const baseTarget = Number(prod?.virtual_sold_count || 0);
       const realSold = Number(prod?.sold_count || 0);
-      // Trần an toàn bảo toàn tăng trưởng tự nhiên (+2000 đơn) mà không bị reset về mốc cơ sở
+      // Safety ceiling preserving organic growth (+2000 orders) without resetting to baseline
       const maxAllowed = baseTarget > 0 ? (realSold + baseTarget + 2000) : Math.max(realSold, 2000);
       if (isNaN(numVal) || numVal < 0 || numVal > 1000000) {
         delete hub.peakProductSoldCounts[pId];
@@ -216,7 +216,7 @@ export async function generateAndPersistSnapshot(env: any): Promise<GlobalMetric
       const baseTarget = Number(gw?.virtual_claimed_offset || 0);
       const realClaimed = Number(gw?.claimed_codes || 0);
       const exactTarget = realClaimed + baseTarget;
-      // BẢNG ADMIN LÀ CHÂN LÝ: Xóa sạch mọi đỉnh phình to (> exactTarget + 5) do công thức cũ, đảm bảo đúng số Admin cài đặt
+      // ADMIN TABLE IS SOURCE OF TRUTH: Clear inflated spikes (> exactTarget + 5) from legacy formula to match Admin settings
       if (isNaN(numVal) || numVal < 0 || numVal > 1000000) {
         delete hub.peakGiveawayClaimedCounts[gId];
         hubModified = true;

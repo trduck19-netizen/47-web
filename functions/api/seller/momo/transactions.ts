@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * GET /api/seller/momo/transactions
- * Nhật ký giao dịch & ngoại lệ MoMo Direct riêng của Gian Hàng.
+ * Direct MoMo transaction and exception logs for a Store.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -34,7 +34,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store authentication required.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -106,7 +106,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải giao dịch MoMo gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store MoMo transactions.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -114,7 +114,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/seller/momo/transactions/:txId/resolve
- * Chủ gian hàng đánh dấu đã hoàn tiền MoMo thủ công cho giao dịch ngoại lệ.
+ * Store owner manually marks a MoMo exception transaction as refunded.
  */
 export const handleResolveSellerMomoTx = async (
   context: { request: Request; env: Env },
@@ -126,7 +126,7 @@ export const handleResolveSellerMomoTx = async (
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được xử lý ngoại lệ MoMo.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can resolve MoMo exceptions.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -136,7 +136,7 @@ export const handleResolveSellerMomoTx = async (
       .first<{ id: string; shop_id: string; status: string; amount_vnd?: number }>();
     if (!tx) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'No MoMo transaction found for your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -158,7 +158,7 @@ export const handleResolveSellerMomoTx = async (
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
-    const note = String(body.note || '').trim().slice(0, 300) || 'Chủ shop đã đối soát và xử lý thủ công qua MoMo Business.';
+    const note = String(body.note || '').trim().slice(0, 300) || 'Store owner reconciled and handled manually via MoMo Business.';
 
     try {
       await env.DB.prepare('UPDATE seller_momo_transactions SET status = ?, seller_resolution_note = ? WHERE id = ?')
@@ -170,12 +170,12 @@ export const handleResolveSellerMomoTx = async (
     }
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã cập nhật trạng thái xử lý giao dịch MoMo.' }),
+      JSON.stringify({ success: true, message: 'MoMo transaction resolution status updated.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý ngoại lệ MoMo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process MoMo exception.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -183,7 +183,7 @@ export const handleResolveSellerMomoTx = async (
 
 /**
  * POST /api/seller/momo/transactions/:txId/refund
- * Chủ gian hàng hoàn tiền MoMo 1-Click qua API v2 (/v2/gateway/api/refund) cho giao dịch trùng / ngoại lệ thuộc shop của mình.
+ * Store owner executes a 1-Click MoMo refund via API v2 (/v2/gateway/api/refund) for duplicate/exception transactions.
  */
 export const handleRefundSellerMomoTx = async (
   context: { request: Request; env: Env },
@@ -195,7 +195,7 @@ export const handleRefundSellerMomoTx = async (
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được hoàn tiền MoMo trực tiếp.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can initiate direct MoMo refunds.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -207,7 +207,7 @@ export const handleRefundSellerMomoTx = async (
       .first<any>();
     if (!txRow) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'No MoMo transaction found for your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -216,8 +216,8 @@ export const handleRefundSellerMomoTx = async (
         JSON.stringify({
           success: false,
           error: txRow.status === 'REFUNDING'
-            ? 'Giao dịch này đang được hoàn tiền ở một yêu cầu khác.'
-            : 'Giao dịch này đã được hoàn tiền trước đó.',
+            ? 'This transaction is already being refunded by another request.'
+            : 'This transaction has already been refunded.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -225,7 +225,7 @@ export const handleRefundSellerMomoTx = async (
     const originalStatus = String(txRow.status || '');
     if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(originalStatus)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chỉ hỗ trợ hoàn tiền MoMo cho giao dịch ngoại lệ / thanh toán trùng.' }),
+        JSON.stringify({ success: false, error: 'MoMo refunds are only supported for exception or duplicate payment transactions.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -235,13 +235,13 @@ export const handleRefundSellerMomoTx = async (
       .first<SellerMomoConfigRow>();
     if (!cfg) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy cấu hình MoMo của gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store MoMo configuration not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
-    const note = String(body.note || '').trim().slice(0, 300) || 'Chủ shop hoàn tiền giao dịch MoMo trùng lặp / ngoại lệ';
+    const note = String(body.note || '').trim().slice(0, 300) || 'Store owner refunded duplicate / exception MoMo transaction';
     const refundRandBytes = new Uint8Array(3);
     crypto.getRandomValues(refundRandBytes);
     const refundRandHex = Array.from(refundRandBytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -280,7 +280,7 @@ export const handleRefundSellerMomoTx = async (
     if (Number(casLock?.meta?.changes ?? casLock?.changes ?? 0) !== 1) {
       await refundGuard.releaseReservation();
       return new Response(
-        JSON.stringify({ success: false, error: 'Giao dịch đang được hoàn hoặc đã hoàn bởi thao tác khác.' }),
+        JSON.stringify({ success: false, error: 'Transaction is already being refunded or was completed by another action.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -364,7 +364,7 @@ export const handleRefundSellerMomoTx = async (
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã hoàn tiền MoMo ${Number(txRow.amount_vnd || 0).toLocaleString('vi-VN')}đ cho giao dịch ${txRow.gateway_trans_id}.`,
+        message: `Refunded ${Number(txRow.amount_vnd || 0).toLocaleString('vi-VN')} VND via MoMo for transaction ${txRow.gateway_trans_id}.`,
         refund_request_id: refundRes.requestId,
         refund_trans_id: refundRes.refundTransId || null,
       }),
@@ -378,7 +378,7 @@ export const handleRefundSellerMomoTx = async (
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hoàn tiền MoMo gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to issue store MoMo refund.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/comments
- * Danh sách bình luận game cho quản trị viên duyệt + lọc + phân trang
+ * List game comments for admin moderation with filtering and pagination
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -34,7 +34,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SUBMISSIONS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: GAMES_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -51,7 +51,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
     const offset = (page - 1) * limit;
 
-    // 1. Thống kê theo trạng thái
+    // 1. Statistics by status
     const countsRes = await env.DB.prepare(`
       SELECT 
         COUNT(*) as total,
@@ -68,7 +68,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       rejected: countsRes?.rejected || 0,
     };
 
-    // 2. Lọc
+    // 2. Filter
     const whereClauses: string[] = ['1=1'];
     const binds: any[] = [];
 

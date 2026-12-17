@@ -1,7 +1,7 @@
 /**
  * Cloudflare Edge Google OAuth2 Authentication Service
- * Xác thực Google ID Token (Fail-Closed theo GOOGLE_CLIENT_ID), khóa đăng nhập Google
- * với tài khoản ADMIN/SUPER_ADMIN, sinh định danh Web Crypto và đồng bộ session_token trên D1.
+ * Verifies Google ID Tokens (Fail-Closed against GOOGLE_CLIENT_ID), blocks Google sign-in
+ * for ADMIN/SUPER_ADMIN accounts, generates Web Crypto identities, and syncs session_token in D1.
  */
 
 import { createSignedToken } from './auth_service';
@@ -46,7 +46,7 @@ export function isElevatedAdminRole(role?: string | null): boolean {
 
 function randomHex(byteLength: number): string {
   if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
-    throw new Error('WebCrypto API không khả dụng để sinh mã định danh an toàn.');
+    throw new Error('WebCrypto API is unavailable to generate secure identifiers.');
   }
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
@@ -61,7 +61,7 @@ function generateGoogleUserId(): string {
 }
 
 /**
- * Xác thực Google ID Token trực tiếp với Google tokeninfo endpoint (Fail-Closed 100%)
+ * Verifies Google ID Token directly against Google's tokeninfo endpoint (100% Fail-Closed)
  */
 export async function verifyGoogleCredential(
   credential: string,
@@ -72,7 +72,7 @@ export async function verifyGoogleCredential(
     return {
       valid: false,
       code: 'GOOGLE_OAUTH_NOT_CONFIGURED',
-      error: 'Cổng đăng nhập Google chưa được cấu hình GOOGLE_CLIENT_ID hợp lệ.',
+      error: 'Google Sign-In is not configured with a valid GOOGLE_CLIENT_ID.',
     };
   }
 
@@ -80,7 +80,7 @@ export async function verifyGoogleCredential(
     return {
       valid: false,
       code: 'GOOGLE_CREDENTIAL_MISSING',
-      error: 'Thiếu Google Credential Token.',
+      error: 'Missing Google Credential Token.',
     };
   }
 
@@ -102,18 +102,18 @@ export async function verifyGoogleCredential(
       return {
         valid: false,
         code: 'GOOGLE_VERIFY_FAILED',
-        error: errData?.error_description || 'Xác thực Google ID Token thất bại từ Google.',
+        error: errData?.error_description || 'Google ID Token verification failed at Google.',
       };
     }
 
     const payload = (await res.json()) as GoogleTokenPayload;
 
-    // 1. Kiểm tra sub và email đã được Google xác minh
+    // 1. Verify sub claim and Google-verified email
     if (!payload?.sub || typeof payload.sub !== 'string' || !payload.sub.trim()) {
       return {
         valid: false,
         code: 'GOOGLE_VERIFY_FAILED',
-        error: 'Google ID Token thiếu định danh tài khoản (sub).',
+        error: 'Google ID Token is missing account subject (sub).',
       };
     }
 
@@ -122,28 +122,28 @@ export async function verifyGoogleCredential(
       return {
         valid: false,
         code: 'GOOGLE_EMAIL_UNVERIFIED',
-        error: 'Email Google chưa được xác minh hoặc không hợp lệ.',
+        error: 'Google email is unverified or invalid.',
       };
     }
 
-    // 2. Kiểm tra hạn dùng token nếu Google trả về trường exp
+    // 2. Verify token expiration if Google returns exp claim
     if (payload.exp !== undefined && payload.exp !== null && String(payload.exp).trim() !== '') {
       const expSec = Number(payload.exp);
       if (Number.isFinite(expSec) && expSec * 1000 <= Date.now()) {
         return {
           valid: false,
           code: 'GOOGLE_TOKEN_EXPIRED',
-          error: 'Google ID Token đã hết hạn.',
+          error: 'Google ID Token has expired.',
         };
       }
     }
 
-    // 3. Bắt buộc đối chiếu Client ID (aud) - tuyệt đối không bao giờ bỏ qua
+    // 3. Strictly verify Client ID (aud) - never skip this check
     if (!payload.aud || String(payload.aud).trim() !== trimmedClientId) {
       return {
         valid: false,
         code: 'GOOGLE_CLIENT_ID_MISMATCH',
-        error: 'GOOGLE_CLIENT_ID_MISMATCH: Token không thuộc về ứng dụng này.',
+        error: 'GOOGLE_CLIENT_ID_MISMATCH: Token does not belong to this application.',
       };
     }
 
@@ -153,19 +153,19 @@ export async function verifyGoogleCredential(
       return {
         valid: false,
         code: 'GOOGLE_VERIFY_TIMEOUT',
-        error: 'Thời gian xác thực với Google quá lâu (hơn 8 giây).',
+        error: 'Google verification timed out (exceeded 8 seconds).',
       };
     }
     return {
       valid: false,
       code: 'GOOGLE_VERIFY_NETWORK_ERROR',
-      error: 'Lỗi mạng khi kết nối tới máy chủ Google: ' + (err?.message || String(err)),
+      error: 'Network error connecting to Google servers: ' + (err?.message || String(err)),
     };
   }
 }
 
 /**
- * Xử lý đăng nhập / liên kết tài khoản Google với D1
+ * Handles Google sign-in and account linking with D1
  */
 export async function authenticateWithGoogle(
   db: D1Database,
@@ -175,29 +175,29 @@ export async function authenticateWithGoogle(
   fetchImpl: typeof fetch = fetch,
   clientIp = ''
 ): Promise<GoogleAuthResult> {
-  // 1. Fail-Closed: không chạm D1 hay gọi Google khi chưa bật GOOGLE_CLIENT_ID hợp lệ
+  // 1. Fail-Closed: do not touch D1 or call Google until a valid GOOGLE_CLIENT_ID is configured
   if (!isValidGoogleClientId(expectedClientId)) {
     return {
       success: false,
       statusCode: 503,
       code: 'GOOGLE_OAUTH_NOT_CONFIGURED',
-      message: 'Cổng đăng nhập Google chưa được kích hoạt trên máy chủ.',
+      message: 'Google Sign-In is not enabled on this server.',
     };
   }
 
-  // 2. Fail-Closed JWT Secret trước khi truy vấn/ghi dữ liệu
+  // 2. Fail-Closed JWT Secret check before reading/writing data
   if (!envSecret || envSecret.length < 16) {
     return {
       success: false,
       statusCode: 503,
       code: 'JWT_SECRET_INVALID',
-      message: 'Máy chủ chưa cấu hình JWT_SECRET an toàn (tối thiểu 16 ký tự). Vui lòng liên hệ ban quản trị.',
+      message: 'Server is missing a secure JWT_SECRET (minimum 16 characters). Please contact an administrator.',
     };
   }
 
   const verifyRes = await verifyGoogleCredential(credential, expectedClientId, fetchImpl);
   if (!verifyRes.valid || !verifyRes.payload) {
-    const errMsg = verifyRes.error || 'Xác thực Google thất bại.';
+    const errMsg = verifyRes.error || 'Google authentication failed.';
     const code =
       verifyRes.code ||
       (errMsg.startsWith('GOOGLE_CLIENT_ID_MISMATCH') ? 'GOOGLE_CLIENT_ID_MISMATCH' : 'GOOGLE_VERIFY_FAILED');
@@ -213,7 +213,7 @@ export async function authenticateWithGoogle(
   const cleanEmail = email.toLowerCase().trim();
   const nowIso = new Date().toISOString();
 
-  // 3. Tìm thành viên theo google_id hoặc LOWER(email)
+  // 3. Look up member by google_id or LOWER(email)
   let matchedByEmail = false;
   let member = await db
     .prepare('SELECT * FROM members WHERE google_id = ? LIMIT 1')
@@ -231,13 +231,13 @@ export async function authenticateWithGoogle(
   }
 
   if (member) {
-    // Khóa tuyệt đối tài khoản ADMIN / SUPER_ADMIN / OWNER_MASTER trước khi liên kết hay cấp JWT
+    // Strictly block ADMIN / SUPER_ADMIN / OWNER_MASTER accounts before linking or issuing JWT
     if (isElevatedAdminRole(member.role)) {
       return {
         success: false,
         statusCode: 403,
         code: 'GOOGLE_ADMIN_LOGIN_FORBIDDEN',
-        message: 'Tài khoản quản trị viên không được phép đăng nhập bằng Google. Vui lòng đăng nhập bằng mật khẩu.',
+        message: 'Administrator accounts are not allowed to sign in with Google. Please sign in with your password.',
       };
     }
 
@@ -247,7 +247,7 @@ export async function authenticateWithGoogle(
         success: false,
         statusCode: 403,
         code: 'ACCOUNT_BANNED',
-        message: 'Tài khoản của bạn đã bị khóa hoặc không khả dụng. Vui lòng liên hệ ban quản trị.',
+        message: 'Your account is suspended or unavailable. Please contact support.',
       };
     }
 
@@ -321,14 +321,14 @@ export async function authenticateWithGoogle(
         success: false,
         statusCode: 500,
         code: 'MEMBER_LOAD_FAILED',
-        message: 'Không thể tải thông tin tài khoản sau khi đăng nhập.',
+        message: 'Unable to load account profile after sign-in.',
       };
     }
 
     return {
       success: true,
       statusCode: 200,
-      message: 'Đăng nhập Google thành công!',
+      message: 'Google sign-in successful!',
       token,
       member: {
         id: member.id,
@@ -345,7 +345,7 @@ export async function authenticateWithGoogle(
     };
   }
 
-  // 4. Chưa tồn tại -> Tạo mới thành viên bằng Web Crypto & đáp ứng đủ cột NOT NULL của schema thật
+  // 4. Not found -> Create a new member via Web Crypto satisfying all NOT NULL columns of the production schema
   const userId = generateGoogleUserId();
   const baseUsername = cleanEmail.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') || 'user';
   const randSuffix = randomHex(3);
@@ -385,7 +385,7 @@ export async function authenticateWithGoogle(
     return {
       success: false,
       statusCode: 403,
-      message: 'Tài khoản của bạn đã bị khóa hoặc không khả dụng. Vui lòng liên hệ ban quản trị.',
+      message: 'Your account is suspended or unavailable. Please contact support.',
       code: 'ACCOUNT_BANNED',
     };
   }
@@ -401,7 +401,7 @@ export async function authenticateWithGoogle(
   return {
     success: true,
     statusCode: 200,
-    message: 'Đăng nhập Google thành công!',
+    message: 'Google sign-in successful!',
     token,
     member: {
       id: member.id,

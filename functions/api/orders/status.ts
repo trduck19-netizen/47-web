@@ -28,7 +28,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -38,12 +38,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!orderId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mã đơn hàng (order_id).' }),
+        JSON.stringify({ success: false, message: 'Missing order_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Xác thực danh tính người gọi TRƯỚC khi chạy expiry / truy vấn đơn hàng để chặn unauthenticated D1 read/write flood
+    // Authenticate caller BEFORE running expiry / order lookups to block unauthenticated D1 read/write floods
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
     const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
@@ -53,14 +53,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!isAdmin && !currentMemberId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Bạn không có quyền xem thông tin chi tiết đơn hàng này.' }),
+        JSON.stringify({ success: false, message: 'You do not have permission to view details of this order.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     await ensureSchemaUpgrades(env.DB);
 
-    // Tự động kiểm tra và hết hạn nếu quá 15 phút; nếu có đơn hết hạn hoàn kho thì tăng Catalog Epoch ngay
+    // Automatically expire orders past 15 minutes; bump Catalog Epoch immediately if any expired orders restored stock
     const expiredDirectCount = await checkAndExpireOrdersD1(env.DB, orderId, { skipEpochBump: true });
     const expiredSellerCount = await checkAndExpireSellerOrdersD1(env.DB, orderId, { skipEpochBump: true });
     if ((expiredDirectCount > 0 || expiredSellerCount > 0) && !wasEpochBumpedForRequest(request)) {
@@ -76,7 +76,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ).bind(orderId).first<any>();
 
     if (!order) {
-      // 1b. Tra cứu đơn cha sàn TMĐT (seller_parent_orders)
+      // 1b. Look up marketplace parent order (seller_parent_orders)
       await ensureMarketplaceSchema(env.DB);
       const parentOrder = await env.DB.prepare(
         'SELECT * FROM seller_parent_orders WHERE (id = ? COLLATE NOCASE OR parent_order_code = ? COLLATE NOCASE) LIMIT 1'
@@ -85,7 +85,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       if (parentOrder) {
         if (!isAdmin && (!currentMemberId || currentMemberId !== parentOrder.buyer_member_id)) {
           return new Response(
-            JSON.stringify({ success: false, message: 'Bạn không có quyền xem thông tin chi tiết đơn hàng này.' }),
+            JSON.stringify({ success: false, message: 'You do not have permission to view details of this order.' }),
             { status: currentMemberId ? 403 : 401, headers: CORS_HEADERS }
           );
         }
@@ -106,7 +106,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             isSellerParentOrder: true,
             status: isFullyCompleted ? 'COMPLETED' : parentOrder.status,
             secondsLeft,
-            message: isFullyCompleted ? 'Đơn hàng đa gian hàng đã thanh toán thành công!' : 'Đang chờ thanh toán các đơn con.',
+            message: isFullyCompleted ? 'Multi-seller order paid successfully!' : 'Awaiting payment for sub-orders.',
             order: {
               id: parentOrder.id,
               orderId: parentOrder.id,
@@ -141,7 +141,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         );
       }
 
-      // 1c. Tra cứu đơn con sàn TMĐT (seller_orders)
+      // 1c. Look up marketplace sub-order (seller_orders)
       const sellerOrder = await env.DB.prepare(
         'SELECT * FROM seller_orders WHERE (id = ? COLLATE NOCASE OR order_code = ? COLLATE NOCASE) LIMIT 1'
       ).bind(orderId, orderId).first<any>();
@@ -149,7 +149,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       if (sellerOrder) {
         if (!isAdmin && (!currentMemberId || (currentMemberId !== sellerOrder.buyer_member_id && currentMemberId !== sellerOrder.seller_id))) {
           return new Response(
-            JSON.stringify({ success: false, message: 'Bạn không có quyền xem thông tin chi tiết đơn hàng này.' }),
+            JSON.stringify({ success: false, message: 'You do not have permission to view details of this order.' }),
             { status: currentMemberId ? 403 : 401, headers: CORS_HEADERS }
           );
         }
@@ -164,7 +164,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             isSellerChildOrder: true,
             status: isCompleted ? 'COMPLETED' : sellerOrder.status,
             secondsLeft,
-            message: isCompleted ? 'Đơn hàng sàn đã thanh toán thành công!' : 'Đang chờ quét mã QR và chuyển khoản.',
+            message: isCompleted ? 'Marketplace order paid successfully!' : 'Awaiting QR scan and bank transfer.',
             order: {
               id: sellerOrder.id,
               orderId: sellerOrder.id,
@@ -200,20 +200,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
 
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy đơn hàng.', orderId }),
+        JSON.stringify({ success: false, message: 'Order not found.', orderId }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
-    // Kiểm tra quyền sở hữu đơn hàng trực tiếp
+    // Verify direct order ownership
     if (!isAdmin && (!currentMemberId || currentMemberId !== order.member_id)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Bạn không có quyền xem thông tin chi tiết đơn hàng này.' }),
+        JSON.stringify({ success: false, message: 'You do not have permission to view details of this order.' }),
         { status: currentMemberId ? 403 : 401, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Đã thanh toán thành công
+    // 1. Payment completed
     if (order.status === 'COMPLETED' || order.payment_status === 'PAID') {
       let deliveredCodes: string[] = [];
       try {
@@ -228,7 +228,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           status: 'COMPLETED',
-          message: 'Đơn hàng đã thanh toán thành công!',
+          message: 'Order paid successfully!',
           order: {
             id: order.id,
             orderId: order.id,
@@ -250,13 +250,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 2. Đã hết hạn hoặc bị hủy
+    // 2. Expired or cancelled
     if (order.status === 'CANCELLED' || order.payment_status === 'EXPIRED') {
       return new Response(
         JSON.stringify({
           success: true,
           status: 'EXPIRED',
-          message: 'Mã QR đã hết hạn thanh toán (quá 15 phút). Mã hàng đã được hoàn trả lại kho.',
+          message: 'QR payment code expired (over 15 minutes). Reserved items have been returned to stock.',
           order: {
             id: order.id,
             orderId: order.id,
@@ -274,7 +274,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Đang chờ thanh toán (PENDING_PAYMENT)
+    // 3. Awaiting payment (PENDING_PAYMENT)
     const expiresAtMs = order.expires_at ? new Date(order.expires_at).getTime() : Date.now() + 15 * 60 * 1000;
     const secondsLeft = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
 
@@ -283,7 +283,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         success: true,
         status: 'PENDING_PAYMENT',
         secondsLeft,
-        message: 'Đang chờ khách hàng quét mã và chuyển khoản.',
+        message: 'Awaiting customer QR scan and transfer.',
         order: {
           id: order.id,
           orderId: order.id,
@@ -306,7 +306,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: 'Lỗi máy chủ khi kiểm tra trạng thái đơn: ' + (err?.message || String(err)),
+        message: 'Server error checking order status: ' + (err?.message || String(err)),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

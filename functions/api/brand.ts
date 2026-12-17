@@ -22,7 +22,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/brand
- * Trả về cấu hình thương hiệu công khai siêu nhẹ (< 1KB) có hỗ trợ ETag theo CatalogEpoch.
+ * Returns lightweight public brand configuration (< 1KB) with CatalogEpoch-backed ETag support.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;

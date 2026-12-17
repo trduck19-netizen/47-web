@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -67,7 +67,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải nhật ký quyết định rủi ro.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load risk decision logs.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

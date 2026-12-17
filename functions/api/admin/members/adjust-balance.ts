@@ -27,16 +27,16 @@ export const onRequestOptions: PagesFunction = async () => {
 async function broadcastRealDepositToHub(env: Env, member: any, amount: number): Promise<void> {
   try {
     const hub = await getRealEventsHub(env);
-    const rawMemberName = member?.display_name || member?.username || member?.displayName || 'Thành viên';
+    const rawMemberName = member?.display_name || member?.username || member?.displayName || 'Member';
     const maskedName = rawMemberName.length > 3
       ? `${rawMemberName.slice(0, 2)}***${rawMemberName.slice(-1)}`
       : `${rawMemberName.slice(0, 1)}**`;
     hub.events.unshift({
       id: `dep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'DEPOSIT_WALLET',
-      title: 'Cộng Core tài khoản thành công',
-      message: `${maskedName} vừa được nạp +${amount.toLocaleString('vi-VN')} Core vào ví`,
-      timeAgo: 'vừa xong',
+      title: 'Core wallet credited successfully',
+      message: `${maskedName} just received +${amount.toLocaleString('vi-VN')} Core in their wallet`,
+      timeAgo: 'just now',
       userName: maskedName,
       depositAmount: amount,
       isRealUser: true,
@@ -55,18 +55,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cơ sở dữ liệu Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Xác thực Quản trị viên (Tier-0: yêu cầu SUPER_ADMIN, Master Secret, hoặc API Key có quyền WALLET_ADJUST_MANAGE / ADMIN_FULL)
+    // 1. Verify Administrator (Tier-0: requires SUPER_ADMIN, Master Secret, or API Key with WALLET_ADJUST_MANAGE / ADMIN_FULL)
     const adminCheck = await verifyAdminAuth(request, env as any, 'WALLET_ADJUST_MANAGE');
     if (!adminCheck.authorized) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: adminCheck.error || 'Yêu cầu quyền SUPER_ADMIN hoặc API Key có quyền WALLET_ADJUST_MANAGE / ADMIN_FULL.',
+          error: adminCheck.error || 'SUPER_ADMIN or API Key with WALLET_ADJUST_MANAGE / ADMIN_FULL permission required.',
         }),
         { status: adminCheck.statusCode || 403, headers: CORS_HEADERS }
       );
@@ -78,7 +78,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Dữ liệu yêu cầu không hợp lệ (JSON format required).' }),
+        JSON.stringify({ success: false, error: 'Invalid request payload (JSON format required).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -89,10 +89,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const reason = String(body.reason || body.note || body.description || '').trim();
     const idempotencyKey = String(body.idempotencyKey || body.idempotency_key || '').trim();
 
-    // 3. Validation nghiêm ngặt
+    // 3. Strict validation
     if (!memberId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp mã thành viên (memberId).' }),
+        JSON.stringify({ success: false, error: 'Please provide a member ID (memberId).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -100,14 +100,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const numAmount = Number(rawAmount);
     if (rawAmount === undefined || rawAmount === null || rawAmount === '' || isNaN(numAmount) || !Number.isFinite(numAmount)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền điều chỉnh không hợp lệ (phải là số nguyên > 0).' }),
+        JSON.stringify({ success: false, error: 'Invalid adjustment amount (must be an integer > 0).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (numAmount <= 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền điều chỉnh phải lớn hơn 0 (không chấp nhận số 0 hoặc số âm).' }),
+        JSON.stringify({ success: false, error: 'Adjustment amount must be greater than 0 (zero or negative values are rejected).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -115,7 +115,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const amount = Math.floor(numAmount);
     if (amount <= 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền điều chỉnh tối thiểu là 1 Core.' }),
+        JSON.stringify({ success: false, error: 'Minimum adjustment amount is 1 Core.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -127,14 +127,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       adjType = 'ADD';
     } else {
       return new Response(
-        JSON.stringify({ success: false, error: 'Loại điều chỉnh không hợp lệ (chỉ chấp nhận ADD hoặc SUBTRACT).' }),
+        JSON.stringify({ success: false, error: 'Invalid adjustment type (only ADD or SUBTRACT is accepted).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     await ensureSchemaUpgrades(env.DB);
 
-    // 4. Tra cứu thành viên trong D1 SQL trước để có member.id chuẩn xác
+    // 4. Look up member in D1 SQL first to obtain canonical member.id
     const member = await env.DB.prepare(`
       SELECT id, username, display_name, email, phone, role, balance, total_spent, status
       FROM members
@@ -144,20 +144,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên khớp với "${memberId}".` }),
+        JSON.stringify({ success: false, error: `No member found matching "${memberId}".` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (member.status === 'BANNED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tài khoản thành viên này đã bị khóa (BANNED).' }),
+        JSON.stringify({ success: false, error: 'This member account is BANNED.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // 5. Chống bấm đúp (Idempotency Guard trong vòng 60 giây - Safe & Non-blocking)
-    // TUYỆT ĐỐI KHÔNG dùng toán tử LIKE trên cột details để tránh lỗi SQLite "LIKE or GLOB pattern too complex"
+    // 5. Duplicate-click protection (60-second Idempotency Guard - Safe & Non-blocking)
+    // NEVER use LIKE on the details column to avoid SQLite "LIKE or GLOB pattern too complex"
     let deterministicLogId = '';
     if (idempotencyKey) {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(idempotencyKey));
@@ -172,7 +172,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: true,
-              message: 'Giao dịch đã được xử lý thành công trước đó (Idempotent Guard).',
+              message: 'Transaction was already processed previously (Idempotent Guard).',
               isDuplicate: true,
               member: parsedDetails.member || {
                 id: member.id,
@@ -208,7 +208,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 return new Response(
                   JSON.stringify({
                     success: true,
-                    message: 'Giao dịch đã được xử lý thành công trước đó (Idempotent Guard).',
+                    message: 'Transaction was already processed previously (Idempotent Guard).',
                     isDuplicate: true,
                     member: parsedDetails.member || {
                       id: member.id,
@@ -223,7 +223,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 );
               }
             } catch {
-              // Bỏ qua lỗi parse JSON đơn lẻ
+              // Ignore malformed individual JSON entries
             }
           }
         }
@@ -232,7 +232,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 6. Tính toán số dư dự kiến & thực thi ACID Transaction Batch nguyên tử (cấm ghi đè balance tuyệt đối)
+    // 6. Compute projected balance & execute atomic ACID Transaction Batch (never overwrite absolute balance)
     const snapshotBefore = Math.max(0, Number(member.balance) || 0);
     const delta = adjType === 'ADD' ? amount : -amount;
     let balanceBefore = snapshotBefore;
@@ -242,7 +242,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Số dư hiện tại của thành viên (${snapshotBefore.toLocaleString('vi-VN')} Core) không đủ để trừ ${amount.toLocaleString('vi-VN')} Core.`,
+          error: `Member current balance (${snapshotBefore.toLocaleString('vi-VN')} Core) is insufficient to deduct ${amount.toLocaleString('vi-VN')} Core.`,
           currentBalance: snapshotBefore,
           requestedDeduction: amount,
         }),
@@ -250,14 +250,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 7. Thực thi ACID Transaction Batch trên Cloudflare D1 (relative SQL UPDATE + idempotent security_logs PK)
+    // 7. Execute ACID Transaction Batch on Cloudflare D1 (relative SQL UPDATE + idempotent security_logs PK)
     const txRandBytes = new Uint8Array(4);
     crypto.getRandomValues(txRandBytes);
     const txRandHex = Array.from(txRandBytes, (b) => b.toString(16).padStart(2, '0')).join('');
     const txId = `tx_adj_${Date.now()}_${txRandHex}`;
     const logId = deterministicLogId || `sec_adj_${Date.now()}_${txRandHex}`;
     const nowIso = new Date().toISOString();
-    const noteText = reason || (adjType === 'ADD' ? `Admin cộng +${amount.toLocaleString('vi-VN')} Core` : `Admin trừ -${amount.toLocaleString('vi-VN')} Core`);
+    const noteText = reason || (adjType === 'ADD' ? `Admin credited +${amount.toLocaleString('vi-VN')} Core` : `Admin deducted -${amount.toLocaleString('vi-VN')} Core`);
 
     const actorName = adminCheck.adminName || 'Admin';
     const actorEmail = adminCheck.adminId || 'admin@codegame.shop';
@@ -352,7 +352,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Giao dịch đã được xử lý thành công trước đó (Idempotent Guard).',
+            message: 'Transaction was already processed previously (Idempotent Guard).',
             isDuplicate: true,
             member: parsedDetails?.member || {
               id: member.id,
@@ -373,7 +373,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           .catch(() => null);
         if (!freshMember) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Không tìm thấy thành viên để điều chỉnh số dư.' }),
+            JSON.stringify({ success: false, error: 'Member not found for balance adjustment.' }),
             { status: 404, headers: CORS_HEADERS }
           );
         }
@@ -381,7 +381,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Số dư hiện tại của thành viên (${liveBal.toLocaleString('vi-VN')} Core) không đủ để trừ ${amount.toLocaleString('vi-VN')} Core.`,
+            error: `Member current balance (${liveBal.toLocaleString('vi-VN')} Core) is insufficient to deduct ${amount.toLocaleString('vi-VN')} Core.`,
             currentBalance: liveBal,
             requestedDeduction: amount,
           }),
@@ -400,7 +400,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       balanceAfter = Number(committedTx.balance_after);
     }
 
-    // 8. Tự động đồng bộ vào wcg_admin_members_v4 trong system_settings (nếu có cache)
+    // 8. Sync into cached wcg_admin_members_v4 in system_settings (if present)
     try {
       const rawMembers = await getSettingD1(env.DB, 'wcg_admin_members_v4', []);
       if (Array.isArray(rawMembers)) {
@@ -418,7 +418,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     } catch {}
 
-    // 9. Broadcast sự kiện realtime nếu là nạp Core
+    // 9. Broadcast realtime event when crediting Core
     if (adjType === 'ADD' && amount >= 1000) {
       await broadcastRealDepositToHub(env, member, amount).catch(() => {});
     }
@@ -426,7 +426,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã ${adjType === 'ADD' ? 'cộng' : 'trừ'} ${amount.toLocaleString('vi-VN')} Core cho tài khoản ${member.display_name || member.username}.`,
+        message: `${adjType === 'ADD' ? 'Credited' : 'Deducted'} ${amount.toLocaleString('vi-VN')} Core ${adjType === 'ADD' ? 'to' : 'from'} account ${member.display_name || member.username}.`,
         member: {
           id: member.id,
           username: member.username,
@@ -453,7 +453,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: `Lỗi máy chủ khi điều chỉnh số dư ví: ${error.message || 'Unknown error'}`,
+        error: `Server error while adjusting wallet balance: ${error.message || 'Unknown error'}`,
       }),
       { status: 500, headers: CORS_HEADERS }
     );

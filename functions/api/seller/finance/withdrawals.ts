@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -91,7 +91,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[getSellerWithdrawals error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi lấy lịch sử rút tiền.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to fetch withdrawal history.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

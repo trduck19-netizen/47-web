@@ -17,8 +17,8 @@ import { verifyMemberAuth } from '../services/mission_service';
 import { settleSubscriptionCycleFromX402Direct } from '../services/billing_service';
 
 /**
- * Modular router for MCP, Bounties, Chặng 5 (R2 Downloads, IP Copyright Reports,
- * Zero-Result Search Demand, HITL Approvals, AI KPIs & DR Backup), and Chặng 7
+ * Modular router for MCP, Bounties, Phase 5 (R2 Downloads, IP Copyright Reports,
+ * Zero-Result Search Demand, HITL Approvals, AI KPIs & DR Backup), and Phase 7
  * (One-Tap Product Trials & RFC 8291 Web Push PWA Subscriptions).
  * Extracted from functions/_worker.ts to keep the Edge Worker entrypoint <= 3600 lines.
  */
@@ -38,7 +38,7 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
   const bountyRes = await handleBountyRoutes(request, env as any, pathname);
   if (bountyRes) return bountyRes;
 
-  // 27b. Cloudflare R2 Signed Digital File Downloads (Đợt 5.1)
+  // 27b. Cloudflare R2 Signed Digital File Downloads (Wave 5.1)
   const matchSignedDownload = pathname.match(/^\/api\/downloads\/([^/]+)(\/sign)?$/);
   if (matchSignedDownload) {
     return await handleSignedDownloadRoute(
@@ -49,17 +49,17 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
     );
   }
 
-  // 27c. IP Copyright Reports (Đợt 5.2)
+  // 27c. IP Copyright Reports (Wave 5.2)
   if (pathname === '/api/ip-copyright-reports') {
     return await handleIpCopyrightReportRoute(request, env as any);
   }
 
-  // 27d. Admin Zero-Result Search Demand Stats (Đợt 5.3)
+  // 27d. Admin Zero-Result Search Demand Stats (Wave 5.3)
   if (pathname === '/api/admin/search-demand') {
     return await handleZeroResultDemandRoute(request, env as any, 'admin');
   }
 
-  // 27e. Human-in-the-Loop Agent Action Approvals — Interactive Web Session ONLY (Đợt 5.4)
+  // 27e. Human-in-the-Loop Agent Action Approvals — Interactive Web Session ONLY (Wave 5.4)
   if (pathname === '/api/user/ai-approvals') {
     return await handleUserAiApprovalsRoute(request, env as any);
   }
@@ -73,7 +73,7 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
     );
   }
 
-  // 27f. Admin AI & Marketplace KPIs + Encrypted DR Backup (Đợt 5.5)
+  // 27f. Admin AI & Marketplace KPIs + Encrypted DR Backup (Wave 5.5)
   if (pathname === '/api/admin/analytics/ai-marketplace-kpis') {
     return await handleAdminAiMarketplaceKpisRoute(request, env as any);
   }
@@ -81,7 +81,7 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
     return await handleAdminDrBackupRoute(request, env as any);
   }
 
-  // 27g. One-Tap Product Trials (Đợt 7.1)
+  // 27g. One-Tap Product Trials (Wave 7.1)
   const matchTrialRequest = pathname.match(/^\/api\/trials\/products\/([^/]+)$/);
   if (matchTrialRequest) {
     return await handleProductTrialRequestRoute(
@@ -99,7 +99,7 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
     );
   }
 
-  // 27h. Web Push PWA Subscriptions (Đợt 7.4 — RFC 8291 + VAPID)
+  // 27h. Web Push PWA Subscriptions (Wave 7.4 — RFC 8291 + VAPID)
   if (pathname === '/api/user/push-subscriptions/vapid-public-key') {
     return await handleUserPushSubscriptionsRoute(request, env as any, true);
   }
@@ -107,7 +107,7 @@ export async function handleCh5Ch7Routes(routeCtx: WorkerRouteContext): Promise<
     return await handleUserPushSubscriptionsRoute(request, env as any, false);
   }
 
-  // 27i. X402_DIRECT Recurring Subscription Cycle #2+ Renewal (Đợt P2 #17)
+  // 27i. X402_DIRECT Recurring Subscription Cycle #2+ Renewal (Wave P2 #17)
   const matchX402Renew = pathname.match(/^\/api\/billing\/subscriptions\/([^/]+)\/x402-renew$/);
   if (matchX402Renew) {
     const cors = {

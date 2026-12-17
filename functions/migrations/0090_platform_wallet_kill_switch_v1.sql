@@ -1,6 +1,6 @@
 -- 0090_platform_wallet_kill_switch_v1.sql
--- Thiết lập Kill-Switch Ví Sàn (Core Wallet) mặc định TẮT (platform_wallet_enabled: false) trong cấu hình wcg_marketplace_config_v1.
--- An toàn idempotent: chỉ bổ sung hoặc chuẩn hóa khi chưa phải JSON boolean (`true`/`false`), giữ nguyên 100% các khóa cấu hình khác.
+-- Set the Platform Core Wallet Kill-Switch to OFF by default (platform_wallet_enabled: false) in wcg_marketplace_config_v1.
+-- Idempotent & safe: only appends or normalizes when not yet a JSON boolean (`true`/`false`), preserving 100% of other config keys.
 
 UPDATE system_settings
 SET

@@ -34,7 +34,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -45,7 +45,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const log = await getAiAutomationLogDetail(env.DB, detailId);
       if (!log) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy bản ghi nhật ký AI.' }),
+          JSON.stringify({ success: false, error: 'AI log record not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -75,7 +75,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải nhật ký AI.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load AI logs.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

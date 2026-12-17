@@ -416,7 +416,7 @@ async function main() {
       });
       assert.equal(dispRes.success, false, 'Must reject DISPUTED order in SQL entry guard');
       assert.equal(dispRes.alreadySettledOrIneligible, true, 'DISPUTED order must classify as alreadySettledOrIneligible=true');
-      assert.ok(/khiếu nại/i.test(String(dispRes.error || '')), `DISPUTED error must explain dispute, got: ${dispRes.error}`);
+      assert.ok(/dispute/i.test(String(dispRes.error || '')), `DISPUTED error must explain dispute, got: ${dispRes.error}`);
       const dispAfter = sqlite.prepare(`SELECT status FROM seller_orders WHERE id = 'sord_7b_disputed'`).get();
       assert.equal(dispAfter.status, 'DISPUTED');
     } finally {

@@ -32,7 +32,7 @@ export async function handleAdminPeerMarketRequest(
 
   try {
     if (!env.DB) {
-      return peerJson({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database chưa sẵn sàng.' }, 500);
+      return peerJson({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database is not ready.' }, 500);
     }
 
     const [seg0 = '', seg1 = '', seg2 = ''] = segments.map((s) => decodeURIComponent(String(s || '')).trim());
@@ -53,7 +53,7 @@ export async function handleAdminPeerMarketRequest(
         {
           success: false,
           error_code: errCode,
-          error: adminAuth.error || `Yêu cầu quyền Quản trị viên (${requiredScope}).`,
+          error: adminAuth.error || `Administrator permission required (${requiredScope}).`,
         },
         status
       );
@@ -86,7 +86,7 @@ export async function handleAdminPeerMarketRequest(
           {
             success: false,
             error_code: 'FORBIDDEN_SUPER_ADMIN_REQUIRED',
-            error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được phép bật/tắt hoặc sửa cấu hình thí điểm Mua bán trực tiếp.',
+            error: 'Only SUPER_ADMIN or an ADMIN_FULL key may toggle or modify Peer Direct Market pilot settings.',
           },
           403
         );
@@ -99,7 +99,7 @@ export async function handleAdminPeerMarketRequest(
           {
             success: false,
             error_code: 'INVALID_JSON_BODY',
-            error: 'Payload cấu hình Mua bán trực tiếp không phải JSON hợp lệ.',
+            error: 'Peer Direct Market configuration payload is not valid JSON.',
           },
           400
         );
@@ -174,10 +174,10 @@ export async function handleAdminPeerMarketRequest(
       return peerJson({ success: true, sellers: sellersRes?.results || [], pilot_seller_ids: config.pilot_seller_ids }, 200);
     }
 
-    return peerJson({ success: false, error_code: 'ENDPOINT_NOT_FOUND', error: 'Endpoint quản trị Mua bán trực tiếp không tồn tại.' }, 404);
+    return peerJson({ success: false, error_code: 'ENDPOINT_NOT_FOUND', error: 'Admin Peer Direct Market endpoint not found.' }, 404);
   } catch (err: any) {
     console.error('[AdminPeerMarket API error]', err);
-    return peerJson({ success: false, error_code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi quản trị Mua bán trực tiếp.' }, 500);
+    return peerJson({ success: false, error_code: 'INTERNAL_ERROR', error: err?.message || 'Admin Peer Direct Market error.' }, 500);
   }
 }
 

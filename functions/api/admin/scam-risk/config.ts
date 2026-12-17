@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -97,7 +97,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình cảnh báo lừa đảo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load scam risk configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -109,7 +109,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -147,7 +147,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình cảnh báo lừa đảo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save scam risk configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

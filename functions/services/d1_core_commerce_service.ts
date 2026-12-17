@@ -1,6 +1,6 @@
 /**
  * D1 First-Purchase Offers, Core Commerce, Giveaways, Escalating Pricing, QR Orders & Expiration Service
- * Extracted from functions/services/d1_service.ts (Wave 2 — Chặng 10A Strangler-Facade).
+ * Extracted from functions/services/d1_service.ts (Wave 2 — Phase 10A Strangler-Facade).
  * Re-exported 100% through d1_service.ts to preserve all existing caller imports.
  */
 import { recordEscrowHold } from './escrow_service';
@@ -68,9 +68,9 @@ export const DEFAULT_FIRST_PURCHASE_CONFIG: FirstPurchaseConfig = {
   enabled: true,
   offer_price: 2000,
   max_original_price: 30000,
-  excluded_products: ['sp_1793943215070_fxm', 'BỘ CODE'],
-  excluded_product_ids: ['sp_1793943215070_fxm', 'BỘ CODE'],
-  require_verified_email: false, // Mặc định TẮT theo quyết định của chủ shop
+  excluded_products: ['sp_1793943215070_fxm', 'BO CODE'],
+  excluded_product_ids: ['sp_1793943215070_fxm', 'BO CODE'],
+  require_verified_email: false, // Default OFF per platform owner decision
   updated_at: new Date().toISOString(),
   updated_by: 'admin',
 };
@@ -84,14 +84,14 @@ export async function getFirstPurchaseConfigD1(db: D1Database): Promise<FirstPur
         ? parsed.excluded_products
         : Array.isArray(parsed.excluded_product_ids)
         ? parsed.excluded_product_ids
-        : ['sp_1793943215070_fxm', 'BỘ CODE'];
+        : ['sp_1793943215070_fxm', 'BO CODE'];
       return {
         enabled: Boolean(parsed.enabled),
         offer_price: typeof parsed.offer_price === 'number' && parsed.offer_price > 0 ? parsed.offer_price : 2000,
         max_original_price: typeof parsed.max_original_price === 'number' ? parsed.max_original_price : null,
         excluded_products: excludedList,
         excluded_product_ids: excludedList,
-        require_verified_email: Boolean(parsed.require_verified_email), // Boolean chuẩn, mặc định false nếu không set
+        require_verified_email: Boolean(parsed.require_verified_email), // Standard boolean, defaults to false if unset
         updated_at: parsed.updated_at || new Date().toISOString(),
         updated_by: parsed.updated_by || 'admin',
       };
@@ -108,7 +108,7 @@ export function isProductExcludedFromFirstPurchase(
 ): boolean {
   if (!product) return false;
 
-  // Nguồn sự thật cấp gói: Nếu gói có trường first_purchase_enabled cụ thể
+  // Package-level source of truth: if product specifies first_purchase_enabled
   if (product.first_purchase_enabled !== undefined && product.first_purchase_enabled !== null) {
     const isExplicitlyDisabled =
       product.first_purchase_enabled === 0 ||
@@ -118,20 +118,22 @@ export function isProductExcludedFromFirstPurchase(
     return isExplicitlyDisabled;
   }
 
-  // Tiện ích (id bắt đầu bằng ut_ hoặc là utility): Mặc định là tắt (bị loại trừ) nếu chưa bật cờ
+  // Utilities (id starting with ut_ or utility): excluded by default unless explicitly enabled
   if (product.id && product.id.startsWith('ut_')) {
     return true;
   }
 
-  // Phòng thủ: Nếu excludedList không phải là mảng hoặc rỗng -> coi như không loại trừ (không ném lỗi)
+  // Defensive guard: if excludedList is not an array or empty -> treat as not excluded (never throw)
   if (!excludedList || !Array.isArray(excludedList) || excludedList.length === 0) return false;
+  const foldAscii = (s: string) =>
+    s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0110/g, 'D').replace(/\u0111/g, 'd').trim().toLowerCase();
   const prodId = (product.id || '').trim().toLowerCase();
   const prodSku = (product.sku || '').trim().toLowerCase();
-  const prodTitle = (product.title || '').trim().toLowerCase();
+  const prodTitle = foldAscii(product.title || '');
 
   return excludedList.some((item) => {
     if (typeof item !== 'string') return false;
-    const clean = item.trim().toLowerCase();
+    const clean = foldAscii(item);
     if (!clean) return false;
     if (prodId === clean || prodSku === clean) return true;
     if (prodTitle === clean || prodTitle.includes(clean)) return true;
@@ -140,7 +142,7 @@ export function isProductExcludedFromFirstPurchase(
 }
 
 /**
- * Trả về thông tin ưu đãi mua lần đầu đã phân giải cho một gói cụ thể (SSOT)
+ * Returns resolved first-purchase promotional details for a specific product (SSOT)
  */
 export function getProductFirstPurchaseOffer(
   product: any,
@@ -158,7 +160,7 @@ export function getProductFirstPurchaseOffer(
     };
   }
 
-  // Nếu là gói Nâng Giá: tuyệt đối không cộng dồn ưu đãi mua lần đầu
+  // If Escalating Pricing is enabled: strictly never stack with first-purchase promo
   const saleMode = String(product?.sale_mode || '').toLowerCase();
   if (saleMode === 'escalating') {
     return {
@@ -168,7 +170,7 @@ export function getProductFirstPurchaseOffer(
     };
   }
 
-  // Quyết định bật/tắt riêng cho từng gói
+  // Per-package enable/disable override
   const isExcluded = isProductExcludedFromFirstPurchase(product, campaignConfig.excluded_products);
   if (isExcluded) {
     return {
@@ -178,14 +180,14 @@ export function getProductFirstPurchaseOffer(
     };
   }
 
-  // Giá ưu đãi riêng (để trống/null = lấy giá chung)
+  // Package-specific promo price (null/empty = inherit global)
   const rawPrice = product?.first_purchase_price;
   const parsedPrice = typeof rawPrice === 'number' ? rawPrice : (rawPrice ? Number(rawPrice) : NaN);
   const offerPrice = (!isNaN(parsedPrice) && parsedPrice > 0)
     ? Math.floor(parsedPrice)
     : campaignConfig.offer_price;
 
-  // Trần giá gốc riêng (để trống/null = lấy trần chung)
+  // Package-specific max original price cap (null/empty = inherit global)
   const rawMax = product?.first_purchase_max_price;
   const parsedMax = typeof rawMax === 'number' ? rawMax : (rawMax !== null && rawMax !== undefined && rawMax !== '' ? Number(rawMax) : NaN);
   const maxOriginalPrice = (!isNaN(parsedMax) && parsedMax > 0)
@@ -268,7 +270,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
   try {
     await ensureSchemaUpgrades(db);
 
-    // 1. Guard Statement: Ép SQLite abort toàn bộ batch nếu Số dư không đủ HOẶC Kho không đủ HOẶC đã dùng ưu đãi lần đầu
+    // 1. Guard Statement: Force SQLite to abort the entire batch if balance is insufficient OR stock is insufficient OR first-purchase promo already claimed
     const stmtGuard = isPhysical
       ? db.prepare(`
           INSERT INTO order_purchase_guards (order_id, balance_ok, stock_ok)
@@ -345,7 +347,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
           quantity
         );
 
-    // 2. Trừ số dư ví
+    // 2. Deduct wallet balance
     const stmtDeduct = db.prepare(`
       UPDATE members
       SET balance = balance - ?,
@@ -353,7 +355,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       WHERE id = ?;
     `).bind(totalAmount, totalAmount, userId);
 
-    // 3. Xuất mã trong kho gán cho order_id
+    // 3. Claim available codes from inventory for order_id
     const stmtClaimCodes = db.prepare(`
       UPDATE inventory_codes
       SET status = 'SOLD',
@@ -367,7 +369,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       );
     `).bind(orderId, nowIso, productId, pSku, quantity);
 
-    // 4. Cập nhật chính xác tồn kho và số bán trực tiếp từ COUNT(inventory_codes)
+    // 4. Recalculate exact stock_quantity and sold_count directly from COUNT(inventory_codes)
     const stmtUpdateStock = db.prepare(`
       UPDATE store_products
       SET stock_quantity = CASE 
@@ -398,7 +400,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       WHERE id = ?;
     `).bind(pSku, pSku, quantity, pSku, pSku, quantity, productId);
 
-    // 5. Ghi Đơn hàng kèm thông tin ưu đãi/chiết khấu/quy tắc giá & cơ chế bảo chứng giữ tiền 168 giờ
+    // 5. Insert Order record with promo/discount/pricing rules & 168-hour escrow hold
     const holdUntilIso = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
     const priceRuleValue = params.priceRule || (discountType ? 'first_purchase' : null);
     const initialOrderStatus = isPhysical ? 'PROCESSING' : 'HOLDING';
@@ -426,7 +428,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
         m.id,
         m.email,
         m.email,
-        COALESCE(NULLIF(?, ''), NULLIF(m.display_name, ''), NULLIF(m.username, ''), 'Khách hàng'),
+        COALESCE(NULLIF(?, ''), NULLIF(m.display_name, ''), NULLIF(m.username, ''), 'Customer'),
         COALESCE(NULLIF(?, ''), NULLIF(m.phone, ''), '0000000000'),
         ?,
         ?,
@@ -502,7 +504,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       userId
     );
 
-    // 6. Ghi Giao dịch Ví (Ghi order_id chính xác và nowIso chuẩn UTC để sắp xếp thời gian đơn điệu chính xác)
+    // 6. Insert Wallet Transaction (with exact order_id and UTC ISO timestamp for monotonic sorting)
     const stmtWalletTx = db.prepare(`
       INSERT INTO wallet_transactions (
         id, member_id, member_email, type, amount,
@@ -516,7 +518,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
         -?,
         m.balance + ?,
         m.balance,
-        'Thanh toán đơn hàng ' || ? || ' (' || ? || ')',
+        'Payment for order ' || ? || ' (' || ? || ')',
         'COMPLETED',
         ?,
         ?
@@ -524,23 +526,23 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       WHERE m.id = ?;
     `).bind(txId, totalAmount, totalAmount, orderId, productTitle, orderId, nowIso, userId);
 
-    // THỰC THI 100% NGUYÊN TỬ TRONG MỘT DB.BATCH DUY NHẤT (Gồm gán code + tạo đơn + trừ tiền):
+    // EXECUTE 100% ATOMICALLY IN A SINGLE DB.BATCH (code assignment + order insert + wallet deduction):
     if (isPhysical) {
       await db.batch([stmtGuard, stmtDeduct, stmtUpdateStock, stmtUpdateProducts, stmtOrder, stmtWalletTx]);
     } else {
       await db.batch([stmtGuard, stmtDeduct, stmtClaimCodes, stmtUpdateStock, stmtUpdateUtil, stmtOrder, stmtWalletTx]);
     }
 
-    // Bảo chứng giữ tiền sàn 168h: ghi nhận dòng HOLD vào seller_ledger
+    // Platform 168h escrow protection: record HOLD entry in seller_ledger
     await recordEscrowHold(db, {
       orderId,
       sellerId: 'seller_universal_mall',
       amountCore: totalAmount,
       actor: userId,
-      reason: `Bảo chứng sàn giữ tiền 168 giờ cho đơn hàng ${orderId}`,
+      reason: `Platform 168h escrow hold for order ${orderId}`,
     }).catch((e) => console.warn('[Escrow hold order error]', e));
 
-    // Lấy lại đơn hàng vừa tạo (delivered_codes đã được lưu sẵn nguyên tử trong batch)
+    // Reload newly created order (delivered_codes already populated atomically in batch)
     const orderRes: any = await db.prepare('SELECT * FROM orders WHERE id = ?').bind(orderId).first();
 
     let deliveredCodes: string[] = [];
@@ -548,7 +550,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       deliveredCodes = JSON.parse(orderRes?.delivered_codes || '[]');
     } catch {}
 
-    // Fallback an toàn: nếu delivered_codes rỗng, đọc trực tiếp từ inventory_codes theo order_id
+    // Safe fallback: if delivered_codes is empty, read directly from inventory_codes by order_id
     if (!deliveredCodes || deliveredCodes.length === 0) {
       const deliveredCodesRes = await db.prepare(`
         SELECT code_content FROM inventory_codes
@@ -558,7 +560,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
       deliveredCodes = (deliveredCodesRes.results || []).map((r: any) => r.code_content);
     }
 
-    // Đọc số dư ví sau giao dịch trực tiếp từ bảng members đã cập nhật nguyên tử
+    // Read post-transaction wallet balance directly from atomically updated members table
     const updatedMember = await db.prepare('SELECT balance, total_spent FROM members WHERE id = ?').bind(userId).first<any>();
     const finalNewBalance = updatedMember && typeof updatedMember.balance === 'number'
       ? Number(updatedMember.balance)
@@ -581,20 +583,20 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
           return {
             success: false,
             code: 'FIRST_PURCHASE_ALREADY_USED',
-            error: 'Ưu đãi mua lần đầu cho gói này đã được sử dụng từ trước (chỉ 1 đơn được hưởng). Vui lòng mua với giá thông thường.',
+            error: 'The first-purchase promotion for this package has already been used (limit 1 order). Please purchase at the regular price.',
           };
         }
       }
       return {
         success: false,
-        error: 'Số dư ví không đủ để thực hiện giao dịch này.',
+        error: 'Insufficient wallet balance to complete this transaction.',
         code: 'INSUFFICIENT_BALANCE',
       };
     }
     if (msg.includes('order_purchase_guards.stock_ok')) {
       return {
         success: false,
-        error: 'Sản phẩm này hiện không đủ số lượng mã khả dụng trong kho.',
+        error: 'This product does not have enough available codes in stock.',
         code: 'OUT_OF_STOCK',
       };
     }
@@ -634,7 +636,7 @@ export async function purchaseOrderD1(db: D1Database, params: D1PurchaseParams):
 
     return {
       success: false,
-      error: 'Lỗi thực thi giao dịch mua hàng trên D1: ' + msg,
+      error: 'Error executing purchase transaction in D1: ' + msg,
       code: 'DB_ERROR',
     };
   }
@@ -664,7 +666,7 @@ export interface DriftAuditResult {
 }
 
 /**
- * Đồng bộ Counter Cache stock_quantity & sold_count trên store_products từ inventory_codes
+ * Synchronizes stock_quantity & sold_count counter cache on store_products from inventory_codes
  */
 export async function syncProductStockCounter(db: D1Database, productId?: string): Promise<void> {
   try {
@@ -726,8 +728,8 @@ export async function syncProductStockCounter(db: D1Database, productId?: string
 }
 
 /**
- * Kiểm toán & Tái cân bằng Counter Cache (Audit & Drift Recovery Engine)
- * Đối chiếu stock_quantity & sold_count hiện tại trên store_products với số liệu thực tế trong inventory_codes
+ * Counter Cache Audit & Drift Recovery Engine
+ * Reconciles store_products stock_quantity & sold_count against live counts in inventory_codes
  */
 export async function auditAndRebalanceStockCounters(
   db: D1Database,
@@ -737,7 +739,7 @@ export async function auditAndRebalanceStockCounters(
   const auditedAt = new Date().toISOString();
 
   try {
-    // 1. Lấy danh sách sản phẩm và counter hiện tại
+    // 1. Fetch product list and current counters
     const productsRes = await db.prepare(`
       SELECT id, title, stock_quantity, sold_count
       FROM store_products
@@ -745,7 +747,7 @@ export async function auditAndRebalanceStockCounters(
     `).all<any>();
     const products = productsRes.results || [];
 
-    // 2. Thống kê thực tế từ inventory_codes
+    // 2. Aggregate live statistics from inventory_codes
     const statsRes = await db.prepare(`
       SELECT
         product_id,
@@ -826,16 +828,16 @@ export async function auditAndRebalanceStockCounters(
       });
     }
 
-    // 3. Thực thi batch cập nhật nếu autoFix = true và có độ lệch
+    // 3. Execute batch update if autoFix = true and drift detected
     if (autoFix && rebalanceStatements.length > 0) {
       await db.batch(rebalanceStatements);
     }
 
     const summary = driftDetectedCount === 0
-      ? `Đã kiểm toán ${products.length} sản phẩm: 100% Counter Cache chuẩn xác (0 độ lệch).`
+      ? `Audited ${products.length} products: 100% Counter Cache accurate (0 drift).`
       : autoFix
-        ? `Phát hiện ${driftDetectedCount}/${products.length} sản phẩm bị lệch Counter Cache. ĐÃ TỰ ĐỘNG KHÔI PHỤC VÀ TÁI CÂN BẰNG THÀNH CÔNG 100%.`
-        : `Cảnh báo: Phát hiện ${driftDetectedCount}/${products.length} sản phẩm bị lệch Counter Cache. Chạy chế độ Auto-Recover để khôi phục.`;
+        ? `Detected Counter Cache drift on ${driftDetectedCount}/${products.length} products. AUTO-RECOVERED AND REBALANCED 100%.`
+        : `Warning: Detected Counter Cache drift on ${driftDetectedCount}/${products.length} products. Run Auto-Recover mode to fix.`;
 
     return {
       success: true,
@@ -854,7 +856,7 @@ export async function auditAndRebalanceStockCounters(
       totalProducts: 0,
       driftDetectedCount: 0,
       items: [],
-      summary: 'Lỗi trong quá trình kiểm toán Counter Cache: ' + (err?.message || String(err)),
+      summary: 'Error during Counter Cache audit: ' + (err?.message || String(err)),
     };
   }
 }
@@ -898,7 +900,7 @@ export async function depositSepayD1(db: D1Database, params: D1SepayDepositParam
         ?,
         m.balance - ?,
         m.balance,
-        'Nạp tiền tự động SePay #' || ?,
+        'Automatic SePay deposit #' || ?,
         'COMPLETED',
         NULL,
         strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -919,7 +921,7 @@ export async function depositSepayD1(db: D1Database, params: D1SepayDepositParam
       msg.includes('SQLITE_CONSTRAINT_UNIQUE') ||
       (msg.includes('UNIQUE') && msg.includes('sepay_transactions'))
     ) {
-      return { success: false, duplicate: true, error: 'Giao dịch chuyển khoản này đã được xử lý trước đó (Idempotent).' };
+      return { success: false, duplicate: true, error: 'This bank transfer has already been processed (Idempotent).' };
     }
     return { success: false, error: msg };
   }
@@ -1026,7 +1028,7 @@ export async function claimGiveawayD1(
     batchStmts.push(stmt1, stmt2, stmt3);
 
     if (globalCooldownSec > 0 || claimerDisplayName !== undefined) {
-      const displayLabel = String(claimerDisplayName || '').trim() || 'Đạo hữu';
+      const displayLabel = String(claimerDisplayName || '').trim() || 'Member';
       batchStmts.push(
         db
           .prepare(`
@@ -1065,7 +1067,7 @@ export async function claimGiveawayD1(
     if (!codeRow || !codeRow.code_content) {
       return {
         success: false,
-        error: 'Mã quà tặng của chương trình này đã hết hoặc đang được xử lý.',
+        error: 'Giftcodes for this giveaway are exhausted or currently being claimed.',
       };
     }
     return {
@@ -1088,7 +1090,7 @@ export async function claimGiveawayD1(
             return {
               success: false,
               errorCode: 'COOLDOWN_ACTIVE',
-              error: `Bạn đang trong thời gian hồi chiêu (${cooldownMinutes} phút). Vui lòng quay lại sau để giật mã tiếp theo.`,
+              error: `You are currently in cooldown (${cooldownMinutes} minutes). Please come back later to claim the next code.`,
             };
           }
         }
@@ -1096,22 +1098,22 @@ export async function claimGiveawayD1(
       return {
         success: false,
         errorCode: 'GLOBAL_COOLDOWN_ACTIVE',
-        error: 'Sự kiện đang trong thời gian giãn cách toàn web giữa 2 lần giật mã. Vui lòng thử lại sau ít giây.',
+        error: 'This giveaway is in global cooldown between claims. Please try again in a few seconds.',
       };
     }
     if (msg.includes('giveaway_claim_guards.user_ok')) {
-      return { success: false, error: `Bạn đã nhận đủ giới hạn (${maxPerUser} mã) cho sự kiện này.` };
+      return { success: false, error: `You have reached the claim limit (${maxPerUser} code(s)) for this event.` };
     }
     if (msg.includes('UNIQUE constraint failed: giveaway_claims')) {
-      return { success: false, error: 'Mã này vừa được giật bởi thành viên khác hoặc đã đạt giới hạn nhận.' };
+      return { success: false, error: 'This code was just claimed by another member or claim limit reached.' };
     }
     if (msg.includes('giveaway_claim_guards.ip_ok')) {
-      return { success: false, error: `Địa chỉ mạng (IP) của bạn đã đạt giới hạn nhận (${maxPerIp} mã).` };
+      return { success: false, error: `Your IP address has reached the claim limit (${maxPerIp} code(s)).` };
     }
     if (msg.includes('giveaway_claim_guards.stock_ok')) {
-      return { success: false, error: 'Mã quà tặng của chương trình này đã hết.' };
+      return { success: false, error: 'Giftcodes for this giveaway are sold out.' };
     }
-    return { success: false, error: 'Không thể nhận quà tặng: ' + msg };
+    return { success: false, error: 'Unable to claim giveaway gift: ' + msg };
   }
 }
 
@@ -1163,7 +1165,7 @@ export async function getEscalatingPriceD1(db: D1Database, product: any): Promis
     ? Math.max(0, Number(product.escalating_max_price))
     : null;
 
-  // Đếm số đơn COMPLETED của sản phẩm này sau lần reset gần nhất
+  // Count COMPLETED orders for this product since the last reset
   const countRow = await db.prepare(`
     SELECT COUNT(*) as cnt
     FROM orders
@@ -1208,7 +1210,7 @@ export async function resetEscalatingPriceD1(
   const { productId, adminId, adminName, reason } = params;
   const nowIso = new Date().toISOString();
 
-  // Đếm số đơn hiện tại trước khi reset
+  // Count current orders prior to reset
   const countRow = await db.prepare(`
     SELECT COUNT(*) as cnt
     FROM orders
@@ -1234,13 +1236,13 @@ export async function resetEscalatingPriceD1(
     adminId || 'admin',
     adminName || 'Admin',
     previousCount,
-    reason || 'Đặt lại thang giá theo yêu cầu quản trị viên',
+    reason || 'Pricing tier reset by Administrator request',
     nowIso
   ).run();
 
   return {
     success: true,
-    message: `Đã đặt lại thang giá gói về ban đầu (đã xóa mốc ${previousCount} lượt mua trước đó).`,
+    message: `Pricing tier reset to baseline (cleared previous milestone of ${previousCount} orders).`,
     previous_count: previousCount,
     reset_at: nowIso,
   };
@@ -1255,7 +1257,7 @@ export async function getEscalatingPurchasesHistoryD1(
   suspicious_alerts: any[];
   total_completed: number;
 }> {
-  // Lấy danh sách các lần reset
+  // Fetch pricing reset history
   const resetsRes = await db.prepare(`
     SELECT * FROM escalating_price_resets
     WHERE product_id = ?
@@ -1264,7 +1266,7 @@ export async function getEscalatingPurchasesHistoryD1(
   `).bind(productId).all<any>().catch(() => ({ results: [] }));
   const resets = resetsRes.results || [];
 
-  // Lấy các đơn hàng COMPLETED của gói này
+  // Fetch COMPLETED orders for this package
   const ordersRes = await db.prepare(`
     SELECT id, member_id, buyer_email, quantity, unit_price, total_amount, price_paid, price_rule, created_at
     FROM orders
@@ -1274,7 +1276,7 @@ export async function getEscalatingPurchasesHistoryD1(
   `).bind(productId).all<any>().catch(() => ({ results: [] }));
   const orders = ordersRes.results || [];
 
-  // Phát hiện cảnh báo lạm dụng: 1 tài khoản (member_id hoặc buyer_email) mua >= 3 lượt trong vòng 5 phút (300 giây)
+  // Detect abuse alerts: 1 account (member_id or buyer_email) purchasing >= 3 times within 5 minutes (300s)
   const suspiciousMap: Record<string, any[]> = {};
   for (const ord of orders) {
     const key = ord.member_id || ord.buyer_email || 'unknown';
@@ -1285,12 +1287,12 @@ export async function getEscalatingPurchasesHistoryD1(
   const suspiciousAlerts: any[] = [];
   for (const [userKey, userOrders] of Object.entries(suspiciousMap)) {
     if (userOrders.length >= 3) {
-      // Sắp xếp tăng dần thời gian
+      // Sort ascending by timestamp
       const sorted = [...userOrders].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       for (let i = 0; i < sorted.length - 2; i++) {
         const t1 = new Date(sorted[i].created_at).getTime();
         const t3 = new Date(sorted[i + 2].created_at).getTime();
-        if (t3 - t1 <= 5 * 60 * 1000) { // Trong vòng 5 phút
+        if (t3 - t1 <= 5 * 60 * 1000) { // Within 5 minutes
           suspiciousAlerts.push({
             user: userKey,
             email: sorted[i].buyer_email,
@@ -1298,7 +1300,7 @@ export async function getEscalatingPurchasesHistoryD1(
             time_window_minutes: 5,
             first_order_at: sorted[i].created_at,
             last_order_at: sorted[i + 2].created_at,
-            warning: `Tài khoản ${userKey} đã mua 3 lượt gói này trong vòng dưới 5 phút. Cảnh báo hành vi gom hàng Nâng Giá.`,
+            warning: `Account ${userKey} purchased this package 3 times in under 5 minutes. Escalating Pricing hoarding alert.`,
           });
           break;
         }
@@ -1356,8 +1358,8 @@ export interface CreateQrOrderResult {
 }
 
 /**
- * Khởi tạo đơn hàng thanh toán trực tiếp bằng mã QR (VietQR / SePay).
- * Tự động giữ chỗ mã kho (status='RESERVED'), trừ tồn kho tạm thời, tạo đơn PENDING_PAYMENT.
+ * Creates a direct QR payment order (VietQR / SePay).
+ * Automatically reserves inventory codes (status='RESERVED'), decrements temporary stock, and creates a PENDING_PAYMENT order.
  */
 export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParams): Promise<CreateQrOrderResult> {
   await ensureSchemaUpgrades(db);
@@ -1382,7 +1384,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
 
   const qty = Math.max(1, Math.min(999, Math.floor(quantity)));
 
-  // 1. Kiểm tra Idempotency nếu client đã gửi trước đó
+  // 1. Check Idempotency if client already submitted this request
   if (idempotencyKey) {
     const existing = await db.prepare(`
       SELECT id, status, payment_status, expires_at, total_amount, product_title 
@@ -1408,7 +1410,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     }
   }
 
-  // 2. Kiểm tra loại sản phẩm: products đa ngành (Universal Mall) hay store_products / utilities (legacy)
+  // 2. Inspect product catalog: multi-industry products (Universal Mall) vs store_products / utilities (legacy)
   let multiProduct = await db.prepare('SELECT * FROM products WHERE id = ? LIMIT 1').bind(productId).first<any>();
   let isMultiProduct = !!multiProduct;
   const storeProdForPhys = !isMultiProduct
@@ -1424,7 +1426,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     if (Number(multiProduct.stock_quantity || 0) < qty) {
       return {
         success: false,
-        error: 'Sản phẩm tạm thời không đủ số lượng trong kho.',
+        error: 'Product temporarily lacks sufficient stock.',
         code: 'OUT_OF_STOCK',
       };
     }
@@ -1432,12 +1434,12 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     if (Number(storeProdForPhys?.stock_quantity || 0) < qty) {
       return {
         success: false,
-        error: 'Sản phẩm vật lý tạm thời không đủ số lượng trong kho.',
+        error: 'Physical product temporarily lacks sufficient stock.',
         code: 'OUT_OF_STOCK',
       };
     }
   } else {
-    // Kiểm tra tồn kho khả dụng và lấy mã AVAILABLE để tạm giữ
+    // Check available inventory and reserve AVAILABLE codes
     const availableCodes = await db.prepare(`
       SELECT id, code_content 
       FROM inventory_codes 
@@ -1449,27 +1451,27 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     if (!availableCodes?.results || availableCodes.results.length < qty) {
       return {
         success: false,
-        error: 'Sản phẩm tạm thời không đủ số lượng mã trong kho.',
+        error: 'Product temporarily lacks enough available codes in stock.',
         code: 'OUT_OF_STOCK',
       };
     }
     selectedCodeIds = availableCodes.results.map((c: any) => String(c.id));
   }
 
-  // 3. Đọc số dư hiện tại của khách (số dư Core KHÔNG BỊ TRỪ khi chọn QR)
+  // 3. Read buyer current balance (Core balance is NOT deducted for QR checkout)
   const user = await db.prepare("SELECT balance FROM members WHERE id = ?").bind(userId).first<any>();
   const currentBalance = Number(user?.balance || 0);
 
-  // 4. Sinh mã đơn hàng và thời hạn hết hạn (mặc định 15 phút)
+  // 4. Generate order code and expiration window (default 15 minutes)
   const orderId = params.orderId || `ORD-QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
   const expiryMins = Math.max(5, Math.min(60, expiryMinutes || 15));
   const expiresAt = new Date(Date.now() + expiryMins * 60 * 1000).toISOString();
 
-  // 5. Thực thi Batch Atomic D1:
-  // - Khóa mã kho (nếu có): status = 'RESERVED', order_id = orderId
-  // - Trừ tồn kho tạm thời trong products hoặc store_products
-  // - Tạo bản ghi đơn hàng với payment_status = 'PENDING_PAYMENT', payment_method = 'vietqr'
-  // - Ghi nhật ký kiểm toán security_logs
+  // 5. Execute Atomic D1 Batch:
+  // - Lock inventory codes (if any): status = 'RESERVED', order_id = orderId
+  // - Decrement temporary stock in products or store_products
+  // - Insert order record with payment_status = 'PENDING_PAYMENT', payment_method = 'vietqr'
+  // - Record audit entry in security_logs
   const stmts: any[] = [];
 
   if (isMultiProduct) {
@@ -1512,7 +1514,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     );
   }
 
-  const customerName = params.customerName || (user?.display_name || user?.username || 'Khách hàng');
+  const customerName = params.customerName || (user?.display_name || user?.username || 'Customer');
   const customerPhone = params.customerPhone || (user?.phone || '0900000000');
   const prodType = isPhysicalQr ? 'physical' : isMultiProduct ? (multiProduct.product_type || 'physical') : 'digital';
   const qrShipFee = isPhysicalQr ? Math.max(0, Math.round(Number(params.shippingFee || 0))) : 0;
@@ -1563,7 +1565,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
       qrAddress,
       qrNotes,
       currentBalance,
-      currentBalance, // Giữ nguyên số dư Core
+      currentBalance, // Preserve Core balance
       idempotencyKey || null,
       expiresAt,
       originalPrice,
@@ -1586,7 +1588,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
     );
   }
 
-  // 1. Thực thi batch nguyên tử cho nghiệp vụ kho và đơn hàng (giữ mã + giảm stock + tạo đơn)
+  // 1. Execute atomic batch for inventory & order creation (reserve codes + decrement stock + insert order)
   try {
     await db.batch(stmts);
   } catch (qrErr: any) {
@@ -1594,13 +1596,13 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
       return {
         success: false,
         code: 'OUT_OF_STOCK',
-        error: 'Sản phẩm vừa hết tồn kho hoặc mã kho vừa được giữ bởi giao dịch khác.',
+        error: 'Product just went out of stock or its codes were reserved by another transaction.',
       };
     }
     throw qrErr;
   }
 
-  // 2. Ghi nhật ký kiểm toán bất đồng bộ (tách biệt hoàn toàn, không chặn hoặc rollback đơn hàng)
+  // 2. Write security audit log asynchronously (isolated, never blocks or rolls back the order)
   const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   const logDetails = JSON.stringify({
     orderId,
@@ -1629,8 +1631,8 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
 }
 
 /**
- * Tự động kiểm tra và hủy các đơn QR đã hết hạn (> 15 phút chưa thanh toán).
- * Hoàn trả lại mã quà về trạng thái AVAILABLE và bù lại stock_quantity cho store_products.
+ * Automatically scans and expires overdue QR orders (> 15 minutes unpaid).
+ * Returns reserved codes to AVAILABLE and restores stock_quantity on store_products.
  */
 export async function checkAndExpireOrdersD1(
   db: D1Database,
@@ -1739,7 +1741,7 @@ export async function checkAndExpireOrdersD1(
         WHERE id = ?
       `).bind(qty, pId);
 
-      // 1. Thực thi batch có rào nguyên tử: chỉ hoàn trả mã & tồn kho khi đơn thật sự chuyển từ PENDING -> EXPIRED
+      // 1. Execute guarded atomic batch: only release codes & stock when order genuinely transitions PENDING -> EXPIRED
       const expBatch: any[] = await db.batch([stmtEntryBarrier, stmtOrder, stmtCodes, stmtStock, stmtStockMulti]);
       const rawOrderChanges = expBatch?.[1]?.meta?.changes ?? expBatch?.[1]?.changes;
       const didExpire = rawOrderChanges === undefined || Number(rawOrderChanges) > 0;
@@ -1753,7 +1755,7 @@ export async function checkAndExpireOrdersD1(
         }
       }
 
-      // 2. Ghi nhật ký kiểm toán bất đồng bộ (Rule 7 WebCrypto ID)
+      // 2. Write asynchronous security audit log (Rule 7 WebCrypto ID)
       const logSuffix = typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID().slice(0, 8)
         : Date.now().toString(36);
@@ -1762,7 +1764,7 @@ export async function checkAndExpireOrdersD1(
         orderId: oId,
         productId: pId,
         quantity: qty,
-        reason: 'Quá hạn 15 phút chưa nhận được thanh toán. Đã hoàn trả mã kho.',
+        reason: 'Expired after 15 minutes without payment. Inventory codes released.',
       });
 
       db.prepare(`
@@ -1817,8 +1819,8 @@ async function restoreExpiredBundleQuoteIfAny(db: D1Database, parentOrderId: str
 }
 
 /**
- * Tự động kiểm tra và hủy các đơn hàng sàn TMĐT đã hết hạn (> 15 phút chưa thanh toán).
- * Hoàn trả lại mã kho về trạng thái IN_STOCK, tồn kho PHYSICAL/MANUAL_SERVICE, và quota bundle.
+ * Automatically scans and expires overdue marketplace orders (> 15 minutes unpaid).
+ * Returns reserved codes to IN_STOCK, restores PHYSICAL/MANUAL_SERVICE stock, and refunds bundle quota.
  */
 export async function checkAndExpireSellerOrdersD1(
   db: D1Database,
@@ -1896,7 +1898,7 @@ export async function checkAndExpireSellerOrdersD1(
 
   const expiredRes = await db.prepare(query).bind(...binds).all<any>();
   if (!expiredRes?.results || expiredRes.results.length === 0) {
-    // Kiểm tra thêm đơn cha quá hạn khi caller truyền id hoặc parent_order_code
+    // Also inspect overdue parent orders when caller passes id or parent_order_code
     if (targetOrderId) {
       const targetParent = await db.prepare(
         'SELECT id FROM seller_parent_orders WHERE id = ? OR parent_order_code = ? LIMIT 1'
@@ -2070,7 +2072,7 @@ export async function checkAndExpireSellerOrdersD1(
           orderExpiredChanges = 0;
         }
       } else {
-        // 1. Gộp hoàn vốn sỉ Affiliate (đọc LIVE từ SQL) + chuyển EXPIRED + nhả mã + hoàn kho vào CÙNG 1 db.batch() nguyên tử (P0-07)
+        // 1. Combine Affiliate wholesale refund (read LIVE from SQL) + mark EXPIRED + release codes + restore stock in ONE atomic db.batch() (P0-07)
         try {
           const atomicExpBatch: D1PreparedStatement[] = [
             db.prepare(`
@@ -2155,7 +2157,7 @@ export async function checkAndExpireSellerOrdersD1(
         count++;
       }
 
-      // 3. Nếu thuộc đơn cha, kiểm tra tất cả đơn con: nếu có đơn anh em đã trả -> giữ PARTIALLY_PAID; nếu toàn bộ đóng hết -> EXPIRED + hoàn quota bundle
+      // 3. If part of a parent order, check all sibling orders: if any sibling is paid -> keep PARTIALLY_PAID; if all closed -> EXPIRED + restore bundle quota
       if (parentId) {
         const remainingPending = await db.prepare(`
           SELECT COUNT(*) as pending_count 
@@ -2207,8 +2209,8 @@ export async function checkAndExpireSellerOrdersD1(
 }
 
 /**
- * Hoàn tất đơn hàng thanh toán QR khi SePay Webhook xác nhận đã nhận đủ tiền đúng hạn.
- * Chuyển mã sang SOLD, cập nhật orders sang COMPLETED, tăng sold_count, ghi log SePay.
+ * Completes a QR payment order once SePay Webhook confirms full on-time payment.
+ * Marks codes as SOLD, updates orders to COMPLETED, increments sold_count, and logs SePay transaction.
  */
 export async function completeQrOrderD1(db: D1Database, params: {
   orderId: string;
@@ -2226,13 +2228,13 @@ export async function completeQrOrderD1(db: D1Database, params: {
   await ensureSchemaUpgrades(db);
   const { orderId, sepayTxId, amount, gateway, accountNumber, content } = params;
 
-  // 1. Lấy thông tin đơn hàng
+  // 1. Fetch order details
   const order = await db.prepare("SELECT * FROM orders WHERE id = ? COLLATE NOCASE LIMIT 1").bind(orderId).first<any>();
   if (!order) {
     return { success: false, reason: 'ORDER_NOT_FOUND' };
   }
 
-  // 2. Nếu đơn đã xong trước đó
+  // 2. If order was already completed
   if (order.status === 'COMPLETED' || order.payment_status === 'PAID') {
     let codes: string[] = [];
     try {
@@ -2243,7 +2245,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
     return { success: false, reason: 'ALREADY_COMPLETED', order, deliveredCodes: codes };
   }
 
-  // 3. Nếu đơn đã bị hủy hoặc hết hạn
+  // 3. If order was cancelled or expired
   const isExpired = order.status === 'CANCELLED' ||
     order.payment_status === 'EXPIRED' ||
     (order.expires_at && new Date(order.expires_at).getTime() <= Date.now());
@@ -2254,7 +2256,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
     return { success: false, reason: 'EXPIRED', order };
   }
 
-  // 4. Lấy mã đã giữ chỗ (RESERVED) cho đơn hàng này
+  // 4. Fetch codes RESERVED for this order
   const reservedCodes = await db.prepare(`
     SELECT id, code_content 
     FROM inventory_codes 
@@ -2265,7 +2267,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
   const codeIds = (reservedCodes?.results || []).map((c: any) => String(c.id));
   let fallbackAvailablePicked = 0;
 
-  // Dự phòng trường hợp mã RESERVED bị thiếu
+  // Fallback when RESERVED codes are missing
   if (codeList.length < order.quantity) {
     const needed = order.quantity - codeList.length;
     const moreCodes = await db.prepare(`
@@ -2287,7 +2289,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
   const deliveredJson = JSON.stringify(codeList);
   const holdUntilIso = new Date(Date.now() + 168 * 3600 * 1000).toISOString();
 
-  // 5. Thực thi Batch hoàn tất đơn và thiết lập bảo chứng giữ tiền 168 giờ
+  // 5. Execute completion batch and set up 168-hour escrow hold
   const stmts: any[] = [
     db.prepare(`
       SELECT CASE
@@ -2348,7 +2350,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
       INSERT INTO sepay_transactions (
         transaction_id, gateway, account_number, amount_in,
         transaction_content, member_id, order_id, status, note, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'SUCCESS', 'Đã thanh toán đơn QR thành công', datetime('now'))
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'SUCCESS', 'QR order paid successfully', datetime('now'))
     `).bind(sepayTxId, gateway, accountNumber, amount, content, order.member_id, order.id)
   );
 
@@ -2363,7 +2365,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
     );
   }
 
-  // 1. Thực thi batch hoàn tất đơn, giao mã và ghi sổ cái SePay
+  // 1. Execute atomic batch for order completion, code delivery, and SePay ledger
   try {
     await db.batch(stmts);
   } catch (compErr: any) {
@@ -2386,16 +2388,16 @@ export async function completeQrOrderD1(db: D1Database, params: {
     throw compErr;
   }
 
-  // Bảo chứng giữ tiền sàn 168h: ghi nhận dòng HOLD vào seller_ledger
+  // Platform 168h escrow protection: record HOLD entry in seller_ledger
   await recordEscrowHold(db, {
     orderId,
     sellerId: order.seller_id || 'seller_universal_mall',
     amountCore: amount,
     actor: 'sepay_webhook',
-    reason: `Bảo chứng sàn giữ tiền 168 giờ cho đơn hàng SePay ${orderId}`,
+    reason: `Platform 168h escrow hold for SePay order ${orderId}`,
   }).catch((e) => console.warn('[Escrow hold QR order error]', e));
 
-  // 2. Ghi nhật ký kiểm toán bất đồng bộ
+  // 2. Write asynchronous security audit log
   const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   const logDetails = JSON.stringify({
     orderId,
@@ -2421,8 +2423,8 @@ export async function completeQrOrderD1(db: D1Database, params: {
 }
 
 /**
- * Ghi nhận ngoại lệ thanh toán SePay (Chuyển thiếu tiền, chuyển sau khi hết hạn, chuyển trùng lặp lần 2).
- * Tuyệt đối không giao mã, không tự hoàn tiền, lưu lại đầy đủ để quản trị viên xử lý thủ công.
+ * Records SePay payment exceptions (underpayment, post-expiry transfer, duplicate transfer).
+ * Strictly never delivers codes or auto-refunds; logs full details for manual Administrator resolution.
  */
 export async function recordSepayExceptionD1(db: D1Database, params: {
   transactionId: string;

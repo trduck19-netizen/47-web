@@ -28,7 +28,7 @@ export function escapeSitemapXml(value: string): string {
 }
 
 /**
- * Xử lý request sitemap.xml động với chiến lược bộ đệm đa tầng (RAM Isolate + Edge Cache)
+ * Handle dynamic sitemap.xml requests with multi-tier caching (Isolate RAM + Edge Cache)
  */
 export async function handleDynamicSitemap(
   request: Request,
@@ -39,7 +39,7 @@ export async function handleDynamicSitemap(
   const url = new URL(request.url);
   const isHead = request.method === 'HEAD';
 
-  // Cổng quản trị admin-universal-mall không lập chỉ mục SEO — trả urlset rỗng 200 thay vì 404/lẫn URL shop
+  // Admin portal admin-universal-mall is not SEO-indexed — return empty 200 urlset instead of 404 or leaking shop URLs
   if (url.hostname.toLowerCase().includes('admin-universal-mall')) {
     const emptyXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>';
     return new Response(isHead ? null : emptyXml, {
@@ -59,7 +59,7 @@ export async function handleDynamicSitemap(
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
   const cacheKey = new Request(`https://universal-mall-shop.pages.dev/__edge_cache_v/${buildTag}/sitemap.xml`, { method: 'GET' });
 
-  // 1. Kiểm tra Cloudflare Edge Cache nếu không yêu cầu fresh
+  // 1. Check Cloudflare Edge Cache unless fresh regeneration is requested
   if (cfCache && !forceFresh) {
     try {
       const cached = await cfCache.match(cacheKey);
@@ -71,7 +71,7 @@ export async function handleDynamicSitemap(
     } catch {}
   }
 
-  // 2. Kiểm tra bộ nhớ Worker isolate (RAM cache)
+  // 2. Check Worker isolate memory (RAM cache)
   const gScope = globalThis as any;
   const now = Date.now();
   const ramCacheTag = `${buildTag}:commerce`;
@@ -98,7 +98,7 @@ export async function handleDynamicSitemap(
     return res;
   }
 
-  // 3. Tái tạo sitemap XML thời gian thực chỉ gồm các tuyến thương mại Universal Mall từ D1
+  // 3. Rebuild real-time sitemap XML containing only Universal Mall commercial routes from D1
   try {
     const xml = await generateDynamicSitemapXml(env, getStaticPolicyEntries);
     gScope.__wcg_sitemap_xml = xml;
@@ -126,13 +126,13 @@ export async function handleDynamicSitemap(
     }
     return res;
   } catch (err: any) {
-    console.error('[Worker] Lỗi tạo sitemap động:', err);
+    console.error('[Worker] Dynamic sitemap generation error:', err);
     return await env.ASSETS.fetch(request);
   }
 }
 
 /**
- * Tạo nội dung sitemap XML động chỉ gồm các tuyến thương mại Universal Mall (0 tin game / 0 giftcode game)
+ * Generate dynamic sitemap XML containing only Universal Mall commercial routes (0 legacy game news/giftcodes)
  */
 export async function generateDynamicSitemapXml(
   env: Env,
@@ -181,7 +181,7 @@ export async function generateDynamicSitemapXml(
         d1SellerProducts = sellerProductsRes.value.results;
       }
     } catch (dbErr) {
-      console.warn('[generateDynamicSitemapXml] Lỗi truy vấn D1:', dbErr);
+      console.warn('[generateDynamicSitemapXml] D1 query error:', dbErr);
     }
   }
 

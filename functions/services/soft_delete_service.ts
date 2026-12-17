@@ -229,7 +229,7 @@ export async function recordSoftDelete(
     return {
       success: false,
       id: '',
-      message: `Bản ghi ${recordType} không có dữ liệu gốc hợp lệ trên máy chủ để xóa mềm. Thao tác bị từ chối.`,
+      message: `Record ${recordType} has no valid original server data to soft-delete. Operation rejected.`,
     };
   }
 
@@ -261,7 +261,7 @@ export async function recordSoftDelete(
         title ? String(title) : null,
         nowIso,
         actor,
-        deleteReason || 'Xóa mềm bởi quản trị viên',
+        deleteReason || 'Soft-deleted by administrator',
         JSON.stringify(originalData || {})
       )
       .run();
@@ -316,7 +316,7 @@ export async function recordSoftDelete(
   return {
     success: true,
     id,
-    message: `Đã xóa mềm ${recordType} "${title || recordSlug || recordId}" và lưu vào lịch sử thành công.`,
+    message: `Soft-deleted ${recordType} "${title || recordSlug || recordId}" and archived to history.`,
   };
 }
 
@@ -419,11 +419,11 @@ export async function restoreSoftDeletedRecord(
       .first<any>();
 
     if (!row) {
-      return { success: false, message: `Không tìm thấy bản ghi xóa với ID "${id}"` };
+      return { success: false, message: `Deleted record with ID "${id}" not found` };
     }
 
     if (row.restored_at) {
-      return { success: false, message: `Bản ghi "${id}" đã được khôi phục trước đó vào lúc ${row.restored_at}` };
+      return { success: false, message: `Record "${id}" was already restored at ${row.restored_at}` };
     }
 
     let parsedOriginalData: any = {};
@@ -620,11 +620,11 @@ export async function restoreSoftDeletedRecord(
 
     return {
       success: true,
-      message: `Đã khôi phục thành công ${recordType} "${row.title || recordSlug || recordId}" vào hệ thống.`,
+      message: `Successfully restored ${recordType} "${row.title || recordSlug || recordId}".`,
       restoredRecord: parsedOriginalData,
     };
   } catch (e: any) {
     console.error('[SoftDelete] restoreSoftDeletedRecord error:', e);
-    return { success: false, message: `Lỗi khôi phục: ${e?.message || e}` };
+    return { success: false, message: `Restore error: ${e?.message || e}` };
   }
 }

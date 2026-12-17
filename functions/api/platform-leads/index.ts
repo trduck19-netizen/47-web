@@ -77,7 +77,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
 /**
  * GET /api/platform-leads
- * Quản trị danh sách khách hàng doanh nghiệp đăng ký tư vấn giải pháp SaaS sàn TMĐT
+ * Manage enterprise leads registered for SaaS e-commerce platform consultation
  * (the Edge router forwards every non-POST/OPTIONS method here, so unsupported methods get 405 + Allow).
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
@@ -90,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -100,7 +100,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: adminCheck.error || 'Quyền truy cập bị từ chối (yêu cầu quyền PLATFORM_LEADS_FULL).',
+          message: adminCheck.error || 'Access denied (PLATFORM_LEADS_FULL permission required).',
         }),
         { status: adminCheck.statusCode || 403, headers: CORS_HEADERS }
       );
@@ -142,7 +142,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải danh sách khách hàng.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading leads list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -161,7 +161,7 @@ function optionalText(...candidates: unknown[]): string | null | undefined {
 
 /**
  * POST /api/platform-leads
- * Tiếp nhận thông tin đăng ký tư vấn giải pháp Platform Solutions
+ * Accept consultation registration requests for Platform Solutions
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -169,7 +169,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -185,8 +185,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             code: vis.status === 'OK' ? 'PLATFORM_SOLUTIONS_DISABLED' : 'VISIBILITY_UNAVAILABLE',
             message:
               vis.status === 'OK'
-                ? 'Mục đăng ký Thuê / Mua Sàn hiện đang tạm ẩn.'
-                : 'Không thể xác minh trạng thái hiển thị Thuê / Mua Sàn, vui lòng thử lại sau.',
+                ? 'The Platform Lease / Purchase registration section is currently hidden.'
+                : 'Unable to verify Platform Lease / Purchase visibility status. Please try again later.',
           }),
           { status: vis.status === 'OK' ? 403 : 503, headers: CORS_HEADERS }
         );
@@ -198,16 +198,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const L = PLATFORM_LEAD_LIMITS;
 
     if (!body.full_name || !body.phone) {
-      return badRequest('MISSING_REQUIRED_FIELDS', 'Họ tên và Số điện thoại liên hệ là bắt buộc.');
+      return badRequest('MISSING_REQUIRED_FIELDS', 'Full name and contact phone number are required.');
     }
 
     // full_name: 2–120 characters after trim
     if (typeof body.full_name !== 'string') {
-      return badRequest('INVALID_FULL_NAME', `Họ tên phải dài ${L.fullNameMin}–${L.fullNameMax} ký tự.`);
+      return badRequest('INVALID_FULL_NAME', `Full name must be ${L.fullNameMin}–${L.fullNameMax} characters long.`);
     }
     const fullName = body.full_name.trim().replace(/\s+/g, ' ');
     if (fullName.length < L.fullNameMin || fullName.length > L.fullNameMax) {
-      return badRequest('INVALID_FULL_NAME', `Họ tên phải dài ${L.fullNameMin}–${L.fullNameMax} ký tự.`);
+      return badRequest('INVALID_FULL_NAME', `Full name must be ${L.fullNameMin}–${L.fullNameMax} characters long.`);
     }
 
     // phone: optional leading '+', 8–20 digits (spaces, dots, dashes, parentheses are stripped)
@@ -217,14 +217,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (!new RegExp(`^\\+?\\d{${L.phoneDigitsMin},${L.phoneDigitsMax}}$`).test(phoneCompact)) {
       return badRequest(
         'INVALID_PHONE',
-        `Số điện thoại không hợp lệ (chỉ gồm ${L.phoneDigitsMin}–${L.phoneDigitsMax} chữ số, cho phép dấu + ở đầu).`
+        `Invalid phone number (${L.phoneDigitsMin}–${L.phoneDigitsMax} digits only, optional leading +).`
       );
     }
 
     // email: optional; when present must be basic RFC shape and <= 160 chars
     const email = optionalText(body.email);
     if (email === undefined || (email !== null && (email.length > L.emailMax || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)))) {
-      return badRequest('INVALID_EMAIL', `Email không hợp lệ (định dạng ten@mien.com, tối đa ${L.emailMax} ký tự).`);
+      return badRequest('INVALID_EMAIL', `Invalid email (format name@domain.com, max ${L.emailMax} characters).`);
     }
 
     // package_type (aliases: plan_type) — strict whitelist
@@ -233,7 +233,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (rawPackage !== undefined && rawPackage !== null && rawPackage !== '') {
       const canonical = typeof rawPackage === 'string' ? PACKAGE_TYPE_CANONICAL.get(rawPackage.trim().toLowerCase()) : undefined;
       if (!canonical) {
-        return badRequest('INVALID_PACKAGE_TYPE', 'Gói dịch vụ không hợp lệ.', {
+        return badRequest('INVALID_PACKAGE_TYPE', 'Invalid service package.', {
           allowed: PLATFORM_LEAD_PACKAGE_TYPES,
         });
       }
@@ -251,10 +251,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     ];
     for (const [field, value, max] of capped) {
       if (value === undefined) {
-        return badRequest('INVALID_FIELD_TYPE', `Trường ${field} phải là chuỗi văn bản.`, { field });
+        return badRequest('INVALID_FIELD_TYPE', `Field ${field} must be a string.`, { field });
       }
       if (value !== null && value.length > max) {
-        return badRequest('FIELD_TOO_LONG', `Trường ${field} vượt quá ${max} ký tự.`, { field, max });
+        return badRequest('FIELD_TOO_LONG', `Field ${field} exceeds ${max} characters.`, { field, max });
       }
     }
 
@@ -281,14 +281,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đăng ký tư vấn giải pháp thành công! Chuyên viên sẽ liên hệ với bạn trong vòng 15 phút.',
+        message: 'Consultation request submitted successfully! A specialist will contact you within 15 minutes.',
         data: { lead_code: leadCode },
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi gửi thông tin đăng ký.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error submitting registration request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

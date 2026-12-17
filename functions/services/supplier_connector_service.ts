@@ -1,15 +1,15 @@
 /**
  * functions/services/supplier_connector_service.ts
  *
- * Lõi bảo mật & định giá cho hệ thống External Supplier Connector (PA1)
- * và Supplier Webhook Fulfillment (PA2):
- * 1. Mã hóa AES-256-GCM Fail-Closed hoàn toàn mới (cấm fallback khóa mặc định,
- *    tách biệt hoàn toàn khỏi luồng mã hóa kho mã cũ).
- * 2. Chống SSRF bắt buộc HTTPS-only (chặn http://, IP nội bộ, loopback, metadata,
- *    IPv4 octal/hex/dword, IPv6 private/mapped, kèm tùy chọn kiểm DNS DoH).
- * 3. Ký & xác thực HMAC-SHA256 dùng Web Crypto API + so sánh hằng thời gian
- *    + chống phát lại (anti-replay window ±300s).
- * 4. Bộ tính giá bán & khóa chống bán lỗ (Anti-Loss Guard).
+ * Security & pricing core for External Supplier Connector (PA1)
+ * and Supplier Webhook Fulfillment (PA2):
+ * 1. Clean-room Fail-Closed AES-256-GCM encryption (forbids static fallback keys,
+ *    completely isolated from legacy code-vault encryption).
+ * 2. Strict HTTPS-only SSRF guard (blocks http://, private IPs, loopback, cloud metadata,
+ *    octal/hex/dword IPv4, private/mapped IPv6, plus optional Cloudflare DoH DNS checks).
+ * 3. Web Crypto HMAC-SHA256 signing & verification with constant-time comparison
+ *    + anti-replay protection (±300s window).
+ * 4. Retail pricing calculator & Anti-Loss Guard.
  */
 
 import {
@@ -111,9 +111,9 @@ function hexToBytes(hex: string): Uint8Array | null {
 }
 
 /**
- * 1. MÃ HÓA AES-256-GCM FAIL-CLOSED (VIẾT MỚI HOÀN TOÀN)
- * Yêu cầu MARKETPLACE_CODE_KEY hoặc JWT_SECRET >= 16 ký tự.
- * Tuyệt đối không fallback về chuỗi mặc định.
+ * 1. FAIL-CLOSED AES-256-GCM ENCRYPTION (CLEAN-ROOM)
+ * Requires MARKETPLACE_CODE_KEY or JWT_SECRET >= 16 characters.
+ * Never falls back to a static default key.
  */
 export function resolveSupplierMasterSecret(env?: SupplierCryptoEnv | null): string {
   const candidate = (env?.MARKETPLACE_CODE_KEY || env?.JWT_SECRET || '').trim();
@@ -199,12 +199,12 @@ export function maskSecretPrefix(rawSecret: string): string {
 }
 
 /**
- * 2. CHỐNG SSRF OUTBOUND CHỈ CHẤP NHẬN HTTPS (CHẶT HƠN CHECK HTTP/HTTPS CŨ)
- * - Bắt buộc protocol === 'https:' (chặn http://, file://, ftp://, ...).
- * - Chặn userinfo (user:pass@host) và cổng ngoài 443/8443.
- * - Chặn localhost, metadata cloud, tên miền nội bộ, single-label host,
- *   mọi dải IPv4 riêng/loopback/link-local/CGNAT (kể cả octal/hex/dword/2-part/3-part),
- *   và mọi dải IPv6 nội bộ/loopback/ULA/IPv4-mapped.
+ * 2. STRICT HTTPS-ONLY OUTBOUND SSRF GUARD
+ * - Requires protocol === 'https:' (blocks http://, file://, ftp://, ...).
+ * - Blocks userinfo (user:pass@host) and ports outside 443/8443.
+ * - Blocks localhost, cloud metadata, internal domains, single-label hosts,
+ *   all private/loopback/link-local/CGNAT IPv4 ranges (including octal/hex/dword/2-part/3-part),
+ *   and all internal/loopback/ULA/IPv4-mapped IPv6 ranges.
  */
 export interface OutboundUrlValidationResult {
   ok: boolean;
@@ -241,7 +241,7 @@ export function validateOutboundHttpsUrl(urlStr: string): OutboundUrlValidationR
   if (host.startsWith('[') && host.endsWith(']')) {
     host = host.slice(1, -1);
   }
-  // Loại bỏ dấu chấm FQDN cuối cùng (ví dụ: localhost., 127.0.0.1.)
+  // Strip trailing FQDN dot (e.g., localhost., 127.0.0.1.)
   const cleanHost = host.replace(/\.+$/, '');
   if (!cleanHost) {
     return { ok: false, reason: 'EMPTY_HOST' };
@@ -257,7 +257,7 @@ export function validateOutboundHttpsUrl(urlStr: string): OutboundUrlValidationR
     }
   }
 
-  // Kiểm tra IPv6
+  // Check IPv6
   if (cleanHost.includes(':')) {
     if (isPrivateIpv6(cleanHost)) {
       return { ok: false, reason: 'BLOCKED_PRIVATE_IPV6' };
@@ -265,7 +265,7 @@ export function validateOutboundHttpsUrl(urlStr: string): OutboundUrlValidationR
     return { ok: true, normalizedUrl: parsed.toString(), hostname: cleanHost };
   }
 
-  // Kiểm tra IPv4 ở mọi biến thể (decimal, octal, hex, dword, 2-part, 3-part)
+  // Check IPv4 in all forms (decimal, octal, hex, dword, 2-part, 3-part)
   const ipv4Num = parseIpv4ToNumber(cleanHost);
   if (ipv4Num !== null) {
     if (isPrivateIpv4(ipv4Num)) {
@@ -274,7 +274,7 @@ export function validateOutboundHttpsUrl(urlStr: string): OutboundUrlValidationR
     return { ok: true, normalizedUrl: parsed.toString(), hostname: cleanHost };
   }
 
-  // Tên miền công cộng bắt buộc phải có ít nhất 1 dấu chấm (chặn tên nội bộ như https://redis)
+  // Public domains must contain at least one dot (blocks single-label internal hosts like https://redis)
   if (!cleanHost.includes('.')) {
     return { ok: false, reason: 'SINGLE_LABEL_HOST_FORBIDDEN' };
   }
@@ -303,8 +303,8 @@ export async function validateOutboundHttpsUrlWithDns(
 }
 
 /**
- * 3. KÝ & XÁC THỰC HMAC-SHA256 + CHỐNG REPLAY (±300s)
- * Chuỗi ký chuẩn: `${timestampSec}.${payload}`
+ * 3. HMAC-SHA256 SIGNING & VERIFICATION + ANTI-REPLAY (±300s)
+ * Canonical signing payload: `${timestampSec}.${payload}`
  */
 export function timingSafeEqualHex(hexA: string, hexB: string): boolean {
   const bytesA = hexToBytes(hexA);
@@ -365,7 +365,7 @@ export function parseHmacSignatureHeader(
   const raw = (headerValue || '').trim();
   if (!raw) return {};
 
-  // Hỗ trợ dạng `t=1700000000,v1=<hex>`
+  // Supports `t=1700000000,v1=<hex>` format
   if (raw.includes('v1=')) {
     const tokens = raw.split(',');
     let timestamp: number | undefined;
@@ -384,7 +384,7 @@ export function parseHmacSignatureHeader(
     return { timestamp, signature };
   }
 
-  // Hỗ trợ dạng `sha256=<hex>` hoặc `<hex>` thuần
+  // Supports `sha256=<hex>` or raw `<hex>` format
   const stripped = raw.startsWith('sha256=') ? raw.slice('sha256='.length).trim() : raw;
   return { signature: stripped };
 }
@@ -448,7 +448,7 @@ export async function verifyHmacSignature(params: VerifyHmacParams): Promise<Ver
 }
 
 /**
- * 4. TÍNH GIÁ BÁN & KHÓA CHỐNG BÁN LỖ (ANTI-LOSS GUARD)
+ * 4. RETAIL PRICING CALCULATOR & ANTI-LOSS GUARD
  */
 export interface ResellPriceInput {
   supplierCostCore: number;
@@ -996,7 +996,7 @@ export async function retrySupplierWebhookDelivery(
 }
 
 /**
- * 7. PA1: ĐỒNG BỘ DANH MỤC NCC NGOÀI + ANTI-LOSS GUARD
+ * 7. PA1: EXTERNAL SUPPLIER CATALOG SYNC + ANTI-LOSS GUARD
  */
 export interface CatalogSyncResult {
   ok: boolean;
@@ -1199,7 +1199,7 @@ export async function syncExternalSupplierCatalog(
 }
 
 /**
- * 8. PA1: GIỮ HẠN MỨC CÔNG NỢ NGUYÊN TỬ (ATOMIC db.batch CHỐNG ĐUA HẠN MỨC)
+ * 8. PA1: ATOMIC CREDIT LIMIT RESERVATION (db.batch RACE-CONDITION GUARD)
  */
 export interface ReserveCreditParams {
   supplierId: string;
@@ -1236,12 +1236,12 @@ export async function reserveSupplierCreditAtomic(
   const nowIso = new Date().toISOString();
   const ledgerId = generateConnectorId('esl');
 
-  // Giao dịch nguyên tử 2 bước trong 1 db.batch:
-  // Bước 0: INSERT OR IGNORE dòng ORDER_DEBIT có khóa UNIQUE(supplier_id, external_order_ref, entry_type)
-  //         kèm điều kiện credit_used_core + cost <= credit_limit_core.
-  //         Nếu ref đã tồn tại HOẶC vượt hạn mức -> 0 dòng được chèn -> ledgerId này không tồn tại.
-  // Bước 1: Chỉ cộng credit_used_core khi EXISTS chính ledgerId vừa chèn ở Bước 0
-  //         -> đảm bảo gọi 2 lần cùng đơn tuyệt đối không trừ hạn mức 2 lần và không sinh dòng ma.
+  // 2-step atomic transaction in a single db.batch:
+  // Step 0: INSERT OR IGNORE ORDER_DEBIT row guarded by UNIQUE(supplier_id, external_order_ref, entry_type)
+  //         with credit_used_core + cost <= credit_limit_core check.
+  //         If ref already exists OR exceeds credit limit -> 0 rows inserted -> ledgerId does not exist.
+  // Step 1: Increment credit_used_core only when ledgerId inserted in Step 0 EXISTS
+  //         -> guarantees duplicate calls never double-debit credit limit or create phantom rows.
   const results = await db.batch([
     db
       .prepare(`
@@ -1270,7 +1270,7 @@ export async function reserveSupplierCreditAtomic(
         cost,
         externalOrderRef,
         params.actor || 'system',
-        params.note || `Ghi nợ công nợ đơn ${params.orderCode}`,
+        params.note || `Supplier credit debit for order ${params.orderCode}`,
         nowIso,
         params.supplierId,
         cost
@@ -1295,7 +1295,7 @@ export async function reserveSupplierCreditAtomic(
     return { ok: true, alreadyReserved: false, ledgerId };
   }
 
-  // Phân biệt: đã giữ hạn mức trước đó (idempotent) hay thực sự vượt hạn mức
+  // Distinguish between previously reserved credit (idempotent) vs genuine credit limit exceeded
   const existingDebit = await db
     .prepare(`
       SELECT id FROM external_supplier_ledger
@@ -1314,7 +1314,7 @@ export async function reserveSupplierCreditAtomic(
     };
   }
 
-  // Phân biệt rõ NCC không tồn tại / đang tắt / sai chế độ thanh toán với vượt hạn mức tín dụng thật
+  // Distinguish missing/disabled supplier or invalid billing mode from actual credit limit exceeded
   const supplierRow = await db
     .prepare(
       'SELECT id, is_active, mode, credit_limit_core, credit_used_core FROM external_suppliers WHERE id = ? LIMIT 1'
@@ -1342,9 +1342,9 @@ export async function reserveSupplierCreditAtomic(
 }
 
 /**
- * 9. PA1: HOÀN TIỀN NGUYÊN TỬ VIẾT MỚI HOÀN TOÀN (db.batch + STATE-GUARD REFUNDED_SUPPLIER_ERROR)
- * Tái dùng mẫu state-guard & sổ cái hoàn tiền của resolveAdminDispute nhưng bọc toàn bộ
- * trong 1 db.batch duy nhất để chống hoàn trùng 2 lần và chống lệch ví/sổ cái.
+ * 9. PA1: CLEAN-ROOM ATOMIC REFUND (db.batch + STATE-GUARD REFUNDED_SUPPLIER_ERROR)
+ * Reuses the state-guard & refund ledger pattern from resolveAdminDispute wrapped entirely
+ * in a single db.batch to prevent double refunds and wallet/ledger drift.
  */
 export interface RefundSupplierOrderParams {
   orderTable: 'orders' | 'seller_orders';
@@ -1417,7 +1417,7 @@ export async function refundSupplierOrder(
   }
 
   const statements: D1PreparedStatement[] = [
-    // 0. Hoàn số dư vào ví Core người mua (chỉ chạy khi đơn chưa REFUNDED/COMPLETED)
+    // 0. Credit buyer Core Wallet (only runs when order is not REFUNDED/COMPLETED)
     db
       .prepare(`
         UPDATE members
@@ -1426,7 +1426,7 @@ export async function refundSupplierOrder(
       `)
       .bind(amount, nowIso, params.buyerMemberId, params.orderId),
 
-    // 1. Ghi nhật ký giao dịch ví REFUND
+    // 1. Record REFUND wallet transaction ledger entry
     db
       .prepare(`
         INSERT INTO wallet_transactions (
@@ -1441,7 +1441,7 @@ export async function refundSupplierOrder(
         txId,
         amount,
         amount,
-        `Hoàn tiền tự động do lỗi NCC (${params.orderCode}): ${params.reason}`,
+        `Automatic refund due to supplier error (${params.orderCode}): ${params.reason}`,
         params.orderId,
         nowIso,
         params.buyerMemberId,
@@ -1466,7 +1466,7 @@ export async function refundSupplierOrder(
       );
     }
 
-    // Dòng REFUND_CREDIT dùng cùng external_order_ref với ORDER_DEBIT gốc -> hợp lệ nhờ UNIQUE(supplier_id, external_order_ref, entry_type)
+    // REFUND_CREDIT reuses external_order_ref from original ORDER_DEBIT -> valid under UNIQUE(supplier_id, external_order_ref, entry_type)
     statements.push(
       db
         .prepare(`
@@ -1490,7 +1490,7 @@ export async function refundSupplierOrder(
           -amount,
           params.externalOrderRef,
           params.actor || 'system_auto_refund',
-          `Hoàn công nợ do lỗi NCC (${params.reason})`,
+          `Credit limit refund due to supplier error (${params.reason})`,
           nowIso,
           params.supplierId,
           params.orderId
@@ -1500,7 +1500,7 @@ export async function refundSupplierOrder(
 
   if (sellerPendingReversal) {
     const revLedgerId = `ledg_supref_${params.orderId}`;
-    const revReason = `Thu hồi pending_balance_core do lỗi NCC (${params.orderCode}: ${params.reason})`;
+    const revReason = `Reclaim pending_balance_core due to supplier error (${params.orderCode}: ${params.reason})`;
     statements.push(
       db
         .prepare(`
@@ -1538,7 +1538,7 @@ export async function refundSupplierOrder(
     );
   }
 
-  // Cuối batch: khóa trạng thái đơn sang REFUNDED_SUPPLIER_ERROR (chỉ khớp 1 lần duy nhất)
+  // Final batch step: transition order status to REFUNDED_SUPPLIER_ERROR (matches at most once)
   const orderUpdateIdx = statements.length;
   if (tableName === 'orders') {
     statements.push(
@@ -1582,7 +1582,7 @@ export async function refundSupplierOrder(
 }
 
 /**
- * 10. PA1: XỬ LÝ AFFILIATE POSTBACK WEBHOOK (HMAC + ANTI-REPLAY + IDEMPOTENCY)
+ * 10. PA1: AFFILIATE POSTBACK WEBHOOK HANDLER (HMAC + ANTI-REPLAY + IDEMPOTENCY)
  */
 export interface AffiliatePostbackInput {
   supplierCode: string;

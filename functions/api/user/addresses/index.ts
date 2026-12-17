@@ -19,14 +19,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/user/addresses: Lấy danh sách địa chỉ nhận hàng của user
+ * GET /api/user/addresses: List user shipping addresses
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để xem sổ địa chỉ.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required to view address book.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -61,7 +61,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi lấy sổ địa chỉ.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error loading address book.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
@@ -69,14 +69,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * POST /api/user/addresses: Thêm địa chỉ nhận hàng mới
+ * POST /api/user/addresses: Add new shipping address
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -89,7 +89,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để thêm địa chỉ.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required to add an address.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -99,7 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -112,7 +112,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi thêm địa chỉ.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error adding address.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

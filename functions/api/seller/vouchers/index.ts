@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in to your store.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -74,7 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh sách mã giảm giá gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store vouchers.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -87,7 +87,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Không có quyền quản lý mã giảm giá gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'No permission to manage store vouchers.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -108,7 +108,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Gian hàng đã đạt giới hạn tối đa ${policy.max_active_per_shop} mã đang hoạt động/chờ duyệt.`,
+          error: `Store has reached the maximum limit of ${policy.max_active_per_shop} active/pending vouchers.`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -120,14 +120,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .trim();
     if (cleanCode.length < 3 || cleanCode.length > 24) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mã giảm giá phải từ 3–24 ký tự (A–Z, 0–9, _, -).' }),
+        JSON.stringify({ success: false, error: 'Voucher code must be 3-24 characters (A-Z, 0-9, _, -).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const isPublic = body.is_public === false || body.is_public === 0 ? 0 : 1;
     if (isPublic === 0) {
-      // Point #7: Kiểm tra quy tắc đặt Mã Ẩn
+      // Point #7: Validate Hidden Voucher naming rules
       const hiddenCheck = validateHiddenVoucherCode(cleanCode, storeAuth.seller.slug);
       if (!hiddenCheck.valid) {
         return new Response(
@@ -140,7 +140,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanTitle = String(body.title || '').trim();
     if (cleanTitle.length < 2 || cleanTitle.length > 90) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tên chương trình giảm giá phải từ 2–90 ký tự.' }),
+        JSON.stringify({ success: false, error: 'Voucher campaign title must be 2-90 characters.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -149,7 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const discountValue = parseInt(body.discount_value, 10);
     if (!Number.isFinite(discountValue) || discountValue <= 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mức giảm giá phải lớn hơn 0.' }),
+        JSON.stringify({ success: false, error: 'Discount amount must be greater than 0.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -157,7 +157,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Mức giảm theo phần trăm tối đa theo chính sách sàn là ${policy.max_percent_discount}%.`,
+          error: `Maximum percentage discount under platform policy is ${policy.max_percent_discount}%.`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -178,7 +178,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (startsAt && expiresAt && new Date(expiresAt) <= new Date(startsAt)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.' }),
+        JSON.stringify({ success: false, error: 'End time must be after start time.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -190,7 +190,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const cleanIds = body.target_product_ids.map((x: any) => String(x).trim()).filter(Boolean).slice(0, 50);
       if (cleanIds.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng chọn ít nhất 1 sản phẩm khi đặt phạm vi theo sản phẩm.' }),
+          JSON.stringify({ success: false, error: 'Please select at least 1 product when setting product-level scope.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -202,7 +202,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : null;
     if (scopeMode === 'SHOP_CATEGORY' && !targetShopCategory) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng chọn danh mục shop áp dụng.' }),
+        JSON.stringify({ success: false, error: 'Please select an applicable store category.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -213,7 +213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
     if (dup) {
       return new Response(
-        JSON.stringify({ success: false, error: `Mã "${cleanCode}" đã tồn tại trong gian hàng của bạn.` }),
+        JSON.stringify({ success: false, error: `Voucher code "${cleanCode}" already exists in your store.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -221,7 +221,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const voucherId = `svch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const nowIso = new Date().toISOString();
 
-    // BẮT BUỘC: Mọi mã Shop mới tạo luôn khởi tạo ở trạng thái PENDING chờ Admin phê duyệt
+    // MANDATORY: All newly created Shop Vouchers start in PENDING status awaiting Admin approval
     await env.DB
       .prepare(`
         INSERT INTO seller_vouchers (
@@ -264,7 +264,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã tạo mã giảm giá — đang chờ Admin phê duyệt trước khi hiển thị cho khách.',
+        message: 'Voucher created — awaiting Admin approval before becoming visible to buyers.',
         voucher: created || {
           id: voucherId,
           seller_id: sellerId,
@@ -278,7 +278,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tạo mã giảm giá gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to create store voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

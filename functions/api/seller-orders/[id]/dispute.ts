@@ -26,7 +26,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 const VALID_REASONS = ['WRONG_CODE', 'USED_CODE', 'EXPIRED_CODE', 'NOT_AS_DESCRIBED'];
 
-// POST: Người mua gửi khiếu nại tự động cho đơn con trong thời gian giữ tiền (PAID) (§B)
+// POST: Buyer submits an automatic dispute for a child order during the escrow hold period (PAID) (§B)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để gửi khiếu nại.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to submit a dispute.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Lý do khiếu nại không hợp lệ. Chọn 1 trong 4 lý do: Mã sai (WRONG_CODE), Mã đã dùng (USED_CODE), Mã hết hạn (EXPIRED_CODE), Mã không đúng mô tả (NOT_AS_DESCRIBED).',
+          error: 'Invalid dispute reason. Choose 1 of 4 reasons: Wrong code (WRONG_CODE), Used code (USED_CODE), Expired code (EXPIRED_CODE), or Not as described (NOT_AS_DESCRIBED).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -57,12 +57,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (detail.length > 500) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mô tả chi tiết không được vượt quá 500 ký tự.' }),
+        JSON.stringify({ success: false, error: 'Detailed description must not exceed 500 characters.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Kiểm tra đơn hàng thuộc về chính khách hàng
+    // 1. Verify the order belongs to the current buyer
     const order = await env.DB
       .prepare(`
         SELECT id, order_code, seller_id, buyer_member_id, status, price_core, hold_until, released_at,
@@ -76,17 +76,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Your order was not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
-    // Chỉ cho phép khiếu nại khi đơn đang trong thời gian giữ tiền và chưa giải ngân (released_at IS NULL)
+    // Only allow disputes while the order is in escrow hold and not yet released (released_at IS NULL)
     if (order.status === 'COMPLETED' || order.released_at) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Đơn hàng đã hoàn tất và đã giải ngân, không thể gửi khiếu nại tự động. Vui lòng liên hệ Quản trị viên để được hỗ trợ thủ công.',
+          error: 'This order has been completed and settled, so an automatic dispute cannot be opened. Please contact an Administrator for manual support.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -94,19 +94,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (order.status === 'DISPUTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng này đang trong quá trình khiếu nại và xử lý.' }),
+        JSON.stringify({ success: false, error: 'This order already has an active dispute under review.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (order.status === 'REFUNDED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng này đã được hoàn tiền trước đó.' }),
+        JSON.stringify({ success: false, error: 'This order has already been refunded.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Đợt 5.2: Ưu tiên đọc warranty_hours đã đóng băng trong contract_snapshot_json (bảo toàn đúng 0h!)
+    // Wave 5.2: Prefer reading frozen warranty_hours from contract_snapshot_json (preserving exact 0h!)
     const frozenSnapshot = parseOrderContractSnapshot(order.contract_snapshot_json);
     const effectiveWarrantyHours = readWarrantyHoursFromOrderSnapshot(order, 24);
     if (
@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'WARRANTY_ZERO_FINAL_AFTER_REVEAL',
-          error: 'Đơn hàng thuộc chính sách FINAL_AFTER_REVEAL với thời hạn bảo hành 0 giờ sau khi giao mã.',
+          error: 'This order is under the FINAL_AFTER_REVEAL policy with a 0-hour warranty after code delivery.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -130,13 +130,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Chỉ có thể khiếu nại đơn hàng đang trong thời hạn giữ tiền (trạng thái hợp lệ: PAID, DELIVERED, REPORTED; trạng thái hiện tại: ${order.status}).`,
+          error: `Disputes are only allowed for orders within the escrow hold window (eligible statuses: PAID, DELIVERED, REPORTED; current status: ${order.status}).`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Kiểm tra xem đơn hàng đã có khiếu nại đang mở chưa
+    // 2. Check whether the order already has an open dispute
     const existingDispute = await env.DB
       .prepare(`
         SELECT id, status FROM seller_disputes
@@ -148,12 +148,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (existingDispute) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng này đang có một khiếu nại đang mở chưa được giải quyết.' }),
+        JSON.stringify({ success: false, error: 'This order already has an unresolved open dispute.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Cơ chế chống lạm dụng: Kiểm tra số khiếu nại bị REJECTED của buyer trong 30 ngày qua
+    // 3. Anti-abuse check: count buyer's REJECTED disputes over the past 30 days
     const rejectedCountRow = await env.DB
       .prepare(`
         SELECT COUNT(*) as count 
@@ -173,7 +173,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const slaDeadlineIso = computeDisputeSlaDeadlineIso(nowIso);
 
-    // 4. Batch nguyên tử: Guard trạng thái đơn chưa giải ngân + tạo seller_disputes (gắn SLA 24h) + cập nhật trạng thái đơn con sang DISPUTED
+    // 4. Atomic batch: guard unreleased order status + insert seller_disputes (with 24h SLA) + update child order to DISPUTED
     const batchStatements: any[] = [
       env.DB.prepare(`
         SELECT CASE
@@ -253,7 +253,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'ORDER_STATE_CHANGED_CANNOT_DISPUTE',
-            error: 'Đơn hàng vừa thay đổi trạng thái hoặc đã được giải ngân/khiếu nại trước đó.',
+            error: 'The order status just changed, or the order was already settled or disputed.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -265,8 +265,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: isFlaggedAbusive
-          ? 'Đã gửi khiếu nại thành công. Lưu ý: Do bạn có nhiều khiếu nại bị từ chối gần đây, khiếu nại này được chuyển sang diện xem xét đặc biệt bởi Quản trị viên.'
-          : 'Đã gửi khiếu nại thành công! Đơn hàng đã được chuyển sang trạng thái tranh chấp (DISPUTED) và tạm dừng giải ngân tiền để người bán và Quản trị viên xử lý.',
+          ? 'Dispute submitted successfully. Note: Due to multiple recently rejected disputes, this case has been routed for special review by an Administrator.'
+          : 'Dispute submitted successfully! The order has been moved to DISPUTED status and escrow release has been paused for seller and Administrator review.',
         dispute_id: disputeId,
         status: 'OPEN',
         is_flagged_abusive: Boolean(isFlaggedAbusive),
@@ -277,13 +277,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Create Dispute Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi gửi khiếu nại đơn hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to submit order dispute.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// GET: Người mua xem chi tiết khiếu nại của đơn hàng
+// GET: Buyer views dispute details for an order
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -291,7 +291,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -314,7 +314,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!dispute) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chưa có khiếu nại nào cho đơn hàng này.' }),
+        JSON.stringify({ success: false, error: 'No dispute has been filed for this order yet.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -326,7 +326,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Get Order Dispute Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy thông tin khiếu nại.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to retrieve dispute details.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

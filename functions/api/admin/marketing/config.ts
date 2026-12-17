@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/marketing/config
- * Đọc cấu hình tiếp thị FOMO (bật/tắt, tần suất, danh sách tài khoản ảo, template)
+ * Read FOMO marketing configuration (toggle, frequency, virtual account list, templates)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -41,7 +41,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETING_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền MARKETING_FULL, STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: MARKETING_FULL, STORE_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -92,7 +92,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi đọc cấu hình marketing' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to read marketing configuration' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -100,7 +100,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/marketing/config
- * Cập nhật cấu hình tiếp thị FOMO và đồng bộ tức thì vào D1 & KV
+ * Update FOMO marketing configuration and sync immediately to D1 & KV
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -116,7 +116,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETING_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền MARKETING_FULL, STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: MARKETING_FULL, STORE_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -128,7 +128,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -161,7 +161,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật cấu hình tiếp thị FOMO thành công.',
+        message: 'Updated FOMO marketing configuration successfully.',
         config: body,
         updatedAt: now,
       }),
@@ -169,7 +169,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi cập nhật cấu hình marketing' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to update marketing configuration' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

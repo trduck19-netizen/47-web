@@ -17,8 +17,8 @@ export const onRequestOptions = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Dẫn xuất escrow_status chuẩn từ các cột thật của seller_orders (status, released_at),
- * khớp logic trạng thái của escrow_service.ts.
+ * Derives canonical escrow_status from real seller_orders columns (status, released_at),
+ * matching the state logic in escrow_service.ts.
  */
 export function deriveSellerOrderEscrowStatus(row: { status?: string | null; released_at?: string | null }): string {
   const st = String(row.status || '').trim().toUpperCase();
@@ -37,15 +37,15 @@ export function deriveSellerOrderEscrowStatus(row: { status?: string | null; rel
 
 /**
  * GET /api/seller/affiliate/orders
- * Chủ gian hàng (hoặc tài khoản phụ có quyền xem đơn) tra cứu lịch sử đơn bán lại liên shop
- * theo vai trò NCC (supplier), Shop Gán (reseller), hoặc cả hai (all), kèm phân rã tiền 3 bên.
- * Selective projection: TUYỆT ĐỐI không trả delivered_code, buyer_email, code_id.
+ * Store owner (or sub-account with order read permission) queries inter-shop affiliate order history
+ * by Supplier, Reseller, or both roles, including the 3-way revenue split.
+ * Selective projection: NEVER return delivered_code, buyer_email, or code_id.
  */
 export async function onRequestGet(context: { request: Request; env: Env }): Promise<Response> {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -56,7 +56,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập gian hàng để xem đơn liên shop.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Store sign-in is required to view inter-shop orders.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -221,7 +221,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy sổ đơn hàng bán lại liên shop.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to fetch inter-shop affiliate orders.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

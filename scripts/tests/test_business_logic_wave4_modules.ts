@@ -246,7 +246,7 @@ async function main(): Promise<void> {
           credentialMode: 'PLATFORM_POOL',
           activeCredentials: {},
         }),
-      /SHORTLINK_FORBIDDEN_IN_PLATFORM_POOL|rút gọn/
+      /SHORTLINK_FORBIDDEN_IN_PLATFORM_POOL|shortlinks/i
     );
     const customShort = buildOutboundAffiliateLink({
       baseTargetUrl: 'https://s.shopee.vn/partnerOk1',

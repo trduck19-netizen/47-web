@@ -255,7 +255,7 @@ export async function validateAndClassifyPromoUrl(
       ok: false,
       httpStatus: 400,
       code: 'INVALID_PROMO_URL',
-      errorVi: 'Vui lòng nhập đường dẫn bài viết/video hợp lệ (bắt đầu bằng https://).',
+      errorVi: 'Please enter a valid post/video URL (starting with https://).',
       errorEn: 'Please provide a valid public HTTPS URL (starting with https://).',
     };
   }
@@ -268,7 +268,7 @@ export async function validateAndClassifyPromoUrl(
       ok: false,
       httpStatus: 400,
       code: 'INVALID_PROMO_URL',
-      errorVi: 'Đường dẫn URL không đúng định dạng.',
+      errorVi: 'Invalid URL format.',
       errorEn: 'Invalid URL format.',
     };
   }
@@ -279,7 +279,7 @@ export async function validateAndClassifyPromoUrl(
       httpStatus: 400,
       code: 'PLATFORM_LOGIN_WALL_UNSUPPORTED',
       errorVi:
-        'Nền tảng Facebook / Instagram / Threads yêu cầu đăng nhập để đọc nội dung nên không hỗ trợ duyệt tự động. Vui lòng đăng lên TikTok công khai, YouTube / YouTube Shorts hoặc Blog / Diễn đàn công khai.',
+        'Facebook / Instagram / Threads require login to read content and cannot be auto-verified. Please post publicly on TikTok, YouTube / Shorts, or a public Blog / Forum.',
       errorEn:
         'Facebook / Instagram / Threads are gated behind login walls and cannot be verified automatically. Please post on public TikTok, YouTube / Shorts, or a public Blog/Forum instead.',
     };
@@ -290,7 +290,7 @@ export async function validateAndClassifyPromoUrl(
       ok: false,
       httpStatus: 400,
       code: 'OWN_DOMAIN_FORBIDDEN',
-      errorVi: 'Không thể nộp đường dẫn nội bộ của sàn hoặc chính gian hàng làm bài quảng bá bên ngoài.',
+      errorVi: 'Internal marketplace or store URLs cannot be submitted as external promotional posts.',
       errorEn: 'Internal platform or own shop URLs cannot be submitted as external promotional posts.',
     };
   }
@@ -303,7 +303,7 @@ export async function validateAndClassifyPromoUrl(
       ok: false,
       httpStatus: 400,
       code: 'INVALID_PROMO_URL',
-      errorVi: `Đường dẫn không hợp lệ hoặc bị chặn bảo mật (${ssrfCheck.reason || 'HTTPS_REQUIRED'}). Chỉ chấp nhận HTTPS công khai.`,
+      errorVi: `Invalid or security-blocked URL (${ssrfCheck.reason || 'HTTPS_REQUIRED'}). Only public HTTPS URLs are allowed.`,
       errorEn: `URL rejected by security validation (${ssrfCheck.reason || 'HTTPS_REQUIRED'}). Public HTTPS URLs only.`,
     };
   }
@@ -402,7 +402,7 @@ async function fetchSafeExternalPage(
         contentType: '',
         bodyText: '',
         errorCode: 'INVALID_PROMO_URL',
-        errorVi: 'Đường dẫn chuyển hướng không hợp lệ.',
+        errorVi: 'Invalid redirect URL.',
         errorEn: 'Invalid redirect URL.',
       };
     }
@@ -417,7 +417,7 @@ async function fetchSafeExternalPage(
         bodyText: '',
         errorCode: 'PLATFORM_LOGIN_WALL_UNSUPPORTED',
         errorVi:
-          'Đường dẫn chuyển hướng tới nền tảng yêu cầu đăng nhập (Facebook / Instagram / Threads), không thể kiểm tra tự động.',
+          'URL redirects to a login-gated platform (Facebook / Instagram / Threads) and cannot be auto-verified.',
         errorEn: 'Redirected to a login-walled platform (Facebook / Instagram / Threads), which is unsupported.',
       };
     }
@@ -431,7 +431,7 @@ async function fetchSafeExternalPage(
         contentType: '',
         bodyText: '',
         errorCode: 'OWN_DOMAIN_FORBIDDEN',
-        errorVi: 'Đường dẫn chuyển hướng về chính tên miền sàn không được chấp nhận.',
+        errorVi: 'URLs redirecting back to the marketplace domain are not accepted.',
         errorEn: 'Redirected back to own platform domain.',
       };
     }
@@ -448,7 +448,7 @@ async function fetchSafeExternalPage(
         contentType: '',
         bodyText: '',
         errorCode: 'INVALID_PROMO_URL',
-        errorVi: `URL bị chặn bảo mật SSRF (${ssrf.reason || 'BLOCKED'}).`,
+        errorVi: `URL blocked by SSRF guard (${ssrf.reason || 'BLOCKED'}).`,
         errorEn: `URL blocked by SSRF security guard (${ssrf.reason || 'BLOCKED'}).`,
       };
     }
@@ -473,7 +473,7 @@ async function fetchSafeExternalPage(
         contentType: '',
         bodyText: '',
         errorCode: 'FETCH_TIMEOUT_OR_NETWORK',
-        errorVi: 'Không thể kết nối hoặc quá thời gian tải đường dẫn bài viết (vui lòng thử lại).',
+        errorVi: 'Connection failed or timed out while fetching post URL (please retry).',
         errorEn: 'Network error or timeout while fetching URL (please retry).',
       };
     }
@@ -492,7 +492,7 @@ async function fetchSafeExternalPage(
           contentType: '',
           bodyText: '',
           errorCode: 'TOO_MANY_REDIRECTS',
-          errorVi: 'Đường dẫn chuyển hướng quá nhiều lần hoặc thiếu đích chuyển hướng.',
+          errorVi: 'Too many redirects or missing redirect target.',
           errorEn: 'Too many redirects or missing redirect target.',
         };
       }
@@ -512,7 +512,7 @@ async function fetchSafeExternalPage(
         contentType,
         bodyText,
         errorCode: 'CONTENT_UNAVAILABLE',
-        errorVi: `Bài viết hoặc video không tồn tại hoặc đã bị xóa (HTTP ${res.status}).`,
+        errorVi: `Post or video does not exist or was deleted (HTTP ${res.status}).`,
         errorEn: `Content not found or removed (HTTP ${res.status}).`,
       };
     }
@@ -526,13 +526,14 @@ async function fetchSafeExternalPage(
         contentType,
         bodyText,
         errorCode: 'UPSTREAM_TRANSIENT_ERROR',
-        errorVi: `Máy chủ đích tạm thời bận (HTTP ${res.status}). Vui lòng thử lại sau ít phút.`,
+        errorVi: `Target server is temporarily busy (HTTP ${res.status}). Please retry shortly.`,
         errorEn: `Target server temporarily unavailable (HTTP ${res.status}). Please retry shortly.`,
       };
     }
 
     if (res.status === 401 || res.status === 403) {
-      const loginPathHint = /\/(?:login|signin|accounts\/login)/i.test(currentUrl) || /login|sign\s*in|đăng nhập/i.test(bodyText.slice(0, 2000));
+      const bodyPrefixAscii = bodyText.slice(0, 2000).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D');
+      const loginPathHint = /\/(?:login|signin|accounts\/login)/i.test(currentUrl) || /login|sign\s*in|dang nhap/i.test(bodyPrefixAscii);
       return {
         ok: false,
         kind: loginPathHint ? 'LOGIN_WALL' : 'TRANSIENT',
@@ -542,8 +543,8 @@ async function fetchSafeExternalPage(
         bodyText,
         errorCode: loginPathHint ? 'PLATFORM_LOGIN_WALL_UNSUPPORTED' : 'CONTENT_ACCESS_DENIED',
         errorVi: loginPathHint
-          ? 'Nội dung yêu cầu đăng nhập để xem nên không thể duyệt tự động.'
-          : `Trang đích từ chối truy cập (HTTP ${res.status}). Hãy đảm bảo bài viết ở chế độ công khai.`,
+          ? 'Content is gated behind a login wall and cannot be auto-verified.'
+          : `Target page denied access (HTTP ${res.status}). Please ensure the post is public.`,
         errorEn: loginPathHint
           ? 'Content is gated behind a login wall and cannot be verified.'
           : `Target page denied access (HTTP ${res.status}). Please ensure the post is public.`,
@@ -559,7 +560,7 @@ async function fetchSafeExternalPage(
         contentType,
         bodyText,
         errorCode: 'CONTENT_FETCH_FAILED',
-        errorVi: `Không thể đọc nội dung bài viết (HTTP ${res.status}).`,
+        errorVi: `Unable to read post content (HTTP ${res.status}).`,
         errorEn: `Failed to fetch URL content (HTTP ${res.status}).`,
       };
     }
@@ -582,7 +583,7 @@ async function fetchSafeExternalPage(
     contentType: '',
     bodyText: '',
     errorCode: 'TOO_MANY_REDIRECTS',
-    errorVi: 'Vượt quá số lần chuyển hướng cho phép.',
+    errorVi: 'Exceeded maximum allowed redirects.',
     errorEn: 'Exceeded maximum redirect hops.',
   };
 }
@@ -726,7 +727,7 @@ export async function fetchAndExtractPromoContent(
           excerpt: '',
           contentLength: 0,
           errorCode: 'CONTENT_UNAVAILABLE',
-          errorVi: 'Video YouTube không tồn tại, đang đặt riêng tư hoặc đã bị xóa.',
+          errorVi: 'YouTube video does not exist, is private, or was deleted.',
           errorEn: 'YouTube video is unavailable, private, or removed.',
         };
       }
@@ -772,7 +773,7 @@ export async function fetchAndExtractPromoContent(
         excerpt: '',
         contentLength: 0,
         errorCode: 'CONTENT_UNAVAILABLE',
-        errorVi: 'Video YouTube đã bị xóa, ẩn hoặc không khả dụng.',
+        errorVi: 'YouTube video was deleted, unlisted, or unavailable.',
         errorEn: 'YouTube video is unavailable or has been removed.',
       };
     }
@@ -817,7 +818,7 @@ export async function fetchAndExtractPromoContent(
         excerpt: '',
         contentLength: 0,
         errorCode: 'UPSTREAM_TRANSIENT_ERROR',
-        errorVi: 'Không thể lấy mô tả YouTube lúc này. Vui lòng thử lại.',
+        errorVi: 'Unable to fetch YouTube description right now. Please retry.',
         errorEn: 'Could not retrieve YouTube metadata right now. Please retry.',
       };
     }
@@ -922,7 +923,7 @@ export async function fetchAndExtractPromoContent(
           excerpt: '',
           contentLength: 0,
           errorCode: 'CONTENT_UNAVAILABLE',
-          errorVi: 'Video TikTok không tồn tại, đang đặt riêng tư hoặc đã bị xóa.',
+          errorVi: 'TikTok video does not exist, is private, or was deleted.',
           errorEn: 'TikTok video is unavailable, private, or removed.',
         };
       }
@@ -941,7 +942,7 @@ export async function fetchAndExtractPromoContent(
         excerpt: '',
         contentLength: 0,
         errorCode: htmlRes.errorCode || 'UPSTREAM_TRANSIENT_ERROR',
-        errorVi: htmlRes.errorVi || 'Không thể tải dữ liệu TikTok lúc này. Vui lòng thử lại.',
+        errorVi: htmlRes.errorVi || 'Unable to fetch TikTok data right now. Please retry.',
         errorEn: htmlRes.errorEn || 'Could not fetch TikTok content right now. Please retry.',
       };
     }
@@ -974,7 +975,7 @@ export async function fetchAndExtractPromoContent(
         excerpt: '',
         contentLength: 0,
         errorCode: 'CONTENT_UNAVAILABLE',
-        errorVi: 'Video TikTok không tồn tại hoặc không công khai.',
+        errorVi: 'TikTok video does not exist or is not public.',
         errorEn: 'TikTok video is unavailable or private.',
       };
     }
@@ -1050,7 +1051,7 @@ export async function fetchAndExtractPromoContent(
       excerpt: '',
       contentLength: 0,
       errorCode: 'UNSUPPORTED_CONTENT_TYPE',
-      errorVi: 'Đường dẫn phải trỏ tới bài viết HTML hoặc văn bản công khai.',
+      errorVi: 'URL must point to a public HTML article or text page.',
       errorEn: 'URL must point to a public HTML or plain-text post.',
     };
   }
@@ -1082,8 +1083,8 @@ export async function fetchAndExtractPromoContent(
 
   if (
     combinedText.length < 250 &&
-    /(?:sign\s*in\s+to\s+continue|log\s*in\s+to\s+view|đăng\s+nhập\s+để\s+tiếp\s+tục|enable\s+javascript\s+and\s+cookies)/i.test(
-      combinedText
+    /(?:sign\s*in\s+to\s+continue|log\s*in\s+to\s+view|dang\s+nhap\s+de\s+tiep\s+tuc|enable\s+javascript\s+and\s+cookies)/i.test(
+      combinedText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D')
     )
   ) {
     return {
@@ -1101,7 +1102,7 @@ export async function fetchAndExtractPromoContent(
       excerpt: combinedText,
       contentLength: combinedText.length,
       errorCode: 'PLATFORM_LOGIN_WALL_UNSUPPORTED',
-      errorVi: 'Trang đích yêu cầu đăng nhập hoặc chặn bot để xem nội dung, không thể duyệt tự động.',
+      errorVi: 'Target page requires login or blocks automated verification.',
       errorEn: 'Target page requires login or blocks automated verification.',
     };
   }
@@ -1148,20 +1149,20 @@ export function buildPromoTemplates(params: {
     {
       id: 'tiktok_vi',
       platform: 'TIKTOK',
-      title: 'Caption ngắn cho TikTok / YouTube Shorts',
-      content: `Mình vừa mở gian hàng "${params.shopName}" trên ${params.brandName}! Giao tự động nhanh, có bảo chứng sàn rõ ràng. Ghé xem ngay tại: ${shopUrlVi} | Mã xác minh: ${params.code}`,
+      title: 'Short Caption for TikTok / YouTube Shorts',
+      content: `I just launched my store "${params.shopName}" on ${params.brandName}! Instant automated delivery with transparent escrow protection. Visit now: ${shopUrlVi} | Verification code: ${params.code}`,
     },
     {
       id: 'youtube_vi',
       platform: 'YOUTUBE',
-      title: 'Mô tả video YouTube / Review chi tiết',
-      content: `Review gian hàng ${params.shopName} trên sàn TMĐT ${params.brandName}.\n- Trải nghiệm mua hàng an toàn với cơ chế giữ tiền bảo chứng.\n- Link gian hàng chính thức: ${shopUrlVi}\n- Mã xác minh chủ shop: ${params.code}`,
+      title: 'YouTube Video Description / Detailed Review',
+      content: `Storefront review of ${params.shopName} on ${params.brandName}.\n- Safe checkout with escrow buyer protection.\n- Official store link: ${shopUrlVi}\n- Store owner verification code: ${params.code}`,
     },
     {
       id: 'web_vi',
       platform: 'WEB',
-      title: 'Bài viết giới thiệu trên Blog / Diễn đàn',
-      content: `Giới thiệu gian hàng ${params.shopName} tại ${params.brandName}: cung cấp sản phẩm uy tín, giá minh bạch, hỗ trợ thanh toán nhanh và bảo chứng giao dịch. Xem chi tiết các sản phẩm đang bán tại ${shopUrlVi}. (Mã xác minh bài viết: ${params.code})`,
+      title: 'Blog / Forum Introduction Post',
+      content: `Introducing ${params.shopName} on ${params.brandName}: verified products, transparent pricing, instant checkout, and buyer protection. Browse available items at ${shopUrlVi}. (Post verification code: ${params.code})`,
     },
   ];
 
@@ -1268,16 +1269,21 @@ function evaluateDeterministicPromoScore(params: {
   else if (len >= 60) score += 10;
   else if (len >= 25) score += 5;
 
+  const asciiText = String(params.text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D');
   const keywordGroups = [
-    /\b(?:review|giới thiệu|trải nghiệm|đánh giá|showcase|launch)\b/i,
-    /\b(?:gian hàng|shop|store|storefront|cửa hàng)\b/i,
-    /\b(?:sản phẩm|product|mặt hàng|dịch vụ|service|deal|voucher)\b/i,
-    /\b(?:mua|bán|đặt hàng|buy|order|price|giá|uy tín|chất lượng)\b/i,
-    /\b(?:bảo hành|bảo chứng|escrow|giao ngay|instant|an toàn|safe)\b/i,
+    /\b(?:review|gioi thieu|trai nghiem|danh gia|showcase|launch)\b/i,
+    /\b(?:gian hang|shop|store|storefront|cua hang)\b/i,
+    /\b(?:san pham|product|mat hang|dich vu|service|deal|voucher)\b/i,
+    /\b(?:mua|ban|dat hang|buy|order|price|gia|uy tin|chat luong)\b/i,
+    /\b(?:bao hanh|bao chung|escrow|giao ngay|instant|an toan|safe)\b/i,
   ];
   let kwHits = 0;
   for (const re of keywordGroups) {
-    if (re.test(params.text)) kwHits += 1;
+    if (re.test(asciiText)) kwHits += 1;
   }
   score += Math.min(20, kwHits * 4);
 
@@ -1421,7 +1427,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 403,
       code: 'PROMO_EXTENSION_DISABLED',
-      error: 'Tính năng gia hạn tự động qua bài quảng bá hiện đang tạm tắt bởi Quản trị viên.',
+      error: 'Automated promo-post store extension is currently disabled by administrators.',
       error_en: 'Promo auto-extension is currently disabled by Administrator.',
     };
   }
@@ -1431,7 +1437,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 403,
       code: 'PROMO_EXTENSION_BANNED',
-      error: 'Gian hàng của bạn đang bị tạm khóa tính năng gia hạn tự động do vi phạm xóa bài/mã xác minh.',
+      error: 'Your store auto-extension feature is locked due to removed promo posts or missing verification codes.',
       error_en: 'Promo auto-extension is suspended for your shop due to repeated content/code removal.',
     };
   }
@@ -1442,7 +1448,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 403,
       code: 'SELLER_SUSPENDED_OR_REJECTED',
-      error: 'Gian hàng đang bị khóa hoặc bị từ chối, không thể gia hạn.',
+      error: 'Store is locked or rejected and cannot be extended.',
       error_en: 'Suspended or rejected shops cannot use promo extension.',
     };
   }
@@ -1451,7 +1457,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 400,
       code: 'SELLER_ALREADY_UNLIMITED',
-      error: 'Gian hàng đã ở trạng thái Hoạt động vĩnh viễn (không giới hạn thời hạn).',
+      error: 'Store is already permanently active (no expiration limit).',
       error_en: 'Your shop is already ACTIVE with unlimited duration.',
     };
   }
@@ -1471,7 +1477,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 429,
       code: 'PROMO_DAILY_LIMIT_EXCEEDED',
-      error: `Bạn đã đạt giới hạn ${config.promo_daily_submit_limit} lượt nộp bài trong 24 giờ qua. Vui lòng thử lại vào ngày mai.`,
+      error: `You reached the limit of ${config.promo_daily_submit_limit} submissions in the last 24 hours. Please try again tomorrow.`,
       error_en: `Daily submission limit (${config.promo_daily_submit_limit}/24h) reached. Please try again tomorrow.`,
     };
   }
@@ -1505,7 +1511,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 400,
       code: 'PROMO_CODE_MISSING_OR_EXPIRED',
-      error: 'Mã xác minh không tồn tại, đã dùng hoặc đã hết hạn 24h. Vui lòng bấm Tạo mã mới trước khi nộp link.',
+      error: 'Verification code does not exist, was already used, or expired (24h). Please generate a new code before submitting.',
       error_en: 'Verification code is missing, already used, or expired (24h TTL). Please generate a new code first.',
     };
   }
@@ -1544,7 +1550,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 409,
       code: 'DUPLICATE_PROMO_URL',
-      error: 'Đường dẫn bài viết/video này đã từng được sử dụng để gia hạn trên hệ thống.',
+      error: 'This post/video URL has already been used for a store extension.',
       error_en: 'This promotional URL has already been used on the platform.',
     };
   }
@@ -1562,7 +1568,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: statusMap,
       code: fetched.errorCode || 'CONTENT_FETCH_FAILED',
-      error: fetched.errorVi || 'Không thể tải nội dung từ đường dẫn đã nộp.',
+      error: fetched.errorVi || 'Unable to fetch content from the submitted URL.',
       error_en: fetched.errorEn || 'Could not retrieve content from the submitted URL.',
     };
   }
@@ -1582,7 +1588,7 @@ export async function submitSellerPromoExtension(params: {
         ok: false,
         httpStatus: 409,
         code: 'DUPLICATE_PROMO_URL',
-        error: 'Đường dẫn bài viết/video đích sau chuyển hướng đã từng được sử dụng.',
+        error: 'The resolved redirect URL has already been used for a store extension.',
         error_en: 'Canonical URL after redirect has already been used.',
       };
     }
@@ -1615,13 +1621,13 @@ export async function submitSellerPromoExtension(params: {
       finalScore: 0,
       scoringMode: 'GUARDRAIL_BLOCK',
       rejectCode: 'PROMPT_INJECTION_DETECTED',
-      rejectReason: `Phát hiện dấu hiệu thao túng AI (Prompt Injection: ${injScan.flags.join(', ')}).`,
+      rejectReason: `Detected AI manipulation attempt (Prompt Injection: ${injScan.flags.join(', ')}).`,
     });
     return {
       ok: false,
       httpStatus: 400,
       code: 'PROMPT_INJECTION_DETECTED',
-      error: 'Nội dung bài viết chứa chuỗi thao túng hệ thống không hợp lệ (Prompt Injection) và bị từ chối với 0 điểm.',
+      error: 'Post content contains disallowed prompt-injection patterns and was rejected with 0 points.',
       error_en: 'Submitted content contains disallowed instruction-tampering text (Prompt Injection) and was rejected with 0 points.',
       score: 0,
       rule_score: 0,
@@ -1647,13 +1653,13 @@ export async function submitSellerPromoExtension(params: {
       fetchedExcerpt: fetched.excerpt,
       contentLength: fetched.contentLength,
       rejectCode: 'VERIFICATION_CODE_NOT_FOUND',
-      rejectReason: `Không tìm thấy mã xác minh ${codeRow.code} trong tiêu đề hoặc nội dung bài viết.`,
+      rejectReason: `Verification code ${codeRow.code} was not found in the post title or content.`,
     });
     return {
       ok: false,
       httpStatus: 400,
       code: 'VERIFICATION_CODE_NOT_FOUND',
-      error: `Không tìm thấy mã xác minh "${codeRow.code}" trong nội dung công khai của bài viết/video.`,
+      error: `Verification code "${codeRow.code}" was not found in the public post/video content.`,
       error_en: `Verification code "${codeRow.code}" was not found in the public post title or description.`,
       submission: rejSub,
     };
@@ -1688,13 +1694,13 @@ export async function submitSellerPromoExtension(params: {
       fetchedExcerpt: fetched.excerpt,
       contentLength: fetched.contentLength,
       rejectCode: 'BRAND_OR_SHOP_NOT_MENTIONED',
-      rejectReason: `Bài viết chưa nhắc tới ${brandName} hoặc link gian hàng /gian-hang/${seller.slug}.`,
+      rejectReason: `Post does not mention ${brandName} or link to /gian-hang/${seller.slug}.`,
     });
     return {
       ok: false,
       httpStatus: 400,
       code: 'BRAND_OR_SHOP_NOT_MENTIONED',
-      error: `Nội dung bài viết cần nhắc tới "${brandName}" hoặc gắn link gian hàng /gian-hang/${seller.slug}.`,
+      error: `Post content must mention "${brandName}" or include store link /gian-hang/${seller.slug}.`,
       error_en: `Post content must mention "${brandName}" or include your store link /gian-hang/${seller.slug}.`,
       submission: rejSub,
     };
@@ -1729,13 +1735,13 @@ export async function submitSellerPromoExtension(params: {
         fetchedExcerpt: fetched.excerpt,
         contentLength: fetched.contentLength,
         rejectCode: 'AUTHOR_SHOP_CAP_EXCEEDED',
-        rejectReason: `Tác giả/kênh này đã được dùng để gia hạn cho tối đa ${maxShopsPerAuthor} gian hàng khác nhau.`,
+        rejectReason: `This author/channel has already extended the maximum of ${maxShopsPerAuthor} distinct stores.`,
       });
       return {
         ok: false,
         httpStatus: 403,
         code: 'AUTHOR_SHOP_CAP_EXCEEDED',
-        error: `Kênh/tác giả này đã hỗ trợ gia hạn tối đa ${maxShopsPerAuthor} gian hàng khác nhau trên hệ thống.`,
+        error: `This author/channel has already reached the limit of ${maxShopsPerAuthor} distinct stores extended.`,
         error_en: `This author/channel has already reached the limit of ${maxShopsPerAuthor} distinct shops.`,
         submission: rejSub,
       };
@@ -1754,8 +1760,8 @@ export async function submitSellerPromoExtension(params: {
   let finalScore = ruleScore;
   let scoringMode: 'HYBRID_AI' | 'RULE_FALLBACK' = 'RULE_FALLBACK';
   let aiReasoning = hasDirectSlugLink
-    ? 'Đầy đủ mã xác minh, link gian hàng trực tiếp và thông tin quảng bá rõ ràng.'
-    : 'Đã xác minh mã và thương hiệu sàn (gắn thêm link /gian-hang/ sẽ đạt điểm cao hơn).';
+    ? 'Complete with verification code, direct store link, and clear promotional details.'
+    : 'Verified code and platform brand (adding a direct /gian-hang/ link yields a higher score).';
 
   const systemPrompt = [
     'You are an automated promotional content quality evaluator for an e-commerce marketplace.',
@@ -1834,14 +1840,14 @@ export async function submitSellerPromoExtension(params: {
       finalScore,
       scoringMode,
       rejectCode: 'SCORE_TOO_LOW',
-      rejectReason: `Điểm chất lượng ${finalScore}/100 chưa đạt ngưỡng tối thiểu ${minPassScore}đ.`,
+      rejectReason: `Quality score ${finalScore}/100 is below the minimum passing threshold of ${minPassScore}.`,
       aiReasoning,
     });
     return {
       ok: false,
       httpStatus: 400,
       code: 'SCORE_TOO_LOW',
-      error: `Bài viết đạt ${finalScore}/100đ, chưa đạt ngưỡng tối thiểu ${minPassScore}đ. Hãy bổ sung mô tả chi tiết và gắn link gian hàng trực tiếp.`,
+      error: `Post scored ${finalScore}/100, below the minimum threshold of ${minPassScore}. Add a fuller description and direct store link.`,
       error_en: `Post scored ${finalScore}/100, below the minimum ${minPassScore} threshold. Please include more helpful details and your direct store link.`,
       score: finalScore,
       rule_score: ruleScore,
@@ -1869,7 +1875,7 @@ export async function submitSellerPromoExtension(params: {
       ok: false,
       httpStatus: 404,
       code: 'SELLER_NOT_FOUND',
-      error: 'Gian hàng không tồn tại.',
+      error: 'Store not found.',
       error_en: 'Store not found.',
     };
   }
@@ -1999,7 +2005,7 @@ export async function submitSellerPromoExtension(params: {
         ok: false,
         httpStatus: 409,
         code: 'PROMO_SUBMIT_CONFLICT',
-        error: 'Yêu cầu nộp bài bị trùng lặp hoặc mã xác minh vừa được sử dụng đồng thời. Vui lòng kiểm tra lại.',
+        error: 'Duplicate submission or verification code was consumed concurrently. Please check and retry.',
         error_en: 'Submission conflicted with a concurrent update or duplicate URL. Please refresh and try again.',
       };
     }
@@ -2111,14 +2117,14 @@ export async function clawbackPromoSubmissionAtomic(params: {
     .first<any>();
 
   if (!row) {
-    return { ok: false, httpStatus: 404, code: 'SUBMISSION_NOT_FOUND', error: 'Không tìm thấy lượt nộp bài gia hạn.' };
+    return { ok: false, httpStatus: 404, code: 'SUBMISSION_NOT_FOUND', error: 'Extension submission not found.' };
   }
   if (row.status !== 'APPROVED') {
     return {
       ok: false,
       httpStatus: 409,
       code: 'SUBMISSION_NOT_APPROVED',
-      error: `Lượt nộp bài đang ở trạng thái ${row.status}, không thể thu hồi.`,
+      error: `Submission is in status ${row.status} and cannot be clawed back.`,
     };
   }
   if (!allowFromAlive && row.audit_status !== 'PENDING') {
@@ -2126,7 +2132,7 @@ export async function clawbackPromoSubmissionAtomic(params: {
       ok: false,
       httpStatus: 409,
       code: 'SUBMISSION_ALREADY_AUDITED',
-      error: `Lượt nộp bài đã hậu kiểm (${row.audit_status}).`,
+      error: `Submission has already been post-audited (${row.audit_status}).`,
     };
   }
 
@@ -2177,7 +2183,7 @@ export async function clawbackPromoSubmissionAtomic(params: {
     )
     THEN 1 ELSE json('{"bad_invariant') END`;
 
-  const reasonClean = reason ? String(reason).trim().slice(0, 400) : 'Bài viết hoặc mã xác minh không còn tồn tại khi hậu kiểm.';
+  const reasonClean = reason ? String(reason).trim().slice(0, 400) : 'Promo post or verification code no longer exists during post-audit.';
 
   try {
     await (db as any).batch([
@@ -2209,7 +2215,7 @@ export async function clawbackPromoSubmissionAtomic(params: {
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     if (/malformed JSON|bad_invariant/i.test(msg)) {
-      return { ok: false, httpStatus: 409, code: 'CLAWBACK_CONFLICT', error: 'Trạng thái bài nộp hoặc gian hàng vừa thay đổi đồng thời.' };
+      return { ok: false, httpStatus: 409, code: 'CLAWBACK_CONFLICT', error: 'Submission or store state changed concurrently.' };
     }
     throw err;
   }
@@ -2327,7 +2333,7 @@ export async function auditApprovedPromoSubmissions(
             env,
             submissionId: sub.id,
             actorName: 'SYSTEM_PROMO_AUDIT_48H',
-            reason: fetched.errorVi || 'Nội dung đã bị xóa hoặc đặt riêng tư khi hậu kiểm.',
+            reason: fetched.errorVi || 'Content was deleted or set to private during post-audit.',
           });
           if (cb.ok) clawedBack += 1;
           continue;
@@ -2369,7 +2375,7 @@ export async function auditApprovedPromoSubmissions(
           env,
           submissionId: sub.id,
           actorName: 'SYSTEM_PROMO_AUDIT_48H',
-          reason: `Bài viết còn tồn tại (HTTP 200) nhưng đã xóa mã xác minh ${sub.verification_code}.`,
+          reason: `Post is still live (HTTP 200) but verification code ${sub.verification_code} was removed.`,
         });
         if (cb.ok) clawedBack += 1;
       } else {

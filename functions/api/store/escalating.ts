@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -44,17 +44,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const productId = (url.searchParams.get('product_id') || url.searchParams.get('productId') || '').trim();
     const gameSlug = (url.searchParams.get('game') || '').trim();
 
-    // 1. Phân nhánh: Quản trị Admin (/api/admin/escalating/*)
+    // 1. Branch: Admin management (/api/admin/escalating/*)
     if (pathname.includes('/admin/')) {
       const adminCheck = await verifyAdminAuth(request, env as any, 'ESCALATING_MANAGE');
       if (!adminCheck.authorized) {
         return new Response(
-          JSON.stringify({ success: false, message: adminCheck.error || 'Yêu cầu quyền Quản trị viên.' }),
+          JSON.stringify({ success: false, message: adminCheck.error || 'Administrator permission required.' }),
           { status: 401, headers: CORS_HEADERS }
         );
       }
 
-      // 1a. Danh sách toàn bộ các gói đang bật Nâng Giá (/api/admin/escalating/packages)
+      // 1a. List all packages with Escalating Pricing enabled (/api/admin/escalating/packages)
       if (pathname === '/api/admin/escalating/packages' || pathname.endsWith('/escalating/packages')) {
         const prodsRes = await env.DB.prepare(
           "SELECT id, title, game_slug, game_name, current_price, original_price, sale_mode, escalating_base_price, escalating_step, escalating_max_price, stock_quantity FROM store_products WHERE sale_mode = 'escalating' AND is_active = 1 ORDER BY game_slug ASC, id ASC"
@@ -90,22 +90,22 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         );
       }
 
-      // 1b. Lịch sử mua hàng theo thang giá (/api/admin/escalating/history)
+      // 1b. Escalating pricing purchase history (/api/admin/escalating/history)
       if (!productId) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Vui lòng cung cấp product_id để xem lịch sử.' }),
+          JSON.stringify({ success: false, message: 'Please provide product_id to view history.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
-      // Lấy thông tin sản phẩm
+      // Load product details
       const product = await env.DB.prepare(
         'SELECT id, title, game_slug, game_name, current_price, sale_mode, escalating_base_price, escalating_step, escalating_max_price, stock_quantity FROM store_products WHERE id = ? LIMIT 1'
       ).bind(productId).first<any>();
 
       if (!product) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Không tìm thấy gói sản phẩm.' }),
+          JSON.stringify({ success: false, message: 'Product package not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -124,7 +124,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 2. Tra cứu công khai giá Nâng Giá cho khách hàng (/api/store/escalating)
+    // 2. Public escalating price lookup for customers (/api/store/escalating)
     if (productId) {
       const product = await env.DB.prepare(
         'SELECT id, title, game_slug, game_name, current_price, sale_mode, escalating_base_price, escalating_step, escalating_max_price, stock_quantity FROM store_products WHERE id = ? LIMIT 1'
@@ -132,7 +132,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       if (!product) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Không tìm thấy gói sản phẩm.' }),
+          JSON.stringify({ success: false, message: 'Product package not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -170,12 +170,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu tham số product_id hoặc game.' }),
+      JSON.stringify({ success: false, message: 'Requires product_id or game parameter.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi tra cứu Nâng Giá: ' + (err?.message || 'Không xác định') }),
+      JSON.stringify({ success: false, message: 'Error querying escalating pricing: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -187,18 +187,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
     await ensureSchemaUpgrades(env.DB);
 
-    // Xác thực quyền Quản trị viên
+    // Verify Administrator permission
     const adminCheck = await verifyAdminAuth(request, env as any, 'STORE_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Yêu cầu quyền Quản trị viên để đặt lại thang giá.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Administrator permission is required to reset escalating pricing.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -208,7 +208,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!productId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng cung cấp productId cần đặt lại thang giá.' }),
+        JSON.stringify({ success: false, message: 'Please provide productId to reset escalating pricing.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -219,7 +219,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Gói sản phẩm không tồn tại.' }),
+        JSON.stringify({ success: false, message: 'Product package does not exist.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -227,11 +227,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const result = await resetEscalatingPriceD1(env.DB, {
       productId,
       adminId: adminCheck.user?.id || 'admin',
-      adminName: adminCheck.user?.displayName || adminCheck.user?.username || 'Quản trị viên',
-      reason: (reason || '').trim() || 'Quản trị viên đặt lại thang giá gói về ban đầu',
+      adminName: adminCheck.user?.displayName || adminCheck.user?.username || 'Administrator',
+      reason: (reason || '').trim() || 'Administrator reset package escalating pricing to initial tier',
     });
 
-    // Lấy lại thông số sau khi reset
+    // Reload stats after reset
     const updatedEpInfo = await getEscalatingPriceD1(env.DB, product);
 
     return new Response(
@@ -246,7 +246,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi đặt lại thang giá: ' + (err?.message || 'Không xác định') }),
+      JSON.stringify({ success: false, message: 'Error resetting escalating pricing: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

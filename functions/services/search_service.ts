@@ -1,6 +1,6 @@
 /**
  * Cloudflare Edge Search Service
- * Tìm kiếm và lọc sản phẩm & game trực tiếp trên CSDL D1 theo chuẩn Universal Mall.
+ * Search and filter products & catalog items directly on D1 for Universal Mall.
  */
 
 export interface SearchQueryParams {
@@ -73,19 +73,19 @@ export interface SearchResponseData {
 }
 
 /**
- * Loại bỏ dấu tiếng Việt để tìm kiếm không dấu
+ * Strip Vietnamese diacritics for accent-insensitive search
  */
 export function removeVietnameseTones(str: string): string {
   if (!str) return '';
   return str
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D');
 }
 
 /**
- * Thực hiện tìm kiếm và lọc đa tầng trên D1
+ * Execute multi-layer search and filtering on D1
  */
 export async function searchUnified(db: D1Database, params: SearchQueryParams): Promise<SearchResponseData> {
   const rawQ = (params.q || '').trim();
@@ -102,7 +102,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
   let totalProducts = 0;
   let totalGames = 0;
 
-  // 1. TÌM KIẾM SẢN PHẨM (STORE_PRODUCTS) & 2. TÌM KIẾM GAME (GAMES) — chạy song song qua Promise.all
+  // 1. SEARCH STORE_PRODUCTS & 2. SEARCH GAMES — run in parallel via Promise.all
   const runProductsSearch = async () => {
     if (!(searchType === 'all' || searchType === 'products')) return;
     const baseConditions: string[] = ["(is_active = 1 OR is_active IS NULL)"];
@@ -137,7 +137,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
 
     const whereClause = whereConditions.join(' AND ');
 
-    // Sắp xếp
+    // Sorting
     let orderClause = 'ORDER BY created_at DESC';
     if (params.sort === 'price_asc') {
       orderClause = 'ORDER BY current_price ASC';
@@ -148,7 +148,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
     }
 
     try {
-      // Nếu lọc rating > 5 (ví dụ rating=6), mọi sản phẩm tối đa 5 sao đều bị loại ngay lập tức
+      // If min rating > 5 (e.g. rating=6), all 5-star max products are filtered out immediately
       if (params.rating !== undefined && params.rating > 5) {
         totalProducts = 0;
         results.products = [];
@@ -266,7 +266,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
           const rows = listRes?.results || [];
           results.products = rows.map(mapStoreProductRow);
         } else if (!skipStoreProductsMirror) {
-          // Fallback tìm kiếm tiếng Việt không dấu (vd: "lien quan" khớp "Liên Quân Mobile")
+          // Accent-insensitive fallback search (e.g. matching ASCII queries against accented titles)
           const baseWhere = baseConditions.join(' AND ');
           const candRes = await db
             .prepare(`
@@ -445,7 +445,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
     }
   };
 
-  // 2. TÌM KIẾM GAME (GAMES)
+  // 2. SEARCH GAMES
   const runGamesSearch = async () => {
     if (!(searchType === 'all' || searchType === 'games')) return;
     if (rawQ) {
@@ -488,7 +488,7 @@ export async function searchUnified(db: D1Database, params: SearchQueryParams): 
             itemType: 'game',
           }));
         } else {
-          // Fallback tìm kiếm tiếng Việt không dấu cho bảng games
+          // Accent-insensitive fallback search for games table
           const candGames = await db
             .prepare(`SELECT id, slug, name, publisher, icon_url, banner_url, rating FROM games WHERE 1=1${ratingCond} ORDER BY rating DESC LIMIT 800`)
             .bind(...ratingBind)

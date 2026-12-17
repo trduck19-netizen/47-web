@@ -48,7 +48,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -71,7 +71,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const targetId = String(productId || utilityId || '').trim();
     if (!targetId && !productTitle) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu thông tin mã sản phẩm.' }),
+        JSON.stringify({ success: false, message: 'Missing product ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const qty = Math.max(1, Math.min(999, Math.floor(Number(quantity) || 1)));
 
-    // 1. Xác thực tài khoản khách hàng bắt buộc (Session Token, Bearer Token, hoặc Personal User API Key đã bật wallet_deposit)
+    // 1. Required customer authentication (Session Token, Bearer Token, or Personal User API Key with wallet_deposit enabled)
     const authHeader = request.headers.get('Authorization') || '';
     const userAiKeyHeader = extractUserAiKeyFromRequest(request);
     const token = userAiKeyHeader || authHeader.replace(/^Bearer\s+/i, '').trim();
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Vui lòng đăng nhập tài khoản để thực hiện mua mã.',
+          message: 'Please sign in to purchase codes.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
@@ -114,7 +114,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+          message: 'Session is invalid or expired. Please sign in again.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
@@ -124,13 +124,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Tài khoản của bạn đã bị khóa.',
+          message: 'Your account has been suspended.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // Personal User API Payment Guard: Tạo QR nạp/chuyển khoản yêu cầu bật thủ công payment_enabled + wallet_deposit
+    // Personal User API Payment Guard: creating QR deposit/transfer requires manual payment_enabled + wallet_deposit
     const depositGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
       action: 'wallet_deposit',
       endpoint: '/api/orders/create-qr',
@@ -146,7 +146,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 2. Tìm kiếm sản phẩm trong D1 (store_products, products đa ngành, utilities)
+    // 2. Look up product in D1 (store_products, multi-industry products, utilities)
     let product: any = null;
     if (targetId) {
       product = await env.DB.prepare('SELECT * FROM store_products WHERE id = ? LIMIT 1').bind(targetId).first<any>();
@@ -171,14 +171,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.' }),
+        JSON.stringify({ success: false, message: 'Product does not exist or has been discontinued.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (product.is_active === 0) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Sản phẩm hiện đang tạm ngừng bán.' }),
+        JSON.stringify({ success: false, message: 'Product is currently paused.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -204,7 +204,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_VARIANT',
-            message: 'Vui lòng chọn phân loại sản phẩm (biến thể) hợp lệ.',
+            message: 'Please select a valid product variant.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -214,7 +214,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'VARIANT_OUT_OF_STOCK',
-            message: `Phân loại "${matchedVariant.variant_name}" hiện không đủ số lượng tồn kho.`,
+            message: `Variant "${matchedVariant.variant_name}" does not have enough stock.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -222,14 +222,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       product = { ...product, current_price: Number(matchedVariant.price) };
     }
 
-    // 3. Tính toán giá sản phẩm chuẩn xác từ máy chủ (Server-Authoritative Price Engine)
+    // 3. Compute authoritative product price on server (Server-Authoritative Price Engine)
     const isEscalating = String(product.sale_mode || '').toLowerCase() === 'escalating';
 
     if (isEscalating && qty > 1) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Hình thức mua Nâng Giá chỉ áp dụng tối đa số lượng 1 gói mỗi đơn hàng.',
+          message: 'Escalating pricing allows at most 1 package per order.',
           code: 'ESCALATING_SINGLE_QTY_ONLY',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -248,7 +248,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const epInfo = await getEscalatingPriceD1(env.DB, product);
       const serverCalculatedPrice = epInfo.current_calculated_price;
 
-      // Slippage Protection: Nếu giá máy chủ tính ra cao hơn giá kỳ vọng của client
+      // Slippage Protection: if server-computed price exceeds client expected price
       const clientExpectedPrice = expected_price ?? client_displayed_price;
       if (
         typeof clientExpectedPrice === 'number' &&
@@ -262,7 +262,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             old_price: clientExpectedPrice,
             new_price: serverCalculatedPrice,
             completed_count: epInfo.completed_count,
-            message: `Giá gói vừa tăng lên ${serverCalculatedPrice.toLocaleString('vi-VN')} Core (đã có người mua trước bạn). Bạn có muốn mua với giá mới không?`,
+            message: `Package price just increased to ${serverCalculatedPrice.toLocaleString('en-US')} Core (another buyer purchased ahead of you). Do you want to proceed at the new price?`,
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -280,7 +280,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       finalTotalAmount = regularUnitPrice * qty;
       pricePaidTotal = finalTotalAmount;
 
-      // Kiểm tra Ưu Đãi Mua Lần Đầu
+      // Check First-Purchase Offer
       const campaignConfig = await getFirstPurchaseConfigD1(env.DB);
       const pkgOffer = getProductFirstPurchaseOffer(product, campaignConfig);
 
@@ -295,7 +295,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         if (!isExcluded && emailVerifiedOk) {
-          // Kiểm tra xem thành viên đã từng mua/giữ suất gói này hay chưa
+          // Check whether the member has already purchased/reserved this package
           const priorCount = await env.DB.prepare(`
             SELECT COUNT(*) as count FROM orders 
             WHERE (member_id = ? OR buyer_email = ?) 
@@ -325,7 +325,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3.1 Áp dụng Mã Giảm Giá Sàn (nếu khách hàng cung cấp - tính ngưỡng trên GIÁ GỐC trước giảm)
+    // 3.1 Apply Platform Voucher (if provided - min threshold checked against pre-discount subtotal)
     const effectiveVoucherCode = String(body?.voucherCode || body?.voucher_code || '').trim().toUpperCase();
     let appliedPlatformVoucher: any = null;
     let appliedVoucherCode: string | null = null;
@@ -336,7 +336,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'VOUCHER_STACKING_NOT_ALLOWED',
-            message: 'Không thể áp dụng đồng thời mã giảm giá sàn cho sản phẩm Nâng Giá hoặc Mua Lần Đầu.',
+            message: 'Platform vouchers cannot be combined with Escalating Pricing or First-Purchase offers.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -354,7 +354,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_VOUCHER',
-            message: vCheck.error || `Mã giảm giá "${effectiveVoucherCode}" không hợp lệ.`,
+            message: vCheck.error || `Voucher "${effectiveVoucherCode}" is invalid.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -400,7 +400,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             code: 'MISSING_PHYSICAL_SHIPPING_INFO',
             message:
-              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (>= 6 ký tự).',
+              'Physical orders require full recipient name, a valid mobile phone number, and a detailed shipping address (>= 6 characters).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -428,7 +428,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       pricePaidTotal += qrShippingFee;
     }
 
-    // 4. Đọc cấu hình SePay SSOT từ D1 system_settings (Fail-Closed: không dùng STK hardcode)
+    // 4. Load SSOT SePay configuration from D1 system_settings (Fail-Closed: never use hardcoded bank accounts)
     const brandIdentity = await getBrandIdentity(env.DB);
     let bankName = '';
     let accountNumber = '';
@@ -458,7 +458,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     } catch {}
 
-    // 4b. Kiểm tra khóa SePay & tài khoản nhận tiền (§5 Trường hợp 6: Fail-Closed nếu chưa cấu hình ngân hàng)
+    // 4b. Validate SePay key & receiving bank account (§5 Case 6: Fail-Closed when bank is unconfigured)
     let configuredApiKey = (env.SEPAY_API_KEY || '').trim();
     if (!configuredApiKey) {
       try {
@@ -477,20 +477,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SEPAY_NOT_CONFIGURED',
-          message: 'Cổng thanh toán VietQR / SePay của sàn chưa cấu hình tài khoản ngân hàng nhận tiền. Vui lòng cập nhật tại Quản Trị > Cổng Thanh Toán SePay.',
+          message: 'The platform VietQR / SePay gateway has no receiving bank account configured. Please update it in Admin > SePay Payment Gateway.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
     }
 
-    // 5. Kiểm tra Ngưỡng tối thiểu thanh toán trực tiếp qua mã QR (Mặc định 2.000 Core/VND)
-    // Tỷ giá cố định: 1 VND = 1 Core
+    // 5. Enforce minimum direct QR payment threshold (default 2,000 Core/VND)
+    // Fixed exchange rate: 1 VND = 1 Core
     if (finalTotalAmount < minQrAmount) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'BELOW_MIN_QR_AMOUNT',
-          message: `Thanh toán trực tiếp bằng mã QR chỉ áp dụng cho đơn hàng từ ${minQrAmount.toLocaleString('vi-VN')} Core (tương đương ${minQrAmount.toLocaleString('vi-VN')}đ) trở lên. Vui lòng thanh toán bằng số dư Core trong ví.`,
+          message: `Direct QR payment is only available for orders of ${minQrAmount.toLocaleString('en-US')} Core (${minQrAmount.toLocaleString('en-US')} VND) or more. Please pay using your Core wallet balance.`,
           minQrAmount,
           finalTotalAmount,
         }),
@@ -498,7 +498,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 6. Khởi tạo mã đơn hàng duy nhất, giữ slot voucher trước khi tạo đơn, và tạo đơn chờ thanh toán trong D1
+    // 6. Generate unique order ID, reserve voucher slot before creating order, and create pending QR order in D1
     const orderId = `ORD-QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 
     let claimedQrVoucher = false;
@@ -516,7 +516,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'VOUCHER_CLAIM_CONFLICT',
-            message: claimRes.error || 'Không thể giữ lượt sử dụng mã giảm giá sàn.',
+            message: claimRes.error || 'Unable to reserve platform voucher redemption slot.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -542,7 +542,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         discountType,
         discountAmount,
         priceRule,
-        customerName: isPhysicalQrOrder ? qrShipName : (member.display_name || member.username || 'Khách hàng'),
+        customerName: isPhysicalQrOrder ? qrShipName : (member.display_name || member.username || 'Customer'),
         customerPhone: isPhysicalQrOrder ? qrShipPhone : (member.phone || ''),
         voucherCode: effectiveVoucherCode || undefined,
         productType: isPhysicalQrOrder ? 'physical' : 'digital',
@@ -575,13 +575,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: qrResult.code || 'CREATE_QR_FAILED',
-          message: qrResult.error || 'Không thể tạo đơn thanh toán QR.',
+          message: qrResult.error || 'Unable to create QR payment order.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Ghi nhận sổ cái trợ giá Sàn trong D1 nếu có áp dụng (slot đã claim trước khi tạo đơn)
+    // Record platform voucher subsidy ledger in D1 if applied (slot already claimed before order creation)
     if (appliedPlatformVoucher && appliedVoucherCode && appliedVoucherDiscount > 0) {
       if ((qrResult as any).isIdempotentReplay) {
         await releasePlatformVoucherSlot(env.DB, {
@@ -600,7 +600,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             platformDiscountCore: appliedVoucherDiscount,
             grossAmountCore: originalPriceTotal,
             netAmountCore: finalTotalAmount,
-            note: `Trợ giá Mã Sàn ${appliedVoucherCode} (QR Sàn) cho đơn ${orderId}`,
+            note: `Platform voucher subsidy ${appliedVoucherCode} (Platform QR) for order ${orderId}`,
           });
         } catch (e) {
           console.warn('[Voucher redemption error]', e);
@@ -608,7 +608,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 7. Tạo thông tin VietQR (1 VND = 1 Core) & Chuỗi Payload EMVCo chuẩn (§4.1)
+    // 7. Generate VietQR payload (1 VND = 1 Core) & standard EMVCo payload string (§4.1)
     const transferAmount = finalTotalAmount;
     const memoContent = `${paymentPrefix} ${orderId}`;
     const cleanAcc = accountNumber.replace(/\s+/g, '');
@@ -629,7 +629,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_VIETQR_BANK',
-          message: qrBankErr?.message || 'Ngân hàng cấu hình VietQR không hợp lệ.',
+          message: qrBankErr?.message || 'Invalid VietQR bank configuration.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -662,7 +662,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             bankAccount,
             amount: transferAmount,
             content: memoContent,
-            formattedAmount: `${transferAmount.toLocaleString('vi-VN')} đ`,
+            formattedAmount: `${transferAmount.toLocaleString('en-US')} VND`,
           },
           qrPayload,
           qrUrls: {
@@ -678,7 +678,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: 'Lỗi máy chủ khi tạo mã QR thanh toán: ' + (err?.message || String(err)),
+        message: 'Server error creating QR payment order: ' + (err?.message || String(err)),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

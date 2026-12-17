@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// DELETE: Xóa sản phẩm sàn TMĐT (§5.3 / Zero Test Artifacts)
+// DELETE: Delete marketplace product (§5.3 / Zero Test Artifacts)
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -40,19 +40,19 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!prod) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm.' }),
+        JSON.stringify({ success: false, error: 'Product not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
-    // Xóa toàn bộ kho mã của sản phẩm test
+    // Delete all code inventory belonging to the product
     await env.DB
       .prepare('DELETE FROM seller_codes WHERE product_id = ?')
       .bind(productId)
       .run()
       .catch(() => {});
 
-    // Xóa cứng bản ghi sản phẩm khỏi CSDL D1
+    // Hard-delete product record from D1
     await env.DB
       .prepare('DELETE FROM seller_products WHERE id = ?')
       .bind(productId)
@@ -68,13 +68,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa sản phẩm "${prod.name}" thành công.`,
+        message: `Deleted product "${prod.name}" successfully.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

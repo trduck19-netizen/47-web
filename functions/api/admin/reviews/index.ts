@@ -20,14 +20,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/admin/reviews: Quản trị viên lấy danh sách đánh giá sản phẩm (lọc theo status)
+ * GET /api/admin/reviews: Administrator lists product reviews (filtered by status)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authAdmin = await verifyAdminAuth(request, env as any, 'REVIEWS_MANAGE');
     if (!authAdmin.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authAdmin.error || 'Yêu cầu quyền REVIEWS_MANAGE hoặc Quản trị viên để truy cập.' }),
+        JSON.stringify({ success: false, message: authAdmin.error || 'REVIEWS_MANAGE or Administrator permission required to access.' }),
         { status: authAdmin.statusCode || 403, headers: CORS_HEADERS }
       );
     }
@@ -53,7 +53,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi lấy danh sách đánh giá.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Failed to fetch reviews list.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

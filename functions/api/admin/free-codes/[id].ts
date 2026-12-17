@@ -66,7 +66,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã định danh code (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing code identifier (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -84,7 +84,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare('SELECT * FROM codes WHERE id = ? LIMIT 1').bind(targetId).first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy giftcode có id "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Giftcode with id "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -128,7 +128,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật giftcode thành công.',
+        message: 'Updated giftcode successfully.',
         code: {
           id: updated?.id || targetId,
           gameSlug: updated?.game_slug || newGameSlug,
@@ -144,7 +144,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật giftcode: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating giftcode: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -180,7 +180,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã định danh code (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing code identifier (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -188,7 +188,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare('SELECT * FROM codes WHERE id = ? LIMIT 1').bind(targetId).first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy mã giftcode có id "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Giftcode with id "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -205,14 +205,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa mã giftcode "${existing.code}" thành công.`,
+        message: `Deleted giftcode "${existing.code}" successfully.`,
         deletedCount: 1,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi xóa mã giftcode: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while deleting giftcode: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

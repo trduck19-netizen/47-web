@@ -36,7 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook Alipay.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId in Alipay webhook URL.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -65,7 +65,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra webhook Alipay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error verifying Alipay webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -73,14 +73,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/webhooks/alipay/seller/:sellerId
- * Trap R1.2: Đọc raw text <= 65536 bytes TRƯỚC KHI parse JSON để hỗ trợ application/x-www-form-urlencoded của ALIPAY_CN!
+ * Trap R1.2: Read raw text <= 65536 bytes BEFORE parsing JSON to support ALIPAY_CN application/x-www-form-urlencoded!
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { params, request, env } = context;
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook Alipay.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId in Alipay webhook URL.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -95,7 +95,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!cfg) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng chưa khởi tạo cổng thanh toán Alipay.' }),
+        JSON.stringify({ success: false, error: 'Store has not configured an Alipay payment gateway.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -105,7 +105,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_ADMIN_LOCKED',
-          error: cfg.admin_lock_reason || 'Cổng Alipay của gian hàng đang tạm khóa bởi Quản trị viên.',
+          error: cfg.admin_lock_reason || 'Store Alipay gateway is temporarily locked by an administrator.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -117,7 +117,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'RATE_LIMITED',
-          error: 'Vượt quá ngưỡng xác thực chữ ký Alipay sai liên tiếp. Vui lòng thử lại sau.',
+          error: 'Exceeded consecutive invalid Alipay signature verification limit. Please try again later.',
           retry_after_seconds: rateLimit.retryAfterSeconds,
         }),
         {
@@ -163,7 +163,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: status === 429 ? 'RATE_LIMITED' : verifyRes.reason || 'INVALID_SIGNATURE',
-          error: 'Chữ ký IPN Alipay không hợp lệ hoặc đã hết hạn.',
+          error: 'Alipay IPN signature is invalid or expired.',
           fail_count_1h: failCount,
         }),
         {
@@ -178,7 +178,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_INACTIVE',
-          error: 'Cổng Alipay của gian hàng hiện đang tắt.',
+          error: 'Store Alipay gateway is currently disabled.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -261,7 +261,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý IPN Alipay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing Alipay IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

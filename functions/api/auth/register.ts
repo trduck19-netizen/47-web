@@ -35,7 +35,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -45,10 +45,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body: any = await request.json().catch(() => ({}));
     const { username, email, displayName, phone, turnstileToken, password } = body;
 
-    // 0. Chặn 100% việc gửi salt hoặc passwordHash từ client (Rule bảo mật bắt buộc băm tại máy chủ)
+    // 0. Strictly reject client-supplied salt or passwordHash (server-side hashing security rule)
     if (body.passwordHash !== undefined || body.salt !== undefined) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu không hợp lệ: Không chấp nhận mã băm hoặc salt từ máy khách. Mật khẩu phải được băm bảo mật tại máy chủ.' }),
+        JSON.stringify({ success: false, message: 'Invalid request: client-supplied password hash or salt is rejected. Passwords must be hashed securely on the server.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -56,7 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 1. Validation
     if (!username || !email) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng cung cấp đầy đủ tên đăng nhập và email.' }),
+        JSON.stringify({ success: false, message: 'Please provide both username and email.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanPassword = typeof password === 'string' ? password.trim() : '';
     if (!cleanPassword || cleanPassword.length < 8) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mật khẩu phải có độ dài tối thiểu 8 ký tự.' }),
+        JSON.stringify({ success: false, message: 'Password must be at least 8 characters long.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -75,7 +75,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // XSS & Script Tag Injection Prevention
     if (/<[^>]*>?/gm.test(cleanUsername) || cleanUsername.includes('<') || cleanUsername.includes('>')) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tên đăng nhập không được chứa mã HTML hoặc thẻ script.' }),
+        JSON.stringify({ success: false, message: 'Username must not contain HTML or script tags.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Tên đăng nhập hoặc email này đã được sử dụng trên hệ thống.',
+          message: 'This username or email is already in use.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -118,7 +118,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Địa chỉ IP của bạn đã đạt giới hạn tạo tối đa 2 tài khoản trong 1 ngày. Vui lòng quay lại vào ngày mai.',
+          message: 'Your IP address has reached the daily limit of 2 new accounts. Please try again tomorrow.',
         }),
         { status: 429, headers: CORS_HEADERS }
       );
@@ -135,7 +135,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SERVER_MISCONFIGURED',
-          message: 'Máy chủ chưa cấu hình JWT_SECRET, vui lòng liên hệ quản trị viên.',
+          message: 'Server is missing JWT_SECRET configuration; please contact an administrator.',
           error: confErr?.message,
         }),
         { status: 503, headers: CORS_HEADERS }
@@ -147,10 +147,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const finalFullName = finalDisplayName || cleanUsername;
     const avatarUrl = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(cleanUsername)}&backgroundColor=0b0d19,16192e,241a45`;
 
-    // Sinh salt an toàn bằng WebCrypto (fail-closed, 0% Math.random)
+    // Generate cryptographic salt via WebCrypto (fail-closed, zero Math.random)
     if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Lỗi máy chủ: WebCrypto không khả dụng để sinh salt bảo mật.' }),
+        JSON.stringify({ success: false, message: 'Server error: WebCrypto is unavailable to generate a secure salt.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -161,7 +161,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const pepper = (env.PASSWORD_PEPPER || '').trim();
     if (!pepper || pepper.length < 8) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Hệ thống bảo mật chưa sẵn sàng (thiếu pepper cấu hình).' }),
+        JSON.stringify({ success: false, message: 'Security system is not ready (missing pepper configuration).' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Tên đăng nhập hoặc email này đã được sử dụng trên hệ thống.',
+            message: 'This username or email is already in use.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -225,7 +225,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đăng ký tài khoản thành công!',
+        message: 'Account registered successfully!',
         token: sessionToken,
         client_ip: clientIp,
         user: {
@@ -247,7 +247,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xử lý đăng ký trên Cloudflare Edge.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error processing registration on Cloudflare Edge.', error: String(err) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

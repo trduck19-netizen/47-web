@@ -33,7 +33,7 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<{ authoriz
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Gửi email thông báo (Thử nghiệm / Broadcast / Sự kiện tự động)
+ * Send notification emails (Test / Broadcast / Automated Event)
  */
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -41,7 +41,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth.authorized) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu quyền quản trị viên.' }),
+      JSON.stringify({ success: false, message: 'Administrator permission required.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -55,16 +55,16 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     const testEmail = String(body.testEmail || '').trim().toLowerCase();
 
     const brand = await getBrandIdentity(env.DB);
-    const title = String(body.title || `Thông báo từ ${brand.brandName}`).trim();
+    const title = String(body.title || `Notification from ${brand.brandName}`).trim();
     const subject = String(body.subject || title).trim();
-    const description = String(body.description || body.message || 'Có cập nhật mới trên website.').trim();
+    const description = String(body.description || body.message || 'There is a new update on the platform.').trim();
     const ctaText = body.ctaText ? String(body.ctaText).trim() : undefined;
     const ctaUrl = body.ctaUrl ? String(body.ctaUrl).trim() : undefined;
     const codes = Array.isArray(body.codes) ? body.codes : undefined;
 
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+        JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -78,13 +78,13 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       ).first<any>().catch(() => null);
       if (recentBroadcast) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Đã có chiến dịch gửi email hàng loạt vừa được gửi. Vui lòng chờ 60 giây trước khi gửi tiếp.' }),
+          JSON.stringify({ success: false, message: 'A broadcast email campaign was just sent. Please wait 60 seconds before sending another.' }),
           { status: 429, headers: CORS_HEADERS }
         );
       }
     }
 
-    // 1. Lấy cấu hình email provider SSOT (Cloudflare Secrets + D1 wcg_email_provider_config_v1)
+    // 1. Load SSOT email provider configuration (Cloudflare Secrets + D1 wcg_email_provider_config_v1)
     const resolvedEmail = await resolveEmailProviderConfig(env.DB, env as any);
     const config: EmailProviderConfig = {
       ...DEFAULT_EMAIL_CONFIG,
@@ -99,13 +99,13 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Chưa cấu hình API Key cho nhà cung cấp email (Resend / Brevo). Vui lòng vào Cài đặt để thêm key.',
+          message: 'Email provider API key (Resend / Brevo) is not configured. Please add a key in Settings.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Lọc danh sách người nhận
+    // 2. Filter recipient list
     interface Recipient {
       email: string;
       token: string;
@@ -115,7 +115,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     if (type === 'TEST') {
       if (!testEmail) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Thiếu email nhận thử nghiệm.' }),
+          JSON.stringify({ success: false, message: 'Missing test recipient email.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -154,7 +154,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Không tìm thấy người đăng ký nào phù hợp với nhóm đã chọn.',
+          message: 'No subscribers found matching the selected audience.',
           recipientCount: 0,
           successCount: 0,
         }),
@@ -162,7 +162,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       );
     }
 
-    // 3. Thực hiện gửi mail
+    // 3. Dispatch emails
     let successCount = 0;
     let failedCount = 0;
     let lastError = '';
@@ -191,11 +191,11 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
         successCount++;
       } else {
         failedCount++;
-        lastError = res.error || 'Gửi thất bại';
+        lastError = res.error || 'Send failed';
       }
     }
 
-    // 4. Ghi log lịch sử gửi
+    // 4. Record send history log
     const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     await env.DB.prepare(`
       INSERT INTO email_notification_logs 
@@ -218,8 +218,8 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       JSON.stringify({
         success: successCount > 0,
         message: successCount > 0
-          ? `Đã gửi thành công ${successCount}/${recipients.length} email!`
-          : `Gửi thất bại: ${lastError}`,
+          ? `Successfully sent ${successCount}/${recipients.length} email(s)!`
+          : `Send failed: ${lastError}`,
         recipientCount: recipients.length,
         successCount,
         failedCount,
@@ -229,7 +229,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi gửi email' }),
+      JSON.stringify({ success: false, message: err?.message || 'Error sending email' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

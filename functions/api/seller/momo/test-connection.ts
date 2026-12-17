@@ -27,8 +27,8 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller/momo/test-connection
- * Kiểm tra giải mã AES-256-GCM Access Key / Secret Key và ký thử chữ ký HMAC-SHA256 chuẩn MoMo API v2.
- * Nếu payload truyền `{ live_ping: true }`, gọi thẳng endpoint MoMo Sandbox/Production để đối soát.
+ * Verify AES-256-GCM decryption of Access Key / Secret Key and test MoMo API v2 HMAC-SHA256 signing.
+ * If payload includes `{ live_ping: true }`, perform a live probe against MoMo Sandbox/Production.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -37,7 +37,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra kết nối MoMo.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can test the MoMo connection.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -54,7 +54,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Vui lòng lưu Partner Code, Access Key và Secret Key trước khi kiểm tra kết nối.',
+          error: 'Please save Partner Code, Access Key, and Secret Key before testing the connection.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
     const testSignature = await hmacSha256Hex(rawSig, secretKey);
 
-    let liveMessage = 'Giải mã AES-256-GCM và ký thử HMAC-SHA256 thành công.';
+    let liveMessage = 'AES-256-GCM decryption and HMAC-SHA256 test signing succeeded.';
     let liveResultCode: number | null = null;
 
     if (livePing) {
@@ -118,12 +118,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             upstream_diagnostics: diagnostics,
             error:
               resData.message ||
-              `MoMo từ chối kết nối thử (HTTP ${res.status}${diagnostics.server ? ` · ${diagnostics.server}` : ''}).`,
+              `MoMo rejected the test connection (HTTP ${res.status}${diagnostics.server ? ` · ${diagnostics.server}` : ''}).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      liveMessage = 'Kết nối trực tiếp MoMo API v2 thành công và tạo được URL thanh toán thử!';
+      liveMessage = 'Direct MoMo API v2 connection succeeded and generated a test payment URL!';
     }
 
     const nowIso = new Date().toISOString();
@@ -152,7 +152,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra kết nối MoMo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to test MoMo connection.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -19,14 +19,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/products/[id]/reviews: Xem danh sách đánh giá đã duyệt và thống kê sao
+ * GET /api/products/[id]/reviews: Fetch approved reviews and star rating statistics
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -36,7 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const productId = String(params.id);
 
-    // Kiểm tra xem người dùng hiện tại có đăng nhập không (để tính canReview, hasPurchased, hasReviewed)
+    // Check whether the current user is signed in (to compute canReview, hasPurchased, hasReviewed)
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
     let currentUserId: string | undefined = undefined;
@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           currentUserId = authRes.member.id;
         }
       } catch {
-        // Khách vãng lai, bỏ qua
+        // Guest visitor, skip
       }
     }
 
@@ -60,7 +60,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi lấy đánh giá sản phẩm.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error fetching product reviews.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
@@ -68,14 +68,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * POST /api/products/[id]/reviews: Gửi đánh giá sản phẩm (yêu cầu đã mua hàng thành công)
+ * POST /api/products/[id]/reviews: Submit product review (requires completed purchase)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -88,7 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng đăng nhập để gửi đánh giá sản phẩm.' }),
+        JSON.stringify({ success: false, message: 'Please sign in to submit a product review.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -98,7 +98,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }),
+        JSON.stringify({ success: false, message: 'Session is invalid or expired.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body: { rating: number; comment?: string } = await request.json();
 
     const member = authRes.member;
-    const userName = member.full_name || member.username || 'Khách hàng';
+    const userName = member.full_name || member.username || 'Customer';
 
     const result = await createProductReview(env.DB, {
       productId,
@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi gửi đánh giá sản phẩm.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error submitting product review.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

@@ -1,4 +1,4 @@
--- Migration 0094 (Lane 2 Chặng 6): External Link Marketplace Products (EXTERNAL_LINK)
+-- Migration 0094 (Lane 2 Phase 6): External Link Marketplace Products (EXTERNAL_LINK)
 ALTER TABLE seller_products ADD COLUMN external_url TEXT;
 ALTER TABLE seller_products ADD COLUMN external_platform TEXT;
 ALTER TABLE seller_products ADD COLUMN external_domain TEXT;

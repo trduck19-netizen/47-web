@@ -21,7 +21,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -74,7 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         queryParams.push(statusParam);
       }
     } else {
-      // Clients only see ACTIVE or ENDED missions (not DRAFT) — hide WALLET_BALANCE when Ví Sàn OFF
+      // Clients only see ACTIVE or ENDED missions (not DRAFT) — hide WALLET_BALANCE when Platform Wallet is OFF
       missionsQuery += walletEnabled
         ? " WHERE status IN ('ACTIVE', 'ENDED')"
         : " WHERE status IN ('ACTIVE', 'ENDED') AND COALESCE(UPPER(reward_type), 'CODE') != 'WALLET_BALANCE'";
@@ -255,7 +255,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return finalResponse;
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi tải danh sách nhiệm vụ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading missions list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -267,7 +267,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -275,7 +275,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -287,7 +287,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const { ids, status } = body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Danh sách ID nhiệm vụ không được để trống.' }),
+          JSON.stringify({ success: false, message: 'Mission ID list must not be empty.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -307,7 +307,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       `).bind(
         `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         adminActor,
-        `Cập nhật trạng thái ${ids.length} nhiệm vụ sang ${newStatus} (${newStatus === 'ACTIVE' ? 'Mở - Hiện trên web khách' : 'Đóng - Ẩn khỏi web khách'})`,
+        `Updated status of ${ids.length} mission(s) to ${newStatus} (${newStatus === 'ACTIVE' ? 'Open - Visible on storefront' : 'Closed - Hidden from storefront'})`,
         nowIso
       ).run().catch(() => {});
 
@@ -316,7 +316,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã ${newStatus === 'ACTIVE' ? 'MỞ (Hiện trên web)' : 'ĐÓNG (Ẩn khỏi web)'} thành công ${ids.length} nhiệm vụ!`,
+          message: `Successfully ${newStatus === 'ACTIVE' ? 'OPENED (Visible)' : 'CLOSED (Hidden)'} ${ids.length} mission(s)!`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -327,7 +327,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const { ids, force = false } = body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Danh sách ID nhiệm vụ không được để trống.' }),
+          JSON.stringify({ success: false, message: 'Mission ID list must not be empty.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -354,7 +354,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           recordSlug: mission.slug || id,
           title: mission.title || '',
           deletedBy: adminActor,
-          reason: `Xóa hàng loạt nhiệm vụ (isForce=${force}, subCount=${subCount})`,
+          reason: `Batch delete missions (isForce=${force}, subCount=${subCount})`,
           originalPayload: mission,
         }).catch(() => {});
 
@@ -376,8 +376,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           skippedCount: skippedIds.length,
           skippedIds,
           message: skippedIds.length > 0
-            ? `Đã xóa ${deletedCount} nhiệm vụ. Bỏ qua ${skippedIds.length} nhiệm vụ vì đã có bài nộp (cần ?force=true).`
-            : `Đã xóa thành công ${deletedCount} nhiệm vụ!`,
+            ? `Deleted ${deletedCount} mission(s). Skipped ${skippedIds.length} mission(s) with existing submissions (requires ?force=true).`
+            : `Deleted ${deletedCount} mission(s) successfully!`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -409,7 +409,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!title || typeof title !== 'string' || !title.trim()) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tiêu đề nhiệm vụ không được để trống.' }),
+        JSON.stringify({ success: false, message: 'Mission title must not be empty.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -475,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       missionId,
       title.trim(),
       `ADMIN:${adminCheck.adminName || adminCheck.adminId || 'Admin'}`,
-      `Khởi tạo nhiệm vụ mới (Quota: ${quota}, Thưởng: ${reward_type})`,
+      `Created new mission (Quota: ${quota}, Reward: ${reward_type})`,
       nowIso
     ).run().catch(() => {});
 
@@ -485,14 +485,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo nhiệm vụ mới thành công!',
+        message: 'Mission created successfully!',
         missionId,
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo nhiệm vụ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating mission.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Từ chối hồ sơ gian hàng kèm lý do bắt buộc (§3.2)
+// POST: Reject seller application with required reason (§3.2)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -38,7 +38,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!reason || reason.length < 5) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Lý do từ chối là bắt buộc (tối thiểu 5 ký tự).' }),
+        JSON.stringify({ success: false, error: 'Rejection reason is required (minimum 5 characters).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -75,14 +75,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã từ chối gian hàng "${seller.name}".`,
+        message: `Rejected store "${seller.name}".`,
         status: 'REJECTED',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

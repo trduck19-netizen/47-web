@@ -96,14 +96,14 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
   // ISSUE-424 & ISSUE-421: Auth + Interactive OWNER Session BEFORE feature gate
   const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
   if (!storeAuth.authorized || !storeAuth.seller) {
-    return jsonRes({ success: false, error: storeAuth.error || 'Chỉ Chủ gian hàng (OWNER) mới được cấu hình Bot Discord.' }, storeAuth.status || 403);
+    return jsonRes({ success: false, error: storeAuth.error || 'Only the Store Owner (OWNER) can configure the Discord Bot.' }, storeAuth.status || 403);
   }
   if (storeAuth.authType !== 'MEMBER_SESSION') {
     return jsonRes(
       {
         success: false,
         code: 'INTERACTIVE_SESSION_REQUIRED',
-        error: 'Cấu hình Bot Discord yêu cầu phiên đăng nhập Web tương tác (không cho phép khóa API tự động).',
+        error: 'Discord Bot configuration requires an interactive web login session (automated API keys are not allowed).',
       },
       403
     );
@@ -115,7 +115,7 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
       {
         success: false,
         code: 'SELLER_NOT_ACTIVE',
-        error: 'Chỉ gian hàng đang hoạt động (ACTIVE) và không bị hạn chế mới được kích hoạt Bot Discord.',
+        error: 'Only active (ACTIVE), unrestricted stores can activate the Discord Bot.',
       },
       403
     );
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
 
   const policy = await getSellerDiscordBotGlobalPolicy(env.DB);
   if (!policy.global_enabled) {
-    return jsonRes({ success: false, code: 'DISCORD_BOT_GLOBAL_DISABLED', error: 'Tính năng Bot Discord toàn sàn đang tạm tắt.' }, 503);
+    return jsonRes({ success: false, code: 'DISCORD_BOT_GLOBAL_DISABLED', error: 'Platform-wide Discord Bot feature is currently disabled.' }, 503);
   }
 
   let body: any;
@@ -154,7 +154,7 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
         {
           success: false,
           code: 'SELLER_PRO_REQUIRED_FOR_BYO_DISCORD',
-          error: 'Chế độ BYO Bot Discord riêng hiện yêu cầu gói Seller Pro SaaS.',
+          error: 'Custom BYO Discord Bot mode requires the Seller Pro SaaS plan.',
         },
         403
       );
@@ -173,16 +173,16 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
     const effAppId = appIdInput || existing?.application_id || '';
     const effPubKey = pubKeyInput || existing?.public_key || '';
     if (!isValidDiscordSnowflake(effAppId)) {
-      return jsonRes({ success: false, code: 'INVALID_DISCORD_APP_ID', error: 'Application ID Discord không hợp lệ (17–22 chữ số).' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_DISCORD_APP_ID', error: 'Invalid Discord Application ID (must be 17-22 digits).' }, 400);
     }
     if (!isValidDiscordPublicKeyHex(effPubKey)) {
-      return jsonRes({ success: false, code: 'INVALID_DISCORD_PUBLIC_KEY', error: 'Public Key Discord phải gồm đúng 64 ký tự hex.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_DISCORD_PUBLIC_KEY', error: 'Discord Public Key must be exactly 64 hex characters.' }, 400);
     }
     if (botTokenInput && botTokenInput.length < 20) {
-      return jsonRes({ success: false, code: 'INVALID_DISCORD_BOT_TOKEN', error: 'Bot Token Discord không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_DISCORD_BOT_TOKEN', error: 'Invalid Discord Bot Token.' }, 400);
     }
     if (!existing?.bot_token_encrypted && !botTokenInput) {
-      return jsonRes({ success: false, code: 'MISSING_DISCORD_BOT_TOKEN', error: 'Vui lòng nhập Bot Token khi cấu hình BYO Bot lần đầu.' }, 400);
+      return jsonRes({ success: false, code: 'MISSING_DISCORD_BOT_TOKEN', error: 'Please enter a Bot Token when configuring a BYO Bot for the first time.' }, 400);
     }
 
     // Block Platform Bot hijacking
@@ -191,7 +191,7 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
         {
           success: false,
           code: 'DISCORD_PLATFORM_BOT_RESERVED',
-          error: 'Thông tin Bot Discord này trùng với Bot chính thức của sàn và không thể đăng ký làm BYO Bot.',
+          error: 'These Discord Bot credentials match the official platform bot and cannot be registered as a BYO Bot.',
         },
         409
       );
@@ -227,7 +227,7 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
           {
             success: false,
             code: 'INVALID_DISCORD_WEBHOOK_URL',
-            error: 'URL Discord Webhook phải thuộc miền https://discord.com/api/webhooks/... hợp lệ.',
+            error: 'Discord Webhook URL must belong to a valid https://discord.com/api/webhooks/... endpoint.',
           },
           400
         );
@@ -327,7 +327,7 @@ export const onRequestPut: PagesFunction<SellerDiscordServiceEnv> = async (conte
         {
           success: false,
           code: 'DISCORD_BOT_CREDENTIALS_IN_USE',
-          error: 'Application ID, Public Key hoặc Bot Token đã được gian hàng khác sử dụng.',
+          error: 'This Application ID, Public Key, or Bot Token is already in use by another store.',
         },
         409
       );

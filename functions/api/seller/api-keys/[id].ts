@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// DELETE: Thu hồi khóa API
+// DELETE: Revoke API key
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -30,7 +30,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.',
+          error: auth.error || 'Please sign in with the store owner account.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -38,7 +38,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (auth.authType === 'THIRD_PARTY_TOKEN' || (auth.authType === 'STORE_API_KEY' && auth.scope !== 'FULL')) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API phân quyền hoặc token bên thứ ba không có quyền thu hồi khóa API của gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Scoped API keys or third-party tokens cannot revoke store API keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -54,7 +54,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!existingKey) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy khóa API này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'API key not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -67,19 +67,19 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã thu hồi khóa API "${existingKey.name}". Khóa này đã hết hiệu lực ngay lập tức.`,
+        message: `API key "${existingKey.name}" has been revoked and invalidated immediately.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Xoay khóa API (Rotate Key)
+// POST: Rotate API key
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.',
+          error: auth.error || 'Please sign in with the store owner account.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -98,7 +98,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (auth.authType === 'THIRD_PARTY_TOKEN' || (auth.authType === 'STORE_API_KEY' && auth.scope !== 'FULL')) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API phân quyền hoặc token bên thứ ba không có quyền xoay khóa API của gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Scoped API keys or third-party tokens cannot rotate store API keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -114,18 +114,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!oldKey) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy khóa API này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'API key not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Thu hồi khóa cũ
+    // 1. Revoke old key
     await env.DB
       .prepare('UPDATE seller_api_keys SET is_active = 0, revoked_at = ? WHERE id = ? AND seller_id = ?')
       .bind(nowIso, keyId, sellerId)
       .run();
 
-    // 2. Cấp khóa mới với cùng tên, scope và max_devices kế thừa
+    // 2. Issue new key inheriting the same name, scopes, and max_devices
     const newKeyId = `sak_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const { rawKey, keyPrefix } = generateStoreApiKey(sellerId);
     const newKeyHash = await computeSha256(rawKey);
@@ -155,7 +155,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Khóa API đã được xoay thành công. Khóa cũ đã bị vô hiệu hóa và khóa mới đã được kích hoạt.',
+        message: 'API key rotated successfully. The old key has been deactivated and the new key is now active.',
         old_key_id: keyId,
         raw_key: rawKey,
         key: rotatedKeyPayload,
@@ -165,13 +165,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PATCH: Cập nhật giới hạn số thiết bị (max_devices: 1..50) hoặc tên khóa API (CHỈ phiên Web Chủ gian hàng)
+// PATCH: Update device limit (max_devices: 1..50) or API key name (Store Owner web session ONLY)
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -182,7 +182,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.',
+          error: auth.error || 'Please sign in with the store owner account.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -193,7 +193,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'INTERACTIVE_SESSION_REQUIRED: Chỉ phiên Web của Chủ gian hàng mới được sửa giới hạn thiết bị khóa API.',
+          error: 'INTERACTIVE_SESSION_REQUIRED: Only the store owner interactive web session can update API key device limits.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -208,7 +208,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy khóa API này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'API key not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -219,7 +219,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       const parsed = parseInt(String(body.max_devices), 10);
       if (!Number.isFinite(parsed) || parsed < 1 || parsed > 50) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Giới hạn thiết bị (max_devices) phải là số nguyên từ 1 đến 50.' }),
+          JSON.stringify({ success: false, error: 'Device limit (max_devices) must be an integer between 1 and 50.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -239,7 +239,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật cấu hình giới hạn thiết bị cho khóa API gian hàng.',
+        message: 'Device limit settings updated for the store API key.',
         key: {
           id: existing.id,
           name: nextName,
@@ -253,7 +253,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

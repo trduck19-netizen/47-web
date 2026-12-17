@@ -35,7 +35,7 @@ async function sendOtpEmail(options: SendEmailOptions): Promise<{ success: boole
   const copyrightHolder = options.copyrightHolder || brandName;
   const fromName = `${brandName} Security`;
 
-  const subject = `[${brandName}] Mã OTP xác nhận khôi phục mật khẩu: ${otpCode}`;
+  const subject = `[${brandName}] Password recovery OTP code: ${otpCode}`;
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -45,24 +45,24 @@ async function sendOtpEmail(options: SendEmailOptions): Promise<{ success: boole
       <div style="max-width: 520px; margin: 0 auto; background: #131b2e; border: 1px solid #1e293b; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
         <div style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); padding: 28px 24px; text-align: center;">
           <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 800; letter-spacing: 0.5px;">${brandName}</h1>
-          <p style="margin: 6px 0 0 0; color: #e0e7ff; font-size: 13px;">Hệ Thống Xác Thực & Khôi Phục Tài Khoản</p>
+          <p style="margin: 6px 0 0 0; color: #e0e7ff; font-size: 13px;">Account Authentication & Recovery System</p>
         </div>
         <div style="padding: 32px 24px;">
-          <p style="margin: 0 0 16px 0; font-size: 15px; color: #cbd5e1;">Xin chào <strong>${displayName || 'bạn'}</strong>,</p>
+          <p style="margin: 0 0 16px 0; font-size: 15px; color: #cbd5e1;">Hello <strong>${displayName || 'there'}</strong>,</p>
           <p style="margin: 0 0 24px 0; font-size: 14px; color: #94a3b8; line-height: 1.6;">
-            Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản liên kết với địa chỉ email này trên hệ thống <strong>${brandName}</strong>.
+            You (or someone else) requested a password reset for the account linked to this email address on <strong>${brandName}</strong>.
           </p>
           <div style="background: #0f172a; border: 2px dashed #6366f1; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0;">
-            <span style="display: block; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Mã xác thực OTP của bạn là:</span>
+            <span style="display: block; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">Your OTP verification code is:</span>
             <span style="font-family: monospace; font-size: 32px; font-weight: 800; color: #38bdf8; letter-spacing: 6px;">${otpCode}</span>
-            <span style="display: block; font-size: 12px; color: #f59e0b; margin-top: 8px;">⏱️ Có hiệu lực trong vòng 10 phút</span>
+            <span style="display: block; font-size: 12px; color: #f59e0b; margin-top: 8px;">⏱️ Valid for 10 minutes</span>
           </div>
           <p style="margin: 0 0 16px 0; font-size: 13px; color: #94a3b8; line-height: 1.6;">
-            Vui lòng nhập mã này vào trang web để hoàn tất quá trình thiết lập mật khẩu mới.
+            Please enter this code on the website to complete setting your new password.
           </p>
           <div style="border-top: 1px solid #1e293b; padding-top: 16px; margin-top: 24px;">
             <p style="margin: 0; font-size: 12px; color: #ef4444; line-height: 1.5;">
-              ⚠️ <strong>Lưu ý bảo mật:</strong> Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai, kể cả nhân viên quản trị website. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email.
+              ⚠️ <strong>Security notice:</strong> Never share this OTP code with anyone, including site administrators. If you did not request this, please ignore this email.
             </p>
           </div>
         </div>
@@ -96,7 +96,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -109,7 +109,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanIdentifier = String(identifier || '').trim().toLowerCase();
     if (!cleanIdentifier) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng nhập tên đăng nhập hoặc email.' }),
+        JSON.stringify({ success: false, message: 'Please enter your username or email.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy tài khoản phù hợp với thông tin đã nhập.' }),
+        JSON.stringify({ success: false, message: 'No account matches the provided credentials.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -147,7 +147,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       } catch (rateLimitReadErr) {
         console.error('[RateLimit Read Error]', rateLimitReadErr);
         return new Response(
-          JSON.stringify({ success: false, message: 'Lỗi hệ thống kiểm tra giới hạn yêu cầu. Vui lòng thử lại sau.' }),
+          JSON.stringify({ success: false, message: 'Rate-limiting service error. Please try again later.' }),
           { status: 503, headers: CORS_HEADERS }
         );
       }
@@ -157,7 +157,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Bạn đã yêu cầu gửi mã OTP quá nhiều lần từ IP này. Vui lòng thử lại sau ${remainingMin} phút.`,
+            message: `Too many OTP requests from this IP address. Please try again in ${remainingMin} minutes.`,
             remainingMinutes: remainingMin,
           }),
           { status: 429, headers: CORS_HEADERS }
@@ -169,7 +169,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Tài khoản này đã yêu cầu gửi mã OTP quá 5 lần trong 1 giờ. Vui lòng thử lại sau ${remainingMin} phút.`,
+            message: `This account has requested more than 5 OTP codes within 1 hour. Please try again in ${remainingMin} minutes.`,
             remainingMinutes: remainingMin,
           }),
           { status: 429, headers: CORS_HEADERS }
@@ -213,7 +213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       } catch (rateLimitErr) {
         console.error('[RateLimit D1 Error]', rateLimitErr);
         return new Response(
-          JSON.stringify({ success: false, message: 'Lỗi hệ thống giới hạn tần suất yêu cầu. Vui lòng thử lại sau.' }),
+          JSON.stringify({ success: false, message: 'Rate-limiting service error. Please try again later.' }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
@@ -225,7 +225,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         generatedOtp = String(100000 + (otpArray[0] % 900000));
       } else {
         return new Response(
-          JSON.stringify({ success: false, message: 'WebCrypto không khả dụng để tạo mã OTP an toàn.' }),
+          JSON.stringify({ success: false, message: 'WebCrypto is unavailable to generate a secure OTP.' }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
@@ -287,7 +287,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: true,
             emailSent: true,
             provider: emailResult.provider,
-            message: `Mã xác minh OTP đã được gửi đến email ${maskedEmail}. Vui lòng kiểm tra hộp thư đến (hoặc thư rác).`,
+            message: `Verification OTP code has been sent to ${maskedEmail}. Please check your inbox (or spam folder).`,
             maskedEmail,
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -300,8 +300,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             emailSent: false,
             message:
               emailResult.code === 'EMAIL_SENDER_NOT_CONFIGURED'
-                ? 'Hệ thống chưa cấu hình địa chỉ email người gửi hợp lệ (EMAIL_FROM / senderEmail). Vui lòng liên hệ Quản trị viên.'
-                : 'Hệ thống gửi thư tự động đang bảo trì hoặc chưa cấu hình API gửi email. Vui lòng liên hệ Quản trị viên để được hỗ trợ.',
+                ? 'No valid sender email address (EMAIL_FROM / senderEmail) is configured. Please contact an administrator.'
+                : 'Automated email delivery is under maintenance or unconfigured. Please contact an administrator for assistance.',
             maskedEmail,
           }),
           { status: emailResult.status || 503, headers: CORS_HEADERS }
@@ -314,7 +314,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const inputOtp = String(otpCode || '').trim();
       if (!inputOtp) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Vui lòng nhập mã xác minh OTP.' }),
+          JSON.stringify({ success: false, message: 'Please enter the OTP verification code.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -336,7 +336,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Bạn đã nhập sai hoặc kiểm tra OTP quá nhiều lần từ IP này. Vui lòng thử lại sau ${remainingMin} phút.`,
+            message: `Too many failed OTP attempts from this IP address. Please try again in ${remainingMin} minutes.`,
             remainingMinutes: remainingMin,
           }),
           { status: 429, headers: CORS_HEADERS }
@@ -347,7 +347,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Tài khoản này đã thử đặt lại mật khẩu quá nhiều lần. Vui lòng thử lại sau ${remainingMin} phút.`,
+            message: `Too many password reset attempts on this account. Please try again in ${remainingMin} minutes.`,
             remainingMinutes: remainingMin,
           }),
           { status: 429, headers: CORS_HEADERS }
@@ -404,7 +404,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Bạn đã nhập sai mã OTP quá 5 lần. Mã xác thực đã bị vô hiệu hóa vì lý do bảo mật. Vui lòng gửi yêu cầu mã mới.',
+            message: 'You entered an incorrect OTP more than 5 times. This code has been invalidated for security. Please request a new code.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -432,8 +432,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             message: isOtpExpired
-              ? 'Mã xác minh OTP đã hết hạn (quá 10 phút). Vui lòng yêu cầu mã mới.'
-              : `Mã xác minh OTP không chính xác (Lần thử ${currentAttempts}/5).`,
+              ? 'OTP verification code has expired (over 10 minutes). Please request a new code.'
+              : `Incorrect OTP verification code (Attempt ${currentAttempts}/5).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -444,7 +444,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Yêu cầu không hợp lệ: Không chấp nhận hash mật khẩu từ máy khách. Mật khẩu thô phải được gửi qua HTTPS và băm bảo mật trên máy chủ.',
+            message: 'Invalid request: client-supplied password hashes are rejected. Plaintext passwords must be sent over HTTPS and hashed securely on the server.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -453,7 +453,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const cleanNewPassword = typeof newPassword === 'string' ? newPassword.trim() : '';
       if (!cleanNewPassword || cleanNewPassword.length < 8) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Mật khẩu mới phải có độ dài tối thiểu 8 ký tự.' }),
+          JSON.stringify({ success: false, message: 'New password must be at least 8 characters long.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -461,14 +461,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const pepper = (env.PASSWORD_PEPPER || '').trim();
       if (!pepper || pepper.length < 8) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Hệ thống bảo mật chưa sẵn sàng (Thiếu pepper cấu hình). Vui lòng liên hệ quản trị viên.' }),
+          JSON.stringify({ success: false, message: 'Security system is not ready (missing pepper configuration). Please contact an administrator.' }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
 
       if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
         return new Response(
-          JSON.stringify({ success: false, message: 'WebCrypto không khả dụng để sinh salt an toàn.' }),
+          JSON.stringify({ success: false, message: 'WebCrypto is unavailable to generate a secure salt.' }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
@@ -549,19 +549,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.',
+          message: 'Password reset successful! You can now sign in with your new password.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'Hành động không hợp lệ.' }),
+      JSON.stringify({ success: false, message: 'Invalid action.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xử lý khôi phục mật khẩu trên Edge.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error processing password recovery on Edge.', error: String(err) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

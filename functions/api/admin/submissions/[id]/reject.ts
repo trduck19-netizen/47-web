@@ -55,12 +55,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đóng góp (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing submission ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    let reason = 'Mã không hợp lệ hoặc đã hết hạn';
+    let reason = 'Code is invalid or expired';
     try {
       const body: any = await request.json();
       if (body?.reason) reason = String(body.reason).trim();
@@ -72,7 +72,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const idx = list.findIndex((s) => String(s?.id) === targetId);
     if (idx === -1) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy mã đóng góp "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Submission "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -100,14 +100,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã từ chối mã đóng góp.',
+        message: 'Rejected submission.',
         submission: sub,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi từ chối mã đóng góp: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while rejecting submission: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

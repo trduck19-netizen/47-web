@@ -38,7 +38,7 @@ async function sendVerificationEmail(options: {
   const brandName = options.brandName || DEFAULT_BRAND_IDENTITY.brandName;
   const fromName = `${brandName} Security`;
 
-  const subject = `[${brandName}] Mã xác minh email của bạn: ${code}`;
+  const subject = `[${brandName}] Your email verification code: ${code}`;
   const htmlContent = `
     <!DOCTYPE html>
     <html>
@@ -47,20 +47,20 @@ async function sendVerificationEmail(options: {
       <div style="max-width: 520px; margin: 0 auto; background: #131b2e; border: 1px solid #1e293b; border-radius: 16px; overflow: hidden;">
         <div style="background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); padding: 24px; text-align: center;">
           <h1 style="margin: 0; color: #ffffff; font-size: 20px;">${brandName}</h1>
-          <p style="margin: 6px 0 0 0; color: #e0e7ff; font-size: 13px;">Xác Minh Địa Chỉ Email</p>
+          <p style="margin: 6px 0 0 0; color: #e0e7ff; font-size: 13px;">Email Address Verification</p>
         </div>
         <div style="padding: 28px 24px;">
-          <p style="margin: 0 0 16px 0; font-size: 14px; color: #cbd5e1;">Xin chào <strong>${displayName || 'bạn'}</strong>,</p>
+          <p style="margin: 0 0 16px 0; font-size: 14px; color: #cbd5e1;">Hello <strong>${displayName || 'there'}</strong>,</p>
           <p style="margin: 0 0 20px 0; font-size: 14px; color: #94a3b8; line-height: 1.6;">
-            Bạn vừa yêu cầu xác minh địa chỉ email trên hệ thống <strong>${brandName}</strong>. Vui lòng nhập mã OTP bên dưới để xác nhận quyền sở hữu email:
+            You requested email verification on <strong>${brandName}</strong>. Please enter the OTP code below to confirm ownership of this email address:
           </p>
           <div style="background: #0f172a; border: 2px dashed #38bdf8; border-radius: 12px; padding: 18px; text-align: center; margin: 20px 0;">
-            <span style="display: block; font-size: 12px; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px;">Mã xác minh OTP:</span>
+            <span style="display: block; font-size: 12px; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px;">OTP Verification Code:</span>
             <span style="font-family: monospace; font-size: 32px; font-weight: 800; color: #38bdf8; letter-spacing: 6px;">${code}</span>
-            <span style="display: block; font-size: 12px; color: #f59e0b; margin-top: 6px;">⏱️ Có hiệu lực trong vòng 10 phút</span>
+            <span style="display: block; font-size: 12px; color: #f59e0b; margin-top: 6px;">⏱️ Valid for 10 minutes</span>
           </div>
           <p style="margin: 0; font-size: 12px; color: #ef4444;">
-            ⚠️ Tuyệt đối không chia sẻ mã này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua thư.
+            ⚠️ Never share this code with anyone. If you did not make this request, please ignore this email.
           </p>
         </div>
       </div>
@@ -83,7 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -98,7 +98,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_OPERATION',
-          message: 'Khóa API cá nhân bị chặn vĩnh viễn thao tác xác minh hoặc thay đổi email.',
+          message: 'Personal API keys are permanently blocked from verifying or changing account email.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -106,7 +106,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để xác minh email.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required to verify email.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -143,14 +143,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không tồn tại hoặc đã hết hạn.' }),
+        JSON.stringify({ success: false, message: 'Session does not exist or has expired.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     if (member.status === 'BANNED') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản của bạn đã bị khóa.' }),
+        JSON.stringify({ success: false, message: 'Your account has been suspended.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -158,7 +158,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const email = String(member.email || '').trim();
     if (!email || !email.includes('@')) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản chưa có địa chỉ email hợp lệ để xác minh.' }),
+        JSON.stringify({ success: false, message: 'Account does not have a valid email address to verify.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -183,7 +183,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: 'Vui lòng chờ 60 giây trước khi yêu cầu gửi lại mã xác minh mới.',
+              message: 'Please wait 60 seconds before requesting a new verification code.',
             }),
             { status: 429, headers: CORS_HEADERS }
           );
@@ -194,7 +194,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'WebCrypto không khả dụng để tạo mã OTP xác minh an toàn.',
+            message: 'WebCrypto is unavailable to generate a secure verification OTP.',
           }),
           { status: 500, headers: CORS_HEADERS }
         );
@@ -228,7 +228,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Mã xác minh đã được gửi đến email ${maskedEmail}. Vui lòng kiểm tra hộp thư đến (hoặc thư rác).`,
+            message: `Verification code sent to ${maskedEmail}. Please check your inbox (or spam folder).`,
             emailSent: true,
             provider: emailRes.provider,
             maskedEmail,
@@ -242,8 +242,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             code: emailRes.code || 'EMAIL_SEND_FAILED',
             message:
               emailRes.code === 'EMAIL_SENDER_NOT_CONFIGURED'
-                ? 'Hệ thống chưa cấu hình địa chỉ email người gửi hợp lệ (EMAIL_FROM / senderEmail). Vui lòng liên hệ hỗ trợ.'
-                : 'Hệ thống gửi thư tự động đang bận hoặc chưa cấu hình API gửi email. Vui lòng liên hệ hỗ trợ.',
+                ? 'No valid sender email address (EMAIL_FROM / senderEmail) is configured. Please contact support.'
+                : 'Automated email service is busy or unconfigured. Please contact support.',
             emailSent: false,
             maskedEmail,
           }),
@@ -266,7 +266,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Bạn đã nhập sai mã xác minh email quá nhiều lần. Vui lòng thử lại sau ${remainingMin} phút.`,
+            message: `Too many failed email verification attempts. Please try again in ${remainingMin} minutes.`,
             remainingMinutes: remainingMin,
           }),
           { status: 429, headers: CORS_HEADERS }
@@ -316,7 +316,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Bạn đã nhập sai mã xác minh quá 5 lần. Mã đã bị hủy. Vui lòng yêu cầu mã mới.',
+            message: 'You entered an incorrect verification code more than 5 times. The code has been cancelled. Please request a new code.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -347,8 +347,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             message: isExpired
-              ? 'Mã xác minh đã hết hạn. Vui lòng yêu cầu mã mới.'
-              : `Mã xác minh không chính xác (Lần thử ${currentAttempts}/5).`,
+              ? 'Verification code has expired. Please request a new code.'
+              : `Incorrect verification code (Attempt ${currentAttempts}/5).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -373,7 +373,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Xác minh email thành công! Tài khoản đã mở khóa Ưu Đãi Mua Lần Đầu 2.000 ${brandVerified.coreUnitName}.`,
+          message: `Email verified successfully! Your account has unlocked the 2,000 ${brandVerified.coreUnitName} First-Purchase Offer.`,
           email_verified: true,
           email_verified_at: nowIso,
         }),
@@ -385,13 +385,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: 'Yêu cầu không hợp lệ. Vui lòng cung cấp mã xác minh (code) hoặc yêu cầu gửi mã mới (action: "send_code").',
+        message: 'Invalid request. Please provide a verification code (code) or request a new one (action: "send_code").',
       }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xác minh email: ' + (err?.message || 'Không xác định') }),
+      JSON.stringify({ success: false, message: 'Email verification error: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

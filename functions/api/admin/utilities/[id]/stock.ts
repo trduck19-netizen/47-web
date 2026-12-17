@@ -39,7 +39,7 @@ function extractTargetId(params: any, url: URL): string {
 
 /**
  * PUT /api/admin/utilities/:id/stock
- * Cập nhật số lượng kho hàng tiện ích
+ * Update utility stock quantity
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -55,7 +55,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền STORE_FULL hoặc UTILITIES_FULL' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: STORE_FULL or UTILITIES_FULL permission required' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -66,7 +66,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp mã tiện ích (id).' }),
+        JSON.stringify({ success: false, error: 'Please provide a utility ID (id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -76,7 +76,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Payload không hợp lệ (yêu cầu JSON format).' }),
+        JSON.stringify({ success: false, error: 'Invalid payload (JSON format required).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -84,7 +84,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare('SELECT * FROM utilities WHERE id = ? LIMIT 1').bind(targetId).first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy tiện ích với mã "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Utility with ID "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -101,7 +101,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       newStock = Math.max(0, Math.floor(currentStock + rawDelta));
     } else {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp stock_quantity hoặc delta để cập nhật kho.' }),
+        JSON.stringify({ success: false, error: 'Please provide stock_quantity or delta to update stock.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -111,7 +111,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .bind(newStock, nowIso, targetId)
       .run();
 
-    // Đồng bộ vào wcg_admin_utilities_v4 trong system_settings
+    // Sync to wcg_admin_utilities_v4 in system_settings
     try {
       const rawList = await getSettingD1<any[]>(env.DB, 'wcg_admin_utilities_v4', []);
       if (Array.isArray(rawList) && rawList.length > 0) {
@@ -156,7 +156,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật tồn kho tiện ích "${existing.title || targetId}" thành ${newStock}.`,
+        message: `Updated stock for utility "${existing.title || targetId}" to ${newStock}.`,
         utility: {
           id: targetId,
           title: existing.title || existing.name,
@@ -171,7 +171,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   } catch (error: any) {
     console.error('[Admin Utilities Stock Error]:', error);
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật kho tiện ích: ' + (error?.message || String(error)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating utility stock: ' + (error?.message || String(error)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

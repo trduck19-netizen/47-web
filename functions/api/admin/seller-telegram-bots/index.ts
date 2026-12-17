@@ -63,7 +63,7 @@ export async function handleAdminSellerTelegramBotsRequest(
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_TELEGRAM_BOT_MANAGE).',
+          error: auth.error || 'Administrator permission required (SELLER_TELEGRAM_BOT_MANAGE).',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -172,7 +172,7 @@ export async function handleAdminSellerTelegramBotsRequest(
     if (method === 'PUT' && segments.length === 1 && segments[0] === 'policy') {
       const body = (await request.json().catch(() => null)) as Record<string, any> | null;
       if (!body || typeof body !== 'object') {
-        return new Response(JSON.stringify({ success: false, error: 'Thiếu dữ liệu chính sách.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Missing policy payload.' }), {
           status: 400,
           headers: CORS_HEADERS,
         });
@@ -182,7 +182,7 @@ export async function handleAdminSellerTelegramBotsRequest(
       if (typeof body.global_enabled === 'boolean') patch.global_enabled = body.global_enabled;
       if (typeof body.require_approval === 'boolean') patch.require_approval = body.require_approval;
       if (patch.global_enabled === undefined && patch.require_approval === undefined) {
-        return new Response(JSON.stringify({ success: false, error: 'Không có trường cấu hình hợp lệ.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'No valid configuration fields provided.' }), {
           status: 400,
           headers: CORS_HEADERS,
         });
@@ -213,7 +213,7 @@ export async function handleAdminSellerTelegramBotsRequest(
         .bind(sellerId)
         .first<SellerTelegramBotRow>();
       if (!bot) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy Bot Telegram của gian hàng này.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Telegram Bot not found for this store.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -287,7 +287,7 @@ export async function handleAdminSellerTelegramBotsRequest(
       if (action === 'reject') {
         const reason = sanitizeShortText(body.reason || body.note, 300);
         if (!reason) {
-          return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập lý do từ chối Bot.' }), {
+          return new Response(JSON.stringify({ success: false, error: 'Please enter a reason for rejecting the Bot.' }), {
             status: 400,
             headers: CORS_HEADERS,
           });
@@ -364,7 +364,7 @@ export async function handleAdminSellerTelegramBotsRequest(
         const nextLocked = typeof body.admin_locked === 'boolean' ? body.admin_locked : Number(bot.admin_locked) !== 1;
         const reason = sanitizeShortText(body.reason, 300);
         if (nextLocked && !reason) {
-          return new Response(JSON.stringify({ success: false, error: 'Vui lòng nhập lý do khóa nóng Bot.' }), {
+          return new Response(JSON.stringify({ success: false, error: 'Please enter a reason for emergency locking the Bot.' }), {
             status: 400,
             headers: CORS_HEADERS,
           });
@@ -446,13 +446,13 @@ export async function handleAdminSellerTelegramBotsRequest(
       }
     }
 
-    return new Response(JSON.stringify({ success: false, error: 'Route không hợp lệ.' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Invalid route.' }), {
       status: 404,
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi quản trị Bot Telegram Seller.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Seller Telegram Bot admin error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

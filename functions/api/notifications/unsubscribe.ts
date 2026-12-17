@@ -26,7 +26,7 @@ function escapeHtml(raw: unknown): string {
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Xử lý hủy đăng ký nhận email (bắt buộc unsubscribe_token hợp lệ cho cả GET & POST)
+ * Handle email unsubscribe requests (requires valid unsubscribe_token for both GET & POST)
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -60,14 +60,14 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const brand = await getBrandIdentity(env.DB);
   const safeBrandName = escapeHtml(brand.brandName);
   const safeTargetEmail = escapeHtml(targetEmail);
-  // Trả về trang HTML thông báo trực quan, đã escape chống Reflected XSS + CSP không chạy script
+  // Return escaped visual HTML status page protected against Reflected XSS with script-blocking CSP
   const html = `
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hủy Nhận Thông Báo - ${safeBrandName}</title>
+  <title>Unsubscribe - ${safeBrandName}</title>
   <style>
     body {
       margin: 0; padding: 0;
@@ -103,14 +103,14 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
 <body>
   <div class="card">
     <div class="icon">✓</div>
-    <h1>${unsubscribed ? 'Đã Hủy Nhận Thông Báo' : 'Không Tìm Thấy Thông Tin'}</h1>
+    <h1>${unsubscribed ? 'Unsubscribed Successfully' : 'Subscription Not Found'}</h1>
     ${safeTargetEmail ? `<div class="email-box">${safeTargetEmail}</div>` : ''}
     <p>
       ${unsubscribed
-        ? `Bạn sẽ không còn nhận email cập nhật mã giftcode và sự kiện tự động từ ${safeBrandName}. Bạn có thể đăng ký lại bất cứ khi nào bạn muốn trên website.`
-        : 'Liên kết không hợp lệ, thiếu mã xác thực hủy đăng ký hoặc bạn đã hủy trước đó.'}
+        ? `You will no longer receive automated event and promotion emails from ${safeBrandName}. You can re-subscribe anytime on the website.`
+        : 'The link is invalid, missing the unsubscribe verification token, or you have already unsubscribed.'}
     </p>
-    <a href="https://universal-mall-shop.pages.dev" class="btn">Quay Về Trang Chủ ${safeBrandName}</a>
+    <a href="https://universal-mall-shop.pages.dev" class="btn">Back to ${safeBrandName} Home</a>
   </div>
 </body>
 </html>
@@ -137,7 +137,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
 
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+        JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
         { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
       );
     }
@@ -152,7 +152,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
         .catch(() => null);
       if (!found) {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_UNSUBSCRIBE_TOKEN', message: 'Mã xác thực hủy đăng ký không hợp lệ.' }),
+          JSON.stringify({ success: false, code: 'INVALID_UNSUBSCRIBE_TOKEN', message: 'Invalid unsubscribe verification token.' }),
           { status: 404, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
         );
       }
@@ -163,12 +163,12 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
         .run();
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã hủy nhận thông báo email thành công.' }),
+        JSON.stringify({ success: true, message: 'Unsubscribed from email notifications successfully.' }),
         { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
       );
     }
 
-    // Fallback an toàn cho người dùng đã đăng nhập bấm "Hủy nhận thông báo" ngay trong UI tài khoản
+    // Safe fallback for signed-in users clicking "Unsubscribe" directly inside the account UI
     const auth = await verifyMemberAuth(request, env as any).catch(() => ({ authorized: false, member: null as any }));
     const authedEmail = auth.authorized && auth.member?.email ? String(auth.member.email).trim().toLowerCase() : '';
     if (authedEmail && (!rawEmail || rawEmail === authedEmail)) {
@@ -178,18 +178,18 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
         .run();
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã hủy nhận thông báo email thành công.' }),
+        JSON.stringify({ success: true, message: 'Unsubscribed from email notifications successfully.' }),
         { headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, code: 'UNSUBSCRIBE_TOKEN_REQUIRED', message: 'Thiếu mã xác thực hủy đăng ký (unsubscribe_token).' }),
+      JSON.stringify({ success: false, code: 'UNSUBSCRIBE_TOKEN_REQUIRED', message: 'Missing unsubscribe verification token (unsubscribe_token).' }),
       { status: 400, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi xử lý hủy email' }),
+      JSON.stringify({ success: false, message: err?.message || 'Error processing unsubscribe request' }),
       { status: 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json; charset=utf-8' } }
     );
   }

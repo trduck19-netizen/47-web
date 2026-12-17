@@ -26,7 +26,7 @@ const CORS_HEADERS = {
 
 const DELETED_TEST_PATTERNS = [
   'cartfix test product',
-  'gói test 10 ảnh muse e2e',
+  'g\u00f3i test 10 \u1ea3nh muse e2e',
   'goi test 10 anh muse e2e',
   '[test] dot2fix product',
   '__test_verify__',
@@ -134,7 +134,7 @@ function rebuildCartGroups(items: ClientCartItem[]): StoreCartGroup[] {
     if (!map.has(sId)) {
       map.set(sId, {
         sellerId: sId,
-        sellerName: item.sellerName || 'Gian hàng',
+        sellerName: item.sellerName || 'Store',
         sellerSlug: item.sellerSlug || sId,
         sellerAvatar: item.sellerAvatar,
         items: [],
@@ -312,7 +312,7 @@ export function parseOptionalItemOpId(
       ok: false,
       status: 400,
       errorCode: 'CART_ITEM_OP_INVALID',
-      message: 'Mã thao tác giỏ hàng (op_id / X-Idempotency-Key) không đúng định dạng.',
+      message: 'Invalid cart operation ID (op_id / X-Idempotency-Key) format.',
     };
   }
 
@@ -322,7 +322,7 @@ export function parseOptionalItemOpId(
       ok: false,
       status: 400,
       errorCode: 'CART_ITEM_OP_INVALID',
-      message: 'Mã thao tác giỏ hàng (op_id) giữa body, query và header không khớp nhau.',
+      message: 'Cart operation ID (op_id) mismatch across body, query, and header.',
     };
   }
 
@@ -374,7 +374,7 @@ export async function parseStrictClearCartParams(request: Request): Promise<Pars
           status: 400,
           outcome: 'invalid_request',
           errorCode: 'CART_CLEAR_INVALID_REQUEST',
-          message: 'Payload DELETE /api/cart phải là JSON object hợp lệ.',
+          message: 'DELETE /api/cart payload must be a valid JSON object.',
         };
       }
       bodyObj = parsed as Record<string, unknown>;
@@ -384,7 +384,7 @@ export async function parseStrictClearCartParams(request: Request): Promise<Pars
         status: 400,
         outcome: 'invalid_request',
         errorCode: 'CART_CLEAR_INVALID_REQUEST',
-        message: 'Payload DELETE /api/cart không phải JSON hợp lệ.',
+        message: 'DELETE /api/cart payload is not valid JSON.',
       };
     }
   }
@@ -406,7 +406,7 @@ export async function parseStrictClearCartParams(request: Request): Promise<Pars
       status: 400,
       outcome: 'invalid_request',
       errorCode: 'CART_CLEAR_INVALID_REQUEST',
-      message: 'Phiên bản giỏ hàng hoặc mã thao tác xóa không đúng định dạng.',
+      message: 'Invalid cart version or clear operation ID format.',
     };
   }
 
@@ -419,7 +419,7 @@ export async function parseStrictClearCartParams(request: Request): Promise<Pars
       status: 400,
       outcome: 'invalid_request',
       errorCode: 'CART_CLEAR_INVALID_REQUEST',
-      message: 'Tham số phiên bản hoặc mã thao tác xóa giữa body, query và header không khớp nhau.',
+      message: 'Cart version or clear operation ID mismatch across body, query, and header.',
     };
   }
 
@@ -430,7 +430,7 @@ export async function parseStrictClearCartParams(request: Request): Promise<Pars
       outcome: 'precondition_required',
       errorCode: 'CART_CLEAR_PRECONDITION_REQUIRED',
       reloadRequired: true,
-      message: 'Phiên bản ứng dụng cũ thiếu phiên bản giỏ hàng hoặc mã thao tác xóa. Vui lòng tải lại trang để tiếp tục.',
+      message: 'Outdated app version missing cart version or clear operation ID. Please reload the page to continue.',
     };
   }
 
@@ -446,14 +446,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/cart: Lấy toàn bộ giỏ hàng + phiên bản nhất quán của người dùng đang đăng nhập
+ * GET /api/cart: Fetch full cart and consistent version for the signed-in user
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -466,7 +466,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để đồng bộ giỏ hàng.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required to sync cart.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -476,7 +476,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }),
+        JSON.stringify({ success: false, message: 'Session is invalid or expired.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -498,7 +498,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi xử lý giỏ hàng.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error processing cart.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
@@ -506,7 +506,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * DELETE /api/cart: Làm trống toàn bộ giỏ hàng có điều kiện (BẮT BUỘC `expected_version` + `clear_op_id`)
+ * DELETE /api/cart: Conditionally clear the entire cart (REQUIRES `expected_version` + `clear_op_id`)
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -519,7 +519,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
           outcome: 'rejected_before_write',
           error_code: 'DB_UNAVAILABLE',
           rollback_confirmed: true,
-          message: 'D1 Database chưa cấu hình.',
+          message: 'D1 Database is not configured.',
         }),
         { status: 500, headers: CORS_HEADERS }
       );
@@ -536,7 +536,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
           success: false,
           outcome: 'unauthorized',
           error_code: 'CART_UNAUTHORIZED',
-          message: 'Yêu cầu đăng nhập.',
+          message: 'Sign-in required.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
@@ -551,7 +551,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
           success: false,
           outcome: 'unauthorized',
           error_code: 'CART_UNAUTHORIZED',
-          message: 'Phiên đăng nhập không hợp lệ.',
+          message: 'Invalid session.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
@@ -609,8 +609,8 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         clear_op_id: result.clearOpId,
         batch_executed: result.batchExecuted,
         message: result.idempotentReplay
-          ? 'Yêu cầu xóa giỏ hàng này đã được xử lý trước đó.'
-          : 'Đã xóa toàn bộ giỏ hàng.',
+          ? 'This clear-cart request was already processed.'
+          : 'Cart cleared.',
         ...serializeCartSummaryFields(hydrated),
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -623,7 +623,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         outcome: 'unverified',
         error_code: 'CART_CLEAR_OUTCOME_UNKNOWN',
         rollback_confirmed: false,
-        message: err?.message || 'Chưa xác nhận được kết quả xóa giỏ hàng. Vui lòng kiểm tra lại giỏ hàng.',
+        message: err?.message || 'Unable to confirm cart clear result. Please check your cart again.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

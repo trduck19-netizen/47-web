@@ -19,14 +19,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * POST /api/user/wishlist/sync: Đồng bộ danh sách yêu thích từ localStorage vào D1 khi đăng nhập
+ * POST /api/user/wishlist/sync: Sync wishlist from localStorage into D1 on sign-in
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -39,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -67,13 +67,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đồng bộ danh sách yêu thích thành công.',
+        message: 'Wishlist synced successfully.',
         items: updatedList,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi đồng bộ yêu thích.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error syncing wishlist.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

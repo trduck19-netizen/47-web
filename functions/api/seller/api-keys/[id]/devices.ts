@@ -26,7 +26,7 @@ async function requireInteractiveOwnerSession(request: Request, env: Env) {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập phiên Web của Chủ gian hàng.',
+          error: auth.error || 'Please sign in via the store owner web session.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       ),
@@ -39,7 +39,7 @@ async function requireInteractiveOwnerSession(request: Request, env: Env) {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'INTERACTIVE_SESSION_REQUIRED: Chỉ phiên Web tương tác của Chủ gian hàng mới được quản lý thiết bị khóa API.',
+          error: 'INTERACTIVE_SESSION_REQUIRED: Only the store owner interactive web session can manage API key devices.',
         }),
         { status: 403, headers: CORS_HEADERS }
       ),
@@ -48,7 +48,7 @@ async function requireInteractiveOwnerSession(request: Request, env: Env) {
   return { ok: true as const, auth, seller: auth.seller };
 }
 
-// GET /api/seller/api-keys/:id/devices — Danh sách thiết bị đang dùng khóa API gian hàng
+// GET /api/seller/api-keys/:id/devices — List devices using a store API key
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -65,7 +65,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!key) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy khóa API này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'API key not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -98,13 +98,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PUT /api/seller/api-keys/:id/devices — Chặn hoặc mở chặn 1 thiết bị (is_blocked: 0 | 1)
+// PUT /api/seller/api-keys/:id/devices — Block or unblock a device (is_blocked: 0 | 1)
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -119,7 +119,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!deviceRowId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu deviceRowId cần cập nhật.' }),
+        JSON.stringify({ success: false, error: 'Missing deviceRowId to update.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -131,7 +131,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!res?.meta?.changes) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy thiết bị kết nối cần cập nhật.' }),
+        JSON.stringify({ success: false, error: 'Connected device not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -140,19 +140,19 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         is_blocked: isBlocked,
-        message: isBlocked ? 'Đã chặn thiết bị này khỏi khóa API gian hàng.' : 'Đã mở chặn thiết bị này.',
+        message: isBlocked ? 'Device blocked from using this store API key.' : 'Device unblocked.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// DELETE /api/seller/api-keys/:id/devices — Xóa 1 thiết bị để giải phóng slot
+// DELETE /api/seller/api-keys/:id/devices — Remove a device to free up a slot
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -167,7 +167,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!deviceRowId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu deviceRowId cần xóa.' }),
+        JSON.stringify({ success: false, error: 'Missing deviceRowId to remove.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -179,7 +179,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!res?.meta?.changes) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy thiết bị kết nối cần xóa.' }),
+        JSON.stringify({ success: false, error: 'Connected device not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -187,13 +187,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã xóa kết nối thiết bị thành công. Slot kết nối đã được giải phóng!',
+        message: 'Device connection removed successfully. Connection slot freed!',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

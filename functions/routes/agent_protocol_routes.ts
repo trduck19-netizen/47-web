@@ -1,5 +1,5 @@
 /**
- * Agent Discovery & Protocol Routes (Chặng 2 Đợt 2.1):
+ * Agent Discovery & Protocol Routes (Phase 2 Wave 2.1):
  * - GET /.well-known/ucp (Universal Commerce Protocol manifest)
  * - GET /llms.txt (Site-wide AI agent guide in Markdown)
  * - GET /stores/:slug/llms.txt & /gian-hang/:slug/llms.txt (Per-store AI guide)
@@ -184,7 +184,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
     return null;
   }
 
-  // 0. GET /.well-known/mall-receipt-pubkey.json (Đợt 4.2 ECDSA P-256 public JWK)
+  // 0. GET /.well-known/mall-receipt-pubkey.json (Wave 4.2 ECDSA P-256 public JWK)
   if (isReceiptPubKey) {
     const doc = await getReceiptPublicKeyJwkDocument(origin, env);
     return new Response(isHead ? null : JSON.stringify(doc, null, 2), {
@@ -377,7 +377,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       `## 4. Agent Discovery, Human Feature Pages & APIs`,
       '',
       `- [Full Features & AI Onboarding Page (EN)](${origin}/en/features): Interactive human-readable guide covering all platform features and 1-click MCP copy snippets.`,
-      `- [Trang Giới Thiệu Toàn Bộ Tính Năng Sàn (VI)](${origin}/vi/tinh-nang-san): Bản tiếng Việt đầy đủ tính năng sàn & hướng dẫn kết nối AI.`,
+      `- [Full Platform Features Guide (VI)](${origin}/vi/tinh-nang-san): Vietnamese platform feature overview & AI integration guide.`,
       `- [Universal Commerce Protocol Manifest](${origin}/.well-known/ucp): Machine-readable UCP capabilities, payment handlers, and MCP endpoints.`,
       `- [Buyer MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/buyer): Search verified products, inspect stores, and create non-custodial direct orders (\`X-User-AI-Key\`).`,
       `- [Seller MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/seller): Manage store catalog, push encrypted AUTO_VAULT stock, and fulfill orders (\`X-Store-Key\` \`wcg_sk_*\`).`,

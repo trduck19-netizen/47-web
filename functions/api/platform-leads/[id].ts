@@ -36,7 +36,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
 /**
  * PATCH /api/platform-leads/:id
- * Cập nhật trạng thái xử lý khách hàng tiềm năng
+ * Update lead processing status
  * - status whitelist NEW / CONTACTED / QUALIFIED / CLOSED_WON / CANCELLED (else 400 INVALID_STATUS)
  * - 404 LEAD_NOT_FOUND when no row matches id / lead_code
  */
@@ -46,11 +46,11 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
   try {
     if (!env.DB) {
-      return json(500, { success: false, message: 'D1 Database chưa được cấu hình.' });
+      return json(500, { success: false, message: 'D1 Database is not configured.' });
     }
 
     if (!(await authorizeLeadAdmin(request, env))) {
-      return json(403, { success: false, code: 'FORBIDDEN', message: 'Quyền truy cập bị từ chối.' });
+      return json(403, { success: false, code: 'FORBIDDEN', message: 'Access denied.' });
     }
 
     const parsed: any = await request.json().catch(() => null);
@@ -66,7 +66,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         return json(400, {
           success: false,
           code: 'INVALID_STATUS',
-          message: 'Trạng thái khách hàng không hợp lệ.',
+          message: 'Invalid lead status.',
           allowed: PLATFORM_LEAD_STATUSES,
         });
       }
@@ -76,13 +76,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     if (note !== undefined) {
       if (note !== null && typeof note !== 'string') {
-        return json(400, { success: false, code: 'INVALID_FIELD_TYPE', message: 'Trường note phải là chuỗi văn bản.', field: 'note' });
+        return json(400, { success: false, code: 'INVALID_FIELD_TYPE', message: 'Field note must be a string.', field: 'note' });
       }
       if (typeof note === 'string' && note.length > PLATFORM_LEAD_NOTE_MAX) {
         return json(400, {
           success: false,
           code: 'FIELD_TOO_LONG',
-          message: `Trường note vượt quá ${PLATFORM_LEAD_NOTE_MAX} ký tự.`,
+          message: `Field note exceeds ${PLATFORM_LEAD_NOTE_MAX} characters.`,
           field: 'note',
           max: PLATFORM_LEAD_NOTE_MAX,
         });
@@ -92,7 +92,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
 
     if (updates.length === 0) {
-      return json(400, { success: false, code: 'NO_UPDATES', message: 'Không có dữ liệu cập nhật.' });
+      return json(400, { success: false, code: 'NO_UPDATES', message: 'No update data provided.' });
     }
 
     bindParams.push(id, id);
@@ -103,12 +103,12 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     `).bind(...bindParams).run();
 
     if (Number(result?.meta?.changes ?? 0) === 0) {
-      return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Không tìm thấy khách hàng tiềm năng.' });
+      return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Lead not found.' });
     }
 
-    return json(200, { success: true, message: 'Cập nhật trạng thái khách hàng thành công!' });
+    return json(200, { success: true, message: 'Lead status updated successfully!' });
   } catch (error: any) {
-    return json(500, { success: false, message: error?.message || 'Lỗi cập nhật khách hàng.' });
+    return json(500, { success: false, message: error?.message || 'Error updating lead.' });
   }
 };
 
@@ -122,16 +122,16 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
   try {
     if (!env.DB) {
-      return json(500, { success: false, message: 'D1 Database chưa được cấu hình.' });
+      return json(500, { success: false, message: 'D1 Database is not configured.' });
     }
 
     const actorName = await authorizeLeadAdmin(request, env);
     if (!actorName) {
-      return json(403, { success: false, code: 'FORBIDDEN', message: 'Quyền truy cập bị từ chối.' });
+      return json(403, { success: false, code: 'FORBIDDEN', message: 'Access denied.' });
     }
 
     if (!id) {
-      return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Không tìm thấy khách hàng tiềm năng.' });
+      return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Lead not found.' });
     }
 
     const existing = await env.DB.prepare(
@@ -140,7 +140,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .bind(id, id)
       .first<{ id: string; lead_code: string; status: string }>();
     if (!existing) {
-      return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Không tìm thấy khách hàng tiềm năng.' });
+      return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Lead not found.' });
     }
 
     const auditId = `sec_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
@@ -167,13 +167,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       const msg = String(batchErr?.message || batchErr || '');
       if (/json|malformed|bad_invariant/i.test(msg)) {
-        return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Không tìm thấy khách hàng tiềm năng.' });
+        return json(404, { success: false, code: 'LEAD_NOT_FOUND', message: 'Lead not found.' });
       }
       throw batchErr;
     }
 
-    return json(200, { success: true, message: 'Đã xóa khách hàng tiềm năng.' });
+    return json(200, { success: true, message: 'Lead deleted successfully.' });
   } catch (error: any) {
-    return json(500, { success: false, message: error?.message || 'Lỗi xóa khách hàng.' });
+    return json(500, { success: false, message: error?.message || 'Error deleting lead.' });
   }
 };

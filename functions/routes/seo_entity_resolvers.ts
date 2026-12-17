@@ -78,15 +78,15 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   const coreUnit = brand.coreUnitName;
 
   if (pathname === '/telegram' || pathname.startsWith('/telegram/')) {
-    const title = `Cộng Đồng Telegram & Hỗ Trợ Khách Hàng | ${brandName}`;
-    const description = `Tham gia kênh Telegram chính thức của ${brandName} để nhận thông báo đơn hàng, ưu đãi số và hỗ trợ nhanh 24/7.`;
+    const title = `Telegram Community & Customer Support | ${brandName}`;
+    const description = `Join the official ${brandName} Telegram channel for instant order notifications, digital deals, and 24/7 support.`;
     const telegramSchema = [
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Cộng Đồng Telegram", "item": `${origin}/telegram` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Telegram Community", "item": `${origin}/telegram` }
         ]
       }
     ];
@@ -111,7 +111,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     let campaign: any = null;
     if (rawGwId) {
       const cleanGwId = decodeURIComponent(rawGwId).trim().toLowerCase();
-      // 1. Thử lấy từ Cloudflare D1
+      // 1. Try loading from Cloudflare D1
       if (env.DB) {
         try {
           const stmt = env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_admin_giveaways_v4' LIMIT 1");
@@ -125,7 +125,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         } catch {}
       }
 
-      // 2. Fallback sang danh sách tĩnh fallbackGiveawaysData
+      // 2. Fallback to static fallbackGiveawaysData list
       if (!campaign && Array.isArray(fallbackGiveawaysData)) {
         campaign = (fallbackGiveawaysData as any[]).find(
           (g) => g && (g.id?.toLowerCase() === cleanGwId || g.game_slug?.toLowerCase() === cleanGwId)
@@ -135,10 +135,10 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
     if (campaign) {
       const gameName = campaign.game_name || brandName;
-      const title = `🎁 Nhận Code: ${campaign.title} - ${gameName} | ${brandName}`;
+      const title = `🎁 Claim Code: ${campaign.title} - ${gameName} | ${brandName}`;
       const description = campaign.description
-        ? `${campaign.description} Nhận mã quà tặng độc quyền ${gameName} miễn phí tại ${brandName}.`
-        : `Nhận ngay ${campaign.title} cho tựa game ${gameName}. Số lượng có hạn, kiểm tra điều kiện tài khoản và nhận mã tức thì!`;
+        ? `${campaign.description} Claim exclusive free ${gameName} giveaway codes on ${brandName}.`
+        : `Claim ${campaign.title} for ${gameName}. Limited quantity available — verify eligibility and claim instantly!`;
 
       let rawImage = campaign.cover_image_url || campaign.game_icon_url || '';
       if (!rawImage || rawImage.startsWith('/game_icons/')) {
@@ -150,7 +150,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         {
           "@context": "https://schema.org",
           "@type": "Event",
-          "name": `Săn Mã: ${campaign.title} - ${gameName}`,
+          "name": `Claim Code: ${campaign.title} - ${gameName}`,
           "description": description,
           "image": iconUrl,
           "startDate": campaign.start_time || "2026-01-01",
@@ -165,8 +165,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-            { "@type": "ListItem", "position": 2, "name": "Đợt Phát Code", "item": `${origin}/giveaways` },
+            { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+            { "@type": "ListItem", "position": 2, "name": "Giveaways", "item": `${origin}/giveaways` },
             { "@type": "ListItem", "position": 3, "name": gameName, "item": `${origin}/giveaways/${campaign.id}` }
           ]
         }
@@ -174,15 +174,15 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
       return { title, description, canonicalPath: `/giveaways/${campaign.id}`, ogImage: iconUrl, extraLdJson: giveawaySchema };
     }
-    const title = `Vòng Quay May Mắn & Ưu Đãi Quà Tặng | ${brandName}`;
-    const description = `Tham gia Vòng Quay May Mắn và chương trình Giveaway nhận voucher, ưu đãi số độc quyền mỗi ngày tại ${brandName}.`;
+    const title = `Lucky Wheel & Promotional Giveaways | ${brandName}`;
+    const description = `Join the Lucky Wheel and Giveaway events to win daily vouchers and exclusive digital rewards on ${brandName}.`;
     const giveawayListSchema = [
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Đợt Phát Code", "item": `${origin}/giveaways` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
+          { "@type": "ListItem", "position": 2, "name": "Giveaways", "item": `${origin}/giveaways` }
         ]
       }
     ];
@@ -195,10 +195,10 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     const pkgIdParam = (url.searchParams.get('pkg') || url.searchParams.get('package') || url.searchParams.get('product') || url.searchParams.get('prod') || '').trim();
 
     let title = isViStoreRoute
-      ? `Cửa Hàng Sản Phẩm Số & Giao Dịch Tự Động 24/7 | ${brandName}`
+      ? `Digital Store & 24/7 Automated Commerce | ${brandName}`
       : `Digital Marketplace & Instant 0s Delivery 24/7 | ${brandName}`;
     let description = isViStoreRoute
-      ? 'Mua bán phần mềm, tài khoản số, giftcode và tiện ích số chính hãng. Giao dịch tự động 24/7 qua VietQR / SePay.'
+      ? 'Buy and sell authentic software, digital accounts, gift codes, and digital utilities with 24/7 automated VietQR / SePay checkout.'
       : 'Shop verified software, AI tools, license keys, gift cards, and digital services with 0s automated delivery on ' + brandName + '.';
     let canonical = `${storePrefix}/store`;
     let ogImage = '/og-image.jpg';
@@ -213,11 +213,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         }
 
         if (matchedPkg) {
-          const priceStr = matchedPkg.current_price ? `${Number(matchedPkg.current_price).toLocaleString(isViStoreRoute ? 'vi-VN' : 'en-US')} ${coreUnit}` : (isViStoreRoute ? 'Giá tốt' : 'Best Price');
+          const priceStr = matchedPkg.current_price ? `${Number(matchedPkg.current_price).toLocaleString(isViStoreRoute ? 'vi-VN' : 'en-US')} ${coreUnit}` : 'Best Price';
           const gName = matchedPkg.game_name || '';
           title = `${matchedPkg.title} — ${priceStr} | ${gName} | ${brandName}`;
           description = isViStoreRoute
-            ? `Mua ngay gói ${matchedPkg.title} ${gName} giá chỉ ${priceStr}${matchedPkg.discount_percent ? ` (giảm ${matchedPkg.discount_percent}%)` : ''}. Tình trạng: ${matchedPkg.stock_quantity > 0 ? 'Còn hàng' : 'Hết hàng'}. Nhận mã tự động 100% tại ${brandName}.`
+            ? `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. 100% instant delivery on ${brandName}.`
             : `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. Instant 0s delivery on ${brandName}.`;
           canonical = `${storePrefix}/store?pkg=${encodeURIComponent(matchedPkg.id)}`;
           ogImage = matchedPkg.cover_image_url || matchedPkg.game_icon_url || '/og-image.jpg';
@@ -231,21 +231,21 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       {
         "@context": "https://schema.org",
         "@type": "Store",
-        "name": isViStoreRoute ? `Cửa Hàng - ${brandName}` : `Store - ${brandName}`,
+        "name": `Store - ${brandName}`,
         "description": isViStoreRoute
-          ? "Cửa hàng giao dịch sản phẩm số và tiện ích tự động 24/7 qua SePay."
+          ? "24/7 automated digital goods and utilities storefront via SePay."
           : "Automated 24/7 digital goods and services marketplace.",
         "url": `${origin}${storePrefix}/store`,
         "priceRange": "10.000 VND - 500.000 VND",
-        "paymentAccepted": isViStoreRoute ? "Chuyển khoản Ngân hàng (SePay), MoMo Direct" : "Bank Transfer (SePay), MoMo Direct",
+        "paymentAccepted": "Bank Transfer (SePay), MoMo Direct",
         "currenciesAccepted": "VND"
       },
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": isViStoreRoute ? "Trang chủ" : "Home", "item": `${origin}${storePrefix || ''}/` },
-          { "@type": "ListItem", "position": 2, "name": isViStoreRoute ? "Cửa Hàng" : "Store", "item": `${origin}${storePrefix}/store` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}${storePrefix || ''}/` },
+          { "@type": "ListItem", "position": 2, "name": "Store", "item": `${origin}${storePrefix}/store` }
         ]
       }
     ];
@@ -294,8 +294,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/messages' || pathname === '/vi/messages/') {
     return {
-      title: `Tin Nhắn & Hỗ Trợ Trực Tiếp | ${brandName}`,
-      description: `Nhắn tin trực tiếp với Gian hàng và đội ngũ CSKH ngay trên sàn ${brandName}.`,
+      title: `Messages & Live Support | ${brandName}`,
+      description: `Chat directly with stores and customer support on ${brandName}.`,
       canonicalPath: '/vi/messages',
       ogImage: '/og-image.jpg',
     };
@@ -313,7 +313,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/dieu-khoan' || pathname === '/vi/dieu-khoan/' || pathname === '/vi/terms' || pathname === '/vi/terms/') {
     const title = `${pinnedTitles.termsVi} | ${brandName}`;
-    const description = `Điều Khoản Sử Dụng chính thức của ${brandName}: bảo chứng giữ tiền 48h/168h, Ví ${coreUnit}, Direct SePay/MoMo, Mua bán trực tiếp 0 ₫, Điểm Uy Tín, Cảnh báo Scam Risk, hàng hóa bị cấm và giải quyết tranh chấp.`;
+    const description = `Official Terms of Service for ${brandName}: 48h/168h escrow protection, ${coreUnit} Wallet, Direct SePay/MoMo, 0 VND Peer Trade, Reputation Score, Scam Risk alerts, prohibited items, and dispute resolution.`;
     const termsViSchema = [
       {
         "@context": "https://schema.org",
@@ -327,8 +327,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
-          { "@type": "ListItem", "position": 2, "name": "Điều Khoản Sử Dụng", "item": `${origin}/vi/dieu-khoan` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Terms of Service", "item": `${origin}/vi/dieu-khoan` }
         ]
       },
       {
@@ -337,18 +337,18 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Cơ chế bảo chứng giữ tiền (48 giờ / 168 giờ) hoạt động như thế nào?",
+            "name": "How does the 48h / 168h escrow protection work?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": `Đơn hàng qua quỹ bảo chứng trên ${brandName} được tạm giữ an toàn 48 giờ mặc định cho hàng số và 168 giờ (7 ngày) cho hàng vật lý cho đến khi người mua xác nhận nhận hàng hoặc hết hạn không phát sinh tranh chấp.`
+              "text": `Escrow-protected orders on ${brandName} hold funds safely for 48 hours by default for digital goods and 168 hours (7 days) for physical goods until the buyer confirms receipt or the window expires without a dispute.`
             }
           },
           {
             "@type": "Question",
-            "name": "Khu vực Mua bán trực tiếp 0 ₫ phí sàn có giữ tiền hộ không?",
+            "name": "Does the 0 VND Peer-to-Peer Direct Trade zone hold escrow funds?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Không. Khu vực Mua bán trực tiếp 0 ₫ thu 0 ₫ phí sàn và không giữ tiền hộ; hai bên tự thanh toán trực tiếp với cơ chế giữ món nguyên tử và xác nhận 2 chiều."
+              "text": "No. The 0 VND Direct Trade zone charges zero platform fees and does not hold funds in escrow; both parties settle directly with atomic item reservation and mutual confirmation."
             }
           }
         ]
@@ -411,8 +411,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/san-pham-cam-ban' || pathname === '/vi/san-pham-cam-ban/' || pathname === '/vi/prohibited-items' || pathname === '/vi/prohibited-items/') {
     return {
-      title: `Sản Phẩm Cấm Bán & Hành Vi Nghiêm Cấm (Điều 09) | ${brandName}`,
-      description: `Danh mục hàng hóa, tài khoản, dữ liệu cá nhân, tài khoản ngân hàng, phần mềm độc hại, hàng giả và dịch vụ không phép bị cấm giao dịch trên ${brandName}.`,
+      title: `Prohibited Products & Restricted Activities (Article 09) | ${brandName}`,
+      description: `List of prohibited goods, accounts, personal data, bank accounts, malware, counterfeits, and unlicensed services banned on ${brandName}.`,
       canonicalPath: '/vi/dieu-khoan',
       ogImage: '/og-image.jpg',
     };
@@ -433,7 +433,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/quy-dinh-nguoi-ban' || pathname === '/vi/quy-dinh-nguoi-ban/' || pathname === '/vi/rules' || pathname === '/vi/rules/') {
     const title = `${pinnedTitles.sellerRulesVi} | ${brandName}`;
-    const description = `Quy định chính thức cho Gian hàng trên ${brandName}: tồn kho thật, kho mã AUTO_VAULT AES-256-GCM, giao vận GHTK/GHN/Viettel Post, bảo chứng 48h/168h, Direct SePay/MoMo 0%, Điểm Uy Tín 75 và chế tài 4 cấp độ.`;
+    const description = `Official Seller Rules on ${brandName}: real inventory, AES-256-GCM AUTO_VAULT code delivery, GHTK/GHN/Viettel Post shipping, 48h/168h escrow, 0% Direct SePay/MoMo, Reputation Score 75, and 4-tier enforcement.`;
     const rulesViSchema = [
       {
         "@context": "https://schema.org",
@@ -447,8 +447,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
-          { "@type": "ListItem", "position": 2, "name": "Quy Định Người Bán", "item": `${origin}/vi/quy-dinh-nguoi-ban` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Seller Rules", "item": `${origin}/vi/quy-dinh-nguoi-ban` }
         ]
       }
     ];
@@ -492,7 +492,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/trung-tam-ho-tro' || pathname === '/vi/trung-tam-ho-tro/'
   ) {
     const title = `${pinnedTitles.supportVi} | ${brandName}`;
-    const description = `Trung Tâm Hỗ Trợ 24/7 và kho câu hỏi thường gặp của ${brandName}: Tủ Mã 0s, bảo chứng 48h/168h, vận đơn GHTK/GHN/Viettel Post, Ví ${coreUnit}, Direct SePay/MoMo và Chat CSKH trực tiếp.`;
+    const description = `24/7 Support Center and FAQ for ${brandName}: 0s Code Vault, 48h/168h escrow, GHTK/GHN/Viettel Post shipping, ${coreUnit} Wallet, Direct SePay/MoMo, and live support chat.`;
     const supportViSchema = [
       {
         "@context": "https://schema.org",
@@ -506,8 +506,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
-          { "@type": "ListItem", "position": 2, "name": "Trung Tâm Hỗ Trợ", "item": `${origin}/vi/ho-tro` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Support Center", "item": `${origin}/vi/ho-tro` }
         ]
       },
       {
@@ -516,18 +516,18 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "Tôi nhận mã thẻ hoặc tài khoản số đã mua ở đâu?",
+            "name": "Where do I receive purchased digital codes or accounts?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Sản phẩm số giao tự động (AUTO_VAULT) được giải mã và giao tức thì 0 giây vào mục Tủ Mã / Đơn hàng ngay sau khi thanh toán."
+              "text": "Automated digital products (AUTO_VAULT) are decrypted and delivered instantly (0s) into your Code Vault / Orders immediately after payment."
             }
           },
           {
             "@type": "Question",
-            "name": "Thời hạn bảo chứng 48 giờ và 168 giờ được tính từ lúc nào?",
+            "name": "When does the 48-hour or 168-hour escrow protection window start?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Mốc 48 giờ tính từ lúc giao mã vào Tủ Mã đối với hàng số, và mốc 168 giờ (7 ngày) tính từ khi đơn vị vận chuyển giao thành công đối với hàng vật lý."
+              "text": "The 48-hour window starts upon code delivery into the Code Vault for digital goods, and the 168-hour (7-day) window starts upon carrier delivery confirmation for physical goods."
             }
           }
         ]
@@ -597,7 +597,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi/bao-mat' || pathname === '/vi/bao-mat/' || pathname === '/vi/privacy' || pathname === '/vi/privacy/') {
     const title = `${pinnedTitles.privacyVi} | ${brandName}`;
-    const description = `Chính sách bảo mật dữ liệu cá nhân theo NĐ 13/2023 & Luật BVDLCN 2025 của ${brandName}: băm mật khẩu kèm Pepper máy chủ, kho mã AES-256-GCM, Scam Risk SHA-256 và khóa API chỉ lưu mã băm trên Cloudflare Edge.`;
+    const description = `Personal Data Protection and Privacy Policy for ${brandName}: server-peppered PBKDF2 password hashing, AES-256-GCM code vault, SHA-256 Scam Risk hashing, and hashed-only API keys on Cloudflare Edge.`;
     const privacyViSchema = [
       {
         "@context": "https://schema.org",
@@ -611,8 +611,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
-          { "@type": "ListItem", "position": 2, "name": "Chính Sách Bảo Mật", "item": `${origin}/vi/bao-mat` }
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 2, "name": "Privacy Policy", "item": `${origin}/vi/bao-mat` }
         ]
       }
     ];
@@ -652,11 +652,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/chinh-sach-gia' || pathname === '/vi/chinh-sach-gia/' ||
     pathname === '/vi/pricing-policy' || pathname === '/vi/pricing-policy/'
   ) {
-    const title = `Chính Sách Giá & Biểu Phí Minh Bạch | ${brandName}`;
-    const description = `Chính sách niêm yết giá VNĐ và Ví ${coreUnit} (1 ${coreUnit} = 1 VNĐ), voucher 2 tầng, cước vận chuyển GHTK/GHN/Viettel Post và biểu phí người bán tại ${brandName}.`;
+    const title = `Transparent Pricing & Fee Policy | ${brandName}`;
+    const description = `Transparent VND and ${coreUnit} Wallet pricing policy (1 ${coreUnit} = 1 VND), 2-tier vouchers, GHTK/GHN/Viettel Post shipping fees, and seller fee schedule on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-gia`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Giá", "item": `${origin}/vi/chinh-sach-gia` }] }
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Pricing Policy", "item": `${origin}/vi/chinh-sach-gia` }] }
     ];
     return { title, description, canonicalPath: '/vi/chinh-sach-gia', ogImage: '/og-image.jpg', extraLdJson: schema };
   }
@@ -682,11 +682,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/chinh-sach-thanh-toan' || pathname === '/vi/chinh-sach-thanh-toan/' ||
     pathname === '/vi/payment-policy' || pathname === '/vi/payment-policy/'
   ) {
-    const title = `Chính Sách Thanh Toán & An Toàn Giao Dịch | ${brandName}`;
-    const description = `Hướng dẫn các phương thức thanh toán trên ${brandName}: Ví ${coreUnit}, VietQR / SePay đối soát tức thì, MoMo Direct và cơ chế bảo chứng 48h/168h (COD đang mở lộ trình).`;
+    const title = `Payment & Transaction Security Policy | ${brandName}`;
+    const description = `Guide to payment methods on ${brandName}: ${coreUnit} Wallet, instant VietQR / SePay reconciliation, MoMo Direct, and 48h/168h escrow protection.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-thanh-toan`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Chính Sách Thanh Toán", "item": `${origin}/vi/chinh-sach-thanh-toan` }] }
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Payment Policy", "item": `${origin}/vi/chinh-sach-thanh-toan` }] }
     ];
     return { title, description, canonicalPath: '/vi/chinh-sach-thanh-toan', ogImage: '/og-image.jpg', extraLdJson: schema };
   }
@@ -712,11 +712,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/chinh-sach-cung-cap-hoan-tien' || pathname === '/vi/chinh-sach-cung-cap-hoan-tien/' ||
     pathname === '/vi/delivery-refund-policy' || pathname === '/vi/delivery-refund-policy/'
   ) {
-    const title = `Chính Sách Cung Cấp, Giao Nhận & Hoàn Tiền | ${brandName}`;
-    const description = `Quy trình giao mã số tự động 0 giây (AUTO_VAULT), vận chuyển hàng vật lý GHTK/GHN/Viettel Post, bảo chứng 48h/168h và điều kiện hoàn tiền tại ${brandName}.`;
+    const title = `Delivery, Fulfillment & Refund Policy | ${brandName}`;
+    const description = `0-second automated digital code delivery (AUTO_VAULT), GHTK/GHN/Viettel Post physical shipping, 48h/168h escrow protection, and refund eligibility on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-cung-cap-hoan-tien`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Cung Cấp & Hoàn Tiền", "item": `${origin}/vi/chinh-sach-cung-cap-hoan-tien` }] }
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Delivery & Refunds", "item": `${origin}/vi/chinh-sach-cung-cap-hoan-tien` }] }
     ];
     return { title, description, canonicalPath: '/vi/chinh-sach-cung-cap-hoan-tien', ogImage: '/og-image.jpg', extraLdJson: schema };
   }
@@ -742,11 +742,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/chinh-sach-khieu-nai' || pathname === '/vi/chinh-sach-khieu-nai/' ||
     pathname === '/vi/complaint-policy' || pathname === '/vi/complaint-policy/'
   ) {
-    const title = `Chính Sách Giải Quyết Khiếu Nại & Tranh Chấp | ${brandName}`;
-    const description = `Quy trình 4 bước tiếp nhận, đóng băng bảo chứng, đối chất bằng chứng và xử lý khiếu nại công bằng giữa người mua và người bán tại ${brandName}.`;
+    const title = `Dispute & Complaint Resolution Policy | ${brandName}`;
+    const description = `4-step intake, escrow freeze, evidence review, and fair dispute resolution between buyers and sellers on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/chinh-sach-khieu-nai`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Giải Quyết Khiếu Nại", "item": `${origin}/vi/chinh-sach-khieu-nai` }] }
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Dispute Resolution", "item": `${origin}/vi/chinh-sach-khieu-nai` }] }
     ];
     return { title, description, canonicalPath: '/vi/chinh-sach-khieu-nai', ogImage: '/og-image.jpg', extraLdJson: schema };
   }
@@ -772,11 +772,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/dieu-kien-han-che-cung-cap' || pathname === '/vi/dieu-kien-han-che-cung-cap/' ||
     pathname === '/vi/service-restrictions' || pathname === '/vi/service-restrictions/'
   ) {
-    const title = `Điều Kiện & Hạn Chế Cung Cấp Dịch Vụ, Hàng Hóa | ${brandName}`;
-    const description = `Phạm vi địa lý giao nhận, giới hạn định mức, điều kiện độ tuổi, danh mục hàng hóa hạn chế/cấm kinh doanh và bất khả kháng tại ${brandName}.`;
+    const title = `Service & Goods Supply Limitations | ${brandName}`;
+    const description = `Delivery coverage, quota limits, age requirements, restricted and prohibited product categories, and force majeure terms on ${brandName}.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/dieu-kien-han-che-cung-cap`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Điều Kiện Hạn Chế Cung Cấp", "item": `${origin}/vi/dieu-kien-han-che-cung-cap` }] }
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Supply Limitations", "item": `${origin}/vi/dieu-kien-han-che-cung-cap` }] }
     ];
     return { title, description, canonicalPath: '/vi/dieu-kien-han-che-cung-cap', ogImage: '/og-image.jpg', extraLdJson: schema };
   }
@@ -802,11 +802,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     pathname === '/vi/quang-cao' || pathname === '/vi/quang-cao/' ||
     pathname === '/vi/ads' || pathname === '/vi/ads/'
   ) {
-    const title = `Cổng Quảng Cáo Slot Tài Trợ & Đấu Giá Vị Trí Nổi Bật | ${brandName}`;
-    const description = `Đặt mua Gói Ngày hoặc Đấu Giá Phiên Ngày lên Top Flash Sale, Kệ Ngành Hàng/Tìm Kiếm và Dải Gian Hàng Nổi Bật trên ${brandName} — tự phục vụ 24/7 bằng Ví ${coreUnit}.`;
+    const title = `Sponsored Slots & Featured Placement Auction Portal | ${brandName}`;
+    const description = `Book daily packages or daily auctions for Top Flash Sale, Category/Search shelves, and Featured Store strips on ${brandName} — 24/7 self-service with ${coreUnit} Wallet.`;
     const schema = [
       { "@context": "https://schema.org", "@type": "WebPage", "name": title, "description": description, "url": `${origin}/vi/quang-cao`, "inLanguage": "vi-VN" },
-      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Quảng Cáo Slot Tài Trợ", "item": `${origin}/vi/quang-cao` }] }
+      { "@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{ "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` }, { "@type": "ListItem", "position": 2, "name": "Sponsored Slots", "item": `${origin}/vi/quang-cao` }] }
     ];
     return { title, description, canonicalPath: '/vi/quang-cao', ogImage: '/og-image.jpg', extraLdJson: schema };
   }
@@ -838,10 +838,10 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       { title: string; description: string; homeName: string; crumbName: string }
     > = {
       vi: {
-        title: `Săn Giá Rẻ Shopee & TikTok Shop — Hoàn ${coreUnit} & So Giá Đa Sàn | ${brandName}`,
-        description: `Dán link sản phẩm Shopee hoặc TikTok Shop để so sánh giá thực trả rẻ nhất, tự động khớp mã giảm giá ẩn, link Video/Live và nhận hoàn ${coreUnit} minh bạch trên ${brandName}.`,
-        homeName: 'Trang chủ',
-        crumbName: 'Săn Giá Shopee & TikTok',
+        title: `Shopee & TikTok Shop Deal Hunter — ${coreUnit} Cashback & Price Compare | ${brandName}`,
+        description: `Paste a Shopee or TikTok Shop product link to compare the lowest net checkout price, auto-match hidden vouchers and Video/Live links, and earn transparent ${coreUnit} cashback on ${brandName}.`,
+        homeName: 'Home',
+        crumbName: 'Shopee & TikTok Deal Hunter',
       },
       en: {
         title: `Shopee & TikTok Shop Deal Hunter — ${coreUnit} Cashback & Price Compare | ${brandName}`,
@@ -959,7 +959,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   if (isViPath && pathname !== '/vi' && pathname !== '/vi/') {
     return {
       title: `${brandName} - ${brand.taglineVi}`,
-      description: `${brandName} — ${brand.taglineVi}. Mua sắm sản phẩm số, phần mềm AI, key bản quyền và nhận mã tự động 0 giây.`,
+      description: `${brandName} — ${brand.taglineVi}. Shop verified digital products, AI software, and official license keys with 0-second instant delivery.`,
       canonicalPath: pathname.replace(/\/$/, '') || '/vi/',
       ogImage: '/og-image.jpg',
     };
@@ -967,7 +967,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
   if (pathname === '/vi' || pathname === '/vi/') {
     const title = `${brandName} - ${brand.taglineVi}`;
-    const description = `${brandName} — ${brand.taglineVi}. Sàn sản phẩm số chính hãng, phần mềm AI, tài khoản & key bản quyền, giao mã tự động 0s.`;
+    const description = `${brandName} — ${brand.taglineVi}. Official digital marketplace for AI software, accounts, and license keys with 0-second automatic delivery.`;
     const viHomeSchema = [
       {
         "@context": "https://schema.org",
@@ -1014,7 +1014,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/vi/` },
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/vi/` },
           { "@type": "ListItem", "position": 2, "name": shortName, "item": `${origin}/vi/` }
         ]
       }

@@ -1,5 +1,5 @@
 /**
- * Admin AI & Marketplace Core KPIs Service (Chặng 5 — Đợt 5.5)
+ * Admin AI & Marketplace Core KPIs Service (Phase 5 — Wave 5.5)
  * Route: `GET /api/admin/analytics/ai-marketplace-kpis`
  * Permission: `DASHBOARD_STATS_FULL` (Auth FIRST per ISSUE-424)
  * Timezone: Strictly anchored to `Asia/Ho_Chi_Minh` (UTC+7).

@@ -51,7 +51,7 @@ export async function handleAdminAffiliateRequest(
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -60,7 +60,7 @@ export async function handleAdminAffiliateRequest(
     const auth = await verifyAdminAuth(request, env as any, 'INTERSHOP_AFFILIATE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (INTERSHOP_AFFILIATE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (INTERSHOP_AFFILIATE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -70,7 +70,7 @@ export async function handleAdminAffiliateRequest(
     const seg0 = subPathSegments[0] || '';
     const seg1 = subPathSegments[1] || '';
 
-    // 1. GET /api/admin/affiliate — Tổng quan KPI, danh sách partnerships, listings, settlements, active sellers & config
+    // 1. GET /api/admin/affiliate — KPI overview, partnerships, listings, settlements, active sellers & config
     if (method === 'GET' && !seg0) {
       const url = new URL(request.url);
       const statusFilter = (url.searchParams.get('status') || '').trim().toUpperCase();
@@ -84,7 +84,7 @@ export async function handleAdminAffiliateRequest(
         isAffiliateDirectSettlementEnabled(env.DB),
       ]);
 
-      // Selective projection: TUYỆT ĐỐI KHÔNG trả api_key_hash hay one_time_raw_key
+      // Selective projection: NEVER return api_key_hash or one_time_raw_key
       let pSql = `
         SELECT sap.id, sap.supplier_seller_id, sap.reseller_seller_id, sap.status,
                sap.api_key_prefix, sap.created_at, sap.updated_at, sap.revoked_at,
@@ -164,7 +164,7 @@ export async function handleAdminAffiliateRequest(
         }),
       ]);
 
-      // Bảo vệ kép: xóa sạch mọi trường nhạy cảm nếu mock/driver trả thừa
+      // Defense-in-depth: strip any sensitive fields if a mock/driver returns extra columns
       const partnerships = (partnershipsRes.results || []).map((row: any) => {
         const { api_key_hash: _h, one_time_raw_key: _r, ...safe } = row;
         return safe;
@@ -214,14 +214,14 @@ export async function handleAdminAffiliateRequest(
       );
     }
 
-    // 2. POST /api/admin/affiliate/partnerships — Admin tạo trực tiếp cặp liên kết giữa 2 gian hàng
+    // 2. POST /api/admin/affiliate/partnerships — Admin directly creates a partnership between 2 stores
     if (method === 'POST' && seg0 === 'partnerships' && !seg1) {
       const mConfig = await getMarketplaceConfig(env.DB);
       if (!mConfig.affiliate_enabled) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.',
+            error: 'Inter-shop reselling is currently disabled by an administrator.',
             code: 'AFFILIATE_DISABLED',
           }),
           { status: 403, headers: CORS_HEADERS }
@@ -235,14 +235,14 @@ export async function handleAdminAffiliateRequest(
 
       if (!supplierSellerId || !resellerSellerId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng chọn đầy đủ gian hàng nguồn (supplier_seller_id) và gian hàng bán lại (reseller_seller_id).' }),
+          JSON.stringify({ success: false, error: 'Please provide both the supplier store (supplier_seller_id) and reseller store (reseller_seller_id).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
       if (supplierSellerId === resellerSellerId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không thể tạo liên kết tự nối cùng một gian hàng (A → A).', code: 'SELF_PARTNERSHIP_FORBIDDEN' }),
+          JSON.stringify({ success: false, error: 'Cannot create a self-partnership linking the same store (A → A).', code: 'SELF_PARTNERSHIP_FORBIDDEN' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -260,7 +260,7 @@ export async function handleAdminAffiliateRequest(
 
       if (!supSeller || !resSeller) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Một trong hai gian hàng không tồn tại hoặc đã bị xóa.' }),
+          JSON.stringify({ success: false, error: 'One of the two stores does not exist or has been deleted.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -272,7 +272,7 @@ export async function handleAdminAffiliateRequest(
 
       if (existing && existing.status === 'APPROVED') {
         return new Response(
-          JSON.stringify({ success: false, error: 'Hai gian hàng này đã có liên kết đang hoạt động (APPROVED).', code: 'PARTNERSHIP_ALREADY_APPROVED' }),
+          JSON.stringify({ success: false, error: 'These two stores already have an active (APPROVED) partnership.', code: 'PARTNERSHIP_ALREADY_APPROVED' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -322,8 +322,8 @@ export async function handleAdminAffiliateRequest(
         JSON.stringify({
           success: true,
           message: autoApprove
-            ? `Đã tạo và kích hoạt liên kết ${supSeller.name} → ${resSeller.name}.`
-            : `Đã tạo liên kết chờ duyệt ${supSeller.name} → ${resSeller.name}.`,
+            ? `Created and activated partnership ${supSeller.name} → ${resSeller.name}.`
+            : `Created pending partnership ${supSeller.name} → ${resSeller.name}.`,
           partnership: {
             id: partnershipId,
             supplier_seller_id: supplierSellerId,
@@ -338,7 +338,7 @@ export async function handleAdminAffiliateRequest(
       );
     }
 
-    // 3. PATCH /api/admin/affiliate/partnerships/:id — Admin duyệt / tạm khóa / thu hồi / từ chối
+    // 3. PATCH /api/admin/affiliate/partnerships/:id — Admin approve / suspend / revoke / reject
     if (method === 'PATCH' && seg0 === 'partnerships' && seg1) {
       const partnershipId = seg1;
       const body = (await request.json().catch(() => ({}))) as any;
@@ -347,7 +347,7 @@ export async function handleAdminAffiliateRequest(
 
       if (!['APPROVED', 'SUSPENDED', 'REVOKED', 'REJECTED'].includes(nextStatus)) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Trạng thái hợp lệ chỉ gồm APPROVED, SUSPENDED, REVOKED, REJECTED.' }),
+          JSON.stringify({ success: false, error: 'Valid statuses are APPROVED, SUSPENDED, REVOKED, or REJECTED.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -359,7 +359,7 @@ export async function handleAdminAffiliateRequest(
 
       if (!partnership) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy cặp liên kết gian hàng này.' }),
+          JSON.stringify({ success: false, error: 'Store partnership not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -374,7 +374,7 @@ export async function handleAdminAffiliateRequest(
           return new Response(
             JSON.stringify({
               success: false,
-              error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.',
+              error: 'Inter-shop reselling is currently disabled by an administrator.',
               code: 'AFFILIATE_DISABLED',
             }),
             { status: 403, headers: CORS_HEADERS }
@@ -396,7 +396,7 @@ export async function handleAdminAffiliateRequest(
             .run();
         }
 
-        // Nếu khôi phục từ SUSPENDED: chỉ mở lại đúng các listing & seller_products bị tạm dừng bởi ADMIN_SUSPENDED thuộc partnership này
+        // When restoring from SUSPENDED: only reactivate listings & seller_products paused by ADMIN_SUSPENDED for this partnership
         if (partnership.status === 'SUSPENDED') {
           const pausedRes = await env.DB
             .prepare(`
@@ -511,7 +511,7 @@ export async function handleAdminAffiliateRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã cập nhật trạng thái liên kết sang ${nextStatus}.`,
+          message: `Updated partnership status to ${nextStatus}.`,
           partnership: {
             id: partnershipId,
             supplier_seller_id: partnership.supplier_seller_id,
@@ -525,7 +525,7 @@ export async function handleAdminAffiliateRequest(
       );
     }
 
-    // 4. PATCH /api/admin/affiliate/listings/:id — Admin chỉnh tự do biên lợi nhuận / giá / trạng thái listing
+    // 4. PATCH /api/admin/affiliate/listings/:id — Admin adjusts listing margin / price / status
     if (method === 'PATCH' && seg0 === 'listings' && seg1) {
       const listingId = seg1;
       const listing = await env.DB
@@ -546,7 +546,7 @@ export async function handleAdminAffiliateRequest(
 
       if (!listing) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm bán lại liên shop này.' }),
+          JSON.stringify({ success: false, error: 'Inter-shop affiliate listing not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -576,7 +576,7 @@ export async function handleAdminAffiliateRequest(
         const cand = String(body.status).trim().toUpperCase();
         if (!['ACTIVE', 'HIDDEN', 'SUPPLIER_DISABLED', 'OUT_OF_STOCK'].includes(cand)) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Trạng thái listing không hợp lệ.' }),
+            JSON.stringify({ success: false, error: 'Invalid listing status.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -671,7 +671,7 @@ export async function handleAdminAffiliateRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã cập nhật sản phẩm bán lại liên shop thành công.',
+          message: 'Updated inter-shop affiliate listing successfully.',
           listing: {
             id: listingId,
             reseller_product_id: listing.reseller_product_id,
@@ -691,7 +691,7 @@ export async function handleAdminAffiliateRequest(
       );
     }
 
-    // 5. POST /api/admin/affiliate/config — Bật/tắt chế độ đối soát trực tiếp liên shop
+    // 5. POST /api/admin/affiliate/config — Enable/disable inter-shop direct settlement mode
     if ((method === 'POST' || method === 'PUT') && seg0 === 'config' && !seg1) {
       const body = (await request.json().catch(() => ({}))) as any;
       if (typeof body.affiliate_direct_settlement_enabled !== 'boolean') {
@@ -699,7 +699,7 @@ export async function handleAdminAffiliateRequest(
           JSON.stringify({
             success: false,
             code: 'INVALID_AFFILIATE_DIRECT_SETTLEMENT_ENABLED',
-            error: 'Giá trị affiliate_direct_settlement_enabled phải là boolean.',
+            error: 'affiliate_direct_settlement_enabled must be a boolean.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -711,7 +711,7 @@ export async function handleAdminAffiliateRequest(
           JSON.stringify({
             success: false,
             code: currentRead.status === 'CORRUPT_DATA' ? 'CONFIG_CORRUPT_DATA' : 'CONFIG_READ_ERROR',
-            error: 'Không thể đọc cấu hình sàn TMĐT từ D1 (Fail-Closed).',
+            error: 'Unable to read marketplace configuration from D1 (Fail-Closed).',
           }),
           { status: 503, headers: CORS_HEADERS }
         );
@@ -767,8 +767,8 @@ export async function handleAdminAffiliateRequest(
         JSON.stringify({
           success: true,
           message: nextDirectEnabled
-            ? 'Đã bật chế độ đối soát trực tiếp liên shop.'
-            : 'Đã tắt chế độ đối soát trực tiếp liên shop.',
+            ? 'Enabled inter-shop direct settlement mode.'
+            : 'Disabled inter-shop direct settlement mode.',
           affiliate_direct_settlement_enabled: nextDirectEnabled,
           config: nextConfigObj,
         }),
@@ -778,7 +778,7 @@ export async function handleAdminAffiliateRequest(
 
     const seg2 = subPathSegments[2] || '';
 
-    // 6. POST /api/admin/affiliate/settlements/:id/void — Admin hủy (VOID) phiếu đối soát & hoàn hạn mức công nợ
+    // 6. POST /api/admin/affiliate/settlements/:id/void — Admin voids settlement voucher & restores credit limit
     if (method === 'POST' && seg0 === 'settlements' && seg1 && seg2 === 'void') {
       const body = (await request.json().catch(() => ({}))) as any;
       const reason = String(body.reason || '').trim();
@@ -809,7 +809,7 @@ export async function handleAdminAffiliateRequest(
       );
     }
 
-    // 7. POST /api/admin/affiliate/partners/:id/pause — Admin tạm dừng / mở lại đối soát công nợ cặp liên kết
+    // 7. POST /api/admin/affiliate/partners/:id/pause — Admin pauses / resumes partnership credit settlement
     if (method === 'POST' && (seg0 === 'partners' || seg0 === 'partnerships') && seg1 && seg2 === 'pause') {
       const body = (await request.json().catch(() => ({}))) as any;
       const rawPaused = body.settlement_paused ?? body.paused;
@@ -823,7 +823,7 @@ export async function handleAdminAffiliateRequest(
           JSON.stringify({
             success: false,
             code: 'INVALID_SETTLEMENT_PAUSED',
-            error: 'Giá trị settlement_paused phải là boolean.',
+            error: 'settlement_paused must be a boolean.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -836,7 +836,7 @@ export async function handleAdminAffiliateRequest(
 
       if (!existingPartnership) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy cặp liên kết gian hàng này.' }),
+          JSON.stringify({ success: false, error: 'Store partnership not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -861,8 +861,8 @@ export async function handleAdminAffiliateRequest(
         JSON.stringify({
           success: true,
           message: nextPaused
-            ? 'Đã tạm dừng đối soát công nợ cho cặp liên kết này.'
-            : 'Đã mở lại đối soát công nợ cho cặp liên kết này.',
+            ? 'Paused credit settlement for this partnership.'
+            : 'Resumed credit settlement for this partnership.',
           partnership: {
             id: seg1,
             supplier_seller_id: existingPartnership.supplier_seller_id,
@@ -874,13 +874,13 @@ export async function handleAdminAffiliateRequest(
       );
     }
 
-    return new Response(JSON.stringify({ success: false, error: 'Route quản trị liên shop không tồn tại.' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Admin affiliate route not found.' }), {
       status: 404,
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý API quản trị liên shop.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process admin affiliate API request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

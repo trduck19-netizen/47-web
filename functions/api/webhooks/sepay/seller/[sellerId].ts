@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId || !env.DB) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId hoặc D1 chưa sẵn sàng.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId or D1 is not ready.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -63,13 +63,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Database Cloudflare D1 chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
     if (!sellerId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã định danh gian hàng (sellerId).' }),
+        JSON.stringify({ success: false, error: 'Missing store identifier (sellerId).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -82,7 +82,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!cfg || !cfg.webhook_key_hash) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng chưa khởi tạo cấu hình Webhook SePay riêng.' }),
+        JSON.stringify({ success: false, error: 'Store has not configured a dedicated SePay Webhook.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -94,13 +94,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           sellerId,
           eventType: 'sepay_gateway_issue',
           webhookEventName: 'billing.sepay_gateway_issue',
-          title: 'Cổng Direct SePay đang bị khóa',
-          message: 'Webhook SePay vừa đẩy giao dịch về nhưng cổng SePay của gian hàng đang bị Quản trị viên tạm khóa.',
+          title: 'Direct SePay Gateway Locked',
+          message: 'SePay Webhook delivered a transaction, but this store\'s SePay gateway is temporarily locked by an administrator.',
           payloadData: { http_status: 403, reason: 'ADMIN_LOCKED' },
         });
       } catch {}
       return new Response(
-        JSON.stringify({ success: false, error: 'Cổng SePay riêng của gian hàng đang bị Quản trị viên tạm khóa.' }),
+        JSON.stringify({ success: false, error: 'Store dedicated SePay gateway is temporarily locked by an administrator.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -113,8 +113,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           sellerId,
           eventType: 'sepay_gateway_issue',
           webhookEventName: 'billing.sepay_gateway_issue',
-          title: 'Webhook Direct SePay bị giới hạn tần suất (429)',
-          message: `Phát hiện ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} lần sai khóa Webhook trong 1 giờ. Vui lòng xoay khóa Webhook mới trên trang Người bán.`,
+          title: 'Direct SePay Webhook Rate Limited (429)',
+          message: `Detected ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} invalid Webhook key attempts within 1 hour. Please rotate to a new Webhook key in Seller Portal.`,
           payloadData: { http_status: 429, retry_after_seconds: rateLimit.retryAfterSeconds },
         });
       } catch {}
@@ -123,7 +123,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'RATE_LIMITED',
           retry_after_seconds: rateLimit.retryAfterSeconds,
-          error: `Quá giới hạn ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} lần xác thực sai trong 1 giờ. Vui lòng thử lại sau ${rateLimit.retryAfterSeconds} giây hoặc xoay khóa Webhook mới.`,
+          error: `Exceeded ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} failed authentication attempts within 1 hour. Please retry in ${rateLimit.retryAfterSeconds} seconds or rotate your Webhook key.`,
           seller_id: sellerId,
         }),
         {
@@ -136,21 +136,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Chặn truyền api_key/key qua URL query string vì dễ rò rỉ trong access log & proxy logs
+    // Reject api_key/key in URL query string to prevent leakage in access & proxy logs
     const url = new URL(request.url);
     if (url.searchParams.has('api_key') || url.searchParams.has('apiKey') || url.searchParams.has('key')) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'QUERY_KEY_FORBIDDEN',
-          error: 'Xác thực Webhook qua tham số URL (?api_key=...) bị cấm để tránh lộ log. Vui lòng truyền khóa qua Header Authorization hoặc X-Api-Key.',
+          error: 'Webhook authentication via URL query parameter (?api_key=...) is prohibited to prevent log exposure. Pass the key via Authorization or X-Api-Key header.',
           seller_id: sellerId,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Giới hạn kích thước JSON body 64 KB trước khi parse (chống memory DoS)
+    // Enforce 64 KB JSON body size limit before parsing (memory DoS protection)
     const bodyRead = await readJsonBodyWithLimit<any>(request, 65536);
     if (!bodyRead.ok) {
       return new Response(
@@ -199,7 +199,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const isAuthorized = Boolean(incomingHash && timingSafeEqualStr(incomingHash, cfg.webhook_key_hash));
 
     if (!isAuthorized) {
-      // Chỉ tăng bộ đếm rate-limit, KHÔNG ghi payload giả mạo chưa xác thực vào seller_sepay_transactions (chống D1 write-amplification DoS)
+      // Only increment rate-limit counter; NEVER write unauthenticated spoofed payloads to seller_sepay_transactions (D1 write-amplification DoS protection)
       const nowIso = new Date().toISOString();
       if (!rateLimit.windowActive || Number(cfg.unauth_fail_count_1h || 0) <= 0) {
         await env.DB.prepare(`
@@ -227,7 +227,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Unauthorized: Khóa xác thực Webhook SePay của gian hàng không hợp lệ.',
+          error: 'Unauthorized: Invalid store SePay Webhook authentication key.',
           seller_id: sellerId,
         }),
         { status: 401, headers: CORS_HEADERS }
@@ -252,7 +252,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_INACTIVE',
-          error: 'Cổng SePay trực tiếp của gian hàng hiện đang tắt.',
+          error: 'Store Direct SePay gateway is currently disabled.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -260,14 +260,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (transferType !== 'in' || amount <= 0) {
       return new Response(
-        JSON.stringify({ success: true, message: 'Bỏ qua giao dịch tiền ra hoặc số tiền <= 0.' }),
+        JSON.stringify({ success: true, message: 'Ignored outgoing transaction or amount <= 0.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     if (!transactionId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã định danh giao dịch (transaction_id).' }),
+        JSON.stringify({ success: false, error: 'Missing transaction identifier (transaction_id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -287,7 +287,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Seller SePay Webhook error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý Webhook SePay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing store SePay Webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

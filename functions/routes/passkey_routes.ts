@@ -1,5 +1,5 @@
 /**
- * WebAuthn Passkeys HTTP Routes (Chặng 3 Đợt 3.2)
+ * WebAuthn Passkeys HTTP Routes (Phase 3 Wave 3.2)
  * - POST /api/auth/passkey/register/options (Auth required, non-Admin, non-User-AI-Key)
  * - POST /api/auth/passkey/register/verify
  * - GET  /api/auth/passkey/list
@@ -87,7 +87,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
     const authenticatorData = String(body.authenticatorData || body.response?.authenticatorData || '').trim();
     const signature = String(body.signature || body.response?.signature || '').trim();
     if (!credentialId || !clientDataJSON || !authenticatorData || !signature) {
-      return jsonRes({ success: false, code: 'MISSING_WEBAUTHN_FIELDS', error: 'Thiếu dữ liệu xác thực Passkey.' }, 400);
+      return jsonRes({ success: false, code: 'MISSING_WEBAUTHN_FIELDS', error: 'Missing Passkey authentication data.' }, 400);
     }
 
     const clientCheck = await verifyWebAuthnClientData({
@@ -96,34 +96,34 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       expectedOrigin,
     });
     if (!clientCheck.ok || !clientCheck.challenge || !clientCheck.clientDataBytes) {
-      return jsonRes({ success: false, code: clientCheck.error || 'INVALID_CLIENT_DATA', error: 'Dữ liệu clientDataJSON không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: clientCheck.error || 'INVALID_CLIENT_DATA', error: 'Invalid clientDataJSON payload.' }, 400);
     }
 
     const passkey = await db.prepare('SELECT * FROM member_passkeys WHERE credential_id = ? LIMIT 1')
       .bind(credentialId)
       .first<MemberPasskeyRow>();
     if (!passkey) {
-      return jsonRes({ success: false, code: 'PASSKEY_NOT_FOUND', error: 'Passkey không tồn tại.' }, 401);
+      return jsonRes({ success: false, code: 'PASSKEY_NOT_FOUND', error: 'Passkey not found.' }, 401);
     }
 
     const member = await db.prepare('SELECT * FROM members WHERE id = ? LIMIT 1')
       .bind(passkey.member_id)
       .first<any>();
     if (!member) {
-      return jsonRes({ success: false, code: 'MEMBER_NOT_FOUND', error: 'Tài khoản không tồn tại.' }, 401);
+      return jsonRes({ success: false, code: 'MEMBER_NOT_FOUND', error: 'Account not found.' }, 401);
     }
     if (isAdminRoleBlockedForPasskey(member.role)) {
       return jsonRes(
         {
           success: false,
           code: 'PASSKEY_ADMIN_LOGIN_FORBIDDEN',
-          error: 'Tài khoản quản trị bắt buộc đăng nhập mật khẩu + Turnstile, không hỗ trợ Passkey.',
+          error: 'Admin accounts require password + Turnstile login and do not support Passkeys.',
         },
         403
       );
     }
     if (String(member.status || '').toUpperCase() === 'BANNED') {
-      return jsonRes({ success: false, code: 'ACCOUNT_BANNED', error: 'Tài khoản đã bị khóa.' }, 403);
+      return jsonRes({ success: false, code: 'ACCOUNT_BANNED', error: 'Account is banned.' }, 403);
     }
 
     const consumed = await consumeWebAuthnChallengeAtomic({
@@ -133,7 +133,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       memberId: String(member.id),
     });
     if (!consumed.ok) {
-      return jsonRes({ success: false, code: 'CHALLENGE_INVALID_OR_EXPIRED', error: 'Thử thách Passkey đã hết hạn hoặc đã sử dụng.' }, 401);
+      return jsonRes({ success: false, code: 'CHALLENGE_INVALID_OR_EXPIRED', error: 'Passkey challenge has expired or was already used.' }, 401);
     }
 
     const verifyRes = await verifyWebAuthnAssertionSignature({
@@ -146,7 +146,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       previousSignCount: Number(passkey.sign_count || 0),
     });
     if (!verifyRes.ok) {
-      return jsonRes({ success: false, code: verifyRes.error || 'PASSKEY_VERIFY_FAILED', error: 'Xác thực chữ ký Passkey thất bại.' }, 401);
+      return jsonRes({ success: false, code: verifyRes.error || 'PASSKEY_VERIFY_FAILED', error: 'Passkey signature verification failed.' }, 401);
     }
 
     const secret = getSigningSecret(env);
@@ -184,23 +184,23 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
   const bearer = getBearer(request);
   if (bearer.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
     return jsonRes(
-      { success: false, code: 'USER_API_KEY_FORBIDDEN', error: 'Khóa API cá nhân không được phép quản lý Passkey.' },
+      { success: false, code: 'USER_API_KEY_FORBIDDEN', error: 'Personal API keys are not allowed to manage Passkeys.' },
       403
     );
   }
   const auth = await authenticateCaller(db, bearer, env.JWT_SECRET);
   if (!auth.authenticated || !auth.member) {
-    return jsonRes({ success: false, code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập để quản lý Passkey.' }, 401);
+    return jsonRes({ success: false, code: 'UNAUTHORIZED', error: 'Please sign in to manage Passkeys.' }, 401);
   }
   if (auth.authSource === 'USER_API_KEY' || (auth as any).authType === 'USER_AI_KEY') {
     return jsonRes(
-      { success: false, code: 'USER_API_KEY_FORBIDDEN', error: 'Khóa API cá nhân không được phép quản lý Passkey.' },
+      { success: false, code: 'USER_API_KEY_FORBIDDEN', error: 'Personal API keys are not allowed to manage Passkeys.' },
       403
     );
   }
   if (isAdminRoleBlockedForPasskey(auth.member.role)) {
     return jsonRes(
-      { success: false, code: 'PASSKEY_ADMIN_LOGIN_FORBIDDEN', error: 'Tài khoản quản trị không hỗ trợ đăng ký Passkey.' },
+      { success: false, code: 'PASSKEY_ADMIN_LOGIN_FORBIDDEN', error: 'Admin accounts do not support Passkey registration.' },
       403
     );
   }
@@ -261,7 +261,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       : [];
 
     if (!credentialId || !publicKeySpkiB64 || !clientDataJSON || !authenticatorData) {
-      return jsonRes({ success: false, code: 'MISSING_PASSKEY_DATA', error: 'Thiếu thông tin đăng ký Passkey (bao gồm authenticatorData).' }, 400);
+      return jsonRes({ success: false, code: 'MISSING_PASSKEY_DATA', error: 'Missing Passkey registration data (including authenticatorData).' }, 400);
     }
     const authDataCheck = await verifyWebAuthnRegistrationAuthenticatorData({
       authenticatorDataB64: authenticatorData,
@@ -273,7 +273,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
         {
           success: false,
           code: authDataCheck.error || 'INVALID_AUTHENTICATOR_DATA',
-          error: 'authenticatorData đăng ký Passkey không hợp lệ hoặc sai RP ID / cờ UP+AT / credentialId.',
+          error: 'Invalid Passkey registration authenticatorData (RP ID / UP+AT flags / credentialId mismatch).',
         },
         400
       );
@@ -284,7 +284,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       expectedOrigin,
     });
     if (!clientCheck.ok || !clientCheck.challenge) {
-      return jsonRes({ success: false, code: clientCheck.error || 'INVALID_CLIENT_DATA', error: 'clientDataJSON đăng ký Passkey không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: clientCheck.error || 'INVALID_CLIENT_DATA', error: 'Invalid Passkey registration clientDataJSON.' }, 400);
     }
 
     const consumed = await consumeWebAuthnChallengeAtomic({
@@ -294,13 +294,13 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       memberId,
     });
     if (!consumed.ok) {
-      return jsonRes({ success: false, code: 'CHALLENGE_INVALID_OR_EXPIRED', error: 'Thử thách đăng ký Passkey đã hết hạn hoặc đã dùng.' }, 400);
+      return jsonRes({ success: false, code: 'CHALLENGE_INVALID_OR_EXPIRED', error: 'Passkey registration challenge has expired or was already used.' }, 400);
     }
 
     try {
       await importWebAuthnSpkiPublicKey(publicKeySpkiB64, alg);
     } catch {
-      return jsonRes({ success: false, code: 'INVALID_PUBLIC_KEY', error: 'Khóa công khai SPKI Passkey không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_PUBLIC_KEY', error: 'Invalid Passkey SPKI public key.' }, 400);
     }
 
     const pkId = `pk_${Date.now()}_${randomBase64Url(6)}`;
@@ -314,7 +314,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
         .bind(pkId, memberId, credentialId, publicKeySpkiB64, alg, initialSignCount, JSON.stringify(transports), label, nowIso)
         .run();
     } catch {
-      return jsonRes({ success: false, code: 'CREDENTIAL_ALREADY_REGISTERED', error: 'Passkey này đã được đăng ký trước đó.' }, 409);
+      return jsonRes({ success: false, code: 'CREDENTIAL_ALREADY_REGISTERED', error: 'This Passkey has already been registered.' }, 409);
     }
 
     return jsonRes({ success: true, passkey: { id: pkId, credential_id: credentialId, label, alg, sign_count: initialSignCount, created_at: nowIso } }, 201);
@@ -327,7 +327,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       .bind(pkId, memberId)
       .run();
     if (Number(res?.meta?.changes ?? res?.changes ?? 0) === 0) {
-      return jsonRes({ success: false, error: 'Không tìm thấy Passkey.' }, 404);
+      return jsonRes({ success: false, error: 'Passkey not found.' }, 404);
     }
     return jsonRes({ success: true, deleted_id: pkId });
   }

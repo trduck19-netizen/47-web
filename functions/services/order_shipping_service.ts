@@ -41,9 +41,9 @@ export const MONOTONIC_SHIPPING_RANK: Record<string, number> = {
 };
 
 const CARRIER_DISPLAY_NAMES: Record<CarrierCode, string> = {
-  GHTK: 'Giao Hàng Tiết Kiệm (GHTK)',
-  GHN: 'Giao Hàng Nhanh (GHN)',
-  VTP: 'Viettel Post (Bưu Chính Viettel)',
+  GHTK: 'Giao Hang Tiet Kiem (GHTK)',
+  GHN: 'Giao Hang Nhanh (GHN)',
+  VTP: 'Viettel Post (VTP)',
 };
 
 export interface ShipCreateOpState {
@@ -187,12 +187,12 @@ export async function resolveOrderForShipping(
       carrierCode,
       carrierLabel: carrierRaw || CARRIER_DISPLAY_NAMES[carrierCode],
       trackingCode,
-      recipientName: String(pRow.customer_name || pRow.buyer_email || 'Khách hàng').trim(),
+      recipientName: String(pRow.customer_name || pRow.buyer_email || 'Customer').trim(),
       recipientPhone: String(pRow.customer_phone || '').trim(),
       recipientAddress: String(pRow.shipping_address || '').trim(),
       shippingNote: String(pRow.shipping_notes || '').trim(),
       shippingFee,
-      productTitle: String(pRow.product_title || 'Sản phẩm'),
+      productTitle: String(pRow.product_title || 'Product'),
       quantity: Math.max(1, Number(pRow.quantity || 1)),
       amount: amountNum,
       normalizedAdminOrder: {
@@ -200,7 +200,7 @@ export async function resolveOrderForShipping(
         orderCode: String(pRow.order_code || pRow.id),
         orderSource: 'PLATFORM',
         memberId: String(pRow.member_id || pRow.user_id || ''),
-        buyerName: String(pRow.customer_name || pRow.buyer_email || 'Khách hàng'),
+        buyerName: String(pRow.customer_name || pRow.buyer_email || 'Customer'),
         buyerEmail: String(pRow.buyer_email || pRow.customer_email || ''),
         buyerPhone: String(pRow.customer_phone || ''),
         shippingName: String(pRow.customer_name || ''),
@@ -317,7 +317,7 @@ export async function resolveOrderForShipping(
   const carrierRaw = String(sRow.shipping_carrier || 'GHTK').trim();
   const carrierCode = normalizeCarrierCode(carrierRaw);
   const trackingCode = String(sRow.tracking_code || '').trim();
-  const recipientName = String(meta.recipient_name || sRow.buyer_name || sRow.buyer_email || 'Khách hàng').trim();
+  const recipientName = String(meta.recipient_name || sRow.buyer_name || sRow.buyer_email || 'Customer').trim();
   const recipientPhone = String(meta.recipient_phone || '').trim();
   const recipientAddress = String(sRow.shipping_address || '').trim();
   const shippingNote = String(meta.shipping_note || sRow.fulfillment_note || sRow.buyer_note || '').trim();
@@ -347,7 +347,7 @@ export async function resolveOrderForShipping(
     recipientAddress,
     shippingNote,
     shippingFee,
-    productTitle: String(sRow.product_name || 'Sản phẩm'),
+    productTitle: String(sRow.product_name || 'Product'),
     quantity: 1,
     amount: amountNum,
     ambiguousPhysicalChildCount,
@@ -404,7 +404,7 @@ export function checkOrderAccess(ctx: ResolvedPhysicalOrderContext, caller: Ship
       body: {
         success: false,
         error_code: 'SHIPMENT_UNAUTHORIZED',
-        error: 'Vui lòng đăng nhập để tra cứu hoặc khởi tạo vận đơn của đơn hàng này.',
+        error: 'Please sign in to view or create a shipment for this order.',
         error_en: 'Please sign in to inspect or create shipment for this order.',
       },
     };
@@ -414,7 +414,7 @@ export function checkOrderAccess(ctx: ResolvedPhysicalOrderContext, caller: Ship
     body: {
       success: false,
       error_code: 'SHIPMENT_FORBIDDEN',
-      error: 'Bạn không có quyền truy cập vận đơn của đơn hàng này.',
+      error: 'You do not have permission to access this order shipment.',
       error_en: 'You do not have permission to access this order shipment.',
     },
   };
@@ -483,9 +483,9 @@ function buildShipmentPayload(
     if (timeline.length === 0) {
       timeline = [
         {
-          title: 'Đã gắn mã vận đơn',
+          title: 'Tracking Code Attached',
           title_en: 'Waybill Assigned',
-          description: `Mã vận đơn ${confirmedTracking} (${carrierCode}).`,
+          description: `Tracking code ${confirmedTracking} (${carrierCode}).`,
           description_en: `Waybill ${confirmedTracking} (${carrierCode}).`,
           timestamp: shipRow?.updated_at || ctx.normalizedAdminOrder.createdAt,
           completed: true,
@@ -502,18 +502,18 @@ function buildShipmentPayload(
     if (!isDetachedCancelledRow || timeline.length === 0) {
       timeline = [
         {
-          title: 'Đã tiếp nhận đơn hàng — Chờ tạo vận đơn',
+          title: 'Order Confirmed — Pending Shipment Creation',
           title_en: 'Order Confirmed — Awaiting Waybill Creation',
           description:
             shipmentState === 'TIMEOUT_UNVERIFIED'
-              ? 'Yêu cầu tạo vận đơn sang hãng bị quá thời gian phản hồi. Hệ thống đang chờ đối soát hoặc cập nhật từ kho vận.'
+              ? 'Carrier shipment creation timed out. Awaiting reconciliation or fulfillment update.'
               : shipmentState === 'CARRIER_NOT_CONFIGURED'
-                ? 'Đơn hàng đã thanh toán và lưu địa chỉ giao nhận. Kho vận sẽ tạo vận đơn và cập nhật mã vận đơn hãng sau khi cấu hình cổng bưu chính.'
+                ? 'Order paid and shipping address saved. Fulfillment will create the waybill once carrier integration is configured.'
                 : shipmentState === 'CARRIER_ERROR'
-                  ? 'Tạm thời chưa tạo được vận đơn tự động từ hãng. Đơn hàng vẫn được bảo lưu để kho vận thử lại hoặc cấp mã vận đơn.'
+                  ? 'Automatic carrier waybill creation failed temporarily. Order is retained for fulfillment retry or manual tracking.'
                   : isDetachedCancelledRow
-                    ? 'Vận đơn trước đó đã bị hủy. Đơn hàng đang chờ tạo mã vận đơn thay thế.'
-                    : 'Đơn hàng đã được xác nhận. Đang chờ hệ thống kho vận khởi tạo vận đơn chính thức với hãng vận chuyển.',
+                    ? 'Previous shipment was cancelled. Order is awaiting a replacement waybill.'
+                    : 'Order confirmed. Waiting for fulfillment to create an official carrier waybill.',
           description_en:
             isDetachedCancelledRow
               ? 'The previous waybill was cancelled. Awaiting a replacement waybill.'
@@ -573,7 +573,7 @@ export async function getOrderShipmentStateAuthoritative(
       body: {
         success: false,
         error_code: 'SHIPMENT_UNAUTHORIZED',
-        error: 'Vui lòng đăng nhập để tra cứu vận đơn của đơn hàng này.',
+        error: 'Please sign in to track this order shipment.',
         error_en: 'Please sign in to inspect shipment details for this order.',
       },
     };
@@ -586,7 +586,7 @@ export async function getOrderShipmentStateAuthoritative(
       body: {
         success: false,
         error_code: 'ORDER_NOT_FOUND',
-        error: `Không tìm thấy đơn hàng "${targetId}".`,
+        error: `Order "${targetId}" not found.`,
         error_en: `Order "${targetId}" was not found.`,
       },
     };
@@ -661,7 +661,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'INVALID_SHIPMENT_OP_ID',
-        error: 'Bắt buộc cung cấp shipment_op_id hợp lệ (8–128 ký tự) để chống tạo trùng vận đơn.',
+        error: 'A valid shipment_op_id (8–128 characters) is required to prevent duplicate waybills.',
         error_en: 'A valid shipment_op_id (8–128 chars) is required to prevent duplicate shipments.',
       },
     };
@@ -673,7 +673,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'SHIPMENT_UNAUTHORIZED',
-        error: 'Vui lòng đăng nhập để khởi tạo vận đơn cho đơn hàng này.',
+        error: 'Please sign in to create a shipment for this order.',
         error_en: 'Please sign in to create a shipment for this order.',
       },
     };
@@ -686,7 +686,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'ORDER_NOT_FOUND',
-        error: `Không tìm thấy đơn hàng "${params.targetId}".`,
+        error: `Order "${params.targetId}" not found.`,
         error_en: `Order "${params.targetId}" was not found.`,
       },
     };
@@ -701,7 +701,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'AMBIGUOUS_PARENT_SHIPMENT_TARGET',
-        error: `Đơn tổng có ${ctx.ambiguousPhysicalChildCount} kiện vật lý. Vui lòng truyền mã đơn con cụ thể thay vì mã đơn tổng.`,
+        error: `Parent order has ${ctx.ambiguousPhysicalChildCount} physical child parcels. Please specify the child order ID instead of the parent order ID.`,
         error_en: `Parent order has ${ctx.ambiguousPhysicalChildCount} physical child shipments. Specify a child order ID instead.`,
       },
     };
@@ -713,7 +713,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'NOT_PHYSICAL_ORDER',
-        error: 'Đơn hàng kỹ thuật số không tạo vận đơn bưu chính.',
+        error: 'Digital orders do not support physical postal shipments.',
         error_en: 'Digital orders do not create physical carrier waybills.',
       },
     };
@@ -725,7 +725,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'ORDER_NOT_ELIGIBLE_FOR_SHIPMENT',
-        error: `Đơn hàng #${ctx.orderCode} đang ở trạng thái "${ctx.rawStatus}" nên chưa thể đẩy sang hãng vận chuyển.`,
+        error: `Order #${ctx.orderCode} is in status "${ctx.rawStatus}" and cannot be dispatched to a carrier yet.`,
         error_en: `Order #${ctx.orderCode} is in status "${ctx.rawStatus}" and cannot be dispatched yet.`,
       },
     };
@@ -737,7 +737,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       body: {
         success: false,
         error_code: 'MISSING_RECIPIENT_SHIPPING_INFO',
-        error: 'Đơn hàng thiếu họ tên, số điện thoại hoặc địa chỉ nhận hàng nên không thể tạo vận đơn.',
+        error: 'Order is missing recipient name, phone number, or shipping address.',
         error_en: 'Order is missing recipient name, phone, or delivery address.',
       },
     };
@@ -793,7 +793,7 @@ export async function createOrderCarrierShipmentAuthoritative(
           error_code: 'SHIPMENT_CREATE_IN_PROGRESS',
           shipment: buildShipmentPayload(ctx, null, existingOpState),
           order: ctx.normalizedAdminOrder,
-          error: 'Đang có yêu cầu tạo vận đơn đang xử lý cho đơn hàng này. Vui lòng đối soát trạng thái trước khi gửi lại.',
+          error: 'A shipment creation request is already in progress for this order. Please reconcile status before retrying.',
           error_en: 'A shipment creation request is already in flight for this order. Reconcile status before retrying.',
         },
       };
@@ -814,7 +814,7 @@ export async function createOrderCarrierShipmentAuthoritative(
           error_code: 'SHIPMENT_RECHECK_REQUIRED',
           shipment: buildShipmentPayload(ctx, null, existingOpState),
           order: ctx.normalizedAdminOrder,
-          error: 'Lần gọi hãng trước bị quá thời gian phản hồi. Vui lòng đối soát trạng thái đơn hàng trước khi yêu cầu tạo lại để tránh trùng kiện.',
+          error: 'Previous carrier call timed out. Please check carrier status before recreating to avoid duplicate parcels.',
           error_en: 'Previous carrier call timed out. Please reconcile order shipment status first before retrying to avoid duplicate parcels.',
         },
       };
@@ -903,7 +903,7 @@ export async function createOrderCarrierShipmentAuthoritative(
         error_code: 'SHIPMENT_CREATE_IN_PROGRESS',
         shipment: buildShipmentPayload(ctx, null, latestOp),
         order: ctx.normalizedAdminOrder,
-        error: 'Yêu cầu tạo vận đơn đang được thực thi ở một phiên khác.',
+        error: 'Shipment creation is currently being processed by another session.',
         error_en: 'Shipment creation is currently being processed by another request.',
       },
     };
@@ -963,7 +963,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       carrier: chosenCarrier,
       tracking_code: null,
       error_code: liveRes.code || 'CARRIER_WAYBILL_FAILED',
-      error_message: liveRes.error || 'Không thể tạo vận đơn tự động qua hãng.',
+      error_message: liveRes.error || 'Failed to create automatic carrier shipment.',
       lease_expires_at: null,
       updated_at: settleIso,
     };
@@ -1033,9 +1033,9 @@ export async function createOrderCarrierShipmentAuthoritative(
   };
   const initialTimeline = [
     {
-      title: 'Đã tạo vận đơn hãng vận chuyển',
+      title: 'Carrier Waybill Created',
       title_en: 'Carrier Waybill Created',
-      description: `Mã vận đơn ${confirmedTracking} (${chosenCarrier} — ${liveRes.source || `LIVE_${chosenCarrier}_API`}). Đang chờ bưu tá lấy hàng.`,
+      description: `Tracking code ${confirmedTracking} (${chosenCarrier} — ${liveRes.source || `LIVE_${chosenCarrier}_API`}). Awaiting courier pickup.`,
       description_en: `Waybill ${confirmedTracking} (${chosenCarrier}). Awaiting courier pickup.`,
       timestamp: settleIso,
       completed: true,
@@ -1148,7 +1148,7 @@ export async function createOrderCarrierShipmentAuthoritative(
           waybillCreated: true,
           shipment: buildShipmentPayload(convergedCtx, latestShip, latestOp),
           order: convergedCtx.normalizedAdminOrder,
-          message: `Đơn #${convergedCtx.orderCode} đã có mã vận đơn hợp lệ ${latestShip.tracking_code}.`,
+          message: `Order #${convergedCtx.orderCode} already has a valid tracking code ${latestShip.tracking_code}.`,
           message_en: `Order #${convergedCtx.orderCode} already has confirmed waybill ${latestShip.tracking_code}.`,
         },
       };
@@ -1161,7 +1161,7 @@ export async function createOrderCarrierShipmentAuthoritative(
         code: 'SHIPMENT_CREATE_LEASE_LOST',
         error_code: 'SHIPMENT_CREATE_LEASE_LOST',
         shipment: buildShipmentPayload(latestCtx || ctx, latestShip, latestOp),
-        error: 'Phiên tạo vận đơn vừa mất quyền giữ khóa do yêu cầu đồng thời khác. Vui lòng kiểm tra lại vận đơn.',
+        error: 'Shipment creation session lost its lease due to a concurrent request. Please verify shipment status.',
         error_en: 'Waybill creation lease was superseded by a concurrent request. Please re-check shipment status.',
       },
     };
@@ -1182,7 +1182,7 @@ export async function createOrderCarrierShipmentAuthoritative(
       source: liveRes.source || `LIVE_${chosenCarrier}_API`,
       shipment: buildShipmentPayload(finalCtx, freshShip, confirmedOp),
       order: finalCtx.normalizedAdminOrder,
-      message: `Đã tạo mã vận đơn ${confirmedTracking} (${chosenCarrier}) thành công.`,
+      message: `Created tracking code ${confirmedTracking} (${chosenCarrier}) successfully.`,
       message_en: `Created carrier waybill ${confirmedTracking} (${chosenCarrier}) successfully.`,
     },
   };
@@ -1215,7 +1215,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'MISSING_ORDER_ID',
         rollback_confirmed: true,
-        error: 'Thiếu mã đơn hàng (:id).',
+        error: 'Missing order ID (:id).',
         error_en: 'Missing order ID (:id).',
       },
     };
@@ -1229,7 +1229,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'INVALID_SHIPPING_OP_ID',
         rollback_confirmed: true,
-        error: 'Bắt buộc cung cấp shipping_op_id hợp lệ (8–128 ký tự).',
+        error: 'A valid shipping_op_id (8–128 characters) is required.',
         error_en: 'A valid shipping_op_id (8–128 chars) is required.',
       },
     };
@@ -1243,7 +1243,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'ORDER_NOT_FOUND',
         rollback_confirmed: true,
-        error: `Không tìm thấy đơn hàng "${cleanTarget}".`,
+        error: `Order "${cleanTarget}" not found.`,
         error_en: `Order "${cleanTarget}" was not found.`,
       },
     };
@@ -1256,7 +1256,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'AMBIGUOUS_PARENT_SHIPMENT_TARGET',
         rollback_confirmed: true,
-        error: `Đơn tổng có ${ctx.ambiguousPhysicalChildCount} đơn con vật lý. Vui lòng cập nhật vận đơn trên từng mã đơn con riêng lẻ.`,
+        error: `Parent order has ${ctx.ambiguousPhysicalChildCount} physical child orders. Please update shipping on each child order individually.`,
         error_en: `Parent order contains ${ctx.ambiguousPhysicalChildCount} physical child orders. Update shipping on each child order individually.`,
       },
     };
@@ -1269,7 +1269,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'NOT_PHYSICAL_ORDER',
         rollback_confirmed: true,
-        error: `Đơn hàng #${ctx.orderCode} là hàng kỹ thuật số nên không cập nhật vận đơn vật lý.`,
+        error: `Order #${ctx.orderCode} is a digital product and does not accept physical shipment updates.`,
         error_en: `Order #${ctx.orderCode} is a digital order and does not use physical shipping.`,
       },
     };
@@ -1285,7 +1285,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'ORDER_STATUS_NOT_SHIPPABLE',
         rollback_confirmed: true,
-        error: `Đơn hàng #${ctx.orderCode} đang ở trạng thái "${ctx.rawStatus}" nên không thể cập nhật vận đơn.`,
+        error: `Order #${ctx.orderCode} is in status "${ctx.rawStatus}" and cannot update shipment status.`,
         error_en: `Order #${ctx.orderCode} is in status "${ctx.rawStatus}" and cannot update shipping.`,
       },
     };
@@ -1299,7 +1299,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'INVALID_SHIPPING_STATUS',
         rollback_confirmed: true,
-        error: `Trạng thái vận chuyển "${targetStatus}" không hợp lệ.`,
+        error: `Invalid shipping status "${targetStatus}".`,
         error_en: `Shipping status "${targetStatus}" is invalid.`,
       },
     };
@@ -1313,7 +1313,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'TRACKING_CODE_REQUIRED',
         rollback_confirmed: true,
-        error: 'Vui lòng nhập Mã Vận Đơn hợp lệ (tối thiểu 3 ký tự) khi chuyển sang Đang Giao Hàng hoặc Đã Giao.',
+        error: 'Please enter a valid tracking code (at least 3 characters) when marking In Transit or Delivered.',
         error_en: 'Please enter a valid tracking code (at least 3 characters) when setting status to Shipping or Delivered.',
       },
     };
@@ -1326,7 +1326,7 @@ export async function updateAdminOrderShippingAuthoritative(
         success: false,
         error_code: 'INVALID_TRACKING_CODE_FORMAT',
         rollback_confirmed: true,
-        error: 'Mã vận đơn chỉ được chứa chữ cái, chữ số và các ký tự . _ - (3–64 ký tự).',
+        error: 'Tracking code may only contain letters, digits, and . _ - (3–64 characters).',
         error_en: 'Tracking code may only contain letters, digits, and . _ - (3–64 characters).',
       },
     };
@@ -1355,7 +1355,7 @@ export async function updateAdminOrderShippingAuthoritative(
             success: false,
             error_code: 'SHIPPING_OP_ID_PAYLOAD_MISMATCH',
             rollback_confirmed: true,
-            error: 'Định danh shipping_op_id đã gắn với dữ liệu cập nhật khác.',
+            error: 'shipping_op_id is already associated with a different update payload.',
             error_en: 'This shipping_op_id was already used with a different payload.',
           },
         };
@@ -1371,7 +1371,7 @@ export async function updateAdminOrderShippingAuthoritative(
           idempotent_replay: true,
           order: ctx.normalizedAdminOrder,
           shipment: buildShipmentPayload(ctx, shipRow, opState),
-          message: `Đã xác nhận lưu vận đơn cho #${ctx.orderCode}.`,
+          message: `Shipment update confirmed for #${ctx.orderCode}.`,
           message_en: `Shipping tracking update for #${ctx.orderCode} is confirmed.`,
         },
       };
@@ -1433,7 +1433,7 @@ export async function updateAdminOrderShippingAuthoritative(
         currentOrder: ctx.normalizedAdminOrder,
         current_order: ctx.normalizedAdminOrder,
         current_shipment: buildShipmentPayload(ctx, existingShipRow, opState),
-        error: `Trạng thái đơn #${ctx.orderCode} trên máy chủ đã tiến lên "${existingShipRow?.current_status || ctx.normalizedStatus}" (từ webhook hãng hoặc phiên khác). Không ghi đè lùi về "${targetStatus}".`,
+        error: `Order #${ctx.orderCode} status already advanced to "${existingShipRow?.current_status || ctx.normalizedStatus}" (via carrier webhook or another session). Refusing to regress to "${targetStatus}".`,
         error_en: `Order #${ctx.orderCode} has already advanced to "${existingShipRow?.current_status || ctx.normalizedStatus}" on the server (via carrier webhook or another session). Refusing stale update to "${targetStatus}".`,
       },
     };
@@ -1470,13 +1470,13 @@ export async function updateAdminOrderShippingAuthoritative(
     event_key: `admin_manual:${cleanOpId}`,
     title:
       targetStatus === 'DELIVERED'
-        ? 'Quản trị viên xác nhận Đã Giao Hàng'
+        ? 'Administrator confirmed Delivered'
         : targetStatus === 'CANCELLED'
-          ? 'Quản trị viên hủy vận đơn'
+          ? 'Administrator cancelled shipment'
           : targetStatus === 'SHIPPING'
-            ? `Cập nhật mã vận đơn: ${cleanTracking}`
-            : 'Cập nhật chuẩn bị hàng',
-    description: `${cleanCarrierLabel}${cleanTracking ? ` • Mã vận đơn: ${cleanTracking}` : ''}${cleanNote ? ` • Ghi chú: ${cleanNote}` : ''}`,
+            ? `Tracking code updated: ${cleanTracking}`
+            : 'Order preparation updated',
+    description: `${cleanCarrierLabel}${cleanTracking ? ` • Tracking: ${cleanTracking}` : ''}${cleanNote ? ` • Note: ${cleanNote}` : ''}`,
     timestamp: nowIso,
     completed: true,
     current: true,
@@ -1573,9 +1573,9 @@ export async function updateAdminOrderShippingAuthoritative(
           ctx.orderId,
           normalizedCarrier,
           cleanTracking,
-          ctx.recipientName || 'Khách hàng',
+          ctx.recipientName || 'Customer',
           ctx.recipientPhone || '0000000000',
-          ctx.recipientAddress || 'Việt Nam',
+          ctx.recipientAddress || 'Vietnam',
           500 * Math.max(1, ctx.quantity),
           ctx.shippingFee,
           mappedShipRowStatus,
@@ -1746,7 +1746,7 @@ export async function updateAdminOrderShippingAuthoritative(
           success: false,
           error_code: 'TRACKING_CODE_ALREADY_USED',
           rollback_confirmed: true,
-          error: `Mã vận đơn "${cleanTracking}" đã được gắn cho một đơn hàng khác.`,
+          error: `Tracking code "${cleanTracking}" is already attached to another order.`,
           error_en: `Tracking code "${cleanTracking}" is already assigned to another order.`,
         },
       };
@@ -1775,7 +1775,7 @@ export async function updateAdminOrderShippingAuthoritative(
           currentOrder: freshCtx.normalizedAdminOrder,
           current_order: freshCtx.normalizedAdminOrder,
           current_shipment: buildShipmentPayload(freshCtx, freshShip, opState),
-          error: `Đơn #${freshCtx.orderCode} vừa được cập nhật đồng thời bởi webhook hãng hoặc phiên quản trị khác. Giao dịch đã hoàn tác an toàn, vui lòng kiểm tra lại trạng thái mới nhất.`,
+          error: `Order #${freshCtx.orderCode} was updated concurrently by a carrier webhook or another admin session. Transaction safely rolled back; please refresh.`,
           error_en: `Order #${freshCtx.orderCode} was concurrently updated by a carrier webhook or another admin session. The update was safely rolled back; please review the latest state.`,
         },
       };
@@ -1785,7 +1785,7 @@ export async function updateAdminOrderShippingAuthoritative(
       body: {
         success: false,
         error_code: 'SHIPPING_UPDATE_FAILED',
-        error: 'Không thể lưu cập nhật vận đơn trên D1: ' + msg,
+        error: 'Failed to save shipment update on D1: ' + msg,
         error_en: 'Could not persist shipping tracking update to D1: ' + msg,
       },
     };
@@ -1804,7 +1804,7 @@ export async function updateAdminOrderShippingAuthoritative(
       idempotent_replay: false,
       order: freshCtx.normalizedAdminOrder,
       shipment: buildShipmentPayload(freshCtx, freshShip, freshOp),
-      message: `Đã lưu cập nhật vận đơn cho #${freshCtx.orderCode} (${cleanCarrierLabel}${cleanTracking ? ` • ${cleanTracking}` : ''}).`,
+      message: `Saved shipment update for #${freshCtx.orderCode} (${cleanCarrierLabel}${cleanTracking ? ` • ${cleanTracking}` : ''}).`,
       message_en: `Saved tracking update for #${freshCtx.orderCode} (${cleanCarrierLabel}${cleanTracking ? ` • ${cleanTracking}` : ''}).`,
     },
   };

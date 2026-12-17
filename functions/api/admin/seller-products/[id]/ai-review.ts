@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -39,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const productId = decodeURIComponent(String(params.id || '')).trim();
     if (!productId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã sản phẩm cần AI kiểm duyệt.' }),
+        JSON.stringify({ success: false, error: 'Missing product ID for AI review.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -58,7 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!result) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm trong gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Seller product not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -72,7 +72,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi chạy AI kiểm duyệt sản phẩm.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to run AI product review.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

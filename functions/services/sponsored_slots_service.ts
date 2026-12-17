@@ -203,14 +203,14 @@ async function checkAuctionBiddingWindowOpen(
     return {
       ok: false,
       code: 'AUCTION_DATE_CLOSED',
-      error: `Phiên đấu giá ngày ${auctionDate} đã đóng hoặc đã qua hạn nhận thầu (phải >= ${tomorrowVn}).`,
+      error: `Auction date ${auctionDate} is closed or past bidding cutoff (must be >= ${tomorrowVn}).`,
     };
   }
   if (auctionDate === tomorrowVn && getVietnamTimeHHMM() >= config.auction_cutoff_hhmm_vn) {
     return {
       ok: false,
       code: 'AUCTION_CUTOFF_PASSED',
-      error: `Đã quá giờ chốt thầu (${config.auction_cutoff_hhmm_vn} UTC+7) cho phiên đấu giá ngày ${auctionDate}.`,
+      error: `Bidding cutoff (${config.auction_cutoff_hhmm_vn} UTC+7) has passed for auction date ${auctionDate}.`,
     };
   }
   const settlementKey = `${auctionDate}::${zoneId}::${industryLower}`;
@@ -223,7 +223,7 @@ async function checkAuctionBiddingWindowOpen(
     return {
       ok: false,
       code: 'AUCTION_ALREADY_SETTLED',
-      error: `Phiên đấu giá ngày ${auctionDate} đã được chốt kết quả, không thể đặt hoặc nâng thầu thêm.`,
+      error: `Auction for ${auctionDate} is already settled; no further bids or raises allowed.`,
     };
   }
   return { ok: true };
@@ -254,27 +254,27 @@ export function validateExternalSponsorUrl(
 ): { ok: true; url: string; domain: string } | { ok: false; code: string; error: string } {
   const str = typeof rawUrl === 'string' ? rawUrl.trim() : '';
   if (!str || str.length > 500) {
-    return { ok: false, code: 'INVALID_URL', error: 'URL đích không hợp lệ hoặc quá 500 ký tự.' };
+    return { ok: false, code: 'INVALID_URL', error: 'Target URL is invalid or exceeds 500 characters.' };
   }
   let parsed: URL;
   try {
     parsed = new URL(str);
   } catch {
-    return { ok: false, code: 'INVALID_URL', error: 'Định dạng URL không hợp lệ.' };
+    return { ok: false, code: 'INVALID_URL', error: 'Invalid URL format.' };
   }
   if (parsed.protocol !== 'https:') {
     return {
       ok: false,
       code: 'HTTPS_REQUIRED',
-      error: 'URL website đối tác bắt buộc sử dụng giao thức bảo mật HTTPS (https://).',
+      error: 'Partner website URL must use HTTPS (https://).',
     };
   }
   if (parsed.username || parsed.password) {
-    return { ok: false, code: 'URL_CREDENTIALS_FORBIDDEN', error: 'URL không được chứa thông tin đăng nhập.' };
+    return { ok: false, code: 'URL_CREDENTIALS_FORBIDDEN', error: 'URL must not contain embedded credentials.' };
   }
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
   if (!host || !host.includes('.')) {
-    return { ok: false, code: 'INVALID_HOST', error: 'Tên miền đích không hợp lệ.' };
+    return { ok: false, code: 'INVALID_HOST', error: 'Invalid target domain.' };
   }
   // SSRF / local / private IP guard
   const isPrivateOrLocal =
@@ -294,7 +294,7 @@ export function validateExternalSponsorUrl(
     return {
       ok: false,
       code: 'SSRF_BLOCKED',
-      error: 'Chặn URL nội bộ hoặc địa chỉ IP trực tiếp vì lý do an toàn bảo mật (SSRF Guard).',
+      error: 'Internal URLs and raw IP addresses are blocked for security (SSRF Guard).',
     };
   }
   const bareHost = host.replace(/^www\./, '');
@@ -302,7 +302,7 @@ export function validateExternalSponsorUrl(
     return {
       ok: false,
       code: 'SHORTENER_BLOCKED',
-      error: `Không chấp nhận dịch vụ rút gọn liên kết che giấu đích (${bareHost}). Vui lòng dùng tên miền gốc.`,
+      error: `URL shorteners hiding destination domains (${bareHost}) are not allowed. Please use the canonical domain.`,
     };
   }
   return { ok: true, url: parsed.toString(), domain: bareHost };
@@ -677,7 +677,7 @@ export async function checkSponsoredRateLimit(
           ok: false,
           status: 429,
           code: 'RATE_LIMITED',
-          error: `Thao tác quá nhanh (tối đa ${cfg.maxAttempts} lượt/${Math.round(cfg.windowSeconds / 60)} phút). Vui lòng thử lại sau ${retryAfter} giây.`,
+          error: `Too many requests (max ${cfg.maxAttempts} per ${Math.round(cfg.windowSeconds / 60)} min). Retry in ${retryAfter}s.`,
           headers: { 'Retry-After': String(retryAfter) },
         };
       }
@@ -695,7 +695,7 @@ export async function checkSponsoredRateLimit(
           ok: false,
           status: 429,
           code: 'RATE_LIMITED',
-          error: `Thao tác quá nhanh. Vui lòng thử lại sau ${retryAfter} giây.`,
+          error: `Too many requests. Please retry in ${retryAfter}s.`,
           headers: { 'Retry-After': String(retryAfter) },
         };
       }
@@ -722,7 +722,7 @@ export async function checkSponsoredRateLimit(
       ok: false,
       status: 503,
       code: 'RATE_LIMIT_UNAVAILABLE',
-      error: `Hệ thống kiểm soát tần suất tạm thời gián đoạn (${String(err?.message || 'DB_ERROR').slice(0, 80)}). Vui lòng thử lại sau.`,
+      error: `Rate limiting temporarily unavailable (${String(err?.message || 'DB_ERROR').slice(0, 80)}). Please retry later.`,
     };
   }
 }
@@ -932,14 +932,14 @@ async function prepareAtomicDebitParts(params: {
       return {
         ok: false,
         code: 'SELLER_WALLET_DISABLED',
-        error: 'Quản trị viên hiện tắt thanh toán quảng cáo bằng doanh thu gian hàng. Vui lòng chọn Ví Core cá nhân.',
+        error: 'Administrators have disabled paying for ads from seller revenue. Please use your personal Core Wallet.',
       };
     }
     if (!params.sellerId) {
       return {
         ok: false,
         code: 'NO_SELLER_WALLET',
-        error: 'Chỉ chủ gian hàng nội bộ mới có thể dùng số dư doanh thu khả dụng.',
+        error: 'Only internal store owners can pay from available seller balance.',
       };
     }
     const sel = await params.db
@@ -948,13 +948,13 @@ async function prepareAtomicDebitParts(params: {
       )
       .bind(params.sellerId)
       .first<any>();
-    if (!sel) return { ok: false, code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' };
+    if (!sel) return { ok: false, code: 'SELLER_NOT_FOUND', error: 'Store not found.' };
     const availBefore = Number(sel.available_balance_core || 0);
     if (availBefore < amount) {
       return {
         ok: false,
         code: 'INSUFFICIENT_SELLER_BALANCE',
-        error: `Số dư doanh thu khả dụng gian hàng không đủ (hiện có ${availBefore.toLocaleString('vi-VN')} Core, cần ${amount.toLocaleString('vi-VN')} Core).`,
+        error: `Insufficient seller available balance (current ${availBefore.toLocaleString('en-US')} Core, required ${amount.toLocaleString('en-US')} Core).`,
       };
     }
     const availAfter = Math.max(0, availBefore - amount);
@@ -1010,14 +1010,14 @@ async function prepareAtomicDebitParts(params: {
     .bind(params.memberId)
     .first<any>();
   if (!mem) {
-    return { ok: false, code: 'MEMBER_NOT_FOUND', error: 'Không tìm thấy tài khoản thành viên.' };
+    return { ok: false, code: 'MEMBER_NOT_FOUND', error: 'Member account not found.' };
   }
   const balBefore = Number(mem.balance || 0);
   if (balBefore < amount) {
     return {
       ok: false,
       code: 'INSUFFICIENT_CORE_BALANCE',
-      error: `Số dư Ví Core không đủ (hiện có ${balBefore.toLocaleString('vi-VN')} Core, cần ${amount.toLocaleString('vi-VN')} Core). Vui lòng nạp thêm Core.`,
+      error: `Insufficient Core Wallet balance (current ${balBefore.toLocaleString('en-US')} Core, required ${amount.toLocaleString('en-US')} Core). Please top up Core.`,
     };
   }
   const balAfter = Math.max(0, balBefore - amount);
@@ -1127,7 +1127,7 @@ async function executeAtomicRefundBatch(params: {
         .bind(params.sellerId)
         .first<any>();
       if (!sel) {
-        return { ok: false, error: `Không tìm thấy gian hàng ${params.sellerId} để hoàn tiền.` };
+        return { ok: false, error: `Store ${params.sellerId} not found for refund.` };
       }
       const availAfter = Number(sel.available_balance_core || 0) + amount;
       stmts.push(
@@ -1158,7 +1158,7 @@ async function executeAtomicRefundBatch(params: {
         .bind(params.memberId)
         .first<any>();
       if (!mem) {
-        return { ok: false, error: `Không tìm thấy thành viên ${params.memberId} để hoàn tiền.` };
+        return { ok: false, error: `Member ${params.memberId} not found for refund.` };
       }
       const balBefore = Number(mem.balance || 0);
       const balAfter = balBefore + amount;
@@ -1235,7 +1235,7 @@ export async function debitAdvertiserWallet(params: {
     ]);
     return { ok: true, balanceAfter: prep.balanceAfter };
   } catch (err: any) {
-    return { ok: false, code: 'DEBIT_TX_FAILED', error: String(err?.message || 'Giao dịch trừ số dư không thể hoàn tất nguyên tử.') };
+    return { ok: false, code: 'DEBIT_TX_FAILED', error: String(err?.message || 'Atomic balance debit transaction failed.') };
   }
 }
 
@@ -1305,8 +1305,8 @@ export async function runSponsoredContentModeration(params: {
       return {
         moderationStatus: 'REJECTED',
         safetyScore: 0,
-        reviewNote: `Tên miền ${params.extDomain} đang nằm trong danh sách chặn (${domRow.note || 'Blocked'}).`,
-        blockedReason: `Tên miền ${params.extDomain} bị chặn quảng cáo trên sàn.`,
+        reviewNote: `Domain ${params.extDomain} is on the blocklist (${domRow.note || 'Blocked'}).`,
+        blockedReason: `Domain ${params.extDomain} is blocked from advertising on the platform.`,
       };
     }
     if (domRow?.status === 'ALLOWED') {
@@ -1325,20 +1325,20 @@ export async function runSponsoredContentModeration(params: {
 
   const nonOffPlatformFlags = (ruleCheck.flags || []).filter((f) => f !== 'OFF_PLATFORM_LURE');
   if (!ruleCheck.passed && nonOffPlatformFlags.length > 0) {
-    const ruleReason = ruleCheck.reasonVi || ruleCheck.reasonEn || 'Nội dung quảng cáo vi phạm quy định hàng cấm của sàn.';
+    const ruleReason = ruleCheck.reasonVi || ruleCheck.reasonEn || 'Ad content violates platform prohibited goods policy.';
     return {
       moderationStatus: 'REJECTED',
       safetyScore: 15,
-      reviewNote: `Rule Engine chặn: ${ruleReason}`,
+      reviewNote: `Rule Engine blocked: ${ruleReason}`,
       blockedReason: ruleReason,
     };
   }
   if (!ruleCheck.passed && params.advertiserType === 'INTERNAL_SHOP' && (ruleCheck.flags || []).includes('OFF_PLATFORM_LURE')) {
-    const lureReason = ruleCheck.reasonVi || ruleCheck.reasonEn || 'Nội dung có dấu hiệu lôi kéo giao dịch ngoài sàn.';
+    const lureReason = ruleCheck.reasonVi || ruleCheck.reasonEn || 'Ad content shows signs of off-platform transaction luring.';
     return {
       moderationStatus: 'REJECTED',
       safetyScore: 20,
-      reviewNote: `Rule Engine chặn (lôi kéo giao dịch ngoài sàn): ${lureReason}`,
+      reviewNote: `Rule Engine blocked (off-platform luring): ${lureReason}`,
       blockedReason: lureReason,
     };
   }
@@ -1355,16 +1355,16 @@ export async function runSponsoredContentModeration(params: {
       const scamReason =
         scamHit.reasonVi ||
         scamHit.reasonEn ||
-        'Nội dung quảng cáo chứa định danh trùng khớp cảnh báo lừa đảo.';
+        'Ad content contains an identifier matching a scam risk alert.';
       return {
         moderationStatus: 'REJECTED',
         safetyScore: 5,
-        reviewNote: `Scam Shield phát hiện trùng khớp cảnh báo lừa đảo: ${scamReason}`,
+        reviewNote: `Scam Shield matched fraud alert: ${scamReason}`,
         blockedReason: scamReason,
       };
     }
     if (scamHit.unavailable) {
-      const failReason = `Scam Shield tạm thời không thể xác minh định danh thanh toán (${scamHit.unavailable}) — chuyển duyệt tay bắt buộc (Fail-Closed).`;
+      const failReason = `Scam Shield temporarily unable to verify payment identifiers (${scamHit.unavailable}) — routed to mandatory manual review (Fail-Closed).`;
       await logSponsoredAudit(params.db, {
         actor: 'SPONSORED_MODERATION',
         action: 'SPONSORED_SCAM_SHIELD_FAIL_CLOSED',
@@ -1379,7 +1379,7 @@ export async function runSponsoredContentModeration(params: {
     }
   } catch (scamErr: any) {
     const errMsg = sanitizeText(String(scamErr?.message || 'Scam Shield DB error'), 180);
-    const failReason = `Scam Shield gặp lỗi kiểm tra (${errMsg}) — khóa tự duyệt, chuyển Admin duyệt tay (Fail-Closed).`;
+    const failReason = `Scam Shield check failed (${errMsg}) — auto-approval locked, routed to Admin review (Fail-Closed).`;
     await logSponsoredAudit(params.db, {
       actor: 'SPONSORED_MODERATION',
       action: 'SPONSORED_SCAM_SHIELD_FAIL_CLOSED',
@@ -1395,7 +1395,7 @@ export async function runSponsoredContentModeration(params: {
 
   // 4. Optional Layer 2 Gemini AI Safety Score (with Step 7 Injection Guard + Step 8 responseSchema + Step 3 Trace Log)
   let safetyScore = 95;
-  let reviewNote = 'Rule Engine & Scam Shield: Sạch (95/100).';
+  let reviewNote = 'Rule Engine & Scam Shield: Clean (95/100).';
   const adInjScan = detectPromptInjection(
     `${params.titleVi}\n${params.titleEn}\n${params.descVi}\n${params.descEn}\n${params.extDomain || ''}`,
     'SPONSORED_AD'
@@ -1403,7 +1403,7 @@ export async function runSponsoredContentModeration(params: {
   const adGuardrailFlags: string[] = adInjScan.detected ? ['PROMPT_INJECTION_ATTEMPT', ...adInjScan.flags] : [];
   if (adInjScan.detected) {
     safetyScore = 30;
-    reviewNote = 'Phát hiện dấu hiệu chèn câu lệnh lạ (Prompt Injection) trong nội dung quảng cáo — khóa tự duyệt, chuyển Admin kiểm tra.';
+    reviewNote = 'Detected Prompt Injection patterns in ad content — auto-approval locked, routed to Admin review.';
   }
 
   if (params.env && hasGeminiKeyConfigured(params.env)) {
@@ -1508,7 +1508,7 @@ export async function runSponsoredContentModeration(params: {
     return {
       moderationStatus: 'PENDING_REVIEW',
       safetyScore,
-      reviewNote: `${reviewNote} Chờ Admin duyệt (chế độ Duyệt tay 100%).`,
+      reviewNote: `${reviewNote} Pending Admin review (100% manual review mode).`,
     };
   }
 
@@ -1517,13 +1517,13 @@ export async function runSponsoredContentModeration(params: {
       return {
         moderationStatus: 'APPROVED',
         safetyScore,
-        reviewNote: `${reviewNote} Tự động duyệt (AI_AUTO >= ${params.config.ai_auto_approve_min_score}đ).`,
+        reviewNote: `${reviewNote} Auto-approved (AI_AUTO >= ${params.config.ai_auto_approve_min_score} pts).`,
       };
     }
     return {
       moderationStatus: 'PENDING_REVIEW',
       safetyScore,
-      reviewNote: `${reviewNote} Điểm dưới ngưỡng tự duyệt (${params.config.ai_auto_approve_min_score}đ), chuyển hàng chờ Admin.`,
+      reviewNote: `${reviewNote} Score below auto-approve threshold (${params.config.ai_auto_approve_min_score} pts), queued for Admin review.`,
     };
   }
 
@@ -1535,13 +1535,13 @@ export async function runSponsoredContentModeration(params: {
       return {
         moderationStatus: 'APPROVED',
         safetyScore,
-        reviewNote: `${reviewNote} Gian hàng nội bộ đạt chuẩn — tự động lên sóng (HYBRID).`,
+        reviewNote: `${reviewNote} Qualified internal store — auto-published (HYBRID).`,
       };
     }
     return {
       moderationStatus: 'PENDING_REVIEW',
       safetyScore,
-      reviewNote: `${reviewNote} Chờ Admin duyệt bổ sung.`,
+      reviewNote: `${reviewNote} Pending additional Admin approval.`,
     };
   }
 
@@ -1549,14 +1549,14 @@ export async function runSponsoredContentModeration(params: {
     return {
       moderationStatus: 'APPROVED',
       safetyScore,
-      reviewNote: `${reviewNote} Tên miền ${params.extDomain} đã nằm trong Allowlist — tự động lên sóng.`,
+      reviewNote: `${reviewNote} Domain ${params.extDomain} is in Allowlist — auto-published.`,
     };
   }
 
   return {
     moderationStatus: 'PENDING_REVIEW',
     safetyScore,
-    reviewNote: `${reviewNote} Tên miền ngoài mới (${params.extDomain}) — chờ Admin duyệt lần đầu vào Allowlist.`,
+    reviewNote: `${reviewNote} New external domain (${params.extDomain}) — pending first-time Admin allowlist review.`,
   };
 }
 
@@ -1604,7 +1604,7 @@ export async function resolveSponsoredSellerForMember(
         ok: false,
         code: 'SELLER_SWITCH_FORBIDDEN',
         status: 403,
-        error: 'Từ chối truy cập: Bạn không có quyền truy cập gian hàng được yêu cầu qua X-Seller-Id.',
+        error: 'Access denied: You do not have access to the store requested via X-Seller-Id.',
       };
     }
     const subRole = String(sub.sub_role || '').trim().toUpperCase();
@@ -1613,7 +1613,7 @@ export async function resolveSponsoredSellerForMember(
         ok: false,
         code: 'SPONSORED_ROLE_FORBIDDEN',
         status: 403,
-        error: 'Chỉ Chủ Gian Hàng (OWNER) hoặc nhân viên Tiếp thị (MARKETING) mới có quyền quản lý Slot Tài Trợ.',
+        error: 'Only Store Owner (OWNER) or Marketing staff (MARKETING) can manage Sponsored Slots.',
       };
     }
     return { ok: true, seller: sub, subRole };
@@ -1666,27 +1666,27 @@ async function verifyInternalShopEligibility(
   }
   const seller = resolved.seller;
   if (!seller) {
-    return { ok: false, code: 'NO_SELLER', error: 'Tài khoản chưa có gian hàng nội bộ.' };
+    return { ok: false, code: 'NO_SELLER', error: 'Account does not own an internal store.' };
   }
   if (Number(seller.fraud_banned || 0) === 1 || seller.status === 'SUSPENDED') {
-    return { ok: false, code: 'SELLER_SUSPENDED', error: 'Gian hàng đang bị khóa, không đủ điều kiện mua Slot Tài Trợ.' };
+    return { ok: false, code: 'SELLER_SUSPENDED', error: 'Store is suspended and not eligible to purchase Sponsored Slots.' };
   }
   if (seller.status === 'TRIAL' && !config.allow_trial_sellers) {
     return {
       ok: false,
       code: 'TRIAL_NOT_ALLOWED',
-      error: 'Hiện chỉ cho phép gian hàng đã kích hoạt chính thức (ACTIVE). Quản trị viên chưa mở cho gian hàng TRIAL.',
+      error: 'Currently restricted to ACTIVE stores. Administrators have not enabled Sponsored Slots for TRIAL stores.',
     };
   }
   if (seller.status !== 'ACTIVE' && seller.status !== 'TRIAL') {
-    return { ok: false, code: 'SELLER_NOT_ACTIVE', error: 'Gian hàng chưa ở trạng thái hoạt động hợp lệ.' };
+    return { ok: false, code: 'SELLER_NOT_ACTIVE', error: 'Store is not in a valid active status.' };
   }
   const repScore = Number(seller.reputation_score ?? 75);
   if (repScore < config.min_seller_reputation_score) {
     return {
       ok: false,
       code: 'LOW_REPUTATION',
-      error: `Điểm Uy Tín gian hàng hiện tại (${repScore}) thấp hơn ngưỡng tối thiểu (${config.min_seller_reputation_score}) để mua Slot Tài Trợ.`,
+      error: `Store reputation score (${repScore}) is below the minimum (${config.min_seller_reputation_score}) required for Sponsored Slots.`,
     };
   }
 
@@ -1700,7 +1700,7 @@ async function verifyInternalShopEligibility(
       return {
         ok: false,
         code: 'SHOP_RISK_NOT_SAFE',
-        error: `Gian hàng đang ở mức rủi ro "${riskRow.risk_tier}". Chỉ gian hàng mức SAFE mới được đăng ký Slot Tài Trợ.`,
+        error: `Store risk tier is "${riskRow.risk_tier}". Only SAFE stores may book Sponsored Slots.`,
       };
     }
   } catch {
@@ -1719,10 +1719,10 @@ async function verifyInternalShopEligibility(
       .bind(productId, seller.id)
       .first<any>();
     if (!product) {
-      return { ok: false, code: 'PRODUCT_NOT_FOUND', error: 'Không tìm thấy sản phẩm thuộc gian hàng của bạn.' };
+      return { ok: false, code: 'PRODUCT_NOT_FOUND', error: 'Product not found in your store.' };
     }
     if (product.status !== 'APPROVED' && product.status !== 'ACTIVE') {
-      return { ok: false, code: 'PRODUCT_NOT_APPROVED', error: 'Sản phẩm chưa được duyệt bán (APPROVED).' };
+      return { ok: false, code: 'PRODUCT_NOT_APPROVED', error: 'Product is not APPROVED for sale.' };
     }
   }
 
@@ -1804,36 +1804,36 @@ export async function previewAdVoucher(
 > {
   const cleanCode = sanitizeText(rawCode, 40).toUpperCase();
   if (!cleanCode) {
-    return { ok: false, code: 'EMPTY_VOUCHER', error: 'Vui lòng nhập mã Voucher Quảng Cáo.' };
+    return { ok: false, code: 'EMPTY_VOUCHER', error: 'Please enter a Sponsored Ad Voucher code.' };
   }
   const v = await db
     .prepare('SELECT * FROM sponsored_ad_vouchers WHERE code = ? LIMIT 1')
     .bind(cleanCode)
     .first<any>();
   if (!v || Number(v.is_active) !== 1) {
-    return { ok: false, code: 'VOUCHER_NOT_FOUND', error: 'Mã Voucher Quảng Cáo không tồn tại hoặc đã bị tắt.' };
+    return { ok: false, code: 'VOUCHER_NOT_FOUND', error: 'Sponsored Ad Voucher does not exist or is disabled.' };
   }
   if (v.expires_at && Date.parse(String(v.expires_at)) < Date.now()) {
-    return { ok: false, code: 'VOUCHER_EXPIRED', error: 'Mã Voucher Quảng Cáo đã hết hạn sử dụng.' };
+    return { ok: false, code: 'VOUCHER_EXPIRED', error: 'Sponsored Ad Voucher has expired.' };
   }
   if (Number(v.used_count || 0) >= Number(v.max_uses || 0)) {
-    return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Mã Voucher Quảng Cáo đã hết lượt sử dụng.' };
+    return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Sponsored Ad Voucher has reached its usage limit.' };
   }
   if (v.allowed_advertiser_type !== 'ALL' && v.allowed_advertiser_type !== advertiserType) {
-    return { ok: false, code: 'VOUCHER_WRONG_GROUP', error: 'Mã Voucher này không áp dụng cho nhóm nhà quảng cáo của bạn.' };
+    return { ok: false, code: 'VOUCHER_WRONG_GROUP', error: 'This voucher does not apply to your advertiser tier.' };
   }
   if (v.target_seller_id && String(v.target_seller_id) !== String(sellerId || '')) {
     return {
       ok: false,
       code: 'VOUCHER_NOT_OWNED',
-      error: 'Mã Voucher Quảng Cáo này thuộc quyền sở hữu riêng của gian hàng khác.',
+      error: 'This Sponsored Ad Voucher belongs exclusively to another store.',
     };
   }
   if (subtotalCore < Number(v.min_order_core || 0)) {
     return {
       ok: false,
       code: 'VOUCHER_MIN_NOT_MET',
-      error: `Đơn quảng cáo cần tối thiểu ${Number(v.min_order_core).toLocaleString('vi-VN')} Core để áp dụng mã này.`,
+      error: `Ad order requires at least ${Number(v.min_order_core).toLocaleString('en-US')} Core to apply this voucher.`,
     };
   }
   const pct = Math.max(1, Math.min(100, Number(v.discount_pct || 0)));
@@ -1899,17 +1899,17 @@ export async function purchaseFixedSponsoredSlot(params: {
   }
   const config = await getSponsoredGlobalConfig(params.db);
   if (!config.enabled) {
-    return { ok: false, code: 'SYSTEM_DISABLED', error: 'Hệ thống Slot Tài Trợ hiện đang tạm đóng bảo trì.' };
+    return { ok: false, code: 'SYSTEM_DISABLED', error: 'Sponsored Slots system is currently paused for maintenance.' };
   }
   const zone = await getSponsoredZone(params.db, params.zoneId);
   if (!zone || !zone.enabled) {
-    return { ok: false, code: 'ZONE_DISABLED', error: 'Khu vực quảng cáo này hiện chưa mở bán.' };
+    return { ok: false, code: 'ZONE_DISABLED', error: 'This ad zone is not currently open for booking.' };
   }
   if (zone.sale_mode === 'AUCTION_ONLY') {
     return {
       ok: false,
       code: 'AUCTION_ONLY_ZONE',
-      error: 'Khu vực này hiện chỉ mở đặt thầu Đấu Giá Phiên Ngày, không bán gói cố định.',
+      error: 'This zone only accepts Daily Auction bids, not fixed-rate packages.',
     };
   }
 
@@ -1928,7 +1928,7 @@ export async function purchaseFixedSponsoredSlot(params: {
 
   if (params.advertiserType === 'INTERNAL_SHOP') {
     if (params.zoneId !== 'FEATURED_STORES_STRIP' && !params.productId) {
-      return { ok: false, code: 'PRODUCT_REQUIRED', error: 'Vui lòng chọn sản phẩm của gian hàng để tài trợ.' };
+      return { ok: false, code: 'PRODUCT_REQUIRED', error: 'Please select a store product to sponsor.' };
     }
     const elig = await verifyInternalShopEligibility(
       params.db,
@@ -1950,12 +1950,12 @@ export async function purchaseFixedSponsoredSlot(params: {
     extTargetUrl = urlCheck.url;
     extDomain = urlCheck.domain;
     if (!titleVi) {
-      return { ok: false, code: 'TITLE_REQUIRED', error: 'Vui lòng nhập tiêu đề quảng cáo (Tiếng Việt).' };
+      return { ok: false, code: 'TITLE_REQUIRED', error: 'Please enter an ad title.' };
     }
     if (!titleEn) titleEn = titleVi;
     if (!descEn) descEn = descVi;
     if (!extImageUrl) {
-      return { ok: false, code: 'IMAGE_REQUIRED', error: 'Vui lòng tải ảnh đại diện WebP/PNG hợp lệ (<= 150 KB).' };
+      return { ok: false, code: 'IMAGE_REQUIRED', error: 'Please upload a valid WebP/PNG image (<= 150 KB).' };
     }
   }
 
@@ -1965,7 +1965,7 @@ export async function purchaseFixedSponsoredSlot(params: {
     return {
       ok: false,
       code: 'ADVERTISER_CAP_REACHED',
-      error: `Chống độc quyền: mỗi đơn vị chỉ được giữ tối đa ${zone.max_slots_per_advertiser} slot tại cùng 1 khu vực.`,
+      error: `Anti-monopoly limit: each advertiser may hold at most ${zone.max_slots_per_advertiser} slot(s) in the same zone.`,
     };
   }
 
@@ -1975,7 +1975,7 @@ export async function purchaseFixedSponsoredSlot(params: {
     return {
       ok: false,
       code: 'ZONE_SLOTS_FULL',
-      error: `Khu vực hiện đã kín ${activeCount}/${zone.max_slots} slot hôm nay. Vui lòng đặt thầu Đấu Giá Phiên Ngày cho ngày mai!`,
+      error: `Zone is full (${activeCount}/${zone.max_slots} slots) today. Please bid in tomorrow's Daily Auction!`,
     };
   }
 
@@ -2035,7 +2035,7 @@ export async function purchaseFixedSponsoredSlot(params: {
     sellerId,
     amountCore: finalCore,
     refId: campaignId,
-    reason: `Mua Slot Tài Trợ ${zone.zone_id} (${days} ngày)${voucherCodeUsed ? ` [Voucher ${voucherCodeUsed}]` : ''}`,
+    reason: `Book Sponsored Slot ${zone.zone_id} (${days} day(s))${voucherCodeUsed ? ` [Voucher ${voucherCodeUsed}]` : ''}`,
     config,
     nowIso: startsAt,
   });
@@ -2164,7 +2164,7 @@ export async function purchaseFixedSponsoredSlot(params: {
       return {
         ok: false,
         code: 'ADVERTISER_CAP_REACHED',
-        error: `Chống độc quyền: mỗi đơn vị chỉ được giữ tối đa ${zone.max_slots_per_advertiser} slot tại cùng 1 khu vực.`,
+        error: `Anti-monopoly limit: each advertiser may hold at most ${zone.max_slots_per_advertiser} slot(s) in the same zone.`,
       };
     }
     const curActive = await countActiveSlotsInZone(params.db, params.zoneId, industry).catch(() => 0);
@@ -2172,7 +2172,7 @@ export async function purchaseFixedSponsoredSlot(params: {
       return {
         ok: false,
         code: 'ZONE_SLOTS_FULL',
-        error: `Slot cuối cùng vừa được đơn vị khác đặt hết (${curActive}/${zone.max_slots}). Không trừ tiền của bạn.`,
+        error: `The last slot was just taken (${curActive}/${zone.max_slots}). Your balance was not charged.`,
       };
     }
     if (voucherCodeUsed) {
@@ -2185,17 +2185,17 @@ export async function purchaseFixedSponsoredSlot(params: {
         return {
           ok: false,
           code: 'VOUCHER_NOT_OWNED',
-          error: 'Mã Voucher Quảng Cáo này thuộc quyền sở hữu riêng của gian hàng khác.',
+          error: 'This Sponsored Ad Voucher belongs exclusively to another store.',
         };
       }
       if (vRow && Number(vRow.used_count || 0) >= Number(vRow.max_uses || 0)) {
-        return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Voucher vừa hết lượt sử dụng. Giao dịch đã tự hủy an toàn.' };
+        return { ok: false, code: 'VOUCHER_EXHAUSTED', error: 'Voucher just ran out of uses. Transaction safely aborted.' };
       }
     }
     return {
       ok: false,
       code: 'ATOMIC_PURCHASE_FAILED',
-      error: `Không thể hoàn tất giao dịch nguyên tử (số dư & voucher giữ nguyên): ${sanitizeText(String(txErr?.message || 'DB error'), 140)}`,
+      error: `Failed to complete atomic transaction (balance & voucher unchanged): ${sanitizeText(String(txErr?.message || 'DB error'), 140)}`,
     };
   }
 
@@ -2273,7 +2273,7 @@ export async function placeOrRaiseAuctionBid(params: {
   }
   const config = await getSponsoredGlobalConfig(params.db);
   if (!config.enabled) {
-    return { ok: false, code: 'SYSTEM_DISABLED', error: 'Hệ thống Slot Tài Trợ đang tạm đóng.' };
+    return { ok: false, code: 'SYSTEM_DISABLED', error: 'Sponsored Slots system is temporarily closed.' };
   }
 
   const bidAmount = Math.round(Number(params.bidAmountCore) || 0);
@@ -2286,21 +2286,21 @@ export async function placeOrRaiseAuctionBid(params: {
       .bind(params.existingBidId, params.memberId, 'HELD')
       .first<any>();
     if (!existing) {
-      return { ok: false, code: 'BID_NOT_FOUND', error: 'Không tìm thấy lượt đặt thầu đang chờ chốt để nâng giá.' };
+      return { ok: false, code: 'BID_NOT_FOUND', error: 'No pending auction bid found to raise.' };
     }
     if (params.zoneId && params.zoneId !== existing.zone_id) {
       return {
         ok: false,
         code: 'ZONE_MISMATCH',
-        error: 'Khu vực quảng cáo của lượt đặt thầu không khớp với yêu cầu nâng giá.',
+        error: 'Bid zone does not match the raise request.',
       };
     }
     const existingZone = await getSponsoredZone(params.db, existing.zone_id as SponsoredZoneId);
     if (!existingZone || !existingZone.enabled) {
-      return { ok: false, code: 'ZONE_DISABLED', error: 'Khu vực này chưa mở bán.' };
+      return { ok: false, code: 'ZONE_DISABLED', error: 'This zone is not open for booking.' };
     }
     if (existingZone.sale_mode === 'FIXED_ONLY') {
-      return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'Khu vực này hiện chỉ hỗ trợ Mua Ngay gói cố định.' };
+      return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'This zone only supports fixed-rate Buy Now packages.' };
     }
     const existingIndustryLower = String(existing.target_industry_id || '').toLowerCase();
     const windowCheckA = await checkAuctionBiddingWindowOpen(
@@ -2315,7 +2315,7 @@ export async function placeOrRaiseAuctionBid(params: {
       return {
         ok: false,
         code: 'BELOW_FLOOR',
-        error: `Mức thầu tối thiểu (giá sàn) là ${existingZone.auction_floor_core.toLocaleString('vi-VN')} Core/ngày.`,
+        error: `Minimum floor bid is ${existingZone.auction_floor_core.toLocaleString('en-US')} Core/day.`,
       };
     }
 
@@ -2325,7 +2325,7 @@ export async function placeOrRaiseAuctionBid(params: {
       return {
         ok: false,
         code: 'MIN_STEP_REQUIRED',
-        error: `Nâng thầu cần tăng tối thiểu ${existingZone.min_bid_step_core.toLocaleString('vi-VN')} Core (mức mới >= ${(oldBid + existingZone.min_bid_step_core).toLocaleString('vi-VN')} Core).`,
+        error: `Bid raise must increase by at least ${existingZone.min_bid_step_core.toLocaleString('en-US')} Core (new bid >= ${(oldBid + existingZone.min_bid_step_core).toLocaleString('en-US')} Core).`,
       };
     }
     const raiseOpId = scopedBidOpId || `op_bid_raise_${existing.id}_${bidAmount}`;
@@ -2339,7 +2339,7 @@ export async function placeOrRaiseAuctionBid(params: {
       sellerId: existing.seller_id,
       amountCore: delta,
       refId: existing.id,
-      reason: `Nâng giá thầu phiên ${existing.auction_date} (+${delta.toLocaleString('vi-VN')} Core)`,
+      reason: `Raise auction bid for ${existing.auction_date} (+${delta.toLocaleString('en-US')} Core)`,
       config,
       nowIso,
     });
@@ -2375,7 +2375,7 @@ export async function placeOrRaiseAuctionBid(params: {
         return {
           ok: false,
           code: 'ATOMIC_BID_RAISE_FAILED',
-          error: `Không thể nâng giá thầu nguyên tử (số dư giữ nguyên): ${sanitizeText(String(txErr?.message || 'State changed'), 140)}`,
+          error: `Failed to atomically raise bid (balance unchanged): ${sanitizeText(String(txErr?.message || 'State changed'), 140)}`,
         };
       }
     }
@@ -2403,16 +2403,16 @@ export async function placeOrRaiseAuctionBid(params: {
   // Case B: New daily auction bid
   const zone = await getSponsoredZone(params.db, params.zoneId);
   if (!zone || !zone.enabled) {
-    return { ok: false, code: 'ZONE_DISABLED', error: 'Khu vực này chưa mở bán.' };
+    return { ok: false, code: 'ZONE_DISABLED', error: 'This zone is not open for booking.' };
   }
   if (zone.sale_mode === 'FIXED_ONLY') {
-    return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'Khu vực này hiện chỉ hỗ trợ Mua Ngay gói cố định.' };
+    return { ok: false, code: 'FIXED_ONLY_ZONE', error: 'This zone only supports fixed-rate Buy Now packages.' };
   }
   if (bidAmount < zone.auction_floor_core) {
     return {
       ok: false,
       code: 'BELOW_FLOOR',
-      error: `Mức thầu tối thiểu (giá sàn) là ${zone.auction_floor_core.toLocaleString('vi-VN')} Core/ngày.`,
+      error: `Minimum floor bid is ${zone.auction_floor_core.toLocaleString('en-US')} Core/day.`,
     };
   }
 
@@ -2436,7 +2436,7 @@ export async function placeOrRaiseAuctionBid(params: {
     return {
       ok: false,
       code: 'ADVERTISER_CAP_REACHED',
-      error: `Mỗi nhà quảng cáo chỉ được đặt tối đa ${zone.max_slots_per_advertiser} slot trong cùng phiên đấu giá (bạn có thể nâng giá lượt thầu hiện có).`,
+      error: `Each advertiser may place at most ${zone.max_slots_per_advertiser} slot bid(s) per auction (you can raise your existing bid).`,
     };
   }
 
@@ -2452,7 +2452,7 @@ export async function placeOrRaiseAuctionBid(params: {
 
   if (params.advertiserType === 'INTERNAL_SHOP') {
     if (params.zoneId !== 'FEATURED_STORES_STRIP' && !params.productId) {
-      return { ok: false, code: 'PRODUCT_REQUIRED', error: 'Vui lòng chọn sản phẩm gian hàng để đấu giá.' };
+      return { ok: false, code: 'PRODUCT_REQUIRED', error: 'Please select a store product for the auction.' };
     }
     const elig = await verifyInternalShopEligibility(
       params.db,
@@ -2473,10 +2473,10 @@ export async function placeOrRaiseAuctionBid(params: {
     if (!urlCheck.ok) return urlCheck;
     extTargetUrl = urlCheck.url;
     extDomain = urlCheck.domain;
-    if (!titleVi) return { ok: false, code: 'TITLE_REQUIRED', error: 'Vui lòng nhập tiêu đề quảng cáo.' };
+    if (!titleVi) return { ok: false, code: 'TITLE_REQUIRED', error: 'Please enter an ad title.' };
     if (!titleEn) titleEn = titleVi;
     if (!descEn) descEn = descVi;
-    if (!extImageUrl) return { ok: false, code: 'IMAGE_REQUIRED', error: 'Vui lòng tải ảnh quảng cáo hợp lệ.' };
+    if (!extImageUrl) return { ok: false, code: 'IMAGE_REQUIRED', error: 'Please upload a valid ad image.' };
   }
 
   const mod = await runSponsoredContentModeration({
@@ -2510,7 +2510,7 @@ export async function placeOrRaiseAuctionBid(params: {
     sellerId,
     amountCore: bidAmount,
     refId: bidId,
-    reason: `Tạm giữ (Escrow Hold) đấu giá Slot ${params.zoneId} ngày ${auctionDate}`,
+    reason: `Escrow Hold for Slot ${params.zoneId} auction on ${auctionDate}`,
     config,
     nowIso,
   });
@@ -2586,7 +2586,7 @@ export async function placeOrRaiseAuctionBid(params: {
     return {
       ok: false,
       code: 'ATOMIC_BID_FAILED',
-      error: `Không thể đặt thầu nguyên tử (số dư giữ nguyên): ${sanitizeText(String(txErr?.message || 'DB error'), 140)}`,
+      error: `Failed to place atomic bid (balance unchanged): ${sanitizeText(String(txErr?.message || 'DB error'), 140)}`,
     };
   }
 
@@ -2675,7 +2675,7 @@ export async function settleDailyAuctions(
         sellerId: pb.seller_id ? String(pb.seller_id) : null,
         amountCore: Number(pb.bid_amount_core || 0),
         refId: String(pb.id),
-        reason: `Hoàn trả 100% Core phiên đấu giá ngày ${pb.auction_date} đã quá hạn chốt (không hiển thị lùi ngày)`,
+        reason: `100% Core refund for expired auction date ${pb.auction_date} (no backdated display)`,
         actor: 'AUCTION_EXPIRED_REAPER',
         nowIso,
         preGuardStmt: db
@@ -2695,7 +2695,7 @@ export async function settleDailyAuctions(
             .prepare(
               "UPDATE sponsored_campaigns SET status = 'CANCELLED_REFUNDED', ai_review_note = ?, updated_at = ? WHERE id = ?"
             )
-            .bind(`Hoàn 100% do phiên ngày ${pb.auction_date} quá hạn chốt.`, nowIso, pb.campaign_id),
+            .bind(`100% refund because auction ${pb.auction_date} passed settlement deadline.`, nowIso, pb.campaign_id),
         ],
       });
       if (refRes.ok) {
@@ -2709,7 +2709,7 @@ export async function settleDailyAuctions(
           actor: 'AUCTION_EXPIRED_REAPER',
           action: 'SPONSORED_REFUND_RETRY_NEEDED',
           targetId: String(pb.id),
-          details: `Lỗi hoàn tiền bid quá hạn ${pb.id}: ${refRes.error}`,
+          details: `Failed to refund expired bid ${pb.id}: ${refRes.error}`,
         });
       }
     }
@@ -2877,8 +2877,8 @@ export async function settleDailyAuctions(
         amountCore: Number(b.bid_amount_core || 0),
         refId: String(b.id),
         reason: isPastAuctionDate
-          ? `Hoàn trả 100% Core phiên ngày ${auctionDate} đã quá hạn chốt (0 đ phí)`
-          : `Hoàn trả 100% Core trượt đấu giá Slot ${b.zone_id} ngày ${auctionDate} (0 đ phí)`,
+          ? `100% Core refund for expired auction ${auctionDate} (0 fee)`
+          : `100% Core refund for outbid Slot ${b.zone_id} auction on ${auctionDate} (0 fee)`,
         actor: 'AUCTION_SETTLEMENT',
         nowIso,
         preGuardStmt: db
@@ -2915,7 +2915,7 @@ export async function settleDailyAuctions(
           actor: 'AUCTION_SETTLEMENT',
           action: 'SPONSORED_REFUND_RETRY_NEEDED',
           targetId: String(b.id),
-          details: `Lỗi hoàn tiền outbid ${b.id} (${b.wallet_source}): ${refRes.error}`,
+          details: `Failed to refund outbid ${b.id} (${b.wallet_source}): ${refRes.error}`,
         });
       }
     }
@@ -3053,7 +3053,7 @@ export async function syncOosPauseAndAutoRenew(db: D1Database): Promise<{
             sellerId: camp.seller_id ? String(camp.seller_id) : null,
             amountCore: renewCost,
             refId: String(camp.id),
-            reason: `Tự động gia hạn Slot ${camp.zone_id} (${days} ngày)`,
+            reason: `Auto-renew Sponsored Slot ${camp.zone_id} (${days} day(s))`,
             config,
             nowIso,
           });
@@ -3135,7 +3135,7 @@ export async function forfeitSellerSponsoredCampaigns(
   reason: string
 ): Promise<{ ok: boolean; forfeited_campaigns: number; forfeited_bids: number; error?: string }> {
   const nowIso = new Date().toISOString();
-  const note = sanitizeText(reason || 'Vi phạm / Gian hàng bị khóa hoặc rủi ro cao — thu hồi 0 hoàn tiền.', 240);
+  const note = sanitizeText(reason || 'Policy violation / suspended or high-risk store — forfeited with 0 refund.', 240);
   let lastErr = '';
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
@@ -3180,7 +3180,7 @@ export async function forfeitSellerSponsoredCampaigns(
     actor: 'SPONSORED_FORFEIT_HOOK',
     action: 'SPONSORED_FORFEIT_FAILED',
     targetId: sellerId,
-    details: `Thu hồi Slot Tài Trợ thất bại sau 2 lần thử (${lastErr}). Lý do gốc: ${note}`,
+    details: `Sponsored Slot forfeiture failed after 2 attempts (${lastErr}). Original reason: ${note}`,
   });
 
   return {
@@ -3208,11 +3208,11 @@ export async function adminReviewCampaign(params: {
     .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
     .bind(params.campaignId)
     .first<any>();
-  if (!camp) return { ok: false, error: 'Không tìm thấy chiến dịch quảng cáo.' };
+  if (!camp) return { ok: false, error: 'Ad campaign not found.' };
   if (camp.moderation_status !== 'PENDING_REVIEW' || camp.status !== 'SCHEDULED') {
     return {
       ok: false,
-      error: `Chiến dịch này đang ở trạng thái ${camp.status} (${camp.moderation_status}), chỉ được duyệt/từ chối chiến dịch PENDING_REVIEW + SCHEDULED.`,
+      error: `Campaign is in state ${camp.status} (${camp.moderation_status}); only PENDING_REVIEW + SCHEDULED campaigns can be reviewed.`,
     };
   }
   const nowIso = new Date().toISOString();
@@ -3233,7 +3233,7 @@ export async function adminReviewCampaign(params: {
     if (newStatus === 'ACTIVE') {
       const zone = await getSponsoredZone(params.db, camp.zone_id as SponsoredZoneId);
       if (!zone) {
-        return { ok: false, error: 'Không tìm thấy thông tin khu vực quảng cáo.' };
+        return { ok: false, error: 'Ad zone configuration not found.' };
       }
       zoneMaxSlots = zone.max_slots;
       const occ = await getZoneOccupancyForWindow(
@@ -3246,7 +3246,7 @@ export async function adminReviewCampaign(params: {
       if (occ.totalOccupied >= zoneMaxSlots) {
         return {
           ok: false,
-          error: `Khu vực ${camp.zone_id} đã đủ ${zoneMaxSlots} slot hoạt động, không thể duyệt thêm chiến dịch ACTIVE.`,
+          error: `Zone ${camp.zone_id} already has ${zoneMaxSlots} active slots; cannot approve another ACTIVE campaign.`,
         };
       }
     }
@@ -3315,7 +3315,7 @@ export async function adminReviewCampaign(params: {
       if (/malformed JSON/i.test(msg)) {
         return {
           ok: false,
-          error: 'Khu vực đã kín slot hoặc chiến dịch vừa đổi trạng thái trước khi duyệt.',
+          error: 'Zone is full or campaign status changed concurrently before approval.',
         };
       }
       throw approveErr;
@@ -3337,7 +3337,7 @@ export async function adminReviewCampaign(params: {
     sellerId: camp.seller_id ? String(camp.seller_id) : null,
     amountCore: Number(camp.current_term_paid_core ?? camp.total_paid_core ?? 0),
     refId: String(camp.id),
-    reason: `Hoàn trả 100% Core do từ chối duyệt quảng cáo (${cleanNote || 'Không đạt tiêu chuẩn'})`,
+    reason: `100% Core refund for rejected ad campaign (${cleanNote || 'Did not meet guidelines'})`,
     actor: params.actor,
     nowIso,
     preGuardStmt: params.db
@@ -3355,14 +3355,14 @@ export async function adminReviewCampaign(params: {
                ai_review_note = ?, auto_renew = 0, updated_at = ?
            WHERE id = ? AND moderation_status = 'PENDING_REVIEW' AND status = 'SCHEDULED'`
         )
-        .bind(cleanNote || 'Admin từ chối duyệt', nowIso, camp.id),
+        .bind(cleanNote || 'Rejected by Admin', nowIso, camp.id),
       params.db
         .prepare("UPDATE sponsored_auction_bids SET hold_status = 'CANCELLED', settled_at = ?, updated_at = ? WHERE campaign_id = ? AND hold_status = 'HELD'")
         .bind(nowIso, nowIso, camp.id),
     ],
   });
   if (!refRes.ok) {
-    return { ok: false, error: `Không thể hoàn tiền nguyên tử khi từ chối duyệt: ${refRes.error}` };
+    return { ok: false, error: `Failed to execute atomic refund on rejection: ${refRes.error}` };
   }
   refunded = refRes.refunded;
 
@@ -3380,9 +3380,9 @@ export async function adminCancelCampaignProRata(params: {
     .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
     .bind(params.campaignId)
     .first<any>();
-  if (!camp) return { ok: false, error: 'Không tìm thấy chiến dịch.' };
+  if (!camp) return { ok: false, error: 'Campaign not found.' };
   if (camp.status === 'CANCELLED_REFUNDED' || camp.status === 'FORFEITED_VIOLATION' || camp.status === 'COMPLETED') {
-    return { ok: false, error: 'Chiến dịch đã kết thúc hoặc đã hủy trước đó.' };
+    return { ok: false, error: 'Campaign has already ended or been cancelled.' };
   }
 
   const nowMs = Date.now();
@@ -3399,7 +3399,7 @@ export async function adminCancelCampaignProRata(params: {
     refundCore = Math.round(totalPaid * ratio);
   }
 
-  const cleanReason = sanitizeText(params.reason || 'Hủy vận hành — hoàn tiền Pro-rata theo thời gian còn lại', 220);
+  const cleanReason = sanitizeText(params.reason || 'Operational cancellation — Pro-rata refund for remaining duration', 220);
   const cancelOpId = `op_cancel_${camp.id}`;
 
   const refRes = await executeAtomicRefundBatch({
@@ -3411,7 +3411,7 @@ export async function adminCancelCampaignProRata(params: {
     sellerId: camp.seller_id ? String(camp.seller_id) : null,
     amountCore: refundCore,
     refId: String(camp.id),
-    reason: `Hoàn tiền Pro-rata Slot ${camp.zone_id}: ${cleanReason}`,
+    reason: `Pro-rata refund for Slot ${camp.zone_id}: ${cleanReason}`,
     actor: params.actor,
     nowIso,
     preGuardStmt: params.db
@@ -3436,7 +3436,7 @@ export async function adminCancelCampaignProRata(params: {
   });
 
   if (!refRes.ok) {
-    return { ok: false, error: `Không thể hoàn tiền Pro-rata nguyên tử (trạng thái chiến dịch giữ nguyên): ${refRes.error}` };
+    return { ok: false, error: `Atomic pro-rata refund failed (campaign status unchanged): ${refRes.error}` };
   }
 
   const updated = await params.db.prepare('SELECT * FROM sponsored_campaigns WHERE id = ?').bind(camp.id).first<any>();
@@ -3454,9 +3454,9 @@ export async function adminForfeitCampaign(params: {
     .prepare('SELECT * FROM sponsored_campaigns WHERE id = ? LIMIT 1')
     .bind(params.campaignId)
     .first<any>();
-  if (!camp) return { ok: false, error: 'Không tìm thấy chiến dịch.' };
+  if (!camp) return { ok: false, error: 'Campaign not found.' };
   const nowIso = new Date().toISOString();
-  const cleanReason = sanitizeText(params.reason || 'Vi phạm chính sách / lừa đảo — thu hồi 0 hoàn tiền', 220);
+  const cleanReason = sanitizeText(params.reason || 'Policy / fraud violation — forfeited with 0 refund', 220);
 
   await params.db
     .prepare(
@@ -3525,12 +3525,12 @@ export async function adminGrantFreeSlot(params: {
   let extDomain = '';
 
   if (params.advertiserType === 'INTERNAL_SHOP') {
-    if (!params.sellerId) return { ok: false, error: 'Vui lòng chọn gian hàng để tặng Slot 0đ.' };
+    if (!params.sellerId) return { ok: false, error: 'Please select a store to grant a complimentary 0 Core Slot.' };
     const seller = await params.db
       .prepare('SELECT id, owner_member_id, name FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1')
       .bind(params.sellerId)
       .first<any>();
-    if (!seller) return { ok: false, error: 'Không tìm thấy gian hàng.' };
+    if (!seller) return { ok: false, error: 'Store not found.' };
     sellerId = seller.id;
     ownerMemberId = String(seller.owner_member_id || 'admin_grant');
     if (params.productId) {
@@ -3554,7 +3554,7 @@ export async function adminGrantFreeSlot(params: {
     if (!urlCheck.ok) return { ok: false, error: urlCheck.error };
     extTargetUrl = urlCheck.url;
     extDomain = urlCheck.domain;
-    if (!titleVi) return { ok: false, error: 'Thiếu tiêu đề đối tác ngoài.' };
+    if (!titleVi) return { ok: false, error: 'Missing external partner title.' };
     if (!titleEn) titleEn = titleVi;
     if (!descEn) descEn = descVi;
     if (!extImageUrl) extImageUrl = '/logo.webp';
@@ -3586,7 +3586,7 @@ export async function adminGrantFreeSlot(params: {
       extTargetUrl,
       extDomain,
       days,
-      sanitizeText(params.note || `Admin ${params.actor} tặng Slot miễn phí 0đ (${days} ngày)`, 220),
+      sanitizeText(params.note || `Admin ${params.actor} granted complimentary Slot (${days} day(s))`, 220),
       startsAt,
       endsAt,
       startsAt,

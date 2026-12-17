@@ -1,5 +1,5 @@
 /**
- * Seller Remote MCP Bridge Service (Đợt 4.5 — v2.0.1 Gold Master)
+ * Seller Remote MCP Bridge Service (Wave 4.5 — v2.0.1 Gold Master)
  *
  * Zero external npm dependencies.
  * Security invariants:
@@ -325,7 +325,7 @@ export async function saveSellerRemoteMcpEndpoint(params: {
       ok: false,
       status: 400,
       code: urlCheck.reason || 'INVALID_ENDPOINT_URL',
-      error: `URL Remote MCP không hợp lệ (${urlCheck.reason || 'INVALID_URL'}). Chỉ chấp nhận HTTPS cổng 443 tên miền riêng.`,
+      error: `Invalid Remote MCP URL (${urlCheck.reason || 'INVALID_URL'}). Only HTTPS on port 443 with a dedicated domain is allowed.`,
     };
   }
 
@@ -351,7 +351,7 @@ export async function saveSellerRemoteMcpEndpoint(params: {
         ok: false,
         status: 400,
         code: 'WEAK_MCP_SECRET',
-        error: 'MALL_SIGNING_SECRET phải dài tối thiểu 16 ký tự.',
+        error: 'MALL_SIGNING_SECRET must be at least 16 characters long.',
       };
     }
     secretEncrypted = await encryptSupplierSecret(rawSecret, cryptoEnv);

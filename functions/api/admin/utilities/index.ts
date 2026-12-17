@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/utilities
- * Danh sách toàn bộ tiện ích game
+ * List all game utilities
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'UTILITIES_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: STORE_FULL or ADMIN_FULL permission required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -57,7 +57,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy danh sách tiện ích: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching utilities: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -65,7 +65,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/utilities
- * Tạo gói tiện ích mới
+ * Create a new utility package
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -102,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const title = String(body.title || body.name || '').trim();
     if (!title) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tiêu đề tiện ích (title) là bắt buộc.' }),
+        JSON.stringify({ success: false, error: 'Utility title (title) is required.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -139,7 +139,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       iconUrl, description, badge, instructions, fpEnabled, fpPrice, fpMaxPrice
     ).run();
 
-    // Đồng bộ vào wcg_admin_utilities_v4
+    // Sync to wcg_admin_utilities_v4
     try {
       const savedList = await getSettingD1<any[]>(env.DB, 'wcg_admin_utilities_v4').catch(() => []);
       const list = Array.isArray(savedList) ? savedList : [];
@@ -163,7 +163,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã tạo gói tiện ích "${title}" thành công.`,
+        message: `Created utility package "${title}" successfully.`,
         utility: {
           id,
           title,
@@ -177,7 +177,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi tạo gói tiện ích: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while creating utility package: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

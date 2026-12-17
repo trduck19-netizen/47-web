@@ -24,7 +24,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra lại rủi ro.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can trigger a risk re-check.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -57,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra lại rủi ro gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to refresh store risk assessment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

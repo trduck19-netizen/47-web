@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Lấy cấu hình các mục trang chủ (Chỉ Quản Trị Viên)
+// GET: Fetch homepage section configuration (Admin only)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_READ');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên hợp lệ.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Valid administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -63,13 +63,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống khi tải cấu hình trang chủ.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error while loading homepage configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PUT: Lưu cấu hình các mục trang chủ (Chỉ Quản Trị Viên)
+// PUT: Save homepage section configuration (Admin only)
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -77,7 +77,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên để lưu cấu hình.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required to save configuration.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -87,7 +87,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!validation.valid || !validation.sanitized) {
       return new Response(
-        JSON.stringify({ success: false, error: validation.error || 'Dữ liệu cấu hình không hợp lệ.' }),
+        JSON.stringify({ success: false, error: validation.error || 'Invalid configuration data.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -96,7 +96,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const jsonValue = JSON.stringify(sanitizedSections);
     const nowIso = new Date().toISOString();
 
-    // Lưu vào bảng system_settings
+    // Save to system_settings table
     await env.DB
       .prepare(`
         INSERT INTO system_settings (key, value, updated_at)
@@ -108,7 +108,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .bind(jsonValue, nowIso)
       .run();
 
-    // Ghi nhật ký kiểm toán quản trị
+    // Write admin audit log
     const disabledCount = sanitizedSections.filter((s) => !s.enabled).length;
     const details = JSON.stringify({
       total_sections: sanitizedSections.length,
@@ -130,7 +130,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình hiển thị trang chủ thành công.',
+        message: 'Saved homepage layout configuration successfully.',
         sections: sanitizedSections,
         updated_at: nowIso,
       }),
@@ -138,7 +138,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống khi lưu cấu hình trang chủ.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error while saving homepage configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -6,7 +6,7 @@
  * - Full corpus (~80 bilingual policy/FAQ chunks) lives in D1 `ai_knowledge_chunks`
  *   populated by offline `scripts/sync-ai-knowledge-to-d1.mjs` and editable via Admin CRUD.
  * - Regular D1 table (NO FTS5 shadow tables polluting `schema/d1_prod_schema.sql`).
- * - Vietnamese-aware normalization (`NFKD` + strip marks + `đ -> d`) + curated e-commerce
+ * - Vietnamese-aware normalization (`NFKD` + strip marks + `\u0111 -> d`) + curated e-commerce
  *   VI/EN synonym expansion + BM25/title/phrase hybrid scoring (< 2 ms in-isolate cache).
  * - Strict relative-path storefront citation allowlist so every citation URL passes Step 8.
  * - Prompt injection scanning on every Admin KB write (defense against KB poisoning).
@@ -92,10 +92,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-1',
     canonical_path_vi: '/chinh-sach-cung-cap-hoan-tien',
     canonical_path_en: '/en/delivery-refund-policy',
-    title_vi: 'Cơ chế bảo chứng Escrow 48h hàng số / 168h hàng vật lý & Giao mã 0s',
+    title_vi: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
     title_en: '48h Digital / 168h Physical Escrow & Instant 0s AUTO_VAULT Delivery',
     content_vi:
-      'Thanh toán bằng Ví Core đi qua quỹ bảo chứng sàn: giữ tiền an toàn 48 giờ cho sản phẩm số và 168 giờ (7 ngày) cho hàng vật lý. Sản phẩm số AUTO_VAULT giải mã AES-256-GCM và giao tức thì 0 giây vào Tủ Mã ngay sau thanh toán. Hàng vật lý giao qua GHTK, GHN, Viettel Post.',
+      'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via GHTK, GHN, and Viettel Post.',
     content_en:
       'Core Wallet orders are protected by platform escrow: 48 hours for digital goods and 168 hours (7 days) for physical items. AUTO_VAULT digital items decrypt via AES-256-GCM and deliver instantly (0s) into My Code Vault after payment. Physical parcels ship via GHTK, GHN, and Viettel Post.',
     keywords_ascii: 'escrow bao chung 48h 168h auto_vault tu ma giao ma hang so hang vat ly van chuyen ghtk ghn viettel post hoan tien bao hanh',
@@ -113,10 +113,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-2',
     canonical_path_vi: '/chinh-sach-thanh-toan',
     canonical_path_en: '/en/payment-policy',
-    title_vi: 'Phương thức thanh toán Ví Core, VietQR SePay & MoMo',
+    title_vi: 'Core Wallet, VietQR SePay & MoMo Payment Rules',
     title_en: 'Core Wallet, VietQR SePay & MoMo Payment Rules',
     content_vi:
-      'Đơn hàng chờ thanh toán VietQR/MoMo (PENDING_PAYMENT) có hiệu lực 15 phút. Cổng MoMo chỉ hỗ trợ đơn từ 1.000đ trở lên; đơn dưới 1.000đ dùng Ví Core hoặc VietQR SePay. Direct SePay/MoMo của gian hàng có 0% phí sàn và gian hàng chịu trách nhiệm hoàn tiền trực tiếp.',
+      'Pending VietQR/MoMo orders (PENDING_PAYMENT) expire after 15 minutes. MoMo supports orders from 1,000 VND upward; orders under 1,000 VND use Core Wallet or VietQR SePay. Seller Direct SePay/MoMo carries 0% platform fee with direct seller refund responsibility.',
     content_en:
       'Pending VietQR/MoMo orders (PENDING_PAYMENT) expire after 15 minutes. MoMo supports orders from 1,000 VND upward; orders under 1,000 VND use Core Wallet or VietQR SePay. Seller Direct SePay/MoMo carries 0% platform fee with direct seller refund responsibility.',
     keywords_ascii: 'thanh toan payment vi core vietqr sepay momo 15 phut 1000d nap tien pending_payment direct 0%',
@@ -134,10 +134,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-3',
     canonical_path_vi: '/chinh-sach-gia',
     canonical_path_en: '/en/pricing-policy',
-    title_vi: 'Chính sách giá minh bạch & Quy tắc cộng dồn Voucher 2 tầng',
+    title_vi: 'Transparent Pricing & 2-Tier Voucher Stacking',
     title_en: 'Transparent Pricing & 2-Tier Voucher Stacking',
     content_vi:
-      'Mỗi đơn hàng áp dụng chuẩn cộng dồn 2 tầng: tối đa 01 Mã Miễn phí Vận chuyển (Freeship) + 01 Mã Giảm Giá Đơn Hàng (Voucher Sàn hoặc Gian hàng). Phí vận chuyển sản phẩm số AUTO_VAULT là 0đ; phí giao hàng vật lý tính tự động theo hãng vận chuyển trước khi đặt hàng.',
+      'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping is 0 VND; physical courier fees are itemized transparently before checkout.',
     content_en:
       'Orders support 2-tier Shopee-style stacking: up to 01 Freeship Voucher plus 01 eligible Order Discount Voucher (Platform or Store). Digital AUTO_VAULT shipping is 0 VND; physical courier fees are itemized transparently before checkout.',
     keywords_ascii: 'gia price fee phi ship voucher ma giam gia freeship 2 tang cong don khuyen mai',
@@ -155,10 +155,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-4',
     canonical_path_vi: '/chinh-sach-khieu-nai',
     canonical_path_en: '/en/complaint-policy',
-    title_vi: 'Quy trình khiếu nại, bảo hành & yêu cầu hoàn tiền có Admin thẩm định',
+    title_vi: 'Dispute Resolution, Warranty & Admin-Reviewed Refund Process',
     title_en: 'Dispute Resolution, Warranty & Admin-Reviewed Refund Process',
     content_vi:
-      'Khi sản phẩm lỗi, sai mô tả hoặc mã không hoạt động trong hạn bảo hành, người mua gửi báo lỗi kèm video quay liên tục (6 mặt gói hàng vật lý hoặc quá trình kích hoạt mã số) qua Trung tâm Tin nhắn. Quản trị viên đối soát bằng chứng trước khi quyết định hoàn tiền hoặc đổi mã.',
+      'If an item is defective, misdescribed, or a digital code fails within warranty, buyers submit an issue with continuous video proof (6-sided physical unboxing or uninterrupted code activation) via the Messaging Center. Admin reviews evidence before approving refunds or replacements.',
     content_en:
       'If an item is defective, misdescribed, or a digital code fails within warranty, buyers submit an issue with continuous video proof (6-sided physical unboxing or uninterrupted code activation) via the Messaging Center. Admin reviews evidence before approving refunds or replacements.',
     keywords_ascii: 'khieu nai tranh chap dispute complaint hoan tien refund bao loi doi ma video bang chung admin duyet',
@@ -176,10 +176,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-5',
     canonical_path_vi: '/quy-dinh-ban-hang',
     canonical_path_en: '/en/quy-dinh-ban-hang',
-    title_vi: 'Quy định Gian hàng: Tồn kho thật, AI 2 lớp, Trust Score & Cấm giao dịch ngoài sàn',
+    title_vi: 'Seller Rules: Real Inventory, 2-Layer AI Mod, Trust Score & No Off-Platform Deals',
     title_en: 'Seller Rules: Real Inventory, 2-Layer AI Mod, Trust Score & No Off-Platform Deals',
     content_vi:
-      'Gian hàng chỉ được đăng tồn kho thật (0 tồn kho hiển thị HẾT HÀNG), cấm chèn SĐT/Zalo/Telegram/link ngoài sàn vào mô tả sản phẩm. Tin đăng qua kiểm duyệt AI 2 lớp; gian hàng khởi điểm 75 điểm Trust Score; bán lại Liên Shop tối đa biên độ 500%.',
+      'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, Zalo, Telegram, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
     content_en:
       'Sellers must list genuine stock only (0 stock displays OUT OF STOCK) and must never insert personal phones, Zalo, Telegram, or external links to steer buyers off-platform. Listings pass 2-layer AI moderation; sellers start at 75 Trust Score; affiliate markup is capped at 500%.',
     keywords_ascii: 'gian hang nguoi ban seller ton kho that ai kiem duyet trust score lien shop affiliate scam risk ngoai san',
@@ -197,10 +197,10 @@ const COMPACT_CORE_FALLBACK_CHUNKS: AiKnowledgeChunkRecord[] = [
     section_code: 'Core-6',
     canonical_path_vi: '/bao-mat',
     canonical_path_en: '/en/bao-mat',
-    title_vi: 'Chính sách bảo mật dữ liệu & Khóa API Tài Khoản Cá Nhân',
+    title_vi: 'Privacy Policy & Personal Account API Keys',
     title_en: 'Privacy Policy & Personal Account API Keys',
     content_vi:
-      'Universal Mall không bán dữ liệu cá nhân. Mật khẩu băm 1 chiều kèm Pepper phía máy chủ, kho mã AUTO_VAULT mã hóa AES-256-GCM, Khóa API AI cá nhân chỉ lưu mã băm SHA-256 và luôn tắt quyền thanh toán mặc định (chỉ bật thủ công qua xác thực 2 bước).',
+      'Universal Mall never sells personal data. Passwords use server-side one-way salted hashing, AUTO_VAULT uses AES-256-GCM, and Personal AI API Keys store SHA-256 hashes only with payment permissions disabled by default (manual step-up enable required).',
     content_en:
       'Universal Mall never sells personal data. Passwords use server-side one-way salted hashing, AUTO_VAULT uses AES-256-GCM, and Personal AI API Keys store SHA-256 hashes only with payment permissions disabled by default (manual step-up enable required).',
     keywords_ascii: 'bao mat privacy api key personal api mat khau aes-256 sha-256 du lieu ca nhan tai khoan',
@@ -243,7 +243,7 @@ export function normalizeVietnameseSearchText(raw: unknown): string {
   return String(raw ?? '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
+    .replace(/[\u0110\u0111]/g, 'd')
     .toLowerCase()
     .replace(/[^a-z0-9_/\s-]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -636,7 +636,7 @@ export async function upsertKnowledgeChunkAdmin(
   const contentVi = String(input.content_vi || '').trim().slice(0, 2400);
   const contentEn = String(input.content_en || contentVi).trim().slice(0, 2400);
   if (!titleVi || !contentVi) {
-    return { ok: false, error: 'Thiếu tiêu đề hoặc nội dung tri thức (title_vi, content_vi).', statusCode: 400 };
+    return { ok: false, error: 'Missing knowledge title or content (title_vi, content_vi).', statusCode: 400 };
   }
 
   const pathVi = String(input.canonical_path_vi || '/ho-tro').trim();
@@ -644,7 +644,7 @@ export async function upsertKnowledgeChunkAdmin(
   if (!isValidStorefrontRelativePath(pathVi) || !isValidStorefrontRelativePath(pathEn)) {
     return {
       ok: false,
-      error: 'Đường dẫn trích dẫn phải là đường dẫn nội bộ hợp lệ bắt đầu bằng "/" (vd: /chinh-sach-gia).',
+      error: 'Citation path must be a valid internal path starting with "/" (e.g., /chinh-sach-gia).',
       statusCode: 400,
     };
   }
@@ -660,7 +660,7 @@ export async function upsertKnowledgeChunkAdmin(
   if (injCheck.detected) {
     return {
       ok: false,
-      error: `Nội dung tri thức chứa mẫu lệnh không an toàn (${injCheck.flags.join(', ')}) và đã bị từ chối.`,
+      error: `Knowledge content contains unsafe instruction patterns (${injCheck.flags.join(', ')}) and was rejected.`,
       statusCode: 400,
     };
   }
@@ -684,14 +684,14 @@ export async function upsertKnowledgeChunkAdmin(
   if (input.mode === 'create' && existingRow) {
     return {
       ok: false,
-      error: 'Mã đoạn tri thức (id) đã tồn tại. Vui lòng dùng PUT để cập nhật hoặc để trống id để tạo mới.',
+      error: 'Knowledge entry ID already exists. Use PUT to update or leave id blank to create a new entry.',
       statusCode: 409,
     };
   }
   if (input.mode === 'update' && !existingRow) {
     return {
       ok: false,
-      error: 'Không tìm thấy đoạn tri thức cần cập nhật.',
+      error: 'Knowledge entry to update was not found.',
       statusCode: 404,
     };
   }
@@ -792,7 +792,7 @@ export async function deleteKnowledgeChunkAdmin(
 ): Promise<{ ok: boolean; deleted?: boolean; error?: string; statusCode?: number }> {
   await ensureAiKnowledgeTable(db);
   const cleanId = String(chunkId || '').trim();
-  if (!cleanId) return { ok: false, error: 'Thiếu mã đoạn tri thức (id).', statusCode: 400 };
+  if (!cleanId) return { ok: false, error: 'Missing knowledge entry ID.', statusCode: 400 };
 
   const existing = await db
     .prepare('SELECT id, is_custom FROM ai_knowledge_chunks WHERE id = ? LIMIT 1')
@@ -801,7 +801,7 @@ export async function deleteKnowledgeChunkAdmin(
     .catch(() => null);
 
   if (!existing) {
-    return { ok: false, error: 'Không tìm thấy đoạn tri thức.', statusCode: 404 };
+    return { ok: false, error: 'Knowledge entry not found.', statusCode: 404 };
   }
 
   if (Number(existing.is_custom) === 1) {

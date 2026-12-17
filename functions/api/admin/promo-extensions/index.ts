@@ -32,7 +32,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -140,7 +140,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải nhật ký gia hạn.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load promo extension logs.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -153,7 +153,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -165,7 +165,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const sellerId = String(body?.seller_id || '').trim();
       if (!sellerId) {
         return new Response(
-          JSON.stringify({ success: false, code: 'MISSING_SELLER_ID', error: 'Thiếu seller_id.' }),
+          JSON.stringify({ success: false, code: 'MISSING_SELLER_ID', error: 'Missing seller_id.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -175,7 +175,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .first<any>();
       if (!seller) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+          JSON.stringify({ success: false, error: 'Store not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -203,7 +203,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã mở khóa tính năng gia hạn tự động cho gian hàng "${seller.name}".`,
+          message: `Unlocked auto promo extension for store "${seller.name}".`,
           seller: updated,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -214,7 +214,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const submissionId = String(body?.submission_id || '').trim();
       if (!submissionId) {
         return new Response(
-          JSON.stringify({ success: false, code: 'MISSING_SUBMISSION_ID', error: 'Thiếu submission_id.' }),
+          JSON.stringify({ success: false, code: 'MISSING_SUBMISSION_ID', error: 'Missing submission_id.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -223,7 +223,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         env,
         submissionId,
         actorName: auth.adminName || 'Admin',
-        reason: body?.reason ? String(body.reason) : 'Quản trị viên thu hồi thủ công.',
+        reason: body?.reason ? String(body.reason) : 'Manually revoked by administrator.',
         allowFromAlive: true,
       });
       if (!res.ok) {
@@ -246,7 +246,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã thu hồi ngày gia hạn và cập nhật điểm vi phạm.',
+          message: 'Revoked extension days and updated violation score.',
           submission: res.submission,
           seller: res.seller,
           strikes: res.strikes,
@@ -265,12 +265,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, code: 'INVALID_ACTION', error: 'Hành động không hợp lệ.' }),
+      JSON.stringify({ success: false, code: 'INVALID_ACTION', error: 'Invalid action.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý thao tác quản trị gia hạn.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process promo extension admin action.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -1,14 +1,14 @@
 /**
  * functions/services/homepage_image_service.ts
  *
- * Dịch vụ lõi xử lý quản lý ảnh trang chủ:
- * 1. Kiểm soát giới hạn tối đa 10 ảnh / mục (Pre-insert quota check) với cơ chế Fail-Closed.
- * 2. Lưu trữ ảnh vào CSDL D1 bảng homepage_section_images (hỗ trợ lưu ảnh WebP hoặc fallback bản gốc).
- * 3. Kiểm tra nguyên tử chống tranh chấp đồng thời (Post-Insert Atomic Concurrency Guard):
- *    - Tự động kiểm tra lại COUNT(*) sau khi chèn.
- *    - Nếu phát hiện tranh chấp đồng thời khiến tổng số ảnh > 10, tự động ROLLBACK (xóa bản ghi vừa chèn)
- *      và trả lỗi 400 để bảo đảm tính nguyên tử và hạn mức cứng 10 ảnh.
- * 4. Truy vấn đếm ảnh đa điều kiện (hỗ trợ cả cột section_id chuẩn, tiền tố sec_<id>_ và ảnh cũ).
+ * Core homepage image management service:
+ * 1. Enforces a maximum quota of 10 images per section (Pre-insert quota check) with Fail-Closed behavior.
+ * 2. Persists images in D1 table homepage_section_images (supports WebP storage or original fallback).
+ * 3. Post-Insert Atomic Concurrency Guard:
+ *    - Re-checks COUNT(*) immediately after insert.
+ *    - If a concurrent race pushes total images > 10, automatically ROLLBACKs (deletes the inserted row)
+ *      and returns HTTP 400 to guarantee atomicity and the hard 10-image limit.
+ * 4. Multi-condition count query (supports standard section_id column, sec_<id>_ prefix, and legacy images).
  */
 
 export interface SectionImageRecord {
@@ -41,7 +41,7 @@ export interface PostInsertAtomicResult {
 }
 
 /**
- * Kiểm tra hạn mức 10 ảnh trước khi chèn (Pre-insert check) với cơ chế Fail-Closed
+ * Pre-insert 10-image quota check with Fail-Closed enforcement
  */
 export async function checkSectionImageLimit(
   db: any,
@@ -53,7 +53,7 @@ export async function checkSectionImageLimit(
       allowed: false,
       count: 0,
       status: 400,
-      error: 'Yêu cầu mã định danh mục (section_id) để tải ảnh và kiểm soát hạn mức ảnh.',
+      error: 'A section identifier (section_id) is required to upload images and enforce quota limits.',
     };
   }
 
@@ -74,7 +74,7 @@ export async function checkSectionImageLimit(
         allowed: false,
         count,
         status: 400,
-        error: `Mục này đã đạt giới hạn tối đa 10 ảnh (${count}/10). Vui lòng sử dụng lại ảnh hiện có hoặc dọn bớt ảnh cũ.`,
+        error: `This section has reached the maximum limit of 10 images (${count}/10). Please reuse existing images or remove older ones.`,
       };
     }
 
@@ -89,13 +89,13 @@ export async function checkSectionImageLimit(
       allowed: false,
       count: -1,
       status: 500,
-      error: 'Không thể xác thực số lượng ảnh hiện có trong mục (Lỗi cơ sở dữ liệu). Thao tác tải ảnh bị chặn vì lý do an toàn (Fail-closed).',
+      error: 'Unable to verify the existing image count for this section (database error). Upload blocked for safety (Fail-closed).',
     };
   }
 }
 
 /**
- * Chèn bản ghi ảnh vào bảng homepage_section_images
+ * Inserts an image record into homepage_section_images
  */
 export async function insertSectionImage(
   db: any,
@@ -127,8 +127,8 @@ export async function insertSectionImage(
 }
 
 /**
- * Kiểm tra nguyên tử sau khi chèn và tự động hoàn tác (Post-Insert Atomic Concurrency Guard):
- * Ngăn chặn race condition khi 2 upload xảy ra đồng thời khi đã có 9 ảnh.
+ * Post-Insert Atomic Concurrency Guard with automatic rollback:
+ * Prevents race conditions when two concurrent uploads arrive while 9 images already exist.
  */
 export async function postInsertAtomicCheckAndRollback(
   db: any,
@@ -148,7 +148,7 @@ export async function postInsertAtomicCheckAndRollback(
 
     const count = postCountRow ? Number(postCountRow.count) : 0;
     if (count > 10) {
-      // Kiểm tra xem imageId hiện tại có thuộc top 10 bản ghi chèn trước hay là bản ghi vượt hạn mức (>10)
+      // Verify whether the current imageId is within the first 10 inserted records or exceeds the quota (>10)
       const top10Query = await db
         .prepare(`
           SELECT id FROM homepage_section_images 
@@ -163,7 +163,7 @@ export async function postInsertAtomicCheckAndRollback(
       const isWithinTop10 = top10Ids.includes(imageId);
 
       if (!isWithinTop10) {
-        // Bản ghi này vượt quá vị trí thứ 10 do tranh chấp đồng thời -> Xóa bản ghi vừa chèn (Rollback)
+        // This record exceeded position #10 due to concurrent upload race -> Delete the newly inserted row (Rollback)
         await db
           .prepare('DELETE FROM homepage_section_images WHERE id = ?')
           .bind(imageId)
@@ -174,11 +174,11 @@ export async function postInsertAtomicCheckAndRollback(
           valid: false,
           count,
           rolledBack: true,
-          error: `Mục này đã đạt giới hạn tối đa 10 ảnh (${count - 1}/10). Thao tác tải ảnh bị hủy để bảo đảm tính nguyên tử và chống tranh chấp đồng thời.`,
+          error: `This section has reached the maximum limit of 10 images (${count - 1}/10). Upload was rolled back to preserve atomicity under concurrent requests.`,
         };
       }
 
-      // Bản ghi imageId này thuộc top 10 hợp lệ (đến trước trong tranh chấp)
+      // This imageId falls within the valid top 10 (won the concurrency race)
       return {
         valid: true,
         count: 10,
@@ -202,7 +202,7 @@ export async function postInsertAtomicCheckAndRollback(
 }
 
 /**
- * Thực thi pipeline lưu ảnh hoàn chỉnh kết hợp kiểm tra 2 đầu (Pre-check + Insert + Post-check Rollback)
+ * Executes the full image persistence pipeline with two-phase quota protection (Pre-check + Insert + Post-check Rollback)
  */
 export async function processAndPersistSectionImage(
   db: any,

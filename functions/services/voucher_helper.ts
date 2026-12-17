@@ -1,10 +1,10 @@
 /**
- * Voucher Helper — Hệ Thống Mã Giảm Giá Hai Tầng (Mã Sàn & Mã Shop, Tối Ưu Sản Phẩm Số)
+ * Voucher Helper — Two-Tier Voucher System (Platform & Store Vouchers, Optimized for Digital Goods)
  *
- * QUY TẮC BẤT BIẾN (Pre-Discount Gross Price Rule):
- * Mọi ngưỡng đơn hàng tối thiểu (`min_order_amount` / `min_order_core`), ngưỡng điểm uy tín
- * 10.000 Core (`MIN_ORDER_CORE_FOR_POSITIVE_TRUST`), và ngưỡng billing đều phải được tính
- * trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM GIÁ (`grossAmountCore`).
+ * INVARIANT RULE (Pre-Discount Gross Price Rule):
+ * All minimum order thresholds (`min_order_amount` / `min_order_core`), trust thresholds
+ * (10,000 Core `MIN_ORDER_CORE_FOR_POSITIVE_TRUST`), and billing thresholds MUST be evaluated
+ * against PRE-DISCOUNT GROSS AMOUNT (`grossAmountCore`).
  */
 
 export interface PlatformVoucherValidationInput {
@@ -116,7 +116,7 @@ function randomIdSuffix(): string {
 }
 
 /**
- * Đọc cấu hình chính sách Mã Giảm Giá toàn sàn từ system_settings.
+ * Read global voucher policy configuration from system_settings.
  */
 export async function getVoucherPolicy(db: D1Database): Promise<VoucherPolicyConfig> {
   try {
@@ -164,9 +164,9 @@ export async function saveVoucherPolicy(db: D1Database, input: Partial<VoucherPo
 }
 
 /**
- * Point #7: Kiểm tra quy tắc đặt Mã Ẩn (is_public = 0):
- * - Bắt buộc >= 6 ký tự (6–24)
- * - Cấm mã dễ đoán (FREE100, GIAM50, SALE50, TEST123, ...), toàn số, ký tự lặp hoặc <slug_shop><số>.
+ * Point #7: Validate Secret Voucher Code rules (is_public = 0):
+ * - Must be >= 6 characters (6–24)
+ * - Disallows easily guessable codes (FREE100, GIAM50, SALE50, TEST123, ...), digits-only, repeated chars, or <shop_slug><number>.
  */
 export function validateHiddenVoucherCode(
   code: string,
@@ -176,32 +176,32 @@ export function validateHiddenVoucherCode(
   if (clean.length < 6 || clean.length > 24) {
     return {
       valid: false,
-      error: 'Mã ẩn (Secret Code) bắt buộc tối thiểu 6 ký tự (6–24 ký tự).',
+      error: 'Secret code must be between 6 and 24 characters.',
     };
   }
   const stripped = clean.replace(/[_-]/g, '');
   if (/^\d+$/.test(stripped)) {
     return {
       valid: false,
-      error: 'Mã ẩn không được chỉ chứa toàn chữ số; hãy kết hợp cả chữ cái và số.',
+      error: 'Secret code cannot contain only digits; combine letters and numbers.',
     };
   }
   if (/^([A-Z0-9])\1+$/.test(stripped)) {
     return {
       valid: false,
-      error: 'Mã ẩn quá đơn giản (ký tự lặp lại). Vui lòng đặt mã khó đoán hơn.',
+      error: 'Secret code is too simple (repeated characters). Please choose a stronger code.',
     };
   }
   if (HIDDEN_VOUCHER_BLACKLIST.has(clean) || HIDDEN_VOUCHER_BLACKLIST.has(stripped)) {
     return {
       valid: false,
-      error: `Mã "${clean}" nằm trong danh sách mã dễ đoán bị cấm cho chế độ Mã Ẩn.`,
+      error: `Code "${clean}" is on the denylist of easily guessable secret codes.`,
     };
   }
   if (/^(FREE|GIAM|SALE|CODE|PROMO|TEST|VIP)\d{1,4}$/.test(stripped)) {
     return {
       valid: false,
-      error: `Mã ẩn "${clean}" quá dễ đoán (dạng từ khóa phổ thông + số). Vui lòng thêm ký tự ngẫu nhiên.`,
+      error: `Secret code "${clean}" is too predictable (common keyword + digits). Please add random characters.`,
     };
   }
   if (sellerSlug) {
@@ -211,7 +211,7 @@ export function validateHiddenVoucherCode(
       if (slugPlusDigits.test(stripped)) {
         return {
           valid: false,
-          error: `Mã ẩn "${clean}" trùng quy luật tên shop + số dễ đoán. Hãy đặt mã khác.`,
+          error: `Secret code "${clean}" matches the predictable store-name + digits pattern. Please choose another code.`,
         };
       }
     }
@@ -220,8 +220,8 @@ export function validateHiddenVoucherCode(
 }
 
 /**
- * Xác thực Mã Giảm Giá Sàn (`vouchers`) từ D1 — luôn chặn mã đã tắt và mã ngoài (platform/discount).
- * Ngưỡng `min_order_amount` được kiểm tra trên `grossAmountCore` (giá trước khi trừ mã).
+ * Validate Platform Voucher (`vouchers`) from D1 — blocks disabled and external codes.
+ * `min_order_amount` is evaluated on `grossAmountCore` (pre-discount gross amount).
  */
 export async function validatePlatformVoucher(
   db: D1Database,
@@ -231,7 +231,7 @@ export async function validatePlatformVoucher(
   const gross = Math.max(0, Math.round(Number(input.grossAmountCore) || 0));
 
   if (!cleanCode) {
-    return { valid: false, error: 'Vui lòng cung cấp mã giảm giá.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'Please provide a voucher code.', discountCore: 0, grossAmountCore: gross };
   }
 
   const voucher = await db
@@ -246,35 +246,35 @@ export async function validatePlatformVoucher(
     .first<any>();
 
   if (!voucher) {
-    return { valid: false, error: 'Mã giảm giá sàn không tồn tại hoặc đã ngừng áp dụng.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'Platform voucher does not exist or is no longer active.', discountCore: 0, grossAmountCore: gross };
   }
 
   const now = new Date();
   if (voucher.start_date && new Date(voucher.start_date) > now) {
-    return { valid: false, error: 'Mã giảm giá sàn chưa đến thời gian áp dụng.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'Platform voucher is not yet active.', discountCore: 0, grossAmountCore: gross };
   }
   if (voucher.end_date && new Date(voucher.end_date) < now) {
-    return { valid: false, error: 'Mã giảm giá sàn đã hết hạn sử dụng.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'Platform voucher has expired.', discountCore: 0, grossAmountCore: gross };
   }
 
   const usageLimit = Number(voucher.usage_limit || 0);
   const usageCount = Number(voucher.usage_count || 0);
   if (usageLimit > 0 && usageCount >= usageLimit) {
-    return { valid: false, error: 'Mã giảm giá sàn đã hết lượt sử dụng.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'Platform voucher has reached its usage limit.', discountCore: 0, grossAmountCore: gross };
   }
 
   const scopeType = String(voucher.scope_type || 'digital_only').toLowerCase();
   if (scopeType === 'digital_only' && input.isPhysical) {
-    return { valid: false, error: 'Mã này chỉ áp dụng cho sản phẩm số / giao tức thì.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'This voucher applies only to digital / instant-delivery products.', discountCore: 0, grossAmountCore: gross };
   }
   if (scopeType === 'physical_only' && input.isPhysical === false) {
-    return { valid: false, error: 'Mã này chỉ áp dụng cho sản phẩm vật lý.', discountCore: 0, grossAmountCore: gross };
+    return { valid: false, error: 'This voucher applies only to physical products.', discountCore: 0, grossAmountCore: gross };
   }
   if (scopeType === 'category') {
     const targetCat = String(voucher.target_category || '').trim().toLowerCase();
     const prodCat = String(input.productCategory || '').trim().toLowerCase();
     if (!targetCat || !prodCat || targetCat !== prodCat) {
-      return { valid: false, error: 'Mã này không áp dụng cho ngành hàng của sản phẩm.', discountCore: 0, grossAmountCore: gross };
+      return { valid: false, error: 'This voucher does not apply to this product category.', discountCore: 0, grossAmountCore: gross };
     }
   }
 
@@ -290,19 +290,19 @@ export async function validatePlatformVoucher(
     if (Number(usedByMemberRow?.cnt || 0) >= perUserLimit) {
       return {
         valid: false,
-        error: `Bạn đã dùng hết ${perUserLimit} lượt áp dụng cho mã sàn "${cleanCode}".`,
+        error: `You have reached the ${perUserLimit} usage limit for platform voucher "${cleanCode}".`,
         discountCore: 0,
         grossAmountCore: gross,
       };
     }
   }
 
-  // Ngưỡng đơn tối thiểu luôn đối chiếu trên giá GỐC trước khi trừ bất kỳ mã giảm nào (Point #4)
+  // Minimum order threshold always evaluates against pre-discount GROSS price (Point #4)
   const minAmt = Math.max(0, Number(voucher.min_order_amount || 0));
   if (gross < minAmt) {
     return {
       valid: false,
-      error: `Đơn hàng tối thiểu phải từ ${minAmt.toLocaleString('vi-VN')} Core (giá trước giảm) để áp dụng mã "${cleanCode}".`,
+      error: `Minimum order total of ${minAmt.toLocaleString('en-US')} Core (pre-discount) is required for voucher "${cleanCode}".`,
       discountCore: 0,
       grossAmountCore: gross,
     };
@@ -328,8 +328,8 @@ export async function validatePlatformVoucher(
 }
 
 /**
- * Chiếm slot lượt dùng Mã Sàn nguyên tử & chống race condition per_user_limit
- * nhờ UNIQUE INDEX idx_vr_voucher_member_slot(voucher_id, member_id, slot_no).
+ * Atomically reserve Platform Voucher slot & guard per_user_limit race condition
+ * via UNIQUE INDEX idx_vr_voucher_member_slot(voucher_id, member_id, slot_no).
  */
 export async function claimPlatformVoucherSlot(
   db: D1Database,
@@ -355,7 +355,7 @@ export async function claimPlatformVoucherSlot(
       .all<{ slot_no?: number }>();
     const usedRows = usedRes?.results || [];
     if (usedRows.length >= perUserLimit) {
-      return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt cho mã "${cleanCode}".` };
+      return { ok: false, error: `You have reached the ${perUserLimit} usage limit for voucher "${cleanCode}".` };
     }
     const usedSlots = new Set<number>(usedRows.map((r) => Number(r.slot_no || 0)));
     let freeSlot = 0;
@@ -366,7 +366,7 @@ export async function claimPlatformVoucherSlot(
       }
     }
     if (freeSlot <= 0) {
-      return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt cho mã "${cleanCode}".` };
+      return { ok: false, error: `You have reached the ${perUserLimit} usage limit for voucher "${cleanCode}".` };
     }
     nextSlot = freeSlot;
   }
@@ -385,7 +385,7 @@ export async function claimPlatformVoucherSlot(
     .run();
 
   if (!updRes || Number(updRes?.meta?.changes || 0) === 0) {
-    return { ok: false, error: 'Mã giảm giá sàn đã hết lượt sử dụng hoặc không còn hiệu lực.' };
+    return { ok: false, error: 'Platform voucher is exhausted or no longer valid.' };
   }
 
   const redId = `vred_${Date.now()}_${randomIdSuffix()}`;
@@ -413,7 +413,7 @@ export async function claimPlatformVoucherSlot(
       .catch(() => {});
     const msg = String(err?.message || '');
     if (msg.includes('UNIQUE') || msg.includes('constraint')) {
-      return { ok: false, error: `Bạn đã dùng hết lượt áp dụng cho mã "${cleanCode}" (chống trùng lặp đồng thời).` };
+      return { ok: false, error: `You have reached the usage limit for voucher "${cleanCode}" (concurrent redemption guard).` };
     }
     throw err;
   }
@@ -844,11 +844,11 @@ export async function releasePlatformVoucherAtomic(
 }
 
 /**
- * Xác thực Mã Giảm Giá Shop (`seller_vouchers`) cho 1 danh sách sản phẩm trong gian hàng:
- * - Bắt buộc `admin_status = 'APPROVED'` và `is_active = 1`.
- * - Hỗ trợ: `starts_at <= now <= expires_at`, `per_user_limit`, `first_shop_order_only`,
+ * Validate Store Voucher (`seller_vouchers`) for a list of items in a store:
+ * - Requires `admin_status = 'APPROVED'` and `is_active = 1`.
+ * - Supports: `starts_at <= now <= expires_at`, `per_user_limit`, `first_shop_order_only`,
  *   `min_qty`, `scope_mode` (`ALL_SHOP` | `SHOP_CATEGORY` | `SPECIFIC_PRODUCTS`).
- * - Mọi ngưỡng `min_order_core` kiểm tra trên GIÁ GỐC TRƯỚC GIẢM (`grossMatchingCore`).
+ * - All `min_order_core` checks evaluate against PRE-DISCOUNT GROSS amount (`grossMatchingCore`).
  */
 export async function validateSellerVoucherForItems(
   db: D1Database,
@@ -861,7 +861,7 @@ export async function validateSellerVoucherForItems(
 ): Promise<SellerVoucherValidationResult> {
   const cleanCode = String(input.code || '').trim().toUpperCase();
   if (!cleanCode) {
-    return { valid: false, error: 'Thiếu mã giảm giá shop.', discountCore: 0, grossMatchingCore: 0, matchedProductIds: [] };
+    return { valid: false, error: 'Missing store voucher code.', discountCore: 0, grossMatchingCore: 0, matchedProductIds: [] };
   }
 
   const vRow = await db
@@ -877,7 +877,7 @@ export async function validateSellerVoucherForItems(
   if (!vRow) {
     return {
       valid: false,
-      error: `Mã giảm giá "${cleanCode}" không tồn tại trong gian hàng này.`,
+      error: `Voucher "${cleanCode}" does not exist in this store.`,
       discountCore: 0,
       grossMatchingCore: 0,
       matchedProductIds: [],
@@ -890,8 +890,8 @@ export async function validateSellerVoucherForItems(
       valid: false,
       error:
         adminStatus === 'PENDING'
-          ? `Mã "${cleanCode}" đang chờ Admin phê duyệt nên chưa thể áp dụng.`
-          : `Mã "${cleanCode}" đã bị Admin khóa hoặc từ chối áp dụng.`,
+          ? `Voucher "${cleanCode}" is pending admin approval and cannot be applied yet.`
+          : `Voucher "${cleanCode}" was locked or rejected by administrators.`,
       discountCore: 0,
       grossMatchingCore: 0,
       matchedProductIds: [],
@@ -901,7 +901,7 @@ export async function validateSellerVoucherForItems(
   if (Number(vRow.is_active || 0) !== 1) {
     return {
       valid: false,
-      error: `Mã giảm giá "${cleanCode}" hiện đang tạm dừng bởi gian hàng.`,
+      error: `Voucher "${cleanCode}" is currently paused by the store.`,
       discountCore: 0,
       grossMatchingCore: 0,
       matchedProductIds: [],
@@ -911,7 +911,7 @@ export async function validateSellerVoucherForItems(
   if (Number(vRow.used_count || 0) >= Number(vRow.usage_limit || 0)) {
     return {
       valid: false,
-      error: `Mã giảm giá "${cleanCode}" đã hết lượt sử dụng.`,
+      error: `Voucher "${cleanCode}" has reached its usage limit.`,
       discountCore: 0,
       grossMatchingCore: 0,
       matchedProductIds: [],
@@ -924,7 +924,7 @@ export async function validateSellerVoucherForItems(
     if (!Number.isNaN(startMs) && startMs > nowMs) {
       return {
         valid: false,
-        error: `Mã "${cleanCode}" chưa đến khung giờ áp dụng.`,
+        error: `Voucher "${cleanCode}" is not active yet.`,
         discountCore: 0,
         grossMatchingCore: 0,
         matchedProductIds: [],
@@ -936,7 +936,7 @@ export async function validateSellerVoucherForItems(
     if (!Number.isNaN(expMs) && expMs < nowMs) {
       return {
         valid: false,
-        error: `Mã giảm giá "${cleanCode}" đã hết hạn.`,
+        error: `Voucher "${cleanCode}" has expired.`,
         discountCore: 0,
         grossMatchingCore: 0,
         matchedProductIds: [],
@@ -944,7 +944,7 @@ export async function validateSellerVoucherForItems(
     }
   }
 
-  // Kiểm tra giới hạn lượt/tài khoản
+  // Check per-user redemption limit
   const perUserLimit = Math.max(1, Number(vRow.per_user_limit || 1));
   if (input.memberId) {
     const usedRow = await db
@@ -958,14 +958,14 @@ export async function validateSellerVoucherForItems(
     if (Number(usedRow?.cnt || 0) >= perUserLimit) {
       return {
         valid: false,
-        error: `Bạn đã sử dụng hết ${perUserLimit} lượt cho mã shop "${cleanCode}".`,
+        error: `You have reached the ${perUserLimit} usage limit for store voucher "${cleanCode}".`,
         discountCore: 0,
         grossMatchingCore: 0,
         matchedProductIds: [],
       };
     }
 
-    // Kiểm tra khách hàng mới của shop (`first_shop_order_only = 1`)
+    // Check first-time store buyer restriction (`first_shop_order_only = 1`)
     if (Number(vRow.first_shop_order_only || 0) === 1) {
       const prevOrder = await db
         .prepare(`
@@ -981,7 +981,7 @@ export async function validateSellerVoucherForItems(
       if (prevOrder) {
         return {
           valid: false,
-          error: `Mã "${cleanCode}" chỉ dành cho khách hàng mua lần đầu tại gian hàng này.`,
+          error: `Voucher "${cleanCode}" is valid only for first-time customers of this store.`,
           discountCore: 0,
           grossMatchingCore: 0,
           matchedProductIds: [],
@@ -990,7 +990,7 @@ export async function validateSellerVoucherForItems(
     }
   }
 
-  // Lọc các item hợp lệ theo phạm vi (không áp cho hàng Affiliate)
+  // Filter eligible items by voucher scope (excludes Affiliate items)
   const scopeMode = String(vRow.scope_mode || 'ALL_SHOP').toUpperCase();
   let targetProdIds: string[] = [];
   if (scopeMode === 'SPECIFIC_PRODUCTS' && vRow.target_product_ids_json) {
@@ -1015,7 +1015,7 @@ export async function validateSellerVoucherForItems(
   if (eligibleItems.length === 0) {
     return {
       valid: false,
-      error: `Mã "${cleanCode}" không áp dụng cho sản phẩm bạn đang chọn.`,
+      error: `Voucher "${cleanCode}" does not apply to your selected items.`,
       discountCore: 0,
       grossMatchingCore: 0,
       matchedProductIds: [],
@@ -1036,19 +1036,19 @@ export async function validateSellerVoucherForItems(
   if (matchingQty < minQty) {
     return {
       valid: false,
-      error: `Cần mua tối thiểu ${minQty} sản phẩm hợp lệ để dùng mã combo "${cleanCode}".`,
+      error: `At least ${minQty} eligible item(s) are required to apply bundle voucher "${cleanCode}".`,
       discountCore: 0,
       grossMatchingCore,
       matchedProductIds,
     };
   }
 
-  // Ngưỡng đơn tối thiểu tính trên GIÁ GỐC trước giảm (Point #4)
+  // Minimum order threshold evaluated on pre-discount GROSS price (Point #4)
   const minOrderCore = Math.max(0, Number(vRow.min_order_core || 0));
   if (grossMatchingCore < minOrderCore) {
     return {
       valid: false,
-      error: `Đơn tối thiểu ${minOrderCore.toLocaleString('vi-VN')} Core (giá trước giảm) mới áp dụng được mã "${cleanCode}".`,
+      error: `Minimum order of ${minOrderCore.toLocaleString('en-US')} Core (pre-discount) is required for voucher "${cleanCode}".`,
       discountCore: 0,
       grossMatchingCore,
       matchedProductIds,
@@ -1066,7 +1066,7 @@ export async function validateSellerVoucherForItems(
     discountCore = Math.max(0, Number(vRow.discount_value || 0));
   }
 
-  // Bảo vệ giá thanh toán cuối tối thiểu >= 1 Core trên mỗi dòng hàng hợp lệ
+  // Protect minimum final payable price >= 1 Core per eligible line item
   const minRetain = Math.min(matchingQty, grossMatchingCore - 1 >= 0 ? matchingQty : 0);
   discountCore = Math.max(0, Math.min(Math.max(0, grossMatchingCore - Math.max(1, minRetain)), discountCore));
 
@@ -1080,7 +1080,7 @@ export async function validateSellerVoucherForItems(
 }
 
 /**
- * Chiếm slot lượt dùng Mã Shop nguyên tử + chống race per_user_limit bằng UNIQUE INDEX idx_svr_voucher_member_slot.
+ * Atomically reserve Store Voucher slot + guard per_user_limit race via UNIQUE INDEX idx_svr_voucher_member_slot.
  */
 export async function claimSellerVoucherSlot(
   db: D1Database,
@@ -1119,7 +1119,7 @@ export async function claimSellerVoucherSlot(
 
   const slotRows = slotRes?.results || [];
   if (slotRows.length >= perUserLimit) {
-    return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt áp dụng cho mã shop "${cleanCode}".` };
+    return { ok: false, error: `You have reached the ${perUserLimit} usage limit for store voucher "${cleanCode}".` };
   }
   const usedSlots = new Set<number>(slotRows.map((r) => Number(r.slot_no || 0)));
   let nextSlot = 0;
@@ -1130,7 +1130,7 @@ export async function claimSellerVoucherSlot(
     }
   }
   if (nextSlot <= 0) {
-    return { ok: false, error: `Bạn đã dùng hết ${perUserLimit} lượt áp dụng cho mã shop "${cleanCode}".` };
+    return { ok: false, error: `You have reached the ${perUserLimit} usage limit for store voucher "${cleanCode}".` };
   }
 
   const updRes: any = await db
@@ -1143,7 +1143,7 @@ export async function claimSellerVoucherSlot(
     .run();
 
   if (!updRes || Number(updRes?.meta?.changes || 0) === 0) {
-    return { ok: false, error: `Mã giảm giá "${cleanCode}" vừa hết lượt hoặc đã ngừng hoạt động.` };
+    return { ok: false, error: `Voucher "${cleanCode}" just ran out of uses or became inactive.` };
   }
 
   const redId = `svred_${Date.now().toString(36)}_${randomIdSuffix()}`;
@@ -1175,7 +1175,7 @@ export async function claimSellerVoucherSlot(
       .catch(() => {});
     const msg = String(err?.message || '');
     if (msg.includes('UNIQUE') || msg.includes('constraint')) {
-      return { ok: false, error: `Bạn đã đạt giới hạn lượt dùng mã "${cleanCode}" (chống gửi trùng đồng thời).` };
+      return { ok: false, error: `You reached the usage limit for voucher "${cleanCode}" (concurrent redemption guard).` };
     }
     throw err;
   }
@@ -1184,7 +1184,7 @@ export async function claimSellerVoucherSlot(
 }
 
 /**
- * Hoàn lại slot & lượt dùng Mã Shop khi đơn PENDING_PAYMENT quá hạn 15 phút bị hủy / rollback.
+ * Release Store Voucher slot & usage count when a 15-minute PENDING_PAYMENT order expires / rolls back.
  */
 export async function releaseSellerVoucherRedemptionsByOrder(db: D1Database, orderId: string): Promise<void> {
   if (!orderId) return;
@@ -1214,8 +1214,8 @@ export async function releaseSellerVoucherRedemptionsByOrder(db: D1Database, ord
 }
 
 /**
- * Ghi sổ cái trợ giá Mã Sàn vào bảng `platform_voucher_ledger` (Point #6).
- * Mỗi đơn hàng dùng Mã Sàn đều ghi 1 dòng tường minh để đối soát ngân sách Sàn.
+ * Record Platform Voucher subsidy ledger entry in `platform_voucher_ledger` (Point #6).
+ * Every order using a Platform Voucher logs one explicit row for platform budget reconciliation.
  */
 export async function recordPlatformVoucherSubsidy(
   db: D1Database,
@@ -1245,7 +1245,7 @@ export async function recordPlatformVoucherSubsidy(
       discountCore,
       Math.max(0, Math.round(Number(entry.grossAmountCore) || 0)),
       Math.max(0, Math.round(Number(entry.netAmountCore) || 0)),
-      entry.note || `Trợ giá Mã Sàn ${entry.voucherCode} cho đơn ${entry.orderId}`
+      entry.note || `Platform voucher ${entry.voucherCode} subsidy for order ${entry.orderId}`
     )
     .run();
 

@@ -41,11 +41,11 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Cấu hình hiển thị trang chủ công khai cho Web Khách
+// GET: Public homepage section visibility configuration for Storefront
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, waitUntil } = context;
 
-  // 1. Đồng bộ tức thì qua Catalog Epoch + ETag / 304 + Edge Cache theo khóa epoch
+  // 1. Instant sync via Catalog Epoch + ETag / 304 + epoch-keyed Edge Cache
   const urlObj = new URL(request.url);
   const hasIfNoneMatch = Boolean(request.headers.get('If-None-Match'));
   const explicitBypass = urlObj.searchParams.has('fresh') || urlObj.searchParams.has('nocache');
@@ -90,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 
   try {
-    // KHÔNG gọi ensureSchemaUpgrades trên route GET công khai (nguyên nhân gây nghẽn 10-16s do chạy 40+ migration)
+    // NEVER call ensureSchemaUpgrades on a public GET route (causes 10-16s stalls running 40+ migrations)
     const loadSectionsBody = async (): Promise<string> => {
       const row = await readDb
         .prepare("SELECT value, updated_at FROM system_settings WHERE key = 'homepage_sections' LIMIT 1")
@@ -155,7 +155,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     return response;
   } catch (err: any) {
-    // Fallback an toàn tuyệt đối khi lỗi: Trả về cấu hình mặc định (100% mục đều bật)
+    // Safe fallback on error: return default configuration (100% sections enabled)
     return new Response(
       JSON.stringify({
         success: true,
@@ -167,7 +167,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 };
 
-// PUT: Cập nhật cấu hình (Chỉ Quản Trị Viên, từ chối 401/403 đối với tài khoản thường)
+// PUT: Update configuration (Admin only, rejects regular accounts with 401/403)
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -175,7 +175,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Từ chối truy cập: Chỉ Quản Trị Viên mới có quyền thay đổi cấu hình trang chủ.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Access denied: only administrators may modify homepage configuration.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -185,7 +185,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!validation.valid || !validation.sanitized) {
       return new Response(
-        JSON.stringify({ success: false, error: validation.error || 'Dữ liệu cấu hình không hợp lệ.' }),
+        JSON.stringify({ success: false, error: validation.error || 'Invalid configuration payload.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -225,7 +225,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình hiển thị trang chủ thành công.',
+        message: 'Homepage section visibility settings saved successfully.',
         sections: sanitizedSections,
         updated_at: nowIso,
       }),
@@ -233,7 +233,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống khi lưu cấu hình.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error saving configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

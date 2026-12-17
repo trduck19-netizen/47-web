@@ -62,9 +62,9 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller-orders/multi/:id/gateway-init
- * Khởi tạo phiên thanh toán cổng trực tiếp của từng Gian hàng (Đợt 1: MOMO).
- * - Chặn tuyệt đối nếu đơn đã áp dụng Mã Sàn (chỉ chấp nhận tối đa 1 Mã Shop).
- * - Khi MoMo lỗi kết nối hoặc bị khóa, trả về `fallback_methods` (`CORE`, `QR_SEPAY`) để khách không bị kẹt đơn.
+ * Initialize a direct payment gateway session per Store (Wave 1: MOMO).
+ * - Strictly blocked if the order uses a Platform Voucher (only up to 1 Shop Voucher is supported).
+ * - When MoMo is unreachable or locked, return `fallback_methods` (`CORE`, `QR_SEPAY`) so the buyer is never stuck.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { params, request, env } = context;
@@ -74,7 +74,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!orderId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng.' }),
+        JSON.stringify({ success: false, error: 'Missing order ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -89,7 +89,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để tiếp tục thanh toán.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to continue checkout.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -117,14 +117,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!parentOrder) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng.' }),
+        JSON.stringify({ success: false, error: 'Order not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (parentOrder.buyer_member_id !== auth.member.id) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn không có quyền khởi tạo thanh toán cho đơn hàng này.' }),
+        JSON.stringify({ success: false, error: 'You do not have permission to initialize payment for this order.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -134,7 +134,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ORDER_PAYMENT_IN_PROGRESS',
-          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, không thể mở cổng thanh toán khác cùng lúc.',
+          error: 'This order is currently being paid via Core Wallet; another payment gateway cannot be opened simultaneously.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -145,7 +145,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ORDER_EXPIRED',
-          error: 'Đơn hàng đã quá hạn giữ chỗ 15 phút. Vui lòng tạo đơn hàng mới.',
+          error: 'The 15-minute reservation window has expired. Please create a new order.',
         }),
         { status: 410, headers: CORS_HEADERS }
       );
@@ -156,7 +156,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'DIRECT_GATEWAY_PLATFORM_VOUCHER_NOT_ALLOWED',
-          error: 'Cổng thanh toán trực tiếp gian hàng chỉ hỗ trợ Mã Gian Hàng (Shop), không áp dụng kèm Mã Sàn. Vui lòng dùng Ví Core.',
+          error: 'Direct store payment gateways only support Shop Vouchers and cannot be combined with a Platform Voucher. Please use Core Wallet.',
           fallback_methods: walletEnabled ? ['CORE'] : [],
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -178,7 +178,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PLATFORM_WALLET_DISABLED',
-          error: 'Ví của sàn hiện đang tạm tắt.',
+          error: 'The platform wallet is currently disabled.',
           error_en: 'Platform wallet is currently disabled.',
         }),
         { status: 503, headers: CORS_HEADERS }
@@ -196,7 +196,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'UNSUPPORTED_GATEWAY',
-          error: `Cổng thanh toán "${rawGateway}" không được hỗ trợ (chỉ hỗ trợ SEPAY_QR, MOMO, CRYPTO, ALIPAY, UNIVERSAL_QR).`,
+          error: `Payment gateway "${rawGateway}" is not supported (supported: SEPAY_QR, MOMO, CRYPTO, ALIPAY, UNIVERSAL_QR).`,
           fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -227,7 +227,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'NO_PENDING_SHOP_ITEMS',
-          error: 'Nhóm đơn hàng này đã hoàn tất thanh toán hoặc không còn món chờ xử lý.',
+          error: 'This order group has already been paid or has no remaining pending items.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -241,7 +241,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_ID_REQUIRED',
-          error: 'Đơn hàng gồm nhiều người nhận thanh toán; vui lòng chỉ định seller_id cho nhóm muốn thanh toán.',
+          error: 'This order has multiple payees; please specify seller_id for the group you want to pay.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -399,7 +399,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_NOT_ELIGIBLE',
-            error: 'Gian hàng hiện không đủ điều kiện nhận thanh toán qua Universal QR.',
+            error: 'This store is not currently eligible to accept Universal QR payments.',
             fallback_methods: fallbackMethods,
           }),
           { status: 403, headers: CORS_HEADERS }
@@ -411,7 +411,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_WHOLESALE_INSUFFICIENT',
-            error: 'Số dư Ví Core bảo chứng giá sỉ của gian hàng bán lại không đủ cho đơn liên shop.',
+            error: 'The reseller store has insufficient Core Wallet wholesale deposit balance for this inter-shop order.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -444,7 +444,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'UNIVERSAL_QR_GATEWAY_NOT_FOUND',
-            error: 'Không tìm thấy cổng Universal QR đang hoạt động của gian hàng.',
+            error: 'No active Universal QR gateway was found for this store.',
             fallback_methods: fallbackMethods,
           }),
           { status: 404, headers: CORS_HEADERS }
@@ -469,7 +469,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'UNIVERSAL_QR_INELIGIBLE',
-              error: 'Không xác định được Ví Core chủ shop để tạm giữ vốn sỉ đơn liên kết.',
+              error: 'Could not resolve the store owner Core Wallet to hold wholesale funds for this affiliate order.',
               fallback_methods: fallbackMethods,
             }),
             { status: 400, headers: CORS_HEADERS }
@@ -516,7 +516,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
-              error: 'Ví Core chủ gian hàng không đủ hạn mức ứng vốn sỉ khi chuyển sang cổng UNIVERSAL_QR.',
+              error: 'The store owner Core Wallet has insufficient wholesale escrow funds when switching to UNIVERSAL_QR.',
               fallback_methods: fallbackMethods,
             }),
             { status: 409, headers: CORS_HEADERS }
@@ -624,7 +624,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SEPAY_INELIGIBLE',
-            error: qrElig.reason || 'Gian hàng chưa bật cổng VietQR SePay trực tiếp.',
+            error: qrElig.reason || 'This store has not enabled the direct SePay VietQR gateway.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -636,7 +636,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'MOMO_INELIGIBLE',
-            error: momoElig.reason || 'Gian hàng chưa bật cổng MoMo trực tiếp.',
+            error: momoElig.reason || 'This store has not enabled the direct MoMo gateway.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -649,8 +649,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             code: 'MOMO_MIN_AMOUNT',
             error: walletEnabled
-              ? 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn Ví Core cho đơn giá trị nhỏ.'
-              : 'MoMo yêu cầu giá trị giao dịch tối thiểu 1.000đ. Vui lòng chọn QR SePay hoặc đơn từ 1.000đ trở lên.',
+              ? 'MoMo requires a minimum transaction amount of 1,000 VND. Please choose Core Wallet for smaller orders.'
+              : 'MoMo requires a minimum transaction amount of 1,000 VND. Please choose SePay QR or an order of at least 1,000 VND.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -693,7 +693,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'CRYPTO_INELIGIBLE',
-            error: cryptoElig.reason || 'Gian hàng chưa bật cổng Crypto trực tiếp.',
+            error: cryptoElig.reason || 'This store has not enabled the direct Crypto gateway.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -715,7 +715,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'CRYPTO_MIN_AMOUNT',
-            error: `Cổng Crypto yêu cầu giá trị giao dịch tối thiểu $${minUsd.toFixed(2)} USD (~${Math.ceil(minUsd * fxRates.vnd_per_usd).toLocaleString('en-US')}đ).`,
+            error: `Crypto gateway requires a minimum transaction amount of $${minUsd.toFixed(2)} USD (~${Math.ceil(minUsd * fxRates.vnd_per_usd).toLocaleString('en-US')} VND).`,
             crypto_min_usd: minUsd,
             crypto_min_vnd: Math.ceil(minUsd * fxRates.vnd_per_usd),
             fallback_methods: fallbackMethods,
@@ -785,7 +785,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'ALIPAY_INELIGIBLE',
-            error: alipayElig.reason || 'Gian hàng chưa bật cổng Alipay trực tiếp.',
+            error: alipayElig.reason || 'This store has not enabled the direct Alipay gateway.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -801,8 +801,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             code: 'ALIPAY_MIN_AMOUNT',
             error:
               alipayCurrency === 'CNY'
-                ? 'Cổng Alipay yêu cầu giá trị giao dịch tối thiểu ¥1.00 CNY.'
-                : 'Cổng Alipay yêu cầu giá trị giao dịch tối thiểu $1.00 USD.',
+                ? 'Alipay gateway requires a minimum transaction amount of ¥1.00 CNY.'
+                : 'Alipay gateway requires a minimum transaction amount of $1.00 USD.',
             alipay_min_cny: 1,
             alipay_min_vnd: Math.ceil(1 * alipayFxConv.baseRate),
             fallback_methods: fallbackMethods,
@@ -895,7 +895,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: `${gateway}_INELIGIBLE`,
-            error: 'Không xác định được Ví Core chủ shop để tạm giữ vốn sỉ đơn liên kết.',
+            error: 'Could not resolve the store owner Core Wallet to hold wholesale funds for this affiliate order.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -954,7 +954,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_WHOLESALE_RACE_CONFLICT',
-            error: `Ví Core chủ gian hàng không đủ hạn mức ứng vốn sỉ khi chuyển sang cổng ${gateway}.`,
+            error: `The store owner Core Wallet has insufficient wholesale escrow funds when switching to ${gateway}.`,
             fallback_methods: fallbackMethods,
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -1062,7 +1062,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SEPAY_INELIGIBLE',
-            error: qrElig.reason || 'Gian hàng chưa bật cổng VietQR SePay trực tiếp.',
+            error: qrElig.reason || 'This store has not enabled the direct SePay VietQR gateway.',
             fallback_methods: fallbackMethods,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -1125,8 +1125,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             error:
               session.message ||
               (walletEnabled
-                ? 'Cổng MoMo hiện không phản hồi. Bạn có thể chuyển sang Ví Core hoặc QR SePay.'
-                : 'Cổng MoMo hiện không phản hồi. Bạn có thể thử lại hoặc chuyển sang QR SePay nếu gian hàng hỗ trợ.'),
+                ? 'MoMo gateway is currently unresponsive. You can switch to Core Wallet or SePay QR.'
+                : 'MoMo gateway is currently unresponsive. You can retry or switch to SePay QR if supported by the store.'),
             result_code: session.resultCode,
             gateway_diagnostics: session.upstreamDiagnostics || undefined,
             fallback_methods: fallbackMethods,
@@ -1213,7 +1213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'CRYPTO_GATEWAY_UNAVAILABLE',
-            error: session.message || 'Cổng Crypto hiện không phản hồi. Vui lòng thử lại hoặc chọn phương thức khác.',
+            error: session.message || 'Crypto gateway is currently unresponsive. Please retry or choose another payment method.',
             fallback_methods: fallbackMethods,
             order_ref: groupRef,
           }),
@@ -1334,7 +1334,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ALIPAY_GATEWAY_UNAVAILABLE',
-          error: alipaySession.message || 'Cổng Alipay hiện không phản hồi. Vui lòng thử lại hoặc chọn phương thức khác.',
+          error: alipaySession.message || 'Alipay gateway is currently unresponsive. Please retry or choose another payment method.',
           fallback_methods: fallbackMethods,
           order_ref: groupRef,
         }),
@@ -1418,7 +1418,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: err?.message || 'Lỗi khởi tạo phiên thanh toán MoMo.',
+        error: err?.message || 'Failed to initialize payment gateway session.',
         fallback_methods: walletEnabled ? ['CORE', 'QR_SEPAY'] : ['QR_SEPAY'],
       }),
       { status: 500, headers: CORS_HEADERS }

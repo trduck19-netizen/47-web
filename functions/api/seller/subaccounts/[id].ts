@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// PUT: Cập nhật phân quyền cho tài khoản phụ
+// PUT: Update sub-account role permissions
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -26,7 +26,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -43,7 +43,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!sub) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy tài khoản phụ này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Sub-account not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -54,18 +54,18 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .run();
 
     return new Response(
-      JSON.stringify({ success: true, message: `Đã cập nhật quyền thành "${newRole}".`, role: newRole }),
+      JSON.stringify({ success: true, message: `Permissions updated to "${newRole}".`, role: newRole }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// DELETE: Xóa tài khoản phụ
+// DELETE: Remove sub-account
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -73,7 +73,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -81,7 +81,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const subId = params.id as string;
     const sellerId = storeAuth.seller.id;
 
-    // Tìm subaccount và kiểm tra thuộc gian hàng này
+    // Look up sub-account and verify it belongs to this store
     const sub = await env.DB
       .prepare(`
         SELECT sa.id, sa.seller_id, sa.member_email
@@ -94,7 +94,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!sub) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy tài khoản phụ này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Sub-account not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -102,12 +102,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('DELETE FROM seller_subaccounts WHERE id = ? AND seller_id = ?').bind(subId, sellerId).run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa quyền tài khoản phụ thành công.' }),
+      JSON.stringify({ success: true, message: 'Sub-account access removed successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

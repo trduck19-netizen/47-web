@@ -29,7 +29,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -39,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!campaignId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu thông tin mã chiến dịch quà tặng.' }),
+        JSON.stringify({ success: false, message: 'Missing giveaway campaign ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -52,7 +52,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng đăng nhập tài khoản để nhận quà tặng.' }),
+        JSON.stringify({ success: false, message: 'Please sign in to claim giveaways.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -62,22 +62,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }),
+        JSON.stringify({ success: false, message: 'Session is invalid or expired.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    // Chống mạo danh (IDOR): Nếu client truyền memberId nhưng không khớp với tài khoản đăng nhập -> Từ chối ngay
+    // Anti-IDOR guard: reject immediately if client passes memberId not matching signed-in account
     if (body?.memberId && String(body.memberId).trim() !== member.id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Lỗi xác thực: Không được phép nhận quà thay cho tài khoản khác.' }),
+        JSON.stringify({ success: false, message: 'Authorization error: claiming on behalf of another account is prohibited.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
     if (member.status === 'BANNED') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản của bạn đã bị khóa.' }),
+        JSON.stringify({ success: false, message: 'Your account has been suspended.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -89,20 +89,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!campaign) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Chiến dịch quà tặng không tồn tại.' }),
+        JSON.stringify({ success: false, message: 'Giveaway campaign not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (campaign.status === 'ENDED' || campaign.status === 'PAUSED' || campaign.status === 'CLOSED' || campaign.is_active === 0 || campaign.is_active === false) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Đợt phát code này hiện đã tạm hết mã hoặc đang tạm đóng. Vui lòng quay lại vào đợt sau!' }),
+        JSON.stringify({ success: false, message: 'This giveaway drop is currently out of codes or paused. Please check back later!' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     // Inherit from Universal Template ONLY as fallback when campaign property is not explicitly configured
-    // Admin configuration is the Single Source of Truth (Chân lý duy nhất)
+    // Admin configuration is the Single Source of Truth
     try {
       const universalTemplatesRaw: any = await getSettingD1(env.DB, 'wcg_universal_templates_v1');
       if (universalTemplatesRaw && universalTemplatesRaw.giveaway) {
@@ -147,7 +147,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             errorCode: 'CAMPAIGN_NOT_STARTED',
-            message: `Sự kiện chưa bắt đầu. Thời gian mở: ${new Date(startMs).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+            message: `Event has not started yet. Opens at: ${new Date(startMs).toISOString()}`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -162,7 +162,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             errorCode: 'CAMPAIGN_ENDED',
-            message: `Sự kiện đã kết thúc vào ${new Date(endMs).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+            message: `Event ended at ${new Date(endMs).toISOString()}`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -177,7 +177,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             errorCode: 'ACCOUNT_TOO_NEW',
-            message: `Sự kiện yêu cầu tài khoản tối thiểu ${minAccountAgeDays} ngày tuổi để tham gia giật mã.`,
+            message: `This event requires an account at least ${minAccountAgeDays} day(s) old to claim codes.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -190,7 +190,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'ACCOUNT_TOO_NEW',
-              message: `Tài khoản của bạn mới được tạo ${Math.max(0, accountAgeDays)} ngày. Yêu cầu tham gia sự kiện này tối thiểu là ${minAccountAgeDays} ngày tuổi.`,
+              message: `Your account is only ${Math.max(0, accountAgeDays)} day(s) old. This event requires at least ${minAccountAgeDays} day(s) of account age.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -205,8 +205,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       '127.0.0.1';
     const clientIp = String(rawIp).split(',')[0].trim() || '127.0.0.1';
 
-    // Rule 10.3: Phân quyền quản trị dựa trên role đã xác thực từ DB/JWT, cấm so khớp username/id cứng
-    // Khóa API cá nhân (wcg_ai_usr_*) TUYỆT ĐỐI KHÔNG kế thừa cờ isAdmin bỏ qua giới hạn/cooldown giveaway
+    // Rule 10.3: Authorize admin strictly via verified DB/JWT role; never match hardcoded username/id
+    // Personal API keys (wcg_ai_usr_*) MUST NEVER inherit isAdmin bypass for giveaway limits/cooldowns
     const memberRole = String(member.role || '').toUpperCase();
     const isAdmin = authCaller.authType !== 'USER_AI_KEY' && (memberRole === 'ADMIN' || memberRole === 'SUPER_ADMIN');
 
@@ -276,8 +276,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             rewards: campaign.title,
           },
           message: lastCode
-            ? `Mã giftcode của bạn cho sự kiện này: ${lastCode}`
-            : `Bạn đã nhận đủ giới hạn tối đa (${userClaimsCount}/${effectiveMaxPerUser} mã) cho sự kiện này.`,
+            ? `Your giftcode for this event: ${lastCode}`
+            : `You have reached the maximum claim limit (${userClaimsCount}/${effectiveMaxPerUser} code(s)) for this event.`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -292,15 +292,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (remainingCooldownMs > 0) {
           const remHours = Math.floor(remainingCooldownMs / (1000 * 60 * 60));
           const remMins = Math.ceil((remainingCooldownMs % (1000 * 60 * 60)) / (1000 * 60));
-          const waitStr = remHours > 0 ? `${remHours} giờ ${remMins} phút` : `${remMins} phút`;
+          const waitStr = remHours > 0 ? `${remHours}h ${remMins}m` : `${remMins}m`;
           const cdDisplayStr = cooldownMinutes >= 60 && cooldownMinutes % 60 === 0
             ? `${cooldownMinutes / 60}h`
-            : `${cooldownMinutes} phút`;
+            : `${cooldownMinutes}m`;
           return new Response(
             JSON.stringify({
               success: false,
               errorCode: 'COOLDOWN_ACTIVE',
-              message: `Bạn đang trong thời gian hồi chiêu (${cdDisplayStr}). Vui lòng quay lại sau ${waitStr} để giật mã tiếp theo.`,
+              message: `You are currently on cooldown (${cdDisplayStr}). Please wait ${waitStr} before claiming the next code.`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -308,7 +308,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 3.2 Global Release Interval / Global Queue Cooldown (Toàn web chờ giữa 2 lần giật)
+    // 3.2 Global Release Interval / Global Queue Cooldown (site-wide wait between claims)
     const globalCooldownSeconds = isAdmin ? 0 : Math.max(0, Number(campaign.global_cooldown_seconds || 0));
     if (globalCooldownSeconds > 0 && campaign.last_global_claim_at) {
       const lastGlobalMs = new Date(campaign.last_global_claim_at).getTime();
@@ -319,17 +319,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           const remTotalSec = Math.ceil(remainingGlobalMs / 1000);
           const remMin = Math.floor(remTotalSec / 60);
           const remSec = remTotalSec % 60;
-          const waitStr = remMin > 0 ? `${remMin} phút ${remSec > 0 ? `${remSec} giây` : ''}`.trim() : `${remSec} giây`;
+          const waitStr = remMin > 0 ? `${remMin}m ${remSec > 0 ? `${remSec}s` : ''}`.trim() : `${remSec}s`;
 
-          const lastClaimer = String(campaign.last_claimer_name || '').trim() || 'đồng đạo trước';
+          const lastClaimer = String(campaign.last_claimer_name || '').trim() || 'the previous claimer';
           let cdMsg = String(campaign.custom_cooldown_msg || '').trim();
           if (!cdMsg) {
-            cdMsg = 'Đợt phát trước đạo hữu {last_user} đã nhanh tay đi trước, đạo hữu vui lòng đợi {time_left} rồi thử sức lại.';
+            cdMsg = '{last_user} claimed the previous drop first; please wait {time_left} and try again.';
           }
           cdMsg = cdMsg
             .replace(/\{last_user\}|\{claimer\}|\{last_claimer\}|\{last_claimer_name\}|\{user\}/gi, lastClaimer)
             .replace(/\{time_left\}/gi, waitStr)
-            .replace(/\{seconds\}|\{sec\}/gi, `${remTotalSec} giây`);
+            .replace(/\{seconds\}|\{sec\}/gi, `${remTotalSec}s`);
 
           return new Response(
             JSON.stringify({
@@ -353,7 +353,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Địa chỉ IP của bạn đã đạt giới hạn nhận tối đa (${ipClaimsCount}/${effectiveMaxPerIp} mã) cho sự kiện này.`,
+          message: `Your IP address has reached the maximum claim limit (${ipClaimsCount}/${effectiveMaxPerIp} code(s)) for this event.`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -414,7 +414,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (availCount <= 0) {
       let oosMsg = String(campaign.custom_out_of_stock_msg || '').trim();
       if (!oosMsg) {
-        oosMsg = 'Rất tiếc! Toàn bộ giftcode của sự kiện này đã được trao tặng hết.';
+        oosMsg = 'Sorry! All giftcodes for this event have been claimed.';
       }
       return new Response(
         JSON.stringify({
@@ -429,7 +429,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 5. Atomic D1 Giveaway Claim via Guards (incl. user & global cooldown invariants inside db.batch)
     const claimId = `clm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
-    const claimerDisplayName = member.display_name || member.username || (member.email ? member.email.split('@')[0] : 'Đạo hữu');
+    const claimerDisplayName = member.display_name || member.username || (member.email ? member.email.split('@')[0] : 'Member');
     const d1ClaimRes = await claimGiveawayD1(env.DB, {
       claimId,
       giveawayId: campaign.id,
@@ -474,7 +474,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 game_slug: campaign.game_slug,
                 rewards: campaign.title,
               },
-              message: `Mã giftcode của bạn cho sự kiện này: ${lastCode}`,
+              message: `Your giftcode for this event: ${lastCode}`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -487,7 +487,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ...(d1ClaimRes.errorCode ? { errorCode: d1ClaimRes.errorCode } : {}),
           code: null,
           claimedCodes: [],
-          message: d1ClaimRes.error || 'Không thể nhận quà tặng lúc này.',
+          message: d1ClaimRes.error || 'Unable to claim giveaway right now.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -572,16 +572,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             hub.lowestGiveawayRemaining[campaign.id] = Math.max(0, (remainingCnt + 20) - 1);
           }
 
-          const claimerDisplayName = member.display_name || member.username || member.email || 'Khách hàng';
+          const claimerDisplayName = member.display_name || member.username || member.email || 'Customer';
           const claimEvt = {
             id: `evt_gw_${campaign.id}_${Date.now()}`,
             type: 'CLAIM_GIVEAWAY',
-            title: 'Nhận quà tặng thành công',
+            title: 'Giveaway claimed',
             giveawayId: campaign.id,
             giveawayTitle: campaign.title,
             userName: claimerDisplayName,
-            message: `${claimerDisplayName} vừa nhận thành công giftcode ${campaign.title}`,
-            timeAgo: 'vừa xong',
+            message: `${claimerDisplayName} just claimed giftcode ${campaign.title}`,
+            timeAgo: 'just now',
             timestamp: Date.now(),
             scheduledFireTime: Date.now(),
             isRealUser: true,
@@ -618,8 +618,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let successMsg = String(campaign.custom_success_msg || '').trim();
     if (!successMsg) {
       successMsg = isAdmin
-        ? `[Chế độ Quản Trị Viên] Giật thành công mã mới từ kho: ${codeValue}`
-        : 'Nhận giftcode thành công!';
+        ? `[Admin Mode] Claimed new code from pool: ${codeValue}`
+        : 'Giftcode claimed successfully!';
     } else {
       successMsg = successMsg
         .replace(/\{code\}/gi, codeValue)
@@ -653,7 +653,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xử lý nhận giftcode: ' + String(err) }),
+      JSON.stringify({ success: false, message: 'Error claiming giftcode: ' + String(err) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

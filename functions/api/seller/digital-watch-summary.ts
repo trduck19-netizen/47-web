@@ -19,13 +19,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập tài khoản Gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in to your Store account.' }),
         { status: storeAuth.status || 401, headers: CORS }
       );
     }
     const summary = await getSellerWatchSummary(env.DB, String(storeAuth.seller.id));
     return new Response(JSON.stringify({ success: true, summary }), { status: 200, headers: CORS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ.' }), { status: 500, headers: CORS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Server error.' }), { status: 500, headers: CORS });
   }
 };

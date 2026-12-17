@@ -19,8 +19,8 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/admin/automation/config: Lấy cài đặt bật/tắt của các dịch vụ tự động hóa
- * POST / PUT /api/admin/automation/config: Bật/tắt hoặc cập nhật cấu hình dịch vụ
+ * GET /api/admin/automation/config: Retrieve enable/disable settings for automation services
+ * POST / PUT /api/admin/automation/config: Toggle or update service configuration
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const reqStart = Date.now();
@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const authStart = Date.now();
@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authMs = Date.now() - authStart;
     if (!authCheck.authorized) {
       const totalMs = Date.now() - reqStart;
-      return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị.' }), {
+      return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Administrator permission required.' }), {
         status: authCheck.statusCode || 401,
         headers: {
           ...CORS_HEADERS,
@@ -83,7 +83,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       },
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi đọc cấu hình.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Failed to read configuration.' }), { status: 500, headers: CORS_HEADERS });
   }
 };
 
@@ -92,12 +92,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const authCheck = await verifyAdminAuth(request, env as any, 'AUTOMATION_CENTER_FULL');
     if (!authCheck.authorized) {
-      return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị.' }), { status: authCheck.statusCode || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, message: authCheck.error || 'Administrator permission required.' }), { status: authCheck.statusCode || 401, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -106,7 +106,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const { serviceId, enabled } = body;
 
     if (!serviceId) {
-      return new Response(JSON.stringify({ success: false, message: 'Thiếu serviceId.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, message: 'Missing serviceId.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     let toggles: Record<string, boolean> = {
@@ -133,19 +133,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       VALUES ('automation_toggles', ?, ?)
       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
     `).bind(JSON.stringify(toggles), nowIso).run().catch(async () => {
-      // Fallback nếu bảng chưa có ràng buộc
+      // Fallback if table lacks unique constraint
       await env.DB.prepare("UPDATE admin_settings SET value_json = ?, updated_at = ? WHERE key = 'automation_toggles'").bind(JSON.stringify(toggles), nowIso).run();
     });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã ${enabled ? 'bật' : 'tắt'} dịch vụ tự động hóa ${serviceId}.`,
+        message: `Automation service ${serviceId} has been ${enabled ? 'enabled' : 'disabled'}.`,
         toggles,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi cập nhật cấu hình.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Failed to update configuration.' }), { status: 500, headers: CORS_HEADERS });
   }
 };

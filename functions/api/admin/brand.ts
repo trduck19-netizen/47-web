@@ -31,7 +31,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/brand
- * Đọc cấu hình thương hiệu & tên sàn hiện tại cho trang Quản trị
+ * Read current brand & marketplace name configuration for Admin Portal
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -46,7 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'BRAND_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền BRAND_MANAGE hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: BRAND_MANAGE or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -64,15 +64,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi tải cấu hình thương hiệu: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Failed to load brand configuration: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
 /**
- * PUT /api/admin/brand (hoặc POST để hỗ trợ reset mặc định)
- * Cập nhật tên sàn, tên ngắn, Seller/Admin Portal, nhãn AI, đơn vị ví Core và đồng bộ toàn sàn tức thì
+ * PUT /api/admin/brand (or POST to support resetting to defaults)
+ * Update marketplace name, short name, Seller/Admin Portal labels, AI label, Core wallet unit and sync platform-wide immediately
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -87,7 +87,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'BRAND_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền BRAND_MANAGE hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: BRAND_MANAGE or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -98,7 +98,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     try {
       body = await request.json();
     } catch {
-      return new Response(JSON.stringify({ success: false, error: 'Payload JSON không hợp lệ.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Invalid JSON payload.' }), {
         status: 400,
         headers: CORS_HEADERS,
       });
@@ -113,7 +113,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Tên sàn (brandName) phải có độ dài từ 2 đến 60 ký tự.',
+            error: 'Brand name (brandName) must be between 2 and 60 characters.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Tên đơn vị ví (coreUnitName) phải từ 1 đến 14 ký tự.',
+            error: 'Wallet unit name (coreUnitName) must be between 1 and 14 characters.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -150,7 +150,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       },
     });
 
-    // Chú ý ISSUE-343: tham số thứ 4 của invalidateCatalogEdgeCache là mảng URL string[]
+    // Note ISSUE-343: the 4th parameter of invalidateCatalogEdgeCache is a URL string[] array
     try {
       await invalidateCatalogEdgeCache(context as any, request, env, ['/api/brand', '/manifest.json']);
     } catch {}
@@ -159,8 +159,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: isReset
-          ? 'Đã khôi phục toàn bộ nhận diện thương hiệu mặc định thành công.'
-          : `Đã đổi tên sàn sang "${brand.brandName}" và đồng bộ toàn hệ thống.`,
+          ? 'Restored all default brand identity settings successfully.'
+          : `Renamed marketplace to "${brand.brandName}" and synced across the platform.`,
         brand,
         catalogEpoch: epoch,
       }),
@@ -175,7 +175,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi cập nhật thương hiệu: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Failed to update brand configuration: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

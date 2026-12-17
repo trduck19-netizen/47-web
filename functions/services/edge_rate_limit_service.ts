@@ -1,5 +1,5 @@
 /**
- * Zero-D1-Read Edge Sliding-Window Rate Limiter (Nhóm 3)
+ * Zero-D1-Read Edge Sliding-Window Rate Limiter (Group 3)
  *
  * Uses per-isolate bounded memory with two-window approximation so bursts are blocked
  * cleanly at Cloudflare Edge with HTTP 429 + Retry-After without incurring any D1 rows

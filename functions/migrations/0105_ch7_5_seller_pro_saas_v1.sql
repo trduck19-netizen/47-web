@@ -1,4 +1,4 @@
--- Migration 0105: Seller Pro SaaS B2B (Chặng 7 Pha B — Đợt 7.5 / Mẫu 10E)
+-- Migration 0105: Seller Pro SaaS B2B (Phase 7 Part B — Wave 7.5 / Template 10E)
 -- Keeps 0% order commission & Platform Wallet OFF; adds per-seller R2 storage quotas,
 -- PRO ad voucher owner locking (target_seller_id), and independent B2B SaaS invoice tracking.
 

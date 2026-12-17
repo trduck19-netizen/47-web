@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/store/products/:id/codes
- * Danh sách mã kho của gói sản phẩm bán + lọc trạng thái + phân trang
+ * List inventory codes for a store product with status filter and pagination
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -38,14 +38,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'INVENTORY_ITEMS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền INVENTORY_ITEMS_MANAGE, STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: INVENTORY_ITEMS_MANAGE, STORE_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     await ensureSchemaUpgrades(env.DB);
 
-    // Kiểm tra sản phẩm tồn tại trong store_products
+    // Verify product exists in store_products
     const product = await env.DB.prepare('SELECT id, title, game_slug, current_price, stock_quantity FROM store_products WHERE id = ?')
       .bind(productId)
       .first<any>();
@@ -87,7 +87,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       LIMIT ? OFFSET ?
     `).bind(...sqlParams, limit, offset).all<any>();
 
-    // Đếm tổng số có sẵn và đã bán của sản phẩm
+    // Count total available and sold codes for product
     const summaryRow = await env.DB.prepare(`
       SELECT 
         SUM(CASE WHEN status = 'AVAILABLE' THEN 1 ELSE 0 END) as available_count,
@@ -128,7 +128,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi truy vấn kho mã bán' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to query product code inventory' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -136,7 +136,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/store/products/:id/codes
- * Nạp hàng loạt mã bán mới vào bảng inventory_codes
+ * Bulk import new sale codes into inventory_codes
  * Body: { codes: string[] | string }
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -154,7 +154,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'INVENTORY_ITEMS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền INVENTORY_ITEMS_MANAGE, STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: INVENTORY_ITEMS_MANAGE, STORE_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -166,7 +166,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -183,15 +183,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (rawCodes.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp ít nhất 1 mã code trong trường codes' }),
+        JSON.stringify({ success: false, error: 'Please provide at least 1 code in the codes field' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Loại bỏ mã trùng trong batch nạp
+    // Deduplicate codes within the upload batch
     const uniqueBatch = Array.from(new Set(rawCodes));
 
-    // Lấy các mã đã tồn tại sẵn trong product này để chống nạp đúp (chia lô <= 50 tham số tránh trần 100 params D1)
+    // Query existing codes for this product to prevent duplicates (chunked <= 50 params to stay under D1 100-param limit)
     const existingSet = new Set<string>();
     const lookupChunkSize = 50;
     for (let i = 0; i < uniqueBatch.length; i += lookupChunkSize) {
@@ -210,7 +210,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Tất cả các mã gửi lên đều đã tồn tại trong kho của sản phẩm này.',
+          message: 'All submitted codes already exist in this product inventory.',
           addedCount: 0,
           skippedDuplicatesCount: uniqueBatch.length,
         }),
@@ -218,7 +218,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Chèn từng lô tối đa 50 bản ghi
+    // Insert in batches of up to 50 records
     const chunkSize = 50;
     const now = new Date().toISOString();
     let totalInserted = 0;
@@ -236,7 +236,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       totalInserted += chunk.length;
     }
 
-    // Cập nhật lại số lượng tồn kho trong store_products
+    // Recalculate stock quantity in store_products
     const countRow = await env.DB.prepare(
       "SELECT COUNT(*) as available_count FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE'"
     ).bind(productId).first<any>();
@@ -263,7 +263,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã nạp thành công ${totalInserted} mã mới vào kho. Bỏ qua ${existingSet.size} mã trùng.`,
+        message: `Imported ${totalInserted} new codes into inventory successfully. Skipped ${existingSet.size} duplicates.`,
         productId,
         insertedCount: totalInserted,
         skippedDuplicatesCount: existingSet.size,
@@ -273,7 +273,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi nạp mã kho sản phẩm' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to import product inventory codes' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -281,7 +281,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/admin/store/products/:id/codes
- * Xóa mã kho chưa bán (status = 'AVAILABLE')
+ * Delete unsold inventory codes (status = 'AVAILABLE')
  * Body: { codeIds?: string[]; codes?: string[]; deleteAllAvailable?: boolean }
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
@@ -299,7 +299,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'INVENTORY_ITEMS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền INVENTORY_ITEMS_MANAGE, STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: INVENTORY_ITEMS_MANAGE, STORE_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -311,7 +311,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -347,12 +347,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       }
     } else {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp codeIds, codes hoặc deleteAllAvailable: true để xóa' }),
+        JSON.stringify({ success: false, error: 'Please provide codeIds, codes, or deleteAllAvailable: true to delete' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Cập nhật lại tồn kho trong store_products
+    // Recalculate stock quantity in store_products
     const countRow = await env.DB.prepare(
       "SELECT COUNT(*) as available_count FROM inventory_codes WHERE product_id = ? AND status = 'AVAILABLE'"
     ).bind(productId).first<any>();
@@ -373,7 +373,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa thành công ${deletedCount} mã kho chưa bán.`,
+        message: `Deleted ${deletedCount} unsold inventory codes successfully.`,
         productId,
         deletedCount,
         remainingAvailableStock: newAvailableCount,
@@ -382,7 +382,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi xóa mã kho sản phẩm' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to delete product inventory codes' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

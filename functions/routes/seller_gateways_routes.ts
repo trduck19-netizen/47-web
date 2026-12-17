@@ -81,7 +81,7 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
   const { context, pathname, method } = routeCtx;
   const ctxAny = context as any;
 
-  // Đợt 7.5: Independent B2B Seller Pro SaaS SePay Webhook (registered BEFORE /api/webhooks/sepay/seller/:sellerId)
+  // Wave 7.5: Independent B2B Seller Pro SaaS SePay Webhook (registered BEFORE /api/webhooks/sepay/seller/:sellerId)
   if (pathname === '/api/webhooks/sepay/platform-saas') {
     return await handlePlatformSaasSepayWebhookRoute(context.request, context.env);
   }
@@ -90,15 +90,15 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
   const discordRes = await handleDiscordBotRoutes(routeCtx);
   if (discordRes) return discordRes;
 
-  // Chặng 8.3: Universal QR Payment Core routes (+0 lines added to functions/_worker.ts)
+  // Phase 8.3: Universal QR Payment Core routes (+0 lines added to functions/_worker.ts)
   const uqrRes = await handleUniversalQrRoutes(routeCtx);
   if (uqrRes) return uqrRes;
 
-  // Chặng 10B: Bot Telegram API Sourcing & Auto-Shop Governance routes (+0 lines added to functions/_worker.ts)
+  // Phase 10B: Telegram API Sourcing Bot & Auto-Shop Governance routes (+0 lines added to functions/_worker.ts)
   const sourcingRes = await handleSourcingBotRoutes(routeCtx);
   if (sourcingRes) return sourcingRes;
 
-  // Chặng 8.1: Admin 21-Currency FX Rates API (+0 lines added to functions/_worker.ts)
+  // Phase 8.1: Admin 21-Currency FX Rates API (+0 lines added to functions/_worker.ts)
   if (pathname === '/api/admin/fx-rates') {
     if (method === 'OPTIONS') return await adminFxRatesApi.onRequestOptions(ctxAny);
     if (method === 'GET') return await adminFxRatesApi.onRequestGet(ctxAny);
@@ -610,7 +610,7 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
     return methodNotAllowedText();
   }
 
-  // Probe trạng thái lưu trữ & nén ảnh mục trang chủ
+  // Probe homepage section image storage & compression status
   if (pathname === '/api/homepage-images/probe') {
     if (method === 'OPTIONS') {
       return new Response(null, {
@@ -626,7 +626,7 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
     return methodNotAllowedText();
   }
 
-  // Phục vụ ảnh mục trang chủ tại /api/homepage-images/<file>
+  // Serve homepage section images at /api/homepage-images/<file>
   if (pathname.startsWith('/api/homepage-images/')) {
     const fileParam = pathname.replace(/^\/api\/homepage-images\//, '');
     const imageContext = {
@@ -638,7 +638,7 @@ export async function handleSellerGatewaysRoutes(routeCtx: WorkerRouteContext): 
     return methodNotAllowedText();
   }
 
-  // Phục vụ ảnh sản phẩm gian hàng (tối đa 10 ảnh WebP/SP) tại /api/product-media/<file>
+  // Serve store product images (up to 10 WebP/product) at /api/product-media/<file>
   if (pathname.startsWith('/api/product-media/')) {
     const fileParam = pathname.replace(/^\/api\/product-media\//, '');
     const mediaContext = {

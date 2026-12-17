@@ -185,7 +185,7 @@ export async function getCatalogOffers(
 
   const lookup = cleanText(idOrProductId, 120);
   if (!lookup) {
-    return { ok: false, status: 400, code: 'INVALID_CATALOG_ID', error: 'Thiếu mã danh mục hoặc mã sản phẩm.' };
+    return { ok: false, status: 400, code: 'INVALID_CATALOG_ID', error: 'Missing catalog item ID or product ID.' };
   }
 
   // 1. Try direct match on digital_catalog_items (id or slug)
@@ -468,7 +468,7 @@ export async function upsertCatalogItemAdmin(
   const titleVi = cleanText(payload.title_vi, 160);
   const titleEn = cleanText(payload.title_en || titleVi, 160);
   if (!titleVi) {
-    return { ok: false, status: 400, error: 'Thiếu tiêu đề tiếng Việt (title_vi).' };
+    return { ok: false, status: 400, error: 'Missing Vietnamese title (title_vi).' };
   }
   const id = cleanText(payload.id, 80) || genId('dcat');
   const edition = cleanText(payload.edition || 'STANDARD', 40).toUpperCase();
@@ -659,12 +659,12 @@ export async function upsertOfferLinkAdmin(
   const notes = cleanText(payload.notes || '', 300);
 
   if (!catalogItemId || !sellerId || !productId) {
-    return { ok: false, status: 400, error: 'Thiếu catalog_item_id, seller_id hoặc product_id.' };
+    return { ok: false, status: 400, error: 'Missing catalog_item_id, seller_id, or product_id.' };
   }
 
   const catExists = await db.prepare('SELECT id FROM digital_catalog_items WHERE id = ? LIMIT 1').bind(catalogItemId).first();
   if (!catExists) {
-    return { ok: false, status: 404, error: 'Không tìm thấy mục danh mục chuẩn (digital_catalog_items).' };
+    return { ok: false, status: 404, error: 'Standard catalog item (digital_catalog_items) not found.' };
   }
 
   const prodRow = await db
@@ -672,10 +672,10 @@ export async function upsertOfferLinkAdmin(
     .bind(productId, sellerId)
     .first<any>();
   if (!prodRow) {
-    return { ok: false, status: 404, error: 'Sản phẩm không tồn tại hoặc không thuộc gian hàng chỉ định.' };
+    return { ok: false, status: 404, error: 'Product does not exist or does not belong to the specified shop.' };
   }
   if (String(prodRow.product_type || 'digital') === 'physical') {
-    return { ok: false, status: 400, error: 'Không thể ghép sản phẩm vật lý vào danh mục so sánh hàng số.' };
+    return { ok: false, status: 400, error: 'Cannot link a physical product to a digital comparison catalog.' };
   }
 
   const nowIso = new Date().toISOString();
@@ -762,7 +762,7 @@ export async function moderateOfferLinkAdmin(
 ): Promise<{ ok: boolean; status: number; error?: string }> {
   const cleanStatus = String(approvalStatus || '').toUpperCase();
   if (!['PENDING', 'APPROVED', 'REJECTED'].includes(cleanStatus)) {
-    return { ok: false, status: 400, error: 'Trạng thái duyệt không hợp lệ (PENDING | APPROVED | REJECTED).' };
+    return { ok: false, status: 400, error: 'Invalid approval status (PENDING | APPROVED | REJECTED).' };
   }
   const nowIso = new Date().toISOString();
   const approvedBy = cleanStatus === 'APPROVED' ? cleanText(actor.email || actor.name, 120) : null;
@@ -776,7 +776,7 @@ export async function moderateOfferLinkAdmin(
     .bind(cleanStatus, approvedBy, approvedAt, cleanText(notes, 300), nowIso, cleanText(linkId, 100))
     .run();
   if (Number(res?.meta?.changes || 0) !== 1) {
-    return { ok: false, status: 404, error: 'Không tìm thấy liên kết chào giá.' };
+    return { ok: false, status: 404, error: 'Offer link not found.' };
   }
   await writeOfferAudit(db, actor.name, actor.email || '', 'DIGITAL_OFFER_LINK_MODERATED', linkId, {
     approval_status: cleanStatus,

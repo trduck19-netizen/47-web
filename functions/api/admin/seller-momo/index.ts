@@ -24,10 +24,10 @@ export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Router Quản trị Cổng MoMo Gian Hàng (/api/admin/seller-momo/*)
- * - GET /api/admin/seller-momo: KPI + chính sách + danh sách shop đã cấu hình (che bí mật) + giao dịch
- * - PUT /api/admin/seller-momo/policy: Bật/tắt toàn sàn & cập nhật % phí MoMo ước tính
- * - POST /api/admin/seller-momo/:sellerId/lock: Khóa/Mở khóa khẩn cấp cổng MoMo của 1 shop
+ * Admin Seller MoMo Gateway Router (/api/admin/seller-momo/*)
+ * - GET /api/admin/seller-momo: KPIs + policy + configured stores (secrets masked) + transactions
+ * - PUT /api/admin/seller-momo/policy: Toggle platform-wide & update estimated MoMo fee %
+ * - POST /api/admin/seller-momo/:sellerId/lock: Emergency lock/unlock MoMo gateway for a store
  */
 export async function handleAdminSellerMomoRequest(
   context: { request: Request; env: Env },
@@ -44,7 +44,7 @@ export async function handleAdminSellerMomoRequest(
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_GATEWAYS_MANAGE).',
+          error: auth.error || 'Administrator permission required (SELLER_GATEWAYS_MANAGE).',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -164,7 +164,7 @@ export async function handleAdminSellerMomoRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã cập nhật chính sách Cổng MoMo Gian Hàng toàn sàn.',
+          message: 'Updated platform-wide Seller MoMo Gateway policy.',
           policy: {
             direct_momo_global_enabled: nextConfig.direct_momo_global_enabled,
             momo_estimated_fee_pct: nextConfig.momo_estimated_fee_pct,
@@ -190,7 +190,7 @@ export async function handleAdminSellerMomoRequest(
 
       if (!existing) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Gian hàng này chưa khởi tạo cấu hình MoMo riêng.' }),
+          JSON.stringify({ success: false, error: 'This store has not initialized a direct MoMo configuration.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -207,7 +207,7 @@ export async function handleAdminSellerMomoRequest(
               updated_at = ?
           WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0
         `)
-          .bind(reason || 'Khóa khẩn cấp cổng MoMo bởi Quản trị viên', nowIso, targetSellerId)
+          .bind(reason || 'Emergency MoMo gateway lock by administrator', nowIso, targetSellerId)
           .run();
 
         const transitioned = Number(lockRes?.meta?.changes ?? lockRes?.changes ?? 0) > 0;
@@ -237,7 +237,7 @@ export async function handleAdminSellerMomoRequest(
             entityId: targetSellerId,
             delta: -15,
             reasonCode: 'MOMO_ADMIN_LOCKED',
-            reasonText: reason ? `Khóa khẩn cấp cổng Direct MoMo: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct MoMo',
+            reasonText: reason ? `Emergency Direct MoMo gateway lock: ${reason}` : 'Administrator emergency locked Direct MoMo gateway',
             counterpartyId: '',
             refType: 'SELLER_MOMO',
             refId: targetSellerId,
@@ -275,8 +275,8 @@ export async function handleAdminSellerMomoRequest(
         JSON.stringify({
           success: true,
           message: locked
-            ? `Đã khóa khẩn cấp cổng MoMo riêng của gian hàng ${targetSellerId}.`
-            : `Đã mở khóa cổng MoMo riêng cho gian hàng ${targetSellerId}.`,
+            ? `Emergency locked direct MoMo gateway for store ${targetSellerId}.`
+            : `Unlocked direct MoMo gateway for store ${targetSellerId}.`,
           seller_id: targetSellerId,
           admin_locked: locked,
           already_locked: locked ? duplicateLockSkipped : false,
@@ -285,25 +285,25 @@ export async function handleAdminSellerMomoRequest(
       );
     }
 
-    // 4. POST /api/admin/seller-momo/transactions/:txId/refund — Hoàn tiền MoMo 1 lần qua API v2
+    // 4. POST /api/admin/seller-momo/transactions/:txId/refund — One-time MoMo refund via API v2
     if (method === 'POST' && segments.length === 3 && segments[0] === 'transactions' && segments[2] === 'refund') {
       const txId = decodeURIComponent(segments[1]);
       const body = (await request.json().catch(() => ({}))) as any;
-      const note = String(body.note || 'Quản trị viên hoàn tiền giao dịch MoMo trùng lặp').trim();
+      const note = String(body.note || 'Administrator refunded duplicate MoMo transaction').trim();
 
       const txRow = await env.DB.prepare('SELECT * FROM seller_momo_transactions WHERE id = ? LIMIT 1')
         .bind(txId)
         .first<any>();
       if (!txRow) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo.' }), { status: 404, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'MoMo transaction not found.' }), { status: 404, headers: CORS_HEADERS });
       }
       if (txRow.status === 'REFUNDED' || txRow.status === 'REFUNDING') {
         return new Response(
           JSON.stringify({
             success: false,
             error: txRow.status === 'REFUNDING'
-              ? 'Giao dịch này đang được hoàn tiền ở một yêu cầu khác.'
-              : 'Giao dịch này đã được hoàn tiền trước đó.',
+              ? 'This transaction is currently being refunded by another request.'
+              : 'This transaction was already refunded.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -311,7 +311,7 @@ export async function handleAdminSellerMomoRequest(
       const originalStatus = String(txRow.status || '');
       if (!['DUPLICATE_PAYMENT', 'EXPIRED_PAYMENT', 'UNDERPAID', 'AMOUNT_MISMATCH', 'UNMATCHED'].includes(originalStatus)) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Chỉ hỗ trợ hoàn tiền MoMo cho giao dịch ngoại lệ / thanh toán trùng.' }),
+          JSON.stringify({ success: false, error: 'MoMo refunds are only supported for exception or duplicate payment transactions.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -320,7 +320,7 @@ export async function handleAdminSellerMomoRequest(
         .bind(txRow.shop_id)
         .first<SellerMomoConfigRow>();
       if (!cfg) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy cấu hình MoMo của gian hàng.' }), { status: 404, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Store MoMo configuration not found.' }), { status: 404, headers: CORS_HEADERS });
       }
 
       const stableRefundReqId =
@@ -339,7 +339,7 @@ export async function handleAdminSellerMomoRequest(
 
       if (Number(casLock?.meta?.changes ?? casLock?.changes ?? 0) !== 1) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Giao dịch đang được hoàn hoặc đã hoàn bởi thao tác khác.' }),
+          JSON.stringify({ success: false, error: 'Transaction is being refunded or already refunded by another operation.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -416,7 +416,7 @@ export async function handleAdminSellerMomoRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã hoàn tiền MoMo ${Number(txRow.amount_vnd || 0).toLocaleString('vi-VN')}đ cho giao dịch ${txRow.gateway_trans_id}.`,
+          message: `Refunded MoMo ${Number(txRow.amount_vnd || 0).toLocaleString('vi-VN')} VND for transaction ${txRow.gateway_trans_id}.`,
           refund_request_id: refundRes.requestId,
           refund_trans_id: refundRes.refundTransId || null,
         }),
@@ -424,17 +424,17 @@ export async function handleAdminSellerMomoRequest(
       );
     }
 
-    // 5. POST /api/admin/seller-momo/transactions/:txId/resolve — Đánh dấu đã hoàn / xử lý thủ công
+    // 5. POST /api/admin/seller-momo/transactions/:txId/resolve — Mark manually refunded / resolved
     if (method === 'POST' && segments.length === 3 && segments[0] === 'transactions' && segments[2] === 'resolve') {
       const txId = decodeURIComponent(segments[1]);
       const body = (await request.json().catch(() => ({}))) as any;
-      const note = String(body.note || 'Quản trị viên xác nhận đã hoàn tiền / xử lý ngoài cổng MoMo').trim();
+      const note = String(body.note || 'Administrator confirmed out-of-band MoMo refund / resolution').trim();
 
       const txRow = await env.DB.prepare('SELECT id, shop_id, gateway_trans_id, status FROM seller_momo_transactions WHERE id = ? LIMIT 1')
         .bind(txId)
         .first<any>();
       if (!txRow) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch MoMo.' }), { status: 404, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'MoMo transaction not found.' }), { status: 404, headers: CORS_HEADERS });
       }
 
       await env.DB.prepare(`
@@ -454,13 +454,13 @@ export async function handleAdminSellerMomoRequest(
       }).catch(() => {});
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã cập nhật trạng thái xử lý giao dịch MoMo.' }),
+        JSON.stringify({ success: true, message: 'Updated MoMo transaction resolution status.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Tuyến quản trị MoMo gian hàng không tồn tại.' }),
+      JSON.stringify({ success: false, error: 'Admin seller MoMo route not found.' }),
       { status: 404, headers: CORS_HEADERS }
     );
   } catch (err: any) {
@@ -471,7 +471,7 @@ export async function handleAdminSellerMomoRequest(
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ quản trị MoMo gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Admin seller MoMo server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -28,14 +28,14 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * GET /api/webhooks/momo/seller/:sellerId
- * Endpoint kiểm tra trạng thái sẵn sàng của Webhook MoMo riêng cho từng Shop.
+ * Readiness health-check endpoint for a store's dedicated MoMo Webhook.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { params, env } = context;
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook MoMo.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId in MoMo webhook URL.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -63,7 +63,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra webhook MoMo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error verifying MoMo webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -71,8 +71,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/webhooks/momo/seller/:sellerId
- * Nhận IPN từ MoMo API v2, xác thực chữ ký HMAC-SHA256 bằng Secret Key riêng của Shop,
- * áp dụng Rate Limit (10 lỗi / 1h -> 429) và tất toán đơn MoMo Direct.
+ * Receives IPN from MoMo API v2, verifies HMAC-SHA256 signature with the store's dedicated Secret Key,
+ * enforces Rate Limit (10 failures / 1h -> 429), and settles MoMo Direct orders.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { params, request, env } = context;
@@ -80,7 +80,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   if (!sellerId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook MoMo.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId in MoMo webhook URL.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -95,7 +95,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!cfg) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng chưa khởi tạo cổng thanh toán MoMo.' }),
+        JSON.stringify({ success: false, error: 'Store has not configured a MoMo payment gateway.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -105,7 +105,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_ADMIN_LOCKED',
-          error: cfg.admin_lock_reason || 'Cổng MoMo của gian hàng đang tạm khóa bởi Quản trị viên.',
+          error: cfg.admin_lock_reason || 'Store MoMo gateway is temporarily locked by an administrator.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -117,7 +117,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'RATE_LIMITED',
-          error: 'Vượt quá ngưỡng xác thực chữ ký MoMo sai liên tiếp. Vui lòng thử lại sau.',
+          error: 'Exceeded consecutive invalid MoMo signature verification limit. Please try again later.',
           retry_after_seconds: rateLimit.retryAfterSeconds,
         }),
         {
@@ -136,7 +136,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: bodyRead.code,
-          error: bodyRead.code === 'PAYLOAD_TOO_LARGE' ? bodyRead.error : 'Payload JSON IPN MoMo không hợp lệ.',
+          error: bodyRead.code === 'PAYLOAD_TOO_LARGE' ? bodyRead.error : 'Invalid MoMo IPN JSON payload.',
         }),
         { status: bodyRead.status, headers: CORS_HEADERS }
       );
@@ -153,7 +153,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PARTNER_CODE_MISMATCH',
-          error: 'PartnerCode trong IPN không khớp cấu hình MoMo của gian hàng.',
+          error: 'PartnerCode in IPN does not match the store MoMo configuration.',
           fail_count_1h: failCount,
         }),
         {
@@ -187,7 +187,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: status === 429 ? 'RATE_LIMITED' : 'INVALID_SIGNATURE',
-          error: 'Chữ ký HMAC-SHA256 IPN MoMo không hợp lệ hoặc bị từ chối.',
+          error: 'MoMo IPN HMAC-SHA256 signature is invalid or rejected.',
           fail_count_1h: failCount,
         }),
         {
@@ -202,13 +202,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_INACTIVE',
-          error: 'Cổng MoMo của gian hàng hiện đang tắt.',
+          error: 'Store MoMo gateway is currently disabled.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // Xác thực hợp lệ -> reset bộ đếm lỗi 1h và cập nhật last_webhook_at
+    // Verification passed -> reset 1h error counter and update last_webhook_at
     await env.DB.prepare(
       'UPDATE seller_momo_config SET unauth_fail_count_1h = 0, unauth_fail_window_started_at = NULL, last_webhook_at = ?, updated_at = ? WHERE seller_id = ?'
     )
@@ -244,7 +244,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý IPN MoMo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing MoMo IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

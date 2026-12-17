@@ -1,5 +1,5 @@
 /**
- * Seller MCP JSON-RPC 2.0 Server (Chặng 2 Đợt 2.2)
+ * Seller MCP JSON-RPC 2.0 Server (Phase 2 Wave 2.2)
  * Route: POST / OPTIONS /api/mcp/seller
  * Auth: Store API Key (`wcg_sk_*` via X-Store-Key / Bearer) or Seller Owner/Staff Session.
  * Strictly FORBIDDEN for Personal User AI Keys (`wcg_uak_*`).
@@ -287,7 +287,7 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
 }
 
 /**
- * Chặng 10B: Direct SSOT executor for Seller MCP tools (shared by `/api/mcp/seller`
+ * Phase 10B: Direct SSOT executor for Seller MCP tools (shared by `/api/mcp/seller`
  * JSON-RPC handler and `seller_sourcing_bot_service.ts` publishing bridge).
  */
 export async function executeSellerMcpToolDirect(params: {
@@ -641,7 +641,7 @@ export async function executeSellerMcpToolDirect(params: {
           };
         }
 
-        // Đợt 5.4 HITL Guard: deep discount > 30% or bulk edit > 20/min -> draft pending owner approval
+        // Wave 5.4 HITL Guard: deep discount > 30% or bulk edit > 20/min -> draft pending owner approval
         const sellerHitl = await evaluateSellerMcpMutationGuard({
           db,
           sellerId: String(seller.id),

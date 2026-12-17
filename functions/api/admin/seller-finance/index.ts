@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
     const offset = (page - 1) * limit;
 
-    // 1. Tổng hợp 3 ngăn số dư toàn sàn
+    // 1. Aggregate 3 platform-wide balance buckets
     const totalBalancesRes = await env.DB.prepare(`
       SELECT 
         SUM(pending_balance_core) as total_held,
@@ -58,7 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       WHERE deleted_at IS NULL
     `).first<any>();
 
-    // 2. Thống kê theo từng gian hàng
+    // 2. Per-seller balance breakdown
     const sellersSummaryRes = await env.DB.prepare(`
       SELECT id, name, slug, status, is_vacation,
              pending_balance_core, available_balance_core, withdrawn_balance_core
@@ -67,7 +67,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       ORDER BY (pending_balance_core + available_balance_core + withdrawn_balance_core) DESC
     `).all<any>();
 
-    // 3. Truy vấn sổ cái seller_ledger
+    // 3. Query seller_ledger entries
     let ledgerQuery = `
       SELECT sl.*, s.name as seller_name, so.order_code
       FROM seller_ledger sl
@@ -111,7 +111,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
     const countRes = await env.DB.prepare(countQuery).bind(...countBinds).first<{ total: number }>();
 
-    // 4. Kiểm tra cảnh báo khóa SePay (§5 Trường hợp 7)
+    // 4. Check SePay lock warnings (§5 Case 7)
     let sepayAlert = null;
     try {
       const alertRow = await env.DB.prepare(
@@ -149,7 +149,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[getAdminSellerFinance error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

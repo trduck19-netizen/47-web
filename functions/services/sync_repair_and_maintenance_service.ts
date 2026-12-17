@@ -1,6 +1,6 @@
 /**
  * Sync API Snapshot, Repair, Backfill & Admin Maintenance Action Handlers
- * Extracted from functions/api/sync.ts (Wave 2 — Chặng 10A modularization).
+ * Extracted from functions/api/sync.ts (Wave 2 — Phase 10A modularization).
  */
 import { decodeHtmlEntities, isCodeExpired, SQL_JUNK_CODE_CONDITION } from '../../src/utils/codeUtils';
 import {
@@ -51,7 +51,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const newSnapshot = {
           id: snapshotId,
           timestamp: nowIso,
-          note: String(body.note || 'Sao lưu tự động trước migration/thay đổi hàng loạt').trim(),
+          note: String(body.note || 'Automatic backup prior to migration/bulk update').trim(),
           gamesCount: Array.isArray(currentGames) ? currentGames.length : 0,
           pendingGamesCount: Array.isArray(currentPendingGames) ? currentPendingGames.length : 0,
           pendingCodesCount: Array.isArray(currentPendingCodes) ? currentPendingCodes.length : 0,
@@ -81,7 +81,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           JSON.stringify({
             success: true,
             snapshotId,
-            message: `Đã tạo snapshot ${snapshotId} thành công (giữ lại 7 ngày)!`,
+            message: `Created snapshot ${snapshotId} successfully (retained for 7 days)!`,
             summary: {
               gamesCount: newSnapshot.gamesCount,
               pendingGamesCount: newSnapshot.pendingGamesCount,
@@ -93,7 +93,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         );
       } catch (snapErr: any) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Lỗi tạo snapshot: ' + snapErr?.message }),
+          JSON.stringify({ success: false, error: 'Snapshot creation failed: ' + snapErr?.message }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
@@ -123,7 +123,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Giám sát hạn mức đọc D1 và cảnh báo sớm (70% & 90% Thresholds)
+    // Action: Monitor D1 read quota and early warnings (70% & 90% Thresholds)
     if (body.action === 'get_d1_quota_status') {
       try {
         const D1_FREE_TIER_LIMIT = 5000000;
@@ -161,8 +161,8 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
                 { endpoint: 'GET /api/crawler/ingest-upcoming-games', readsPerCallBefore: 1, readsPerCallAfter: 0, reduction: '100% (In-Memory Cache)' },
               ],
               recommendations: {
-                duongA: 'Duy trì hạn mức tối ưu dưới 500k lượt đọc/ngày (miễn phí 100%, an toàn dưới trần 5M).',
-                duongB: 'Nâng cấp Cloudflare Workers Paid ($5/tháng) để nhận 25 tỷ lượt đọc/tháng, loại bỏ hoàn toàn giới hạn hàng ngày.',
+                duongA: 'Maintain optimal usage below 500k reads/day (100% free, safely under 5M ceiling).',
+                duongB: 'Upgrade to Cloudflare Workers Paid ($5/month) for 25B reads/month, removing daily caps.',
               },
             },
           }),
@@ -182,7 +182,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const target: any = (Array.isArray(historyRaw) ? historyRaw : []).find((s: any) => s && s.id === body.snapshotId);
         if (!target || !target.data) {
           return new Response(
-            JSON.stringify({ success: false, error: `Không tìm thấy snapshot với ID ${body.snapshotId}` }),
+            JSON.stringify({ success: false, error: `Snapshot with ID ${body.snapshotId} not found` }),
             { status: 404, headers: CORS_HEADERS }
           );
         }
@@ -197,7 +197,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Đã khôi phục thành công snapshot ${body.snapshotId}!`,
+            message: `Successfully restored snapshot ${body.snapshotId}!`,
             restoredCounts: {
               games: target.gamesCount,
               pendingGames: target.pendingGamesCount,
@@ -209,13 +209,13 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         );
       } catch (err: any) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Lỗi khôi phục snapshot: ' + err?.message }),
+          JSON.stringify({ success: false, error: 'Snapshot restore failed: ' + err?.message }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
     }
 
-    // Action: Trạng thái đồng bộ (Sync Status - So sánh D1 vs Fallback vs UI)
+    // Action: Sync Status (Compare D1 vs Fallback vs UI)
     if (body.action === 'get_sync_status' && env.DB) {
       try {
         const settings = await getMultipleSettingsD1(env.DB, [
@@ -234,7 +234,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           ? settings['wcg_admin_upcoming_games_v1'].filter((g: any) => g && g.status === 'LAUNCHED').length
           : 3;
 
-        // Trạng thái đồng bộ D1 SSOT: Khi kết nối D1 hoạt động và trả về dữ liệu thành công, hệ thống đạt HEALTHY
+        // D1 SSOT sync status: When D1 responds successfully, system status is HEALTHY
         return new Response(
           JSON.stringify({
             success: true,
@@ -271,12 +271,12 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
 
     // (Removed duplicate get_d1_quota_status branch — handled above at line 120)
 
-    // Action: Xóa toàn bộ khóa IP rate limit (mở khóa ngay lập tức cho người dùng bị khóa)
+    // Action: Clear all IP rate limit locks (immediately unlock rate-limited users)
     if ((body.action === 'clear_ip_rate_limits' || body.action === 'unlock_all_ips') && env.DB) {
       try {
         await env.DB.prepare("DELETE FROM ip_rate_limits").run();
         return new Response(
-          JSON.stringify({ success: true, message: 'Đã mở khóa toàn bộ IP bị giới hạn thành công!' }),
+          JSON.stringify({ success: true, message: 'Successfully unlocked all rate-limited IPs!' }),
           { headers: CORS_HEADERS }
         );
       } catch (e: any) {
@@ -287,7 +287,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Xóa vĩnh viễn game khỏi D1 table games, codes và settings (Hỗ trợ dọn dẹp game test theo Rule 7)
+    // Action: Permanently delete game from D1 tables games, codes, and settings (Rule 7 test cleanup)
     if ((body.action === 'delete_game_d1' || body.action === 'delete_game') && env.DB && (body.slug || body.id)) {
       try {
         const targetSlug = String(body.slug || body.id).trim().toLowerCase();
@@ -320,7 +320,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Đã xóa vĩnh viễn game "${targetSlug}" khỏi D1 table games, codes và settings!`,
+            message: `Permanently deleted "${targetSlug}" from D1 tables games, codes, and settings!`,
             deletedGames: gRes?.meta?.changes || 0,
             deletedCodes: cRes?.meta?.changes || 0,
           }),
@@ -331,14 +331,14 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Quét và dọn sạch 100% test artifacts trên D1 production (Rule 7 Zero Test Artifacts)
+    // Action: Scan and purge 100% of test artifacts from D1 production (Rule 7 Zero Test Artifacts)
     if (body.action === 'cleanup_test_artifacts' && env.DB) {
       try {
         const cRes: any = await env.DB.prepare("DELETE FROM codes WHERE UPPER(code) LIKE 'TEST%' OR game_slug LIKE 'test-%' OR game_slug LIKE 'test_%'").run();
         const gRes: any = await env.DB.prepare("DELETE FROM games WHERE slug LIKE 'test-%' OR slug LIKE 'test_%' OR id LIKE 'test-%' OR id LIKE 'test_%' OR name LIKE 'Test %' OR publisher LIKE 'Test Studio%'").run();
-        // Dọn tài khoản test hachimi
+        // Purge hachimi test account
         await env.DB.prepare("DELETE FROM members WHERE username = 'hachimi' OR id = '2b4a171f-4628-47c8-9473-8e6d17c2220e'").run().catch(() => null);
-        // Dọn mã thumbnail rác WordPress
+        // Purge junk WordPress thumbnail codes
         await env.DB.prepare("DELETE FROM codes WHERE UPPER(code) LIKE 'REDEMPTION-SCREEN-%' OR (game_slug = 'anime-defenders' AND UPPER(code) LIKE 'REDEMPTION-%')").run().catch(() => null);
 
         const membersRaw = await getSettingD1(env.DB, 'wcg_admin_members_v4', []);
@@ -398,7 +398,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Đã dọn dẹp sạch sẽ toàn bộ test games và test codes khỏi D1!',
+            message: 'Purged all test games and test codes from D1!',
             deletedGames: gRes?.meta?.changes || 0,
             deletedCodes: cRes?.meta?.changes || 0,
           }),
@@ -409,7 +409,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Cập nhật metadata mã giftcode live (Status, Expiry, Rewards, Case)
+    // Action: Update live giftcode metadata (Status, Expiry, Rewards, Case)
     if ((body.action === 'update_code_metadata' || body.action === 'update_code_status') && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
@@ -417,13 +417,16 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const targetCode = String(body.code || body.codeValue || '').trim();
         if (!targetSlug || !targetCode) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Thiếu tham số gameSlug hoặc code.' }),
+            JSON.stringify({ success: false, error: 'Missing gameSlug or code parameter.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
 
         const rawStatus = body.status !== undefined ? String(body.status).toLowerCase().trim() : undefined;
-        const isExp = rawStatus === 'expired' || rawStatus === 'hết hạn' || rawStatus === 'het han';
+        const normRawStatus = rawStatus
+          ? rawStatus.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D')
+          : '';
+        const isExp = normRawStatus === 'expired' || normRawStatus === 'het han';
         const newStatus = rawStatus ? (isExp ? 'expired' : 'active') : undefined;
 
         const rawExp = body.expiresAt !== undefined ? body.expiresAt : (body.expires_at !== undefined ? body.expires_at : undefined);
@@ -476,7 +479,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Tách 8 mã của Cửu Âm Chân Kinh 2D Mobile ra khỏi Cửu Âm Chân Kinh Mobile & Đổi Publisher Tiếu Ngạo Độc Tôn sang VGP
+    // Action: Split 8 codes for Cuu Am Chan Kinh 2D Mobile & update publisher for Tieu Ngao Doc Ton to VGP
     if (body.action === 'decouple_cuu_am_and_fix_tieu_ngao' && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
@@ -487,17 +490,17 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           'CUUAM2D10K', 'HOIUC30K', 'ANHEMHOITU50K', 'CAMON100K'
         ];
 
-        // 1. Tạo bản ghi game Cửu Âm Chân Kinh 2D Mobile trong bảng games nếu chưa có
+        // 1. Insert Cuu Am Chan Kinh 2D Mobile into games table if missing
         await env.DB.prepare(`
           INSERT INTO games (
             id, name, slug, publisher, category, rating, icon_url, banner_url,
             description, instructions, platform, release_date, download_android, google_play_url,
             android_package_name, is_featured, is_hot, is_new, is_active, status, active_codes_count, total_codes_count
           ) VALUES (
-            'cuu-am-chan-kinh-2d', 'Cửu Âm Chân Kinh 2D Mobile', 'cuu-am-chan-kinh-2d', 'Công ty Cổ phần Trực tuyến GOSU', 'Nhập Vai',
+            'cuu-am-chan-kinh-2d', 'Cuu Am Chan Kinh 2D Mobile', 'cuu-am-chan-kinh-2d', 'GOSU Online JSC', 'RPG',
             4.9, '/game_icons/cuu-am-chan-kinh-2d.webp', '',
-            'Cửu Âm Chân Kinh 2D Mobile là tựa game kiếm hiệp nhập vai đặc sắc phát hành bởi GOSU. Tổng hợp toàn bộ giftcode mới nhất mừng các cột mốc sự kiện và hướng dẫn nhập code nhận quà ingame.',
-            'Bước 1: Mở game Cửu Âm Chân Kinh 2D Mobile > Nhấn biểu tượng Phúc Lợi hoặc Cài Đặt.\nBước 2: Chọn mục Đổi Giftcode hoặc Mã Quà Tặng.\nBước 3: Nhập chính xác mã giftcode và bấm Đổi để nhận quà qua Hòm thư.',
+            'Cuu Am Chan Kinh 2D Mobile is a martial arts RPG published by GOSU.',
+            'Step 1: Open Cuu Am Chan Kinh 2D Mobile > Benefits or Settings.\nStep 2: Select Redeem Giftcode.\nStep 3: Enter the code and confirm to claim rewards via in-game mail.',
             'Android, iOS', '2025-02-20', 'https://play.google.com/store/apps/details?id=vn.gosu.cuuam2d', 'https://play.google.com/store/apps/details?id=vn.gosu.cuuam2d',
             'vn.gosu.cuuam2d', 0, 1, 1, 1, 'ACTIVE', 8, 8
           )
@@ -515,35 +518,35 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             updated_at = datetime('now')
         `).run();
 
-        // 2. Chuyển 8 mã 2D sang cuu-am-chan-kinh-2d trong D1 table codes
+        // 2. Move 8 2D codes to cuu-am-chan-kinh-2d in D1 codes table
         for (const code of target2DCodes) {
-          // Lấy thông tin mã hiện tại từ cuu-am-chan-kinh-mobile nếu có
+          // Fetch existing code metadata from cuu-am-chan-kinh-mobile if present
           const existingCode: any = await env.DB.prepare(`
             SELECT * FROM codes 
             WHERE (game_slug = 'cuu-am-chan-kinh-mobile' OR game_slug = 'cuu-am-chan-kinh') AND UPPER(code) = ?
             LIMIT 1
           `).bind(code).first();
 
-          const rewards = existingCode?.rewards || 'Quà tặng giftcode cập nhật tự động qua Muse API';
+          const rewards = existingCode?.rewards || 'Giftcode reward synced automatically via API';
           const status = existingCode?.status || 'active';
           const expiresAt = existingCode?.expires_at || '';
           const source = existingCode?.source || 'Muse Crawler Bot - day lai toan bo 22/10';
           const addedAt = existingCode?.added_at || '2026-10-22T16:00:41.308Z';
 
-          // Insert vào cuu-am-chan-kinh-2d
+          // Insert into cuu-am-chan-kinh-2d
           await env.DB.prepare(`
             INSERT OR REPLACE INTO codes (id, game_slug, code, rewards, status, expires_at, source, added_at)
             VALUES (?, 'cuu-am-chan-kinh-2d', ?, ?, ?, ?, ?, ?)
           `).bind(`code_cuu-am-chan-kinh-2d_${code}`, code, rewards, status, expiresAt, source, addedAt).run();
 
-          // Xóa khỏi cuu-am-chan-kinh-mobile
+          // Delete from cuu-am-chan-kinh-mobile
           await env.DB.prepare(`
             DELETE FROM codes 
             WHERE (game_slug = 'cuu-am-chan-kinh-mobile' OR game_slug = 'cuu-am-chan-kinh') AND UPPER(code) = ?
           `).bind(code).run();
         }
 
-        // 3. Sửa nhà phát hành Tiếu Ngạo Độc Tôn VGP thành VGP (tuyệt đối không đụng vào tieu-ngao của Gamota)
+        // 3. Fix publisher for Tieu Ngao Doc Ton VGP to VGP (do not touch Gamota tieu-ngao)
         const updateTndtRes: any = await env.DB.prepare(`
           UPDATE games 
           SET publisher = 'VGP', updated_at = datetime('now')
@@ -551,7 +554,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         `).run();
         results.tndtUpdated = updateTndtRes?.meta?.changes || 0;
 
-        // 4. Cập nhật system_settings: wcg_admin_games_v5
+        // 4. Update system_settings: wcg_admin_games_v5
         const gamesRaw: any[] = (await getSettingD1<any[]>(env.DB, 'wcg_admin_games_v5', [])) || [];
         if (Array.isArray(gamesRaw)) {
           const updatedGames: any[] = [...gamesRaw];
@@ -562,15 +565,15 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           const game2dObj = {
             id: 'cuu-am-chan-kinh-2d',
             slug: 'cuu-am-chan-kinh-2d',
-            name: 'Cửu Âm Chân Kinh 2D Mobile',
-            publisher: 'Công ty Cổ phần Trực tuyến GOSU',
-            category: 'Nhập Vai',
+            name: 'Cuu Am Chan Kinh 2D Mobile',
+            publisher: 'GOSU Online JSC',
+            category: 'RPG',
             rating: 4.9,
             icon_url: '/game_icons/cuu-am-chan-kinh-2d.webp',
             cover_image_url: '/game_icons/cuu-am-chan-kinh-2d.webp',
             banner_url: '',
-            description: 'Cửu Âm Chân Kinh 2D Mobile là tựa game kiếm hiệp nhập vai đặc sắc phát hành bởi GOSU. Tổng hợp toàn bộ giftcode mới nhất mừng các cột mốc sự kiện và hướng dẫn nhập code nhận quà ingame.',
-            instructions: 'Bước 1: Mở game Cửu Âm Chân Kinh 2D Mobile > Nhấn biểu tượng Phúc Lợi hoặc Cài Đặt.\nBước 2: Chọn mục Đổi Giftcode hoặc Mã Quà Tặng.\nBước 3: Nhập chính xác mã giftcode và bấm Đổi để nhận quà qua Hòm thư.',
+            description: 'Cuu Am Chan Kinh 2D Mobile is a martial arts RPG published by GOSU.',
+            instructions: 'Step 1: Open Cuu Am Chan Kinh 2D Mobile > Benefits or Settings.\nStep 2: Select Redeem Giftcode.\nStep 3: Enter the code and confirm to claim rewards via in-game mail.',
             platform: 'Android, iOS',
             release_date: '2025-02-20',
             download_android: 'https://play.google.com/store/apps/details?id=vn.gosu.cuuam2d',
@@ -580,7 +583,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             status: 'ACTIVE',
             codes_count: 8,
             free_codes_count: 8,
-            source: 'Phần thưởng từ nhà phát hành'
+            source: 'Official publisher reward'
           };
           if (idx2d !== -1) {
             updatedGames[idx2d] = { ...updatedGames[idx2d], ...game2dObj };
@@ -597,7 +600,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           await setSettingD1(env.DB, 'wcg_admin_games_v5', updatedGames);
         }
 
-        // 5. Cập nhật system_settings: gỡ cuu-am-chan-kinh-2d khỏi wcg_crawler_pending_games_v1
+        // 5. Update system_settings: remove cuu-am-chan-kinh-2d from wcg_crawler_pending_games_v1
         const pendingRaw = await getSettingD1(env.DB, 'wcg_crawler_pending_games_v1', []);
         if (Array.isArray(pendingRaw)) {
           const cleanPending = pendingRaw.filter((g: any) => g && g.slug !== 'cuu-am-chan-kinh-2d' && g.id !== 'cuu-am-chan-kinh-2d');
@@ -606,16 +609,16 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
         }
 
-        // 6. Cập nhật crawlerSources: gán fanpage cuuam2d sang cuu-am-chan-kinh-2d
+        // 6. Update crawlerSources: map cuuam2d fanpage to cuu-am-chan-kinh-2d
         const sourcesRaw: any[] = (await getSettingD1<any[]>(env.DB, 'wcg_crawler_sources_v1', [])) || [];
         if (Array.isArray(sourcesRaw)) {
           let sourcesUpdated = false;
           for (const s of sourcesRaw) {
             if (s && s.url && s.url.includes('cuuam2d.gosu.vn')) {
               s.id = 'src_fb_cuu-am-chan-kinh-2d';
-              s.name = 'Fanpage Chính Thức - Cửu Âm Chân Kinh 2D Mobile';
+              s.name = 'Official Fanpage - Cuu Am Chan Kinh 2D Mobile';
               s.targetGameSlug = 'cuu-am-chan-kinh-2d';
-              s.description = 'Fanpage Facebook chính thức của tựa game Cửu Âm Chân Kinh 2D Mobile.';
+              s.description = 'Official Facebook fanpage for Cuu Am Chan Kinh 2D Mobile.';
               sourcesUpdated = true;
             }
           }
@@ -624,7 +627,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
         }
 
-        // 7. Recompute code count cho cuu-am-chan-kinh-mobile và cuu-am-chan-kinh-2d
+        // 7. Recompute code counts for cuu-am-chan-kinh-mobile and cuu-am-chan-kinh-2d
         await env.DB.prepare(`
           UPDATE games SET
             total_codes_count = (SELECT COUNT(*) FROM codes WHERE codes.game_slug = games.slug AND ${SQL_JUNK_CODE_CONDITION}),
@@ -634,7 +637,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           WHERE slug IN ('cuu-am-chan-kinh-mobile', 'cuu-am-chan-kinh-2d', 'tieu-ngao-doc-ton-vgp')
         `).run();
 
-        // 8. Đọc lại để xác nhận kết quả kiểm chứng
+        // 8. Read back to verify results
         const mobileCodes: any = await env.DB.prepare("SELECT code FROM codes WHERE game_slug = 'cuu-am-chan-kinh-mobile'").all();
         const twoDCodes: any = await env.DB.prepare("SELECT code FROM codes WHERE game_slug = 'cuu-am-chan-kinh-2d'").all();
         const tndtGame: any = await env.DB.prepare("SELECT slug, publisher FROM games WHERE slug = 'tieu-ngao-doc-ton-vgp'").first();
@@ -646,7 +649,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
 
         return new Response(JSON.stringify({
           success: true,
-          message: 'Tách 8 mã 2D và sửa NPH Tiếu Ngạo Độc Tôn VGP thành công 100%!',
+          message: 'Split 8 2D codes and updated Tieu Ngao Doc Ton VGP publisher successfully!',
           cuuAmMobile: {
             slug: 'cuu-am-chan-kinh-mobile',
             codesCount: mobileCodes?.results?.length || 0,
@@ -670,12 +673,12 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Thực thi migration 0012 và query trực tiếp D1 cho kof-legend
+    // Action: Execute migration 0012 and query D1 directly for kof-legend
     if (body.action === 'execute_migration_0012' && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
 
-        // 1. Thực thi UPDATE trực tiếp vào D1 games table
+        // 1. Execute direct UPDATE on D1 games table
         const updateRes = await env.DB.prepare(`
           UPDATE games 
           SET release_date = '2026-11-04',
@@ -683,10 +686,10 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           WHERE slug = 'kof-legend'
         `).run();
 
-        // 2. Ghi nhận schema_migrations
+        // 2. Record schema_migrations
         await env.DB.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0012_fix_kof_legend_release_date');").run().catch(() => {});
 
-        // 3. Query trực tiếp D1 để kiểm chứng kết quả vật lý
+        // 3. Query D1 directly to verify persisted state
         const d1Row = await env.DB.prepare("SELECT slug, release_date, name, publisher FROM games WHERE slug = 'kof-legend'").first<any>();
 
         return new Response(JSON.stringify({
@@ -700,15 +703,15 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Thực thi migration 0015 & 0016 trực tiếp vào D1
+    // Action: Execute migrations 0015 & 0016 directly on D1
     if (body.action === 'execute_migrations_0015_0016' && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
 
-        // 1. Dọn sạch icon cũ idle-cat-gunner trong D1
+        // 1. Remove legacy idle-cat-gunner icon from D1
         const delRes = await env.DB.prepare("DELETE FROM uploaded_game_icons WHERE slug IN ('idle-cat-gunner', 'idle-cat-gunner.webp', 'idle-cat-gunner-thumb', 'idle-cat-gunner-thumb-256')").run();
 
-        // 2. Chuẩn hóa markdown bài tin Clone Drone trong D1
+        // 2. Normalize Clone Drone article markdown in D1
         const newsUpdateRes = await env.DB.prepare(`
           UPDATE system_settings
           SET value = REPLACE(
@@ -724,29 +727,29 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
                               REPLACE(
                                 REPLACE(
                                   value,
-                                  '- **Nền tảng:**', '- **Nền tảng**:'
+                                  '- **Platform:**', '- **Platform**:'
                                 ),
-                                '- **Hình thức phát hành:**', '- **Hình thức phát hành**:'
+                                '- **Release Model:**', '- **Release Model**:'
                               ),
-                              '- **Nhiều người chơi:**', '- **Nhiều người chơi**:'
+                              '- **Multiplayer:**', '- **Multiplayer**:'
                             ),
-                            '- **Giá bán:**', '- **Giá bán**:'
+                            '- **Price:**', '- **Price**:'
                           ),
-                          '- **Thử thách Saw Dog:**', '- **Thử thách Saw Dog**:'
+                          '- **Saw Dog Challenge:**', '- **Saw Dog Challenge**:'
                         ),
-                        '- **Thử thách Kỷ niệm (Anniversary Challenge):**', '- **Thử thách Kỷ niệm (Anniversary Challenge)**:'
+                        '- **Anniversary Challenge:**', '- **Anniversary Challenge**:'
                       ),
-                      '- **Thử thách giàu cốt truyện:**', '- **Thử thách giàu cốt truyện**:'
+                      '- **Story Challenge:**', '- **Story Challenge**:'
                     ),
-                    '- **Thời gian ra mắt mobile:**', '- **Thời gian ra mắt mobile**:'
+                    '- **Mobile Launch:**', '- **Mobile Launch**:'
                   ),
-                  '- **Cách tải:**', '- **Cách tải**:'
+                  '- **How to Download:**', '- **How to Download**:'
                 ),
-                '- **Cập nhật kỷ niệm 10 năm:**', '- **Cập nhật kỷ niệm 10 năm**:'
+                '- **10th Anniversary Update:**', '- **10th Anniversary Update**:'
               ),
-              '- **Chế độ nhiều người chơi:**', '- **Chế độ nhiều người chơi**:'
+              '- **Multiplayer Mode:**', '- **Multiplayer Mode**:'
             ),
-            '- **Lưu ý cho người mới:**', '- **Lưu ý cho người mới**:'
+            '- **Beginner Notes:**', '- **Beginner Notes**:'
           ),
           updated_at = datetime('now')
           WHERE key = 'wcg_news_articles_v1' AND value LIKE '%clone-drone-in-the-danger-zone%'
@@ -765,21 +768,21 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Sửa chữa trực tiếp dữ liệu live A1, A2 và đồng bộ custom codes sang D1 (B1)
+    // Action: Live data repair A1, A2 and sync custom codes to D1 (B1)
     if (body.action === 'execute_repair_live_data_and_sync' && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
         const results: any = {};
 
-        // 1. A1: Mã Sunbringer (Zenless Zone Zero) - chuẩn case, hạn 29/10/2026 23:59 UTC+8
+        // 1. A1: Sunbringer code (Zenless Zone Zero) - exact case, expires 2026-10-29 23:59 UTC+8
         await env.DB.prepare("DELETE FROM codes WHERE (game_slug = 'zenless-zone-zero' OR game_slug = 'zenless-zone-zero-mobile') AND UPPER(code) = 'SUNBRINGER'").run().catch(() => {});
         const sunbringerRes: any = await env.DB.prepare(`
           INSERT OR REPLACE INTO codes (id, game_slug, code, rewards, status, expires_at, source, added_at)
-          VALUES ('code_zenless-zone-zero_Sunbringer', 'zenless-zone-zero', 'Sunbringer', '30 Polychrome', 'active', '2026-10-29 23:59:59 UTC+8', 'Kênh YouTube chính thức HoYoverse', datetime('now'))
+          VALUES ('code_zenless-zone-zero_Sunbringer', 'zenless-zone-zero', 'Sunbringer', '30 Polychrome', 'active', '2026-10-29 23:59:59 UTC+8', 'Official HoYoverse YouTube Channel', datetime('now'))
         `).run().catch((e: any) => ({ error: String(e) }));
         results.sunbringer = sunbringerRes;
 
-        // 2. A2.1: Genshin Impact 3 mã livestream 7.2 đã hết hạn
+        // 2. A2.1: Genshin Impact 3 expired livestream 7.2 codes
         const genshinCodes = [
           { upper: 'HOUROFRUIN', proper: 'HourOfRuin' },
           { upper: 'EXPERTMITYA', proper: 'ExpertMitya' },
@@ -796,12 +799,12 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         }
         results.genshinExpired = true;
 
-        // 3. A2.2: Toilet Tower Defense - Chuyển toàn bộ 11 mã sang expired và ghi chú cảnh báo
+        // 3. A2.2: Toilet Tower Defense - Mark all 11 codes expired and attach notice
         const ttdRes: any = await env.DB.prepare(`
           UPDATE codes SET status = 'expired'
           WHERE game_slug = 'toilet-tower-defense'
         `).run().catch((e: any) => ({ error: String(e) }));
-        const ttdNotice = "LƯU Ý QUAN TRỌNG: Tính năng nhập giftcode trong game Toilet Tower Defense đã chính thức bị gỡ bỏ từ bản cập nhật Update 59 (ngày 31/08/2023) và nhà phát triển hiện chưa mở lại. Toàn bộ mã code trước đây hiện không thể đổi thưởng trong game.";
+        const ttdNotice = "IMPORTANT NOTICE: In-game giftcode redemption in Toilet Tower Defense was officially removed in Update 59 (2023-08-31) and has not been re-enabled. All previous codes are no longer redeemable.";
         await env.DB.prepare(`
           UPDATE games SET
             instructions = ?,
@@ -811,7 +814,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         `).bind(ttdNotice).run().catch(() => {});
         results.ttdExpired = ttdRes;
 
-        // 4. A2.3 & A2.4: Where Winds Meet & Yên Vân Thập Lục Thanh 1-1 True Sync
+        // 4. A2.3 & A2.4: Where Winds Meet & Yen Van Thap Luc Thanh 1-to-1 Sync
         const wwmTargetActive = new Set([
           'CH8AJWFRRR', 'CYMWMFCJDH', 'DQJXNYQNJ4', 'FHHXEYRJAN', 'FSA7JNANTP',
           'GOHOME123', 'GOOSENEWS', 'HEXI0306', 'HXY33FXEFM', 'HYXJRTA37F',
@@ -828,7 +831,8 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         ]);
 
         const wwmCanonical = new Map<string, any>();
-        const isDetailedReward = (r: string) => r && r.length > 15 && !/hết hạn/i.test(r);
+        const hasExpiredLabel = (s: string) => /het han|expired/i.test(String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D'));
+        const isDetailedReward = (r: string) => r && r.length > 15 && !hasExpiredLabel(r);
 
         const allWwmCodes = [...(wwmRes1.results || []), ...(wwmRes2.results || [])];
         for (const c of allWwmCodes) {
@@ -842,8 +846,8 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
 
           let rawRewards = decodeHtmlEntities(c.rewards || '');
-          if (/hết hạn/i.test(rawRewards) || !rawRewards) {
-            rawRewards = 'Quà tặng tân thủ';
+          if (hasExpiredLabel(rawRewards) || !rawRewards) {
+            rawRewards = 'Starter gift reward';
           }
 
           if (!existing) {
@@ -880,7 +884,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
                 `code_${targetSlug}_${encodeURIComponent(sc.code).replace(/[^a-zA-Z0-9_-]/g, '_')}`,
                 targetSlug,
                 sc.code,
-                decodeHtmlEntities(sc.rewards || 'Quà tặng tân thủ'),
+                decodeHtmlEntities(sc.rewards || 'Starter gift reward'),
                 sc.status || 'active',
                 sc.expires_at || null,
                 sc.source || 'Sync Twin WWM',
@@ -894,7 +898,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         }
         results.wwmSyncedCount = syncedCodesList.length;
 
-        // 5. B1: Đồng bộ hóa toàn bộ danh sách custom codes trong KV wcg_admin_custom_free_codes_v1 vào D1 codes table
+        // 5. B1: Sync all custom codes from wcg_admin_custom_free_codes_v1 into D1 codes table
         const typeSoulCaseMap: Record<string, string> = {
           'CRISTI2026': 'Cristi2026',
           'PALACECOUNTDOWN': 'palacecountdown',
@@ -966,7 +970,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           'TYPESOUL2026': 'TypeSoul2026',
         };
 
-        // 6. Type Soul Retroactive Case Fix & Dọn Dẹp Mã Rác Kích Thước Ảnh
+        // 6. Type Soul Retroactive Case Fix & Purge Image-Dimension Junk Codes
         await env.DB.prepare(`
           DELETE FROM codes
           WHERE game_slug = 'type-soul' AND (
@@ -974,7 +978,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           )
         `).run().catch(() => {});
 
-        // 6b. Dọn Dẹp 15 Mã Rác Kích Thước Ảnh WordPress ở Anime Vanguards, Da Hood & Toàn Site
+        // 6b. Purge 15 WordPress Image-Dimension Junk Codes across Anime Vanguards, Da Hood & sitewide
         const deleteJunkRes: any = await env.DB.prepare(`
           DELETE FROM codes
           WHERE (
@@ -1016,7 +1020,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         `).run().catch((e: any) => ({ error: String(e) }));
         results.deletedImageJunkCodes = deleteJunkRes;
 
-        // 6c. Quét và decode toàn bộ HTML entities trong rewards toàn bộ bảng codes D1
+        // 6c. Scan and decode all HTML entities in rewards across D1 codes table
         const dirtyRewardsRes: any = await env.DB.prepare(`
           SELECT id, rewards FROM codes
           WHERE rewards LIKE '%&nbsp;%'
@@ -1065,7 +1069,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const customCodesRaw: any[] = (await getSettingD1<any[]>(env.DB, 'wcg_admin_custom_free_codes_v1', [])) || [];
         let customBackfilledCount = 0;
         if (Array.isArray(customCodesRaw) && customCodesRaw.length > 0) {
-          // Chuẩn hóa và làm sạch KV
+          // Normalize and sanitize KV
           const cleanCustom: any[] = customCodesRaw.filter((c: any) => {
             if (!c) return false;
             const s = String(c.gameSlug || c.slug || c.gameId || '').trim().toLowerCase();
@@ -1088,7 +1092,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             is_verified: true,
             expiresAt: '2026-10-29 23:59:59 UTC+8',
             expires_at: '2026-10-29 23:59:59 UTC+8',
-            source: 'Kênh YouTube chính thức HoYoverse',
+            source: 'Official HoYoverse YouTube Channel',
             added_at: new Date().toISOString(),
           });
 
@@ -1118,22 +1122,22 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
               c.is_active = true;
               c.expiresAt = null;
               c.expires_at = null;
-              if (/hết hạn/i.test(c.rewards || '') || !c.rewards || c.rewards === '&nbsp;') {
-                c.rewards = 'Quà tặng tân thủ';
+              if (hasExpiredLabel(c.rewards || '') || !c.rewards || c.rewards === '&nbsp;') {
+                c.rewards = 'Starter gift reward';
               }
             }
             if (c.rewards) c.rewards = decodeHtmlEntities(c.rewards);
             if (c.description) c.description = decodeHtmlEntities(c.description);
           });
 
-          // Đồng bộ phần thưởng phong phú giữa 2 bản song sinh Where Winds Meet
+          // Sync detailed rewards between twin Where Winds Meet entries
           const wwmBestRewards = new Map<string, string>();
           cleanCustom.forEach((c: any) => {
             const s = String(c.gameSlug || c.slug || c.gameId || '').trim().toLowerCase();
             const upper = String(c.code || c.codeValue || '').trim().toUpperCase();
             if (s === 'where-winds-meet-mobile' || s === 'yen-van-thap-luc-thanh') {
               const r = decodeHtmlEntities(c.rewards || '');
-              if (r && r.length > 15 && !/hết hạn/i.test(r) && r !== 'Quà tặng tân thủ' && r !== '&nbsp;') {
+              if (r && r.length > 15 && !hasExpiredLabel(r) && r !== 'Starter gift reward' && r !== '&nbsp;') {
                 wwmBestRewards.set(upper, r);
               }
             }
@@ -1146,9 +1150,9 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
                 const best = decodeHtmlEntities(wwmBestRewards.get(upper));
                 c.rewards = best;
                 c.description = best;
-              } else if (!c.rewards || c.rewards === '&nbsp;' || /hết hạn/i.test(c.rewards)) {
-                c.rewards = 'Quà tặng tân thủ';
-                c.description = 'Quà tặng tân thủ';
+              } else if (!c.rewards || c.rewards === '&nbsp;' || hasExpiredLabel(c.rewards)) {
+                c.rewards = 'Starter gift reward';
+                c.description = 'Starter gift reward';
               } else {
                 c.rewards = decodeHtmlEntities(c.rewards);
                 c.description = decodeHtmlEntities(c.description);
@@ -1158,7 +1162,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
 
           await setSettingD1(env.DB, 'wcg_admin_custom_free_codes_v1', cleanCustom);
 
-          // Batch insert vào D1 codes table
+          // Batch insert into D1 codes table
           const backfillStmts: any[] = [];
           for (const c of cleanCustom) {
             if (!c) continue;
@@ -1166,7 +1170,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             const codeVal = String(c.code || c.codeValue || '').trim();
             if (!slug || !codeVal) continue;
             const id = c.id || `code_${slug}_${encodeURIComponent(codeVal).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-            const rewards = decodeHtmlEntities(c.rewards || c.description || 'Quà tân thủ & vật phẩm ingame');
+            const rewards = decodeHtmlEntities(c.rewards || c.description || 'Starter rewards & in-game items');
             const isExp = isCodeExpired(c);
             const status = c.status === 'EXPIRED' || c.status === 'expired' || isExp ? 'expired' : 'active';
             const expiresAt = c.expires_at || c.expiresAt || c.expiry || null;
@@ -1188,7 +1192,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         }
         results.customBackfilledCount = customBackfilledCount;
 
-        // Cập nhật lại số lượng codes trên toàn bộ D1 games
+        // Recompute code counts across all D1 games
         await env.DB.prepare(`
           UPDATE games SET
             total_codes_count = (SELECT COUNT(*) FROM codes WHERE codes.game_slug = games.slug AND ${SQL_JUNK_CODE_CONDITION}),
@@ -1197,10 +1201,10 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             updated_at = datetime('now');
         `).run().catch(() => {});
 
-        // Đảm bảo Toilet Tower Defense có active_codes_count = 0
+        // Ensure Toilet Tower Defense has active_codes_count = 0
         await env.DB.prepare("UPDATE games SET active_codes_count = 0 WHERE slug = 'toilet-tower-defense'").run().catch(() => {});
 
-        // Validation query trực tiếp từ D1 để xác nhận và đối chiếu
+        // Direct D1 validation query for verification
         const [avCheck, dhCheck, wwmMobileCheck, wwmYenVanCheck, globalNbspCheck] = await Promise.all([
           env.DB.prepare("SELECT COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active, SUM(CASE WHEN code LIKE 'IN-%' THEN 1 ELSE 0 END) as inJunk FROM codes WHERE game_slug = 'anime-vanguards'").first<any>().catch(() => null),
           env.DB.prepare("SELECT COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active, SUM(CASE WHEN code LIKE 'IN-%' THEN 1 ELSE 0 END) as inJunk FROM codes WHERE game_slug = 'da-hood'").first<any>().catch(() => null),
@@ -1216,7 +1220,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           globalNbspCount: globalNbspCheck?.totalCodesWithNbsp ?? 0,
         };
 
-        // Cập nhật KV wcg_admin_games_v5
+        // Update KV wcg_admin_games_v5
         const currentGames = await getSettingD1(env.DB, 'wcg_admin_games_v5', []);
         if (Array.isArray(currentGames)) {
           const updatedG = currentGames.map((g: any) => {
@@ -1259,7 +1263,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             success: true,
             action: 'execute_repair_live_data_and_sync',
             results,
-            message: 'Đã hoàn tất 100% sửa chữa dữ liệu live A1, A2 và đồng bộ custom codes D1!'
+            message: 'Completed live data repair A1, A2 and D1 custom code sync!'
           }, null, 2),
           { headers: CORS_HEADERS }
         );
@@ -1268,7 +1272,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Backfill games batch vào D1 table games
+    // Action: Backfill games batch into D1 games table
     if (body.action === 'backfill_d1_games' && env.DB && Array.isArray(body.games)) {
       try {
         await ensureSchemaUpgrades(env.DB);
@@ -1294,7 +1298,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           const ngayCapPhep = g.ngay_cap_phep || g.license_date || '';
           const releaseDate = g.release_date || g.gp_release_date || '';
           const doTuoi = g.do_tuoi || '12+';
-          const trangThaiGp = g.trang_thai_gp || 'Đang hoạt động';
+          const trangThaiGp = g.trang_thai_gp || 'Active';
           const websiteG1 = g.website_g1 || '';
           const linkCodemoi = g.link_codemoi || '';
           const dlAndroid = g.download_android || g.google_play_url || '';
@@ -1371,7 +1375,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Backfill codes batch vào D1 table codes
+    // Action: Backfill codes batch into D1 codes table
     if (body.action === 'backfill_d1_codes' && env.DB && Array.isArray(body.codes)) {
       try {
         await ensureSchemaUpgrades(env.DB);
@@ -1383,7 +1387,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           const codeVal = String(c.code || c.codeValue || c.code_value || c.gift_code || '').trim();
           if (!slug || !codeVal) continue;
           const id = c.id || `code_${slug}_${encodeURIComponent(codeVal).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-          const rewards = c.rewards || c.description || 'Quà tân thủ & vật phẩm ingame';
+          const rewards = c.rewards || c.description || 'Starter rewards & in-game items';
           const isExp = isCodeExpired(c);
           const status = c.status === 'expired' || isExp ? 'expired' : 'active';
           const expiresAt = c.expires_at || c.expiresAt || c.expiry || '';
@@ -1414,7 +1418,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Recompute active_codes_count, total_codes_count, last_code_at cho toàn bộ game trên D1
+    // Action: Recompute active_codes_count, total_codes_count, last_code_at for all games in D1
     if (body.action === 'recompute_d1_counts' && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
@@ -1442,7 +1446,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Lấy thống kê D1 catalog
+    // Action: Fetch D1 catalog stats
     if (body.action === 'get_d1_catalog_stats' && env.DB) {
       try {
         await ensureSchemaUpgrades(env.DB);
@@ -1462,7 +1466,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Duyệt giftcode từ Crawler đưa lên hệ thống chính thức
+    // Action: Approve crawled giftcode into production
 
     if (body.action === 'admin_set_member_password' && env.DB && body.member) {
       try {
@@ -1472,7 +1476,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const targetPass = String(m.password || '').trim();
         const pepper = String((env as any).PASSWORD_PEPPER || '').trim();
         if (!pepper || pepper.length < 8) {
-          return new Response(JSON.stringify({ success: false, error: 'PASSWORD_PEPPER chưa được cấu hình an toàn trên máy chủ' }), {
+          return new Response(JSON.stringify({ success: false, error: 'PASSWORD_PEPPER is not securely configured on the server' }), {
             status: 500,
             headers: { 'Content-Type': 'application/json' }
           });
@@ -1484,7 +1488,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             crypto.getRandomValues(randBytes);
             targetSalt = 'wcg_salt_' + Array.from(randBytes).map(b => b.toString(16).padStart(2, '0')).join('');
           } else {
-            return new Response(JSON.stringify({ success: false, error: 'WebCrypto không khả dụng để sinh salt an toàn' }), {
+            return new Response(JSON.stringify({ success: false, error: 'WebCrypto is unavailable to generate a secure salt' }), {
               status: 500,
               headers: { 'Content-Type': 'application/json' }
             });
@@ -1523,7 +1527,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         return new Response(
           JSON.stringify({
             success: true,
-            message: `Đã thiết lập tài khoản và mật khẩu thành công cho ${cleanUser} (${cleanEmail})!`,
+            message: `Configured account and password successfully for ${cleanUser} (${cleanEmail})!`,
             memberId,
           }),
           { headers: CORS_HEADERS }
@@ -1536,7 +1540,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Xóa vĩnh viễn tài khoản thành viên khỏi D1
+    // Action: Permanently delete member account from D1
     if (body.action === 'admin_delete_member' && env.DB && (body.memberId || body.username)) {
       try {
         const targetId = body.memberId || '';
@@ -1550,13 +1554,13 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
             await setSettingD1(env.DB, 'wcg_admin_members_v4', cleanMembers);
           }
         }
-        return new Response(JSON.stringify({ success: true, message: `Đã xóa thành công thành viên ${targetUser || targetId}`, changes: (dRes as any)?.meta?.changes || 0 }), { headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: true, message: `Successfully deleted member ${targetUser || targetId}`, changes: (dRes as any)?.meta?.changes || 0 }), { headers: CORS_HEADERS });
       } catch (err: any) {
         return new Response(JSON.stringify({ success: false, error: String(err) }), { status: 500, headers: CORS_HEADERS });
       }
     }
 
-    // Action: Xóa chính xác 2 tài khoản test ví và các bản ghi sổ cái test tương ứng theo đúng 3 tiêu chí
+    // Action: Delete exact 2 wallet test accounts and their matching ledger entries by 3 criteria
     if (body.action === 'admin_purge_test_wallet_accounts' && env.DB) {
       if (!authorized || !authResult.isSuperAdmin) {
         await logAdminAudit(env.DB, {
@@ -1568,7 +1572,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         return new Response(JSON.stringify({
           success: false,
           code: 'SUPER_ADMIN_REQUIRED',
-          error: 'Unauthorized: Chỉ SUPER_ADMIN mới được phép thực hiện thao tác dọn dữ liệu ví test.',
+          error: 'Unauthorized: Only SUPER_ADMIN may purge wallet test data.',
         }), { status: 403, headers: CORS_HEADERS });
       }
       try {
@@ -1589,7 +1593,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
         ];
 
-        // 1. Kiểm tra đối soát 3 tiêu chí và các ràng buộc toàn vẹn
+        // 1. Verify all 3 matching criteria and integrity constraints
         const verifications: any[] = [];
         for (const t of testTargets) {
           const mem = await env.DB.prepare("SELECT * FROM members WHERE id = ? AND username = ? AND email = ?").bind(t.id, t.username, t.email).first<any>();
@@ -1600,21 +1604,21 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           if (!mem) {
             return new Response(JSON.stringify({
               success: false,
-              error: `Không tìm thấy thành viên khớp 3 dấu hiệu: ${t.username}`,
+              error: `No member matched all 3 criteria: ${t.username}`,
             }), { status: 400, headers: CORS_HEADERS });
           }
 
           if (!tx) {
             return new Response(JSON.stringify({
               success: false,
-              error: `Không tìm thấy giao dịch sổ cái ${t.txId} cho thành viên ${t.username}`,
+              error: `Ledger transaction ${t.txId} not found for member ${t.username}`,
             }), { status: 400, headers: CORS_HEADERS });
           }
 
           if ((orders?.count || 0) > 0 || (sepay?.count || 0) > 0) {
             return new Response(JSON.stringify({
               success: false,
-              error: `Tài khoản ${t.username} có đơn hàng hoặc giao dịch SePay! Hủy thao tác để đảm bảo an toàn.`,
+              error: `Account ${t.username} has real orders or SePay transactions! Operation aborted for safety.`,
               orderCount: orders?.count || 0,
               sepayCount: sepay?.count || 0
             }), { status: 400, headers: CORS_HEADERS });
@@ -1631,13 +1635,13 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           });
         }
 
-        // 2. Xóa 2 bản ghi sổ cái test khỏi wallet_transactions
+        // 2. Delete 2 test ledger entries from wallet_transactions
         const dTxRes = await env.DB.prepare("DELETE FROM wallet_transactions WHERE id IN (?, ?)").bind(testTargets[0].txId, testTargets[1].txId).run();
 
-        // 3. Xóa 2 tài khoản khỏi bảng members trong D1
+        // 3. Delete 2 accounts from D1 members table
         const dMemRes = await env.DB.prepare("DELETE FROM members WHERE id IN (?, ?)").bind(testTargets[0].id, testTargets[1].id).run();
 
-        // 4. Xóa khỏi wcg_admin_members_v4
+        // 4. Remove from wcg_admin_members_v4
         const targetIds = new Set(testTargets.map(t => t.id));
         const targetUsers = new Set(testTargets.map(t => t.username));
         const membersRaw = await getSettingD1(env.DB, 'wcg_admin_members_v4', []);
@@ -1650,7 +1654,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
         }
 
-        // 5. Xóa khỏi wcg_admin_transactions_v4 nếu có
+        // 5. Remove from wcg_admin_transactions_v4 if present
         const txRaw = await getSettingD1(env.DB, 'wcg_admin_transactions_v4', []);
         let cleanedTxsCount = 0;
         if (Array.isArray(txRaw)) {
@@ -1671,7 +1675,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
 
         return new Response(JSON.stringify({
           success: true,
-          message: 'Đã xóa thành công 2 tài khoản test ví và 2 giao dịch sổ cái test trên D1',
+          message: 'Successfully deleted 2 wallet test accounts and 2 test ledger rows from D1',
           deletedMembers: (dMemRes as any)?.meta?.changes || 0,
           deletedTransactions: (dTxRes as any)?.meta?.changes || 0,
           cleanedMembersCount,
@@ -1683,10 +1687,10 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Xóa chính xác 15 tài khoản test (đều 0đ) theo đúng 3 tiêu chí
+    // Action: Delete exact 15 zero-balance test accounts matching 3 criteria
     if (body.action === 'admin_purge_15_test_members' && env.DB) {
       if (!authorized) {
-        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Yêu cầu quyền Quản trị viên.' }), { status: 403, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required.' }), { status: 403, headers: CORS_HEADERS });
       }
       try {
         const testTargets = [
@@ -1707,21 +1711,21 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           { id: '0e828f55-d2c0-4da7-ab95-e57baac25703', username: 'user_mod_1788964123253', email: 'user_mod_1788964123253@example.com' }
         ];
 
-        // 1. Kiểm tra đối soát 3 tiêu chí và các ràng buộc toàn vẹn cho từng tài khoản
+        // 1. Verify 3 matching criteria and integrity constraints for each account
         const verifications: any[] = [];
         for (const t of testTargets) {
           const mem = await env.DB.prepare("SELECT * FROM members WHERE id = ? AND username = ? AND email = ?").bind(t.id, t.username, t.email).first<any>();
           if (!mem) {
             return new Response(JSON.stringify({
               success: false,
-              error: `Không tìm thấy thành viên khớp 3 dấu hiệu: ${t.username} (${t.email})`,
+              error: `No member matched all 3 criteria: ${t.username} (${t.email})`,
             }), { status: 400, headers: CORS_HEADERS });
           }
 
           if (Number(mem.balance) !== 0) {
             return new Response(JSON.stringify({
               success: false,
-              error: `Tài khoản ${t.username} có số dư khác 0đ (${mem.balance})! Hủy thao tác để đảm bảo an toàn.`,
+              error: `Account ${t.username} has non-zero balance (${mem.balance})! Aborted for safety.`,
             }), { status: 400, headers: CORS_HEADERS });
           }
 
@@ -1732,7 +1736,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           if ((orders?.count || 0) > 0 || (sepay?.count || 0) > 0 || (txs?.count || 0) > 0) {
             return new Response(JSON.stringify({
               success: false,
-              error: `Tài khoản ${t.username} có dữ liệu liên kết (Orders: ${orders?.count || 0}, SePay: ${sepay?.count || 0}, Txs: ${txs?.count || 0})! Hủy thao tác để đảm bảo an toàn.`,
+              error: `Account ${t.username} has linked records (Orders: ${orders?.count || 0}, SePay: ${sepay?.count || 0}, Txs: ${txs?.count || 0})! Aborted for safety.`,
             }), { status: 400, headers: CORS_HEADERS });
           }
 
@@ -1747,12 +1751,12 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           });
         }
 
-        // 2. Xóa 15 tài khoản khỏi bảng members trong D1
+        // 2. Delete 15 accounts from D1 members table
         const targetIds = testTargets.map(t => t.id);
         const placeholders = targetIds.map(() => '?').join(', ');
         const dMemRes = await env.DB.prepare(`DELETE FROM members WHERE id IN (${placeholders})`).bind(...targetIds).run();
 
-        // 3. Xóa khỏi wcg_admin_members_v4
+        // 3. Remove from wcg_admin_members_v4
         const targetIdSet = new Set(targetIds);
         const targetUserSet = new Set(testTargets.map(t => t.username));
         const membersRaw = await getSettingD1(env.DB, 'wcg_admin_members_v4', []);
@@ -1767,7 +1771,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
 
         return new Response(JSON.stringify({
           success: true,
-          message: 'Đã xóa thành công 15 tài khoản test 0đ trên D1 và wcg_admin_members_v4',
+          message: 'Successfully deleted 15 zero-balance test accounts from D1 and wcg_admin_members_v4',
           deletedMembers: (dMemRes as any)?.meta?.changes || 0,
           cleanedMembersCount,
           verifications

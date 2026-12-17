@@ -25,12 +25,12 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 function maskBuyerName(raw: string): string {
-  const clean = (raw || 'Khách hàng').trim();
+  const clean = (raw || 'Customer').trim();
   if (clean.length <= 2) return clean.charAt(0) + '***';
   return clean.charAt(0) + '***' + clean.charAt(clean.length - 1);
 }
 
-// GET /api/stores/:slug/ratings: Công khai - Danh sách đánh giá đã duyệt và sao trung bình của gian hàng
+// GET /api/stores/:slug/ratings: Public - Approved store reviews and average rating
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
   try {
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!slug) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu slug gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Missing store slug.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -51,7 +51,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng không tồn tại hoặc đã ngừng hoạt động.' }),
+        JSON.stringify({ success: false, error: 'Store does not exist or is no longer active.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -61,7 +61,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10)));
     const offset = (page - 1) * limit;
 
-    // 1. Tính sao trung bình và tổng số đánh giá ĐÃ DUYỆT (APPROVED)
+    // 1. Compute average rating and total APPROVED reviews
     const stats = await env.DB
       .prepare(`
         SELECT 
@@ -76,7 +76,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const totalRatings = Number(stats?.total_ratings) || 0;
     const avgStars = totalRatings > 0 ? Math.round(Number(stats?.avg_stars) * 10) / 10 : null;
 
-    // 2. Lấy danh sách đánh giá đã duyệt (mới nhất xếp trước)
+    // 2. Fetch approved reviews (newest first)
     const rows = await env.DB
       .prepare(`
         SELECT 
@@ -92,7 +92,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .all<PublicSellerRatingRow>();
 
     const ratings = (rows?.results || []).map((r) => {
-      const rawName = r.username || (r.email ? r.email.split('@')[0] : 'Khách hàng');
+      const rawName = r.username || (r.email ? r.email.split('@')[0] : 'Customer');
       return {
         id: r.id,
         stars: r.stars,
@@ -119,7 +119,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Get Store Ratings Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy đánh giá gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error fetching store reviews.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

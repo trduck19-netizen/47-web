@@ -63,7 +63,7 @@ const ADMIN_CONSOLE_LABEL: Record<ActiveSsrLang, string> = {
   en: 'Admin Console',
   zh: '管理控制台',
   th: 'คอนโซลผู้ดูแลระบบ',
-  vi: 'Trang Quản Trị',
+  vi: 'Admin Portal',
   lo: 'ຄອນໂຊນຜູ້ດູແລລະບົບ',
   ru: 'Панель администратора',
 };
@@ -105,9 +105,9 @@ const SELLER_PORTAL_META: Record<
       `จัดการหน้าร้านดิจิทัล สินค้า คลังโค้ดส่งอัตโนมัติ และยอดรับชำระโดยตรงบน ${b}`,
   },
   vi: {
-    titlePrefix: 'Kênh Người Bán & Quản Lý Gian Hàng',
+    titlePrefix: 'Seller Portal & Store Management',
     descTemplate: (b) =>
-      `Quản trị gian hàng số, sản phẩm, kho mã tự động và doanh thu trực tiếp trên ${b}.`,
+      `Manage digital storefronts, products, automated code vaults, and revenue directly on ${b}.`,
   },
   lo: {
     titlePrefix: 'ສູນຜູ້ຂາຍ ແລະ ຈັດການຮ້ານຄ້າ',
@@ -160,10 +160,10 @@ const STOREFRONT_META: Record<
       `ช้อปโค้ดดิจิทัลและสินค้าลิขสิทธิ์แท้จากร้าน ${s} บน ${b} จัดส่งอัตโนมัติใน 0 วินาที พร้อมการคุ้มครองผู้ซื้อ`,
   },
   vi: {
-    defaultName: 'Gian Hàng Đối Tác',
-    titleTemplate: (s, b) => `Gian Hàng ${s} Chính Hãng | ${b}`,
+    defaultName: 'Partner Store',
+    titleTemplate: (s, b) => `Official ${s} Store | ${b}`,
     descTemplate: (s, b) =>
-      `Mua sắm mã số & sản phẩm chính hãng tại Gian hàng ${s} trên ${b} — giao tự động 0s và bảo chứng người mua.`,
+      `Shop authentic digital codes & products from ${s} on ${b} — instant 0s delivery and buyer escrow protection.`,
   },
   lo: {
     defaultName: 'ຮ້ານຄ້າພັນທະມິດຢ່າງເປັນທາງການ',
@@ -213,7 +213,7 @@ const KILL_SWITCH_503_COPY: Record<ActiveSsrLang, Omit<KillSwitchLocalizedCopy, 
     bodyPrimary:
       'Database access is temporarily paused under automated capacity protection. The Admin console remains available; please check back in a few minutes.',
     bodySecondary:
-      'Hệ thống đang tạm ngưng truy cập cơ sở dữ liệu tự động để đảm bảo an toàn vận hành và hạn mức máy chủ. Trang quản trị vẫn hoạt động bình thường.',
+      'Automated database access is temporarily paused to protect operational safety and server quotas. The Admin Portal remains operational.',
     apiError: 'Service is temporarily in maintenance mode to protect database capacity.',
     apiMessage: 'Service is temporarily in maintenance mode to protect database capacity. Please try again shortly.',
   },
@@ -237,14 +237,14 @@ const KILL_SWITCH_503_COPY: Record<ActiveSsrLang, Omit<KillSwitchLocalizedCopy, 
     apiMessage: 'ระบบอยู่ในโหมดบำรุงรักษาชั่วคราวเพื่อปกป้องขีดจำกัดฐานข้อมูล โปรดลองใหม่อีกครั้งในอีกสักครู่',
   },
   vi: {
-    title: 'Bảo Trì Bảo Vệ Hệ Thống | Universal Mall',
-    heading: 'Hệ Thống Đang Bảo Trì Tạm Thời',
+    title: 'System Protection Maintenance | Universal Mall',
+    heading: 'Temporary System Maintenance',
     bodyPrimary:
-      'Hệ thống đang tạm ngưng truy cập cơ sở dữ liệu tự động để đảm bảo an toàn vận hành và hạn mức máy chủ. Trang quản trị vẫn hoạt động bình thường.',
+      'Automated database access is temporarily paused to protect operational safety and server quotas. The Admin Portal remains operational.',
     bodySecondary:
       'Database access is temporarily paused under automated capacity protection. The Admin console remains available; please check back in a few minutes.',
-    apiError: 'Hệ thống đang tạm bảo trì để bảo vệ hạn mức cơ sở dữ liệu.',
-    apiMessage: 'Hệ thống đang tạm bảo trì để bảo vệ hạn mức cơ sở dữ liệu. Vui lòng thử lại sau ít phút.',
+    apiError: 'System is under temporary maintenance to protect database quotas.',
+    apiMessage: 'System is under temporary maintenance to protect database quotas. Please try again in a few minutes.',
   },
   lo: {
     title: 'ປິດປັບປຸງຊົ່ວຄາວເພື່ອປົກປ້ອງລະບົບ | Universal Mall',
@@ -281,7 +281,7 @@ const RATE_LIMIT_429_COPY: Record<ActiveSsrLang, string> = {
   en: 'Too many requests. Please slow down and try again shortly.',
   zh: '请求过于频繁，请稍后再试。',
   th: 'ส่งคำขอถี่เกินไป โปรดรอสักครู่แล้วลองใหม่อีกครั้ง',
-  vi: 'Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau ít giây.',
+  vi: 'Too many requests. Please try again in a few seconds.',
   lo: 'ທ່ານສົ່ງຄຳຂໍໄວເກີນໄປ. ກະລຸນາລອງໃໝ່ໃນອີກບໍ່ເທົ່າໃດວິນາທີ.',
   ru: 'Слишком много запросов. Пожалуйста, повторите попытку через несколько секунд.',
 };

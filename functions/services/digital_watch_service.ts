@@ -247,7 +247,7 @@ export async function createWatchRule(
   const variantKey = cleanText(payload.variant_key || 'default', 80) || 'default';
   const rawCond = String(payload.condition_type || 'RESTOCK').toUpperCase();
   if (!['RESTOCK', 'PRICE_DROP', 'BOTH'].includes(rawCond)) {
-    return { ok: false, status: 400, code: 'INVALID_CONDITION', error: 'Điều kiện săn mã không hợp lệ (RESTOCK | PRICE_DROP | BOTH).' };
+    return { ok: false, status: 400, code: 'INVALID_CONDITION', error: 'Invalid watch condition (RESTOCK | PRICE_DROP | BOTH).' };
   }
   const conditionType = rawCond as WatchConditionType;
 
@@ -262,30 +262,30 @@ export async function createWatchRule(
       ok: false,
       status: 400,
       code: 'INVALID_TARGET_PRICE',
-      error: 'Vui lòng nhập mức giá mục tiêu (Core) lớn hơn 0.',
+      error: 'Please enter a target price (Core) greater than 0.',
     };
   }
 
   if (!productId) {
-    return { ok: false, status: 400, code: 'MISSING_PRODUCT_ID', error: 'Thiếu mã sản phẩm cần theo dõi.' };
+    return { ok: false, status: 400, code: 'MISSING_PRODUCT_ID', error: 'Missing product ID to watch.' };
   }
 
   const notifyInApp = payload.notify_in_app === undefined ? 1 : payload.notify_in_app ? 1 : 0;
   const emailAllowedByAdmin = Boolean(gate.config?.email_enabled);
   const notifyEmail = emailAllowedByAdmin && Boolean(payload.notify_email) ? 1 : 0;
   if (!notifyInApp && !notifyEmail) {
-    return { ok: false, status: 400, code: 'NO_CHANNEL_SELECTED', error: 'Cần bật ít nhất một kênh nhận thông báo.' };
+    return { ok: false, status: 400, code: 'NO_CHANNEL_SELECTED', error: 'At least one notification channel must be enabled.' };
   }
 
   const prodState = await inspectLiveProductState(db, productId, reqSellerId, variantKey);
   if (!prodState) {
-    return { ok: false, status: 404, code: 'PRODUCT_NOT_FOUND', error: 'Không tìm thấy sản phẩm hàng số.' };
+    return { ok: false, status: 404, code: 'PRODUCT_NOT_FOUND', error: 'Digital product not found.' };
   }
   if (prodState.is_physical) {
-    return { ok: false, status: 400, code: 'PHYSICAL_NOT_SUPPORTED', error: 'Tính năng Săn mã chỉ áp dụng cho sản phẩm hàng số.' };
+    return { ok: false, status: 400, code: 'PHYSICAL_NOT_SUPPORTED', error: 'Watch alerts are only supported for digital products.' };
   }
   if (prodState.shop_blocked || !prodState.active) {
-    return { ok: false, status: 400, code: 'PRODUCT_UNAVAILABLE', error: 'Sản phẩm hoặc gian hàng hiện không khả dụng.' };
+    return { ok: false, status: 400, code: 'PRODUCT_UNAVAILABLE', error: 'Product or shop is currently unavailable.' };
   }
 
   const maxRules = Math.max(1, Number(gate.config?.max_rules_per_user || 30));
@@ -298,7 +298,7 @@ export async function createWatchRule(
       ok: false,
       status: 400,
       code: 'WATCH_LIMIT_REACHED',
-      error: `Bạn đã đạt giới hạn tối đa ${maxRules} điều kiện săn mã đang hoạt động.`,
+      error: `You have reached the maximum limit of ${maxRules} active watch rules.`,
     };
   }
 
@@ -320,7 +320,7 @@ export async function createWatchRule(
         ok: false,
         status: 409,
         code: 'WATCH_RULE_ALREADY_EXISTS',
-        error: 'Bạn đã tạo điều kiện săn mã tương tự cho biến thể này. Hãy chỉnh sửa điều kiện hiện có.',
+        error: 'You already have a similar watch rule for this variant. Please edit the existing rule.',
         rule: existing,
       };
     }
@@ -391,12 +391,12 @@ export async function updateWatchRule(
     .bind(cleanText(ruleId, 100), userId)
     .first<any>();
   if (!existing) {
-    return { ok: false, status: 404, code: 'WATCH_RULE_NOT_FOUND', error: 'Không tìm thấy điều kiện săn mã.' };
+    return { ok: false, status: 404, code: 'WATCH_RULE_NOT_FOUND', error: 'Watch rule not found.' };
   }
 
   const reqStatus = patch.status !== undefined ? String(patch.status).toUpperCase() : existing.status;
   if (!['ACTIVE', 'PAUSED', 'CANCELLED'].includes(reqStatus)) {
-    return { ok: false, status: 400, code: 'INVALID_STATUS', error: 'Trạng thái không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_STATUS', error: 'Invalid status.' };
   }
 
   const isOnlyOptOut =
@@ -427,7 +427,7 @@ export async function updateWatchRule(
       : existing.target_price_core;
 
   if ((existing.condition_type === 'PRICE_DROP' || existing.condition_type === 'BOTH') && (!nextTargetPrice || nextTargetPrice <= 0)) {
-    return { ok: false, status: 400, code: 'INVALID_TARGET_PRICE', error: 'Mức giá mục tiêu phải lớn hơn 0 Core.' };
+    return { ok: false, status: 400, code: 'INVALID_TARGET_PRICE', error: 'Target price must be greater than 0 Core.' };
   }
 
   if (reqStatus === 'ACTIVE' && String(existing.status || '').toUpperCase() !== 'ACTIVE') {
@@ -441,7 +441,7 @@ export async function updateWatchRule(
         ok: false,
         status: 400,
         code: 'WATCH_LIMIT_REACHED',
-        error: `Bạn đã đạt giới hạn tối đa ${maxRules} điều kiện săn mã đang hoạt động.`,
+        error: `You have reached the maximum limit of ${maxRules} active watch rules.`,
       };
     }
   }
@@ -495,7 +495,7 @@ export async function deleteWatchRule(
     .bind(cleanText(ruleId, 100), userId)
     .run();
   if (Number(res?.meta?.changes || 0) !== 1) {
-    return { ok: false, status: 404, error: 'Không tìm thấy điều kiện săn mã hoặc bạn không có quyền xóa.' };
+    return { ok: false, status: 404, error: 'Watch rule not found or you do not have permission to delete it.' };
   }
   return { ok: true, status: 200 };
 }
@@ -856,22 +856,17 @@ export async function evaluateDigitalWatchRules(
         continue;
       }
 
-      const prodTitle = cleanText(r.product_title || 'Sản phẩm hàng số', 120);
+      const prodTitle = cleanText(r.product_title || 'Digital product', 120);
       const shopName = cleanText(r.seller_name || 'Shop', 80);
-      const titleVi =
-        condType === 'RESTOCK'
-          ? `Có hàng trở lại: ${prodTitle}`
-          : condType === 'PRICE_DROP'
-            ? `Đạt ngưỡng giá săn: ${prodTitle}`
-            : `Khớp giá & tồn kho: ${prodTitle}`;
       const titleEn =
         condType === 'RESTOCK'
           ? `Back in stock: ${prodTitle}`
           : condType === 'PRICE_DROP'
             ? `Target price reached: ${prodTitle}`
             : `Price & stock match: ${prodTitle}`;
-      const bodyVi = `${shopName} hiện còn ${realStock} mã với giá niêm yết ${currentPrice.toLocaleString('vi-VN')} Core (ảnh chụp lúc khớp; giá cuối sẽ được xác nhận lại tại bước thanh toán).`;
+      const titleVi = titleEn;
       const bodyEn = `${shopName} now has ${realStock} code(s) listed at ${currentPrice.toLocaleString('en-US')} Core (snapshot at match time; final price is re-verified at checkout).`;
+      const bodyVi = bodyEn;
 
       // Atomic CAS state transition + IN_APP notification INSERT in ONE db.batch() (Muse M5):
       // - If another concurrent evaluator won the CAS, `last_condition_met = NULL` trips NOT NULL and aborts the batch safely.

@@ -56,7 +56,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đóng góp (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing submission ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -67,7 +67,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const idx = list.findIndex((s) => String(s?.id) === targetId);
     if (idx === -1) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy mã đóng góp "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Submission "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -80,14 +80,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     list[idx] = sub;
     await setSettingD1(env.DB, 'wcg_admin_submissions_v4', list);
 
-    // Tự động đẩy mã vào bảng codes
+    // Automatically publish code into codes table
     const codeValue = String(sub.codeValue || sub.code || '').trim();
     const gameSlug = String(sub.gameSlug || sub.game_slug || '').trim();
-    const rewards = String(sub.rewards || 'Mã quà tặng do thành viên đóng góp').trim();
+    const rewards = String(sub.rewards || 'Community-contributed giftcode').trim();
 
     if (codeValue && gameSlug) {
       if (isJunkCode(codeValue)) {
-        console.warn(`[Junk Code Filter] Bỏ qua mã rác submission "${codeValue}" cho game "${gameSlug}"`);
+        console.warn(`[Junk Code Filter] Skipped junk submission code "${codeValue}" for game "${gameSlug}"`);
       } else {
         const codeId = `code_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
         await env.DB.prepare(`
@@ -96,7 +96,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         `).bind(codeId, gameSlug, codeValue, rewards).run().catch(() => {});
       }
 
-      // Tự động recompute active_codes_count, total_codes_count, last_code_at trên bảng games D1 (loại trừ mã rác)
+      // Automatically recompute active_codes_count, total_codes_count, and last_code_at on D1 games table (excluding junk codes)
       await env.DB.prepare(`
         UPDATE games
         SET active_codes_count = (SELECT COUNT(*) FROM codes WHERE codes.game_slug = games.slug AND (codes.status = 'active' OR codes.status = 'verified') AND (codes.expires_at IS NULL OR codes.expires_at = '' OR codes.expires_at >= date('now', '+7 hours')) AND ${SQL_JUNK_CODE_CONDITION}),
@@ -121,14 +121,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã phê duyệt mã giftcode "${codeValue}" và tự động phát hành vào kho mã thành công.`,
+        message: `Approved giftcode "${codeValue}" and published it to the code pool successfully.`,
         submission: sub,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi duyệt mã đóng góp: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while approving submission: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

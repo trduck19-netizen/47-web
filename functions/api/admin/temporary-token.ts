@@ -2,10 +2,10 @@
  * Cloudflare Pages Function: Admin Temporary Audit Token Management API
  * Route: /api/admin/temporary-token
  * 
- * Cho phép Quản trị viên (đã xác thực Admin) quản lý vòng đời Khóa Kiểm Toán Tạm Thời:
- * 1. GET: Kiểm tra trạng thái token hiện tại, thời gian còn lại.
- * 2. POST (action: generate): Tạo token mới với thời hạn tùy chọn (1h, 2h, 4h, 12h, 24h).
- * 3. POST (action: revoke): Thu hồi và vô hiệu hóa token ngay lập tức.
+ * Allows authenticated Administrators to manage the Temporary Audit Token lifecycle:
+ * 1. GET: Check current token status and remaining lifetime.
+ * 2. POST (action: generate): Generate a new token with selectable TTL (1h, 2h, 4h, 12h, 24h).
+ * 3. POST (action: revoke): Immediately revoke and invalidate the active token.
  */
 
 import { createTemporaryAuditToken, getSigningSecret } from '../../services/auth_service';
@@ -35,7 +35,7 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET: Đọc trạng thái token kiểm toán hiện tại
+ * GET: Read current audit token status
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -44,7 +44,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authorized = await isAuthorizedAdmin(request, env);
     if (!authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Unauthorized: Bạn không có quyền quản trị.' }),
+        JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * POST: Tạo hoặc thu hồi token kiểm toán
+ * POST: Generate or revoke an audit token
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const authorized = await isAuthorizedAdmin(request, env);
     if (!authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Unauthorized: Bạn không có quyền quản trị.' }),
+        JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -121,7 +121,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const action = String(body.action || 'generate').trim();
 
-    // 1. Thu hồi token (Revoke)
+    // 1. Revoke token
     if (action === 'revoke') {
       if (env.DB) {
         let current: any = {};
@@ -137,13 +137,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã thu hồi và vô hiệu hóa khóa kiểm toán tạm thời thành công.',
+          message: 'Revoked and invalidated the temporary audit token successfully.',
         }),
         { headers: CORS_HEADERS }
       );
     }
 
-    // 2. Tạo token mới (Generate)
+    // 2. Generate new token
     const secret = (env.JWT_SECRET || getSigningSecret(env)).trim();
     const durationHours = Math.max(0.5, Math.min(72, Number(body.expiresInHours) || 2));
     const expiresInMs = Math.round(durationHours * 3600 * 1000);
@@ -165,7 +165,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã tạo khóa kiểm toán tạm thời mới có hiệu lực trong ${durationHours} giờ.`,
+        message: `Generated a new temporary audit token valid for ${durationHours} hours.`,
         tokenData: {
           token: tokenResult.token,
           expiresAtMs: tokenResult.expiresAtMs,

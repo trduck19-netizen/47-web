@@ -26,7 +26,7 @@ async function awardOrderCompletionTrust(
     counterpartyId: buyerMemberId,
     delta: 1,
     reasonCode: 'ORDER_COMPLETED',
-    reasonText: `Hoàn tất giao dịch và giải ngân đơn hàng #${orderId}`,
+    reasonText: `Completed transaction and released escrow for order #${orderId}`,
     amountCore,
     refType: 'ORDER',
     refId: orderId,
@@ -39,7 +39,7 @@ async function awardOrderCompletionTrust(
     counterpartyId: sellerId,
     delta: 1,
     reasonCode: 'ORDER_COMPLETED',
-    reasonText: `Hoàn tất xác nhận đơn hàng #${orderId}`,
+    reasonText: `Completed confirmation for order #${orderId}`,
     amountCore,
     refType: 'ORDER',
     refId: orderId,
@@ -67,7 +67,7 @@ export interface EscrowHoldParams {
 }
 
 /**
- * Đảm bảo gian hàng chính thức Universal Mall tồn tại để ghi nhận dòng tiền bảo chứng
+ * Ensures the official Universal Mall shop exists to record escrow ledger flows
  */
 export async function ensureOfficialSeller(db: D1Database): Promise<string> {
   const defaultSellerId = 'seller_universal_mall';
@@ -94,7 +94,7 @@ export async function ensureOfficialSeller(db: D1Database): Promise<string> {
         defaultSellerId,
         `${bName} Official Store`,
         bName.toUpperCase().slice(0, 32),
-        `Gian hàng chính hãng sàn ${bName} - Bảo chứng giữ tiền đa tầng (24h - 168h)`,
+        `Official flagship store of ${bName} - Multi-tier escrow protection (24h - 168h)`,
         SELLER_INITIAL_REPUTATION,
         nowIso,
         nowIso
@@ -106,9 +106,9 @@ export async function ensureOfficialSeller(db: D1Database): Promise<string> {
 }
 
 /**
- * 1. Ghi nhận giữ tiền đa tầng khi khách thanh toán thành công
- * - Hàng số: giữ 24–72h (theo warranty_hours hoặc 48h), hoa hồng 5%
- * - Hàng vật lý: giữ 168h (7 ngày), hoa hồng 2%
+ * 1. Records multi-tier escrow hold after successful buyer payment
+ * - Digital goods: hold 24-72h (per warranty_hours or 48h), 5% commission
+ * - Physical goods: hold 168h (7 days), 2% commission
  */
 export async function recordEscrowHold(
   db: D1Database,
@@ -121,7 +121,7 @@ export async function recordEscrowHold(
     const holdFeePct = isPhys ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct;
     const holdHours = isPhys ? 168 : (params.warrantyHours || 48);
     const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-    const feeRateDesc = `phí hoa hồng ${holdFeePct}%`;
+    const feeRateDesc = `${holdFeePct}% commission fee`;
 
     const ledgerRes = await recordLedgerTransaction(db, {
       sellerId,
@@ -129,7 +129,7 @@ export async function recordEscrowHold(
       type: 'HOLD',
       amountCore: params.amountCore,
       actor: params.actor,
-      reason: params.reason || `Bảo chứng sàn giữ tiền ${holdHours} giờ cho đơn hàng ${params.orderId} (${feeRateDesc})`,
+      reason: params.reason || `Platform escrow hold (${holdHours}h) for order ${params.orderId} (${feeRateDesc})`,
     });
 
     if (!ledgerRes.success) {
@@ -147,7 +147,7 @@ export async function recordEscrowHold(
 }
 
 /**
- * 2. Khách hàng bấm xác nhận đã nhận hàng -> Giải ngân ngay cho người bán
+ * 2. Buyer confirms receipt -> Immediately release escrow funds to the seller
  */
 export async function confirmReceivedAndRelease(
   db: D1Database,
@@ -179,17 +179,17 @@ export async function confirmReceivedAndRelease(
     }
 
     if (!order) {
-      return { success: false, message: `Không tìm thấy đơn hàng ${orderId}.` };
+      return { success: false, message: `Order ${orderId} not found.` };
     }
 
-    // Kiểm tra quyền sở hữu nếu có userId và không phải quyền quản trị viên
+    // Verify ownership when userId is provided and caller is not an administrator
     const orderBuyerId = isSellerOrderTable ? (order.buyer_member_id || order.member_id) : order.member_id;
     if (userId && !isAdmin && orderBuyerId && orderBuyerId !== userId) {
-      return { success: false, message: 'Bạn không có quyền thao tác trên đơn hàng này.' };
+      return { success: false, message: 'You do not have permission to act on this order.' };
     }
 
     if (order.escrow_status === 'RELEASED' || order.status === 'COMPLETED' || order.released_at) {
-      return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất trước đó.' };
+      return { success: false, message: 'This order has already been released and completed.' };
     }
 
     const upperStatus = String(order.status || '').toUpperCase().trim();
@@ -206,14 +206,14 @@ export async function confirmReceivedAndRelease(
         String(order.shipping_status || '').toUpperCase().trim() === 'RETURNED' ||
         blockedOrderStatuses.includes(upperStatus)
       ) {
-        return { success: false, message: `Đơn hàng ở trạng thái (${order.status || 'UNKNOWN'} / ${order.escrow_status || 'NONE'}) không hợp lệ để giải ngân.` };
+        return { success: false, message: `Order status (${order.status || 'UNKNOWN'} / ${order.escrow_status || 'NONE'}) is not eligible for escrow release.` };
       }
     } else {
       const blockedSellerStatuses = allowDisputed
         ? ['COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED']
         : ['COMPLETED', 'REFUNDED', 'RETURNED', 'REFUNDED_SUPPLIER_ERROR', 'REPORTED', 'DISPUTED', 'CANCELLED', 'CANCELED', 'PENDING_PAYMENT', 'EXPIRED', 'FAILED'];
       if (blockedSellerStatuses.includes(upperStatus)) {
-        return { success: false, message: `Đơn hàng ở trạng thái ${order.status || 'UNKNOWN'} không hợp lệ để giải ngân.` };
+        return { success: false, message: `Order status ${order.status || 'UNKNOWN'} is not eligible for escrow release.` };
       }
     }
 
@@ -226,14 +226,14 @@ export async function confirmReceivedAndRelease(
       paymentChannelUpper === 'DIRECT_UNIVERSAL_QR';
 
     if (isSellerOrderTable && isDirectGateway && Number(order.pending_manual_code) === 1) {
-      return { success: false, message: 'Đơn hàng đã thanh toán và đang chờ giao mã.' };
+      return { success: false, message: 'Order is paid and awaiting code delivery.' };
     }
 
     if (
       !allowDisputed &&
       (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED' || (isSellerOrderTable && String(order.report_reason || '').trim() !== ''))
     ) {
-      return { success: false, message: 'Đơn hàng đang có khiếu nại chưa giải quyết. Vui lòng chờ Quản trị viên xử lý.' };
+      return { success: false, message: 'This order has an unresolved dispute. Please wait for Administrator review.' };
     }
 
     const sellerId = order.seller_id || (await ensureOfficialSeller(db));
@@ -243,16 +243,16 @@ export async function confirmReceivedAndRelease(
     const feeRatePct = isPhysical ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct;
     const nowIso = new Date().toISOString();
 
-    // Cô lập tuyệt đối với Ví Sàn cho đơn thu trực tiếp qua cổng riêng của Chủ Shop (DIRECT_SEPAY / DIRECT_MOMO):
-    // Bắt buộc chạy nguyên tử 1 db.batch() (không tách UPDATE seller_orders ra trước và không nuốt lỗi ledger)
-    // để đảm bảo nếu ghi RELEASE cho NCC lỗi thì seller_orders hoàn tác sạch về trạng thái trước đó.
+    // Strict Platform Wallet isolation for direct seller-gateway orders (DIRECT_SEPAY / DIRECT_MOMO):
+    // Must execute atomically in one db.batch() (never separate UPDATE seller_orders or swallow ledger errors)
+    // so if supplier RELEASE fails, seller_orders cleanly rolls back to its previous state.
     if (isSellerOrderTable && isDirectGateway) {
       const atomicRes = await releaseDirectGatewayOrderAtomic(db, order, {
         actor,
         nowIso,
         paymentChannelUpper,
         requirePaidStatusOnly: false,
-        reasonPrefix: 'Giải ngân vốn sỉ đơn Liên Shop',
+        reasonPrefix: 'Release wholesale funds for Affiliate order',
         allowDisputedAdminOverride: allowDisputed,
         resolveDisputeAdminId: options?.resolveDisputeAdminId,
         resolveDisputeNote: options?.resolveDisputeNote,
@@ -262,10 +262,10 @@ export async function confirmReceivedAndRelease(
           success: false,
           message:
             atomicRes.error ||
-            `Không thể hoàn tất giải ngân đơn ${paymentChannelUpper} ${order.order_code || order.id}.`,
+            `Failed to complete escrow release for ${paymentChannelUpper} order ${order.order_code || order.id}.`,
         };
       }
-      // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
+      // INVARIANT (Point #4): The 10,000 Core trust threshold is always computed on GROSS AMOUNT BEFORE VOUCHER DISCOUNTS
       const grossOrderAmountCore =
         Math.max(0, Number(amount || 0)) +
         Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
@@ -278,12 +278,12 @@ export async function confirmReceivedAndRelease(
       );
       return {
         success: true,
-        message: `Đã hoàn tất xác nhận nhận hàng đơn ${paymentChannelUpper} ${order.order_code || order.id} (0 Core cộng thêm vào Ví Sàn).`,
+        message: `Confirmed delivery for ${paymentChannelUpper} order ${order.order_code || order.id} (0 Core added to Platform Wallet).`,
         releasedAmount: atomicRes.releasedAmount,
       };
     }
 
-    // Thực thi 100% nguyên tử 1 db.batch() cho cả đơn thường lẫn đơn Affiliate (giải ngân + phí sàn + đổi COMPLETED)
+    // Execute 100% atomically in 1 db.batch() for both standard and Affiliate orders (release + fee + COMPLETED status)
     const atomicRelease = await releaseEscrowOrderAtomic(db, order, {
       isSellerOrderTable,
       sellerId,
@@ -313,7 +313,7 @@ export async function confirmReceivedAndRelease(
       .run()
       .catch(() => {});
 
-    // QUY TẮC BẤT BIẾN (Point #4): Ngưỡng uy tín 10.000 Core luôn tính trên GIÁ GỐC TRƯỚC KHI TRỪ MÃ GIẢM
+    // INVARIANT (Point #4): The 10,000 Core trust threshold is always computed on GROSS AMOUNT BEFORE VOUCHER DISCOUNTS
     const grossOrderAmountCore =
       Math.max(0, Number(amount || 0)) +
       Math.max(0, Number(order.discount_core ?? order.discount_amount ?? 0));
@@ -331,12 +331,12 @@ export async function confirmReceivedAndRelease(
       releasedAmount: atomicRelease.releasedAmount,
     };
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi hệ thống khi giải ngân đơn hàng.' };
+    return { success: false, message: err?.message || 'System error while releasing order escrow.' };
   }
 }
 
 /**
- * 3. Tự động giải ngân các đơn hàng đã quá 168 giờ không khiếu nại
+ * 3. Automatically releases orders past the 168-hour window without disputes
  */
 export async function autoReleaseDueEscrow(
   db: D1Database,
@@ -396,11 +396,11 @@ export async function autoReleaseDueEscrow(
       if (res.success) {
         successCount++;
       } else {
-        errors.push(`Đơn ${ord.id}: ${res.message}`);
+        errors.push(`Order ${ord.id}: ${res.message}`);
       }
     }
 
-    // Quét thêm đơn từ bảng seller_orders (đơn sàn người bán / liên shop affiliate — gồm SHIPPING quá hạn 168h không khiếu nại)
+    // Also scan seller_orders (marketplace / affiliate orders, including SHIPPING orders past 168h without disputes)
     const dueSellerOrdersRes = sellerOrdersSupported
       ? await db
           .prepare(`
@@ -430,7 +430,7 @@ export async function autoReleaseDueEscrow(
       if (res.success) {
         successCount++;
       } else {
-        errors.push(`Đơn ${sord.id}: ${res.message}`);
+        errors.push(`Order ${sord.id}: ${res.message}`);
       }
     }
 
@@ -445,7 +445,7 @@ export async function autoReleaseDueEscrow(
 }
 
 /**
- * 4. Khách hàng gửi khiếu nại trong thời hạn 168 giờ
+ * 4. Buyer submits a dispute within the 168-hour escrow window
  */
 export async function fileOrderDispute(
   db: D1Database,
@@ -473,20 +473,20 @@ export async function fileOrderDispute(
     }
 
     if (!order) {
-      return { success: false, message: `Không tìm thấy đơn hàng ${orderId}.` };
+      return { success: false, message: `Order ${orderId} not found.` };
     }
 
     const orderBuyerId = isSellerOrderTable ? (order.buyer_member_id || order.member_id) : order.member_id;
     if (orderBuyerId && orderBuyerId !== userId) {
-      return { success: false, message: 'Bạn không có quyền khiếu nại đơn hàng của người khác.' };
+      return { success: false, message: 'You do not have permission to dispute another user order.' };
     }
 
     if (order.escrow_status === 'RELEASED' || order.status === 'COMPLETED' || order.released_at) {
-      return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất, không thể khiếu nại bảo chứng.' };
+      return { success: false, message: 'This order has already been released and can no longer be disputed under escrow.' };
     }
 
     if (order.escrow_status === 'DISPUTED' || order.status === 'REPORTED' || order.status === 'DISPUTED') {
-      return { success: false, message: 'Đơn hàng này đã có khiếu nại đang được xử lý.' };
+      return { success: false, message: 'This order already has an active dispute under review.' };
     }
 
     const upperDisputeOrderStatus = String(order.status || '').toUpperCase().trim();
@@ -495,19 +495,19 @@ export async function fileOrderDispute(
       ['REFUNDED', 'RESOLVED_REFUNDED', 'REFUNDED_SUPPLIER_ERROR', 'CANCELLED', 'CANCELED', 'EXPIRED', 'FAILED', 'PENDING', 'PENDING_PAYMENT'].includes(upperDisputeOrderStatus) ||
       upperDisputeEscrow === 'REFUNDED'
     ) {
-      return { success: false, message: `Đơn hàng đang ở trạng thái "${order.status || upperDisputeEscrow}", không thể mở khiếu nại bảo chứng.` };
+      return { success: false, message: `Order is currently in status "${order.status || upperDisputeEscrow}" and cannot open an escrow dispute.` };
     }
 
     const nowIso = new Date().toISOString();
     const disputeId = `dsp_${Date.now().toString(36)}_${generateSecureIdSuffix(4)}`;
     const sellerId = order.seller_id || (await ensureOfficialSeller(db));
 
-    // Nếu là đơn liên shop (Affiliate), bổ sung thông tin NCC vào chi tiết khiếu nại để giải quyết 3 bên
+    // For Affiliate orders, append supplier details to dispute context for 3-way resolution
     const finalDetail = order.is_affiliate_order === 1 && order.supplier_seller_id
-      ? `[Affiliate 3-Way Dispute: NCC ${order.supplier_seller_id} & Shop Gán ${order.seller_id}] ${detail || ''}`
+      ? `[Affiliate 3-Way Dispute: Supplier ${order.supplier_seller_id} & Reseller ${order.seller_id}] ${detail || ''}`
       : (detail || '');
 
-    // Thực thi nguyên tử 1 db.batch(): kiểm tra trạng thái hợp lệ + không trùng dispute mở + cập nhật đơn + tạo khiếu nại
+    // Execute atomically in 1 db.batch(): validate status + prevent duplicate open dispute + update order + insert dispute
     try {
       if (isSellerOrderTable) {
         await db.batch([
@@ -595,11 +595,11 @@ export async function fileOrderDispute(
     } catch {
       return {
         success: false,
-        message: 'Không thể chuyển trạng thái đơn hàng sang khiếu nại hoặc đơn hàng đã có khiếu nại đang xử lý.',
+        message: 'Unable to transition order to disputed status, or an open dispute already exists.',
       };
     }
 
-    // Nếu là đơn liên shop (Affiliate), bổ sung bản ghi tranh chấp cho NCC để cả 2 bên cùng thấy
+    // For Affiliate orders, create a mirrored dispute record for the supplier so both parties have visibility
     if (order.is_affiliate_order === 1 && order.supplier_seller_id && order.supplier_seller_id !== sellerId) {
       const supDisputeId = `dsp_sup_${Date.now().toString(36)}_${generateSecureIdSuffix(4)}`;
       try {
@@ -610,11 +610,11 @@ export async function fileOrderDispute(
         `).bind(supDisputeId, order.id, userId, order.supplier_seller_id, reason, finalDetail, nowIso, nowIso).run();
 
         if (!supDisputeRes.success) {
-          throw new Error('Lỗi CSDL khi tạo bản ghi khiếu nại cho NCC.');
+          throw new Error('Database error creating supplier dispute record.');
         }
       } catch (supErr: any) {
-        console.error('[Escrow] Lỗi tạo khiếu nại NCC:', supErr);
-        // Rollback 2 chiều đầy đủ: xóa dispute thứ 1 của shop gán và khôi phục đơn
+        console.error('[Escrow] Failed to create supplier dispute:', supErr);
+        // Full 2-way rollback: remove reseller dispute #1 and restore order state
         await db.prepare("DELETE FROM seller_disputes WHERE id = ?").bind(disputeId).run().catch(() => {});
         if (isSellerOrderTable) {
           await db.prepare(`
@@ -631,7 +631,7 @@ export async function fileOrderDispute(
         }
         return {
           success: false,
-          message: 'Lỗi ghi nhận khiếu nại cho Nhà cung cấp. Đã khôi phục trạng thái đơn hàng.',
+          message: 'Error recording supplier dispute. Order status has been restored.',
         };
       }
     }
@@ -646,16 +646,16 @@ export async function fileOrderDispute(
 
     return {
       success: true,
-      message: 'Đã gửi khiếu nại thành công! Tiền thanh toán của đơn hàng tiếp tục được sàn phong tỏa giữ an toàn cho đến khi Quản trị viên thẩm định giải quyết.',
+      message: 'Dispute submitted successfully! Order funds remain securely frozen in escrow until resolved by an Administrator.',
       disputeId,
     };
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi khi gửi khiếu nại.' };
+    return { success: false, message: err?.message || 'Error submitting dispute.' };
   }
 }
 
 /**
- * 5. Quản trị viên xử lý khiếu nại (Giải ngân cho người bán hoặc Hoàn tiền cho khách)
+ * 5. Administrator resolves dispute (Release to seller or Refund to buyer)
  */
 export async function resolveAdminDispute(
   db: D1Database,
@@ -684,7 +684,7 @@ export async function resolveAdminDispute(
     }
 
     if (!order) {
-      return { success: false, message: `Không tìm thấy đơn hàng ${orderId}.` };
+      return { success: false, message: `Order ${orderId} not found.` };
     }
 
     const sellerId = order.seller_id || (await ensureOfficialSeller(db));
@@ -696,8 +696,8 @@ export async function resolveAdminDispute(
     const nowIso = new Date().toISOString();
 
     if (resolution === 'RELEASE') {
-      // Quản trị viên phán quyết giải ngân cho người bán (cờ nội bộ allowDisputedAdminOverride + đóng seller_disputes nguyên tử)
-      const resolveNote = note || 'Quản trị viên giải quyết giải ngân cho người bán';
+      // Admin rules in favor of seller release (internal allowDisputedAdminOverride flag + atomic seller_disputes closure)
+      const resolveNote = note || 'Administrator resolved dispute in favor of seller release';
       const relRes = await confirmReceivedAndRelease(
         db,
         order.id,
@@ -714,15 +714,15 @@ export async function resolveAdminDispute(
 
       return {
         success: true,
-        message: `Đã xử lý khiếu nại: Giải ngân ${amount.toLocaleString('vi-VN')} Core cho người bán.`,
+        message: `Dispute resolved: Released ${amount.toLocaleString('en-US')} Core to seller.`,
       };
     } else {
-      // Quản trị viên phán quyết hoàn tiền cho khách (khách thắng khiếu nại)
+      // Admin rules in favor of buyer refund (buyer wins dispute)
       if (order.escrow_status === 'REFUNDED' || order.status === 'REFUNDED') {
-        return { success: false, message: 'Đơn hàng này đã được hoàn tiền trước đó.' };
+        return { success: false, message: 'This order has already been refunded.' };
       }
       if (order.escrow_status === 'RELEASED' || order.status === 'COMPLETED') {
-        return { success: false, message: 'Đơn hàng này đã được giải ngân hoàn tất, không thể hoàn tiền.' };
+        return { success: false, message: 'This order has already been released and cannot be refunded.' };
       }
 
       if (buyerPaidCore > 0) {
@@ -731,7 +731,7 @@ export async function resolveAdminDispute(
           return {
             success: false,
             code: 'TELEGRAM_BUYER_CANNOT_RECEIVE_CORE_REFUND',
-            message: 'Không thể hoàn Core vào tài khoản khách Telegram chưa liên kết ví Sàn.',
+            message: 'Cannot refund Core to a Telegram guest account without a linked Platform Wallet.',
           };
         }
         const buyerRow = await db
@@ -742,12 +742,12 @@ export async function resolveAdminDispute(
           return {
             success: false,
             code: 'BUYER_MEMBER_NOT_FOUND',
-            message: `Không tìm thấy ví thành viên của người mua (${cleanBuyerId}) để hoàn Core.`,
+            message: `Buyer member wallet (${cleanBuyerId}) not found for Core refund.`,
           };
         }
       }
 
-      // Cô lập tuyệt đối cho đơn DIRECT_SEPAY / DIRECT_MOMO: 0 Core giữ trên Sàn -> BẮT BUỘC trừ nguyên tử từ Ví Core thật của chủ gian hàng!
+      // Strict isolation for DIRECT_SEPAY / DIRECT_MOMO orders: 0 Core held on Platform -> MUST debit atomically from shop owner Core Wallet!
       const disputePayChannel = String(order.payment_channel || '').toUpperCase();
       const isDirectGatewayDispute =
         isSellerOrder &&
@@ -763,7 +763,7 @@ export async function resolveAdminDispute(
           return {
             success: false,
             code: 'PLATFORM_WALLET_DISABLED',
-            message: 'Ví của sàn hiện đang tạm tắt, không thể hoàn tiền sang Ví Core cho đơn thanh toán trực tiếp.',
+            message: 'Platform wallet is currently paused; cannot process Core Wallet refund for direct-gateway orders.',
           };
         }
         const isAffDirect = Number(order.is_affiliate_order || 0) === 1 && Boolean(order.supplier_seller_id);
@@ -783,7 +783,7 @@ export async function resolveAdminDispute(
             return {
               success: false,
               code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              message: `Đơn thu qua cổng riêng (${disputePayChannel}) không có tiền giữ trên Sàn và không xác định được Ví Core của chủ gian hàng.`,
+              message: `Direct-gateway order (${disputePayChannel}) holds no platform escrow and shop owner Core Wallet could not be identified.`,
             };
           }
           const ownerWallet = await db
@@ -794,7 +794,7 @@ export async function resolveAdminDispute(
             return {
               success: false,
               code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              message: `Đơn ${disputePayChannel} không có tiền giữ trên Sàn và Ví Core của chủ gian hàng không đủ ${directSellerDebit.toLocaleString('vi-VN')} Core để hoàn tiền cho khách.`,
+              message: `Order ${disputePayChannel} holds no platform escrow and shop owner Core Wallet lacks ${directSellerDebit.toLocaleString('en-US')} Core to refund buyer.`,
             };
           }
         }
@@ -807,7 +807,7 @@ export async function resolveAdminDispute(
             return {
               success: false,
               code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-              message: `Số dư bảo chứng giá sỉ của gian hàng nguồn (${supplierIdDirect}) không đủ ${directSupplierClawback.toLocaleString('vi-VN')} Core để hoàn đơn liên shop ${disputePayChannel}.`,
+              message: `Source supplier (${supplierIdDirect}) wholesale escrow balance lacks ${directSupplierClawback.toLocaleString('en-US')} Core to refund Affiliate ${disputePayChannel} order.`,
             };
           }
         }
@@ -837,7 +837,7 @@ export async function resolveAdminDispute(
             .bind(...guardBinds),
           db
             .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
-            .bind(note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`, nowIso, nowIso, order.id),
+            .bind(note || `Buyer refund per dispute resolution (${disputePayChannel} order)`, nowIso, nowIso, order.id),
         ];
 
         if (directSellerDebit > 0 && sellerOwnerId) {
@@ -859,7 +859,7 @@ export async function resolveAdminDispute(
                 `${sellerOwnerId}@seller.pine-mall.internal`,
                 directSellerDebit,
                 directSellerDebit,
-                `Đối ứng hoàn tiền khiếu nại đơn ${disputePayChannel} ${order.order_code || order.id}`,
+                `Seller counter-debit for dispute refund on ${disputePayChannel} order ${order.order_code || order.id}`,
                 order.id,
                 nowIso,
                 sellerOwnerId
@@ -892,7 +892,7 @@ export async function resolveAdminDispute(
                 order.id,
                 directSupplierClawback,
                 `admin_resolve_${adminId}`,
-                `Hoàn đối ứng giá sỉ khiếu nại liên shop ${disputePayChannel} ${order.order_code || order.id}`,
+                `Wholesale clawback for Affiliate dispute refund on ${disputePayChannel} order ${order.order_code || order.id}`,
                 nowIso,
                 supplierIdDirect
               )
@@ -919,7 +919,7 @@ export async function resolveAdminDispute(
                 txId,
                 buyerPaidCore,
                 buyerPaidCore,
-                `Hoàn tiền khiếu nại đơn ${disputePayChannel} ${order.id} (đối ứng từ chủ gian hàng)`,
+                `Dispute refund for ${disputePayChannel} order ${order.id} (funded by shop owner)`,
                 order.id,
                 nowIso,
                 buyerMemberId
@@ -940,7 +940,7 @@ export async function resolveAdminDispute(
             .bind(
               disputeStatusOnRefund,
               adminId,
-              note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`,
+              note || `Buyer refund per dispute resolution (${disputePayChannel} order)`,
               nowIso,
               order.id
             )
@@ -951,7 +951,7 @@ export async function resolveAdminDispute(
           return {
             success: false,
             code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-            message: `Không thể hoàn đối ứng ${buyerPaidCore.toLocaleString('vi-VN')} Core cho đơn ${disputePayChannel} (số dư đối ứng không đủ hoặc đơn đã được xử lý đồng thời). Giao dịch đã được hủy an toàn.`,
+            message: `Unable to process counter-funded refund of ${buyerPaidCore.toLocaleString('en-US')} Core for ${disputePayChannel} order (insufficient counter-balance or concurrent update). Transaction safely rolled back.`,
           };
         }
 
@@ -965,12 +965,12 @@ export async function resolveAdminDispute(
 
         return {
           success: true,
-          message: `Đã xử lý khiếu nại đơn ${disputePayChannel}: Khấu trừ đối ứng và hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core cho khách hàng.`,
+          message: `Resolved ${disputePayChannel} dispute: Debited counter-balance and refunded ${buyerPaidCore.toLocaleString('en-US')} Core to buyer.`,
           amountRefundedCore: buyerPaidCore,
         };
       }
 
-      // Đơn qua Ví Sàn / Escrow truyền thống: Thực thi 100% nguyên tử 1 db.batch()
+      // Standard Platform Wallet / Escrow order: execute 100% atomically in 1 db.batch()
       const isOrderAlreadyReleased = Boolean(order.released_at);
       const escrowCol = isOrderAlreadyReleased ? 'available_balance_core' : 'pending_balance_core';
       const isAffEscrow =
@@ -984,7 +984,7 @@ export async function resolveAdminDispute(
         ? Math.max(0, Math.min(amount, Number(order.affiliate_wholesale_reserved_core ?? 0)))
         : 0;
       const resellerClawback = Math.max(0, amount - supplierClawback - feeDeducted);
-      const refundReasonText = `Hoàn tiền cho khách theo phán quyết khiếu nại đơn ${order.id}. Ghi chú: ${note || 'Hàng lỗi/không nhận được hàng'}`;
+      const refundReasonText = `Buyer refund per dispute ruling for order ${order.id}. Note: ${note || 'Defective or undelivered item'}`;
 
       const escrowGuards: string[] = [
         isSellerOrder
@@ -1024,7 +1024,7 @@ export async function resolveAdminDispute(
                 WHERE id = ?
                   AND status NOT IN ('REFUNDED', 'COMPLETED')
               `)
-              .bind(note || 'Hoàn tiền cho khách theo khiếu nại', nowIso, nowIso, order.id)
+              .bind(note || 'Buyer refund per dispute resolution', nowIso, nowIso, order.id)
           : db
               .prepare(`
                 UPDATE orders
@@ -1105,7 +1105,7 @@ export async function resolveAdminDispute(
               SELECT ?, id, email, 'REFUND', ?, balance - ?, balance, ?, 'COMPLETED', ?, ?
               FROM members WHERE id = ?
             `)
-            .bind(txId, buyerPaidCore, buyerPaidCore, `Hoàn tiền khiếu nại bảo chứng đơn ${order.id}`, order.id, nowIso, buyerMemberId)
+            .bind(txId, buyerPaidCore, buyerPaidCore, `Escrow dispute refund for order ${order.id}`, order.id, nowIso, buyerMemberId)
         );
       }
 
@@ -1120,7 +1120,7 @@ export async function resolveAdminDispute(
             WHERE order_id = ?
               AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
           `)
-          .bind(disputeStatusOnRefund, adminId, note || 'Hoàn tiền cho khách theo khiếu nại', nowIso, order.id)
+          .bind(disputeStatusOnRefund, adminId, note || 'Buyer refund per dispute resolution', nowIso, order.id)
       );
 
       try {
@@ -1129,7 +1129,7 @@ export async function resolveAdminDispute(
         return {
           success: false,
           code: 'DISPUTE_REFUND_CONFLICT_OR_INSUFFICIENT_ESCROW',
-          message: 'Không thể hoàn tiền khiếu nại: đơn hàng đã xử lý trước đó hoặc số dư bảo chứng của gian hàng không đủ.',
+          message: 'Unable to refund dispute: order was already processed or seller escrow balance is insufficient.',
         };
       }
 
@@ -1143,11 +1143,11 @@ export async function resolveAdminDispute(
 
       return {
         success: true,
-        message: `Đã xử lý khiếu nại: Hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core vào ví khách hàng thành công.`,
+        message: `Dispute resolved: Successfully refunded ${buyerPaidCore.toLocaleString('en-US')} Core to buyer wallet.`,
         amountRefundedCore: buyerPaidCore,
       };
     }
   } catch (err: any) {
-    return { success: false, message: err?.message || 'Lỗi hệ thống khi giải quyết khiếu nại.' };
+    return { success: false, message: err?.message || 'System error while resolving dispute.' };
   }
 }

@@ -92,7 +92,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth.authorized) {
-    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Quyền quản trị viên bắt buộc' }), { status: 401, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required' }), { status: 401, headers: CORS_HEADERS });
   }
 
   const url = new URL(request.url);
@@ -102,7 +102,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const includeRestored = url.searchParams.get('include_restored') === 'true';
 
   if (!env.DB) {
-    return new Response(JSON.stringify({ success: false, error: 'Database D1 không khả dụng' }), { status: 503, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: 'D1 database unavailable' }), { status: 503, headers: CORS_HEADERS });
   }
 
   const result = await listDeletedRecords(env.DB, {
@@ -128,7 +128,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth.authorized) {
-    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Quyền quản trị viên bắt buộc' }), { status: 401, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Administrator permission required' }), { status: 401, headers: CORS_HEADERS });
   }
 
   let body: any = {};
@@ -144,7 +144,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (action === 'restore') {
     const id = String(body.id || '').trim();
     if (!id) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu ID của bản ghi cần khôi phục' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing record ID to restore' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const restoreRes = await restoreSoftDeletedRecord(env.DB, {
@@ -165,11 +165,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   if (action === 'soft_delete') {
     const { recordType, recordId, recordSlug, title, deleteReason } = body;
     if (!recordType || !recordId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu recordType hoặc recordId' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing recordType or recordId' }), { status: 400, headers: CORS_HEADERS });
     }
 
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'D1 Database is not ready' }), { status: 500, headers: CORS_HEADERS });
     }
 
     // Capture originalData STRICTLY server-side from live DB to prevent caller forgery/injection
@@ -225,7 +225,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Không tìm thấy bản ghi ${recordType} "${cleanId}" trong hệ thống. Thao tác bị từ chối để chống giả mạo dữ liệu.`,
+          error: `Record ${recordType} "${cleanId}" not found in the system. Action rejected to prevent data tampering.`,
         }),
         { status: 404, headers: CORS_HEADERS }
       );
@@ -250,5 +250,5 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
   }
 
-  return new Response(JSON.stringify({ success: false, error: `Hành động "${action}" không được hỗ trợ` }), { status: 400, headers: CORS_HEADERS });
+  return new Response(JSON.stringify({ success: false, error: `Action "${action}" is not supported` }), { status: 400, headers: CORS_HEADERS });
 };

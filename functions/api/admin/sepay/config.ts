@@ -161,7 +161,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy cấu hình SePay: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching SePay configuration: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -277,7 +277,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     delete (updatedPublic as any).clearConfig;
     delete (updatedPublic as any).clearApiKey;
 
-    // Lưu raw API Key vào bảng bảo mật riêng + đồng bộ vào wcg_admin_sepay_v4 SSOT duy nhất
+    // Store raw API Key in dedicated secrets table + sync to SSOT wcg_admin_sepay_v4
     if (effectiveRawKey) {
       await setSettingD1(env.DB, 'wcg_admin_sepay_private_v1', { apiKey: effectiveRawKey });
       (updatedPublic as any).apiKey = effectiveRawKey;
@@ -308,7 +308,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật cấu hình SePay thành công.',
+        message: 'Updated SePay configuration successfully.',
         config: {
           ...updatedPublic,
           apiKey: maskedKey,
@@ -319,7 +319,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật cấu hình SePay: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating SePay configuration: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

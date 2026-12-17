@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(storeAuth.errorCode ? { code: storeAuth.errorCode } : {}),
-          error: storeAuth.error || 'Chỉ chủ gian hàng mới được xoay khóa Webhook SePay.',
+          error: storeAuth.error || 'Only the store owner can rotate the SePay Webhook secret.',
         }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã tạo mới khóa xác thực Webhook SePay. Vui lòng sao chép ngay — khóa chỉ hiển thị duy nhất 1 lần.',
+        message: 'New SePay Webhook verification secret generated. Please copy it now — it is shown only once.',
         one_time_webhook_key: rawKey,
         webhook_key_prefix: keyPrefix,
         webhook_url: `${origin}/api/webhooks/sepay/seller/${seller.id}`,
@@ -88,7 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xoay khóa Webhook SePay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to rotate SePay Webhook secret.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -18,7 +18,7 @@ const CORS_HEADERS = {
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Đăng ký hoặc cập nhật tùy chọn nhận thông báo email
+ * Subscribe or update email notification preferences
  */
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -31,7 +31,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       : await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
     if (!memberAuth.authorized && !adminAuth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, code: 'UNAUTHORIZED', message: 'Vui lòng đăng nhập để đăng ký hoặc cập nhật cài đặt thông báo email.' }),
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', message: 'Please sign in to subscribe or update email notification settings.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -41,11 +41,11 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     const callerEmail = String(memberAuth.member?.email || '').trim().toLowerCase();
     const email = requestedEmail || callerEmail;
 
-    // Kiểm tra định dạng email cơ bản
+    // Basic email format validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email || !emailRegex.test(email)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Địa chỉ email không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid email address.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -53,7 +53,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     // Non-admin callers may only manage their own verified member email
     if (!adminAuth.authorized && callerEmail && email !== callerEmail) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Bạn chỉ có thể cập nhật thông báo cho địa chỉ email thuộc tài khoản của mình.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'You can only update notification preferences for your own account email.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -75,7 +75,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     if (env.DB) {
       await ensureNotificationTablesD1(env.DB);
 
-      // Tra cứu xem email đã tồn tại chưa
+      // Check if email already exists
       const existing: any = await env.DB.prepare(
         'SELECT * FROM email_subscribers WHERE email = ? LIMIT 1'
       ).bind(email).first().catch(() => null);
@@ -83,11 +83,11 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       if (existing) {
         if (!adminAuth.authorized && existing.user_id && userId && String(existing.user_id) !== userId) {
           return new Response(
-            JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Địa chỉ email này đã thuộc về một tài khoản khác.' }),
+            JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'This email address already belongs to another account.' }),
             { status: 403, headers: CORS_HEADERS }
           );
         }
-        // Cập nhật subscription hiện có
+        // Update existing subscription
         let mergedGames = subscribedGames;
         if (body.mergeGames === true) {
           try {
@@ -121,7 +121,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Đã cập nhật cài đặt nhận thông báo email thành công!',
+            message: 'Email notification settings updated successfully!',
             subscriber: {
               id: existing.id,
               email,
@@ -136,10 +136,10 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
           { headers: CORS_HEADERS }
         );
       } else {
-        // Tạo mới subscriber bằng WebCrypto fail-closed
+        // Create new subscriber using fail-closed WebCrypto
         if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
           return new Response(
-            JSON.stringify({ success: false, error: 'WebCrypto không khả dụng để sinh token bảo mật. Fail-closed.' }),
+            JSON.stringify({ success: false, error: 'WebCrypto is unavailable to generate a secure token. Fail-closed.' }),
             { status: 500, headers: CORS_HEADERS }
           );
         }
@@ -170,7 +170,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Đăng ký nhận thông báo email thành công!',
+            message: 'Subscribed to email notifications successfully!',
             subscriber: {
               id: subId,
               email,
@@ -188,19 +188,19 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+      JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi xử lý đăng ký email' }),
+      JSON.stringify({ success: false, message: err?.message || 'Error processing email subscription' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
 /**
- * Lấy thông tin đăng ký của email / userId
+ * Fetch subscription status for email / userId
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -209,7 +209,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const adminAuth = memberAuth.authorized ? null : await verifyAdminAuth(request, env as any);
   if (!memberAuth.authorized && !adminAuth?.authorized) {
     return new Response(
-      JSON.stringify({ success: false, code: 'UNAUTHORIZED', message: 'Vui lòng đăng nhập để xem trạng thái đăng ký thông báo.' }),
+      JSON.stringify({ success: false, code: 'UNAUTHORIZED', message: 'Please sign in to view notification subscription status.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -223,13 +223,13 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
     const ownId = String(memberAuth.member.id || '').trim();
     if (email && ownEmail && email !== ownEmail) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Không được truy vấn đăng ký của email khác.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Not permitted to query another email\'s subscription.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
     if (userId && ownId && userId !== ownId) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Không được truy vấn đăng ký của tài khoản khác.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Not permitted to query another account\'s subscription.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -241,7 +241,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
 
   if (!email && !userId) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Thiếu email hoặc userId.' }),
+      JSON.stringify({ success: false, message: 'Missing email or userId.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -284,7 +284,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   }
 
   return new Response(
-    JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+    JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
     { status: 500, headers: CORS_HEADERS }
   );
 };

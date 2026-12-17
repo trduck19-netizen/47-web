@@ -1,5 +1,5 @@
 /**
- * Buyer Slip OCR & Manual Proof Verification API — POST /api/seller-orders/multi/:id/verify-qr-slip (Chặng 8.3)
+ * Buyer Slip OCR & Manual Proof Verification API — POST /api/seller-orders/multi/:id/verify-qr-slip (Phase 8.3)
  * - Supports:
  *   1. SLIP_OCR (EasySlip / SlipOK): JSON { intent_id, slip_payload } (~150B QR text) OR multipart/form-data image <= 1 MiB.
  *      Shared global anti-replay namespace 'THAI_SLIP_OCR' blocks cross-shop reuse (EasySlip <-> SlipOK).
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để xác nhận biên lai.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to verify your payment slip.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: payGuard.code || 'PAYMENT_PERMISSION_DISABLED',
-          error: payGuard.error || 'Khóa API cá nhân chưa được bật quyền xác nhận thanh toán.',
+          error: payGuard.error || 'Personal API key does not have payment verification permission enabled.',
         }),
         { status: payGuard.status || 403, headers: CORS_HEADERS }
       );
@@ -77,17 +77,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
 
     if (!parentOrder) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Order not found.' }), { status: 404, headers: CORS_HEADERS });
     }
     if (parentOrder.buyer_member_id !== auth.member.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền gửi biên lai cho đơn hàng này.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You do not have permission to submit a slip for this order.' }), { status: 403, headers: CORS_HEADERS });
     }
     if (parentOrder.status === 'PAYING_CORE') {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'ORDER_PAYMENT_IN_PROGRESS',
-          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, vui lòng đợi hoàn tất trước khi xác nhận biên lai QR.',
+          error: 'This order is currently being paid via Core Wallet; please wait for completion before verifying a QR slip.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PLATFORM_VOUCHER_CORE_ONLY',
-          error: 'Đơn hàng áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core.',
+          error: 'Orders using a Platform Voucher can only be paid via Core Wallet.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -120,7 +120,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const f = file as File;
         if (f.size > MAX_SLIP_IMAGE_BYTES) {
           return new Response(
-            JSON.stringify({ success: false, code: 'SLIP_FILE_TOO_LARGE', error: 'Ảnh biên lai vượt quá giới hạn 1 MiB.' }),
+            JSON.stringify({ success: false, code: 'SLIP_FILE_TOO_LARGE', error: 'Receipt image exceeds the 1 MiB file size limit.' }),
             { status: 413, headers: CORS_HEADERS }
           );
         }
@@ -131,7 +131,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'INVALID_SLIP_IMAGE_MAGIC',
-              error: 'Tệp tải lên không phải ảnh biên lai hợp lệ (chỉ chấp nhận PNG, JPEG hoặc WebP).',
+              error: 'Uploaded file is not a valid receipt image (only PNG, JPEG, or WebP are accepted).',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -141,7 +141,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } else {
       const body = (await request.json().catch(() => null)) as any;
       if (!body || typeof body !== 'object') {
-        return new Response(JSON.stringify({ success: false, error: 'Payload JSON không hợp lệ.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Invalid JSON payload.' }), { status: 400, headers: CORS_HEADERS });
       }
       intentId = String(body.intent_id || '').trim();
       slipPayloadText = String(body.slip_payload || '').trim();
@@ -149,7 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (!intentId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu intent_id.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing intent_id.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const intent = await env.DB.prepare(
@@ -159,14 +159,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<SellerQrPaymentIntentRow>();
 
     if (!intent) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy phiên thanh toán QR.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'QR payment intent not found.' }), { status: 404, headers: CORS_HEADERS });
     }
     if (intent.status === 'PAID') {
       return new Response(JSON.stringify({ success: true, status: 'PAID', already_paid: true }), { status: 200, headers: CORS_HEADERS });
     }
     if (intent.status !== 'PENDING') {
       return new Response(
-        JSON.stringify({ success: false, code: 'INTENT_NOT_PENDING', error: `Phiên thanh toán đang ở trạng thái ${intent.status}.` }),
+        JSON.stringify({ success: false, code: 'INTENT_NOT_PENDING', error: `Payment intent is currently in status ${intent.status}.` }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -175,7 +175,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTENT_EXPIRED',
-          error: 'Phiên thanh toán QR đã hết hạn. Vui lòng tạo mã QR mới hoặc liên hệ chủ gian hàng.',
+          error: 'The QR payment session has expired. Please generate a new QR code or contact the store owner.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -186,7 +186,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<SellerQrGatewayRow>();
     if (!gateway || Number(gateway.admin_locked || 0) === 1 || Number(gateway.is_enabled || 0) !== 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'GATEWAY_DISABLED_OR_LOCKED', error: 'Cổng thanh toán QR hiện không khả dụng.' }),
+        JSON.stringify({ success: false, code: 'GATEWAY_DISABLED_OR_LOCKED', error: 'QR payment gateway is currently unavailable.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -198,7 +198,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const cleanRef = (proofRef || slipPayloadText).trim().slice(0, 120);
       if (cleanRef.length < 3) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng nhập mã giao dịch / nội dung tham chiếu chuyển khoản (tối thiểu 3 ký tự).' }),
+          JSON.stringify({ success: false, error: 'Please enter the transaction reference / transfer memo (at least 3 characters).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -213,7 +213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: true,
           status: 'MANUAL_REVIEW',
           proof_ref: cleanRef,
-          message: 'Đã gửi mã tham chiếu chuyển khoản tới chủ gian hàng để xác nhận bàn giao.',
+          message: 'Transfer reference has been submitted to the store owner for fulfillment confirmation.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -222,7 +222,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Path 2: SLIP_OCR (EasySlip / SlipOK) — cap 5 attempts per intent via ip_rate_limits (HIGH-06)
     if (gateway.engine_type !== 'SLIP_OCR') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cổng này tự động đối soát qua Webhook, không cần tải biên lai thủ công.' }),
+        JSON.stringify({ success: false, error: 'This gateway reconciles automatically via webhook; manual slip upload is not required.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -249,7 +249,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SLIP_OCR_ATTEMPT_LIMIT',
-          error: 'Đơn hàng đã vượt quá 5 lần kiểm tra biên lai OCR tự động. Vui lòng liên hệ gian hàng hoặc tạo phiên mới.',
+          error: 'This order has exceeded the limit of 5 automatic OCR slip checks. Please contact the store or start a new session.',
         }),
         { status: 429, headers: { ...CORS_HEADERS, 'Retry-After': '900' } }
       );
@@ -276,7 +276,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           code: 'SLIP_RECEIVER_MISMATCH',
           reason: receiverCheck.reason,
-          error: 'Tài khoản người nhận trên biên lai không khớp với gian hàng.',
+          error: 'The recipient account on the slip does not match the store.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -291,7 +291,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SLIP_CURRENCY_MISMATCH',
-          error: 'Đơn vị tiền tệ trên biên lai không khớp với đơn hàng THB.',
+          error: 'The currency on the slip does not match the THB order.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -302,7 +302,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SLIP_TIMESTAMP_MISSING',
-          error: 'Biên lai thiếu thông tin thời gian giao dịch hợp lệ để xác minh tự động.',
+          error: 'The slip is missing a valid transaction timestamp for automatic verification.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -314,7 +314,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SLIP_TIMESTAMP_BEFORE_ORDER',
-          error: 'Thời gian chuyển khoản trên biên lai xảy ra trước khi tạo đơn hàng.',
+          error: 'The transfer timestamp on the slip is earlier than the order creation time.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -325,7 +325,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SLIP_TIMESTAMP_INVALID',
-          error: 'Thời gian giao dịch trên biên lai không hợp lệ.',
+          error: 'The transaction timestamp on the slip is invalid.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -350,7 +350,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SLIP_ALREADY_USED',
-          error: 'Biên lai này đã được sử dụng trước đó trên hệ thống (chống dùng lại biên lai).',
+          error: 'This payment slip has already been used on the platform (duplicate slip prevention).',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -368,7 +368,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           status: 'MANUAL_REVIEW',
           reason: receiverCheck.reason,
           trans_ref: ocrResult.transRef,
-          message: 'Biên lai đã được ghi nhận và chuyển chủ gian hàng kiểm tra nhanh vì số tài khoản trên biên lai bị ẩn quá nhiều ký tự.',
+          message: 'The slip has been recorded and routed to the store owner for quick review because too many recipient account digits were masked.',
         }),
         { status: 202, headers: CORS_HEADERS }
       );
@@ -386,7 +386,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: 'SLIP_UNDERPAID',
           expected_minor: intent.payable_minor_amount,
           paid_minor: ocrResult.amountMinorThb,
-          error: 'Số tiền trên biên lai thấp hơn số tiền cần thanh toán.',
+          error: 'The amount on the slip is lower than the required payment amount.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -416,8 +416,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           settled: false,
           trans_ref: ocrResult.transRef,
           error: settleRes.conflictPayingCore
-            ? 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, chưa thể tất toán biên lai.'
-            : 'Biên lai đã được ghi nhận nhưng đơn hàng không còn mục chờ thanh toán hợp lệ. Vui lòng liên hệ chủ gian hàng.',
+            ? 'This order is currently being paid via Core Wallet and cannot be settled by slip yet.'
+            : 'The slip was recorded, but the order has no valid pending items left. Please contact the store owner.',
         }),
         { status: errStatus, headers: CORS_HEADERS }
       );
@@ -430,7 +430,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         settled: settleRes.settled,
         trans_ref: ocrResult.transRef,
         delivered_codes: settleRes.outcome?.deliveredCodes || [],
-        message: 'Xác minh biên lai thành công và đã bàn giao đơn hàng!',
+        message: 'Slip verified successfully and order fulfilled!',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -442,7 +442,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi xác minh biên lai QR.' }),
+      JSON.stringify({ success: false, error: 'Failed to verify QR payment slip.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -57,7 +57,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const targetKey = extractTargetKey(params, new URL(request.url));
     if (!targetKey) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu key nội dung (:key).' }),
+        JSON.stringify({ success: false, error: 'Missing content key (:key).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -68,7 +68,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const found = items.find((c) => String(c?.key) === targetKey);
     if (!found) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy nội dung có key "${targetKey}".` }),
+        JSON.stringify({ success: false, error: `Content block with key "${targetKey}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -79,7 +79,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy nội dung: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching content: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -111,7 +111,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const targetKey = extractTargetKey(params, new URL(request.url));
     if (!targetKey) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu key nội dung (:key).' }),
+        JSON.stringify({ success: false, error: 'Missing content key (:key).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -169,14 +169,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật khối nội dung "${targetKey}" thành công.`,
+        message: `Updated content block "${targetKey}" successfully.`,
         item: record,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật nội dung: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating content: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

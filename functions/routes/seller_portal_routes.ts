@@ -260,7 +260,7 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
     return methodNotAllowedText();
   }
 
-  // 20.4b-2. User AI API Keys (API Riêng Cho AI Của Từng Người Dùng)
+  // 20.4b-2. User AI API Keys (Per-User Personal AI API Keys)
   if (pathname === '/api/user/ai-keys') {
     if (method === 'OPTIONS') return await userAiKeysIndexApi.onRequestOptions();
     if (method === 'GET') return await userAiKeysIndexApi.onRequestGet(ctxAny);
@@ -340,7 +340,7 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
     return methodNotAllowedText();
   }
 
-  // 20.4d. Cross-Shop Reseller / Affiliate API (Gán Shop & Bán Lại Liên Shop GĐ1)
+  // 20.4d. Cross-Shop Reseller / Affiliate API (Inter-Shop Reselling & Affiliate Phase 1)
   if (pathname === '/api/seller/affiliate/requests') {
     if (method === 'OPTIONS') return await sellerAffiliateRequestsApi.onRequestOptions();
     if (method === 'GET') return await sellerAffiliateRequestsApi.onRequestGet(ctxAny);

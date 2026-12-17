@@ -55,12 +55,15 @@ export function safeParseJson(val: any): any {
 }
 
 export function maskServerName(name: string): string {
-  if (!name) return 'Khách hàng';
+  if (!name) return 'Customer';
   const trimmed = name.trim();
   if (trimmed.includes('*')) return trimmed;
-  if (trimmed.startsWith('Khách #')) {
-    const code = trimmed.replace('Khách #', '').trim();
-    return code.length >= 4 ? `Khách #${code.slice(0, 2)}**` : trimmed;
+  const asciiLower = trimmed.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (asciiLower.startsWith('guest #') || asciiLower.startsWith('khach #')) {
+    const hashIdx = trimmed.indexOf('#');
+    const prefix = trimmed.slice(0, hashIdx + 1);
+    const code = trimmed.slice(hashIdx + 1).trim();
+    return code.length >= 4 ? `${prefix}${code.slice(0, 2)}**` : trimmed;
   }
   if (trimmed.includes('@')) {
     const [local, domain] = trimmed.split('@');
@@ -85,12 +88,26 @@ export function sanitizeServerEvent(ev: any): any {
     ev.userName = masked;
   }
   if (ev.message) {
-    const match = ev.message.match(/^(.+?)\s+(vừa\s+(?:mua|sao chép|nhận|nạp)\b.*)$/i);
-    if (match) {
-      const rawPrefix = match[1].trim();
-      if (!rawPrefix.includes('*')) {
+    const tokens = String(ev.message).trim().split(/\s+/);
+    const normTokens = tokens.map((t: string) =>
+      t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D').toLowerCase()
+    );
+    let splitIdx = -1;
+    for (let i = 1; i < normTokens.length - 1; i++) {
+      if (
+        (normTokens[i] === 'vua' && (normTokens[i + 1] === 'mua' || normTokens[i + 1] === 'nhan' || normTokens[i + 1] === 'nap' || (normTokens[i + 1] === 'sao' && normTokens[i + 2] === 'chep'))) ||
+        (normTokens[i] === 'just' && ['bought', 'purchased', 'copied', 'claimed', 'topped'].includes(normTokens[i + 1]))
+      ) {
+        splitIdx = i;
+        break;
+      }
+    }
+    if (splitIdx > 0) {
+      const rawPrefix = tokens.slice(0, splitIdx).join(' ').trim();
+      const rest = tokens.slice(splitIdx).join(' ');
+      if (rawPrefix && !rawPrefix.includes('*')) {
         const maskedPrefix = maskServerName(rawPrefix);
-        ev.message = `${maskedPrefix} ${match[2]}`;
+        ev.message = `${maskedPrefix} ${rest}`;
         if (!ev.userName || ev.userName === rawPrefix) {
           ev.userName = maskedPrefix;
         }

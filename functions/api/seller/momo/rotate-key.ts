@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller/momo/rotate-key
- * Sinh lại mã xác thực Webhook MoMo phụ trợ (chỉ hiển thị 1 lần, chỉ lưu SHA-256 hash trong D1).
+ * Regenerate auxiliary MoMo Webhook secret (shown once; only SHA-256 hash stored in D1).
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -28,7 +28,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được xoay khóa MoMo.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can rotate the MoMo webhook secret.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         webhook_secret: rawSecret,
         webhook_url: webhookUrl,
-        message: 'Đã tạo mã xác thực Webhook MoMo mới (chỉ hiển thị 1 lần duy nhất).',
+        message: 'New MoMo Webhook verification secret generated (shown only once).',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tạo mới khóa Webhook MoMo.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to rotate MoMo Webhook secret.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

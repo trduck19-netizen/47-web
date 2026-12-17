@@ -32,7 +32,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra kết nối Alipay.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can test the Alipay connection.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -41,7 +41,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'USER_API_KEY_FORBIDDEN',
-          error: 'Khóa API cá nhân không được phép kiểm tra kết nối cổng Alipay. Vui lòng thao tác trên Web.',
+          error: 'Personal API keys are not permitted to test the Alipay gateway connection. Please use the web portal.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -57,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!cfg || !cfg.private_key_encrypted) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng lưu khóa cấu hình Alipay trước khi kiểm tra kết nối.' }),
+        JSON.stringify({ success: false, error: 'Please save your Alipay credentials before testing the connection.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -94,7 +94,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra kết nối cổng Alipay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to test Alipay gateway connection.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

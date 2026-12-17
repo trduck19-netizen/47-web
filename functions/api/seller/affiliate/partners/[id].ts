@@ -18,20 +18,20 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/seller/affiliate/partners/:id
- * NCC hoặc Shop Gán xem chi tiết chính sách đối tác & hạn mức đối soát
+ * Supplier or Reseller views partnership policy & settlement limits
  */
 export async function onRequestGet(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const partnershipId = String(params.id || '').trim();
@@ -55,40 +55,40 @@ export async function onRequestGet(context: { request: Request; params: any; env
       .first<any>();
 
     if (!partnership) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy quan hệ đối tác này.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Partnership not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (partnership.supplier_seller_id !== auth.seller.id && partnership.reseller_seller_id !== auth.seller.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền xem quan hệ đối tác này.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You do not have permission to view this partnership.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     return new Response(JSON.stringify({ success: true, partnership }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy thông tin đối tác.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to retrieve partnership details.' }), { status: 500, headers: CORS_HEADERS });
   }
 }
 
 /**
  * PATCH /api/seller/affiliate/partners/:id
- * Chỉ Nhà Cung Cấp (Supplier) mới được cập nhật chế độ thanh toán trực tiếp, hạn mức công nợ Reseller hoặc tạm dừng đối soát.
+ * Only the Supplier can update direct settlement mode, Reseller credit limit, or settlement pause flag.
  */
 export async function onRequestPatch(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const partnershipId = String(params.id || '').trim();
     if (!partnershipId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu mã quan hệ đối tác.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing partnership ID.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
@@ -98,7 +98,7 @@ export async function onRequestPatch(context: { request: Request; params: any; e
       const modeNorm = String(body.settlement_mode || '').trim().toUpperCase();
       if (modeNorm !== 'SUPPLIER_DIRECT' && modeNorm !== 'RESELLER_DIRECT') {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_SETTLEMENT_MODE', error: 'Chế độ đối soát chỉ chấp nhận SUPPLIER_DIRECT hoặc RESELLER_DIRECT.' }),
+          JSON.stringify({ success: false, code: 'INVALID_SETTLEMENT_MODE', error: 'Settlement mode must be either SUPPLIER_DIRECT or RESELLER_DIRECT.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -110,7 +110,7 @@ export async function onRequestPatch(context: { request: Request; params: any; e
       const limitVal = Number(body.reseller_credit_limit_vnd);
       if (!Number.isFinite(limitVal) || limitVal < 0) {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_CREDIT_LIMIT', error: 'Hạn mức công nợ phải là số không âm hợp lệ.' }),
+          JSON.stringify({ success: false, code: 'INVALID_CREDIT_LIMIT', error: 'Credit limit must be a valid non-negative number.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -125,7 +125,7 @@ export async function onRequestPatch(context: { request: Request; params: any; e
         settlementPaused = body.settlement_paused === 1;
       } else {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_SETTLEMENT_PAUSED', error: 'Giá trị settlement_paused không hợp lệ.' }),
+          JSON.stringify({ success: false, code: 'INVALID_SETTLEMENT_PAUSED', error: 'Invalid settlement_paused value.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -148,27 +148,27 @@ export async function onRequestPatch(context: { request: Request; params: any; e
       { status: httpStatus, headers: CORS_HEADERS }
     );
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật chính sách đối soát đối tác.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to update partnership settlement policy.' }), { status: 500, headers: CORS_HEADERS });
   }
 }
 
 /**
  * DELETE /api/seller/affiliate/partners/:id
- * NCC thu hồi khóa cặp / hủy liên kết đối tác (Nhóm 1)
- * Listing bên gán ẩn ngay lập tức, nhưng đơn đang chạy vẫn phải giao xong
+ * Supplier revokes pair key / terminates partnership (Group 1)
+ * Reseller listings are hidden immediately, while in-flight orders continue to fulfillment
  */
 export async function onRequestDelete(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const supplier = auth.seller;
@@ -185,16 +185,16 @@ export async function onRequestDelete(context: { request: Request; params: any; 
       .first<any>();
 
     if (!partnership) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy quan hệ đối tác này.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Partnership not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (partnership.supplier_seller_id !== supplier.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền thu hồi khóa của gian hàng khác.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You do not have permission to revoke another store key.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const nowIso = new Date().toISOString();
 
-    // 1. Cập nhật trạng thái quan hệ sang REVOKED & xóa sạch token liên kết cũ
+    // 1. Update partnership status to REVOKED & clear legacy link tokens
     await env.DB
       .prepare(`
         UPDATE seller_affiliate_partnerships
@@ -209,7 +209,7 @@ export async function onRequestDelete(context: { request: Request; params: any; 
       .bind(nowIso, nowIso, partnershipId)
       .run();
 
-    // 2. Ẩn toàn bộ listing gán của đối tác này
+    // 2. Hide all linked listings for this partner
     await env.DB
       .prepare(`
         UPDATE seller_affiliate_listings
@@ -220,7 +220,7 @@ export async function onRequestDelete(context: { request: Request; params: any; 
       .bind(nowIso, partnershipId)
       .run();
 
-    // 3. Tạm dừng các sản phẩm bên shop gán để không hiển thị trên web
+    // 3. Suspend products on the reseller store so they no longer appear on the storefront
     await env.DB
       .prepare(`
         UPDATE seller_products
@@ -235,9 +235,9 @@ export async function onRequestDelete(context: { request: Request; params: any; 
 
     return new Response(JSON.stringify({
       success: true,
-      message: `Đã thu hồi khóa API và hủy liên kết với gian hàng ${partnership.reseller_name}. Toàn bộ sản phẩm gán đã được ẩn khỏi sàn (đơn hàng đang chạy vẫn tiếp tục xử lý).`
+      message: `API key revoked and partnership with ${partnership.reseller_name} terminated. All linked products have been hidden from the storefront (in-flight orders will continue processing).`
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi thu hồi đối tác.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to revoke partnership.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

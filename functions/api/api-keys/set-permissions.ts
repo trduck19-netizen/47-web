@@ -14,8 +14,8 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/api-keys/set-permissions
- * Endpoint API Đa Năng cho phép Quản trị viên sử dụng 1 mã API (Master hoặc Versatile có quyền API_KEYS_FULL/ADMIN_FULL)
- * để cấu hình/set bất kỳ tổ hợp quyền nào cho các mã API hiện có trên website.
+ * Versatile API endpoint allowing administrators to use a single API key (Master or Versatile with API_KEYS_FULL/ADMIN_FULL)
+ * to configure/assign any combination of scopes to existing platform API keys.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -23,7 +23,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -34,7 +34,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu mã API có quyền Quản lý Khóa API (API_KEYS_FULL) hoặc Toàn Quyền Quản Trị (ADMIN_FULL).',
+          message: adminCheck.error || 'Access denied. Requires an API key with API_KEYS_FULL or ADMIN_FULL permission.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Thiếu định danh khóa API cần set quyền (key_id hoặc key_code).',
+          message: 'Missing API key identifier (key_id or key_code).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -70,7 +70,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Khóa Quản Trị Hệ Thống (Master Key) luôn mặc định sở hữu toàn quyền ADMIN_FULL và không thể chỉnh sửa.',
+          message: 'System Master Key always holds full ADMIN_FULL access by default and cannot be modified.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -92,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy khóa API trong hệ thống.' }),
+        JSON.stringify({ success: false, message: 'API key not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Khóa Quản Trị Hệ Thống (Master Key) luôn mặc định sở hữu toàn quyền ADMIN_FULL và không thể chỉnh sửa.',
+          message: 'System Master Key always holds full ADMIN_FULL access by default and cannot be modified.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Vui lòng cung cấp ít nhất 1 quyền hợp lệ cho khóa API (scopes: string[] hoặc scope: string).',
+          message: 'Please provide at least one valid scope for the API key (scopes: string[] or scope: string).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -140,7 +140,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'FORBIDDEN_TIER0_SCOPE',
-            message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền chỉnh sửa hoặc gán quyền Tier-0 / ADMIN_FULL.',
+            message: 'Only SUPER_ADMIN (Platform Owner) or Master Key may edit or assign Tier-0 / ADMIN_FULL permissions.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -170,7 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật phân quyền thành công cho khóa "${existing.key_name}". Khóa hiện sở hữu ${activeScopesList.length} quyền.`,
+        message: `Permissions updated successfully for key "${existing.key_name}". Key now holds ${activeScopesList.length} scope(s).`,
         key: {
           id: existing.id,
           key_name: key_name ? String(key_name).trim() : existing.key_name,
@@ -186,7 +186,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi set quyền cho khóa API.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating API key permissions.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

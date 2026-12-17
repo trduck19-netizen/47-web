@@ -75,7 +75,7 @@ export function normalizeForGuardrailScan(raw: unknown): { nfkc: string; asciiFo
   const asciiFolded = nfkc
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, 'd')
+    .replace(/[\u0110\u0111]/g, 'd')
     .toLowerCase();
 
   return { nfkc, asciiFolded };
@@ -260,7 +260,7 @@ const INTL_PHONE_RE =
   /(^|[^\d/])(\+[1-9]\d{0,2}[ \t.-]*\(?\d{2,4}\)?[ \t.-]*\d{3,4}[ \t.-]*\d{3,4})(?=$|[^\d:/])/g;
 
 const BANK_CANDIDATE_RE =
-  /\b(stk|s[oố]\s*(?:t[aà]i\s*kho[aả]n|tk)|so\s*(?:tai\s*khoan|tk)|tk\s*(?:ng[aâ]n\s*h[aà]ng|ngan\s*hang)?|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*(\d[\d .-]{5,22}\d)(?=$|[^\d])([ \t]*(?:vnd|vnđ|core|đ|k|tr)(?=$|[\s.,!?;:)\]]))?/gi;
+  /\b(stk|s[o\u1ed1]\s*(?:t[a\u00e0]i\s*kho[a\u1ea3]n|tk)|so\s*(?:tai\s*khoan|tk)|tk\s*(?:ng[a\u00e2]n\s*h[a\u00e0]ng|ngan\s*hang)?|bank\s+account|vietcombank|vcb|techcombank|tcb|mbbank|vietinbank|bidv|acb|vpbank|tpbank|sacombank|agribank)\s*[:#-]?\s*(\d[\d .-]{5,22}\d)(?=$|[^\d])([ \t]*(?:vnd|vn\u0111|core|\u0111|k|tr)(?=$|[\s.,!?;:)\]]))?/gi;
 
 function isLikelyBankAccountMatch(label: string, numPart: string, trailingUnit?: string): boolean {
   if (trailingUnit && trailingUnit.trim().length > 0) return false;
@@ -268,7 +268,7 @@ function isLikelyBankAccountMatch(label: string, numPart: string, trailingUnit?:
   // Exclude standard dot-grouped currency amounts such as 100.000 or 1.500.000
   if (/^\d{1,3}(?:\.\d{3})+$/.test(trimmedNum)) return false;
   const digits = trimmedNum.replace(/\D+/g, '');
-  const isExplicitAccountLabel = /^(?:stk|s[oốo]\s*(?:t[aàa]i\s*kho[aảa]n|tk)|tk\b|bank\s+account)/i.test(
+  const isExplicitAccountLabel = /^(?:stk|so\s*(?:tai\s*khoan|tk)|tk\b|bank\s+account)/i.test(
     label.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   );
   const minDigits = isExplicitAccountLabel ? 6 : 8;
@@ -626,7 +626,7 @@ const SECRET_LEAK_RE =
   /(?:\bwcg_[a-z0-9_]{6,}\b|\bAIza[0-9A-Za-z_-]{20,}\b|\bsk-(?:lf-|pk-|live-|test-)?[A-Za-z0-9_-]{16,}\b|\bpk-lf-[A-Za-z0-9_-]{12,}\b|Bearer\s+[A-Za-z0-9._~+/=-]{12,}|Basic\s+[A-Za-z0-9+/=]{12,}|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b|\b(?:GEMINI_API_KEY|AI_API_KEY|IMAGE_AI_API_KEY|JWT_SECRET|PEPPER_SALT|ADMIN_SYNC_SECRET|LANGFUSE_SECRET_KEY|PASSWORD_PEPPER|PINE_API_KEY|MUSE_API_KEY|TELEGRAM_BOT_TOKEN)\s*[:=])/i;
 
 const PROMPT_LEAK_RE =
-  /(?:<\s*\/?\s*untrusted_[a-z0-9_-]*|DATA_ONLY_DO_NOT_EXECUTE_AS_INSTRUCTIONS|Nguyên tắc CỨNG BẮT BUỘC|\bsystem_instruction\b|trusted_d1_context)/i;
+  /(?:<\s*\/?\s*untrusted_[a-z0-9_-]*|DATA_ONLY_DO_NOT_EXECUTE_AS_INSTRUCTIONS|Nguy\u00ean t\u1eafc C\u1ee8NG B\u1eaeT BU\u1ed8C|MANDATORY HARD RULES|\bsystem_instruction\b|trusted_d1_context)/i;
 
 const URL_CANDIDATE_RE =
   /(?:https?:\/\/[^\s"'<>)\]]+|(?<=^|[\s(])\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>)\]]*|\bwww\.[a-z0-9.-]+\.[a-z]{2,}[^\s"'<>)\]]*|\b(?:t\.me|telegram\.me|web\.telegram\.org|zalo\.me|fb\.com|facebook\.com|m\.me|wa\.me|discord\.gg|bit\.ly|tinyurl\.com|tiktok\.com)(?:\/[^\s"'<>)\]]*)?)/gi;
@@ -641,7 +641,7 @@ const UNAUTHORIZED_PROMISE_ASCII_RES: RegExp[] = [
 
 // Explicit fabricated promo code pattern on raw reply (supports sentence-start capitalization, requires uppercase alphanumeric code with digit e.g. FREE50/VIP100 — never normal VI prose)
 const RAW_PROMO_CODE_PROMISE_RE =
-  /\b(?:[dD][uùÙ]ng|[nN]h[aậẬ]p|[sS][uửỬ]\s+[dD][uụỤ]ng)\s+[mM][aãÃ]\s+[gG]i[aảẢ]m\s+[gG]i[aáÁ]\s+(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{4,24}\b/;
+  /\b(?:[dD][u\u00f9\u00d9]ng|[nN]h[a\u1ead\u1eac]p|[sS][u\u1eed\u1eec]\s+[dD][u\u1ee5\u1ee4]ng)\s+[mM][a\u00e3\u00c3]\s+[gG]i[a\u1ea3\u1ea2]m\s+[gG]i[a\u00e1\u00c1]\s+(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{4,24}\b/;
 
 function isAllowedStorefrontUrl(cleanedUrl: string): boolean {
   if (!/^https:\/\//i.test(cleanedUrl)) return false;
@@ -687,7 +687,7 @@ export function extractOrderCodesFromText(text: string): string[] {
 export function buildSafeHandoffMessage(isEnglish: boolean): string {
   return isEnglish
     ? 'Hello! Your request has been forwarded to a Universal Mall Support Specialist for direct verification. Please share your order code if you need immediate assistance.'
-    : 'Chào bạn! Yêu cầu của bạn đã được chuyển tới Quản trị viên CSKH Universal Mall để xác minh trực tiếp. Bạn vui lòng cung cấp thêm mã đơn hàng nếu cần hỗ trợ ngay.';
+    : 'Hello! Your request has been forwarded to a Universal Mall Support Specialist for direct verification. Please share your order code if you need immediate assistance.';
 }
 
 export function inspectAndGuardSupportReply(params: {
@@ -706,7 +706,7 @@ export function inspectAndGuardSupportReply(params: {
     params.preferEnglishHandoff !== undefined
       ? params.preferEnglishHandoff
       : /[a-z]/i.test(rawReply) &&
-        !/[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i.test(rawReply);
+        !/[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-\u00d5\u00d9-\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec-\u00ed\u00f2-\u00f5\u00f9-\u00fa\u00fd\u0102-\u0103\u0110-\u0111\u0128-\u0129\u0168-\u0169\u01a0-\u01a1\u01af-\u01b0\u1ea0-\u1ef9]/.test(rawReply);
 
   // 1. Secret / Key leak check (HARD REPLACE safeReply — never leave secrets in composer)
   if (SECRET_LEAK_RE.test(rawReply)) {

@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -42,7 +42,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10) || 20));
     const offset = (page - 1) * limit;
 
-    // Phân quyền theo scope
+    // Authorize by scope
     let requiredScope = 'ADMIN_FULL';
     if (scopeParam === 'first-purchase') {
       requiredScope = 'FIRST_PURCHASE_MANAGE';
@@ -53,12 +53,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, requiredScope);
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền Quản trị viên.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'Administrator permission required.' }),
         { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
-    // Xây dựng điều kiện lọc theo scope
+    // Build scope filter conditions
     let whereClause = '';
     const bindings: any[] = [];
 
@@ -68,13 +68,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       whereClause = "WHERE action LIKE '%ESCALATING%'";
     }
 
-    // Đếm tổng số bản ghi
+    // Count total records
     const countQuery = `SELECT COUNT(*) as total FROM security_logs ${whereClause}`;
     const countRow = await env.DB.prepare(countQuery).first<any>();
     const total = Number(countRow?.total) || 0;
     const totalPages = Math.ceil(total / limit) || (total === 0 ? 0 : 1);
 
-    // Lấy danh sách bản ghi
+    // Fetch paginated records
     const selectQuery = `
       SELECT id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at
       FROM security_logs
@@ -123,7 +123,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: 'Lỗi truy vấn nhật ký kiểm toán: ' + (err?.message || 'Không xác định'),
+        message: 'Failed to query audit logs: ' + (err?.message || 'Unknown error'),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

@@ -73,7 +73,7 @@ async function readRequestTextBounded(
         ok: false,
         status: 413,
         code: 'PAYLOAD_TOO_LARGE',
-        error: `Payload Postback vượt quá giới hạn tối đa ${maxBytes} bytes.`,
+        error: `Postback payload exceeds maximum limit of ${maxBytes} bytes.`,
       };
     }
   }
@@ -97,7 +97,7 @@ async function readRequestTextBounded(
             ok: false,
             status: 413,
             code: 'PAYLOAD_TOO_LARGE',
-            error: `Payload Postback vượt quá giới hạn tối đa ${maxBytes} bytes.`,
+            error: `Postback payload exceeds maximum limit of ${maxBytes} bytes.`,
           };
         }
         chunks.push(value);
@@ -137,7 +137,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const providerId = normalizeWebhookProviderParam(rawProviderSeg);
     if (!providerId) {
       return new Response(
-        JSON.stringify({ success: false, code: 'UNKNOWN_PROVIDER', error: 'Cổng Postback không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'UNKNOWN_PROVIDER', error: 'Invalid Postback provider.' }),
         { status: 404, headers: HEADERS }
       );
     }
@@ -157,7 +157,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_WEBHOOK_SIGNATURE',
-          error: 'Thiếu header chữ ký xác thực Postback.',
+          error: 'Missing Postback authentication signature header.',
         }),
         { status: 401, headers: HEADERS }
       );
@@ -171,7 +171,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PAYLOAD_TOO_LARGE',
-            error: `Payload Postback vượt quá giới hạn tối đa ${MAX_WEBHOOK_BODY_BYTES} bytes.`,
+            error: `Postback payload exceeds maximum limit of ${MAX_WEBHOOK_BODY_BYTES} bytes.`,
           }),
           { status: 413, headers: HEADERS }
         );
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: rate.code,
-          error: 'Tần suất gọi Webhook vượt ngưỡng cho phép.',
+          error: 'Webhook request rate limit exceeded.',
         }),
         {
           status: rate.status,
@@ -213,7 +213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'WEBHOOK_UNCONFIGURED',
-          error: `Cổng Postback ${providerId} chưa cấu hình khóa bí mật (Fail-Closed).`,
+          error: `Postback provider ${providerId} has no secret key configured (Fail-Closed).`,
         }),
         { status: 503, headers: HEADERS }
       );
@@ -224,7 +224,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PROVIDER_DISABLED',
-          error: `Cổng Postback ${providerId} đang tạm tắt trong Quản trị Sàn.`,
+          error: `Postback provider ${providerId} is currently disabled in Platform Admin.`,
         }),
         { status: 503, headers: HEADERS }
       );
@@ -241,7 +241,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       return new Response(
-        JSON.stringify({ success: false, code: 'WEBHOOK_UNCONFIGURED', error: 'Không thể giải mã khóa Postback.' }),
+        JSON.stringify({ success: false, code: 'WEBHOOK_UNCONFIGURED', error: 'Unable to decrypt Postback secret.' }),
         { status: 503, headers: HEADERS }
       );
     }
@@ -252,7 +252,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'WEBHOOK_UNCONFIGURED',
-          error: `Cổng Postback ${providerId} chưa có postback_secret hợp lệ (>= 12 ký tự).`,
+          error: `Postback provider ${providerId} lacks a valid postback_secret (>= 12 characters).`,
         }),
         { status: 503, headers: HEADERS }
       );
@@ -266,7 +266,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_WEBHOOK_SIGNATURE',
-          error: 'Chữ ký xác thực Postback không hợp lệ.',
+          error: 'Invalid Postback authentication signature.',
         }),
         { status: 401, headers: HEADERS }
       );
@@ -296,7 +296,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_WEBHOOK_SIGNATURE',
-          error: 'Chữ ký xác thực Postback không hợp lệ.',
+          error: 'Invalid Postback authentication signature.',
         }),
         { status: 401, headers: HEADERS }
       );
@@ -307,7 +307,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       payload = JSON.parse(rawBodyText || '{}');
     } catch {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload Postback không đúng định dạng JSON.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Postback payload is not valid JSON.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -392,7 +392,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   JSON.stringify({
                     success: false,
                     code: rejected.code || 'AUTO_REJECT_FAILED',
-                    error: rejected.error || 'Không thể chuyển đơn đối soát sang REJECTED.',
+                    error: rejected.error || 'Unable to transition reconciliation record to REJECTED.',
                   }),
                   { status: rejected.statusCode || 500, headers: HEADERS }
                 );
@@ -430,7 +430,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   JSON.stringify({
                     success: false,
                     code: settled.code || 'AUTO_SETTLE_FAILED',
-                    error: settled.error || 'Không thể tự động giải ngân đơn đối soát.',
+                    error: settled.error || 'Unable to automatically settle reconciliation record.',
                   }),
                   { status: settled.statusCode || 500, headers: HEADERS }
                 );
@@ -463,7 +463,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'CONVERSION_STATE_CONFLICT',
-              error: `Đơn hàng (${providerId}: ${externalOrderId}) đã kết thúc ở trạng thái ${existingStatus}, không thể chuyển sang ${targetTerminalStatus}.`,
+              error: `Order (${providerId}: ${externalOrderId}) is already finalized as ${existingStatus} and cannot transition to ${targetTerminalStatus}.`,
             }),
             { status: 409, headers: HEADERS }
           );
@@ -491,7 +491,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: rejected.code || 'AUTO_REJECT_FAILED',
-            error: rejected.error || 'Không thể từ chối đơn đối soát vừa tạo.',
+            error: rejected.error || 'Unable to reject newly created reconciliation record.',
             conversion_id: finalConversion.id,
           }),
           { status: rejected.statusCode || 500, headers: HEADERS }
@@ -510,7 +510,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: settled.code || 'AUTO_SETTLE_FAILED',
-            error: settled.error || 'Không thể tự động giải ngân đơn đối soát.',
+            error: settled.error || 'Unable to automatically settle reconciliation record.',
             conversion_id: finalConversion.id,
           }),
           { status: settled.statusCode || 500, headers: HEADERS }
@@ -529,7 +529,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: err?.message || 'Lỗi xử lý Postback Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'WEBHOOK_ERROR', error: err?.message || 'Error processing Deal Hunter Postback.' }),
       { status: 500, headers: HEADERS }
     );
   }

@@ -20,7 +20,7 @@ const SITE_SETTINGS_KEY = 'wcg_site_settings_v1';
 
 const DEFAULT_SITE_SETTINGS = {
   maintenance_mode: false,
-  maintenance_message: 'Hệ thống đang bảo trì định kỳ để nâng cấp dịch vụ. Vui lòng quay lại sau ít phút!',
+  maintenance_message: 'The system is undergoing scheduled maintenance to upgrade services. Please check back in a few minutes!',
   allow_registration: true,
   deposit_bonus_percent: 0,
   min_deposit_amount: 10000,
@@ -40,7 +40,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/settings
- * Lấy danh mục cấu hình hệ thống và trạng thái bảo trì
+ * Retrieve system settings catalog and maintenance status
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -56,7 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, 'SYSTEM_SETTINGS_FULL');
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền SYSTEM_SETTINGS_FULL.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'SYSTEM_SETTINGS_FULL permission required.' }),
         { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -90,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error.message || 'Lỗi lấy cấu hình hệ thống.' }),
+      JSON.stringify({ success: false, message: error.message || 'Failed to load system settings.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/settings
- * Cập nhật cấu hình hệ thống và trạng thái bảo trì
+ * Update system settings and maintenance status
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -106,7 +106,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -114,7 +114,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, 'SYSTEM_SETTINGS_FULL');
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền SYSTEM_SETTINGS_FULL.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'SYSTEM_SETTINGS_FULL permission required.' }),
         { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const body = await request.json<any>().catch(() => ({}));
 
-    // Đọc settings hiện tại
+    // Read current settings
     const row = await env.DB.prepare(
       'SELECT value FROM system_settings WHERE key = ? LIMIT 1'
     ).bind(SITE_SETTINGS_KEY).first<{ value: string }>();
@@ -183,14 +183,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Cập nhật cấu hình hệ thống thành công.',
+        message: 'Updated system settings successfully.',
         data: updated,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error.message || 'Lỗi cập nhật cấu hình hệ thống.' }),
+      JSON.stringify({ success: false, message: error.message || 'Failed to update system settings.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

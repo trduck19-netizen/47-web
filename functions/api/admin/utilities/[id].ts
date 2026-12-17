@@ -61,7 +61,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!utility) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy tiện ích "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Utility "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -72,7 +72,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy tiện ích: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching utility: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -80,7 +80,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/utilities/:id
- * Cập nhật thông tin gói tiện ích
+ * Update utility package details
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -107,7 +107,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã tiện ích (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing utility ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -125,7 +125,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare('SELECT * FROM utilities WHERE id = ? LIMIT 1').bind(targetId).first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy tiện ích "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Utility "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -167,7 +167,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       newInstructions, targetId
     ).run();
 
-    // Đồng bộ vào wcg_admin_utilities_v4
+    // Sync to wcg_admin_utilities_v4
     try {
       const savedList = await getSettingD1<any[]>(env.DB, 'wcg_admin_utilities_v4').catch(() => []);
       if (Array.isArray(savedList)) {
@@ -208,14 +208,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật tiện ích "${newTitle}" thành công.`,
+        message: `Updated utility "${newTitle}" successfully.`,
         utility: updated,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật tiện ích: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating utility: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -223,7 +223,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/admin/utilities/:id
- * Xóa gói tiện ích (xóa CSDL D1, setting KV và đánh dấu tombstone)
+ * Delete utility package (remove from D1, KV setting, and mark tombstone)
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -250,17 +250,17 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã tiện ích (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing utility ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const existing = await env.DB.prepare('SELECT * FROM utilities WHERE id = ? LIMIT 1').bind(targetId).first<any>();
 
-    // Xóa từ bảng utilities
+    // Delete from utilities table
     await env.DB.prepare('DELETE FROM utilities WHERE id = ?').bind(targetId).run();
 
-    // Xóa khỏi setting wcg_admin_utilities_v4
+    // Remove from wcg_admin_utilities_v4 setting
     try {
       const savedList = await getSettingD1<any[]>(env.DB, 'wcg_admin_utilities_v4').catch(() => []);
       if (Array.isArray(savedList)) {
@@ -269,7 +269,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       }
     } catch {}
 
-    // Ghi vào tombstone wcg_deleted_utilities để chống hồi sinh
+    // Record in wcg_deleted_utilities tombstone to prevent resurrection
     try {
       const delList = await getSettingD1<string[]>(env.DB, 'wcg_deleted_utilities').catch(() => []);
       const set = new Set(Array.isArray(delList) ? delList : []);
@@ -287,14 +287,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa tiện ích "${existing?.title || targetId}" thành công.`,
+        message: `Deleted utility "${existing?.title || targetId}" successfully.`,
         deletedId: targetId,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi xóa tiện ích: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while deleting utility: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

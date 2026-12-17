@@ -66,7 +66,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         status: 'error',
-        error: err?.message || 'Lỗi kiểm tra probe ảnh.',
+        error: err?.message || 'Error probing homepage image.',
       }),
       {
         status: 500,

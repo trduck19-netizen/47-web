@@ -48,14 +48,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
     if (!orderId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng đa gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Missing multi-store order ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -76,12 +76,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!parentOrder) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng đa gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Multi-store order not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
-    // Xác thực quyền sở hữu đơn hàng
+    // Verify order ownership
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
     const callerAuth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
@@ -91,7 +91,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!isAdmin && (!currentMemberId || currentMemberId !== parentOrder.buyer_member_id)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn không có quyền xem thông tin đơn hàng này.' }),
+        JSON.stringify({ success: false, error: 'You do not have permission to view this order.' }),
         { status: currentMemberId ? 403 : 401, headers: CORS_HEADERS }
       );
     }
@@ -147,7 +147,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const hasPlatformVoucher = Boolean(parentOrder.platform_voucher_code) || Number(parentOrder.platform_discount_core || 0) > 0;
 
-    // Gom nhóm theo payeeSellerId (COALESCE(gateway_payee_seller_id, seller_id)) để tái dựng đúng mã VietQR, MoMo, Crypto & Alipay
+    // Group by payeeSellerId (COALESCE(gateway_payee_seller_id, seller_id)) to reconstruct VietQR, MoMo, Crypto & Alipay payloads accurately
     const shopGroupsMap = new Map<string, any>();
     for (const co of rawChildren) {
       const payeeSellerId = String(co.gateway_payee_seller_id || co.seller_id);
@@ -168,7 +168,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         Boolean(co.shop_qr_group_code) &&
         Boolean(cfg && Number(cfg.is_enabled) === 1 && Number(cfg.admin_locked) !== 1 && cfg.account_number);
       const momoElig = hasPlatformVoucher
-        ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
+        ? { eligible: false, reason: 'Orders with a Platform Voucher can only be paid via Core Wallet.' }
         : evaluateSellerMomoEligibility({
             momoConfig: mCfg,
             marketplaceConfig: mConfig,
@@ -177,7 +177,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             directSettlementMode: directMode,
           });
       const cryptoElig = hasPlatformVoucher
-        ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
+        ? { eligible: false, reason: 'Orders with a Platform Voucher can only be paid via Core Wallet.' }
         : evaluateSellerCryptoEligibility({
             cryptoConfig: cCfg,
             marketplaceConfig: mConfig,
@@ -186,7 +186,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             directSettlementMode: directMode,
           });
       const alipayElig = hasPlatformVoucher
-        ? { eligible: false, reason: 'Đơn có Mã Sàn chỉ thanh toán qua Ví Core.' }
+        ? { eligible: false, reason: 'Orders with a Platform Voucher can only be paid via Core Wallet.' }
         : evaluateSellerAlipayEligibility({
             alipayConfig: aCfg,
             marketplaceConfig: mConfig,
@@ -353,7 +353,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[getSellerMultiOrder error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi tra cứu đơn hàng đa gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to look up multi-store order.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

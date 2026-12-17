@@ -23,7 +23,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Mở khóa gian hàng
+// POST: Unsuspend seller store
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -44,7 +44,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -54,7 +54,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const requestedStatus = String(body?.target_status || '').trim().toUpperCase();
     if (seller.status !== 'SUSPENDED') {
       return new Response(
-        JSON.stringify({ success: false, code: 'SELLER_NOT_SUSPENDED', error: 'Gian hàng không còn ở trạng thái tạm khóa.' }),
+        JSON.stringify({ success: false, code: 'SELLER_NOT_SUSPENDED', error: 'Store is no longer in SUSPENDED status.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -66,7 +66,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_RESTORE_STATUS_REQUIRED',
-          error: 'Không có trạng thái trước khi tạm khóa. Hãy xác minh và chọn ACTIVE hoặc TRIAL để tiếp tục.',
+          error: 'No prior pre-suspension status found. Please verify and explicitly select ACTIVE or TRIAL to proceed.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -84,7 +84,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<{ id: string }>();
     if (!result?.id) {
       return new Response(
-        JSON.stringify({ success: false, code: 'SELLER_STATUS_CHANGED', error: 'Trạng thái gian hàng đã thay đổi. Hãy tải lại trước khi thử lại.' }),
+        JSON.stringify({ success: false, code: 'SELLER_STATUS_CHANGED', error: 'Store status changed concurrently. Please reload and try again.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -129,7 +129,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã mở khóa gian hàng "${seller.name}" về ${newStatus}${clearFraudBan ? ' (gỡ fraud_ban)' : ''} và tính lại điểm cho ${riskCross?.cross_linked_count || 0} shop liên kết.`,
+        message: `Unsuspended store "${seller.name}" back to ${newStatus}${clearFraudBan ? ' (fraud_ban cleared)' : ''} and rescored ${riskCross?.cross_linked_count || 0} cross-linked stores.`,
         status: newStatus,
         fraud_banned: clearFraudBan ? 0 : Number(seller.fraud_banned || 0),
         scam_risk: riskCross?.primary || null,
@@ -139,7 +139,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

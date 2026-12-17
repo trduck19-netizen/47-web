@@ -22,8 +22,8 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Người bán giải quyết khiếu nại đơn báo lỗi (§6.3, §5.2)
-// Hỗ trợ 2 phương án: Đổi mã mới (REPLACE_CODE) hoặc Hoàn lại Core (REFUND_CORE)
+// POST: Seller resolves a faulty-code report (§6.3, §5.2)
+// Supports 2 options: Replace with new code (REPLACE_CODE) or Refund Core (REFUND_CORE)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -44,12 +44,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (resolution_type !== 'REPLACE_CODE' && resolution_type !== 'REFUND_CORE') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Phương án xử lý không hợp lệ (REPLACE_CODE hoặc REFUND_CORE).' }),
+        JSON.stringify({ success: false, error: 'Invalid resolution method (must be REPLACE_CODE or REFUND_CORE).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Kiểm tra đơn hàng & quyền người bán
+    // 1. Verify order and seller permissions
     const order = await env.DB
       .prepare(`
         SELECT so.*, s.owner_member_id, sc.batch_id as original_batch_id
@@ -64,14 +64,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng không tồn tại hoặc bạn không có quyền xử lý.' }),
+        JSON.stringify({ success: false, error: 'Order does not exist or you do not have permission to resolve it.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (order.status !== 'REPORTED') {
       return new Response(
-        JSON.stringify({ success: false, error: `Đơn hàng đang ở trạng thái ${order.status}, không phải trạng thái khiếu nại báo lỗi.` }),
+        JSON.stringify({ success: false, error: `Order is in status ${order.status}, not a reported/disputed status.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
 
     if (resolution_type === 'REPLACE_CODE') {
-      // 2a. Đổi mã mới: Tìm 1 mã IN_STOCK của sản phẩm đó
+      // 2a. Replace code: find 1 IN_STOCK inventory code for this product
       const newCodeRow = await env.DB
         .prepare(`
           SELECT id, code_encrypted FROM seller_codes
@@ -94,7 +94,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Kho đã hết mã để đổi mới. Vui lòng chọn phương án Hoàn Core hoặc nạp thêm mã vào kho trước.',
+            error: 'Inventory is out of replacement codes. Please choose Refund Core or restock codes first.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -102,18 +102,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!env.MARKETPLACE_CODE_KEY || !env.MARKETPLACE_CODE_KEY.trim()) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Chưa cấu hình biến môi trường MARKETPLACE_CODE_KEY trên máy chủ.' }),
+          JSON.stringify({ success: false, error: 'Server environment variable MARKETPLACE_CODE_KEY is not configured.' }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
 
       const plainNewCode = await decryptCode(newCodeRow.code_encrypted, env.MARKETPLACE_CODE_KEY);
 
-      // Cập nhật nguyên tử có guard chống race:
-      // - Mã mới phải còn IN_STOCK & đơn phải đang REPORTED
-      // - Mã mới -> SOLD, gắn order_id
-      // - Đơn hàng -> DELIVERED, cập nhật replacement_code_id, replacement_code
-      // - Đóng toàn bộ khiếu nại đang mở của đơn
+      // Atomic update with concurrency guards:
+      // - Replacement code must still be IN_STOCK & order must be REPORTED
+      // - Mark replacement code SOLD and link order_id
+      // - Transition order to DELIVERED and set replacement_code_id, replacement_code
+      // - Close all open disputes for this order
       try {
         await env.DB.batch([
           env.DB.prepare(`
@@ -142,7 +142,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           `).bind(
             newCodeRow.id,
             plainNewCode,
-            note?.trim() || 'Người bán đã đổi mã mới thành công',
+            note?.trim() || 'Seller replaced the code successfully',
             nowIso,
             nowIso,
             order.id
@@ -159,7 +159,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           `).bind(
             plainNewCode,
             memberId || storeAuth.seller.owner_member_id || 'seller',
-            note?.trim() || 'Người bán đã đổi mã mới thành công',
+            note?.trim() || 'Seller replaced the code successfully',
             nowIso,
             order.id
           ),
@@ -169,13 +169,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'REPLACE_CODE_CONFLICT',
-            error: 'Mã đổi mới hoặc trạng thái đơn hàng đã thay đổi đồng thời. Vui lòng thử lại.',
+            error: 'Replacement code or order status changed concurrently. Please try again.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
 
-      // Tự động kiểm tra tỷ lệ lỗi lô của mã cũ và đóng băng nếu cần
+      // Automatically check the old code batch defect rate and freeze if threshold exceeded
       if (order.original_batch_id) {
         await checkAndFreezeBatchIfHighErrorRate(env.DB, order.original_batch_id);
       }
@@ -183,19 +183,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã đổi mã mới thành công cho khách hàng.',
+          message: 'Replacement code delivered to buyer successfully.',
           resolution_type: 'REPLACE_CODE',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     } else {
-      // 2b. Hoàn tiền Core — CHỈ Chủ gian hàng (OWNER / FULL key) mới được phép hoàn Core
+      // 2b. Refund Core — ONLY Store Owner (OWNER / FULL key) may issue Core refunds
       if (storeAuth.role !== 'OWNER' && storeAuth.role !== 'FULL') {
         return new Response(
           JSON.stringify({
             success: false,
             code: 'OWNER_ROLE_REQUIRED_FOR_REFUND',
-            error: 'Chỉ chủ gian hàng hoặc khóa toàn quyền (FULL) mới được phép hoàn tiền Core.',
+            error: 'Only the store owner or a FULL-scope key can issue Core refunds.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -218,7 +218,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'TELEGRAM_BUYER_CANNOT_RECEIVE_CORE_REFUND',
-              error: 'Không thể hoàn Core vào tài khoản khách Telegram chưa liên kết thành viên Sàn.',
+              error: 'Cannot refund Core to a Telegram guest account not linked to a platform member.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -232,14 +232,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'BUYER_MEMBER_NOT_FOUND',
-              error: 'Không tìm thấy ví thành viên của người mua để hoàn Core.',
+              error: 'Buyer member wallet not found for Core refund.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
       }
 
-      // Personal User API Payment Guard: hoàn tiền Core từ Ví Core chủ shop hoặc Escrow của shop
+      // Personal User API Payment Guard: refund Core from store owner Core Wallet or store Escrow
       const refundGuard = await enforceUserApiPaymentGuard(env.DB, storeAuth, {
         action: isDirectGateway ? 'wallet_pay' : 'seller_withdraw',
         requireAutoApprove: isDirectGateway,
@@ -262,8 +262,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const supplierIdAff = isAffOrder ? String(order.supplier_seller_id || '').trim() : '';
 
         if (isDirectGateway) {
-          // CHỐNG GIAN LẬN (DIRECT_SEPAY / DIRECT_MOMO): Tiền đơn đã vào cổng riêng chủ shop (pending_balance_core = 0).
-          // Chỉ cho phép hoàn Ví Core khi Ví Core thật của Chủ Shop đủ số dư để khấu trừ nguyên tử.
+          // ANTI-FRAUD (DIRECT_SEPAY / DIRECT_MOMO): Order funds went directly to the store gateway (pending_balance_core = 0).
+          // Only allow Core Wallet refund when the store owner actual Core Wallet has enough balance for atomic debit.
           const directSupplierClawback = isAffOrder
             ? Math.max(0, Math.min(buyerPaidCore, Number(order.affiliate_wholesale_reserved_core ?? 0)))
             : 0;
@@ -280,7 +280,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 JSON.stringify({
                   success: false,
                   code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-                  error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không có tiền giữ trên Sàn. Ví Core của chủ gian hàng không đủ ${directSellerDebit.toLocaleString('vi-VN')} Core để hoàn tiền cho khách — vui lòng chọn Đổi mã mới (REPLACE_CODE) hoặc nạp thêm Ví Core.`,
+                  error: `Direct gateway order (${paymentChannelUpper}) has no platform escrow held. Store owner Core Wallet lacks ${directSellerDebit.toLocaleString('vi-VN')} Core to refund buyer — please choose Replace Code (REPLACE_CODE) or top up Core Wallet.`,
                 }),
                 { status: 400, headers: CORS_HEADERS }
               );
@@ -298,7 +298,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 JSON.stringify({
                   success: false,
                   code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-                  error: `Số dư bảo chứng giá sỉ của gian hàng nguồn (${supplierIdAff}) không đủ ${directSupplierClawback.toLocaleString('vi-VN')} Core để hoàn đơn liên shop ${paymentChannelUpper}.`,
+                  error: `Supplier (${supplierIdAff}) wholesale deposit balance is insufficient (${directSupplierClawback.toLocaleString('vi-VN')} Core required) to refund inter-shop ${paymentChannelUpper} order.`,
                 }),
                 { status: 400, headers: CORS_HEADERS }
               );
@@ -357,7 +357,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 order.id,
                 directSupplierClawback,
                 memberId || order.owner_member_id || 'seller',
-                note?.trim() || `Hoàn đối ứng giá sỉ khiếu nại liên shop ${paymentChannelUpper}`,
+                note?.trim() || `Wholesale clawback for inter-shop ${paymentChannelUpper} dispute refund`,
                 nowIso,
                 supplierIdAff
               )
@@ -392,7 +392,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   updated_at = ?
               WHERE id = ? AND status = 'REPORTED'
             `).bind(
-              note?.trim() || `Chủ gian hàng đã hoàn Core trực tiếp từ Ví Core của shop (đơn ${paymentChannelUpper})`,
+              note?.trim() || `Store owner refunded Core directly from store Core Wallet (${paymentChannelUpper} order)`,
               nowIso,
               nowIso,
               order.id
@@ -407,7 +407,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
             `).bind(
               memberId || order.owner_member_id || 'seller',
-              note?.trim() || `Chủ gian hàng đã hoàn Core trực tiếp (đơn ${paymentChannelUpper})`,
+              note?.trim() || `Store owner refunded Core directly (${paymentChannelUpper} order)`,
               nowIso,
               order.id
             )
@@ -428,20 +428,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'SELLER_CORE_INSUFFICIENT_FOR_DIRECT_REFUND',
-                error: `Đơn thu qua cổng riêng (${paymentChannelUpper}) không có tiền giữ trên Sàn. Ví Core của chủ gian hàng không đủ hoặc đơn đã đổi trạng thái.`,
+                error: `Direct gateway order (${paymentChannelUpper}) has no platform escrow held. Store owner Core Wallet balance is insufficient or order status changed.`,
               }),
               { status: 400, headers: CORS_HEADERS }
             );
           }
         } else {
-          // Đơn qua Ví Sàn / Escrow truyền thống: Kiểm tra chưa giải ngân + khấu trừ nguyên tử (KHÔNG MAX(0, ...)) + ghi seller_ledger + đóng dispute
+          // Traditional Platform Wallet / Escrow order: verify unreleased + atomic debit (NO MAX(0, ...)) + seller_ledger entry + close dispute
           if (order.released_at) {
             await refundGuard.releaseReservation();
             return new Response(
               JSON.stringify({
                 success: false,
                 code: 'ORDER_ALREADY_RELEASED',
-                error: 'Đơn hàng này đã giải ngân khỏi quỹ tạm giữ, vui lòng liên hệ Quản trị viên xử lý hoàn tiền.',
+                error: 'This order has already been released from escrow; please contact an Administrator for refund handling.',
               }),
               { status: 400, headers: CORS_HEADERS }
             );
@@ -494,7 +494,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 order.id,
                 resellerClawback,
                 memberId || order.owner_member_id || 'seller',
-                note?.trim() || 'Người bán đã hoàn lại số dư Core cho khách',
+                note?.trim() || 'Seller refunded Core balance to buyer',
                 nowIso,
                 order.seller_id
               )
@@ -522,7 +522,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 order.id,
                 supplierClawback,
                 memberId || order.owner_member_id || 'seller',
-                note?.trim() || 'Hoàn tiền giá sỉ đơn liên shop theo khiếu nại',
+                note?.trim() || 'Wholesale refund for disputed inter-shop order',
                 nowIso,
                 supplierIdAff
               )
@@ -547,7 +547,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 buyerTxId,
                 buyerPaidCore,
                 buyerPaidCore,
-                `Hoàn tiền khiếu nại đơn ${order.order_code || order.id}`,
+                `Dispute refund for order ${order.order_code || order.id}`,
                 order.id,
                 nowIso,
                 buyerMemberId
@@ -573,7 +573,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                   updated_at = ?
               WHERE id = ? AND status = 'REPORTED'
             `).bind(
-              note?.trim() || 'Người bán đã hoàn lại số dư Core cho khách',
+              note?.trim() || 'Seller refunded Core balance to buyer',
               nowIso,
               nowIso,
               order.id
@@ -588,7 +588,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 AND status NOT IN ('RESOLVED_REFUNDED', 'RESOLVED_BUYER_REFUND', 'RESOLVED_REPLACED', 'REJECTED', 'RESOLVED_SELLER_RELEASE')
             `).bind(
               memberId || order.owner_member_id || 'seller',
-              note?.trim() || 'Người bán đã hoàn lại số dư Core cho khách',
+              note?.trim() || 'Seller refunded Core balance to buyer',
               nowIso,
               order.id
             )
@@ -609,7 +609,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               JSON.stringify({
                 success: false,
                 code: 'SELLER_PENDING_ESCROW_INSUFFICIENT',
-                error: 'Số dư tạm giữ của gian hàng không đủ hoặc đơn hàng đã được xử lý trước đó.',
+                error: 'Store pending escrow balance is insufficient or the order has already been resolved.',
               }),
               { status: 400, headers: CORS_HEADERS }
             );
@@ -620,12 +620,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         throw refundErr;
       }
 
-      // Đảo ngược ghi nhận doanh thu ROAS nếu đơn này từng được quy nguồn cho chiến dịch tài trợ
+      // Reverse attributed ROAS revenue if this order was credited to a sponsored campaign
       await reverseOrderSponsoredAttribution(env.DB, String(order.id)).catch((err) =>
         logSponsoredRoasSyncError(env.DB, { operation: 'reverse', source: 'seller_resolve_report', orderId: String(order.id) }, err)
       );
 
-      // Tự động kiểm tra tỷ lệ lỗi lô của mã cũ và đóng băng nếu cần
+      // Automatically check the old code batch defect rate and freeze if threshold exceeded
       if (order.original_batch_id) {
         await checkAndFreezeBatchIfHighErrorRate(env.DB, order.original_batch_id);
       }
@@ -633,7 +633,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã hoàn lại ${buyerPaidCore} Core thành công cho người mua.`,
+          message: `Successfully refunded ${buyerPaidCore} Core to the buyer.`,
           resolution_type: 'REFUND_CORE',
           amount_refunded_core: buyerPaidCore,
         }),
@@ -642,7 +642,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

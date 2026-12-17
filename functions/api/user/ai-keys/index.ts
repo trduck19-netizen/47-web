@@ -23,29 +23,29 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/user/ai-keys
- * Lấy danh sách khóa API của người dùng đã đăng nhập (Nhóm 1)
- * CHỈ dùng trong phiên web đã đăng nhập (session), không dùng khóa API để xem
+ * List API keys for the signed-in user (Group 1)
+ * ONLY usable from an authenticated web session; API keys cannot list keys
  */
 export async function onRequestGet(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
-    // Xác thực phiên đăng nhập web
+    // Authenticate web session
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    // CHỐNG CỬA SAU: Không cho phép gọi qua chính khóa API (wcg_ai_usr_) từ bất kỳ header nào
+    // ANTI-BACKDOOR: disallow calling via personal API key (wcg_ai_usr_) from any header
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'API_KEY_CANNOT_SELF_MANAGE',
-          error: 'Khóa API cá nhân không có quyền tự truy vấn hoặc quản lý các khóa API.',
+          error: 'Personal API keys cannot query or manage API keys.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -53,18 +53,18 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập để xem danh sách Khóa API.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required to view API keys.' }), { status: 401, headers: CORS_HEADERS });
     }
     if (auth.authType === 'USER_AI_KEY') {
       return new Response(
-        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự quản lý khóa.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Personal API keys cannot self-manage keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
     const memberId = auth.member.id;
 
-    // Lấy danh sách khóa
+    // Load key list
     const rows = await env.DB
       .prepare(`
         SELECT id, member_id, name, key_prefix, scopes, wallet_permissions,
@@ -81,7 +81,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
 
     const keysList = rows.results || [];
 
-    // Bổ sung số thiết bị kết nối và cảnh báo an ninh chưa xác nhận cho từng khóa
+    // Attach connected device count and unacknowledged security alert count per key
     const enrichedKeys = await Promise.all(
       keysList.map(async (k) => {
         let parsedScopes: string[] = [];
@@ -148,14 +148,14 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
 
 /**
  * POST /api/user/ai-keys
- * Tạo mới một Khóa AI (Nhóm 1)
- * Trả về rawKey DUY NHẤT 1 LẦN NGAY SAU KHI TẠO
+ * Create a new personal AI API key (Group 1)
+ * Returns rawKey ONCE ONLY immediately after creation
  */
 export async function onRequestPost(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -163,13 +163,13 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    // CHỐNG CỬA SAU: Không cho phép tạo khóa bằng khóa API
+    // ANTI-BACKDOOR: disallow creating keys via an API key
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'API_KEY_CANNOT_SELF_MANAGE',
-          error: 'Khóa API cá nhân không có quyền tự tạo thêm khóa mới.',
+          error: 'Personal API keys cannot create new keys.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -177,11 +177,11 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập để tạo Khóa API.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required to create an API key.' }), { status: 401, headers: CORS_HEADERS });
     }
     if (auth.authType === 'USER_AI_KEY') {
       return new Response(
-        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự tạo thêm khóa mới.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Personal API keys cannot create new keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -191,21 +191,21 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     const name = String(body.name || '').trim();
     if (!name || name.length < 2 || name.length > 60) {
-      return new Response(JSON.stringify({ success: false, error: 'Tên gợi ý của khóa phải từ 2 đến 60 ký tự (ví dụ: Muse của tôi).' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Key label must be between 2 and 60 characters (e.g., My AI Assistant).' }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // Ngày hết hạn: không bắt buộc, mặc định null = không hết hạn
+    // Expiration date: optional, default null = never expires
     let expiresAt: string | null = null;
     if (body.expires_at) {
       const parsedDate = new Date(body.expires_at);
       if (!isNaN(parsedDate.getTime()) && parsedDate.getTime() > Date.now()) {
         expiresAt = parsedDate.toISOString();
       } else {
-        return new Response(JSON.stringify({ success: false, error: 'Ngày hết hạn phải ở thời điểm tương lai hợp lệ.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Expiration date must be a valid future timestamp.' }), { status: 400, headers: CORS_HEADERS });
       }
     }
 
-    // Phạm vi quyền: mặc định bật đủ 12 quyền quản lý tài khoản cá nhân phi-thanh-toán
+    // Scopes: default enables all 12 non-payment personal account scopes
     let requestedScopes: string[] = ALL_USER_AI_SCOPES.slice();
     if (Array.isArray(body.scopes)) {
       if (body.scopes.includes('full_account') || body.scopes.includes('*')) {
@@ -215,8 +215,8 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       }
     }
 
-    // BẮT BUỘC AN TOÀN (Fail-Closed): Khi tạo khóa mới, CÔNG TẮC THANH TOÁN LUÔN TẮT HOÀN TOÀN (server-enforced).
-    // Chủ tài khoản phải tự bật thủ công sau bằng bước xác minh mật khẩu/OAuth tại PUT /api/user/ai-keys/:id.
+    // MANDATORY SAFETY (Fail-Closed): payment toggle is ALWAYS OFF on newly created keys (server-enforced).
+    // Account owner must manually opt in later with password/OAuth verification via PUT /api/user/ai-keys/:id.
     const walletPermissions: UserAiWalletPermissions = {
       payment_enabled: false,
       auto_approve_pay: false,
@@ -230,7 +230,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     const dailySpendLimit = 0;
     const dailyWithdrawLimit = 0;
 
-    // Giới hạn số thiết bị / kết nối (Nhóm 4): mặc định 1 (an toàn tối đa), linh hoạt 1..50
+    // Device/connection limit (Group 4): default 1 (maximum safety), configurable 1..50
     const parsedMaxDevices = parseInt(String(body.max_devices ?? ''), 10);
     const maxDevices = Number.isFinite(parsedMaxDevices) && parsedMaxDevices >= 1 ? Math.min(50, parsedMaxDevices) : 1;
     const minSellerTrustScore =
@@ -238,12 +238,12 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
         ? Math.max(0, Math.min(100, Math.floor(Number(body.min_seller_trust_score) || 0)))
         : 0;
 
-    // Sinh khóa ngẫu nhiên
+    // Generate random key
     const { rawKey, keyPrefix, keyHash } = await generateUserAiApiKey(memberId);
     const keyId = `uak_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const nowIso = new Date().toISOString();
 
-    // Lưu vào D1 (CHỈ LƯU HASH, KHÔNG BAO GIỜ LƯU RAW KEY)
+    // Save to D1 (STORE HASH ONLY, NEVER STORE RAW KEY)
     await env.DB
       .prepare(`
         INSERT INTO user_ai_api_keys (
@@ -277,11 +277,11 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo Khóa API cho AI thành công! Khóa đầy đủ chỉ hiển thị DUY NHẤT một lần này. Vui lòng sao chép và lưu trữ an toàn ngay bây giờ.',
+        message: 'AI API key created successfully! The full key is shown ONCE ONLY. Please copy and store it securely now.',
         key: {
           id: keyId,
           name,
-          rawKey, // Chỉ trả về duy nhất lần này
+          rawKey, // Returned once only
           key_prefix: keyPrefix,
           scopes: requestedScopes,
           wallet_permissions: walletPermissions,

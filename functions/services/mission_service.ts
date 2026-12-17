@@ -46,7 +46,7 @@ export function validateProofLink(
   allowedDomainsStr: string = 'facebook.com,fb.com,fb.watch'
 ): { valid: boolean; reason?: string; normalizedUrl?: string } {
   if (!link || typeof link !== 'string') {
-    return { valid: false, reason: 'Vui lòng cung cấp link bằng chứng bài đăng.' };
+    return { valid: false, reason: 'Please provide the post proof URL.' };
   }
 
   const clean = link.trim();
@@ -54,11 +54,11 @@ export function validateProofLink(
   try {
     url = new URL(clean);
   } catch {
-    return { valid: false, reason: 'Link bài đăng không đúng định dạng URL hợp lệ (phải bắt đầu bằng http:// hoặc https://).' };
+    return { valid: false, reason: 'Post proof link is not a valid URL format (must start with http:// or https://).' };
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    return { valid: false, reason: 'Giao thức link phải là http:// hoặc https://.' };
+    return { valid: false, reason: 'Link protocol must be http:// or https://.' };
   }
 
   const hostname = url.hostname.toLowerCase();
@@ -76,7 +76,7 @@ export function validateProofLink(
     if (!isDomainAllowed) {
       return {
         valid: false,
-        reason: `Tên miền bài đăng (${hostname}) không nằm trong danh sách được phép: ${allowedList.join(', ')}`,
+        reason: `Post domain (${hostname}) is not in the allowed list: ${allowedList.join(', ')}`,
       };
     }
   }
@@ -617,7 +617,7 @@ export async function verifyAiKeyAuth(
   ].filter(Boolean);
 
   if (allTokens.length === 0) {
-    return { authorized: false, error: 'Thiếu API Key xác thực cho AI (Header Authorization: Bearer <key> hoặc X-Api-Key).' };
+    return { authorized: false, error: 'Missing AI authentication API Key (Authorization: Bearer <key> or X-Api-Key header).' };
   }
 
   // Check Master Secrets
@@ -687,7 +687,7 @@ export async function verifyAiKeyAuth(
     return { authorized: true, keyRecord };
   }
 
-  return { authorized: false, error: 'API Key không hợp lệ hoặc thiếu quyền hạn cần thiết.' };
+  return { authorized: false, error: 'Invalid API Key or insufficient permissions.' };
 }
 
 /**
@@ -767,7 +767,7 @@ const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
 
 /**
  * Authenticate Admin Session / Master Secret / Full Access API Key
- * Cấp toàn quyền quản trị và thực thi API cho toàn bộ module Nhiệm Vụ (Missions)
+ * Grants administrative and API execution authorization across the Missions module
  */
 export async function verifyAdminAuth(
   request: Request,
@@ -802,11 +802,11 @@ export async function verifyAdminAuth(
     return {
       authorized: false,
       statusCode: 401,
-      error: 'Yêu cầu quyền Quản trị viên hoặc API Key hợp lệ (Header X-Api-Key hoặc Authorization: Bearer <token>).',
+      error: 'Administrator privileges or a valid API Key required (X-Api-Key or Authorization: Bearer <token> header).',
     };
   }
 
-  // 1. Direct Master Secret Match (Cấp toàn quyền tối cao)
+  // 1. Direct Master Secret Match (Full super-admin authority)
   const candidateMasterSecrets = [
     (env.ADMIN_API_KEY || '').trim(),
     (env.PINE_API_KEY || '').trim(),
@@ -831,7 +831,7 @@ export async function verifyAdminAuth(
   let insufficientScopeMessage = '';
   const targetScope = String(requiredScope || 'MISSIONS_FULL').toUpperCase().trim() || 'MISSIONS_FULL';
 
-  // 2. Mission API Key Check từ bảng mission_ai_api_keys
+  // 2. Mission API Key Check from mission_ai_api_keys table
   if (env.DB) {
     for (const token of allTokens) {
       const keyHash = await computeSha256(token);
@@ -857,7 +857,7 @@ export async function verifyAdminAuth(
 
         if (!hasScope(keyRecord.scope, targetScope) && !hasScope(keyRecord.scope, 'ADMIN_FULL')) {
           sawInsufficientScopeKey = true;
-          insufficientScopeMessage = `Khóa API không có quyền ${targetScope}.`;
+          insufficientScopeMessage = `API key lacks scope ${targetScope}.`;
           continue;
         }
 
@@ -877,7 +877,7 @@ export async function verifyAdminAuth(
     }
   }
 
-  // 3. Admin Member Token Session (CẤM TUYỆT ĐỐI Personal User API Key wcg_ai_usr_* leo thang vào Admin)
+  // 3. Admin Member Token Session (STRICTLY FORBID Personal User API Key wcg_ai_usr_* from escalating to Admin)
   if (env.DB) {
     for (const token of allTokens) {
       if (token.startsWith('wcg_ai_usr_')) continue;
@@ -900,7 +900,7 @@ export async function verifyAdminAuth(
                 adminName: member.display_name || member.username || 'Admin',
                 adminRole: 'ADMIN',
                 isSuperAdminOwner: false,
-                error: `Tài khoản ADMIN không có quyền ${targetScope}. Yêu cầu SUPER_ADMIN hoặc khóa API được cấp quyền.`,
+                error: `ADMIN account lacks scope ${targetScope}. Requires SUPER_ADMIN or an authorized API key.`,
               };
             }
           }
@@ -921,11 +921,11 @@ export async function verifyAdminAuth(
     return {
       authorized: false,
       statusCode: 403,
-      error: insufficientScopeMessage || `Khóa API không đủ quyền (${targetScope}).`,
+      error: insufficientScopeMessage || `API key lacks required scope (${targetScope}).`,
     };
   }
 
-  return { authorized: false, statusCode: 401, error: 'Khóa API hoặc phiên đăng nhập không có quyền quản trị.' };
+  return { authorized: false, statusCode: 401, error: 'API key or session does not have administrative permissions.' };
 }
 
 /**
@@ -954,20 +954,20 @@ export async function verifyMemberAuth(
     (apiKeyHeader.startsWith('wcg_ai_usr_') ? apiKeyHeader : '');
 
   if (!token) {
-    return { authorized: false, error: 'Vui lòng đăng nhập tài khoản để thực hiện chức năng này.' };
+    return { authorized: false, error: 'Please sign in to perform this action.' };
   }
 
   if (!env.DB) {
-    return { authorized: false, error: 'Cơ sở dữ liệu chưa sẵn sàng.' };
+    return { authorized: false, error: 'Database is not ready.' };
   }
 
   const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
   if (!auth.authenticated || !auth.member) {
-    return { authorized: false, error: auth.error || 'Phiên đăng nhập đã hết hạn hoặc không tồn tại.' };
+    return { authorized: false, error: auth.error || 'Session has expired or does not exist.' };
   }
 
   if (auth.member.status === 'BANNED') {
-    return { authorized: false, error: 'Tài khoản của bạn đã bị khóa bởi Quản trị viên.' };
+    return { authorized: false, error: 'Your account has been suspended by an Administrator.' };
   }
 
   const isUserApiKey = auth.authType === 'USER_AI_KEY' || token.startsWith('wcg_ai_usr_');
@@ -995,11 +995,11 @@ export async function executeApproveReward(
     .first<any>();
 
   if (!submission) {
-    return { success: false, error: 'Không tìm thấy hồ sơ nộp bài.' };
+    return { success: false, error: 'Mission submission not found.' };
   }
 
   if (submission.status === 'APPROVED') {
-    return { success: true, rewardDelivered: submission.reward_delivered, error: 'Hồ sơ này đã được duyệt trước đó.' };
+    return { success: true, rewardDelivered: submission.reward_delivered, error: 'This submission has already been approved.' };
   }
 
   // 2. Fetch mission
@@ -1009,11 +1009,11 @@ export async function executeApproveReward(
     .first<any>();
 
   if (!mission) {
-    return { success: false, error: 'Nhiệm vụ không còn tồn tại.' };
+    return { success: false, error: 'Mission no longer exists.' };
   }
 
   if (mission.completed_count >= mission.quota) {
-    return { success: false, error: 'Nhiệm vụ đã đạt giới hạn trả thưởng tối đa (hết quota).' };
+    return { success: false, error: 'Mission has reached its maximum reward quota.' };
   }
 
   let rewardDelivered = '';
@@ -1027,7 +1027,7 @@ export async function executeApproveReward(
       .first<any>();
 
     if (!availCode) {
-      return { success: false, error: 'Kho mã quà tặng của nhiệm vụ đã hết mã khả dụng. Vui lòng nạp thêm mã vào kho!' };
+      return { success: false, error: 'The mission giftcode pool is out of available codes. Please restock the pool!' };
     }
 
     rewardDelivered = availCode.code_content;
@@ -1070,7 +1070,7 @@ export async function executeApproveReward(
             submission.id,
             submission.user_id,
             reviewerActor,
-            `Duyệt bài thành công. Trao mã code: ${rewardDelivered}`,
+            `Submission approved. Delivered code: ${rewardDelivered}`,
             nowIso
           ),
         db
@@ -1089,9 +1089,9 @@ export async function executeApproveReward(
       if (/malformed JSON|bad_mission_code_approve/i.test(msg)) {
         const freshMission = await db.prepare('SELECT completed_count, quota FROM missions WHERE id = ? LIMIT 1').bind(mission.id).first<any>();
         if (freshMission && Number(freshMission.completed_count || 0) >= Number(freshMission.quota || 0)) {
-          return { success: false, error: 'Nhiệm vụ đã đạt giới hạn trả thưởng tối đa (hết quota).' };
+          return { success: false, error: 'Mission has reached its maximum reward quota.' };
         }
-        return { success: false, error: 'Hồ sơ hoặc mã phần thưởng đã được xử lý đồng thời bởi phiên làm việc khác.' };
+        return { success: false, error: 'Submission or reward code was already processed concurrently by another session.' };
       }
       throw err;
     }
@@ -1101,13 +1101,13 @@ export async function executeApproveReward(
       return {
         success: false,
         code: 'PLATFORM_WALLET_DISABLED',
-        error: 'Ví của sàn hiện đang tạm tắt, không thể duyệt trả thưởng số dư ví.',
+        error: 'Platform wallet is currently paused; wallet balance rewards cannot be approved.',
       };
     }
 
     const rewardAmount = Math.max(0, Math.floor(Number(mission.reward_value) || 0));
     if (rewardAmount <= 0) {
-      return { success: false, error: 'Giá trị phần thưởng số dư ví không hợp lệ.' };
+      return { success: false, error: 'Invalid wallet balance reward amount.' };
     }
 
     const member = await db
@@ -1115,10 +1115,10 @@ export async function executeApproveReward(
       .bind(submission.user_id)
       .first<any>();
     if (!member) {
-      return { success: false, error: 'Không tìm thấy tài khoản thành viên để trao thưởng vào ví.' };
+      return { success: false, error: 'Member account not found for wallet reward credit.' };
     }
 
-    rewardDelivered = `${rewardAmount.toLocaleString('vi-VN')}đ`;
+    rewardDelivered = `${rewardAmount.toLocaleString('en-US')} Core`;
     const txId = `tx_ms_${crypto.randomUUID()}`;
     const auditId = `log_${crypto.randomUUID()}`;
 
@@ -1153,7 +1153,7 @@ export async function executeApproveReward(
             txId,
             rewardAmount,
             rewardAmount,
-            `Thưởng hoàn thành nhiệm vụ: ${mission.title}`,
+            `Mission completion reward: ${mission.title}`,
             nowIso,
             member.id
           ),
@@ -1171,7 +1171,7 @@ export async function executeApproveReward(
             submission.id,
             submission.user_id,
             reviewerActor,
-            `Duyệt bài thành công. Cộng ${rewardDelivered} vào ví (Giao dịch: ${txId})`,
+            `Submission approved. Credited ${rewardDelivered} to wallet (Tx: ${txId})`,
             nowIso
           ),
         db
@@ -1190,14 +1190,14 @@ export async function executeApproveReward(
       if (/malformed JSON|bad_mission_wallet_approve/i.test(msg)) {
         const freshMission = await db.prepare('SELECT completed_count, quota FROM missions WHERE id = ? LIMIT 1').bind(mission.id).first<any>();
         if (freshMission && Number(freshMission.completed_count || 0) >= Number(freshMission.quota || 0)) {
-          return { success: false, error: 'Nhiệm vụ đã đạt giới hạn trả thưởng tối đa (hết quota).' };
+          return { success: false, error: 'Mission has reached its maximum reward quota.' };
         }
-        return { success: false, error: 'Hồ sơ này không còn ở trạng thái chờ duyệt (PENDING) hoặc đã được xử lý đồng thời.' };
+        return { success: false, error: 'This submission is no longer PENDING or was processed concurrently.' };
       }
       throw err;
     }
   } else {
-    return { success: false, error: 'Loại phần thưởng không được hỗ trợ.' };
+    return { success: false, error: 'Unsupported reward type.' };
   }
 
   return { success: true, rewardDelivered };
@@ -1218,7 +1218,7 @@ export async function executeRejectSubmission(
     .first<any>();
 
   if (!submission) {
-    return { success: false, error: 'Không tìm thấy hồ sơ nộp bài.' };
+    return { success: false, error: 'Mission submission not found.' };
   }
 
   if (submission.status === 'REJECTED') {
@@ -1233,7 +1233,7 @@ export async function executeRejectSubmission(
 
   const nowIso = new Date().toISOString();
   const currentResubmissionCount = Number(submission.resubmission_count) || 0;
-  const reasonText = (rejectionReason || '').trim() || 'Link bài đăng không đáp ứng yêu cầu nhiệm vụ.';
+  const reasonText = (rejectionReason || '').trim() || 'Post link does not meet mission requirements.';
   const initialStatus = String(submission.status || '');
   const auditId = `log_${crypto.randomUUID()}`;
 
@@ -1254,7 +1254,7 @@ export async function executeRejectSubmission(
       .bind(reasonText, reviewerActor, nowIso, nowIso, submission.id, initialStatus),
   ];
 
-  // Nếu hồ sơ trước đó đã được duyệt (APPROVED) và vừa bị từ chối: thu hồi thưởng nguyên tử trong cùng db.batch()
+  // If submission was previously APPROVED and is now rejected: claw back the reward atomically within the same db.batch()
   if (initialStatus === 'APPROVED') {
     if (mission?.reward_type === 'WALLET_BALANCE') {
       const rewardAmount = Math.max(0, Math.floor(Number(mission.reward_value) || 0));
@@ -1271,7 +1271,7 @@ export async function executeRejectSubmission(
               clawbackTxId,
               rewardAmount,
               rewardAmount,
-              `Thu hồi thưởng do từ chối hồ sơ nhiệm vụ: ${missionTitle}`,
+              `Reward clawback due to rejected mission submission: ${missionTitle}`,
               nowIso,
               submission.user_id
             ),
@@ -1281,7 +1281,7 @@ export async function executeRejectSubmission(
         );
       }
     } else if (mission?.reward_type === 'CODE') {
-      // Tuyệt đối không tái phát mã đã lộ về AVAILABLE — chuyển sang REVOKED
+      // Never recycle exposed codes back to AVAILABLE — transition them to REVOKED
       stmts.push(
         db
           .prepare("UPDATE mission_reward_pools SET status = 'REVOKED' WHERE submission_id = ? AND status = 'CLAIMED'")
@@ -1310,7 +1310,7 @@ export async function executeRejectSubmission(
         submission.id,
         submission.user_id,
         reviewerActor,
-        `Từ chối hồ sơ (Số lần nộp lại hiện tại: ${currentResubmissionCount}${initialStatus === 'APPROVED' ? ' - ĐÃ THU HỒI THƯỞNG CŨ' : ''}): ${reasonText}`,
+        `Submission rejected (Resubmissions: ${currentResubmissionCount}${initialStatus === 'APPROVED' ? ' - PREVIOUS REWARD REVOKED' : ''}): ${reasonText}`,
         nowIso
       )
   );
@@ -1320,7 +1320,7 @@ export async function executeRejectSubmission(
   } catch (err: any) {
     const msg = String(err?.message || err);
     if (/malformed JSON|bad_mission_reject/i.test(msg)) {
-      return { success: false, error: 'Hồ sơ đã được xử lý hoặc thay đổi trạng thái bởi phiên làm việc khác.' };
+      return { success: false, error: 'Submission was already processed or modified concurrently by another session.' };
     }
     throw err;
   }

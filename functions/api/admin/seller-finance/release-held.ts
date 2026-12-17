@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,7 +35,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -57,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xử lý giải ngân ${result.successCount}/${result.processed} đơn hàng hết thời gian giữ tiền.`,
+        message: `Released held funds for ${result.successCount}/${result.processed} matured orders.`,
         result,
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -65,7 +65,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[releaseHeldOrders error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống khi giải ngân.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error while releasing held funds.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

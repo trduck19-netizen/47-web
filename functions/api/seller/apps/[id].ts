@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Duyệt ứng dụng bên thứ ba (APPROVE) và sinh Token ủy quyền
+// POST: Approve third-party app (APPROVE) and mint authorization token
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -27,15 +27,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in with the store owner account.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
 
-    // Token bên thứ ba KHÔNG ĐƯỢC PHÉP tự duyệt hoặc duyệt ứng dụng khác
+    // Third-party tokens CANNOT self-approve or approve other apps
     if (auth.authType === 'THIRD_PARTY_TOKEN') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Ứng dụng bên thứ ba không có quyền xét duyệt ủy quyền.' }),
+        JSON.stringify({ success: false, error: 'Third-party apps do not have permission to approve authorizations.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -46,13 +46,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const rawScope = String(body.scope || 'FULL').toUpperCase().trim();
     const scope = ['FULL', 'READ_ONLY', 'PRODUCTS_ONLY', 'ORDERS_ONLY'].includes(rawScope) ? rawScope : 'FULL';
 
-    // Tìm bản ghi yêu cầu ủy quyền
+    // Look up authorization request record
     let record = await env.DB
       .prepare('SELECT * FROM seller_app_authorizations WHERE id = ? AND seller_id = ? LIMIT 1')
       .bind(authId, sellerId)
       .first<any>();
 
-    // Nếu truyền app_id trực tiếp để duyệt nhanh
+    // If app_id is passed directly for quick approval
     if (!record) {
       record = await env.DB
         .prepare('SELECT * FROM seller_app_authorizations WHERE app_id = ? AND seller_id = ? LIMIT 1')
@@ -60,7 +60,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         .first<any>();
     }
 
-    // Nếu chưa có record nhưng có app_id trong hệ thống
+    // If no link record exists yet, check if app_id is registered on the platform
     if (!record) {
       const app = await env.DB
         .prepare('SELECT id, app_name FROM seller_third_party_apps WHERE id = ? LIMIT 1')
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!record) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy thông tin ứng dụng hoặc yêu cầu liên kết này.' }),
+        JSON.stringify({ success: false, error: 'App or authorization link request not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -103,11 +103,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(record.id, sellerId, record.app_id, record.app_name, tokenHash, tokenPrefix, scope, nowIso, nowIso)
       .run();
 
-    // rawToken chỉ hiển thị 1 LẦN DUY NHẤT lúc duyệt
+    // rawToken is shown EXACTLY ONCE upon approval
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cấp quyền thành công cho ứng dụng "${record.app_name}". Token ủy quyền đã được kích hoạt.`,
+        message: `Authorization granted to app "${record.app_name}". Authorization token is now active.`,
         authorization: {
           id: record.id,
           seller_id: sellerId,
@@ -124,13 +124,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// DELETE: Thu hồi quyền của ứng dụng bên thứ ba (REVOKE)
+// DELETE: Revoke third-party app authorization (REVOKE)
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -138,14 +138,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in with the store owner account.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
 
     if (auth.authType === 'THIRD_PARTY_TOKEN') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Ứng dụng bên thứ ba không có quyền thu hồi ủy quyền của gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Third-party apps do not have permission to revoke store authorizations.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -161,7 +161,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!record) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy bản ghi ủy quyền này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Authorization record not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -174,13 +174,13 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã thu hồi toàn bộ quyền truy cập của ứng dụng "${record.app_name}". Token của ứng dụng đã hết hiệu lực ngay lập tức.`,
+        message: `All access for app "${record.app_name}" has been revoked. The app token is immediately invalidated.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

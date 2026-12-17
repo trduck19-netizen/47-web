@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/admin/notifications/broadcast
- * Gửi email chiến dịch thông báo hàng loạt cho subscribers hoặc danh sách email tùy chọn
+ * Send bulk notification campaign emails to subscribers or a custom email list
  * Body: {
  *   subject: string;
  *   title: string;
@@ -62,7 +62,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền NOTIFICATIONS_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: NOTIFICATIONS_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -75,7 +75,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -86,12 +86,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!subject || !title || !description) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tiêu đề email (subject), tiêu đề nội dung (title) và mô tả (description) là bắt buộc.' }),
+        JSON.stringify({ success: false, error: 'Email subject (subject), content title (title), and description (description) are required.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Lấy cấu hình email provider SSOT (ưu tiên Cloudflare Secrets -> D1 wcg_email_provider_config_v1 -> fallback read-only legacy)
+    // 1. Load SSOT email provider config (Cloudflare Secrets -> D1 wcg_email_provider_config_v1 -> read-only legacy fallback)
     const resolvedEmail = await resolveEmailProviderConfig(env.DB, env as any);
     let emailConfig: EmailProviderConfig = {
       ...DEFAULT_EMAIL_CONFIG,
@@ -114,19 +114,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!emailConfig.isEnabled) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hệ thống gửi email đang tạm tắt trong Cài đặt Admin.' }),
+        JSON.stringify({ success: false, error: 'Email delivery is currently disabled in Admin Settings.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (!emailConfig.apiKey) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chưa cấu hình API Key cho nhà cung cấp email (Resend / Brevo).' }),
+        JSON.stringify({ success: false, error: 'No API Key configured for the email provider (Resend / Brevo).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Xác định danh sách email người nhận
+    // 2. Resolve recipient email list
     let recipientEmails: string[] = [];
     const targetAudience = body.targetAudience || 'ALL_ACTIVE_SUBSCRIBERS';
 
@@ -146,19 +146,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         })
         .map((r: any) => r.email);
     } else {
-      // Mặc định: Gửi cho tất cả active subscribers
+      // Default: send to all active subscribers
       const rows = await env.DB.prepare("SELECT email FROM email_subscribers WHERE is_active = 1").all<any>();
       recipientEmails = (rows?.results || []).map((r: any) => r.email);
     }
 
     if (recipientEmails.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy người nhận nào phù hợp với bộ lọc đã chọn.' }),
+        JSON.stringify({ success: false, error: 'No recipients found matching the selected filter.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Xây dựng nội dung HTML email chuẩn Cyberpunk
+    // 3. Build Cyberpunk-themed HTML email body
     const htmlContent = buildCyberpunkEmailHtml({
       type: body.type || 'BROADCAST',
       title,
@@ -167,11 +167,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       gameName: body.gameName,
       gameIconUrl: body.gameIconUrl,
       codes: body.codes,
-      ctaText: body.ctaText || 'Khám Phá Ngay',
+      ctaText: body.ctaText || 'Explore Now',
       ctaUrl: body.ctaUrl || 'https://universal-mall-shop.pages.dev/',
     });
 
-    // 4. Gửi email hàng loạt theo đợt tối đa 50 người
+    // 4. Send bulk emails in batches of up to 50 recipients
     const batchSize = 50;
     let successCount = 0;
     let failedCount = 0;
@@ -193,7 +193,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 5. Ghi log vào email_notification_logs
+    // 5. Write log entry to email_notification_logs
     const logId = `em_log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
     await env.DB.prepare(`
@@ -228,7 +228,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: successCount > 0,
-        message: `Đã gửi thành công ${successCount}/${recipientEmails.length} email.`,
+        message: `Sent ${successCount}/${recipientEmails.length} emails successfully.`,
         campaignLogId: logId,
         stats: {
           totalRecipients: recipientEmails.length,
@@ -241,7 +241,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi gửi email chiến dịch' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to send campaign emails' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

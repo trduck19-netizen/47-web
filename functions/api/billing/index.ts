@@ -34,12 +34,12 @@ export async function handleBuyerBillingRequest(
   if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
 
   try {
-    if (!env.DB) return jsonRes({ success: false, error: 'Database chưa sẵn sàng.' }, 500);
+    if (!env.DB) return jsonRes({ success: false, error: 'Database is not ready.' }, 500);
     await ensureBillingSchemaReady(env.DB);
 
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
-      return jsonRes({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }, 401);
+      return jsonRes({ success: false, error: auth.error || 'Please sign in.' }, 401);
     }
 
     const buyerId = auth.member.id;
@@ -66,13 +66,13 @@ export async function handleBuyerBillingRequest(
     if (method === 'POST' && seg0 === 'subscriptions' && seg1 && seg2 === 'next-cycle') {
       const res = await createManualNextCycleForSubscription(env.DB, seg1, buyerId);
       if (!res.ok) {
-        return jsonRes({ success: false, error: res.error || 'Không thể tạo kỳ hóa đơn mới.' }, 400);
+        return jsonRes({ success: false, error: res.error || 'Unable to create a new billing cycle.' }, 400);
       }
       return jsonRes({ success: true, created: res.created, cycle: res.cycle });
     }
 
-    return jsonRes({ success: false, error: 'Endpoint không tồn tại.' }, 404);
+    return jsonRes({ success: false, error: 'Endpoint not found.' }, 404);
   } catch (err: any) {
-    return jsonRes({ success: false, error: err?.message || 'Lỗi xử lý hóa đơn định kỳ.' }, 500);
+    return jsonRes({ success: false, error: err?.message || 'Error processing recurring billing.' }, 500);
   }
 }

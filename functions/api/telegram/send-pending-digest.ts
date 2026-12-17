@@ -1,12 +1,12 @@
 /**
  * Endpoint: POST /api/telegram/send-pending-digest
- * Endpoint xả hàng chờ thông báo DM (Mục 2.4 & 2.5 Đợt 2).
- * Phía Muse gọi vào cữ sáng 09:30 để gửi tin tổng hợp cho người theo dõi.
+ * Endpoint flushing pending DM notifications queue (Sections 2.4 & 2.5 Wave 2).
+ * Invoked by Muse at 09:30 morning schedule to send digest summaries to followers.
  * 
- * Xác thực:
- * - Khóa API mang scope TELEGRAM_NOTIFY hoặc TELEGRAM_FULL
- * - Hoặc khóa tĩnh TELEGRAM_NOTIFY_KEY từ env/config
- * - Hoặc Master Secret (ADMIN_API_KEY)
+ * Authentication:
+ * - API key with TELEGRAM_NOTIFY or TELEGRAM_FULL scope
+ * - Or static TELEGRAM_NOTIFY_KEY from env/config
+ * - Or Master Secret (ADMIN_API_KEY)
  */
 
 import {
@@ -48,7 +48,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   await ensureTelegramSchema(env.DB);
 
-  // 1. Xác thực quyền gọi
+  // 1. Verify caller authorization
   const effectiveConfig = await getEffectiveTelegramConfig(env);
   const notifyKey = effectiveConfig.notify_key;
 
@@ -75,7 +75,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         ok: false,
-        error: 'Unauthorized: Khóa API không hợp lệ hoặc thiếu quyền TELEGRAM_NOTIFY.',
+        error: 'Unauthorized: Invalid API key or missing TELEGRAM_NOTIFY scope.',
       }),
       { status: 401, headers: CORS_HEADERS }
     );
@@ -86,13 +86,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         ok: false,
-        error: 'telegram_not_configured: Chưa cấu hình TELEGRAM_BOT_TOKEN.',
+        error: 'telegram_not_configured: TELEGRAM_BOT_TOKEN is not configured.',
       }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // 2. Tra cứu toàn bộ bản ghi trong hàng chờ telegram_pending_dm
+  // 2. Fetch all queued records from telegram_pending_dm
   let pendingRows: any[] = [];
   try {
     const rowsRes: any = await env.DB.prepare(`
@@ -103,7 +103,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     pendingRows = rowsRes.results || [];
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ ok: false, error: `Lỗi truy vấn hàng chờ: ${err.message}` }),
+      JSON.stringify({ ok: false, error: `Error querying pending queue: ${err.message}` }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -115,13 +115,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         sent: 0,
         errors: 0,
         total_pending: 0,
-        message: 'Hàng chờ thông báo DM hiện đang trống.',
+        message: 'Pending DM notification queue is empty.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // 3. Gom nhóm theo chat_id (mỗi người dùng tối đa 1 tin tổng hợp)
+  // 3. Group by chat_id (at most 1 digest message per user)
   const byChatId = new Map<string, any[]>();
   for (const row of pendingRows) {
     const chatId = String(row.chat_id || '').trim();
@@ -136,7 +136,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   let errors = 0;
 
   for (const [chatId, userRows] of byChatId) {
-    // Parse thông tin từng item
+    // Parse each queued item
     const digestItems = userRows.map((r) => {
       let parsed: any = {};
       try {
@@ -160,7 +160,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         sent++;
         const msgId = String(sendRes.message_id || Date.now());
 
-        // Ghi log chống trùng cho các mã đã gửi trong digest
+        // Record deduplication logs for codes included in digest
         for (const it of digestItems) {
           const refKey = `${it.game_slug}|${it.code}|dm:${chatId}`;
           await recordPostedLog(
@@ -174,16 +174,16 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
           );
         }
 
-        // Xóa các bản ghi đã gửi thành công khỏi hàng chờ
+        // Delete successfully sent records from queue
         const rowIds = userRows.map((r) => r.id);
         const placeholders = rowIds.map(() => '?').join(',');
         await env.DB.prepare(
           `DELETE FROM telegram_pending_dm WHERE id IN (${placeholders})`
         ).bind(...rowIds).run().catch(() => {});
       } else {
-        // Gửi lỗi (bot bị chặn, chat không còn) -> ghi log và xóa khỏi hàng chờ để không tắc nghẽn
+        // Send failed (bot blocked, chat unavailable) -> log and remove from queue to avoid backlog
         errors++;
-        console.warn(`[SendPendingDigest] Gửi thất bại tới chat_id ${chatId}: ${sendRes.error}`);
+        console.warn(`[SendPendingDigest] Failed sending to chat_id ${chatId}: ${sendRes.error}`);
         const rowIds = userRows.map((r) => r.id);
         const placeholders = rowIds.map(() => '?').join(',');
         await env.DB.prepare(
@@ -192,7 +192,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       }
     } catch (err: any) {
       errors++;
-      console.warn(`[SendPendingDigest] Exception gửi tới chat_id ${chatId}: ${err?.message}`);
+      console.warn(`[SendPendingDigest] Exception sending to chat_id ${chatId}: ${err?.message}`);
     }
   }
 
@@ -202,7 +202,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       sent,
       errors,
       total_processed: pendingRows.length,
-      message: `Đã xả hàng chờ: gửi thành công ${sent} tin tổng hợp (${errors} lỗi chat/bot chặn).`,
+      message: `Flushed pending queue: sent ${sent} digest message(s) (${errors} failed/blocked chats).`,
     }),
     { status: 200, headers: CORS_HEADERS }
   );

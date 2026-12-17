@@ -1,5 +1,5 @@
 /**
- * 5-Level Agent Action Governance & Human-in-the-Loop (HITL) Approval Gate (Chặng 5 — Đợt 5.4)
+ * 5-Level Agent Action Governance & Human-in-the-Loop (HITL) Approval Gate (Phase 5 — Wave 5.4)
  *
  * Governance Levels:
  * - L1: Read-only catalog/order discovery (auto-allowed)

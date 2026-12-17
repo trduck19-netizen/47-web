@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/sepay/transactions
- * Danh sách giao dịch biến động số dư SePay / VietQR ngân hàng + phân trang + lọc
+ * List SePay / VietQR bank balance transactions with pagination and filters
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền WALLET_MANAGE hoặc MEMBERS_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: WALLET_MANAGE or MEMBERS_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -110,7 +110,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy danh sách giao dịch SePay: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching SePay transactions: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

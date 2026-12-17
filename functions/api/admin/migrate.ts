@@ -1,7 +1,7 @@
 /**
  * Admin Migration Endpoint - PERMANENTLY LOCKED & DISABLED
- * Quá trình chuyển đổi từ KV sang D1 đã hoàn tất 100%.
- * Tuyến đường này đã được khóa vĩnh viễn để bảo vệ tính toàn vẹn của hệ thống và ngăn chặn mọi nguy cơ gọi lại trái phép.
+ * KV-to-D1 migration is 100% complete.
+ * This route is permanently locked to protect system integrity and prevent unauthorized re-execution.
  */
 
 const CORS_HEADERS = {
@@ -19,7 +19,7 @@ export const onRequestPost: PagesFunction = async () => {
     JSON.stringify({
       success: false,
       error: 'ENDPOINT_PERMANENTLY_LOCKED',
-      message: 'Tuyến đường /api/admin/migrate đã được khóa vĩnh viễn sau khi hoàn tất di chuyển dữ liệu sang D1. Không thể thực thi migration thêm.',
+      message: 'Route /api/admin/migrate is permanently locked after completing D1 migration. Additional migrations cannot be executed.',
     }),
     {
       status: 403,
@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction = async () => {
     JSON.stringify({
       success: false,
       error: 'ENDPOINT_PERMANENTLY_LOCKED',
-      message: 'Tuyến đường /api/admin/migrate đã được khóa vĩnh viễn.',
+      message: 'Route /api/admin/migrate is permanently locked.',
     }),
     {
       status: 403,

@@ -23,7 +23,7 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/search: Tìm kiếm và lọc đa tầng trên CSDL D1 (Sản phẩm & Game)
+ * GET /api/search: Multi-tier search and filtering on D1 database (Products & Games)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const reqStart = Date.now();
@@ -32,7 +32,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -115,7 +115,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       },
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi xử lý tìm kiếm.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error processing search request.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

@@ -149,7 +149,7 @@ export async function handleAdminSellerDiscordBotsRequest(
         {
           success: false,
           code: 'DISCORD_PLATFORM_BOT_NOT_CONFIGURED',
-          error: 'Chưa cấu hình đầy đủ 3 biến DISCORD_PLATFORM_APP_ID, DISCORD_PLATFORM_PUBLIC_KEY, DISCORD_PLATFORM_BOT_TOKEN.',
+          error: 'Missing one or more required variables: DISCORD_PLATFORM_APP_ID, DISCORD_PLATFORM_PUBLIC_KEY, DISCORD_PLATFORM_BOT_TOKEN.',
         },
         503
       );

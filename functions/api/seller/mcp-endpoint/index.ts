@@ -1,5 +1,5 @@
 /**
- * Seller Remote MCP Endpoint Configuration & Operations API (Đợt 4.5)
+ * Seller Remote MCP Endpoint Configuration & Operations API (Wave 4.5)
  * Routes:
  * - GET    /api/seller/mcp-endpoint
  * - PUT    /api/seller/mcp-endpoint

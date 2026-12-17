@@ -46,7 +46,7 @@ export interface ScheduledEventRecord {
 }
 
 /**
- * Tính toán trạng thái thời gian thực của sự kiện
+ * Compute the real-time status of an event
  */
 function calculateEventStatus(event: ScheduledEventRecord, nowMs: number = Date.now()): 'UPCOMING' | 'LIVE' | 'ENDED' | 'HIDDEN' {
   if (!event.is_active) {
@@ -83,7 +83,7 @@ function calculateEventStatus(event: ScheduledEventRecord, nowMs: number = Date.
 }
 
 /**
- * Tính toán thời gian đếm ngược chi tiết
+ * Compute detailed countdown values
  */
 function calculateCountdown(event: ScheduledEventRecord, nowMs: number = Date.now()) {
   const status = calculateEventStatus(event, nowMs);
@@ -115,22 +115,22 @@ function calculateCountdown(event: ScheduledEventRecord, nowMs: number = Date.no
 }
 
 /**
- * Xác thực quyền quản trị Lịch Sự Kiện (Chấp nhận API Key có scope EVENT_SCHEDULER_FULL, ADMIN_FULL, FULL hoặc Master Admin Secret)
+ * Verify Event Scheduler admin authorization (accepts API key with EVENT_SCHEDULER_FULL, ADMIN_FULL, FULL scope or Master Admin Secret)
  */
 async function authorizeEventSchedulerRequest(
   request: Request,
   env: Env
 ): Promise<{ authorized: boolean; keyRecord?: any; error?: string }> {
-  // 1. Kiểm tra Admin Session / Sync Key / Scoped Key (EVENT_SCHEDULER_FULL)
+  // 1. Check Admin Session / Sync Key / Scoped Key (EVENT_SCHEDULER_FULL)
   const adminCheck = await verifyAdminAuth(request, env, 'EVENT_SCHEDULER_FULL');
   if (adminCheck.authorized) {
     return {
       authorized: true,
-      keyRecord: { id: 'admin_session', key_name: 'Quản Trị Viên (Admin Session)', scope: 'ADMIN_FULL' },
+      keyRecord: { id: 'admin_session', key_name: 'Administrator (Admin Session)', scope: 'ADMIN_FULL' },
     };
   }
 
-  // 2. Kiểm tra API Key từ Header (X-Api-Key hoặc Authorization: Bearer <key>)
+  // 2. Check API key from headers (X-Api-Key or Authorization: Bearer <key>)
   if (env.DB) {
     const aiKeyCheck = await verifyAiKeyAuth(request, env.DB, env, 'EVENT_SCHEDULER_FULL');
     if (aiKeyCheck.authorized && aiKeyCheck.keyRecord) {
@@ -143,7 +143,7 @@ async function authorizeEventSchedulerRequest(
       }
       return {
         authorized: false,
-        error: `Khóa API '${aiKeyCheck.keyRecord.key_name}' không có quyền EVENT_SCHEDULER_FULL (Phạm vi hiện tại: ${scope || 'NONE'}).`,
+        error: `API key '${aiKeyCheck.keyRecord.key_name}' does not have EVENT_SCHEDULER_FULL permission (current scope: ${scope || 'NONE'}).`,
       };
     }
     if (aiKeyCheck.error) {
@@ -153,12 +153,12 @@ async function authorizeEventSchedulerRequest(
 
   return {
     authorized: false,
-    error: 'Từ chối truy cập. Yêu cầu đính kèm header X-Api-Key hoặc Authorization: Bearer có quyền EVENT_SCHEDULER_FULL.',
+    error: 'Access denied. Requires X-Api-Key or Authorization: Bearer header with EVENT_SCHEDULER_FULL permission.',
   };
 }
 
 /**
- * Tải danh sách lịch sự kiện từ D1
+ * Load scheduled events list from D1
  */
 async function loadSchedules(db: D1Database): Promise<ScheduledEventRecord[]> {
   try {
@@ -173,7 +173,7 @@ async function loadSchedules(db: D1Database): Promise<ScheduledEventRecord[]> {
 }
 
 /**
- * Lưu danh sách lịch sự kiện vào D1
+ * Save scheduled events list to D1
  */
 async function persistSchedules(db: D1Database, schedules: ScheduledEventRecord[]): Promise<void> {
   await setSettingD1(db, SCHEDULE_STORAGE_KEY, schedules);
@@ -182,7 +182,7 @@ async function persistSchedules(db: D1Database, schedules: ScheduledEventRecord[
 
 /**
  * GET /api/event-scheduler
- * Tra cứu danh sách lịch sự kiện hoặc 1 sự kiện chi tiết kèm trạng thái countdown realtime
+ * Query scheduled events list or a single event with real-time countdown status
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -190,7 +190,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -198,7 +198,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await authorizeEventSchedulerRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -212,7 +212,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const allSchedules = await loadSchedules(env.DB);
     const nowMs = Date.now();
 
-    // Map thêm status và countdown realtime
+    // Attach real-time status and countdown
     const enriched = allSchedules.map((item) => {
       const status = calculateEventStatus(item, nowMs);
       const countdown = calculateCountdown(item, nowMs);
@@ -223,12 +223,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       };
     });
 
-    // Lọc theo ID nếu có
+    // Filter by ID if provided
     if (targetId) {
       const found = enriched.find((s) => s.id === targetId);
       if (!found) {
         return new Response(
-          JSON.stringify({ success: false, message: `Không tìm thấy sự kiện với ID: ${targetId}` }),
+          JSON.stringify({ success: false, message: `Event not found with ID: ${targetId}` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -241,7 +241,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Lọc theo bộ lọc
+    // Apply filters
     const filtered = enriched.filter((item) => {
       if (statusParam !== 'ALL' && item.status !== statusParam) return false;
       if (typeParam !== 'ALL' && item.type !== typeParam) return false;
@@ -254,7 +254,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return true;
     });
 
-    // Tổng hợp thống kê
+    // Aggregate statistics
     let liveCount = 0;
     let upcomingCount = 0;
     let endedCount = 0;
@@ -281,7 +281,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi máy chủ nội bộ: ' + (err?.message || 'Unknown error') }),
+      JSON.stringify({ success: false, message: 'Internal server error: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -289,7 +289,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/event-scheduler
- * Tạo mới hoặc cập nhật toàn diện sự kiện đếm ngược
+ * Create or fully update a countdown event
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -297,7 +297,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -305,7 +305,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await authorizeEventSchedulerRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -313,7 +313,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Dữ liệu body JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid JSON request body.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -321,7 +321,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const title = String(body.title || '').trim();
     if (!title) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tiêu đề sự kiện (title) không được để trống.' }),
+        JSON.stringify({ success: false, message: 'Event title must not be empty.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -329,16 +329,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const eventId = String(body.id || '').trim() || `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-    // Tính start_time & end_time
+    // Compute start_time and end_time
     let startTime = String(body.start_time || '').trim();
     let endTime = String(body.end_time || '').trim();
 
     if (!startTime) {
-      // Mặc định bắt đầu sau 1 giờ nếu không truyền
+      // Default to starting in 1 hour if omitted
       startTime = new Date(Date.now() + 3600 * 1000).toISOString();
     }
     if (!endTime) {
-      // Mặc định kết thúc sau 24 giờ kể từ lúc bắt đầu
+      // Default to ending 24 hours after start
       const sMs = new Date(startTime).getTime();
       endTime = new Date((isNaN(sMs) ? Date.now() : sMs) + 24 * 3600 * 1000).toISOString();
     }
@@ -365,8 +365,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       show_in_store: body.show_in_store !== false,
       show_in_game_detail: body.show_in_game_detail !== false,
       theme: ['fire', 'cyber', 'gold', 'emerald'].includes(body.theme) ? body.theme : 'fire',
-      badge_label: body.badge_label ? String(body.badge_label).trim() : 'SẮP DIỄN RA',
-      cta_text: body.cta_text ? String(body.cta_text).trim() : 'Săn Mã Ngay',
+      badge_label: body.badge_label ? String(body.badge_label).trim() : 'COMING SOON',
+      cta_text: body.cta_text ? String(body.cta_text).trim() : 'Claim Now',
       cta_link: body.cta_link ? String(body.cta_link).trim() : '',
       is_active: body.is_active !== false,
       created_at: body.created_at || nowIso,
@@ -398,7 +398,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: existingIndex >= 0 ? 'Đã cập nhật sự kiện đếm ngược thành công.' : 'Đã tạo sự kiện đếm ngược mới thành công.',
+        message: existingIndex >= 0 ? 'Countdown event updated successfully.' : 'Countdown event created successfully.',
         event: finalEvent,
         actor: auth.keyRecord?.key_name || 'Admin',
       }),
@@ -406,7 +406,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi khi lưu sự kiện: ' + (err?.message || 'Unknown error') }),
+      JSON.stringify({ success: false, message: 'Error saving event: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -414,7 +414,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/event-scheduler
- * Thao tác nhanh: TOGGLE_ACTIVE, EXTEND_TIME, TRIGGER_LIVE
+ * Quick actions: TOGGLE_ACTIVE, EXTEND_TIME, TRIGGER_LIVE
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -422,7 +422,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -430,7 +430,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await authorizeEventSchedulerRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -438,7 +438,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Dữ liệu body JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid JSON request body.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -446,7 +446,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const targetId = String(body.id || '').trim();
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu trường id của sự kiện cần thao tác.' }),
+        JSON.stringify({ success: false, message: 'Missing event id field for action.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -456,7 +456,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (existingIndex < 0) {
       return new Response(
-        JSON.stringify({ success: false, message: `Không tìm thấy sự kiện với ID: ${targetId}` }),
+        JSON.stringify({ success: false, message: `Event not found with ID: ${targetId}` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -470,7 +470,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       case 'TOGGLE_ACTIVE': {
         event.is_active = typeof body.is_active === 'boolean' ? body.is_active : !event.is_active;
         event.updated_at = nowIso;
-        actionDesc = event.is_active ? 'Đã kích hoạt sự kiện' : 'Đã tạm ngưng sự kiện';
+        actionDesc = event.is_active ? 'Event activated' : 'Event paused';
         break;
       }
 
@@ -481,7 +481,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         event.end_time = new Date(baseMs + addMinutes * 60 * 1000).toISOString();
         event.is_active = true;
         event.updated_at = nowIso;
-        actionDesc = `Đã gia hạn sự kiện thêm ${addMinutes} phút (Kết thúc lúc: ${event.end_time})`;
+        actionDesc = `Extended event by ${addMinutes} minutes (Ends at: ${event.end_time})`;
         break;
       }
 
@@ -491,7 +491,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         event.end_time = new Date(Date.now() + durationMinutes * 60 * 1000).toISOString();
         event.is_active = true;
         event.updated_at = nowIso;
-        actionDesc = `Đã kích hoạt sự kiện LIVE ngay lập tức (Thời lượng: ${durationMinutes} phút)`;
+        actionDesc = `Triggered event LIVE immediately (Duration: ${durationMinutes} minutes)`;
         break;
       }
 
@@ -499,7 +499,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Hành động không hợp lệ: "${action}". Các hành động hỗ trợ: TOGGLE_ACTIVE, EXTEND_TIME, TRIGGER_LIVE.`,
+            message: `Invalid action: "${action}". Supported actions: TOGGLE_ACTIVE, EXTEND_TIME, TRIGGER_LIVE.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -526,7 +526,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xử lý thao tác: ' + (err?.message || 'Unknown error') }),
+      JSON.stringify({ success: false, message: 'Error processing action: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -534,7 +534,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/event-scheduler
- * Xóa vĩnh viễn sự kiện đếm ngược
+ * Permanently delete a countdown event
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -542,7 +542,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -550,7 +550,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await authorizeEventSchedulerRequest(request, env);
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: auth.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -567,7 +567,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu tham số id của sự kiện cần xóa.' }),
+        JSON.stringify({ success: false, message: 'Missing id parameter for event to delete.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -577,7 +577,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: `Không tìm thấy sự kiện với ID: ${targetId}` }),
+        JSON.stringify({ success: false, message: `Event not found with ID: ${targetId}` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -588,7 +588,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa vĩnh viễn sự kiện "${existing.title}" thành công.`,
+        message: `Permanently deleted event "${existing.title}" successfully.`,
         deleted_id: targetId,
         actor: auth.keyRecord?.key_name || 'Admin',
       }),
@@ -596,7 +596,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi khi xóa sự kiện: ' + (err?.message || 'Unknown error') }),
+      JSON.stringify({ success: false, message: 'Error deleting event: ' + (err?.message || 'Unknown error') }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

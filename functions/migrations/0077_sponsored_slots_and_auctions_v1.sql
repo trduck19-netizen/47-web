@@ -25,9 +25,9 @@ INSERT OR IGNORE INTO sponsored_zones_config (
   zone_id, name_vi, name_en, enabled, sale_mode, max_slots, max_slots_per_advertiser,
   base_daily_core, auction_floor_core, min_bid_step_core, package_discounts_json
 ) VALUES
-  ('FLASH_SALE_TOP', 'Top Flash Sale Trang Chủ', 'Homepage Flash Sale Top', 1, 'HYBRID_BOTH', 4, 2, 60000, 50000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
-  ('CATEGORY_SEARCH_TOP', 'Top Kệ Ngành Hàng & Tìm Kiếm', 'Category Shelf & Search Top', 1, 'HYBRID_BOTH', 4, 2, 45000, 35000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
-  ('FEATURED_STORES_STRIP', 'Dải Gian Hàng & Đối Tác Nổi Bật', 'Featured Stores & Partners Strip', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}');
+  ('FLASH_SALE_TOP', 'Top Flash Sale Trang Chu', 'Homepage Flash Sale Top', 1, 'HYBRID_BOTH', 4, 2, 60000, 50000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
+  ('CATEGORY_SEARCH_TOP', 'Top Ke Nganh Hang & Tim Kiem', 'Category Shelf & Search Top', 1, 'HYBRID_BOTH', 4, 2, 45000, 35000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
+  ('FEATURED_STORES_STRIP', 'Dai Gian Hang & Doi Tac Noi Bat', 'Featured Stores & Partners Strip', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}');
 
 -- 2. Sponsored Campaigns (Internal Shops & External Partners)
 CREATE TABLE IF NOT EXISTS sponsored_campaigns (

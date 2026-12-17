@@ -85,7 +85,7 @@ function visibilityRateLimitUnavailable(): Response {
     JSON.stringify({
       success: false,
       code: 'RATE_LIMIT_UNAVAILABLE',
-      message: 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.',
+      message: 'Rate limiting service is temporarily unavailable. Please try again later.',
     }),
     { status: 503, headers: NO_STORE_HEADERS }
   );
@@ -105,7 +105,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
   if (!env.DB) {
     return new Response(
-      JSON.stringify({ success: false, code: 'DB_NOT_READY', message: 'D1 Database chưa được cấu hình.' }),
+      JSON.stringify({ success: false, code: 'DB_NOT_READY', message: 'D1 Database is not configured.' }),
       { status: 503, headers: NO_STORE_HEADERS }
     );
   }
@@ -125,7 +125,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'RATE_LIMITED',
-          message: `Quá nhiều yêu cầu (tối đa ${VISIBILITY_GET_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${rate.retryAfter} giây.`,
+          message: `Too many requests (max ${VISIBILITY_GET_MAX_PER_WINDOW} requests/minute). Please try again in ${rate.retryAfter} seconds.`,
         }),
         {
           status: 429,
@@ -148,7 +148,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'CORRUPT_SETTING',
-        message: 'Cấu hình hiển thị Thuê / Mua Sàn trong CSDL không hợp lệ.',
+        message: 'Platform Lease / Purchase visibility setting in database is invalid.',
       }),
       { status: 500, headers: NO_STORE_HEADERS }
     );
@@ -158,7 +158,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'READ_ERROR',
-        message: 'Không thể đọc trạng thái hiển thị Thuê / Mua Sàn từ CSDL.',
+        message: 'Unable to read Platform Lease / Purchase visibility status from database.',
       }),
       { status: 503, headers: NO_STORE_HEADERS }
     );
@@ -191,7 +191,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, code: 'DB_NOT_READY', message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, code: 'DB_NOT_READY', message: 'D1 Database is not configured.' }),
         { status: 503, headers: NO_STORE_HEADERS }
       );
     }
@@ -204,7 +204,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           code: adminCheck.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
           message:
             adminCheck.error ||
-            'Yêu cầu quyền Quản trị viên (PLATFORM_LEADS_FULL) để đổi hiển thị Thuê / Mua Sàn.',
+            'Administrator permission (PLATFORM_LEADS_FULL) is required to toggle Platform Lease / Purchase visibility.',
         }),
         { status: adminCheck.statusCode || 401, headers: NO_STORE_HEADERS }
       );
@@ -219,7 +219,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_PAYLOAD',
-          message: 'Trường `enabled` (boolean) là bắt buộc.',
+          message: 'Field `enabled` (boolean) is required.',
         }),
         { status: 400, headers: NO_STORE_HEADERS }
       );
@@ -269,7 +269,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'UPDATE_FAILED',
-        message: err?.message || 'Không thể cập nhật trạng thái hiển thị Thuê / Mua Sàn.',
+        message: err?.message || 'Unable to update Platform Lease / Purchase visibility status.',
       }),
       { status: 500, headers: NO_STORE_HEADERS }
     );

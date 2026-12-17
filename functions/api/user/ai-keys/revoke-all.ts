@@ -15,13 +15,13 @@ export async function onRequestOptions() {
 
 /**
  * POST /api/user/ai-keys/revoke-all
- * Nút "Ngắt tất cả kết nối" khẩn cấp: Thu hồi toàn bộ khóa của tài khoản trong 1 lần bấm (Nhóm 1)
+ * Emergency "Disconnect All" button: revoke all API keys of the account in one action (Group 1)
  */
 export async function onRequestPost(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -31,14 +31,14 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Khóa API cá nhân không có quyền tự thu hồi các khóa khác.' }),
+        JSON.stringify({ success: false, code: 'API_KEY_CANNOT_SELF_MANAGE', error: 'Personal API keys cannot revoke other keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
 
     const memberId = auth.member.id;
@@ -58,7 +58,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã ngắt toàn bộ kết nối khẩn cấp! Đã thu hồi thành công ${revokedCount} khóa API của tài khoản.`,
+        message: `Emergency disconnect complete! Revoked ${revokedCount} API key(s) on your account.`,
         revokedCount,
       }),
       { headers: CORS_HEADERS }

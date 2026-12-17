@@ -2,16 +2,16 @@ import { getSettingD1, setSettingD1, invalidateSettingMemoryCache } from './d1_s
 import { getRealEventsHub, saveRealEventsHub } from './realEventsHub';
 
 /**
- * Kho 90 tên tài khoản mô phỏng FOMO chuẩn mực (tuyệt đối không dùng tên tài khoản người dùng thật)
+ * Pool of 90 standardized FOMO simulation display names (never uses real user account names)
  */
 export const PRESET_SIMULATED_NAMES: string[] = [
   // 1. Vietnamese Full Names (30 names)
-  'Nguyễn Minh Tuấn', 'Trần Hoàng Long', 'Lê Hải Đăng', 'Phạm Quỳnh Nga', 'Hoàng Bảo Trâm',
-  'Đỗ Gia Huy', 'Vũ Quốc Anh', 'Bùi Đức Thắng', 'Đặng Thảo Vy', 'Ngô Quang Khải',
-  'Dương Anh Khoa', 'Lý Tấn Phát', 'Phan Thanh Tùng', 'Võ Hoài Nam', 'Mai Anh Tuấn',
-  'Trịnh Khánh Linh', 'Lưu Hồng Sơn', 'Đoàn Nhật Minh', 'Hà Minh Trí', 'Tạ Thanh Hằng',
-  'Nguyễn Hữu Đạt', 'Trần Văn Kiên', 'Lê Đình Trọng', 'Phạm Ngọc Ánh', 'Hoàng Thùy Dung',
-  'Đinh Văn Mạnh', 'Lâm Quốc Bảo', 'Vương Đình Nam', 'Tạ Quốc Cường', 'Châu Thanh Tuyền',
+  'Nguyen Minh Tuan', 'Tran Hoang Long', 'Le Hai Dang', 'Pham Quynh Nga', 'Hoang Bao Tram',
+  'Do Gia Huy', 'Vu Quoc Anh', 'Bui Duc Thang', 'Dang Thao Vy', 'Ngo Quang Khai',
+  'Duong Anh Khoa', 'Ly Tan Phat', 'Phan Thanh Tung', 'Vo Hoai Nam', 'Mai Anh Tuan',
+  'Trinh Khanh Linh', 'Luu Hong Son', 'Doan Nhat Minh', 'Ha Minh Tri', 'Ta Thanh Hang',
+  'Nguyen Huu Dat', 'Tran Van Kien', 'Le Dinh Trong', 'Pham Ngoc Anh', 'Hoang Thuy Dung',
+  'Dinh Van Manh', 'Lam Quoc Bao', 'Vuong Dinh Nam', 'Ta Quoc Cuong', 'Chau Thanh Tuyen',
 
   // 2. Masked Vietnamese Phone Numbers (15 numbers)
   '0984562189', '0912389472', '0978912345', '0905671234', '0934129876',
@@ -61,7 +61,7 @@ export interface SimulationRunReport {
 }
 
 /**
- * Tính toán ngưỡng chờ mặc định ban đầu: bằng 3 lần thời gian giãn cách, tối thiểu 60 phút
+ * Computes default initial idle threshold: 3x the global cooldown duration, minimum 60 minutes
  */
 export function calculateDefaultIdleThresholdMinutes(globalCooldownSeconds: number): number {
   const cdSec = Math.max(0, Number(globalCooldownSeconds) || 0);
@@ -70,7 +70,7 @@ export function calculateDefaultIdleThresholdMinutes(globalCooldownSeconds: numb
 }
 
 /**
- * Job cốt lõi: Quét và tự động mô phỏng lượt giật cho các giveaway có giãn cách toàn sàn
+ * Core job: scans and automatically simulates claims for giveaways with global cooldown enabled
  */
 export async function runGiveawaySimulation(
   db: D1Database,
@@ -99,7 +99,7 @@ export async function runGiveawaySimulation(
       return report;
     }
 
-    // Chỉ lọc các event có giãn cách toàn sàn (global_cooldown_seconds > 0)
+    // Filter only events with global cooldown configured (global_cooldown_seconds > 0)
     const candidates = rawGiveaways.filter((gw: any) => {
       if (!gw || !gw.id) return false;
       if (options.forceEventId && gw.id !== options.forceEventId) return false;
@@ -117,33 +117,33 @@ export async function runGiveawaySimulation(
       const cdSec = Number(gw.global_cooldown_seconds || 0);
       if (cdSec <= 0) continue;
 
-      // 1. Kiểm tra trạng thái: đang mở (Chống chạm/mô phỏng trên sự kiện đã đóng)
+      // 1. Check status: must be open (never touch/simulate closed events)
       const isClosed = gw.is_active === false || gw.is_active === 0 || gw.is_active === '0' || gw.status === 'ENDED' || gw.status === 'PAUSED' || gw.status === 'CLOSED';
       if (isClosed) {
         report.skippedCount++;
-        report.reasons.push({ id: gw.id, reason: 'Event đã đóng hoặc tạm dừng' });
+        report.reasons.push({ id: gw.id, reason: 'Event is closed or paused' });
         continue;
       }
 
-      // 2. Kiểm tra kho: còn mã
+      // 2. Check pool: must have remaining codes
       const realStock = Array.isArray(gw.codes_pool)
         ? gw.codes_pool.length
         : Math.max(0, Number(gw.remaining_codes || 0));
       if (realStock <= 0) {
         report.skippedCount++;
-        report.reasons.push({ id: gw.id, reason: 'Event đã hết mã trong kho' });
+        report.reasons.push({ id: gw.id, reason: 'Event code pool is exhausted' });
         continue;
       }
 
-      // 3. Kiểm tra công tắc riêng của từng event: mặc định BẬT
+      // 3. Check per-event simulation toggle: ON by default
       const isSimulationEnabled = gw.enable_auto_simulation !== false;
       if (!isSimulationEnabled) {
         report.skippedCount++;
-        report.reasons.push({ id: gw.id, reason: 'Tính năng mô phỏng đã tắt trong quản trị' });
+        report.reasons.push({ id: gw.id, reason: 'Simulation feature is disabled in admin settings' });
         continue;
       }
 
-      // 4. Kiểm tra Cooldown đang chạy (Chống trùng: trong một CD đang chạy thì không tạo thêm lượt mô phỏng nào nữa)
+      // 4. Check active cooldown (prevent duplicates: do not trigger another simulation while a cooldown is running)
       if (!options.bypassCooldown && gw.last_global_claim_at) {
         const lastGlobalMs = new Date(gw.last_global_claim_at).getTime();
         if (!isNaN(lastGlobalMs)) {
@@ -152,20 +152,20 @@ export async function runGiveawaySimulation(
             report.skippedCount++;
             report.reasons.push({
               id: gw.id,
-              reason: `Đang trong thời gian cooldown (${Math.ceil(remainingCooldownMs / 1000)}s còn lại)`,
+              reason: `Currently in cooldown (${Math.ceil(remainingCooldownMs / 1000)}s remaining)`,
             });
             continue;
           }
         }
       }
 
-      // 5. Kiểm tra thời gian kể từ lượt giật THẬT gần nhất đã vượt ngưỡng chờ
+      // 5. Check whether time since the latest REAL claim exceeds the idle threshold
       const configuredThreshold = Number(gw.simulation_idle_threshold_minutes);
       const thresholdMinutes = configuredThreshold > 0
         ? configuredThreshold
         : calculateDefaultIdleThresholdMinutes(cdSec);
 
-      // Mốc giật THẬT gần nhất: ưu tiên last_real_claim_at, fallback tới claim_history (lượt không mô phỏng) hoặc created_at
+      // Latest REAL claim timestamp: prefer last_real_claim_at, fallback to non-simulated claim_history or created_at
       let lastRealMs = 0;
       if (gw.last_real_claim_at) {
         lastRealMs = new Date(gw.last_real_claim_at).getTime();
@@ -187,13 +187,13 @@ export async function runGiveawaySimulation(
         report.skippedCount++;
         report.reasons.push({
           id: gw.id,
-          reason: `Chưa vượt ngưỡng chờ không người giật thật (${idleMins}/${thresholdMinutes} phút)`,
+          reason: `Idle threshold without real claims not yet reached (${idleMins}/${thresholdMinutes} mins)`,
         });
         continue;
       }
 
-      // 6. THỎA MÃN TẤT CẢ ĐIỀU KIỆN: TIẾN HÀNH MÔ PHỎNG
-      // 6.1 Chọn ngẫu nhiên 1 tên từ 90 tên FOMO, tránh trùng tên đang hiển thị
+      // 6. ALL CONDITIONS MET: EXECUTE SIMULATION
+      // 6.1 Pick 1 random name from the 90 FOMO pool, avoiding the currently displayed name
       const currentClaimerName = String(gw.last_claimer_name || '').trim();
       const eligibleNames = PRESET_SIMULATED_NAMES.filter(
         (name) => name.toLowerCase() !== currentClaimerName.toLowerCase()
@@ -204,8 +204,8 @@ export async function runGiveawaySimulation(
       const offsetBefore = Number(gw.virtual_claimed_offset) || 0;
       const offsetAfter = offsetBefore + 1;
 
-      // 6.2 Tính toán số cộng thêm vào số hiển thị (FOMO Stock Addition)
-      // Cấu hình số cộng thêm (mặc định 20)
+      // 6.2 Calculate displayed stock addition (FOMO Stock Addition)
+      // Configured addition amount (default 20)
       const additionConfig = gw.virtual_remaining_addition !== undefined && gw.virtual_remaining_addition !== null
         ? Math.max(0, Number(gw.virtual_remaining_addition))
         : 20;
@@ -214,11 +214,11 @@ export async function runGiveawaySimulation(
         ? Number(gw.virtual_remaining_current)
         : additionConfig;
 
-      // Mỗi lượt mô phỏng: trừ số hiển thị đi 1 (tức là trừ phần cộng thêm đi 1)
+      // Each simulated claim decrements the displayed count by 1 (decrementing the addition buffer by 1)
       let currentAdditionAfter = currentAdditionBefore - 1;
 
-      // Mỗi khi số hiển thị chạm đúng số mã thật còn lại trong kho (tức phần cộng thêm đã bị trừ hết <= 0)
-      // thì hệ thống ngay lập tức cộng lại đúng số đã cài (additionConfig)
+      // Whenever displayed stock reaches actual remaining stock (addition buffer depleted <= 0),
+      // immediately replenish the buffer by additionConfig
       if (currentAdditionAfter <= 0) {
         currentAdditionAfter = additionConfig;
       }
@@ -226,7 +226,7 @@ export async function runGiveawaySimulation(
       const displayRemainingBefore = realStock + currentAdditionBefore;
       const displayRemainingAfter = realStock + currentAdditionAfter;
 
-      // 6.3 Cập nhật trạng thái sự kiện
+      // 6.3 Update event state
       gw.last_claimer_name = simulatedName;
       gw.last_global_claim_at = nowIso;
       gw.last_simulated_claim_at = nowIso;
@@ -236,12 +236,12 @@ export async function runGiveawaySimulation(
       gw.virtual_remaining_current = currentAdditionAfter;
       gw.updated_at = nowIso;
 
-      // 6.4 Ghi 1 bản ghi vào claim_history mang cờ is_simulated: true
+      // 6.4 Append 1 record to claim_history flagged with is_simulated: true
       const simClaimRecord = {
         id: `sim_cl_${gw.id}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         user: simulatedName,
         email: '',
-        code: '•••••••• (Mô phỏng)',
+        code: '•••••••• (Simulated)',
         claimedAt: nowIso,
         is_simulated: true,
       };
@@ -249,7 +249,7 @@ export async function runGiveawaySimulation(
       const existingHistory = Array.isArray(gw.claim_history) ? gw.claim_history : [];
       gw.claim_history = [simClaimRecord, ...existingHistory].slice(0, 100);
 
-      // 6.5 Đồng bộ trực tiếp vào bảng D1 giveaways
+      // 6.5 Sync directly to D1 giveaways table
       await db.prepare(`
         UPDATE giveaways
         SET last_global_claim_at = ?,
@@ -265,7 +265,7 @@ export async function runGiveawaySimulation(
         console.warn(`[Simulation D1 Update Error: ${gw.id}]`, e instanceof Error ? e.message : String(e));
       });
 
-      // 6.5 Bắn sự kiện vào RealEventsHub để toast thông báo chạy mượt mà
+      // 6.5 Emit event to RealEventsHub for smooth toast notification display
       try {
         const hub = await getRealEventsHub({ DB: db } as any);
         if (hub) {
@@ -276,12 +276,12 @@ export async function runGiveawaySimulation(
           const simEvt = {
             id: `evt_sim_gw_${gw.id}_${Date.now()}`,
             type: 'CLAIM_GIVEAWAY',
-            title: 'Nhận quà tặng thành công',
+            title: 'Gift Claimed Successfully',
             giveawayId: gw.id,
             giveawayTitle: gw.title,
             userName: simulatedName,
-            message: `${simulatedName} vừa nhận thành công giftcode ${gw.title}`,
-            timeAgo: 'vừa xong',
+            message: `${simulatedName} just claimed giftcode ${gw.title}`,
+            timeAgo: 'just now',
             timestamp: nowMs,
             scheduledFireTime: nowMs,
             isRealUser: false,

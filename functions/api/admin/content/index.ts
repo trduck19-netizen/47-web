@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/content
- * Danh sách toàn bộ các khối nội dung, banner, thông báo CMS trên website
+ * List all CMS content blocks, banners, and notices on the website
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CONTENT_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền NEWS_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: NEWS_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const found = items.find((c) => String(c?.key) === key);
       if (!found) {
         return new Response(
-          JSON.stringify({ success: false, error: `Không tìm thấy khối nội dung có key "${key}".` }),
+          JSON.stringify({ success: false, error: `Content block with key "${key}" not found.` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -74,7 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy nội dung CMS: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching CMS content: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

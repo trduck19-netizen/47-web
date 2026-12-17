@@ -27,7 +27,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -36,14 +36,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     if (!withdrawalId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Missing withdrawal request ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -54,41 +54,41 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!item) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy yêu cầu rút tiền.' }),
+        JSON.stringify({ success: false, error: 'Withdrawal request not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (item.status === 'PAID') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Yêu cầu rút này đã được xác nhận chi trả trước đó.' }),
+        JSON.stringify({ success: false, error: 'This withdrawal request was already marked as paid.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (item.status === 'REJECTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Yêu cầu rút đã bị từ chối, không thể xác nhận chuyển khoản.' }),
+        JSON.stringify({ success: false, error: 'Withdrawal request was rejected and cannot be marked as paid.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const body = (await request.json().catch(() => ({}))) as any;
-    const note = String(body.note || body.review_note || 'Đã chuyển khoản thành công qua ngân hàng.').trim();
+    const note = String(body.note || body.review_note || 'Bank transfer completed successfully.').trim();
 
     const adminName = auth.adminName || 'Admin';
     const nowIso = new Date().toISOString();
     const amount = Number(item.amount_core) || 0;
 
-    // Lưu ý về sổ cái (§8):
-    // Khi người bán gửi yêu cầu rút, số tiền đã được trừ khỏi available_balance_core để tạm khóa.
-    // Nay khi xác nhận chuyển khoản ngoài thành công:
-    // 1. Cập nhật trạng thái withdrawal sang PAID
-    // 2. Ghi 1 dòng WITHDRAW vào seller_ledger
-    // 3. Cộng withdrawn_balance_core của gian hàng
+    // Ledger accounting note (§8):
+    // When the seller submitted the withdrawal request, the amount was already deducted from available_balance_core and held.
+    // Now, upon confirming the external bank payout:
+    // 1. Update withdrawal status to PAID
+    // 2. Insert a WITHDRAW entry into seller_ledger
+    // 3. Increment store withdrawn_balance_core
     const ledgerId = `ledg_wdr_${withdrawalId}`;
 
-    // Bảo vệ nguyên tử: chỉ xác nhận chi trả đúng 1 lần khi status còn trong ('PENDING', 'APPROVED')
+    // Atomic guard: mark paid exactly once only while status is in ('PENDING', 'APPROVED')
     try {
       await env.DB.batch([
         env.DB.prepare(`
@@ -104,7 +104,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           END
         `).bind(withdrawalId, item.seller_id, ledgerId),
 
-        // 1. Cập nhật withdrawal sang PAID có rào trạng thái
+        // 1. Update withdrawal to PAID with status precondition
         env.DB.prepare(`
           UPDATE seller_withdrawals
           SET status = 'PAID',
@@ -114,14 +114,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           WHERE id = ? AND status IN ('PENDING', 'APPROVED') AND deleted_at IS NULL
         `).bind(adminName, note, nowIso, withdrawalId),
 
-        // 2. Cập nhật withdrawn_balance_core cho gian hàng bằng phép cộng SQL tương đối
+        // 2. Update store withdrawn_balance_core via relative SQL addition
         env.DB.prepare(`
           UPDATE sellers
           SET withdrawn_balance_core = COALESCE(withdrawn_balance_core, 0) + ?, updated_at = ?
           WHERE id = ?
         `).bind(amount, nowIso, item.seller_id),
 
-        // 3. Ghi sổ cái WITHDRAW đọc số dư trực tiếp sau khi cập nhật sellers
+        // 3. Insert WITHDRAW ledger entry reading balance directly after sellers update
         env.DB.prepare(`
           INSERT INTO seller_ledger (
             id, seller_id, order_id, type, amount_core,
@@ -140,7 +140,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           withdrawalId,
           -amount,
           adminName,
-          `Xác nhận chuyển khoản ngân hàng thành công: ${amount.toLocaleString('vi-VN')} Core đến ${item.bank_name} - ${item.bank_account} (${item.bank_account_name})`,
+          `Confirmed bank payout: ${amount.toLocaleString('vi-VN')} Core to ${item.bank_name} - ${item.bank_account} (${item.bank_account_name})`,
           nowIso,
           item.seller_id
         ),
@@ -157,7 +157,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } catch (batchErr: any) {
       if (/malformed JSON/i.test(String(batchErr?.message || batchErr || ''))) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Yêu cầu rút tiền đã được xác nhận chi trả hoặc bị từ chối đồng thời trước đó.' }),
+          JSON.stringify({ success: false, error: 'Withdrawal request was already marked paid or rejected concurrently.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -180,14 +180,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xác nhận chuyển khoản ${amount.toLocaleString('vi-VN')} Core thành công. Sổ cái đã ghi nhận dòng WITHDRAW.`,
+        message: `Confirmed payout of ${amount.toLocaleString('vi-VN')} Core successfully. Ledger WITHDRAW entry recorded.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     console.error('[markPaidWithdrawal error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

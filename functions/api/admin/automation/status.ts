@@ -77,7 +77,7 @@ async function readSystemSettingJson(db: D1Database, key: string): Promise<any> 
 
 /**
  * GET /api/admin/automation/status
- * Lấy trạng thái sức khỏe và cấu hình tổng thể của 6 kênh tích hợp cốt lõi
+ * Retrieve overall health and configuration status of the 6 core integration channels
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const reqStart = Date.now();
@@ -87,7 +87,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     if (!authCheck.authorized) {
       const totalMs = Date.now() - reqStart;
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị Automation Center.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'Automation Center administrator permission required.' }),
         {
           status: authCheck.statusCode || 401,
           headers: {
@@ -115,7 +115,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     await ensureSchemaUpgrades(env.DB);
     const schemaMs = Date.now() - schemaStart;
 
-    // 1–6. Chạy song song toàn bộ truy vấn D1 độc lập bằng Promise.all (giảm từ 5 round-trip tuần tự xuống 1)
+    // 1–6. Run all independent D1 queries in parallel via Promise.all (reduces 5 sequential round-trips to 1)
     let d1Latency = 0;
     let d1TablesCount = 0;
     let d1Healthy = false;
@@ -201,18 +201,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       } catch {}
     }
 
-    // 2. Kiểm tra SePay Gateway
+    // 2. Check SePay Gateway
     const sepayKey = String(sepayConfig?.apiKey || sepayConfig?.api_key || env.SEPAY_API_KEY || '').trim();
     const sepayValidKey = isValidApiKey(sepayKey);
     const sepayHasConnectedFlag = Boolean(sepayConfig?.isConnected === true || sepayConfig?.is_connected === true);
     const sepayConnected = Boolean(sepayValidKey && sepayHasConnectedFlag && (sepayConfig?.enabled !== false));
 
-    // 3. Kiểm tra Telegram Bot (ưu tiên wcg_telegram_config_v1 -> telegram_settings_v1 -> env.TELEGRAM_BOT_TOKEN)
+    // 3. Check Telegram Bot (priority: wcg_telegram_config_v1 -> telegram_settings_v1 -> env.TELEGRAM_BOT_TOKEN)
     const teleToken = String(teleConfig?.botToken || teleConfig?.bot_token || legacyTeleConfig?.botToken || legacyTeleConfig?.bot_token || env.TELEGRAM_BOT_TOKEN || '').trim();
     const teleValidToken = isValidApiKey(teleToken) && teleToken.includes(':');
     const teleConnected = Boolean(teleValidToken && (teleConfig?.enabled !== false));
 
-    // 4. Kiểm tra Email Provider (ưu tiên D1 wcg_email_provider_config_v1 + Env RESEND/BREVO/SENDGRID)
+    // 4. Check Email Provider (priority: D1 wcg_email_provider_config_v1 + Env RESEND/BREVO/SENDGRID)
     const resendKey = String(
       emailConfig?.resendApiKey ||
         emailConfig?.resend_api_key ||
@@ -226,7 +226,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       (isValidApiKey(resendKey) && (resendKey.startsWith('re_') || resendKey.startsWith('xkeysib-') || resendKey.startsWith('SG.')))
     );
 
-    // 5. Kiểm tra Logistics / Hãng Vận Chuyển (Env Vars > Encrypted D1 Config)
+    // 5. Check Logistics / Shipping Carriers (Env Vars > Encrypted D1 Config)
     const shipCreds = await resolveShippingCredentials(env).catch(() => null);
     const ghtkToken = String(shipCreds?.ghtkToken || env.GHTK_API_TOKEN || '').trim();
     const ghnToken = String(shipCreds?.ghnToken || env.GHN_API_TOKEN || '').trim();
@@ -235,7 +235,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const shippingConnected = shippingTokens.length > 0;
     const shippingCarriersCount = shippingTokens.length;
 
-    // 6. Kiểm tra Google OAuth2
+    // 6. Check Google OAuth2
     const googleClientId = String(env.GOOGLE_CLIENT_ID || '').trim();
     const googleConnected = Boolean(googleClientId && googleClientId.endsWith('.apps.googleusercontent.com') && googleClientId.length >= 20);
 
@@ -260,8 +260,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         maskedKey: sepayValidKey ? maskSecret(sepayKey) : '',
         latencyMs: undefined,
         description: platformWalletEnabled
-          ? 'Cổng thanh toán tự động VietQR nhận tiền 0 giây và kích hoạt đơn hàng.'
-          : 'DISABLED (Non-Custodial Direct Mode) — Ví Sàn đang tắt, đơn hàng thanh toán trực tiếp về cổng người bán.',
+          ? 'Automated VietQR payment gateway with instant settlement and order activation.'
+          : 'DISABLED (Non-Custodial Direct Mode) — Platform Wallet is disabled; orders settle directly to the seller gateway.',
         lastChecked: new Date().toISOString(),
         details: {
           accountNumber: sepayConfig?.accountNumber || sepayConfig?.account_number || '',
@@ -278,7 +278,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         status: teleConnected ? 'connected' : (teleValidToken ? 'configuring' : 'disconnected'),
         maskedKey: teleValidToken ? maskSecret(teleToken) : '',
         latencyMs: undefined,
-        description: 'Bắn thông báo đơn mới, báo cáo doanh thu và cảnh báo bảo mật tới Quản trị.',
+        description: 'Sends new order alerts, revenue reports, and security alerts to Administrators.',
         lastChecked: new Date().toISOString(),
         details: {
           chatId: teleConfig?.chatId || teleConfig?.adminChatId || teleConfig?.channel_id || '',
@@ -293,7 +293,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         status: resendConnected ? 'connected' : (resendKey ? 'configuring' : 'disconnected'),
         maskedKey: resendConnected ? maskSecret(resendKey) : '',
         latencyMs: undefined,
-        description: 'Gửi email mã xác nhận OTP, hóa đơn mua hàng và email thông báo khách.',
+        description: 'Sends OTP verification codes, purchase receipts, and customer notification emails.',
         lastChecked: new Date().toISOString(),
         details: {
           provider: 'Resend Cloudflare Integration',
@@ -308,7 +308,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         status: shippingConnected ? 'connected' : 'disconnected',
         maskedKey: shippingConnected ? maskSecret(shippingTokens[0]) : '',
         latencyMs: undefined,
-        description: 'Đồng bộ tính phí vận chuyển tự động và cập nhật trạng thái đơn vật lý.',
+        description: 'Synchronizes automated shipping fee calculation and physical order tracking updates.',
         lastChecked: new Date().toISOString(),
         details: {
           activeCarriers: shippingCarriersCount,
@@ -323,7 +323,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         status: googleConnected ? 'connected' : (googleClientId ? 'configuring' : 'disconnected'),
         maskedKey: googleConnected ? maskSecret(googleClientId) : '',
         latencyMs: undefined,
-        description: 'Đăng nhập và tạo tài khoản 1 chạm cho khách hàng qua Google Account.',
+        description: 'One-tap sign-in and account creation for customers via Google Account.',
         lastChecked: new Date().toISOString(),
         details: {
           clientIdSet: Boolean(googleClientId),
@@ -336,7 +336,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         enabled: automationToggles.d1 ?? true,
         status: d1Healthy ? 'connected' : 'error',
         latencyMs: d1Healthy ? d1Latency : undefined,
-        description: 'Cơ sở dữ liệu Edge phân tán toàn cầu và bộ nhớ cache tốc độ cao.',
+        description: 'Globally distributed Edge database and high-speed cache.',
         lastChecked: new Date().toISOString(),
         details: {
           tablesCount: d1TablesCount,
@@ -378,7 +378,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi kiểm tra trạng thái tự động hóa.' }),
+      JSON.stringify({ success: false, message: err?.message || 'Failed to check automation status.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

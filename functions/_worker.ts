@@ -458,10 +458,11 @@ function normalizeSyncUpcomingGamesJson(rawBody: string): string {
         const isSample = SAMPLE_UPCOMING_ICON_SLUGS.has(slugLower);
         const iconVerified = isSample ? false : Boolean(ug.icon_verified);
         const rawSource = typeof ug.icon_source === 'string' ? ug.icon_source.trim() : '';
+        const normalizedRawSource = rawSource.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd').replace(/\u0110/g, 'D').toLowerCase();
         const iconSource =
-          isSample && (!rawSource || rawSource === 'store chính thức')
-            ? 'icon mẫu (chờ xác minh)'
-            : rawSource || (iconVerified ? 'store chính thức' : 'chưa xác minh');
+          isSample && (!rawSource || normalizedRawSource === 'store chinh thuc' || normalizedRawSource === 'official store')
+            ? 'sample icon (pending verification)'
+            : rawSource || (iconVerified ? 'official store' : 'unverified');
         return {
           ...ug,
           icon_verified: iconVerified,
@@ -570,7 +571,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       });
     }
 
-    // Dynamic /robots.txt: Admin host trả Disallow: / + X-Robots-Tag: noindex, nofollow; Shop host trả public/robots.txt
+    // Dynamic /robots.txt: Admin host returns Disallow: / + X-Robots-Tag: noindex, nofollow; Shop host serves public/robots.txt
     const isAdminHost = url.hostname.includes('admin-universal-mall') || url.hostname.includes('admin-code-game-shop') || url.hostname.includes('admin-test-code-game-shop') || url.hostname.startsWith('admin.');
     if (pathname === '/robots.txt' && (method === 'GET' || method === 'HEAD')) {
       if (isAdminHost) {
@@ -704,7 +705,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             JSON.stringify({
               success: false,
               code: 'FORBIDDEN_OPERATION',
-              error: `CẤM TUYỆT ĐỐI: ${policy.reason}`,
+              error: `STRICTLY FORBIDDEN: ${policy.reason}`,
             }),
             {
               status: 403,
@@ -725,7 +726,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             return new Response(
               JSON.stringify({
                 success: false,
-                error: aiAccess.error || 'Khóa API không có quyền truy cập phạm vi này',
+                error: aiAccess.error || 'API key does not have permission for this scope',
                 required_scope: policy.kind === 'SCOPED' ? policy.scope : undefined,
                 code: aiAccess.errorCode || 'FORBIDDEN_SCOPE',
               }),
@@ -740,7 +741,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             );
           }
           context.data.verifiedUserAiAccess = aiAccess;
-          // Chuyển tiếp khóa X-User-AI-Key thành Authorization: Bearer cho mọi handler dùng authenticateCaller()
+          // Forward X-User-AI-Key as Authorization: Bearer for all handlers using authenticateCaller()
           if (!request.headers.get('Authorization')) {
             const forwardedHeaders = new Headers(request.headers);
             forwardedHeaders.set('Authorization', `Bearer ${aiTokenCandidate}`);
@@ -775,7 +776,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           JSON.stringify({
             success: false,
             code: 'ENDPOINT_PERMANENTLY_LOCKED',
-            error: 'Tuyến đường /api/migrate đã bị khóa vĩnh viễn vì lý do bảo mật.',
+            error: 'Route /api/migrate has been permanently disabled for security reasons.',
           }),
           { status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } }
         );
@@ -807,7 +808,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           reqHeaders.set('X-Internal-Catalog-Epoch', currentEpoch);
           const epochCtx = { ...context, request: new Request(request, { headers: reqHeaders }) };
 
-          // Đồng bộ tức thì qua Catalog Epoch + ETag / 304 + Edge Cache (caches.default keyed by epoch) cho public GET /api/sync.
+          // Instant sync via Catalog Epoch + ETag / 304 + Edge Cache (caches.default keyed by epoch) for public GET /api/sync.
           // P2-7 (H4-4): client keeps `Cache-Control: public, max-age=60, stale-while-revalidate=300`, but the shared
           // CDN layer gets `CDN-Cache-Control: no-store` + `Vary` on credential headers (Worker already caches by epoch).
           if (isPublic) {
@@ -908,7 +909,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
         if (method === 'POST') {
           const postRes = await syncApi.onRequestPost(context);
-          // Purge Edge Cache toàn cầu (Global REST API + PoP cục bộ)
+          // Purge global Edge Cache (Global REST API + local PoP)
           await invalidateCatalogEdgeCache(ctx, request, env);
           return postRes;
         }
@@ -929,7 +930,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         if (method === 'GET') {
           if (typeof caches !== 'undefined' && (caches as any).default) {
             const reqUrl = new URL(request.url);
-            // Chỉ bypass Edge Cache khi truyền rõ ?fresh=1 / ?nocache=1 / ?force=1 (chống poller ?t= làm mất cache)
+            // Only bypass Edge Cache when ?fresh=1 / ?nocache=1 / ?force=1 is explicitly passed (prevents ?t= pollers from busting cache)
             const isFreshRequested = reqUrl.searchParams.has('fresh') || reqUrl.searchParams.has('force') || reqUrl.searchParams.has('nocache');
 
             const cache = (caches as any).default;
@@ -1400,7 +1401,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         );
       }
 
-      // Passive Tick: Tự động chạy quét mô phỏng mỗi 5 phút một cách nhẹ nhàng
+      // Passive Tick: Lightweight automated background simulation sweep every 5 minutes
       if (env.DB && (Date.now() - lastGiveawaySimulationTick > 300000)) {
         lastGiveawaySimulationTick = Date.now();
         ctx.waitUntil(
@@ -1414,7 +1415,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           JSON.stringify({
             success: false,
             error: 'ENDPOINT_PERMANENTLY_LOCKED',
-            message: 'Tuyến đường /api/admin/migrate đã được khóa vĩnh viễn sau khi hoàn tất di chuyển dữ liệu sang D1.',
+            message: 'Route /api/admin/migrate has been permanently disabled after completing D1 migration.',
           }),
           {
             status: 403,
@@ -1844,7 +1845,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return await adminSuppliersIdApi.handleAdminSupplierByIdRequest(context as any, subSegs);
       }
 
-      // 8c-32. /api/admin/affiliate/* (Quản trị Liên Kết Gian Hàng Nội Bộ — Mảnh 2)
+      // 8c-32. /api/admin/affiliate/* (Internal Inter-Shop Affiliate Governance — Part 2)
       if (pathname === '/api/admin/affiliate' || pathname.startsWith('/api/admin/affiliate/')) {
         const subSegs = pathname
           .slice('/api/admin/affiliate'.length)
@@ -2401,7 +2402,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
 
       if ((request.method === 'GET' || request.method === 'HEAD') && isDynamicShellPath) {
         const reqStart = performance.now();
-        // Tự động chuyển hướng 301 về Trang Chủ Sàn Universal Mall nếu người dùng hoặc bot truy cập qua ?game= hoặc ?g=
+        // Auto 301 redirect to Universal Mall homepage when users or bots access via ?game= or ?g=
         if (pathname === '/' || pathname === '/index.html') {
           const gameQueryParam = url.searchParams.get('game') || url.searchParams.get('g');
           if (gameQueryParam) {
@@ -2464,8 +2465,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           if (cfCache && bodyText.length > 50 && ctx.waitUntil) {
             try {
               const toCacheHeaders = new Headers(baseHeaders);
-              // BẮT BUỘC xóa CDN-Cache-Control: no-store & Set-Cookie trước khi lưu vào caches.default
-              // để tránh lỗi nội bộ 500 trên đường dẫn tổng hợp /__edge_cache_v/...
+              // MUST strip CDN-Cache-Control: no-store & Set-Cookie before storing into caches.default
+              // to avoid internal 500 errors on synthetic /__edge_cache_v/... paths
               toCacheHeaders.delete('CDN-Cache-Control');
               toCacheHeaders.delete('Set-Cookie');
               toCacheHeaders.delete('Vary');
@@ -2495,13 +2496,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return seoRes;
       }
 
-      // Chuyển hướng 301 đường dẫn Kênh Người Bán cũ (/ban-hang*, /seller-center*, /{lang}/ban-hang*, /{lang}/seller-center*) sang Cổng Quản Trị Gian Hàng 6 ngôn ngữ
+      // 301 redirect legacy Seller Portal paths (/ban-hang*, /seller-center*, /{lang}/ban-hang*, /{lang}/seller-center*) to the 6-language Seller Portal
       if (request.method === 'GET' || request.method === 'HEAD') {
         const legacySellerRedirect = resolveLegacySellerPortalRedirect(pathname, url.origin, url.search);
         if (legacySellerRedirect) return legacySellerRedirect;
       }
 
-      // Chuyển hướng 301 mọi URL legacy (/test1*, /game/*, /g/*) về Trang Chủ Sàn Universal Mall (phủ cả GET & HEAD)
+      // 301 redirect all legacy URLs (/test1*, /game/*, /g/*) to Universal Mall homepage (covers both GET & HEAD)
       if (
         (request.method === 'GET' || request.method === 'HEAD') &&
         (pathname === '/test1' ||
@@ -2514,7 +2515,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return Response.redirect(`${url.origin}/`, 301);
       }
 
-      // Phục vụ nhiệm vụ & sự kiện giveaway thương mại qua renderSeoHtml (Kèm Edge Cache TTL 3600s)
+      // Serve commercial missions & giveaway events via renderSeoHtml (with 3600s Edge Cache TTL)
       if ((request.method === 'GET' || request.method === 'HEAD') && (
         pathname.startsWith('/giveaways/') ||
         pathname.startsWith('/giveaway/') ||
@@ -2538,7 +2539,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               const cachedBuildId = cached.headers.get('x-build-id');
               if (!cachedBuildId || cachedBuildId === buildTag) {
                 const cachedText = isHead ? null : await cached.text();
-                // Phòng vệ: Nếu cached body bị rỗng (< 50 bytes) do lỗi race condition hoặc HEAD request trước đó
+                // Guard: Ignore cached body if empty (< 50 bytes) due to a race condition or prior HEAD request
                 if (!isHead && (!cachedText || cachedText.length < 50)) {
                   try { ctx.waitUntil(cfCache.delete(cacheKey)); } catch {}
                 } else {
@@ -2610,7 +2611,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         });
       }
 
-      // Phục vụ icon game động và tĩnh tại /game_icons/<slug>.<ext>
+      // Serve dynamic and static game icons at /game_icons/<slug>.<ext>
       if (pathname.startsWith('/game_icons/') && (method === 'GET' || method === 'HEAD')) {
         return await handleGameIconRequest(request, env, ctx, pathname, {
           fetchStaticAsset: fetchStaticGameIconAsset,
@@ -2761,7 +2762,7 @@ async function renderSeoHtml(
 ): Promise<Response> {
   const origin = (env?.SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
 
-  // 1.5. Phục vụ trực tiếp các trang tĩnh nhiệm vụ & cộng đồng từ prerender (nếu có)
+  // 1.5. Directly serve prerendered static mission & community pages (if present)
   if (
     pathname === '/nhiem-vu' ||
     pathname.startsWith('/nhiem-vu/') ||
@@ -2972,7 +2973,7 @@ async function renderSeoHtml(
       `    <meta name="twitter:image:alt" content="${safeTitle}">`;
     html = html.replace(/(<meta\s+name="twitter:url"[^>]*>)/i, (_m: string, tag: string) => `${tag}\n    ${twitterImageBlock}`);
 
-    // 6. Inject Schema.org JSON-LD (Đảm bảo dọn sạch schema cũ để tránh trùng lặp WebSite/Organization)
+    // 6. Inject Schema.org JSON-LD (strip old schemas to prevent duplicate WebSite/Organization entries)
     if (extraLdJson) {
       html = html.replace(/<script\s+type=["']application\/ld\+json["']>[\s\S]*?<\/script>\s*/gi, '');
       const schemas = Array.isArray(extraLdJson) ? extraLdJson : [extraLdJson];
@@ -2984,13 +2985,13 @@ async function renderSeoHtml(
   };
 
   const PINNED_LEGAL_SEO_TITLES: PinnedLegalSeoTitles = {
-    termsVi: 'Điều Khoản Sử Dụng (22 Điều)',
+    termsVi: 'Terms of Service (22 Articles)',
     termsEn: 'Terms of Service (22 Articles)',
-    sellerRulesVi: 'Quy Định Người Bán & Nền Tảng (8 Mục)',
+    sellerRulesVi: 'Seller & Platform Rules (8 Sections)',
     sellerRulesEn: 'Seller & Platform Rules (8 Sections)',
-    supportVi: 'Trung Tâm Hỗ Trợ & Câu Hỏi Thường Gặp',
+    supportVi: 'Support Center & FAQ',
     supportEn: 'Support Center & FAQ',
-    privacyVi: 'Chính Sách Bảo Mật & An Toàn Thông Tin (9 Mục)',
+    privacyVi: 'Privacy Policy & Data Security (9 Sections)',
     privacyEn: 'Privacy Policy & Data Security (9 Sections)',
   };
 
@@ -3026,7 +3027,7 @@ async function renderSeoHtml(
 
   const ssrHeaders: Record<string, string> = {
     'Content-Type': 'text/html; charset=utf-8',
-    // BCP-47 Content-Language khớp JSON-LD inLanguage (vi-VN, en-US, zh-CN, lo-LA, th-TH, ru-RU)
+    // BCP-47 Content-Language matching JSON-LD inLanguage (vi-VN, en-US, zh-CN, lo-LA, th-TH, ru-RU)
     'Content-Language': targetBcp47,
     'Cache-Control': 'private, no-cache',
     'CDN-Cache-Control': 'no-store',

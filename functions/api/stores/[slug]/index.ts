@@ -52,7 +52,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Thông tin gian hàng công khai (§6.1)
+// GET: Public store details (§6.1)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, params, request } = context;
   try {
@@ -97,14 +97,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng không tồn tại hoặc đã ngừng hoạt động.' }),
+        JSON.stringify({ success: false, error: 'Store does not exist or is no longer active.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (seller.status !== 'TRIAL' && seller.status !== 'ACTIVE') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng hiện chưa được công khai hoặc đang tạm khóa.' }),
+        JSON.stringify({ success: false, error: 'Store is not currently public or is temporarily suspended.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -652,7 +652,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -1,5 +1,5 @@
 /**
- * Cloudflare R2 Digital Product Delivery Service (Chặng 5 — Đợt 5.1)
+ * Cloudflare R2 Digital Product Delivery Service (Phase 5 — Wave 5.1)
  *
  * Security & Architecture invariants:
  * - Zero external npm SDKs (0 bytes @aws-sdk/client-s3); uses native optional `env.DIGITAL_ASSETS_BUCKET` (Rule 15).
@@ -789,7 +789,7 @@ export async function handleSellerProductReleasesRoute(
       return jsonRes({ success: false, code: 'EMPTY_FILE_BODY', error: 'Uploaded file is empty.' }, 400);
     }
 
-    // Đợt 7.5: Atomic R2 storage quota CAS based on actual streamed byteLength
+    // Wave 7.5: Atomic R2 storage quota CAS based on actual streamed byteLength
     const quotaRes = await reserveSellerR2QuotaAtomic(db, sellerId, uploadMeta.byteLength);
     if (!quotaRes.ok) {
       await bucket.delete(r2Key).catch(() => {});

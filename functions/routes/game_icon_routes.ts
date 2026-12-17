@@ -26,10 +26,10 @@ export interface GameIconStaticAssetHandlers {
 }
 
 /**
- * Phục vụ trực tiếp file icon game từ static asset của Cloudflare Pages hoặc Cloudflare D1
+ * Directly serves game icon files from Cloudflare Pages static assets or Cloudflare D1
  * Route: /game_icons/<slug>.<ext>
- * Đảm bảo 100% hình ảnh hiển thị ngay sau khi upload mà không cần redeploy.
- * Hỗ trợ Edge Cache 30 ngày (zero D1 reads cho các request lặp lại).
+ * Ensures uploaded images render immediately without requiring a redeploy.
+ * Supports 30-day Edge Cache (zero D1 reads for repeated requests).
  */
 export async function handleGameIconRequest(
   request: Request,
@@ -40,7 +40,7 @@ export async function handleGameIconRequest(
 ): Promise<Response> {
   const filename = pathname.replace(/^\/game_icons\//, '').trim();
 
-  // Chống path traversal: từ chối .., /, \, %2f, %5c
+  // Prevent path traversal: reject .., /, \, %2f, %5c
   if (
     !filename ||
     filename.includes('..') ||
@@ -64,7 +64,7 @@ export async function handleGameIconRequest(
     }
   }
 
-  // 1. Kiểm tra Cloudflare Edge Cache (gắn khóa theo __BUILD_ID__ để tự động cách ly cache cũ sau mỗi đợt deploy)
+  // 1. Check Cloudflare Edge Cache (keyed by __BUILD_ID__ to automatically isolate stale cache across deploys)
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
   const urlObj = new URL(request.url);
   const bypassCache = urlObj.searchParams.has('nocache') ||
@@ -91,11 +91,11 @@ export async function handleGameIconRequest(
     } catch {}
   }
 
-  // 2. Tra cứu D1 bảng uploaded_game_icons trước (ƯU TIÊN TUYỆT ĐỐI icon upload mới nhất override file tĩnh cũ)
-  // Ngoại lệ phòng thủ: idle-cat-gunner đã có bản nén tĩnh tối ưu 24.4 KiB trong Edge Assets, bỏ qua bản D1 cũ nặng 275 KiB
+  // 2. Query D1 uploaded_game_icons first (strictly prioritize latest uploaded icon over older static files)
+  // Defensive exception: idle-cat-gunner has an optimized 24.4 KiB static Edge Asset; skip legacy 275 KiB D1 copy
   if (env.DB && baseSlug !== 'idle-cat-gunner') {
     try {
-      // Nếu là thumb, CHỈ tìm chính xác slug thumbnail trong D1, KHÔNG fallback sang file gốc baseSlug
+      // For thumbnails, match the exact thumbnail slug in D1 ONLY without falling back to baseSlug
       const row: any = isThumb
         ? await env.DB.prepare('SELECT content_type, image_base64, size_bytes FROM uploaded_game_icons WHERE slug = ? LIMIT 1').bind(slug).first()
         : await env.DB.prepare('SELECT content_type, image_base64, size_bytes FROM uploaded_game_icons WHERE slug = ? OR slug = ? LIMIT 1').bind(slug, baseSlug).first();
@@ -143,12 +143,12 @@ export async function handleGameIconRequest(
         return iconResponse;
       }
     } catch (err) {
-      console.warn('[GameIconRoute] Lỗi đọc uploaded_game_icons từ D1:', err);
+      console.warn('[GameIconRoute] D1 read error for uploaded_game_icons:', err);
     }
   }
 
-  // 3. Fallback static assets (BẮT BUỘC kiểm content-type image/* để chặn SPA fallback 200 text/html)
-  // Lưu Edge Cache (cache.put) sau lần đọc static đầu tiên để 2,386 icon phục vụ từ Edge Cache với 0 truy vấn D1!
+  // 3. Static asset fallback (MUST verify image/* content-type to block 200 text/html SPA fallback)
+  // Store in Edge Cache (cache.put) after first static read so repeated requests hit Edge Cache with 0 D1 reads
   try {
     const staticAssetRes = await staticHandlers.fetchStaticAsset(request, env, ctx, {
       cache,

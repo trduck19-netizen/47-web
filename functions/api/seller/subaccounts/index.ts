@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Danh sách tài khoản phụ
+// GET: List sub-accounts
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -26,7 +26,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -50,13 +50,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Thêm tài khoản phụ (§6.5)
+// POST: Add a sub-account (§6.5)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -77,19 +77,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanEmail = (email || '').trim().toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Email thành viên không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid member email address.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (role !== 'VIEW_ORDERS' && role !== 'MANAGE_STOCK') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vai trò không hợp lệ (VIEW_ORDERS hoặc MANAGE_STOCK).' }),
+        JSON.stringify({ success: false, error: 'Invalid role (must be VIEW_ORDERS or MANAGE_STOCK).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Tìm thành viên theo email
+    // Look up member by email
     const targetMember = await env.DB
       .prepare("SELECT id, email, username FROM members WHERE LOWER(email) = ? LIMIT 1")
       .bind(cleanEmail)
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!targetMember) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy tài khoản thành viên với email này trên website.' }),
+        JSON.stringify({ success: false, error: 'No registered member account was found with this email address.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -105,26 +105,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const currentMemberId = storeAuth.memberId || storeAuth.member?.id || storeAuth.seller.owner_member_id || null;
     if (currentMemberId && targetMember.id === currentMemberId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn đã là chủ gian hàng này, không thể thêm chính mình làm tài khoản phụ.' }),
+        JSON.stringify({ success: false, error: 'You are already the owner of this store and cannot add yourself as a sub-account.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Kiểm tra xem đã được gán chưa
+    // Check if this member is already assigned
     const existingSub = await env.DB
       .prepare("SELECT id FROM seller_subaccounts WHERE seller_id = ? AND member_id = ? LIMIT 1")
       .bind(seller.id, targetMember.id)
       .first<any>();
 
     if (existingSub) {
-      // Cập nhật lại role
+      // Update existing role
       await env.DB
         .prepare("UPDATE seller_subaccounts SET role = ?, updated_at = datetime('now') WHERE id = ?")
         .bind(role, existingSub.id)
         .run();
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã cập nhật quyền cho tài khoản phụ thành công.' }),
+        JSON.stringify({ success: true, message: 'Sub-account permissions updated successfully.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
@@ -166,12 +166,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     return new Response(
-      JSON.stringify({ success: true, message: `Đã thêm ${cleanEmail} làm tài khoản phụ (${role}) thành công.` }),
+      JSON.stringify({ success: true, message: `Successfully added ${cleanEmail} as a sub-account (${role}).` }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

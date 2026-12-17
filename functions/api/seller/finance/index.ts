@@ -26,18 +26,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
     await ensureMarketplaceSchema(env.DB);
 
-    // 1. Xác thực đăng nhập hoặc Khóa API gian hàng
+    // 1. Authenticate login session or Store API Key
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -61,7 +61,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const seller = storeAuth.seller;
     const config = await getMarketplaceConfig(env.DB);
 
-    // 3. Đọc 3 ngăn số dư
+    // 3. Read the 3 balance buckets
     const sellerRow = await env.DB.prepare(`
       SELECT pending_balance_core, available_balance_core, withdrawn_balance_core,
              bank_name, bank_account, bank_account_name
@@ -73,7 +73,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const availableBalance = Number(sellerRow?.available_balance_core) || 0;
     const withdrawnBalance = Number(sellerRow?.withdrawn_balance_core) || 0;
 
-    // 4. Đọc lịch sử dòng sổ cái seller_ledger
+    // 4. Read seller_ledger entry history
     const url = new URL(request.url);
     const limit = Math.min(200, Math.max(10, parseInt(url.searchParams.get('limit') || '50', 10)));
     const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
@@ -90,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       SELECT COUNT(*) as total FROM seller_ledger WHERE seller_id = ?
     `).bind(seller.id).first<{ total: number }>();
 
-    // 5. Thống kê đơn đang giữ tiền
+    // 5. Summarize orders currently in escrow hold
     const holdingOrdersRes = await env.DB.prepare(`
       SELECT COUNT(*) as count, SUM(price_core) as total_held
       FROM seller_orders
@@ -135,7 +135,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[getSellerFinance error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi lấy thông tin tài chính.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load financial summary.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

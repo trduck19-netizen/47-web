@@ -13,7 +13,7 @@ function lockedResponse(): Response {
     JSON.stringify({
       success: false,
       code: 'ENDPOINT_PERMANENTLY_LOCKED',
-      error: 'Tuyến đường /api/migrate đã bị khóa vĩnh viễn vì lý do bảo mật.',
+      error: 'Route /api/migrate is permanently disabled for security reasons.',
     }),
     { status: 403, headers: LOCKED_HEADERS }
   );

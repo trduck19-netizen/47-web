@@ -22,7 +22,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/notifications/subscribers
- * Danh sách người dùng đăng ký nhận email thông báo + phân trang + tìm kiếm
+ * List email notification subscribers with pagination and search
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền NOTIFICATIONS_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: NOTIFICATIONS_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -131,7 +131,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi truy vấn danh sách người đăng ký' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to query subscriber list' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -139,7 +139,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/admin/notifications/subscribers
- * Xóa hoặc hủy đăng ký email nhận tin
+ * Delete or unsubscribe an email subscriber
  * Body: { id?: string; email?: string }
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
@@ -156,7 +156,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền NOTIFICATIONS_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: NOTIFICATIONS_FULL or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -169,7 +169,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -179,7 +179,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!id && !email) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp id hoặc email của người đăng ký cần xóa' }),
+        JSON.stringify({ success: false, error: 'Please provide the id or email of the subscriber to delete' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -203,14 +203,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: deleted > 0 ? 'Đã xóa người đăng ký thành công.' : 'Không tìm thấy người đăng ký phù hợp.',
+        message: deleted > 0 ? 'Deleted subscriber successfully.' : 'No matching subscriber found.',
         deletedCount: deleted,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi xóa người đăng ký email' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to delete email subscriber' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

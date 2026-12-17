@@ -47,7 +47,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       JSON.stringify({
         success: false,
         code: auth.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
-        error: auth.error || 'Yêu cầu quyền TRANSLATIONS_MANAGE để lưu bản dịch.',
+        error: auth.error || 'TRANSLATIONS_MANAGE permission is required to save translations.',
       }),
       { status: auth.statusCode || 401, headers: CORS_HEADERS }
     );
@@ -102,7 +102,7 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
       JSON.stringify({
         success: false,
         code: auth.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
-        error: auth.error || 'Yêu cầu quyền TRANSLATIONS_MANAGE để xóa bản dịch.',
+        error: auth.error || 'TRANSLATIONS_MANAGE permission is required to delete translations.',
       }),
       { status: auth.statusCode || 401, headers: CORS_HEADERS }
     );
@@ -118,7 +118,7 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
 
     if (!objectType || !objectId || !field || !language) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu object_type, object_id, field hoặc language.' }),
+        JSON.stringify({ success: false, error: 'Missing object_type, object_id, field, or language.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }

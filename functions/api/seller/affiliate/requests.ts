@@ -15,20 +15,20 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/seller/affiliate/requests
- * Xem danh sách yêu cầu liên kết bán lại (cả vai trò NCC và vai trò Shop Gán) (Nhóm 1)
+ * List resale partnership requests (for both Supplier and Reseller roles) (Group 1)
  */
 export async function onRequestGet(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const seller = auth.seller;
@@ -36,7 +36,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     const url = new URL(request.url);
     const role = url.searchParams.get('role') || 'all'; // 'supplier' | 'reseller' | 'all'
 
-    // 1. Yêu cầu gửi tới (NCC nhận)
+    // 1. Incoming requests (received by Supplier)
     const incomingQuery = `
       SELECT sap.*, 
              s_res.name as reseller_name,
@@ -48,7 +48,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       ORDER BY sap.created_at DESC
     `;
 
-    // 2. Yêu cầu gửi đi (Shop gán đã gửi)
+    // 2. Outgoing requests (sent by Reseller)
     const outgoingQuery = `
       SELECT sap.*, 
              s_sup.name as supplier_name,
@@ -71,7 +71,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     ]);
 
     if (resIn) {
-      // NCC không bao giờ được xem khóa thô hay mã băm, chỉ xem prefix
+      // Supplier must never see raw key or hash, only the key prefix
       incoming = (resIn.results || []).map((r: any) => {
         const { one_time_raw_key, api_key_hash, ...rest } = r;
         return rest;
@@ -84,7 +84,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
         return rest;
       });
 
-      // Shop Gán chỉ nhận one_time_raw_key DUY NHẤT 1 LẦN -> Xóa ngay sau khi đọc
+      // Reseller receives one_time_raw_key EXACTLY ONCE -> clear immediately after reading
       const idsToClear = outgoing.filter((r: any) => r.one_time_raw_key).map((r: any) => r.id);
       if (idsToClear.length > 0) {
         await Promise.all(
@@ -107,26 +107,26 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       outgoing_requests: outgoing,
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy danh sách yêu cầu.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to fetch partnership requests.' }), { status: 500, headers: CORS_HEADERS });
   }
 }
 
 /**
  * POST /api/seller/affiliate/requests
- * Shop Gán gửi yêu cầu liên kết bán lại tới Nhà Cung Cấp (Nhóm 1 & Nhóm 2)
+ * Reseller submits a resale partnership request to a Supplier (Group 1 & Group 2)
  */
 export async function onRequestPost(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Bạn cần mở gian hàng hoạt động trước khi liên kết bán lại.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'You must have an active store before requesting a resale partnership.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const reseller = auth.seller;
@@ -136,39 +136,39 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     const mConfig = await getMarketplaceConfig(env.DB);
     if (!mConfig.affiliate_enabled) {
-      return new Response(JSON.stringify({ success: false, error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Inter-shop affiliate resale is currently disabled by an Administrator.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const body: any = await request.json().catch(() => ({}));
     const targetSupplierId = (body.supplier_seller_id || body.supplier_id || '').trim();
 
     if (!targetSupplierId) {
-      return new Response(JSON.stringify({ success: false, error: 'Vui lòng cung cấp mã gian hàng của Nhà Cung Cấp.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Please provide the Supplier store ID.' }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // Chặn vòng lặp A -> A
+    // Prevent self-loop A -> A
     if (targetSupplierId === reseller.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không thể tự gửi yêu cầu liên kết bán lại cho chính gian hàng của mình.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You cannot submit a resale partnership request to your own store.' }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // Kiểm tra NCC tồn tại
+    // Verify Supplier exists
     const supplier = await env.DB
       .prepare("SELECT id, name FROM sellers WHERE (id = ? OR slug = ?) AND status = 'ACTIVE' LIMIT 1")
       .bind(targetSupplierId, targetSupplierId)
       .first<any>();
 
     if (!supplier) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy Nhà Cung Cấp hợp lệ hoặc gian hàng chưa kích hoạt.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Valid active Supplier store not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (supplier.id === reseller.id) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn không thể tự gửi yêu cầu liên kết bán lại cho chính gian hàng của mình.' }),
+        JSON.stringify({ success: false, error: 'You cannot submit a resale partnership request to your own store.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Kiểm tra yêu cầu đã tồn tại chưa
+    // Check if a request already exists
     const existing = await env.DB
       .prepare('SELECT id, status FROM seller_affiliate_partnerships WHERE supplier_seller_id = ? AND reseller_seller_id = ? LIMIT 1')
       .bind(supplier.id, reseller.id)
@@ -176,18 +176,18 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     if (existing) {
       if (existing.status === 'APPROVED') {
-        return new Response(JSON.stringify({ success: false, error: 'Gian hàng của bạn đã được kết nối với Nhà Cung Cấp này trước đó.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Your store is already partnered with this Supplier.' }), { status: 400, headers: CORS_HEADERS });
       }
       if (existing.status === 'PENDING') {
-        return new Response(JSON.stringify({ success: false, error: 'Yêu cầu liên kết đang chờ Nhà Cung Cấp phê duyệt.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Partnership request is pending Supplier approval.' }), { status: 400, headers: CORS_HEADERS });
       }
       if (existing.status === 'PENDING_ADMIN') {
-        return new Response(JSON.stringify({ success: false, error: 'Nhà Cung Cấp đã đồng ý. Yêu cầu đang chờ Quản trị viên phê duyệt kích hoạt.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'The Supplier has approved. The request is now pending Administrator activation.' }), { status: 400, headers: CORS_HEADERS });
       }
       if (existing.status === 'SUSPENDED') {
-        return new Response(JSON.stringify({ success: false, error: 'Liên kết này hiện đang bị Quản trị viên tạm khóa. Vui lòng liên hệ Admin.' }), { status: 403, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'This partnership is currently suspended by an Administrator. Please contact Admin.' }), { status: 403, headers: CORS_HEADERS });
       }
-      // Nếu REJECTED hoặc REVOKED thì cho phép mở lại thành PENDING
+      // If REJECTED or REVOKED, allow reopening as PENDING
       await env.DB
         .prepare("UPDATE seller_affiliate_partnerships SET status = 'PENDING', revoked_at = NULL, updated_at = datetime('now') WHERE id = ?")
         .bind(existing.id)
@@ -195,12 +195,12 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
       return new Response(JSON.stringify({
         success: true,
-        message: `Đã gửi lại yêu cầu liên kết tới ${supplier.name}.`,
+        message: `Partnership request re-submitted to ${supplier.name}.`,
         request_id: existing.id
       }), { status: 200, headers: CORS_HEADERS });
     }
 
-    // Tạo mới yêu cầu
+    // Create new request
     const requestId = `sap_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
     await env.DB
       .prepare(`
@@ -213,11 +213,11 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     return new Response(JSON.stringify({
       success: true,
-      message: `Đã gửi yêu cầu liên kết tới Nhà Cung Cấp ${supplier.name}. Vui lòng chờ NCC duyệt.`,
+      message: `Partnership request sent to Supplier ${supplier.name}. Please wait for Supplier approval.`,
       request_id: requestId,
       supplier_name: supplier.name
     }), { status: 201, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi gửi yêu cầu.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to submit partnership request.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

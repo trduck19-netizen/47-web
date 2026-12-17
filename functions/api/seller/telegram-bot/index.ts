@@ -132,7 +132,7 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
     });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập Cổng Người Bán.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in to the Seller Portal.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -227,7 +227,7 @@ export const onRequestGet: PagesFunction<SellerTelegramServiceEnv> = async (cont
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình Bot Telegram.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load Telegram Bot configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -246,7 +246,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ Chủ gian hàng (OWNER) mới được cấu hình Bot Telegram.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the Store Owner (OWNER) can configure the Telegram Bot.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -257,7 +257,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
         JSON.stringify({
           success: false,
           code: 'SELLER_NOT_ACTIVE',
-          error: 'Chỉ gian hàng đang hoạt động (ACTIVE) và không bị hạn chế mới được kích hoạt Bot Telegram.',
+          error: 'Only active (ACTIVE), unrestricted stores can activate the Telegram Bot.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -269,7 +269,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
         JSON.stringify({
           success: false,
           code: 'SELLER_TG_BOT_GLOBALLY_DISABLED',
-          error: 'Tính năng Gian hàng Bot Telegram hiện đang được Chủ sàn tạm tắt toàn hệ thống.',
+          error: 'Store Telegram Bot feature is currently disabled platform-wide by Admin.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -277,7 +277,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
 
     const body = (await request.json().catch(() => null)) as Record<string, any> | null;
     if (!body || typeof body !== 'object') {
-      return new Response(JSON.stringify({ success: false, error: 'Dữ liệu gửi lên không hợp lệ.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Invalid request payload.' }), {
         status: 400,
         headers: CORS_HEADERS,
       });
@@ -292,7 +292,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
         JSON.stringify({
           success: false,
           code: 'BOT_ADMIN_LOCKED',
-          error: `Bot của gian hàng đang bị Chủ sàn khóa (${existing.admin_lock_reason || 'Vi phạm chính sách'}). Vui lòng liên hệ Admin.`,
+          error: `Store bot has been locked by Platform Admin (${existing.admin_lock_reason || 'Policy violation'}). Please contact Admin.`,
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -302,7 +302,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
     const tokenChanged = rawToken.length > 0;
     if (!existing && !tokenChanged) {
       return new Response(
-        JSON.stringify({ success: false, code: 'BOT_TOKEN_REQUIRED', error: 'Vui lòng nhập Bot Token từ @BotFather.' }),
+        JSON.stringify({ success: false, code: 'BOT_TOKEN_REQUIRED', error: 'Please enter the Bot Token from @BotFather.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -316,7 +316,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
     const rawChannelUrl = sanitizeShortText(body.channel_url, 300);
     if (rawChannelUrl && !isSafeHttpsUrl(rawChannelUrl)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_CHANNEL_URL', error: 'Link kênh/nhóm phải bắt đầu bằng https://.' }),
+        JSON.stringify({ success: false, code: 'INVALID_CHANNEL_URL', error: 'Channel/group URL must start with https://.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -326,7 +326,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
         JSON.stringify({
           success: false,
           code: 'INVALID_OWNER_CHAT_ID',
-          error: 'Telegram Chat ID chủ shop phải là dãy số hợp lệ (ví dụ: 123456789).',
+          error: 'Store owner Telegram Chat ID must be a valid numeric ID (e.g., 123456789).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -361,7 +361,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
           JSON.stringify({
             success: false,
             code: 'INVALID_BOT_TOKEN_FORMAT',
-            error: 'Định dạng Bot Token không hợp lệ. Token chuẩn từ @BotFather có dạng 123456789:ABCdef...',
+            error: 'Invalid Bot Token format. A valid @BotFather token looks like 123456789:ABCdef...',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -372,7 +372,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
           JSON.stringify({
             success: false,
             code: 'PLATFORM_BOT_TOKEN_FORBIDDEN',
-            error: 'Không thể sử dụng Bot chính thức của Sàn cho gian hàng cá nhân.',
+            error: 'The official platform bot cannot be used for an individual store.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -389,7 +389,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
           JSON.stringify({
             success: false,
             code: 'DUPLICATE_BOT_TOKEN',
-            error: 'Bot Token này đã được gắn cho một gian hàng khác trên hệ thống.',
+            error: 'This Bot Token is already connected to another store on the platform.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -401,7 +401,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
           JSON.stringify({
             success: false,
             code: 'TELEGRAM_GETME_FAILED',
-            error: me.description || 'Không thể xác thực Bot Token với Telegram API (getMe thất bại).',
+            error: me.description || 'Unable to verify Bot Token with Telegram API (getMe failed).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -558,7 +558,7 @@ export const onRequestPut: PagesFunction<SellerTelegramServiceEnv> = async (cont
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình Bot Telegram.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save Telegram Bot configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -577,7 +577,7 @@ export const onRequestDelete: PagesFunction<SellerTelegramServiceEnv> = async (c
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ Chủ gian hàng (OWNER) mới được ngắt kết nối Bot.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the Store Owner (OWNER) can disconnect the bot.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -599,7 +599,7 @@ export const onRequestDelete: PagesFunction<SellerTelegramServiceEnv> = async (c
         JSON.stringify({
           success: false,
           code: 'BOT_ADMIN_LOCKED',
-          error: `Bot đang bị Chủ sàn khóa nóng (${existing.admin_lock_reason || 'Vi phạm chính sách'}), không thể tự xóa/ngắt kết nối để đặt lại. Vui lòng liên hệ Quản trị viên.`,
+          error: `Bot is locked by Platform Admin (${existing.admin_lock_reason || 'Policy violation'}) and cannot be self-disconnected or reset. Please contact an Administrator.`,
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -618,7 +618,7 @@ export const onRequestDelete: PagesFunction<SellerTelegramServiceEnv> = async (c
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi ngắt kết nối Bot Telegram.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to disconnect Telegram Bot.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

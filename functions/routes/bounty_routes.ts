@@ -41,7 +41,7 @@ export async function handleBountyRoutes(
   }
 
   if (!env.DB) {
-    return jsonResponse({ success: false, error: 'D1 Database chưa sẵn sàng.' }, 500);
+    return jsonResponse({ success: false, error: 'D1 database is not ready.' }, 500);
   }
 
   const url = new URL(request.url);
@@ -61,7 +61,7 @@ export async function handleBountyRoutes(
       if (mine) {
         const auth = await verifyMemberAuth(request, env as any);
         if (!auth.authorized || !auth.member) {
-          return jsonResponse({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }, 401);
+          return jsonResponse({ success: false, error: auth.error || 'Please sign in.' }, 401);
         }
         mineMemberId = auth.member.id;
       } else if (sellerFeed) {
@@ -71,7 +71,7 @@ export async function handleBountyRoutes(
             {
               success: false,
               ...(storeAuth.code ? { code: storeAuth.code } : {}),
-              error: storeAuth.error || 'Chưa xác thực gian hàng.',
+              error: storeAuth.error || 'Store authentication required.',
             },
             storeAuth.status || 401
           );
@@ -92,7 +92,7 @@ export async function handleBountyRoutes(
     if (method === 'POST') {
       const auth = await verifyMemberAuth(request, env as any);
       if (!auth.authorized || !auth.member) {
-        return jsonResponse({ success: false, error: auth.error || 'Vui lòng đăng nhập để đăng yêu cầu săn hàng.' }, 401);
+        return jsonResponse({ success: false, error: auth.error || 'Please sign in to post a sourcing bounty request.' }, 401);
       }
       const body = (await request.json().catch(() => ({}))) as any;
       const res = await createBountyRequest(env.DB, auth.member.id, body);
@@ -125,7 +125,7 @@ export async function handleBountyRoutes(
         {
           success: false,
           ...(storeAuth.code ? { code: storeAuth.code } : {}),
-          error: storeAuth.error || 'Vui lòng đăng nhập tài khoản Gian hàng.',
+          error: storeAuth.error || 'Please sign in to your store account.',
         },
         storeAuth.status || 401
       );
@@ -135,7 +135,7 @@ export async function handleBountyRoutes(
         {
           success: false,
           code: 'USER_API_KEY_FORBIDDEN',
-          error: 'Khóa API cá nhân không được phép gửi chào hàng thay mặt Gian hàng.',
+          error: 'Personal API keys are not permitted to submit offers on behalf of a store.',
         },
         403
       );
@@ -165,7 +165,7 @@ export async function handleBountyRoutes(
     }
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
-      return jsonResponse({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }, 401);
+      return jsonResponse({ success: false, error: auth.error || 'Please sign in.' }, 401);
     }
     const bountyId = decodeURIComponent(quoteMatch[1]).trim();
     const proposalId = decodeURIComponent(quoteMatch[2]).trim();
@@ -192,7 +192,7 @@ export async function handleBountyRoutes(
     }
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
-      return jsonResponse({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }, 401);
+      return jsonResponse({ success: false, error: auth.error || 'Please sign in.' }, 401);
     }
     const bountyId = decodeURIComponent(cancelMatch[1]).trim();
     const res = await cancelBountyRequest(env.DB, bountyId, auth.member.id);
@@ -231,7 +231,7 @@ export async function handleBountyRoutes(
     if (method === 'DELETE') {
       const auth = await verifyMemberAuth(request, env as any);
       if (!auth.authorized || !auth.member) {
-        return jsonResponse({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }, 401);
+        return jsonResponse({ success: false, error: auth.error || 'Please sign in.' }, 401);
       }
       const res = await cancelBountyRequest(env.DB, bountyId, auth.member.id);
       if (!res.ok) {

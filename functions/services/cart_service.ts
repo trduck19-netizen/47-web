@@ -1,16 +1,16 @@
 /**
  * Cloudflare Edge Cart Service (Cart Sync API)
- * Quản lý giỏ hàng đa thiết bị, đồng bộ D1 cart_items theo chuẩn Universal Mall Multi-Store.
+ * Multi-device shopping cart service synced via D1 cart_items for Universal Mall Multi-Store.
  *
- * Kiến trúc phiên bản máy chủ (Server-Issued Monotonic Version & Operation Receipts):
- * - Mỗi tài khoản có khóa trạng thái riêng `wcg_cart_state_v1:<userId>` (0 migration mới, không hết hạn TTL).
- * - Mọi phép đọc nhất quán dùng 1 câu SQL duy nhất (CTE state_row LEFT JOIN cart_items) để danh sách món
- *   và `cartVersion` luôn thuộc đúng 1 thời điểm (không thể trả món ở N kèm phiên bản N+1).
- * - Mọi thao tác ghi (`add`, `update`, `remove`, `prune`, `sync`, `clear`) chạy trong 1 `db.batch()` nguyên tử
- *   cùng bước tăng `version + 1` và rào kiểm vào/ra.
- * - Thao tác `clearCart` và `guest_login` merge dùng biên nhận theo mã thao tác (`wcg_cart_clear_op_v1:*`,
- *   `wcg_cart_merge_op_v1:*`) chèn thuần `INSERT` (không ON CONFLICT) bên trong cùng `db.batch()`,
- *   đảm bảo thực thi đúng 1 lần kể cả sau >5 thao tác khác, mất phản hồi hay gửi lặp tầng mạng.
+ * Server-Issued Monotonic Version & Operation Receipts Architecture:
+ * - Each account has a dedicated state key `wcg_cart_state_v1:<userId>` (0 new migrations, no TTL expiry).
+ * - Every consistent read uses a single SQL statement (CTE state_row LEFT JOIN cart_items) so items
+ *   and `cartVersion` always reflect the exact same point in time (never items@N with version@N+1).
+ * - Every write (`add`, `update`, `remove`, `prune`, `sync`, `clear`) runs in one atomic `db.batch()`
+ *   alongside `version + 1` increment and pre/post-condition guards.
+ * - `clearCart` and `guest_login` merge use operation receipts (`wcg_cart_clear_op_v1:*`,
+ *   `wcg_cart_merge_op_v1:*`) via pure `INSERT` (no ON CONFLICT) inside the same `db.batch()`,
+ *   guaranteeing exactly-once execution even across retries, dropped responses, or >5 subsequent mutations.
  */
 
 export interface DbCartItem {
@@ -88,8 +88,8 @@ export const CART_CAPABILITIES: CartCapabilities = {
 };
 
 /**
- * Biểu thức SQL duy nhất tính phiên bản giỏ hàng hiệu lực cho mọi tài khoản (kể cả tài khoản chưa có dòng `wcg_cart_state_v1`).
- * Tham số `?` duy nhất là `stateKey` (`wcg_cart_state_v1:<userId>`).
+ * Single SQL expression computing the effective cart version for any account (including accounts without a `wcg_cart_state_v1` row).
+ * The sole `?` parameter is `stateKey` (`wcg_cart_state_v1:<userId>`).
  */
 export const EFFECTIVE_VERSION_SQL_EXPR = `MAX(
   COALESCE(CAST(json_extract((SELECT value FROM system_settings WHERE key = ?), '$.version') AS INTEGER), 0),
@@ -113,7 +113,7 @@ export class CartOpPayloadMismatchError extends Error {
     receivedPayloadHash: string
   ) {
     super(
-      `CART_OP_ID_PAYLOAD_MISMATCH: Mã thao tác ${opId} (${opScope}) đã được dùng cho nội dung giỏ hàng khác.`
+      `CART_OP_ID_PAYLOAD_MISMATCH: Operation ID ${opId} (${opScope}) was already used for a different cart payload.`
     );
     this.name = 'CartOpPayloadMismatchError';
     this.opScope = opScope;
@@ -497,7 +497,7 @@ function toClientItem(dbItem: DbCartItem, sellerMap?: Map<string, any>): ClientC
 }
 
 /**
- * Nhóm các ClientCartItem theo từng Seller
+ * Groups ClientCartItem entries by Seller
  */
 function groupCartItems(items: ClientCartItem[]): StoreCartGroup[] {
   const map = new Map<string, StoreCartGroup>();
@@ -507,7 +507,7 @@ function groupCartItems(items: ClientCartItem[]): StoreCartGroup[] {
     if (!map.has(sId)) {
       map.set(sId, {
         sellerId: sId,
-        sellerName: item.sellerName || 'Gian hàng',
+        sellerName: item.sellerName || 'Shop',
         sellerSlug: item.sellerSlug || sId,
         sellerAvatar: item.sellerAvatar,
         items: [],
@@ -541,8 +541,8 @@ export interface CartSnapshotReadOptions {
 }
 
 /**
- * Đọc nhất quán 100% danh sách món + phiên bản hiệu lực (gồm `versionFloor`) + mọi biên nhận thao tác trong CÙNG 1 câu SQL duy nhất.
- * Kể cả khi `cart_items` rỗng, câu lệnh luôn trả đúng 1 dòng với `item_id = NULL` và `effectiveVersion` thật.
+ * Reads 100% consistent item list + effective version (including `versionFloor`) + operation receipts in ONE single SQL statement.
+ * Even when `cart_items` is empty, always returns 1 row with `item_id = NULL` and true `effectiveVersion`.
  */
 async function readCartSnapshotConsistent(
   db: D1Database,
@@ -674,7 +674,7 @@ async function buildSummaryFromSnapshot(
         .all<any>();
       (sellersRes?.results || []).forEach((s) => sellerMap.set(s.id, s));
     } catch {
-      // Fallback nếu bảng sellers chưa có trong test tối giản
+      // Fallback when sellers table is absent in minimal unit tests
     }
   }
 
@@ -754,9 +754,9 @@ function isBatchBarrierOrUniqueError(err: unknown): boolean {
 }
 
 /**
- * Nâng mốc sàn phiên bản toàn cục `wcg_cart_version_floor_v1` cao hơn CẢ mốc sàn trước lẫn mọi
- * `wcg_cart_state_v1:*` hiện có (áp dụng tự động cho cả tài khoản chưa có dòng state).
- * Giữ nguyên 100% mọi biên nhận lịch sử (`wcg_cart_clear_op_v1:*`, `wcg_cart_merge_op_v1:*`, `wcg_cart_item_op_v1:*`).
+ * Raises the global version floor `wcg_cart_version_floor_v1` above BOTH the previous floor and all
+ * existing `wcg_cart_state_v1:*` rows (automatically applies to accounts without state rows).
+ * Preserves 100% of historical operation receipts (`wcg_cart_clear_op_v1:*`, `wcg_cart_merge_op_v1:*`, `wcg_cart_item_op_v1:*`).
  */
 export async function raiseCartVersionFloor(
   db: D1Database,
@@ -838,11 +838,11 @@ export async function raiseCartVersionFloor(
     }
   }
 
-  throw new Error('CART_FLOOR_BUMP_CONFLICT: Không thể nâng mốc sàn phiên bản giỏ hàng do tranh chấp ghi đồng thời.');
+  throw new Error('CART_FLOOR_BUMP_CONFLICT: Unable to bump global cart version floor due to concurrent write conflict.');
 }
 
 /**
- * Lấy toàn bộ giỏ hàng + phiên bản nhất quán của user trong 1 câu SQL duy nhất (thuần đọc).
+ * Fetches the entire cart and consistent version for a user in 1 read-only SQL query.
  */
 export async function getCartForUser(
   db: D1Database,
@@ -854,8 +854,8 @@ export async function getCartForUser(
 }
 
 /**
- * Dọn các sản phẩm mồ côi nguyên tử cùng với bước tăng `cart_version + 1` (CAS theo `observedVersion`).
- * Không bao giờ xóa mồ côi ngoài giao dịch mà bỏ sót tăng phiên bản.
+ * Prunes orphaned cart items atomically alongside incrementing `cart_version + 1` (CAS on `observedVersion`).
+ * Never deletes orphans outside a transaction without bumping the version.
  */
 export async function pruneOrphanCartItemsAtomic(
   db: D1Database,
@@ -909,7 +909,7 @@ export async function pruneOrphanCartItemsAtomic(
 }
 
 /**
- * Chuẩn hóa danh sách món client trước khi gộp vào `cart_items`.
+ * Normalizes client cart items before merging into `cart_items`.
  */
 function normalizeClientCartItems(clientItems: ClientCartItem[]) {
   const normalizedMap = new Map<
@@ -948,7 +948,7 @@ function normalizeClientCartItems(clientItems: ClientCartItem[]) {
       sellerId: String(cItem.sellerId || cItem.seller_id || 'seller_universal_mall'),
       qty,
       attrs: cItem.attributes ? JSON.stringify(cItem.attributes) : null,
-      productName: String(cItem.productName || cItem.product_name || cItem.title || 'Sản phẩm'),
+      productName: String(cItem.productName || cItem.product_name || cItem.title || 'Product'),
       priceCore: Number(cItem.priceCore ?? cItem.price_core ?? cItem.price ?? 0),
       variantName: cItem.variantName || cItem.variant_name || null,
       productType: String(cItem.productType || cItem.product_type || 'digital'),
@@ -1021,13 +1021,13 @@ function buildMergeItemStatements(
 }
 
 /**
- * Đồng bộ giỏ hàng từ Client vào D1 theo phiên bản máy chủ (KHÔNG phụ thuộc đồng hồ máy khách / TTL):
- * 1) Danh sách rỗng -> thuần đọc, GIỮ NGUYÊN `cartVersion`.
- * 2) `mergeIntent === 'guest_login'` -> gộp giỏ khách có chủ đích đúng 1 lần theo biên nhận `wcg_cart_merge_op_v1:*`.
- * 3) Đồng bộ có `baseVersion` hợp lệ -> chỉ gộp khi `baseVersion === serverVersion` (và chưa bị xóa trước nâng cấp),
- *    chạy trong 1 `db.batch()` kèm rào kiểm nguyên tử và tăng `version + 1`.
- * 4) Payload thiếu `baseVersion` & không phải `guest_login` (client cũ / chưa chứng minh nguồn giỏ) ->
- *    KHÔNG tự gộp (kể cả khi `version === 0` sau nâng cấp); trả giỏ hiện hành với `staleSyncDiscarded: true, reconciliationRequired: true`.
+ * Synchronizes client cart into D1 using server-issued versions (independent of client clocks / TTL):
+ * 1) Empty list -> pure read, PRESERVES `cartVersion`.
+ * 2) `mergeIntent === 'guest_login'` -> explicit guest cart merge executed exactly once via `wcg_cart_merge_op_v1:*` receipt.
+ * 3) Sync with valid `baseVersion` -> merges only when `baseVersion === serverVersion` (and not cleared pre-upgrade),
+ *    running in one atomic `db.batch()` with guards and `version + 1`.
+ * 4) Payload missing `baseVersion` & not `guest_login` (legacy client / unproven origin) ->
+ *    NEVER auto-merges (even when `version === 0` post-upgrade); returns current cart with `staleSyncDiscarded: true, reconciliationRequired: true`.
  */
 export async function syncCartForUser(
   db: D1Database,
@@ -1042,7 +1042,7 @@ export async function syncCartForUser(
 
   const normalizedMap = Array.isArray(clientItems) ? normalizeClientCartItems(clientItems) : normalizeClientCartItems([]);
 
-  // 1. Hydrate rỗng -> thuần đọc, giữ nguyên cartVersion
+  // 1. Empty hydrate -> pure read, keep cartVersion unchanged
   if (normalizedMap.size === 0) {
     const readOpts = {
       checkMergeOpId: mergeIntent === 'guest_login' && isValidCartOpId(mergeOpId) ? mergeOpId : null,
@@ -1055,7 +1055,7 @@ export async function syncCartForUser(
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
-  // 2. Đường gộp giỏ khách có chủ đích khi vừa đăng nhập (exactly-once bằng receipt row + payload_hash)
+  // 2. Explicit guest-cart merge path upon login (exactly-once via receipt row + payload_hash)
   if (mergeIntent === 'guest_login') {
     if (!isValidCartOpId(mergeOpId)) {
       throw new Error('CART_MERGE_OP_ID_REQUIRED: Guest cart merge requires a valid merge_op_id.');
@@ -1160,7 +1160,7 @@ export async function syncCartForUser(
     };
   }
 
-  // 3. Payload cũ / thiếu phiên bản & không chứng minh được là giỏ khách -> KHÔNG gộp tự động (kể cả khi version === 0 sau nâng cấp)
+  // 3. Stale/unversioned payload without guest-login proof -> DO NOT auto-merge (even if version === 0 post-upgrade)
   if (!hasBaseVersion || !isValidCartVersion(baseVersion)) {
     const snap = await readCartSnapshotConsistent(db, userId);
     return {
@@ -1172,7 +1172,7 @@ export async function syncCartForUser(
     };
   }
 
-  // 4. Đồng bộ có phiên bản máy chủ (`baseVersion` hợp lệ, dùng `effectiveVersion` đồng nhất với floor)
+  // 4. Server-versioned sync (valid `baseVersion`, using `effectiveVersion` aligned with floor)
   const snap = await readCartSnapshotConsistent(db, userId);
   const preUpgradeLegacyCleared = !snap.hasExplicitStateRow && snap.legacyClearedAtMs > 0 && snap.effectiveVersion === 0;
   if (preUpgradeLegacyCleared || snap.effectiveVersion !== baseVersion) {
@@ -1214,9 +1214,9 @@ export async function syncCartForUser(
 }
 
 /**
- * Thêm 1 sản phẩm vào giỏ hàng D1 (tăng `cartVersion + 1` trong cùng 1 `db.batch()` nguyên tử).
- * Khi có `options.opId`: chèn thuần biên nhận `wcg_cart_item_op_v1:<userId>:<opId>` kèm `payload_hash`
- * để đảm bảo retry cùng nội dung là idempotent (`200`) và tái dùng `op_id` khác nội dung bị chặn (`409`).
+ * Adds 1 item to D1 cart (incrementing `cartVersion + 1` within one atomic `db.batch()`).
+ * When `options.opId` is provided: pure-inserts receipt `wcg_cart_item_op_v1:<userId>:<opId>` with `payload_hash`
+ * so identical retries are idempotent (`200`) while reusing an `op_id` with a different payload is rejected (`409`).
  */
 export async function addCartItem(
   db: D1Database,
@@ -1235,7 +1235,7 @@ export async function addCartItem(
   const rawOpId = typeof options?.opId === 'string' ? options.opId.trim() : '';
   const hasOpId = rawOpId.length > 0;
   if (hasOpId && !isValidCartOpId(rawOpId)) {
-    throw new CartOpInvalidError('Mã thao tác giỏ hàng (op_id) không đúng định dạng.');
+    throw new CartOpInvalidError('Invalid cart operation ID (op_id) format.');
   }
   const opId = hasOpId ? rawOpId : null;
   const receiptKey = opId ? getCartItemOpReceiptKey(userId, opId) : null;
@@ -1292,7 +1292,7 @@ export async function addCartItem(
             userId,
             item.productId,
             sellerId,
-            item.productName || 'Sản phẩm',
+            item.productName || 'Product',
             item.priceCore || 0,
             qty,
             vId,
@@ -1388,8 +1388,8 @@ export async function addCartItem(
 }
 
 /**
- * Cập nhật số lượng (hoặc xóa nếu <= 0) 1 sản phẩm trong giỏ D1 nguyên tử kèm tăng `cartVersion + 1`.
- * Khi có `options.opId`: chèn thuần biên nhận `wcg_cart_item_op_v1:<userId>:<opId>` kèm `payload_hash`.
+ * Updates quantity (or removes if <= 0) for 1 item in D1 cart atomically with `cartVersion + 1`.
+ * When `options.opId` is provided: pure-inserts receipt `wcg_cart_item_op_v1:<userId>:<opId>` with `payload_hash`.
  */
 export async function updateCartItemQuantity(
   db: D1Database,
@@ -1407,7 +1407,7 @@ export async function updateCartItemQuantity(
   const rawOpId = typeof options?.opId === 'string' ? options.opId.trim() : '';
   const hasOpId = rawOpId.length > 0;
   if (hasOpId && !isValidCartOpId(rawOpId)) {
-    throw new CartOpInvalidError('Mã thao tác giỏ hàng (op_id) không đúng định dạng.');
+    throw new CartOpInvalidError('Invalid cart operation ID (op_id) format.');
   }
   const opId = hasOpId ? rawOpId : null;
   const kind: CartItemOpKind = options?.opKind === 'remove' ? 'remove' : 'update_qty';
@@ -1543,7 +1543,7 @@ export async function updateCartItemQuantity(
 }
 
 /**
- * Xóa 1 sản phẩm khỏi giỏ D1 nguyên tử kèm tăng `cartVersion + 1`.
+ * Removes 1 item from D1 cart atomically with `cartVersion + 1`.
  */
 export async function removeCartItem(
   db: D1Database,
@@ -1556,15 +1556,15 @@ export async function removeCartItem(
 }
 
 /**
- * Xóa toàn bộ giỏ hàng có điều kiện (`expectedVersion` + `clearOpId` BẮT BUỘC) trong 1 `db.batch()` nguyên tử:
- * - Thiếu `expectedVersion` hoặc `clearOpId` -> trả `428 CART_CLEAR_PRECONDITION_REQUIRED` (`0` xóa).
- * - Sai định dạng -> trả `400 CART_CLEAR_INVALID_REQUEST` (`0` xóa).
- * - Đã có biên nhận `wcg_cart_clear_op_v1:<userId>:<clearOpId>` -> trả `200 already_cleared (idempotentReplay: true)`
- *   mà KHÔNG xóa `cart_items` (bảo toàn 100% món mới được thêm sau lần xóa gốc).
- * - Lệch `expectedVersion` (so theo `EFFECTIVE_VERSION_SQL_EXPR` gồm cả `versionFloor`) -> trả `409 CART_VERSION_CONFLICT` (`0` xóa)
- *   kèm ảnh chụp nhất quán hiện hành của giỏ.
- * - Hợp lệ -> chèn thuần biên nhận `INSERT`, xóa `cart_items`, tăng `version = expectedVersion + 1` và đặt `last_clear_version`
- *   trong cùng 1 `db.batch()` kèm rào kiểm vào & ra.
+ * Conditionally clears the entire cart (`expectedVersion` + `clearOpId` REQUIRED) inside one atomic `db.batch()`:
+ * - Missing `expectedVersion` or `clearOpId` -> returns `428 CART_CLEAR_PRECONDITION_REQUIRED` (`0` deleted).
+ * - Malformed arguments -> returns `400 CART_CLEAR_INVALID_REQUEST` (`0` deleted).
+ * - Existing receipt `wcg_cart_clear_op_v1:<userId>:<clearOpId>` -> returns `200 already_cleared (idempotentReplay: true)`
+ *   WITHOUT deleting `cart_items` (preserves 100% of new items added after the original clear).
+ * - Mismatched `expectedVersion` (checked against `EFFECTIVE_VERSION_SQL_EXPR` including `versionFloor`) -> returns `409 CART_VERSION_CONFLICT` (`0` deleted)
+ *   along with a consistent snapshot of the current cart.
+ * - Valid -> pure-inserts receipt, deletes `cart_items`, bumps `version = expectedVersion + 1`, and sets `last_clear_version`
+ *   inside one `db.batch()` with pre/post guards.
  */
 export async function clearCart(
   db: D1Database,
@@ -1581,7 +1581,7 @@ export async function clearCart(
       outcome: 'precondition_required',
       errorCode: 'CART_CLEAR_PRECONDITION_REQUIRED',
       reloadRequired: true,
-      message: 'Thiếu phiên bản giỏ hàng hoặc mã thao tác xóa. Vui lòng tải lại trang rồi thử lại.',
+      message: 'Missing cart version or clear operation ID. Please reload the page and try again.',
       batchExecuted: false,
     };
   }
@@ -1595,7 +1595,7 @@ export async function clearCart(
       status: 400,
       outcome: 'invalid_request',
       errorCode: 'CART_CLEAR_INVALID_REQUEST',
-      message: 'Phiên bản giỏ hàng hoặc mã thao tác xóa không đúng định dạng.',
+      message: 'Malformed cart version or clear operation ID.',
       batchExecuted: false,
     };
   }
@@ -1605,7 +1605,7 @@ export async function clearCart(
 
   const snap = await readCartSnapshotConsistent(db, userId, { checkClearOpId: clearOpId });
 
-  // 1. Biên nhận thao tác đã tồn tại -> replay an toàn, TUYỆT ĐỐI KHÔNG xóa món mới
+  // 1. Operation receipt already exists -> safe idempotent replay, NEVER delete newly added items
   if (snap.clearReceiptJson !== null) {
     const currentSummary = await buildSummaryFromSnapshot(db, userId, snap, { checkClearOpId: clearOpId });
     return {
@@ -1620,7 +1620,7 @@ export async function clearCart(
     };
   }
 
-  // 2. Lệch phiên bản hiệu lực (gồm cả mốc sàn `versionFloor`) -> trả 409 kèm giỏ hiện hành, 0 dòng bị xóa
+  // 2. Effective version mismatch (including `versionFloor`) -> return 409 with current cart, 0 rows deleted
   if (snap.effectiveVersion !== expectedVersion) {
     const currentSummary = await buildSummaryFromSnapshot(db, userId, snap, { checkClearOpId: clearOpId });
     return {
@@ -1628,7 +1628,7 @@ export async function clearCart(
       status: 409,
       outcome: 'conflict',
       errorCode: 'CART_VERSION_CONFLICT',
-      message: 'Giỏ hàng đã thay đổi từ một phiên khác. Vui lòng kiểm tra lại giỏ hàng trước khi xóa.',
+      message: 'Your cart was modified from another session. Please review your cart before clearing.',
       clearOpId,
       batchExecuted: false,
       summary: { ...currentSummary, batchExecuted: false },
@@ -1704,7 +1704,7 @@ export async function clearCart(
         status: 409,
         outcome: 'conflict',
         errorCode: 'CART_VERSION_CONFLICT',
-        message: 'Giỏ hàng đã thay đổi ngay trước khi xóa. Vui lòng kiểm tra lại giỏ hàng.',
+        message: 'Your cart changed right before clearing. Please review your cart again.',
         clearOpId,
         batchExecuted: false,
         summary: { ...freshSummary, batchExecuted: false },
@@ -1729,7 +1729,7 @@ export async function clearCart(
         outcome: 'rejected_before_write',
         errorCode: 'CART_CLEAR_REJECTED',
         rollbackConfirmed: true,
-        message: err?.message || 'D1 từ chối lệnh xóa giỏ hàng; toàn bộ dữ liệu được giữ nguyên.',
+        message: err?.message || 'D1 rejected the cart clear operation; all existing items were preserved.',
         clearOpId,
         batchExecuted: false,
       };

@@ -80,14 +80,14 @@ export const DEFAULT_STORED_SHIPPING_CONFIG: StoredShippingConfig = {
   defaultCarrier: 'GHTK',
   activeCarriers: ['GHTK', 'GHN', 'VTP'],
   ghnShopId: '',
-  ghnFromDistrictId: 1485, // Cầu Giấy, Hà Nội (default when sender warehouse uses HN)
+  ghnFromDistrictId: 1485, // Cau Giay, Ha Noi (default when sender warehouse uses HN)
   vtpUsername: '',
   senderName: 'Pine Universal Mall Warehouse',
   senderPhone: '',
   senderAddress: '',
-  senderProvince: 'Hà Nội',
-  senderDistrict: 'Cầu Giấy',
-  senderWard: 'Dịch Vọng',
+  senderProvince: 'Ha Noi',
+  senderDistrict: 'Cau Giay',
+  senderWard: 'Dich Vong',
 };
 
 // ============================================================================
@@ -98,7 +98,7 @@ async function deriveAesKey(rawSecret?: string): Promise<CryptoKey> {
   if (clean.length < 16) {
     throw new ShippingCarrierConfigError(
       'SHIPPING_ENCRYPTION_KEY_MISSING',
-      'Máy chủ chưa cấu hình MARKETPLACE_CODE_KEY (>= 16 ký tự) để mã hóa token hãng vận chuyển.',
+      'Server is missing MARKETPLACE_CODE_KEY (>= 16 chars) for encrypting shipping carrier tokens.',
       503
     );
   }
@@ -141,8 +141,8 @@ export function maskCarrierSecret(raw?: string | null): string {
 }
 
 export function normalizeCarrierCode(raw?: string | null): CarrierCode {
-  const up = String(raw || 'GHTK').toUpperCase().trim();
-  if (up === 'GHN' || up.includes('GIAO HÀNG NHANH')) return 'GHN';
+  const up = foldVi(raw || 'GHTK').toUpperCase().trim();
+  if (up === 'GHN' || up.includes('GIAO HANG NHANH')) return 'GHN';
   if (up === 'VTP' || up === 'VIETTEL_POST' || up === 'VIETTELPOST' || up.includes('VIETTEL')) return 'VTP';
   return 'GHTK';
 }
@@ -171,10 +171,7 @@ export function computeAuthoritativeStandardShippingFee(
   const lower = String(addressRaw || '').toLowerCase();
   const folded = foldVi(lower);
   const isInnerCity =
-    lower.includes('hà nội') ||
-    lower.includes('hồ chí minh') ||
     lower.includes('tp.hcm') ||
-    lower.includes('sài gòn') ||
     folded.includes('ha noi') ||
     folded.includes('ho chi minh') ||
     folded.includes('tp hcm') ||
@@ -184,10 +181,6 @@ export function computeAuthoritativeStandardShippingFee(
   if (isInnerCity) return baseFee;
 
   const isRemote =
-    lower.includes('cà mau') ||
-    lower.includes('điện biên') ||
-    lower.includes('hà giang') ||
-    lower.includes('lai châu') ||
     folded.includes('ca mau') ||
     folded.includes('dien bien') ||
     folded.includes('ha giang') ||
@@ -221,7 +214,7 @@ export function resolveServerEnforcedShippingFee(params: {
       ok: false,
       httpStatus: 400,
       errorCode: 'INVALID_SHIPPING_FEE',
-      error: `Phí vận chuyển không hợp lệ cho hãng ${carrier}.`,
+      error: `Invalid shipping fee for carrier ${carrier}.`,
       errorEn: `Invalid shipping fee for carrier ${carrier}.`,
     };
   }
@@ -232,7 +225,7 @@ export function resolveServerEnforcedShippingFee(params: {
       ok: false,
       httpStatus: 400,
       errorCode: 'INVALID_SHIPPING_FEE',
-      error: `Phí vận chuyển gửi lên (${rounded.toLocaleString('vi-VN')} Core) thấp hơn mức cước chuẩn của ${carrier} (${minRequiredFee.toLocaleString('vi-VN')} Core).`,
+      error: `Submitted shipping fee (${rounded.toLocaleString('en-US')} Core) is below standard floor for ${carrier} (${minRequiredFee.toLocaleString('en-US')} Core).`,
       errorEn: `Submitted shipping fee (${rounded.toLocaleString('en-US')} Core) is below the required ${carrier} rate (${minRequiredFee.toLocaleString('en-US')} Core).`,
     };
   }
@@ -263,8 +256,8 @@ function foldVi(input: string): string {
   return String(input || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -272,69 +265,69 @@ function foldVi(input: string): string {
 }
 
 const VTP_PROVINCE_ENTRIES: Array<[number, string, string[]]> = [
-  [1, 'Hà Nội', ['ha noi', 'hanoi', 'hn']],
-  [2, 'Hồ Chí Minh', ['ho chi minh', 'tp hcm', 'tphcm', 'hcm', 'sai gon', 'saigon']],
-  [3, 'Hải Phòng', ['hai phong', 'haiphong']],
-  [4, 'Đà Nẵng', ['da nang', 'danang']],
+  [1, 'Ha Noi', ['ha noi', 'hanoi', 'hn']],
+  [2, 'Ho Chi Minh', ['ho chi minh', 'tp hcm', 'tphcm', 'hcm', 'sai gon', 'saigon']],
+  [3, 'Hai Phong', ['hai phong', 'haiphong']],
+  [4, 'Da Nang', ['da nang', 'danang']],
   [5, 'An Giang', ['an giang']],
-  [6, 'Bà Rịa - Vũng Tàu', ['ba ria vung tau', 'vung tau', 'ba ria']],
-  [7, 'Bắc Giang', ['bac giang']],
-  [8, 'Bắc Kạn', ['bac kan', 'bac can']],
-  [9, 'Bạc Liêu', ['bac lieu']],
-  [10, 'Bắc Ninh', ['bac ninh']],
-  [11, 'Bến Tre', ['ben tre']],
-  [12, 'Bình Định', ['binh dinh']],
-  [13, 'Bình Dương', ['binh duong']],
-  [14, 'Bình Phước', ['binh phuoc']],
-  [15, 'Bình Thuận', ['binh thuan']],
-  [16, 'Cà Mau', ['ca mau']],
-  [17, 'Cần Thơ', ['can tho']],
-  [18, 'Cao Bằng', ['cao bang']],
-  [19, 'Đắk Lắk', ['dak lak', 'dac lac']],
-  [20, 'Đắk Nông', ['dak nong', 'dac nong']],
-  [21, 'Điện Biên', ['dien bien']],
-  [22, 'Đồng Nai', ['dong nai']],
-  [23, 'Đồng Tháp', ['dong thap']],
+  [6, 'Ba Ria - Vung Tau', ['ba ria vung tau', 'vung tau', 'ba ria']],
+  [7, 'Bac Giang', ['bac giang']],
+  [8, 'Bac Kan', ['bac kan', 'bac can']],
+  [9, 'Bac Lieu', ['bac lieu']],
+  [10, 'Bac Ninh', ['bac ninh']],
+  [11, 'Ben Tre', ['ben tre']],
+  [12, 'Binh Dinh', ['binh dinh']],
+  [13, 'Binh Duong', ['binh duong']],
+  [14, 'Binh Phuoc', ['binh phuoc']],
+  [15, 'Binh Thuan', ['binh thuan']],
+  [16, 'Ca Mau', ['ca mau']],
+  [17, 'Can Tho', ['can tho']],
+  [18, 'Cao Bang', ['cao bang']],
+  [19, 'Dak Lak', ['dak lak', 'dac lac']],
+  [20, 'Dak Nong', ['dak nong', 'dac nong']],
+  [21, 'Dien Bien', ['dien bien']],
+  [22, 'Dong Nai', ['dong nai']],
+  [23, 'Dong Thap', ['dong thap']],
   [24, 'Gia Lai', ['gia lai']],
-  [25, 'Hà Giang', ['ha giang']],
-  [26, 'Hà Nam', ['ha nam']],
-  [27, 'Hà Tĩnh', ['ha tinh']],
-  [28, 'Hải Dương', ['hai duong']],
-  [29, 'Hậu Giang', ['hau giang']],
-  [30, 'Hòa Bình', ['hoa binh']],
-  [31, 'Hưng Yên', ['hung yen']],
-  [32, 'Khánh Hòa', ['khanh hoa', 'nha trang']],
-  [33, 'Kiên Giang', ['kien giang', 'phu quoc']],
+  [25, 'Ha Giang', ['ha giang']],
+  [26, 'Ha Nam', ['ha nam']],
+  [27, 'Ha Tinh', ['ha tinh']],
+  [28, 'Hai Duong', ['hai duong']],
+  [29, 'Hau Giang', ['hau giang']],
+  [30, 'Hoa Binh', ['hoa binh']],
+  [31, 'Hung Yen', ['hung yen']],
+  [32, 'Khanh Hoa', ['khanh hoa', 'nha trang']],
+  [33, 'Kien Giang', ['kien giang', 'phu quoc']],
   [34, 'Kon Tum', ['kon tum']],
-  [35, 'Lai Châu', ['lai chau']],
-  [36, 'Lâm Đồng', ['lam dong', 'da lat']],
-  [37, 'Lạng Sơn', ['lang son']],
-  [38, 'Lào Cai', ['lao cai']],
+  [35, 'Lai Chau', ['lai chau']],
+  [36, 'Lam Dong', ['lam dong', 'da lat']],
+  [37, 'Lang Son', ['lang son']],
+  [38, 'Lao Cai', ['lao cai']],
   [39, 'Long An', ['long an']],
-  [40, 'Nam Định', ['nam dinh']],
-  [41, 'Nghệ An', ['nghe an', 'vinh']],
-  [42, 'Ninh Bình', ['ninh binh']],
-  [43, 'Ninh Thuận', ['ninh thuan']],
-  [44, 'Phú Thọ', ['phu tho']],
-  [45, 'Phú Yên', ['phu yen']],
-  [46, 'Quảng Bình', ['quang binh']],
-  [47, 'Quảng Nam', ['quang nam']],
-  [48, 'Quảng Ngãi', ['quang ngai']],
-  [49, 'Quảng Ninh', ['quang ninh', 'ha long']],
-  [50, 'Quảng Trị', ['quang tri']],
-  [51, 'Sóc Trăng', ['soc trang']],
-  [52, 'Sơn La', ['son la']],
-  [53, 'Tây Ninh', ['tay ninh']],
-  [54, 'Thái Bình', ['thai binh']],
-  [55, 'Thái Nguyên', ['thai nguyen']],
-  [56, 'Thanh Hóa', ['thanh hoa']],
-  [57, 'Thừa Thiên Huế', ['thua thien hue', 'hue']],
-  [58, 'Tiền Giang', ['tien giang']],
-  [59, 'Trà Vinh', ['tra vinh']],
-  [60, 'Tuyên Quang', ['tuyen quang']],
-  [61, 'Vĩnh Long', ['vinh long']],
-  [62, 'Vĩnh Phúc', ['vinh phuc']],
-  [63, 'Yên Bái', ['yen bai']],
+  [40, 'Nam Dinh', ['nam dinh']],
+  [41, 'Nghe An', ['nghe an', 'vinh']],
+  [42, 'Ninh Binh', ['ninh binh']],
+  [43, 'Ninh Thuan', ['ninh thuan']],
+  [44, 'Phu Tho', ['phu tho']],
+  [45, 'Phu Yen', ['phu yen']],
+  [46, 'Quang Binh', ['quang binh']],
+  [47, 'Quang Nam', ['quang nam']],
+  [48, 'Quang Ngai', ['quang ngai']],
+  [49, 'Quang Ninh', ['quang ninh', 'ha long']],
+  [50, 'Quang Tri', ['quang tri']],
+  [51, 'Soc Trang', ['soc trang']],
+  [52, 'Son La', ['son la']],
+  [53, 'Tay Ninh', ['tay ninh']],
+  [54, 'Thai Binh', ['thai binh']],
+  [55, 'Thai Nguyen', ['thai nguyen']],
+  [56, 'Thanh Hoa', ['thanh hoa']],
+  [57, 'Thua Thien Hue', ['thua thien hue', 'hue']],
+  [58, 'Tien Giang', ['tien giang']],
+  [59, 'Tra Vinh', ['tra vinh']],
+  [60, 'Tuyen Quang', ['tuyen quang']],
+  [61, 'Vinh Long', ['vinh long']],
+  [62, 'Vinh Phuc', ['vinh phuc']],
+  [63, 'Yen Bai', ['yen bai']],
 ];
 
 export function resolveVietnamProvince(provinceOrAddress: string): { id: number; name: string } {
@@ -346,7 +339,7 @@ export function resolveVietnamProvince(provinceOrAddress: string): { id: number;
       }
     }
   }
-  return { id: 1, name: 'Hà Nội' };
+  return { id: 1, name: 'Ha Noi' };
 }
 
 export function getTrackingLookupUrl(carrier: CarrierCode, trackingCode: string): string {
@@ -442,7 +435,7 @@ export async function saveShippingCarrierConfig(
   }
 ): Promise<ResolvedShippingCredentials> {
   if (!env.DB) {
-    throw new ShippingCarrierConfigError('DB_UNAVAILABLE', 'D1 Database chưa được cấu hình.', 500);
+    throw new ShippingCarrierConfigError('DB_UNAVAILABLE', 'D1 database is not configured.', 500);
   }
   const existing = (await getSettingD1<StoredShippingConfig | null>(env.DB, SHIPPING_CONFIG_D1_KEY, null).catch(() => null)) || {
     ...DEFAULT_STORED_SHIPPING_CONFIG,
@@ -503,11 +496,11 @@ function getCarrierBaseUrls(mode: 'sandbox' | 'production') {
 // Live Fee Quote (GHTK / GHN / Viettel Post) with 8s Timeout
 // ============================================================================
 const GHN_HUB_FALLBACK_LOCATIONS: Record<number, { districtId: number; wardCode: string }> = {
-  1: { districtId: 1485, wardCode: '1A0607' }, // Hà Nội - Cầu Giấy - Dịch Vọng
-  2: { districtId: 1442, wardCode: '20101' },  // TP. Hồ Chí Minh - Quận 1 - Bến Nghé
-  4: { districtId: 1526, wardCode: '40101' },  // Đà Nẵng - Hải Châu
-  3: { districtId: 1696, wardCode: '30101' },  // Hải Phòng - Hồng Bàng
-  17: { districtId: 1572, wardCode: '550101' }, // Cần Thơ - Ninh Kiều
+  1: { districtId: 1485, wardCode: '1A0607' }, // Ha Noi - Cau Giay - Dich Vong
+  2: { districtId: 1442, wardCode: '20101' },  // TP. Ho Chi Minh - Quan 1 - Ben Nghe
+  4: { districtId: 1526, wardCode: '40101' },  // Da Nang - Hai Chau
+  3: { districtId: 1696, wardCode: '30101' },  // Hai Phong - Hong Bang
+  17: { districtId: 1572, wardCode: '550101' }, // Can Tho - Ninh Kieu
 };
 
 function normVnPlace(str: string): string {
@@ -515,7 +508,7 @@ function normVnPlace(str: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
+    .replace(/\u0111/g, 'd')
     .replace(/\b(tp\.?|thanh pho|tinh|quan|huyen|thi xa|phuong|xa|thi tran)\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
@@ -616,7 +609,7 @@ async function resolveGhnDistrictAndWard(params: {
   return {
     ok: false,
     code: 'GHN_LOCATION_REQUIRED',
-    error: `Không thể tự tra mã Quận/Phường GHN cho tỉnh "${params.provinceName}". Vui lòng cung cấp toDistrictId & toWardCode hợp lệ.`,
+    error: `Unable to auto-resolve GHN district/ward codes for province "${params.provinceName}". Please provide valid toDistrictId & toWardCode.`,
   };
 }
 
@@ -645,13 +638,13 @@ export async function calculateCarrierFee(
   const carrier = normalizeCarrierCode(input.carrier || creds.defaultCarrier);
   const urls = getCarrierBaseUrls(creds.mode);
 
-  const pickProvince = String(input.pickProvince || creds.senderProvince || 'Hà Nội').trim();
-  const pickDistrict = String(input.pickDistrict || creds.senderDistrict || 'Cầu Giấy').trim();
+  const pickProvince = String(input.pickProvince || creds.senderProvince || 'Ha Noi').trim();
+  const pickDistrict = String(input.pickDistrict || creds.senderDistrict || 'Cau Giay').trim();
   const address = String(input.address || '').trim();
-  const resolvedDest = resolveVietnamProvince(input.province || address || 'Hà Nội');
+  const resolvedDest = resolveVietnamProvince(input.province || address || 'Ha Noi');
   const resolvedPick = resolveVietnamProvince(pickProvince);
   const province = String(input.province || resolvedDest.name).trim();
-  const district = String(input.district || (province === 'Hà Nội' ? 'Cầu Giấy' : 'Quận 1')).trim();
+  const district = String(input.district || (province === 'Ha Noi' ? 'Cau Giay' : 'Quan 1')).trim();
   const weight = Math.max(100, Math.round(Number(input.weightGrams || 500)));
   const orderValue = Math.max(0, Math.round(Number(input.orderValueVnd || 100000)));
   const nowIso = new Date().toISOString();
@@ -666,9 +659,9 @@ export async function calculateCarrierFee(
           success: false,
           configured: false,
           carrier: 'GHTK',
-          carrierName: 'Giao Hàng Tiết Kiệm (GHTK Express)',
+          carrierName: 'Giao Hang Tiet Kiem (GHTK Express)',
           error: 'MISSING_CARRIER_TOKEN',
-          message: 'Chưa cấu hình GHTK API Token (Cloudflare Env GHTK_API_TOKEN hoặc Quản Trị > Đơn Hàng > Cấu Hình API Vận Chuyển).',
+          message: 'GHTK API Token is not configured (set Cloudflare Env GHTK_API_TOKEN or Admin > Orders > Shipping API Settings).',
           trackingFormat,
           trackingLookupUrl,
           standardEstimateFee: resolvedDest.id === resolvedPick.id ? 22000 : 35000,
@@ -700,12 +693,12 @@ export async function calculateCarrierFee(
             success: true,
             configured: true,
             carrier: 'GHTK',
-            carrierName: 'Giao Hàng Tiết Kiệm (GHTK Express)',
+            carrierName: 'Giao Hang Tiet Kiem (GHTK Express)',
             source: 'LIVE_GHTK_NETWORK_API',
             fee: Number(data.fee.fee || 0),
             insurance_fee: Number(data.fee.insurance_fee || 0),
             delivery_type: data.fee.delivery_type || 'standard',
-            estimated_delivery: '1 - 2 ngày làm việc',
+            estimated_delivery: '1 - 2 business days',
             trackingFormat,
             trackingLookupUrl,
             timestamp: nowIso,
@@ -733,7 +726,7 @@ export async function calculateCarrierFee(
           success: false,
           configured: true,
           carrier: 'GHTK',
-          error: `Lỗi kết nối mạng tới GHTK: ${err?.message || String(err)}`,
+          error: `Network error connecting to GHTK: ${err?.message || String(err)}`,
           fallbackFee: 22000,
           timestamp: nowIso,
         },
@@ -751,9 +744,9 @@ export async function calculateCarrierFee(
           success: false,
           configured: false,
           carrier: 'GHN',
-          carrierName: 'Giao Hàng Nhanh (GHN Express)',
+          carrierName: 'Giao Hang Nhanh (GHN Express)',
           error: 'MISSING_CARRIER_TOKEN',
-          message: 'Chưa cấu hình đầy đủ GHN API Token và GHN Shop ID (Cloudflare Env GHN_API_TOKEN + GHN_SHOP_ID hoặc Quản Trị > Cấu Hình API Vận Chuyển).',
+          message: 'GHN API Token and Shop ID are not configured (set Cloudflare Env GHN_API_TOKEN + GHN_SHOP_ID or Admin > Shipping API Settings).',
           trackingFormat,
           trackingLookupUrl,
           standardEstimateFee: resolvedDest.id === resolvedPick.id ? 25000 : 38000,
@@ -781,7 +774,7 @@ export async function calculateCarrierFee(
             success: false,
             configured: true,
             carrier: 'GHN',
-            carrierName: 'Giao Hàng Nhanh (GHN Express)',
+            carrierName: 'Giao Hang Nhanh (GHN Express)',
             code: ghnLoc.code,
             error: ghnLoc.error,
             standardEstimateFee: resolvedDest.id === resolvedPick.id ? 25000 : 38000,
@@ -819,11 +812,11 @@ export async function calculateCarrierFee(
           success: res.ok && data?.code === 200 && totalFee > 0,
           configured: true,
           carrier: 'GHN',
-          carrierName: 'Giao Hàng Nhanh (GHN Express)',
+          carrierName: 'Giao Hang Nhanh (GHN Express)',
           source: 'LIVE_GHN_NETWORK_API',
           fee: totalFee,
           insurance_fee: Number(data?.data?.insurance_fee || 0),
-          estimated_delivery: '2 - 3 ngày làm việc',
+          estimated_delivery: '2 - 3 business days',
           data: data?.data || null,
           error: data?.code === 200 ? undefined : data?.message || `GHN HTTP ${res.status}`,
           trackingFormat,
@@ -838,7 +831,7 @@ export async function calculateCarrierFee(
           success: false,
           configured: true,
           carrier: 'GHN',
-          error: `Lỗi kết nối mạng tới GHN: ${err?.message || String(err)}`,
+          error: `Network error connecting to GHN: ${err?.message || String(err)}`,
           fallbackFee: 25000,
           timestamp: nowIso,
         },
@@ -856,9 +849,9 @@ export async function calculateCarrierFee(
         success: false,
         configured: false,
         carrier: 'VTP',
-        carrierName: 'Viettel Post (Bưu Chính Viettel)',
+        carrierName: 'Viettel Post (VTP)',
         error: 'MISSING_CARRIER_TOKEN',
-        message: 'Chưa cấu hình Viettel Post API Token (Cloudflare Env VIETTEL_POST_TOKEN hoặc Quản Trị > Cấu Hình API Vận Chuyển).',
+        message: 'Viettel Post API Token is not configured (set Cloudflare Env VIETTEL_POST_TOKEN or Admin > Shipping API Settings).',
         trackingFormat,
         trackingLookupUrl,
         standardEstimateFee: 28000,
@@ -880,7 +873,7 @@ export async function calculateCarrierFee(
       const hintNorm = String(districtHint || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
-        .replace(/đ/gi, 'd')
+        .replace(/[\u0110\u0111]/g, 'd')
         .toLowerCase()
         .replace(/\b(quan|huyen|thi xa|thanh pho|tp|q|h)\b/g, '')
         .replace(/[^a-z0-9]/g, '');
@@ -889,7 +882,7 @@ export async function calculateCarrierFee(
           const nm = String(item?.DISTRICT_NAME || '')
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
-            .replace(/đ/gi, 'd')
+            .replace(/[\u0110\u0111]/g, 'd')
             .toLowerCase()
             .replace(/\b(quan|huyen|thi xa|thanh pho|tp|q|h)\b/g, '')
             .replace(/[^a-z0-9]/g, '');
@@ -936,13 +929,13 @@ export async function calculateCarrierFee(
           success: true,
           configured: true,
           carrier: 'VTP',
-          carrierName: 'Viettel Post (Bưu Chính Viettel)',
+          carrierName: 'Viettel Post (VTP)',
           source: 'LIVE_VIETTEL_POST_NETWORK_API',
           fee: Number(data.data.MONEY_TOTAL || data.data.price || 0),
           insurance_fee: Number(data.data.MONEY_FEE_INSURANCE || 0),
           sender_province_id: resolvedPick.id,
           receiver_province_id: resolvedDest.id,
-          estimated_delivery: '2 - 4 ngày làm việc',
+          estimated_delivery: '2 - 4 business days',
           trackingFormat,
           trackingLookupUrl,
           timestamp: nowIso,
@@ -970,7 +963,7 @@ export async function calculateCarrierFee(
         success: false,
         configured: true,
         carrier: 'VTP',
-        error: `Lỗi kết nối mạng tới Viettel Post: ${err?.message || String(err)}`,
+        error: `Network error connecting to Viettel Post: ${err?.message || String(err)}`,
         fallbackFee: 28000,
         timestamp: nowIso,
       },
@@ -1027,7 +1020,7 @@ export async function createCarrierShipment(
   const items =
     Array.isArray(input.items) && input.items.length > 0
       ? input.items
-      : [{ name: `Đơn hàng ${input.orderId}`, quantity: 1, weightGrams }];
+      : [{ name: `Order ${input.orderId}`, quantity: 1, weightGrams }];
 
   if (carrier === 'GHTK') {
     if (!creds.ghtkToken) {
@@ -1036,7 +1029,7 @@ export async function createCarrierShipment(
         configured: false,
         carrier: 'GHTK',
         code: 'MISSING_CARRIER_TOKEN',
-        error: 'Chưa cấu hình GHTK API Token. Vui lòng nhập token tại Quản Trị > Đơn Hàng > Cấu Hình API Vận Chuyển hoặc thêm GHTK_API_TOKEN vào Cloudflare Secrets.',
+        error: 'GHTK API Token is not configured. Add it in Admin > Orders > Shipping API Settings or Cloudflare Secrets (GHTK_API_TOKEN).',
       };
     }
     try {
@@ -1052,17 +1045,17 @@ export async function createCarrierShipment(
           order: {
             id: input.orderId,
             pick_name: creds.senderName || 'Universal Mall',
-            pick_address: creds.senderAddress || 'Số 1 Cầu Giấy',
-            pick_province: creds.senderProvince || 'Hà Nội',
-            pick_district: creds.senderDistrict || 'Cầu Giấy',
-            pick_ward: creds.senderWard || 'Dịch Vọng',
+            pick_address: creds.senderAddress || '1 Cau Giay',
+            pick_province: creds.senderProvince || 'Ha Noi',
+            pick_district: creds.senderDistrict || 'Cau Giay',
+            pick_ward: creds.senderWard || 'Dich Vong',
             pick_tel: creds.senderPhone || '0900000000',
             name: input.customerName,
             address: input.destinationAddress,
             province: input.province || resolvedDest.name,
-            district: input.district || (resolvedDest.id === 1 ? 'Cầu Giấy' : 'Quận 1'),
-            ward: input.ward || 'Phường 1',
-            hamlet: 'Khác',
+            district: input.district || (resolvedDest.id === 1 ? 'Cau Giay' : 'Quan 1'),
+            ward: input.ward || 'Ward 1',
+            hamlet: 'Other',
             tel: input.customerPhone,
             is_freeship: 1,
             pick_money: codAmount,
@@ -1090,7 +1083,7 @@ export async function createCarrierShipment(
         configured: true,
         carrier: 'GHTK',
         code: 'CARRIER_API_REJECTED',
-        error: data?.message || `GHTK từ chối tạo vận đơn (HTTP ${res.status}).`,
+        error: data?.message || `GHTK rejected shipment creation (HTTP ${res.status}).`,
         raw: data,
       };
     } catch (err: any) {
@@ -1103,7 +1096,7 @@ export async function createCarrierShipment(
         configured: true,
         carrier: 'GHTK',
         code: isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_NETWORK_ERROR',
-        error: `Lỗi kết nối GHTK: ${err?.message || String(err)}`,
+        error: `GHTK connection error: ${err?.message || String(err)}`,
       };
     }
   }
@@ -1115,7 +1108,7 @@ export async function createCarrierShipment(
         configured: false,
         carrier: 'GHN',
         code: 'MISSING_CARRIER_TOKEN',
-        error: 'Chưa cấu hình GHN API Token và Shop ID. Vui lòng cập nhật tại Quản Trị > Cấu Hình API Vận Chuyển hoặc Cloudflare Secrets.',
+        error: 'GHN API Token and Shop ID are not configured. Update them in Admin > Shipping API Settings or Cloudflare Secrets.',
       };
     }
     try {
@@ -1191,7 +1184,7 @@ export async function createCarrierShipment(
         configured: true,
         carrier: 'GHN',
         code: 'CARRIER_API_REJECTED',
-        error: data?.message || `GHN từ chối tạo vận đơn (HTTP ${res.status}).`,
+        error: data?.message || `GHN rejected shipment creation (HTTP ${res.status}).`,
         raw: data,
       };
     } catch (err: any) {
@@ -1204,7 +1197,7 @@ export async function createCarrierShipment(
         configured: true,
         carrier: 'GHN',
         code: isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_NETWORK_ERROR',
-        error: `Lỗi kết nối GHN: ${err?.message || String(err)}`,
+        error: `GHN connection error: ${err?.message || String(err)}`,
       };
     }
   }
@@ -1216,14 +1209,14 @@ export async function createCarrierShipment(
       configured: false,
       carrier: 'VTP',
       code: 'MISSING_CARRIER_TOKEN',
-      error: 'Chưa cấu hình Viettel Post API Token. Vui lòng cập nhật tại Quản Trị > Cấu Hình API Vận Chuyển hoặc Cloudflare Secrets.',
+      error: 'Viettel Post API Token is not configured. Update it in Admin > Shipping API Settings or Cloudflare Secrets.',
     };
   }
   try {
     const senderFullAddress = [creds.senderAddress, creds.senderWard, creds.senderDistrict, creds.senderProvince]
       .map((s) => String(s || '').trim())
       .filter(Boolean)
-      .join(', ') || 'Cầu Giấy, Hà Nội';
+      .join(', ') || 'Cau Giay, Ha Noi';
     const receiverFullAddress = [input.destinationAddress, input.ward, input.district, input.province || resolvedDest.name]
       .map((s) => String(s || '').trim())
       .filter((s, idx, arr) => Boolean(s) && (idx === 0 || !arr[0].toLowerCase().includes(s.toLowerCase())))
@@ -1272,7 +1265,7 @@ export async function createCarrierShipment(
       configured: true,
       carrier: 'VTP',
       code: 'CARRIER_API_REJECTED',
-      error: data?.message || `Viettel Post từ chối tạo vận đơn (HTTP ${res.status}).`,
+      error: data?.message || `Viettel Post rejected shipment creation (HTTP ${res.status}).`,
       raw: data,
     };
   } catch (err: any) {
@@ -1285,7 +1278,7 @@ export async function createCarrierShipment(
       configured: true,
       carrier: 'VTP',
       code: isTimeout ? 'CARRIER_TIMEOUT' : 'CARRIER_NETWORK_ERROR',
-      error: `Lỗi kết nối Viettel Post: ${err?.message || String(err)}`,
+      error: `Viettel Post connection error: ${err?.message || String(err)}`,
     };
   }
 }
@@ -1314,9 +1307,9 @@ export async function pingConfiguredShippingCarriers(
         env,
         {
           carrier,
-          province: 'Hà Nội',
-          district: 'Cầu Giấy',
-          ward: 'Dịch Vọng',
+          province: 'Ha Noi',
+          district: 'Cau Giay',
+          ward: 'Dich Vong',
           toDistrictId: 1485,
           toWardCode: '1A0607',
           weightGrams: 500,
@@ -1329,8 +1322,8 @@ export async function pingConfiguredShippingCarriers(
         carrier,
         ok,
         statusText: ok
-          ? `${carrier}: OK (cước mẫu ${Number(feeRes.payload.fee || 0).toLocaleString('vi-VN')}đ)`
-          : `${carrier}: ${feeRes.payload?.error || 'Lỗi xác thực token'}`,
+          ? `${carrier}: OK (sample fee ${Number(feeRes.payload.fee || 0).toLocaleString('en-US')} VND)`
+          : `${carrier}: ${feeRes.payload?.error || 'Token authentication error'}`,
       };
     })
   );

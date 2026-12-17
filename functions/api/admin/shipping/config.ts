@@ -70,7 +70,7 @@ function buildPublicView(creds: Awaited<ReturnType<typeof resolveShippingCredent
 
 /**
  * GET /api/admin/shipping/config
- * Trả về cấu hình hãng vận chuyển (đã che mặt nạ token) + trạng thái plug-and-play
+ * Return shipping carrier configuration (tokens masked) + plug-and-play status
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -81,7 +81,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị Vận Chuyển (SHIPPING_FULL).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Shipping administrator permission required (SHIPPING_FULL).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -99,7 +99,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi tải cấu hình vận chuyển.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load shipping configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -107,7 +107,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/shipping/config
- * Mã hóa AES-256-GCM (Rule 10.2 Fail-Closed) và lưu cấu hình GHTK / GHN / Viettel Post vào D1
+ * Encrypt with AES-256-GCM (Rule 10.2 Fail-Closed) and store GHTK / GHN / Viettel Post config in D1
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -118,7 +118,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CARRIER_API_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị Cấu Hình Hãng Vận Chuyển (CARRIER_API_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Carrier API configuration permission required (CARRIER_API_MANAGE).' }),
         { status: auth.statusCode || 403, headers: CORS_HEADERS }
       );
     }
@@ -146,7 +146,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã mã hóa và lưu cấu hình hãng vận chuyển vào Cloudflare D1 thành công.',
+        message: 'Encrypted and saved shipping carrier configuration to Cloudflare D1 successfully.',
         config: buildPublicView(updated, 'https://universal-mall-shop.pages.dev'),
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -159,7 +159,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi lưu cấu hình vận chuyển.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save shipping configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

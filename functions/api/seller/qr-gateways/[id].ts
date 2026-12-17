@@ -1,8 +1,8 @@
 /**
- * Seller Universal QR Gateway Item API — PUT / POST / DELETE /api/seller/qr-gateways/:id (Chặng 8.3)
- * - Chỉ cho phép phiên Web của Chủ gian hàng (chặn wcg_sk_* -> 403 INTERACTIVE_SESSION_REQUIRED).
- * - Chặn sửa/xóa khi admin_locked = 1.
- * - Hỗ trợ POST action='approve-intent' | 'reject-intent' cho MANUAL_REVIEW / LATE_PAID_REVIEW / UNDERPAID.
+ * Seller Universal QR Gateway Item API — PUT / POST / DELETE /api/seller/qr-gateways/:id (Phase 8.3)
+ * - Only allows the Store Owner interactive web session (blocks wcg_sk_* -> 403 INTERACTIVE_SESSION_REQUIRED).
+ * - Blocks editing/deletion when admin_locked = 1.
+ * - Supports POST action='approve-intent' | 'reject-intent' for MANUAL_REVIEW / LATE_PAID_REVIEW / UNDERPAID.
  */
 import { SellerGatewayConfigError } from '../../../services/seller_gateway_shared';
 import {
@@ -43,7 +43,7 @@ async function requireInteractiveOwner(request: Request, env: Env) {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập phiên Web Chủ gian hàng.',
+          error: auth.error || 'Please sign in via the Store Owner web session.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       ),
@@ -56,7 +56,7 @@ async function requireInteractiveOwner(request: Request, env: Env) {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'INTERACTIVE_SESSION_REQUIRED: Chỉ phiên Web của Chủ gian hàng mới được thao tác trên cổng Universal QR.',
+          error: 'INTERACTIVE_SESSION_REQUIRED: Only the Store Owner interactive web session can manage Universal QR gateways.',
         }),
         { status: 403, headers: CORS_HEADERS }
       ),
@@ -79,7 +79,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy cổng thanh toán QR.' }),
+        JSON.stringify({ success: false, error: 'QR payment gateway not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -88,7 +88,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_ADMIN_LOCKED',
-          error: `Cổng thanh toán đã bị Quản trị Sàn khóa (${existing.admin_lock_reason || 'Liên hệ CSKH'}).`,
+          error: `Payment gateway has been locked by Platform Admin (${existing.admin_lock_reason || 'Contact Support'}).`,
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -96,7 +96,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     const body = (await request.json().catch(() => null)) as any;
     if (!body || typeof body !== 'object') {
-      return new Response(JSON.stringify({ success: false, error: 'Payload không hợp lệ.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Invalid payload.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const existingPub = (() => {
@@ -158,7 +158,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật cổng thanh toán QR.',
+        message: 'QR payment gateway updated.',
         gateway: updated ? serializeSellerQrGatewayPublic(updated, new URL(request.url).origin) : null,
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -171,7 +171,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật cổng QR.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to update QR gateway.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -190,11 +190,11 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .first<SellerQrGatewayRow>();
 
     if (!existing) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy cổng thanh toán QR.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'QR payment gateway not found.' }), { status: 404, headers: CORS_HEADERS });
     }
     if (Number(existing.admin_locked || 0) === 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'GATEWAY_ADMIN_LOCKED', error: 'Không thể xóa cổng đang bị Quản trị Sàn khóa.' }),
+        JSON.stringify({ success: false, code: 'GATEWAY_ADMIN_LOCKED', error: 'Cannot delete a gateway locked by Platform Admin.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -211,9 +211,9 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       details: { sellerId, provider_code: existing.provider_code, preset_code: existing.preset_code },
     });
 
-    return new Response(JSON.stringify({ success: true, message: 'Đã xóa cổng thanh toán QR.' }), { status: 200, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: true, message: 'QR payment gateway deleted.' }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa cổng QR.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to delete QR gateway.' }), { status: 500, headers: CORS_HEADERS });
   }
 };
 
@@ -232,7 +232,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if ((action !== 'approve-intent' && action !== 'reject-intent') || !intentId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Yêu cầu action (approve-intent | reject-intent) và intent_id.' }),
+        JSON.stringify({ success: false, error: 'Requires action (approve-intent | reject-intent) and intent_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -244,7 +244,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<SellerQrPaymentIntentRow>();
 
     if (!intent) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch QR cần duyệt.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'QR payment intent not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (action === 'reject-intent') {
@@ -261,13 +261,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         severity: 'INFO',
         details: { sellerId, parent_order_id: intent.parent_order_id, reason: String(body.reason || '') },
       });
-      return new Response(JSON.stringify({ success: true, status: 'CANCELLED', message: 'Đã từ chối phiên thanh toán QR.' }), { status: 200, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: true, status: 'CANCELLED', message: 'QR payment intent rejected.' }), { status: 200, headers: CORS_HEADERS });
     }
 
     // approve-intent: settle atomically
     if (!['MANUAL_REVIEW', 'PENDING', 'LATE_PAID_REVIEW', 'UNDERPAID'].includes(intent.status)) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không thể duyệt giao dịch đang ở trạng thái ${intent.status}.` }),
+        JSON.stringify({ success: false, error: `Cannot approve intent currently in status ${intent.status}.` }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -285,7 +285,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INTENT_CONCURRENT_MODIFIED',
-            error: 'Phiên thanh toán QR vừa được xử lý đồng thời bởi yêu cầu khác.',
+            error: 'QR payment intent was processed concurrently by another request.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -311,7 +311,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           code: 'NO_SETTLEABLE_ORDERS',
           settled: false,
           settled_count: 0,
-          error: 'Không còn đơn hàng hợp lệ để bàn giao (đơn đã tất toán, bị hủy hoặc không thể khôi phục).',
+          error: 'No valid order remaining to fulfill (already settled, cancelled, or unrecoverable).',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -331,11 +331,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         status: 'PAID',
         settled: settleRes.settled,
         settled_count: settleRes.outcome?.settledCount || 0,
-        message: 'Đã xác nhận nhận tiền và bàn giao đơn hàng thành công.',
+        message: 'Payment receipt confirmed and order fulfilled successfully.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi duyệt giao dịch QR.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to approve QR payment intent.' }), { status: 500, headers: CORS_HEADERS });
   }
 };

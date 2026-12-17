@@ -88,7 +88,7 @@ async function resolveOptionalMember(
     }
   }
   const roleUpper = String(member?.role || '').toUpperCase();
-  // Khóa API cá nhân (wcg_ai_usr_*) TUYỆT ĐỐI KHÔNG được kế thừa cờ isAdmin từ tài khoản chủ sở hữu
+  // Personal API keys (wcg_ai_usr_*) MUST NEVER inherit the isAdmin flag from the owner account
   if (!isUserApiKeyAuth && (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN')) {
     return { member, isAdmin: true };
   }
@@ -111,7 +111,7 @@ async function requireMember(
         {
           success: false,
           error_code: 'UNAUTHORIZED',
-          error: auth.error || 'Vui lòng đăng nhập tài khoản hợp lệ để thực hiện thao tác này.',
+          error: auth.error || 'Please sign in with a valid account to perform this action.',
         },
         401
       ),
@@ -135,14 +135,14 @@ async function handlePeerMediaUpload(request: Request, env: PeerMarketEnv): Prom
   const config = await getPeerMarketConfig(env.DB);
   if (!config.enabled || !config.allow_create) {
     return peerJson(
-      { success: false, error_code: 'PEER_MARKET_CREATE_PAUSED', error: 'Tính năng tải ảnh tin Mua bán trực tiếp đang tạm tắt.' },
+      { success: false, error_code: 'PEER_MARKET_CREATE_PAUSED', error: 'Direct marketplace listing image upload is temporarily paused.' },
       403
     );
   }
   const pilot = await resolvePilotSellerForMember(env.DB, auth.member.id, config);
   if (!pilot.eligible) {
     return peerJson(
-      { success: false, error_code: 'PEER_MARKET_PILOT_ONLY', error: 'Tài khoản chưa thuộc danh sách người bán thí điểm.' },
+      { success: false, error_code: 'PEER_MARKET_PILOT_ONLY', error: 'Account is not on the pilot seller allowlist.' },
       403
     );
   }
@@ -166,40 +166,40 @@ async function handlePeerMediaUpload(request: Request, env: PeerMarketEnv): Prom
     try {
       inputBytes = base64ToUint8(rawDataUrl);
     } catch {
-      return peerJson({ success: false, error_code: 'INVALID_IMAGE_BASE64', error: 'Dữ liệu ảnh Base64 không hợp lệ.' }, 400);
+      return peerJson({ success: false, error_code: 'INVALID_IMAGE_BASE64', error: 'Invalid Base64 image data.' }, 400);
     }
     if (inputBytes.byteLength > MAX_RAW_INPUT_BYTES) {
-      return peerJson({ success: false, error_code: 'IMAGE_TOO_LARGE', error: 'Kích thước ảnh gốc vượt quá 5 MB.' }, 400);
+      return peerJson({ success: false, error_code: 'IMAGE_TOO_LARGE', error: 'Original image size exceeds 5 MB.' }, 400);
     }
   } else if (externalUrl) {
     if (!isSafeExternalUrl(externalUrl)) {
-      return peerJson({ success: false, error_code: 'UNSAFE_IMAGE_URL', error: 'URL ảnh bị chặn bảo mật SSRF.' }, 400);
+      return peerJson({ success: false, error_code: 'UNSAFE_IMAGE_URL', error: 'Image URL blocked by SSRF security policy.' }, 400);
     }
     try {
       const u = new URL(externalUrl);
       const dns = await resolveAndValidateHostDns(u.hostname);
       if (!dns.ok) {
-        return peerJson({ success: false, error_code: 'UNSAFE_IMAGE_URL', error: dns.error || 'Tên miền ảnh ngoài không hợp lệ.' }, 400);
+        return peerJson({ success: false, error_code: 'UNSAFE_IMAGE_URL', error: dns.error || 'Invalid external image domain.' }, 400);
       }
       const res = await fetch(externalUrl, { redirect: 'manual', signal: AbortSignal.timeout(8000) });
       if (!res.ok) {
-        return peerJson({ success: false, error_code: 'IMAGE_FETCH_FAILED', error: `Không thể tải ảnh từ URL (HTTP ${res.status}).` }, 400);
+        return peerJson({ success: false, error_code: 'IMAGE_FETCH_FAILED', error: `Unable to fetch image from URL (HTTP ${res.status}).` }, 400);
       }
       const ab = await res.arrayBuffer();
       if (ab.byteLength > MAX_RAW_INPUT_BYTES) {
-        return peerJson({ success: false, error_code: 'IMAGE_TOO_LARGE', error: 'Ảnh tải về vượt quá giới hạn 5 MB.' }, 400);
+        return peerJson({ success: false, error_code: 'IMAGE_TOO_LARGE', error: 'Downloaded image exceeds the 5 MB limit.' }, 400);
       }
       inputBytes = new Uint8Array(ab);
     } catch {
-      return peerJson({ success: false, error_code: 'IMAGE_FETCH_FAILED', error: 'Không thể tải ảnh từ đường dẫn cung cấp.' }, 400);
+      return peerJson({ success: false, error_code: 'IMAGE_FETCH_FAILED', error: 'Unable to fetch image from the provided URL.' }, 400);
     }
   } else {
-    return peerJson({ success: false, error_code: 'MISSING_IMAGE_DATA', error: 'Thiếu dữ liệu ảnh tải lên.' }, 400);
+    return peerJson({ success: false, error_code: 'MISSING_IMAGE_DATA', error: 'Missing uploaded image data.' }, 400);
   }
 
   const magic = validateImageMagicBytes(inputBytes);
   if (!magic) {
-    return peerJson({ success: false, error_code: 'INVALID_IMAGE_FORMAT', error: 'Định dạng tệp không phải ảnh hợp lệ.' }, 400);
+    return peerJson({ success: false, error_code: 'INVALID_IMAGE_FORMAT', error: 'File format is not a valid image.' }, 400);
   }
 
   let finalBytes = inputBytes;
@@ -232,7 +232,7 @@ async function handlePeerMediaUpload(request: Request, env: PeerMarketEnv): Prom
   }
 
   if (finalBytes.byteLength > MAX_FINAL_IMAGE_BYTES) {
-    return peerJson({ success: false, error_code: 'IMAGE_BUDGET_EXCEEDED', error: 'Ảnh sau khi nén vẫn vượt quá 350 KB.' }, 400);
+    return peerJson({ success: false, error_code: 'IMAGE_BUDGET_EXCEEDED', error: 'Compressed image still exceeds 350 KB.' }, 400);
   }
 
   const sha = await sha256Hex(finalBytes);
@@ -314,7 +314,7 @@ export async function handlePeerMarketRequest(
 
   try {
     if (!env.DB) {
-      return peerJson({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database chưa sẵn sàng.' }, 500);
+      return peerJson({ success: false, error_code: 'DB_UNAVAILABLE', error: 'D1 Database is not ready.' }, 500);
     }
 
     await ensurePeerMarketSchemaReady(env.DB);
@@ -441,7 +441,7 @@ export async function handlePeerMarketRequest(
     if (seg0 === 'offers' && seg1 && !seg2 && method === 'GET') {
       const { member, isAdmin } = await resolveOptionalMember(request, env);
       if (!member && !isAdmin) {
-        return peerJson({ success: false, error_code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập để xem đề nghị giá.' }, 401);
+        return peerJson({ success: false, error_code: 'UNAUTHORIZED', error: 'Please sign in to view price offers.' }, 401);
       }
       const res = await getPeerOfferCardStatus(env.DB, seg1, member?.id || '', isAdmin);
       return peerJson(res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error }, res.status);
@@ -470,7 +470,7 @@ export async function handlePeerMarketRequest(
       if (method !== 'GET') return new Response('Method Not Allowed', { status: 405 });
       const { member, isAdmin } = await resolveOptionalMember(request, env);
       if (!member && !isAdmin) {
-        return peerJson({ success: false, error_code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập để xem chi tiết giao dịch.' }, 401);
+        return peerJson({ success: false, error_code: 'UNAUTHORIZED', error: 'Please sign in to view transaction details.' }, 401);
       }
       const res = await getPeerTradeDetail(env.DB, seg1, member?.id || '', isAdmin);
       return peerJson(res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error }, res.status);
@@ -484,9 +484,9 @@ export async function handlePeerMarketRequest(
       return peerJson(res.ok ? { success: true, ...res.data } : { success: false, error_code: res.error_code, error: res.error }, res.status);
     }
 
-    return peerJson({ success: false, error_code: 'ENDPOINT_NOT_FOUND', error: 'Không tìm thấy API Mua bán trực tiếp.' }, 404);
+    return peerJson({ success: false, error_code: 'ENDPOINT_NOT_FOUND', error: 'Peer market API endpoint not found.' }, 404);
   } catch (err: any) {
     console.error('[PeerMarket API error]', err);
-    return peerJson({ success: false, error_code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi xử lý Mua bán trực tiếp.' }, 500);
+    return peerJson({ success: false, error_code: 'INTERNAL_ERROR', error: err?.message || 'Error processing peer market request.' }, 500);
   }
 }

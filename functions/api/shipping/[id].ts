@@ -58,7 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -69,7 +69,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'SHIPMENT_UNAUTHORIZED',
-          message: 'Vui lòng đăng nhập hoặc cung cấp khóa xác thực hợp lệ để tra cứu vận đơn.',
+          message: 'Please sign in or provide a valid auth key to track this shipment.',
           message_en: 'Authentication is required to inspect shipment details.',
         }),
         { status: 401, headers: CORS_HEADERS }
@@ -89,7 +89,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error_code: 'SHIPMENT_NOT_FOUND', message: 'Không tìm thấy thông tin vận đơn.' }),
+        JSON.stringify({ success: false, error_code: 'SHIPMENT_NOT_FOUND', message: 'Shipment not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -101,7 +101,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error_code: 'SHIPMENT_FORBIDDEN',
-            message: 'Bạn không có quyền truy cập vận đơn này.',
+            message: 'You do not have permission to access this shipment.',
             message_en: 'You do not have permission to access this shipment.',
           }),
           { status: 403, headers: CORS_HEADERS }
@@ -128,7 +128,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi tra cứu vận đơn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error looking up shipment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -145,7 +145,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -164,7 +164,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'ADMIN_UNAUTHORIZED',
-          message: 'Yêu cầu quyền Quản trị viên để xóa vận đơn thử nghiệm.',
+          message: 'Administrator permission is required to delete test shipments.',
         }),
         { status: adminCheck.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -188,7 +188,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'PRODUCTION_SHIPMENT_DELETE_FORBIDDEN',
-          message: 'Cấm xóa vĩnh viễn vận đơn thật trên hệ thống; chỉ cho phép dọn dữ liệu thử nghiệm tiền tố __TEST_VERIFY__ / test_verify_.',
+          message: 'Permanently deleting real shipments is prohibited; only test records prefixed with __TEST_VERIFY__ / test_verify_ may be removed.',
           message_en: 'Permanent deletion of production shipping records is forbidden; only __TEST_VERIFY__ / test_verify_ test artifacts may be deleted.',
         }),
         { status: 403, headers: CORS_HEADERS }
@@ -214,12 +214,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .catch(() => {});
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa vận đơn thử nghiệm thành công.' }),
+      JSON.stringify({ success: true, message: 'Test shipment deleted successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xóa vận đơn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting shipment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -227,7 +227,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
 /**
  * PATCH /api/shipping/:id
- * Cập nhật trạng thái và bổ sung bước tiến trình giao hàng (Timeline)
+ * Update shipment status and append delivery timeline step
  */
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -236,7 +236,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -262,8 +262,8 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           error_code: status === 401 ? 'SHIPMENT_UNAUTHORIZED' : 'SHIPPING_FORBIDDEN',
           message:
             status === 401
-              ? 'Vui lòng đăng nhập quản trị viên để cập nhật vận đơn.'
-              : 'Quyền truy cập bị từ chối (yêu cầu SHIPPING_FULL hoặc ORDERS_FULL).',
+              ? 'Please sign in as an administrator to update shipments.'
+              : 'Access denied (SHIPPING_FULL or ORDERS_FULL permission required).',
         }),
         { status, headers: CORS_HEADERS }
       );
@@ -281,7 +281,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy vận đơn để cập nhật.' }),
+        JSON.stringify({ success: false, message: 'Shipment not found for update.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -295,7 +295,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'INVALID_SHIPPING_STATUS',
-          message: `Trạng thái vận đơn "${newStatus}" không hợp lệ.`,
+          message: `Invalid shipment status "${newStatus}".`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -310,7 +310,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           success: false,
           error_code: 'SHIPPING_STATE_ADVANCED_BY_WEBHOOK',
           rollback_confirmed: true,
-          message: `Không thể ghi đè lùi trạng thái vận đơn từ ${existing.current_status} về ${newStatus}.`,
+          message: `Cannot roll back shipment status from ${existing.current_status} to ${newStatus}.`,
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -325,7 +325,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           success: false,
           error_code: 'ORDER_ALREADY_REFUNDED',
           rollback_confirmed: true,
-          message: 'Không thể cập nhật vận đơn của đơn hàng đã hoàn tiền (REFUNDED).',
+          message: 'Cannot update shipment for an already REFUNDED order.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -337,10 +337,10 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
 
     if (title || description) {
-      // Đánh dấu các bước cũ hoàn thành
+      // Mark previous timeline steps as completed
       timeline = timeline.map((step) => ({ ...step, current: false, completed: true }));
       timeline.push({
-        title: title || `Cập nhật trạng thái: ${newStatus}`,
+        title: title || `Status update: ${newStatus}`,
         description: description || '',
         location: location || '',
         timestamp: nowIso,
@@ -365,7 +365,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       `).bind(newStatus, JSON.stringify(timeline), nowIso, existing.id, prevUpdatedAt),
     ];
 
-    // Đồng bộ nguyên tử trong cùng 1 db.batch() sang bảng orders, seller_orders & system_settings lease (DELIVERED / CANCELLED / RETURNED)
+    // Atomically sync inside a single db.batch() to orders, seller_orders, and system_settings lease (DELIVERED / CANCELLED / RETURNED)
     if (newStatus === 'DELIVERED') {
       patchStmts.push(
         env.DB.prepare(`
@@ -496,7 +496,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
             success: false,
             error_code: 'SHIPPING_STATE_ADVANCED_BY_WEBHOOK',
             rollback_confirmed: true,
-            message: 'Vận đơn vừa được cập nhật đồng thời từ nguồn khác; giao dịch đã hoàn tác an toàn.',
+            message: 'Shipment was updated concurrently from another source; transaction rolled back safely.',
             message_en: 'Shipment was concurrently updated by another source; update safely rolled back.',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -507,7 +507,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           success: false,
           error_code: 'SHIPPING_PATCH_ATOMIC_FAILED',
           rollback_confirmed: true,
-          message: msg || 'Lỗi đồng bộ trạng thái vận đơn nguyên tử.',
+          message: msg || 'Error during atomic shipment status sync.',
         }),
         { status: 500, headers: CORS_HEADERS }
       );
@@ -516,14 +516,14 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Cập nhật hành trình vận đơn thành công!',
+        message: 'Shipment timeline updated successfully!',
         data: { id: existing.id, current_status: newStatus, timeline },
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi cập nhật vận đơn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating shipment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

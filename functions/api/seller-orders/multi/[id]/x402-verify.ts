@@ -32,10 +32,10 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller-orders/multi/:id/x402-verify
- * - ISSUE-424: Auth 401/403 trước mọi kiểm tra cấu hình/nghiệp vụ.
- * - Nếu thiếu tx_hash / X-PAYMENT: trả HTTP 402 kèm x402 challenge trỏ thẳng ví gateway_payee_seller_id.
- * - Nếu chưa đủ confirm on-chain: trả HTTP 202 CONFIRMING_ONCHAIN + Retry-After: 3.
- * - Nếu finality + khớp ví + số tiền: khóa unique tx_hash nguyên tử & nhả mã qua settleDirectGatewayOrders.
+ * - ISSUE-424: Enforce 401/403 authentication before any config or business logic checks.
+ * - If tx_hash / X-PAYMENT is missing: return HTTP 402 with an x402 challenge pointing directly to gateway_payee_seller_id's wallet.
+ * - If on-chain confirmations are insufficient: return HTTP 202 CONFIRMING_ONCHAIN + Retry-After: 3.
+ * - On finality + matching wallet + amount: atomically lock unique tx_hash and deliver codes via settleDirectGatewayOrders.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { params, request, env } = context;
@@ -45,13 +45,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để xác minh thanh toán x402.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to verify x402 payment.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
     if (!orderId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng.' }),
+        JSON.stringify({ success: false, error: 'Missing order ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -66,13 +66,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
     if (!parentOrder) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng.' }),
+        JSON.stringify({ success: false, error: 'Order not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
     if (String(parentOrder.buyer_member_id || '') !== String(auth.member.id)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn không có quyền xác minh đơn hàng này.' }),
+        JSON.stringify({ success: false, error: 'You do not have permission to verify this order.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ORDER_PAYMENT_IN_PROGRESS',
-          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, vui lòng đợi hoàn tất trước khi xác minh X402.',
+          error: 'This order is currently being paid via Core Wallet; please wait for completion before verifying X402.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -92,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PLATFORM_VOUCHER_CORE_ONLY',
-          error: 'Đơn hàng có áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core, không hỗ trợ cổng X402_DIRECT.',
+          error: 'Orders using a Platform Voucher can only be paid via Core Wallet and do not support X402_DIRECT.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -116,7 +116,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const pendingOrders = pendingRes.results || [];
     if (pendingOrders.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, code: 'NO_PENDING_SHOP_ITEMS', error: 'Đơn hàng không còn mục chờ thanh toán.' }),
+        JSON.stringify({ success: false, code: 'NO_PENDING_SHOP_ITEMS', error: 'This order has no remaining pending items.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -126,7 +126,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
     if (distinctPayees.length > 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'SELLER_ID_REQUIRED', error: 'Vui lòng chỉ định seller_id cho nhóm thanh toán x402.' }),
+        JSON.stringify({ success: false, code: 'SELLER_ID_REQUIRED', error: 'Please specify seller_id for the x402 payment group.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -145,7 +145,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_WHOLESALE_NOT_RESERVED',
-            error: 'Đơn liên shop chưa khóa đủ vốn sỉ Ví Core; vui lòng khởi tạo lại phiên X402 qua gateway-init.',
+            error: 'Inter-shop order has not locked sufficient Core Wallet wholesale funds; please re-initialize the X402 session via gateway-init.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -167,7 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: elig.reason || 'X402_DIRECT_NOT_ENABLED',
-          error: 'Gian hàng chưa kích hoạt cổng thanh toán Non-Custodial X402_DIRECT.',
+          error: 'This store has not enabled the Non-Custodial X402_DIRECT payment gateway.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -206,7 +206,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'X402_NETWORK_MISMATCH',
-            error: `Mạng thanh toán (${String(declaredNetworkRaw)}) không khớp cấu hình ${network} của gian hàng.`,
+            error: `Payment network (${String(declaredNetworkRaw)}) does not match the store's configured ${network}.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -219,7 +219,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'X402_CHAIN_MISMATCH',
-            error: `Chain ID (${String(declaredChainIdRaw)}) không khớp mạng ${network} (chainId ${expectedSpec.chainId}).`,
+            error: `Chain ID (${String(declaredChainIdRaw)}) does not match network ${network} (chainId ${expectedSpec.chainId}).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -240,7 +240,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PAYMENT_REQUIRED',
-          error: 'Yêu cầu thanh toán trực tiếp qua X402_DIRECT tới ví người bán.',
+          error: 'Direct payment via X402_DIRECT to the seller wallet is required.',
           x402: challenge,
         }),
         {
@@ -293,7 +293,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xác minh thanh toán X402_DIRECT.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to verify X402_DIRECT payment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

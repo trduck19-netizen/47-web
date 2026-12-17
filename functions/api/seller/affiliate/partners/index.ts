@@ -14,21 +14,21 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/seller/affiliate/partners
- * NCC xem danh sách shop đang bán lại sản phẩm của mình (Nhóm 1)
- * (Tên shop, số sản phẩm đang gán, doanh thu từ shop đó)
+ * Supplier lists stores currently reselling their products (Group 1)
+ * (Store name, linked product count, and attributed revenue)
  */
 export async function onRequestGet(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const supplier = auth.seller;
@@ -86,6 +86,6 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       partners
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy danh sách đối tác.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to fetch partner list.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

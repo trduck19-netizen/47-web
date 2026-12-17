@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. API_KEYS_FULL permission required.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -51,7 +51,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi tải danh sách API keys.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading API keys list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -63,7 +63,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -71,7 +71,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. API_KEYS_FULL permission required.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!key_name || typeof key_name !== 'string' || !key_name.trim()) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng đặt tên cho khóa API (ví dụ: Pine AI Agent).' }),
+        JSON.stringify({ success: false, message: 'Please provide a name for the API key (e.g., Pine AI Agent).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const isRequestedMaster = ['FULL', 'ADMIN_FULL', '*', 'SUPER_ADMIN', 'ALL'].includes(requestedScope);
     if ((isRequestedMaster || containsTier0RestrictedScope(requestedScope)) && !hasSuperAdminPrivilege(adminCheck)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Chỉ SUPER_ADMIN hoặc Master Key mới có quyền tạo khóa Tier-0 / ADMIN_FULL.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Only SUPER_ADMIN or Master Key may create Tier-0 / ADMIN_FULL keys.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo khóa API thành công! Khóa chỉ hiển thị một lần duy nhất, vui lòng lưu lại cẩn thận.',
+        message: 'API key created successfully! The key is shown once only — please store it securely.',
         rawKey,
         key: {
           id,
@@ -138,7 +138,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo khóa API.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating API key.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -150,7 +150,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -158,7 +158,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. API_KEYS_FULL permission required.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -168,7 +168,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu id khóa API.' }),
+        JSON.stringify({ success: false, message: 'Missing API key id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -181,7 +181,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       (targetRow && containsTier0RestrictedScope(targetRow.scope));
     if (isTargetPrivileged && !hasSuperAdminPrivilege(adminCheck)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Chỉ SUPER_ADMIN mới có quyền thay đổi trạng thái khóa Tier-0 / ADMIN_FULL / Master Key.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Only SUPER_ADMIN may change status of Tier-0 / ADMIN_FULL / Master Key.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -191,12 +191,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       .run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Cập nhật trạng thái khóa API thành công!' }),
+      JSON.stringify({ success: true, message: 'API key status updated successfully!' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi cập nhật khóa API.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating API key.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -208,7 +208,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -216,7 +216,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. API_KEYS_FULL permission required.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -226,7 +226,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu id khóa API cần xóa.' }),
+        JSON.stringify({ success: false, message: 'Missing API key id to delete.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -239,7 +239,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       (targetRow && containsTier0RestrictedScope(targetRow.scope));
     if (isTargetPrivileged && !hasSuperAdminPrivilege(adminCheck)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Chỉ SUPER_ADMIN mới có quyền xóa khóa Tier-0 / ADMIN_FULL / Master Key.' }),
+        JSON.stringify({ success: false, code: 'FORBIDDEN_TIER0_SCOPE', message: 'Only SUPER_ADMIN may delete Tier-0 / ADMIN_FULL / Master Key.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -247,12 +247,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('DELETE FROM mission_ai_api_keys WHERE id = ?').bind(id).run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Xóa khóa API thành công!' }),
+      JSON.stringify({ success: true, message: 'API key deleted successfully!' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa khóa API.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting API key.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

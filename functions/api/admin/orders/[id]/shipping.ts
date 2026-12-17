@@ -96,7 +96,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error_code: 'SHIPPING_READ_ERROR',
-        error: 'Lỗi đọc trạng thái vận đơn: ' + String(err?.message || err),
+        error: 'Failed to read shipment status: ' + String(err?.message || err),
       }),
       { status: 500, headers: CORS_HEADERS }
     );
@@ -180,7 +180,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error_code: 'SHIPPING_SERVER_ERROR',
-        error: 'Lỗi máy chủ khi lưu vận đơn: ' + String(err?.message || err),
+        error: 'Server error while saving shipment details: ' + String(err?.message || err),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

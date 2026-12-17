@@ -1,5 +1,5 @@
--- Migration 0099: Chặng 5 Đợt 5.1 — Cloudflare R2 Digital File Releases & Buyer Download Grants
--- Tuân thủ ISSUE-410: tách CREATE INDEX độc lập, tương thích ngược hoàn toàn ($0 optional binding).
+-- Migration 0099: Phase 5 Wave 5.1 — Cloudflare R2 Digital File Releases & Buyer Download Grants
+-- Follows ISSUE-410: keep CREATE INDEX statements separate, 100% backward compatible ($0 optional binding).
 
 CREATE TABLE IF NOT EXISTS seller_product_releases (
   id TEXT PRIMARY KEY,

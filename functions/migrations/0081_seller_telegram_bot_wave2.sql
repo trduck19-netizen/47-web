@@ -1,7 +1,7 @@
 -- Migration 0081: Seller Telegram Bot Wave 2
 -- 1. Per-chat D1 sliding-window rate limit columns on seller_telegram_customers (§4(d))
 -- 2. Owner in-chat stock import session table seller_telegram_owner_sessions (Wave 2.2: /stock & /stock_block)
--- 3. Out-of-stock buyer restock watch table seller_telegram_stock_watches (Wave 2.3: "Báo tôi khi có hàng")
+-- 3. Out-of-stock buyer restock watch table seller_telegram_stock_watches (Wave 2.3: "Notify me when back in stock")
 
 ALTER TABLE seller_telegram_customers ADD COLUMN rate_window_started_at TEXT DEFAULT NULL;
 ALTER TABLE seller_telegram_customers ADD COLUMN rate_window_count INTEGER NOT NULL DEFAULT 0;

@@ -65,7 +65,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const fallback: Record<string, string> = {
     version: 'v2.0',
     effectiveDate: '2026-12-05',
-    lastUpdatedLabelVi: 'Tháng 12, 2026',
+    lastUpdatedLabelVi: 'December 2026',
     lastUpdatedLabelEn: 'December 2026',
     title: '',
     content: '',

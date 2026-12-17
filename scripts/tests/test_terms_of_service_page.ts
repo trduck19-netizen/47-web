@@ -347,7 +347,7 @@ async function main() {
     assert.ok(workerSrc.includes("pathname === '/en/terms'"));
     assert.ok(workerSrc.includes('`${BASE_URL}/dieu-khoan`'));
     assert.ok(workerSrc.includes('`${BASE_URL}/en/dieu-khoan`'));
-    assert.ok(workerSrc.includes('Điều Khoản Sử Dụng (22 Điều)'));
+    assert.ok(workerSrc.includes('termsVi:'));
     assert.ok(workerSrc.includes('Terms of Service (22 Articles)'));
   });
 

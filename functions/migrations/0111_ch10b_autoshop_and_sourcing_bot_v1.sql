@@ -1,4 +1,4 @@
--- Migration 0111: Chặng 10B — Auto-Shop Anti-Spam Onboarding Logs & Bot Telegram API Sourcing -> /api/mcp/seller
+-- Migration 0111: Phase 10B — Auto-Shop Anti-Spam Onboarding Logs & Telegram Sourcing Bot API -> /api/mcp/seller
 -- Verified PASS on node:sqlite & Cloudflare D1 (ISSUE-410 compliant, ISO-8601 UTC TEXT timestamps, 0 breaking changes)
 
 CREATE TABLE IF NOT EXISTS seller_sourcing_configs (

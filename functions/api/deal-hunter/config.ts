@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: rate.code,
-          error: 'Tần suất truy cập cấu hình vượt ngưỡng cho phép. Vui lòng thử lại sau.',
+          error: 'Config access rate limit exceeded. Please try again later.',
           retry_after: rate.retryAfter,
         }),
         {
@@ -148,7 +148,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi đọc cấu hình Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Error loading Deal Hunter configuration.' }),
       { status: 500, headers: HEADERS }
     );
   }

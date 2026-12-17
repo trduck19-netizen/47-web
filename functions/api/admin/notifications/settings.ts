@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/notifications/settings
- * Lấy cấu hình email & thông báo hệ thống từ khóa SSOT wcg_email_provider_config_v1 (+ Env Secrets + fallback đọc 3 khóa cũ)
+ * Retrieve email & notification settings from SSOT key wcg_email_provider_config_v1 (+ Env Secrets + 3 legacy key fallbacks)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -40,7 +40,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền NOTIFICATIONS_FULL.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'NOTIFICATIONS_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -81,7 +81,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error.message || 'Lỗi lấy cấu hình email.' }),
+      JSON.stringify({ success: false, message: error.message || 'Failed to load email settings.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -89,7 +89,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/notifications/settings
- * Cập nhật cấu hình email & thông báo hệ thống vào khóa SSOT wcg_email_provider_config_v1
+ * Update email & notification settings in SSOT key wcg_email_provider_config_v1
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -97,7 +97,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -105,7 +105,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền NOTIFICATIONS_FULL.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'NOTIFICATIONS_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -116,7 +116,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const allowExplicitOverride =
       String(env.ALLOW_LEGACY_EMAIL_SENDER || '').trim().toLowerCase() === 'true';
 
-    // Đọc unified config hiện tại (+ fallback đọc tương thích 3 khóa cũ)
+    // Read current unified config (+ legacy 3-key compatibility fallback)
     const unifiedRow = await env.DB.prepare(
       'SELECT value FROM system_settings WHERE key = ? LIMIT 1'
     ).bind(UNIFIED_EMAIL_CONFIG_KEY).first<{ value: string }>().catch(() => null);
@@ -150,7 +150,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'INVALID_SENDER_EMAIL',
-              message: 'Địa chỉ email người gửi không hợp lệ hoặc sử dụng tên miền chưa xác minh (webcodegame.vn / codegame.shop / .pages.dev).',
+              message: 'Sender email address is invalid or uses an unverified domain (webcodegame.vn / codegame.shop / .pages.dev).',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -173,7 +173,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'INVALID_REPLY_TO_EMAIL',
-              message: 'Địa chỉ reply_to không hợp lệ hoặc sử dụng tên miền chưa xác minh.',
+              message: 'reply_to address is invalid or uses an unverified domain.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -299,7 +299,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Cập nhật cấu hình email thông báo thành công.',
+        message: 'Updated email notification settings successfully.',
         data: {
           provider: nextProvider,
           sender_name: nextSenderName,
@@ -320,7 +320,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error.message || 'Lỗi lưu cấu hình email.' }),
+      JSON.stringify({ success: false, message: error.message || 'Failed to save email settings.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

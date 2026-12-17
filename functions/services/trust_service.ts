@@ -474,7 +474,7 @@ export async function evaluatePostpaidTrustEligibility(
       tier,
       activeOverdueCount,
       code: 'POSTPAID_TRUST_THRESHOLD_REQUIRED',
-      error: `Tài khoản đang có ${activeOverdueCount} gói thu tiền theo ngày quá hạn chưa thanh toán, tạm khóa mua mới chế độ Dùng trước - Trả sau (vui lòng thanh toán kỳ nợ hoặc chọn Trả trước).`,
+      error: `Account has ${activeOverdueCount} overdue daily-billing subscription(s). Postpaid purchases are temporarily locked (please settle overdue invoices or select Prepaid).`,
     };
   }
 
@@ -485,7 +485,7 @@ export async function evaluatePostpaidTrustEligibility(
       tier,
       activeOverdueCount: 0,
       code: 'POSTPAID_TRUST_THRESHOLD_REQUIRED',
-      error: `Điểm uy tín hiện tại (${trustScore}/100) chưa đạt ngưỡng tối thiểu ${POSTPAID_MIN_TRUST_SCORE}/100 cho chế độ Dùng trước - Trả sau. Vui lòng dùng chế độ Trả trước hoặc hoàn tất thêm đơn sạch.`,
+      error: `Current trust score (${trustScore}/100) is below the minimum ${POSTPAID_MIN_TRUST_SCORE}/100 required for Postpaid mode. Please use Prepaid mode or complete more clean orders.`,
     };
   }
 
@@ -631,11 +631,11 @@ export async function adminAdjustTrustScore(
     return {
       ok: false,
       httpStatus: 400,
-      error: `Mức điều chỉnh điểm phải nằm trong [${ADMIN_ADJUST_MIN_DELTA}, ${ADMIN_ADJUST_MAX_DELTA}] và khác 0.`,
+      error: `Trust score delta must be within [${ADMIN_ADJUST_MIN_DELTA}, ${ADMIN_ADJUST_MAX_DELTA}] and non-zero.`,
     };
   }
   if (cleanReason.length < 3) {
-    return { ok: false, httpStatus: 400, error: 'Vui lòng nhập lý do điều chỉnh uy tín tối thiểu 3 ký tự.' };
+    return { ok: false, httpStatus: 400, error: 'Please enter a trust score adjustment reason of at least 3 characters.' };
   }
 
   const res = await applyTrustScoreChange(db, {
@@ -650,7 +650,7 @@ export async function adminAdjustTrustScore(
   });
 
   if (res.notFound) {
-    return { ok: false, httpStatus: 404, error: 'Không tìm thấy đối tượng cần điều chỉnh điểm uy tín.' };
+    return { ok: false, httpStatus: 404, error: 'Target entity for trust score adjustment not found.' };
   }
 
   return {

@@ -1,9 +1,9 @@
 /**
- * WebAuthn Passkeys Service (Chặng 3 Đợt 3.2)
- * - 100% Web Crypto API thuần (0 thư viện ngoài)
- * - Hỗ trợ ES256 (ECDSA P-256, alg -7) và RS256 (RSASSA-PKCS1-v1_5 SHA-256, alg -257)
- * - Single-use challenge CAS chống replay trong bảng webauthn_challenges
- * - Cấm tuyệt đối passwordless Passkey login đối với vai trò ADMIN / SUPER_ADMIN / OWNER_MASTER
+ * WebAuthn Passkeys Service (Phase 3 Wave 3.2)
+ * - 100% pure Web Crypto API (0 external dependencies)
+ * - Supports ES256 (ECDSA P-256, alg -7) and RS256 (RSASSA-PKCS1-v1_5 SHA-256, alg -257)
+ * - Single-use CAS challenge replay protection in webauthn_challenges table
+ * - Strictly prohibits passwordless Passkey login for ADMIN / SUPER_ADMIN / OWNER_MASTER roles
  */
 
 export const BLOCKED_PASSKEY_ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'OWNER_MASTER']);

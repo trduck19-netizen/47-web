@@ -84,7 +84,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được xem cấu hình SePay riêng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can view Direct SePay settings.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -134,7 +134,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình SePay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store SePay configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -150,7 +150,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...((storeAuth.code || storeAuth.errorCode) ? { code: storeAuth.code || storeAuth.errorCode } : {}),
-          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cập nhật cấu hình SePay riêng.',
+          error: storeAuth.error || 'Only the store owner can update Direct SePay settings.',
         }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
@@ -162,7 +162,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để cấu hình cổng thanh toán.',
+          error: expCheck.error || 'Store subscription has expired. Please renew to configure payment gateways.',
           error_en: expCheck.error_en,
         }),
         { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -170,7 +170,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
     if (seller.status !== 'ACTIVE' && seller.status !== 'TRIAL' && seller.status !== 'DORMANT') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng cần ở trạng thái đang hoạt động (DORMANT, TRIAL hoặc ACTIVE) để cấu hình SePay riêng.' }),
+        JSON.stringify({ success: false, error: 'Store must be in DORMANT, TRIAL, or ACTIVE status to configure Direct SePay.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -184,7 +184,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Cổng SePay riêng của gian hàng đang bị Quản trị viên tạm khóa${existing.admin_lock_reason ? `: ${existing.admin_lock_reason}` : ''}.`,
+          error: `Store Direct SePay gateway is currently locked by an Administrator${existing.admin_lock_reason ? `: ${existing.admin_lock_reason}` : ''}.`,
           code: 'ADMIN_LOCKED',
         }),
         { status: 403, headers: CORS_HEADERS }
@@ -201,7 +201,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Vui lòng điền đầy đủ Ngân hàng, Số tài khoản và Tên chủ tài khoản trước khi bật SePay riêng.',
+          error: 'Please enter Bank Name, Account Number, and Account Holder Name before enabling Direct SePay.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -238,7 +238,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'RISK_REVIEW_LOCKED_IDENTIFIERS',
-            error: 'Không thể thay đổi STK ngân hàng SePay khi gian hàng đang bị chặn rủi ro hoặc đang chờ Quản trị viên xét duyệt.',
+            error: 'Cannot change the SePay bank account while the store is risk-blocked or pending Administrator review.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -256,7 +256,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Số tài khoản ngân hàng này đã được liên kết SePay ở một gian hàng khác.',
+            error: 'This bank account number is already linked to SePay on another store.',
             code: 'BANK_ACCOUNT_CONFLICT',
           }),
           { status: 409, headers: CORS_HEADERS }
@@ -381,8 +381,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: riskSync?.assessment?.held_pending
-          ? 'Đã lưu SePay nhưng gian hàng tạm chuyển Chờ duyệt để kiểm tra an toàn STK.'
-          : 'Đã lưu cấu hình Cổng SePay riêng cho gian hàng thành công.',
+          ? 'SePay saved, and the store was temporarily moved to Pending Review for bank account safety verification.'
+          : 'Direct SePay gateway configuration saved for the store.',
         config: buildSafeConfigPayload(seller, updated || null, origin, mConfig, Number(ownerRow?.balance || 0), 0),
         ...(oneTimeWebhookKey ? { one_time_webhook_key: oneTimeWebhookKey } : {}),
         scam_risk: riskSync?.assessment
@@ -404,7 +404,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình SePay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save store SePay configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

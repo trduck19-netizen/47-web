@@ -1,5 +1,5 @@
 /**
- * One-Tap Product Trial Service (Chặng 7 Pha B — Đợt 7.1)
+ * One-Tap Product Trial Service (Phase 7 Part B — Wave 7.1)
  *
  * Security & Architecture invariants:
  * - Supports `R2_PREVIEW` (15 MB hard TransformStream cap, 10-minute HMAC signed URL, atomic CAS `trial_calls_used < trial_max_calls`)
@@ -7,7 +7,7 @@
  * - Prohibits trials on `INVENTORY` & `EXTERNAL_LINK` products.
  * - Enforces `UNIQUE(product_id, buyer_member_id)`, `trial_daily_shop_quota`, and edge rate limiting.
  * - ISSUE-424: Auth/RBAC (401/403) ALWAYS runs BEFORE R2 binding check (503).
- * - Does NOT reference `sellers.r2_used_bytes` prematurely (Đợt 7.5 wires atomic quota CAS later).
+ * - Does NOT reference `sellers.r2_used_bytes` prematurely (Wave 7.5 wires atomic quota CAS later).
  */
 import type { R2BucketLike } from '../routes/route_types';
 import { enforceEdgeRateLimit } from './edge_rate_limit_service';
@@ -277,7 +277,7 @@ export async function handleSellerTrialPreviewUploadRoute(
     return jsonRes({ success: false, code: 'EMPTY_FILE_BODY', error: 'Preview file is empty.' }, 400);
   }
 
-  // Đợt 7.5: Atomic R2 storage quota CAS for trial preview upload as well
+  // Wave 7.5: Atomic R2 storage quota CAS for trial preview upload as well
   const deltaBytes = meta.byteLength - oldPreviewSize;
   if (deltaBytes > 0) {
     const quotaRes = await reserveSellerR2QuotaAtomic(db, sellerId, deltaBytes);

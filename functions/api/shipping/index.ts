@@ -17,7 +17,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/shipping
- * Danh sách vận đơn bưu chính (GHTK, GHN, Viettel Post) — yêu cầu quyền SHIPPING_FULL
+ * List carrier shipments (GHTK, GHN, Viettel Post) — requires SHIPPING_FULL permission
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -33,7 +33,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Yêu cầu quyền quản trị Vận Chuyển (SHIPPING_FULL).' }),
+        JSON.stringify({ success: false, message: auth.error || 'Shipping management permission (SHIPPING_FULL) is required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -104,7 +104,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải danh sách vận đơn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading shipments list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -112,8 +112,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/shipping
- * Tạo đơn vận chuyển thật qua API hãng (GHTK / GHN / Viettel Post) hoặc ghi nhận mã vận đơn thủ công (`manual_tracking_code`)
- * Fail-Closed: Không tự sinh mã vận đơn giả khi chưa cấu hình token hãng!
+ * Create a live carrier shipment via carrier API (GHTK / GHN / Viettel Post) or record a manual tracking code (`manual_tracking_code`)
+ * Fail-Closed: never generate fake tracking codes when carrier tokens are not configured!
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -121,7 +121,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -129,7 +129,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SHIPPING_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: auth.error || 'Yêu cầu quyền quản trị Vận Chuyển (SHIPPING_FULL).' }),
+        JSON.stringify({ success: false, message: auth.error || 'Shipping management permission (SHIPPING_FULL) is required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -159,7 +159,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Vui lòng cung cấp đầy đủ: order_id, customer_name, customer_phone, destination_address.',
+          message: 'Please provide all required fields: order_id, customer_name, customer_phone, destination_address.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -192,7 +192,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           error_code: 'SHIPMENT_ALREADY_EXISTS',
           code: 'SHIPMENT_ALREADY_EXISTS',
           tracking_code: existingActiveShip.tracking_code,
-          message: `Đơn hàng này đã có vận đơn đang hoạt động (${existingActiveShip.tracking_code}).`,
+          message: `This order already has an active shipment (${existingActiveShip.tracking_code}).`,
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -210,7 +210,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             error_code: 'SHIPMENT_CREATE_IN_PROGRESS',
             code: 'SHIPMENT_CREATE_IN_PROGRESS',
-            message: 'Đang có yêu cầu tạo vận đơn đang xử lý cho đơn hàng này. Vui lòng thử lại sau ít giây.',
+            message: 'A shipment creation request is already in progress for this order. Please try again in a few seconds.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -222,7 +222,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             recheck_required: true,
             code: 'SHIPMENT_RECHECK_REQUIRED',
             error_code: 'SHIPMENT_RECHECK_REQUIRED',
-            message: 'Lần tạo vận đơn trước bị timeout chưa xác nhận. Hãy đối soát hoặc truyền allow_retry_after_recheck: true.',
+            message: 'Previous shipment creation timed out without confirmation. Please reconcile or pass allow_retry_after_recheck: true.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -289,7 +289,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           error_code: 'SHIPMENT_CREATE_IN_PROGRESS',
           code: 'SHIPMENT_CREATE_IN_PROGRESS',
-          message: 'Yêu cầu tạo vận đơn đang được xử lý đồng thời bởi phiên khác.',
+          message: 'Shipment creation is being processed concurrently by another session.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -354,7 +354,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       if (!liveRes.success || !liveRes.trackingCode) {
-        const errMsg = String(liveRes.error || 'Không thể tạo vận đơn qua API hãng vận chuyển.');
+        const errMsg = String(liveRes.error || 'Unable to create shipment via carrier API.');
         const isTimeout = /timeout|timed out|abort/i.test(errMsg) || liveRes.code === 'CARRIER_TIMEOUT' || liveRes.code === 'TIMEOUT';
         await persistOpFailure(
           liveRes.configured === false ? 'CARRIER_NOT_CONFIGURED' : isTimeout ? 'TIMEOUT_UNVERIFIED' : 'CARRIER_ERROR',
@@ -385,8 +385,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const nowIso = new Date().toISOString();
     const initialTimeline = [
       {
-        title: cleanManualCode ? 'Đã cập nhật mã vận đơn thủ công' : 'Đơn hàng đã được đẩy lên hãng vận chuyển',
-        description: `Mã vận đơn ${trackingCode} (${cleanCarrier} — ${source}). Đang chờ bưu tá lấy hàng.`,
+        title: cleanManualCode ? 'Manual tracking code recorded' : 'Order dispatched to shipping carrier',
+        description: `Tracking code ${trackingCode} (${cleanCarrier} — ${source}). Awaiting courier pickup.`,
         timestamp: nowIso,
         completed: true,
         current: true,
@@ -459,7 +459,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         success: true,
         configured: true,
         source,
-        message: 'Tạo mã vận đơn bưu chính thành công!',
+        message: 'Carrier shipment created successfully!',
         data: {
           id,
           order_id: orderKey,
@@ -475,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo vận đơn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating shipment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

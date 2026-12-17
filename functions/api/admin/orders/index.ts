@@ -106,8 +106,8 @@ function buildPlatformProjectionSql(caps: OrderSchemaCaps): string {
     ? `LEFT JOIN members m ON m.id = ${memberId}`
     : '';
   const buyerName = memberJoin
-    ? `COALESCE(NULLIF(m.display_name, ''), NULLIF(m.username, ''), ${customerNameExpr}, NULLIF(${buyerEmailExpr}, ''), 'Khách hàng')`
-    : `COALESCE(${customerNameExpr}, NULLIF(${buyerEmailExpr}, ''), 'Khách hàng')`;
+    ? `COALESCE(NULLIF(m.display_name, ''), NULLIF(m.username, ''), ${customerNameExpr}, NULLIF(${buyerEmailExpr}, ''), 'Customer')`
+    : `COALESCE(${customerNameExpr}, NULLIF(${buyerEmailExpr}, ''), 'Customer')`;
 
   const buyerPhone = oc.has('shipping_phone') && oc.has('customer_phone')
     ? "COALESCE(NULLIF(o.shipping_phone, ''), o.customer_phone, '')"
@@ -310,8 +310,8 @@ function buildSellerProjectionSql(caps: OrderSchemaCaps, excludePlatformDuplicat
   const buyerEmail = colOr(sc, "COALESCE(so.buyer_email, '')", 'buyer_email', "''");
   const rawBuyerName = sc.has('buyer_name') ? "NULLIF(so.buyer_name, '')" : 'NULL';
   const buyerName = hasMembers
-    ? `COALESCE(NULLIF(m.display_name, ''), NULLIF(m.username, ''), ${rawBuyerName}, NULLIF(${buyerEmail}, ''), 'Khách hàng')`
-    : `COALESCE(${rawBuyerName}, NULLIF(${buyerEmail}, ''), 'Khách hàng')`;
+    ? `COALESCE(NULLIF(m.display_name, ''), NULLIF(m.username, ''), ${rawBuyerName}, NULLIF(${buyerEmail}, ''), 'Customer')`
+    : `COALESCE(${rawBuyerName}, NULLIF(${buyerEmail}, ''), 'Customer')`;
 
   const productId = colOr(sc, "COALESCE(so.product_id, '')", 'product_id', "''");
   const productName = colOr(sc, "COALESCE(so.product_name, '')", 'product_name', "''");
@@ -530,7 +530,7 @@ function formatProjectedOrderRow(r: any) {
     id: String(r.id),
     orderCode: String(r.order_code || r.id),
     memberId: String(r.member_id || ''),
-    buyerName: String(r.buyer_name || r.buyer_email || 'Khách hàng'),
+    buyerName: String(r.buyer_name || r.buyer_email || 'Customer'),
     buyerEmail: String(r.buyer_email || ''),
     buyerPhone: resolvedShipPhone,
     productId: String(r.product_id || ''),
@@ -604,7 +604,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Unauthorized: Yêu cầu quyền ORDERS_FULL, STORE_FULL hoặc ADMIN_FULL.',
+          error: auth.error || 'Unauthorized: ORDERS_FULL, STORE_FULL, or ADMIN_FULL permission required.',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -800,7 +800,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'ORDERS_QUERY_FAILED',
-        error: 'Lỗi máy chủ khi lấy danh sách đơn hàng: ' + (err?.message || String(err)),
+        error: 'Server error while fetching orders: ' + (err?.message || String(err)),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Chi tiết 1 đơn hàng của gian hàng
+// GET: Store order details
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -26,7 +26,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in or provide a valid API key.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -47,7 +47,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng không tồn tại hoặc không thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Order does not exist or does not belong to your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -76,13 +76,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Thao tác trên đơn hàng (CONFIRM: xác nhận đơn, SHIPPING: cập nhật vận chuyển)
+// POST: Perform order actions (CONFIRM: confirm order, SHIPPING: update shipping/delivery)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -90,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!auth.authorized || !auth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in or provide a valid API key.' }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -108,7 +108,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng không tồn tại hoặc không thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Order does not exist or does not belong to your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -116,7 +116,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (action === 'CONFIRM') {
       if (order.status !== 'PAID') {
         return new Response(
-          JSON.stringify({ success: false, error: `Không thể xác nhận đơn hàng đang ở trạng thái "${order.status}".` }),
+          JSON.stringify({ success: false, error: `Cannot confirm an order in status "${order.status}".` }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -128,7 +128,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if ((confirmRes.meta?.changes ?? 0) === 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Đơn hàng đã thay đổi trạng thái, không thể xác nhận lại.' }),
+          JSON.stringify({ success: false, error: 'Order status has already changed and cannot be confirmed again.' }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
@@ -136,7 +136,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đơn hàng "${order.order_code || orderId}" đã được xác nhận hoàn tất thành công.`,
+          message: `Order "${order.order_code || orderId}" confirmed successfully.`,
           status: 'DELIVERED',
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -149,7 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Không thể chuyển trạng thái vận chuyển / bàn giao cho đơn đang ở trạng thái "${order.status}".`,
+            error: `Cannot update shipping / fulfillment for an order in status "${order.status}".`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -205,7 +205,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Trạng thái đơn hàng đã thay đổi đồng thời, không thể cập nhật vận chuyển / bàn giao.',
+            error: 'Order status changed concurrently; unable to update shipping / fulfillment.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -216,8 +216,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: true,
           message:
             action === 'DELIVER_MANUAL'
-              ? 'Đã bàn giao dịch vụ / kết quả đơn hàng cho khách thành công!'
-              : 'Đã cập nhật thông tin vận chuyển & mã vận đơn thành công!',
+              ? 'Service / order deliverables marked as fulfilled for the buyer!'
+              : 'Shipping details and tracking number updated successfully!',
           status: nextOrderStatus,
           tracking_code: trackingCode,
           carrier,
@@ -227,12 +227,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Hành động không hợp lệ. Vui lòng chọn CONFIRM hoặc SHIPPING.' }),
+      JSON.stringify({ success: false, error: 'Invalid action. Please choose CONFIRM or SHIPPING.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

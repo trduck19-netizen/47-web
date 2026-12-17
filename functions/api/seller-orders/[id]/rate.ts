@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST /api/seller-orders/:id/rate: Khách hàng đánh giá gian hàng cho đơn con đã mua (PAID hoặc COMPLETED)
+// POST /api/seller-orders/:id/rate: Buyer rates a store for a purchased child order (PAID or COMPLETED)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập để đánh giá gian hàng.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in to rate this store.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -39,19 +39,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!Number.isInteger(rawStars) || rawStars < 1 || rawStars > 5) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số sao đánh giá phải từ 1 đến 5 sao.' }),
+        JSON.stringify({ success: false, error: 'Rating stars must be an integer between 1 and 5.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (comment.length > 500) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bình luận không được vượt quá 500 ký tự.' }),
+        JSON.stringify({ success: false, error: 'Comment must not exceed 500 characters.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Kiểm tra đơn hàng thuộc về chính người mua và trạng thái PAID hoặc COMPLETED
+    // 1. Verify the order belongs to the buyer and has status PAID or COMPLETED
     const order = await env.DB
       .prepare(`
         SELECT id, order_code, seller_id, buyer_member_id, status 
@@ -64,19 +64,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng hoặc đơn hàng không thuộc về bạn.' }),
+        JSON.stringify({ success: false, error: 'Order not found or does not belong to you.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (order.status !== 'PAID' && order.status !== 'COMPLETED' && order.status !== 'DELIVERED') {
       return new Response(
-        JSON.stringify({ success: false, error: `Chỉ có thể đánh giá đơn hàng đã thanh toán hoặc đã giao (trạng thái hiện tại: ${order.status}).` }),
+        JSON.stringify({ success: false, error: `Only paid or delivered orders can be rated (current status: ${order.status}).` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Kiểm tra xem đơn hàng đã từng được đánh giá chưa
+    // 2. Check whether this order has already been rated
     const existingRating = await env.DB
       .prepare('SELECT id FROM seller_ratings WHERE order_id = ? LIMIT 1')
       .bind(orderId)
@@ -84,12 +84,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (existingRating) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng này đã được đánh giá trước đó. Mỗi đơn con chỉ được đánh giá 1 lần.' }),
+        JSON.stringify({ success: false, error: 'This order has already been rated. Each child order can only be rated once.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 3. Chống spam: kiểm tra bình luận trùng lặp nguyên văn của cùng người mua
+    // 3. Anti-spam: check for verbatim duplicate comments from the same buyer
     if (comment.length > 0) {
       const duplicateComment = await env.DB
         .prepare('SELECT id FROM seller_ratings WHERE buyer_member_id = ? AND TRIM(comment) = ? LIMIT 1')
@@ -98,7 +98,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (duplicateComment) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Nội dung bình luận bị trùng lặp nguyên văn với đánh giá trước của bạn.' }),
+          JSON.stringify({ success: false, error: 'Comment text is an exact duplicate of one of your previous reviews.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đánh giá gian hàng thành công! Đánh giá của bạn đang được kiểm duyệt trước khi hiển thị công khai.',
+        message: 'Store review submitted successfully! Your review is pending moderation before being displayed publicly.',
         rating: {
           id: ratingId,
           seller_id: order.seller_id,
@@ -135,7 +135,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Rate Store Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý đánh giá gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process store rating.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

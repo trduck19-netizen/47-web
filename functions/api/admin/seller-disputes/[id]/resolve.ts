@@ -22,7 +22,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST /api/admin/seller-disputes/:id/resolve: Quản trị viên xử lý khiếu nại (REFUND | REPLACE | REJECT) (§B)
+// POST /api/admin/seller-disputes/:id/resolve: Administrator resolves dispute (REFUND | REPLACE | REJECT) (§B)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -30,7 +30,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_DISPUTES_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -45,7 +45,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Quyết định không hợp lệ. Chọn 1 trong 3 hành động: REFUND (Hoàn tiền), REPLACE (Đổi mã mới), REJECT (Từ chối).',
+          error: 'Invalid decision. Choose one of: REFUND, REPLACE, or REJECT.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -53,12 +53,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!note) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bắt buộc phải nhập lý do/ghi chú giải quyết cho khiếu nại này.' }),
+        JSON.stringify({ success: false, error: 'A resolution reason/note is required for this dispute.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Tìm bản ghi khiếu nại kèm đơn hàng
+    // 1. Look up dispute record along with order
     const dispute = await env.DB
       .prepare(`
         SELECT 
@@ -85,7 +85,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!dispute) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy khiếu nại này.' }),
+        JSON.stringify({ success: false, error: 'Dispute not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Khiếu nại này đã được giải quyết trước đó (trạng thái khiếu nại: ${dispute.status}, trạng thái đơn: ${dispute.order_status}).`,
+          error: `This dispute was already resolved (dispute status: ${dispute.status}, order status: ${dispute.order_status}).`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -106,9 +106,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminActor = (auth as any).member?.username || (auth as any).keyRecord?.key_name || 'Admin';
     const nowIso = new Date().toISOString();
 
-    // 2. Phân rẽ nhánh xử lý theo quyết định
+    // 2. Branch handling by decision
     if (decision === 'REFUND') {
-      // ===== NHÁNH 1: HOÀN TIỀN (REFUND) — ỦY QUYỀN NGUYÊN TỬ QUA resolveAdminDispute =====
+      // ===== BRANCH 1: REFUND — ATOMICALLY DELEGATED TO resolveAdminDispute =====
       const codeViewRow = dispute.code_id
         ? await env.DB
             .prepare('SELECT id FROM seller_code_views WHERE code_id = ? LIMIT 1')
@@ -118,7 +118,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const hasViewedCode = Boolean(codeViewRow);
       const finalResolutionNote = hasViewedCode
-        ? `[Khách đã xem mã - Mở ngoại lệ đối soát CODE_VIEWED_REFUND] ${note}`
+        ? `[Buyer already viewed code - CODE_VIEWED_REFUND exception] ${note}`
         : note;
 
       const refundRes = await resolveAdminDispute(env.DB, {
@@ -178,7 +178,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             exId,
             dispute.order_code || dispute.order_id,
             refundedCore,
-            `Hoàn tiền khiếu nại ${dispute.id} cho đơn ${dispute.order_code} dù khách đã bấm xem mã code trước đó. Ghi chú: ${note}`,
+            `Refunded dispute ${dispute.id} for order ${dispute.order_code} despite prior code reveal. Note: ${note}`,
             adminActor,
             note,
             nowIso,
@@ -215,7 +215,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           entityId: sellerTargetId,
           delta: -6,
           reasonCode: 'DISPUTE_REFUND_SELLER',
-          reasonText: `Xử thua khiếu nại hoàn tiền đơn #${dispute.order_code || dispute.order_id}`,
+          reasonText: `Lost refund dispute for order #${dispute.order_code || dispute.order_id}`,
           counterpartyId: String(dispute.buyer_member_id || ''),
           refType: 'SELLER_DISPUTE',
           refId: disputeId,
@@ -229,7 +229,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             entityId: sellerTargetId,
             delta: -3,
             reasonCode: 'DISPUTE_NO_RESPONSE',
-            reasonText: `Không phản hồi khiếu nại trước khi xử hoàn tiền (#${dispute.order_code || dispute.order_id})`,
+            reasonText: `Did not respond to dispute before refund ruling (#${dispute.order_code || dispute.order_id})`,
             counterpartyId: String(dispute.buyer_member_id || ''),
             refType: 'SELLER_DISPUTE',
             refId: disputeId,
@@ -242,7 +242,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã hoàn tiền ${refundedCore} Core vào ví của khách hàng thành công. Trạng thái đơn đã chuyển sang REFUNDED.`,
+          message: `Refunded ${refundedCore} Core to customer wallet successfully. Order status changed to REFUNDED.`,
           decision: 'REFUND',
           status: 'RESOLVED_REFUNDED',
           resolution_note: finalResolutionNote,
@@ -251,19 +251,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 200, headers: CORS_HEADERS }
       );
     } else if (decision === 'REPLACE') {
-      // ===== NHÁNH 2: ĐỔI MÃ MỚI (REPLACE) =====
+      // ===== BRANCH 2: REPLACE WITH NEW CODE =====
       const finalCode = (replacementCode || dispute.seller_replacement_code || '').trim();
       if (!finalCode) {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Không tìm thấy mã thay thế. Vui lòng yêu cầu người bán cung cấp mã hoặc nhập trực tiếp mã thay thế tại đây.',
+            error: 'No replacement code provided. Ask the seller to supply one or enter a replacement code directly.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
-      // Cập nhật nguyên tử đơn con & toàn bộ khiếu nại mở của đơn
+      // Atomically update sub-order & all open disputes for the order
       try {
         await env.DB.batch([
           env.DB.prepare(`
@@ -303,7 +303,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Khiếu nại hoặc trạng thái đơn hàng đã thay đổi đồng thời, không thể đổi mã.',
+            error: 'Dispute or order status changed concurrently; cannot replace code.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -330,7 +330,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           entityId: sellerTargetId,
           delta: -2,
           reasonCode: 'DISPUTE_REPLACE',
-          reasonText: `Phải cấp mã/hàng thay thế cho khiếu nại đơn #${dispute.order_code || dispute.order_id}`,
+          reasonText: `Required to issue replacement code/item for dispute on order #${dispute.order_code || dispute.order_id}`,
           counterpartyId: String(dispute.buyer_member_id || ''),
           refType: 'SELLER_DISPUTE',
           refId: disputeId,
@@ -342,7 +342,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã hoàn tất đổi mã mới cho khách hàng. Đơn hàng quay về trạng thái PAID và giữ nguyên thời hạn giải ngân.',
+          message: 'Issued replacement code to customer. Order returned to PAID status with original escrow release schedule.',
           decision: 'REPLACE',
           status: 'RESOLVED_REPLACED',
           replacement_code: finalCode,
@@ -351,7 +351,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 200, headers: CORS_HEADERS }
       );
     } else {
-      // ===== NHÁNH 3: TỪ CHỐI KHIẾU NẠI (REJECT) =====
+      // ===== BRANCH 3: REJECT DISPUTE =====
       try {
         await env.DB.batch([
           env.DB.prepare(`
@@ -389,7 +389,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Khiếu nại hoặc trạng thái đơn hàng đã thay đổi đồng thời, không thể từ chối.',
+            error: 'Dispute or order status changed concurrently; cannot reject dispute.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -416,7 +416,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           entityId: String(dispute.buyer_member_id),
           delta: -5,
           reasonCode: 'DISPUTE_FALSE_CLAIM',
-          reasonText: `Khiếu nại bị từ chối sau đối soát (#${dispute.order_code || dispute.order_id})`,
+          reasonText: `Dispute rejected after review (#${dispute.order_code || dispute.order_id})`,
           counterpartyId: sellerTargetId,
           refType: 'SELLER_DISPUTE',
           refId: disputeId,
@@ -428,7 +428,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã từ chối khiếu nại. Đơn hàng quay về trạng thái PAID và tiếp tục thời gian giải ngân như bình thường.',
+          message: 'Dispute rejected. Order returned to PAID status and escrow release continues normally.',
           decision: 'REJECT',
           status: 'REJECTED',
           resolution_note: note,
@@ -439,7 +439,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Admin Resolve Dispute Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý giải quyết khiếu nại.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to resolve dispute.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

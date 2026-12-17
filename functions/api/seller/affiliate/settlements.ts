@@ -39,7 +39,7 @@ export async function handleSellerAffiliateSettlementsRequest(
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -54,7 +54,7 @@ export async function handleSellerAffiliateSettlementsRequest(
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng hợp lệ.',
+          error: auth.error || 'Valid sign-in or store permissions required.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -171,12 +171,12 @@ export async function handleSellerAffiliateSettlementsRequest(
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Route đối soát công nợ liên shop không tồn tại.' }),
+      JSON.stringify({ success: false, error: 'Inter-shop debt settlement route does not exist.' }),
       { status: 404, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý đối soát công nợ liên shop.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process inter-shop debt settlement.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

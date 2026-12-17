@@ -86,7 +86,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -96,7 +96,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!identifier || !password) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng nhập tên đăng nhập/email và mật khẩu.' }),
+        JSON.stringify({ success: false, message: 'Please enter your username/email and password.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -111,7 +111,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const lockDurationMs = 15 * 60 * 1000;
 
     // 1. Preliminary Turnstile Anti-bot Verification
-    // (admin dùng ADMIN_TURNSTILE_ENABLED, đăng nhập khách dùng GUEST_TURNSTILE_ENABLED)
+    // (admin uses ADMIN_TURNSTILE_ENABLED, storefront login uses GUEST_TURNSTILE_ENABLED)
     const requireTurnstileForLogin = Boolean(isAdminLogin)
       ? isAdminTurnstileEnabled(env)
       : isGuestLoginTurnstileEnabled(env);
@@ -130,7 +130,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'RATE_LIMIT_ERROR',
-          message: 'Hệ thống kiểm tra giới hạn đăng nhập tạm thời gián đoạn. Vui lòng thử lại sau.',
+          message: 'Login rate-limiting service is temporarily unavailable. Please try again later.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -177,7 +177,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: `Địa chỉ IP của bạn đã bị tạm khóa do nhập sai mật khẩu quá 5 lần liên tiếp. Vui lòng thử lại sau ${remainingMin} phút.`,
+              message: `Your IP address is temporarily locked after more than 5 consecutive failed password attempts. Please try again in ${remainingMin} minutes.`,
               isLocked: true,
               remainingMinutes: remainingMin,
             }),
@@ -190,7 +190,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: `Tài khoản này đã bị tạm khóa đăng nhập do nhập sai quá 5 lần liên tiếp. Vui lòng thử lại sau ${remainingMin} phút.`,
+              message: `This account is temporarily locked after more than 5 consecutive failed login attempts. Please try again in ${remainingMin} minutes.`,
               isLocked: true,
               remainingMinutes: remainingMin,
             }),
@@ -289,7 +289,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Bạn đã nhập sai mật khẩu 5 lần liên tiếp. Phiên đăng nhập đã bị tạm khóa trong 15 phút để bảo vệ tài khoản.',
+            message: 'You entered the wrong password 5 times in a row. Sign-in is temporarily locked for 15 minutes to protect your account.',
             isLocked: true,
             remainingMinutes: 15,
           }),
@@ -301,7 +301,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: `Tên đăng nhập hoặc mật khẩu không chính xác. Bạn còn ${remainingAttempts} lần thử trước khi bị khóa tạm thời.`,
+          message: `Incorrect username or password. You have ${remainingAttempts} attempt(s) left before temporary lockout.`,
           remainingAttempts,
         }),
         { status: 401, headers: CORS_HEADERS }
@@ -354,8 +354,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // Asymmetric Admin Turnstile Enforcement:
-    // Nếu tài khoản là ADMIN/SUPER_ADMIN và ADMIN_TURNSTILE_ENABLED bật, BẮT BUỘC xác minh Turnstile
-    // ngay cả khi client gửi isAdminLogin: false (trước khi kiểm tra trạng thái/mật khẩu trả 401/403).
+    // If account is ADMIN/SUPER_ADMIN and ADMIN_TURNSTILE_ENABLED is on, REQUIRE Turnstile verification
+    // even when client sends isAdminLogin: false (before status/password checks return 401/403).
     if (!isVerifiedInternalHop && isAdminRole && isAdminTurnstileEnabled(env) && !requireTurnstileForLogin) {
       const turnstileCheck = await verifyTurnstileRequest(env, turnstileToken, clientIp, CORS_HEADERS);
       if (!turnstileCheck.ok) {
@@ -363,7 +363,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Nếu tài khoản tìm thấy không phải ADMIN/SUPER_ADMIN mà gửi isAdminLogin: true trong khi GUEST_TURNSTILE_ENABLED đang bật -> vẫn bắt buộc Turnstile trang khách
+    // If matched account is not ADMIN/SUPER_ADMIN but sent isAdminLogin: true while GUEST_TURNSTILE_ENABLED is on -> still require guest Turnstile
     if (
       !isVerifiedInternalHop &&
       Boolean(isAdminLogin) &&
@@ -384,7 +384,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Hệ thống bảo mật chưa sẵn sàng (Thiếu cấu hình pepper bảo mật). Vui lòng liên hệ quản trị viên.',
+          message: 'Security system is not ready (missing password pepper configuration). Please contact an administrator.',
         }),
         { status: 500, headers: CORS_HEADERS }
       );
@@ -403,7 +403,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             break;
           }
         } else if (isBcryptHash(storedHash)) {
-          // Tài khoản đồng bộ từ codegame.store dùng mã băm Bcrypt ($2a$, $2b$, $2y$)
+          // Accounts migrated from codegame.store use Bcrypt hashes ($2a$, $2b$, $2y$)
           if (await verifyBcryptPassword(candidatePw, storedHash)) {
             isValid = true;
             break;
@@ -456,14 +456,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // REMOVED: Mật khẩu master ADMIN_RECOVERY_PASSWORD/ADMIN_FALLBACK_PASSWORD đã được gỡ bỏ per security audit. Khôi phục qua OTP reset-password.
+    // REMOVED: Master ADMIN_RECOVERY_PASSWORD/ADMIN_FALLBACK_PASSWORD removed per security audit. Recover via OTP reset-password.
 
     if (!isValid) {
       if (isVerifiedInternalHop) {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Tên đăng nhập hoặc mật khẩu không chính xác.',
+            message: 'Incorrect username or password.',
           }),
           { status: 401, headers: CORS_HEADERS }
         );
@@ -475,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Tài khoản của bạn đang bị tạm khóa. Vui lòng liên hệ quản trị viên.',
+          message: 'Your account is currently suspended. Please contact an administrator.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -520,7 +520,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SERVER_MISCONFIGURED',
-          message: 'Máy chủ chưa cấu hình JWT_SECRET, vui lòng liên hệ quản trị viên.',
+          message: 'Server is missing JWT_SECRET configuration; please contact an administrator.',
           error: confErr?.message,
         }),
         { status: 503, headers: CORS_HEADERS }
@@ -555,7 +555,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đăng nhập thành công! Chào mừng ${member.display_name || member.username} quay trở lại.`,
+        message: `Signed in successfully! Welcome back, ${member.display_name || member.username}.`,
         token: sessionToken,
         client_ip: clientIp,
         user: {
@@ -582,14 +582,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SERVER_MISCONFIGURED',
-          message: 'Máy chủ chưa cấu hình JWT_SECRET, vui lòng liên hệ quản trị viên.',
+          message: 'Server is missing JWT_SECRET configuration; please contact an administrator.',
           error: err?.message || String(err),
         }),
         { status: 503, headers: CORS_HEADERS }
       );
     }
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xử lý đăng nhập trên Cloudflare Edge.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error processing sign-in on Cloudflare Edge.', error: String(err) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

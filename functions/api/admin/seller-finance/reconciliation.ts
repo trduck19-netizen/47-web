@@ -19,14 +19,14 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Lịch sử đối soát và danh sách ngoại lệ
+// GET: Reconciliation history and exception list
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -43,14 +43,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const url = new URL(request.url);
     const exceptionStatus = url.searchParams.get('status') || ''; // 'OPEN', 'RESOLVED', or ''
 
-    // 1. Danh sách phiên đối soát gần nhất
+    // 1. Recent reconciliation runs
     const runsRes = await env.DB.prepare(`
       SELECT * FROM reconciliation_runs
       ORDER BY run_date DESC, created_at DESC
       LIMIT 30
     `).all<any>();
 
-    // 2. Danh sách ngoại lệ
+    // 2. Exception list
     let exQuery = `SELECT * FROM reconciliation_exceptions WHERE 1=1`;
     const exBinds: any[] = [];
     if (exceptionStatus) {
@@ -77,20 +77,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[getReconciliation error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Đánh dấu xử lý ngoại lệ đối soát (§7)
+// POST: Mark reconciliation exception as resolved (§7)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -99,7 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -110,7 +110,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!exceptionId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã ngoại lệ (exception_id).' }),
+        JSON.stringify({ success: false, error: 'Missing exception ID (exception_id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -125,7 +125,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           resolved_note = ?,
           updated_at = ?
       WHERE id = ?
-    `).bind(adminName, resolutionNote || 'Đã kiểm tra và xử lý xong.', nowIso, exceptionId).run();
+    `).bind(adminName, resolutionNote || 'Reviewed and resolved.', nowIso, exceptionId).run();
 
     await logAdminAudit(env.DB, {
       actorName: adminName,
@@ -135,13 +135,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã giải quyết ngoại lệ đối soát thành công.' }),
+      JSON.stringify({ success: true, message: 'Resolved reconciliation exception successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     console.error('[resolveReconciliationException error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

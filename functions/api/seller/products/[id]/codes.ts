@@ -23,7 +23,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Danh sách mã trong kho của sản phẩm
+// GET: List inventory codes for a product
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -31,7 +31,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const productId = params.id as string;
     const sellerId = storeAuth.seller.id;
 
-    // Kiểm tra quyền
+    // Verify ownership
     const product = await env.DB
       .prepare(`
         SELECT sp.id, sp.seller_id, sp.name as product_name
@@ -52,7 +52,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc bạn không có quyền truy cập.' }),
+        JSON.stringify({ success: false, error: 'Product does not exist or you do not have access.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -80,7 +80,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const codesResult = await env.DB.prepare(query).bind(...binds).all<any>();
 
-    // Đếm tổng số
+    // Count total codes
     let countQuery = `SELECT COUNT(*) as total FROM seller_codes WHERE product_id = ? AND deleted_at IS NULL`;
     const countBinds: any[] = [productId];
     if (statusFilter) {
@@ -91,7 +91,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const getSecretKey = (env.MARKETPLACE_CODE_KEY || env.JWT_SECRET || '').trim();
 
-    // Che mã bằng maskCode (§5.2: xem mã che ••••••)
+    // Mask codes via maskCode (§5.2: masked display ••••••)
     const items = await Promise.all(
       (codesResult.results || []).map(async (row) => {
         let plainCode = '';
@@ -132,13 +132,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Nạp mã vào kho (§5.2)
+// POST: Import codes into inventory (§5.2)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -146,7 +146,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -154,7 +154,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const productId = params.id as string;
     const sellerId = storeAuth.seller.id;
 
-    // Kiểm tra quyền nạp kho
+    // Verify inventory import permissions
     const product = await env.DB
       .prepare(`
         SELECT sp.id, sp.seller_id, sp.name as product_name
@@ -167,7 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc bạn không có quyền nạp kho.' }),
+        JSON.stringify({ success: false, error: 'Product does not exist or you do not have permission to import stock.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -187,15 +187,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (codeList.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng nhập danh sách mã code hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Please enter a valid list of codes.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Giới hạn 1 lần nạp tối đa 1000 mã
+    // Limit each import batch to at most 1,000 codes
     if (codeList.length > 1000) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mỗi lần nạp tối đa 1,000 mã code.' }),
+        JSON.stringify({ success: false, error: 'Maximum 1,000 codes per import batch.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -203,7 +203,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const codeSecretKey = (env.MARKETPLACE_CODE_KEY || env.JWT_SECRET || '').trim();
     if (!codeSecretKey || codeSecretKey.length < 16) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chưa cấu hình khóa mã hóa an toàn (MARKETPLACE_CODE_KEY hoặc JWT_SECRET tối thiểu 16 ký tự) trên máy chủ.' }),
+        JSON.stringify({ success: false, error: 'Secure encryption key (MARKETPLACE_CODE_KEY or JWT_SECRET of at least 16 characters) is not configured on the server.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -211,12 +211,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const batchId = `bat_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
-    // Chuẩn bị kiểm tra trùng lặp
+    // Prepare duplicate detection
     let addedCount = 0;
     let duplicateShopCount = 0;
     let warningFloorDuplicateCount = 0;
 
-    // Lấy danh sách hash hiện có trong gian hàng này
+    // Load existing code hashes in this store
     const existingHashesRows = await env.DB
       .prepare("SELECT code_hash FROM seller_codes WHERE seller_id = ? AND deleted_at IS NULL")
       .bind(product.seller_id)
@@ -226,7 +226,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       (existingHashesRows.results || []).map((r) => r.code_hash).filter(Boolean)
     );
 
-    // Set để lọc trùng ngay trong danh sách gửi lên
+    // Set to deduplicate codes within the submitted payload
     const currentInputHashSet = new Set<string>();
 
     const insertStatements: D1PreparedStatement[] = [];
@@ -234,7 +234,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     for (const rawCode of codeList) {
       const codeHash = await hashCode(rawCode);
 
-      // Nếu trùng trong danh sách gửi lên hoặc trùng trong kho của chính gian hàng -> tự loại trùng
+      // If duplicated in the submission or already in this store inventory -> skip automatically
       if (currentInputHashSet.has(codeHash) || existingHashSet.has(codeHash)) {
         duplicateShopCount++;
         continue;
@@ -242,7 +242,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       currentInputHashSet.add(codeHash);
 
-      // Kiểm tra trùng kho sàn khác (cảnh báo)
+      // Check for cross-store duplicates (warning only)
       const floorCheck = await env.DB
         .prepare("SELECT id FROM seller_codes WHERE code_hash = ? AND seller_id != ? AND deleted_at IS NULL LIMIT 1")
         .bind(codeHash, product.seller_id)
@@ -276,16 +276,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       addedCount++;
     }
 
-    // Chạy batch insert nếu có mã mới
+    // Run batch insert if there are new codes
     if (insertStatements.length > 0) {
-      // D1 cho phép batch tối đa 128 stmts / batch, chia chunk an toàn
+      // D1 allows at most 128 statements per batch; split into safe chunks
       const chunkSize = 100;
       for (let i = 0; i < insertStatements.length; i += chunkSize) {
         const chunk = insertStatements.slice(i, i + chunkSize);
         await env.DB.batch(chunk);
       }
 
-      // Nhóm 3: Đồng bộ khôi phục trạng thái cho các listing gán nếu có thêm mã vào kho
+      // Group 3: Sync stock restoration to linked affiliate listings when new codes are added
       if (addedCount > 0) {
         const totalStockRes = await env.DB
           .prepare("SELECT COUNT(*) as cnt FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
@@ -332,7 +332,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã nạp thành công ${addedCount} mã vào kho. Đã tự động loại bỏ ${duplicateShopCount} mã trùng lặp.`,
+        message: `Successfully imported ${addedCount} code(s) into inventory. Automatically skipped ${duplicateShopCount} duplicate(s).`,
         added_count: addedCount,
         duplicate_count: duplicateShopCount,
         warning_floor_duplicate_count: warningFloorDuplicateCount,
@@ -342,7 +342,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

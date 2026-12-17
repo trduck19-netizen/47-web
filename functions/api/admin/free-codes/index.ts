@@ -27,7 +27,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/free-codes
- * Danh sách giftcode miễn phí + phân trang + lọc theo game, trạng thái
+ * List free giftcodes with pagination and filtering by game and status
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -43,7 +43,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'FREE_CODES_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: GAMES_FULL or ADMIN_FULL permission required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -122,7 +122,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy danh sách giftcode: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching giftcodes: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -130,7 +130,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/free-codes
- * Thêm mã giftcode mới vào kho code miễn phí
+ * Add a new giftcode to the free code pool
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -177,14 +177,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!code || !gameSlug) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu thông tin bắt buộc: code và game_slug.' }),
+        JSON.stringify({ success: false, error: 'Missing required fields: code and game_slug.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (isJunkCode(code)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mã giftcode không hợp lệ (thuộc danh mục mã rác/chuỗi nhãn hệ thống).' }),
+        JSON.stringify({ success: false, error: 'Invalid giftcode (flagged as junk/system label string).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -195,7 +195,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       VALUES (?, ?, ?, ?, ?, ?, 'admin', datetime('now'))
     `).bind(newId, gameSlug, code, rewards, status, expiresAt).run();
 
-    // Tự động recompute active_codes_count, total_codes_count, last_code_at trên bảng games D1 (loại trừ mã rác)
+    // Automatically recompute active_codes_count, total_codes_count, and last_code_at on D1 games table (excluding junk codes)
     await env.DB.prepare(`
       UPDATE games
       SET active_codes_count = (SELECT COUNT(*) FROM codes WHERE codes.game_slug = games.slug AND (codes.status = 'active' OR codes.status = 'verified') AND (codes.expires_at IS NULL OR codes.expires_at = '' OR codes.expires_at >= date('now', '+7 hours')) AND ${SQL_JUNK_CODE_CONDITION}),
@@ -215,7 +215,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã thêm giftcode "${code}" cho tựa game "${gameName}" thành công.`,
+        message: `Added giftcode "${code}" for game "${gameName}" successfully.`,
         code: {
           id: newId,
           gameSlug,
@@ -230,7 +230,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi thêm giftcode: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while adding giftcode: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -238,7 +238,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/admin/free-codes
- * Xóa hàng loạt giftcode qua body { ids: [1, 2, 3] }
+ * Bulk delete giftcodes via body { ids: [1, 2, 3] }
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -270,7 +270,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Yêu cầu body dạng JSON { ids: [...] }.' }),
+        JSON.stringify({ success: false, error: 'Expected JSON body { ids: [...] }.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -278,19 +278,19 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const ids = Array.isArray(body?.ids) ? body.ids : [];
     if (ids.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Danh sách mã cần xóa (ids) trống.' }),
+        JSON.stringify({ success: false, error: 'List of IDs to delete (ids) is empty.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const placeholders = ids.map(() => '?').join(',');
-    // Tra cứu danh sách game_slug bị ảnh hưởng trước khi xóa
+    // Look up affected game_slugs before deletion
     const affectedSlugsRes = await env.DB.prepare(`SELECT DISTINCT game_slug FROM codes WHERE id IN (${placeholders})`).bind(...ids).all<any>().catch(() => ({ results: [] as any[] }));
     const affectedSlugs = (affectedSlugsRes?.results || []).map((r: any) => r.game_slug).filter(Boolean);
 
     await env.DB.prepare(`DELETE FROM codes WHERE id IN (${placeholders})`).bind(...ids).run();
 
-    // Tự động recompute active_codes_count, total_codes_count trên bảng games D1 cho các game bị ảnh hưởng (loại trừ mã rác)
+    // Automatically recompute active_codes_count and total_codes_count on D1 games table for affected games (excluding junk codes)
     for (const s of affectedSlugs) {
       await env.DB.prepare(`
         UPDATE games
@@ -310,14 +310,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xóa thành công ${ids.length} mã giftcode.`,
+        message: `Deleted ${ids.length} giftcodes successfully.`,
         deletedCount: ids.length,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi xóa mã giftcode: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while deleting giftcodes: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

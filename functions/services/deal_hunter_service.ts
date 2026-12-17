@@ -498,7 +498,7 @@ export async function decryptCredentialsMap(
   const jsonStr = await decryptGatewaySecret(raw, secretKey);
   const parsed = JSON.parse(jsonStr);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new DealHunterError('CORRUPT_CREDENTIALS', 'Cấu trúc khóa mã hóa bị hỏng.', 500);
+    throw new DealHunterError('CORRUPT_CREDENTIALS', 'Encrypted credentials payload is corrupted.', 500);
   }
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(parsed)) {
@@ -570,7 +570,7 @@ export function normalizeDealKeywords(text: string): string[] {
   const ascii = String(text || '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
+    .replace(/[\u0110\u0111]/g, 'd')
     .toLowerCase()
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
@@ -605,13 +605,13 @@ export function validateDealHunterInputUrl(rawUrlStr: string): { url: URL; platf
   try {
     parsed = new URL(rawUrlStr);
   } catch {
-    throw new DealHunterError('INVALID_URL_FORMAT', 'Định dạng đường dẫn không hợp lệ.', 400);
+    throw new DealHunterError('INVALID_URL_FORMAT', 'Invalid URL format.', 400);
   }
 
   if (parsed.protocol !== 'https:') {
     throw new DealHunterError(
       'SSRF_NON_HTTPS_BLOCKED',
-      'Chỉ chấp nhận liên kết an toàn https:// từ Shopee hoặc TikTok Shop.',
+      'Only secure https:// links from Shopee or TikTok Shop are accepted.',
       400
     );
   }
@@ -619,7 +619,7 @@ export function validateDealHunterInputUrl(rawUrlStr: string): { url: URL; platf
   if (parsed.username || parsed.password) {
     throw new DealHunterError(
       'SSRF_CREDENTIALS_BLOCKED',
-      'Liên kết không được chứa thông tin xác thực người dùng.',
+      'URL must not contain embedded user credentials.',
       400
     );
   }
@@ -627,7 +627,7 @@ export function validateDealHunterInputUrl(rawUrlStr: string): { url: URL; platf
   if (parsed.port && parsed.port !== '443') {
     throw new DealHunterError(
       'SSRF_CUSTOM_PORT_BLOCKED',
-      'Liên kết không được chỉ định cổng mạng tùy chỉnh.',
+      'URL must not specify a custom network port.',
       400
     );
   }
@@ -636,7 +636,7 @@ export function validateDealHunterInputUrl(rawUrlStr: string): { url: URL; platf
   if (!rawHost || rawHost.endsWith('.') || isIpLiteralHost(rawHost)) {
     throw new DealHunterError(
       'SSRF_IP_OR_HOST_BLOCKED',
-      'Từ chối địa chỉ IP trực tiếp hoặc máy chủ nội bộ.',
+      'Direct IP addresses and internal hostnames are rejected.',
       400
     );
   }
@@ -650,7 +650,7 @@ export function validateDealHunterInputUrl(rawUrlStr: string): { url: URL; platf
 
   throw new DealHunterError(
     'UNSUPPORTED_PLATFORM_DOMAIN',
-    `Tên miền "${rawHost}" không nằm trong danh sách Shopee / TikTok Shop chính thức.`,
+    `Domain "${rawHost}" is not on the official Shopee / TikTok Shop allowlist.`,
     400
   );
 }
@@ -665,10 +665,10 @@ export function validateSafeDealImageUrl(rawImageUrl: string | undefined | null)
   try {
     parsed = new URL(clean);
   } catch {
-    throw new DealHunterError('INVALID_IMAGE_URL', 'Đường dẫn ảnh sản phẩm không hợp lệ.', 400);
+    throw new DealHunterError('INVALID_IMAGE_URL', 'Invalid product image URL.', 400);
   }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || isIpLiteralHost(parsed.hostname)) {
-    throw new DealHunterError('UNSAFE_IMAGE_URL', 'Ảnh sản phẩm ngoài phải sử dụng giao thức https:// hợp lệ.', 400);
+    throw new DealHunterError('UNSAFE_IMAGE_URL', 'External product images must use a valid https:// URL.', 400);
   }
   return parsed.toString().slice(0, 500);
 }
@@ -696,16 +696,16 @@ export function validateSafeOutboundDealUrl(
   try {
     parsed = new URL(clean);
   } catch {
-    throw new DealHunterError('INVALID_OUTBOUND_URL', 'Liên kết đích phải là URL https:// hợp lệ.', 400);
+    throw new DealHunterError('INVALID_OUTBOUND_URL', 'Destination link must be a valid https:// URL.', 400);
   }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || (parsed.port && parsed.port !== '443')) {
-    throw new DealHunterError('UNSAFE_OUTBOUND_URL', 'Liên kết đích vi phạm chính sách bảo mật HTTPS.', 400);
+    throw new DealHunterError('UNSAFE_OUTBOUND_URL', 'Destination link violates HTTPS security policy.', 400);
   }
   const host = parsed.hostname.toLowerCase();
   if (host.endsWith('.') || isIpLiteralHost(host) || !ALLOWED_OUTBOUND_AFFILIATE_HOSTS.has(host)) {
     throw new DealHunterError(
       'UNALLOWED_OUTBOUND_DOMAIN',
-      `Tên miền đích "${host}" không thuộc hệ sinh thái Shopee / TikTok / AccessTrade chính thức.`,
+      `Destination domain "${host}" does not belong to the official Shopee / TikTok / AccessTrade ecosystem.`,
       400
     );
   }
@@ -716,7 +716,7 @@ export function validateSafeOutboundDealUrl(
     if (!allowedCanonical) {
       throw new DealHunterError(
         'SHORTLINK_FORBIDDEN_IN_PLATFORM_POOL',
-        'Chế độ Kho Sàn (PLATFORM_POOL) chỉ chấp nhận liên kết sản phẩm gốc shopee.vn / tiktok.com (không dùng link rút gọn hoặc link affiliate bên thứ ba).',
+        'Platform Pool mode (PLATFORM_POOL) only accepts canonical shopee.vn / tiktok.com product links (no shortlinks or third-party affiliate links).',
         400
       );
     }
@@ -727,16 +727,16 @@ export function validateSafeOutboundDealUrl(
 export function extractFirstUrlFromText(inputText: string): { rawUrl: string; surroundingText: string } {
   const raw = String(inputText || '').trim();
   if (!raw) {
-    throw new DealHunterError('EMPTY_INPUT', 'Vui lòng dán liên kết sản phẩm Shopee hoặc TikTok Shop.', 400);
+    throw new DealHunterError('EMPTY_INPUT', 'Please paste a Shopee or TikTok Shop product link.', 400);
   }
   if (raw.length > 2500) {
-    throw new DealHunterError('INPUT_TOO_LONG', 'Nội dung dán vượt quá giới hạn 2.500 ký tự.', 400);
+    throw new DealHunterError('INPUT_TOO_LONG', 'Pasted input exceeds the 2,500-character limit.', 400);
   }
   const match = raw.match(/https?:\/\/[^\s<>"')\]}]+/i);
   if (!match) {
     throw new DealHunterError(
       'NO_URL_FOUND',
-      'Không tìm thấy đường dẫn https:// trong nội dung bạn vừa dán.',
+      'No https:// link was found in your pasted input.',
       400
     );
   }
@@ -892,7 +892,7 @@ export async function extractAndResolvePlatformUrl(
         try {
           candidateUrlStr = new URL(locationHeader, currentUrl.toString()).toString();
         } catch {
-          throw new DealHunterError('SSRF_INVALID_REDIRECT_URL', 'Đích chuyển hướng của link rút gọn không hợp lệ.', 400);
+          throw new DealHunterError('SSRF_INVALID_REDIRECT_URL', 'Shortlink redirect destination is invalid.', 400);
         }
 
         // CRITICAL P0 ANTI-SSRF: Re-validate EVERY redirect hop against the exact HTTPS host allowlist!
@@ -977,7 +977,7 @@ export async function getDealHunterGlobalPolicy(db: D1Database): Promise<DealHun
   } catch (err: any) {
     throw new DealHunterError(
       'SETTINGS_READ_ERROR',
-      `Không thể đọc cấu hình công tắc Săn Giá từ D1 (Fail-Closed): ${String(err?.message || err)}`,
+      `Failed to read Deal Hunter toggle configuration from D1 (Fail-Closed): ${String(err?.message || err)}`,
       503
     );
   }
@@ -1594,7 +1594,7 @@ export async function testDealHunterProviderConnection(
     .bind(providerId)
     .first<DealHunterProviderRow>();
   if (!row) {
-    throw new DealHunterError('PROVIDER_NOT_FOUND', `Không tìm thấy cổng dữ liệu ${providerId}.`, 404);
+    throw new DealHunterError('PROVIDER_NOT_FOUND', `Data provider ${providerId} not found.`, 404);
   }
 
   let statusLabel = 'READY';
@@ -1606,12 +1606,12 @@ export async function testDealHunterProviderConnection(
       .prepare('SELECT COUNT(*) AS cnt FROM deal_hunter_curated_offers WHERE is_active = 1')
       .first<{ cnt?: number }>();
     statusLabel = `ACTIVE_D1_VAULT (${Number(cnt?.cnt || 0)} offers)`;
-    message = `Kho đối chiếu D1 đang hoạt động (${Number(cnt?.cnt || 0)} sản phẩm sẵn sàng).`;
+    message = `D1 comparison catalog is active (${Number(cnt?.cnt || 0)} products ready).`;
   } else {
     if (!row.encrypted_credentials_json) {
       ok = false;
       statusLabel = 'MISSING_CREDENTIALS';
-      message = `Chưa cấu hình khóa API mã hóa cho cổng ${providerId}.`;
+      message = `Encrypted API credentials are not configured for provider ${providerId}.`;
     } else {
       const creds = await decryptCredentialsMap(row.encrypted_credentials_json, env.MARKETPLACE_CODE_KEY);
       const missing: string[] = [];
@@ -1627,10 +1627,10 @@ export async function testDealHunterProviderConnection(
       if (missing.length > 0) {
         ok = false;
         statusLabel = `INCOMPLETE_KEYS (${missing.join(',')})`;
-        message = `Thiếu trường khóa bắt buộc: ${missing.join(', ')}.`;
+        message = `Missing required credential fields: ${missing.join(', ')}.`;
       } else {
         statusLabel = 'CREDENTIALS_VERIFIED_AES_GCM';
-        message = `Giải mã AES-256-GCM thành công cho ${providerId} (${Object.keys(creds).length} trường hợp lệ).`;
+        message = `AES-256-GCM decryption succeeded for ${providerId} (${Object.keys(creds).length} valid fields).`;
       }
     }
   }
@@ -1834,7 +1834,7 @@ export async function resolveDealHunterLink(params: {
   if (!surfaceState.surface_enabled) {
     throw new DealHunterError(
       surfaceState.disabled_reason || 'DEAL_HUNTER_DISABLED',
-      'Tính năng Săn Giá hiện đang tạm tắt trên bề mặt này.',
+      'Deal Hunter is currently disabled on this surface.',
       403
     );
   }
@@ -2333,7 +2333,7 @@ export async function createPendingDealHunterConversion(params: {
       ok: false,
       statusCode: 400,
       code: 'MISSING_ORDER_KEYS',
-      error: 'Thiếu provider hoặc external_order_id cho đơn đối soát.',
+      error: 'Missing provider or external_order_id for conversion reconciliation.',
     };
   }
 
@@ -2487,7 +2487,7 @@ export async function createPendingDealHunterConversion(params: {
         ok: false,
         statusCode: 409,
         code: 'DUPLICATE_EXTERNAL_ORDER',
-        error: `Đơn hàng (${provider}: ${externalOrderId}) đã tồn tại trong sổ đối soát.`,
+        error: `Order (${provider}: ${externalOrderId}) already exists in the reconciliation ledger.`,
       };
     }
     throw err;
@@ -2656,7 +2656,7 @@ export async function settleDealHunterConversionAtomic(
   await ensureDealHunterSchema(db);
   const cleanId = String(conversionId || '').trim();
   if (!cleanId) {
-    return { ok: false, statusCode: 400, code: 'MISSING_CONVERSION_ID', error: 'Thiếu mã đơn đối soát (conversionId).' };
+    return { ok: false, statusCode: 400, code: 'MISSING_CONVERSION_ID', error: 'Missing conversion ID (conversionId).' };
   }
 
   const conv = await db
@@ -2664,14 +2664,14 @@ export async function settleDealHunterConversionAtomic(
     .bind(cleanId)
     .first<any>();
   if (!conv) {
-    return { ok: false, statusCode: 404, code: 'CONVERSION_NOT_FOUND', error: 'Không tìm thấy bản ghi đối soát.' };
+    return { ok: false, statusCode: 404, code: 'CONVERSION_NOT_FOUND', error: 'Conversion reconciliation record not found.' };
   }
   if (conv.status !== 'PENDING') {
     return {
       ok: false,
       statusCode: 409,
       code: 'CONVERSION_ALREADY_SETTLED',
-      error: `Bản ghi đối soát đã ở trạng thái kết thúc (${conv.status}), không thể duyệt lại.`,
+      error: `Conversion record is already in a terminal status (${conv.status}) and cannot be re-processed.`,
     };
   }
 
@@ -2680,7 +2680,7 @@ export async function settleDealHunterConversionAtomic(
   const auditId = `sec_dh_${crypto.randomUUID()}`;
 
   if (action === 'REJECT') {
-    const cleanReason = String(reason || 'Đơn hoàn/hủy từ nền tảng đối tác').trim().slice(0, 500);
+    const cleanReason = String(reason || 'Order refunded/cancelled by partner platform').trim().slice(0, 500);
     const stmts = [
       db
         .prepare(
@@ -2740,7 +2740,7 @@ export async function settleDealHunterConversionAtomic(
           ok: false,
           statusCode: 409,
           code: 'CONVERSION_ALREADY_SETTLED',
-          error: 'Trạng thái đơn đối soát đã thay đổi đồng thời.',
+          error: 'Conversion status was modified concurrently.',
         };
       }
       throw err;
@@ -2761,7 +2761,7 @@ export async function settleDealHunterConversionAtomic(
       ok: false,
       statusCode: 409,
       code: 'SELLER_CUSTOM_CASHBACK_FORBIDDEN',
-      error: 'Chặn an toàn P0: Đơn chạy qua Key Affiliate riêng của Shop Con không được phép phát hành Core từ Sàn Tổng.',
+      error: 'P0 Safety Block: Orders routed via a sub-shop private Affiliate Key cannot mint Core from the Master Platform.',
     };
   }
 
@@ -2772,7 +2772,7 @@ export async function settleDealHunterConversionAtomic(
         ok: false,
         statusCode: 409,
         code: 'BUYER_MEMBER_MISSING',
-        error: 'Không thể cộng Hoàn Ví Core khi đơn không gắn buyer_member_id.',
+        error: 'Cannot credit Core Wallet cashback when buyer_member_id is missing.',
       };
     }
     const mExists = await db.prepare('SELECT id FROM members WHERE id = ? LIMIT 1').bind(buyerMemberId).first();
@@ -2781,7 +2781,7 @@ export async function settleDealHunterConversionAtomic(
         ok: false,
         statusCode: 409,
         code: 'BUYER_MEMBER_NOT_FOUND',
-        error: `Không tìm thấy thành viên (${buyerMemberId}) để cộng Ví Core.`,
+        error: `Member (${buyerMemberId}) not found for Core Wallet credit.`,
       };
     }
   }
@@ -2800,7 +2800,7 @@ export async function settleDealHunterConversionAtomic(
         ok: false,
         statusCode: 409,
         code: 'SELLER_ID_MISSING',
-        error: 'Không thể cộng hoa hồng Shop Con khi đơn không gắn context_seller_id.',
+        error: 'Cannot credit sub-shop commission when context_seller_id is missing.',
       };
     }
     const [sExists, sCfg] = await Promise.all([
@@ -2818,7 +2818,7 @@ export async function settleDealHunterConversionAtomic(
         ok: false,
         statusCode: 409,
         code: 'SELLER_NOT_FOUND',
-        error: `Không tìm thấy gian hàng (${contextSellerId}) để cộng hoa hồng.`,
+        error: `Shop (${contextSellerId}) not found for commission credit.`,
       };
     }
     const isSellerPayoutEligible =
@@ -3047,7 +3047,7 @@ export async function settleDealHunterConversionAtomic(
         ok: false,
         statusCode: 409,
         code: 'CONVERSION_ALREADY_SETTLED',
-        error: 'Giao dịch đối soát bị từ chối do xung đột trạng thái đồng thời (Atomic Rollback).',
+        error: 'Reconciliation transaction was rejected due to concurrent status conflict (Atomic Rollback).',
       };
     }
     throw err;

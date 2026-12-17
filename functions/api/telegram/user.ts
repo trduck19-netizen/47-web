@@ -57,7 +57,7 @@ export async function onRequestGet(context: { request: Request; env: Env }): Pro
 
   const member = await authenticateMember(request, env);
   if (!member) {
-    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Vui lòng đăng nhập' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Please sign in' }), {
       status: 401,
       headers: CORS_HEADERS,
     });
@@ -106,7 +106,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   const member = await authenticateMember(request, env);
   if (!member) {
-    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Vui lòng đăng nhập' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: Please sign in' }), {
       status: 401,
       headers: CORS_HEADERS,
     });
@@ -119,7 +119,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   const action = (body.action || '').trim();
 
-  // ACTION 1: Sinh mã liên kết 1 lần hết hạn sau 15 phút (Mục 3.3)
+  // ACTION 1: Generate one-time link code expiring in 15 minutes (Section 3.3)
   if (action === 'generate_link') {
     const effectiveConfig = await getEffectiveTelegramConfig(env);
     const botUsername = (effectiveConfig.bot_username || env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '').trim();
@@ -128,18 +128,18 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         JSON.stringify({
           success: false,
           error: 'bot_username_missing',
-          message: 'Chưa cấu hình TELEGRAM_BOT_USERNAME trên hệ thống.',
+          message: 'TELEGRAM_BOT_USERNAME is not configured.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Tạo token ngẫu nhiên an toàn 24 ký tự
+    // Generate cryptographically secure 24-char random token
     const rawArray = new Uint8Array(18);
     crypto.getRandomValues(rawArray);
     const token = Array.from(rawArray).map((b) => b.toString(16).padStart(2, '0')).join('');
 
-    // Hết hạn sau đúng 15 phút (900.000 ms)
+    // Expires in exactly 15 minutes (900,000 ms)
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 
     try {
@@ -170,7 +170,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // ACTION 2: Hủy liên kết Telegram (Xóa sạch chat_id và mọi subscriptions của user theo Mục 3.3)
+  // ACTION 2: Unlink Telegram (clear chat_id and all user subscriptions per Section 3.3)
   if (action === 'unlink') {
     try {
       const oldChatId = member.telegram_chat_id;
@@ -196,7 +196,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã hủy liên kết Telegram và xóa toàn bộ đăng ký theo dõi thành công.',
+          message: 'Unlinked Telegram and removed all subscriptions successfully.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -208,7 +208,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // ACTION 3: Cập nhật tùy chọn thông báo (toggles: new_code, expiring, event)
+  // ACTION 3: Update notification preferences (toggles: new_code, expiring, event)
   if (action === 'update_preferences') {
     const gameSlug = (body.game_slug || '').toLowerCase().trim();
     const notifyTypes = (body.notify_types || 'new_code,expiring,event').trim();
@@ -222,7 +222,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
           WHERE (user_id = ? OR chat_id = ?) AND game_slug = ?
         `).bind(notifyTypes, member.id, effectiveChatId, gameSlug).run();
       } else {
-        // Cập nhật cho tất cả các game đã theo dõi
+        // Update across all followed games
         await env.DB.prepare(`
           UPDATE telegram_subscriptions 
           SET notify_types = ?, updated_at = datetime('now')
@@ -233,7 +233,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã cập nhật tùy chọn thông báo thành công.',
+          message: 'Notification preferences updated successfully.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -245,13 +245,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // ACTION 4: Theo dõi hoặc bỏ theo dõi một game trực tiếp từ giao diện web
+  // ACTION 4: Follow or unfollow a game directly from the web UI
   if (action === 'toggle_follow_game') {
     const gameSlug = (body.game_slug || '').toLowerCase().trim();
     const follow = Boolean(body.follow);
 
     if (!gameSlug) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu game_slug' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Missing game_slug' }), {
         status: 400,
         headers: CORS_HEADERS,
       });
@@ -285,7 +285,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  return new Response(JSON.stringify({ success: false, error: 'Action không hợp lệ' }), {
+  return new Response(JSON.stringify({ success: false, error: 'Invalid action' }), {
     status: 400,
     headers: CORS_HEADERS,
   });

@@ -380,11 +380,11 @@ async function main() {
       '`${BASE_URL}/en/quy-dinh-nguoi-ban`',
       '`${BASE_URL}/ho-tro`',
       '`${BASE_URL}/en/ho-tro`',
-      'Quy Định Người Bán & Nền Tảng (8 Mục)',
+      'sellerRulesVi:',
       'Seller & Platform Rules (8 Sections)',
-      'Trung Tâm Hỗ Trợ & Câu Hỏi Thường Gặp',
+      'supportVi:',
       'Support Center & FAQ',
-      'Chính Sách Bảo Mật & An Toàn Thông Tin (9 Mục)',
+      'privacyVi:',
       'Privacy Policy & Data Security (9 Sections)',
     ]) {
       assert.ok(workerSrc.includes(routeToken), `Missing Edge Worker token: ${routeToken}`);

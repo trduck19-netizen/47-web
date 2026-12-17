@@ -22,7 +22,7 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Lấy danh sách 100 log gửi email gần nhất cho Admin
+ * Fetch the 100 most recent email dispatch logs for Admin
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -30,7 +30,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu quyền quản trị viên.' }),
+      JSON.stringify({ success: false, message: 'Administrator permission required.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -61,14 +61,14 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
       );
     } catch (err: any) {
       return new Response(
-        JSON.stringify({ success: false, message: err?.message || 'Lỗi đọc logs email' }),
+        JSON.stringify({ success: false, message: err?.message || 'Error reading email logs' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
   }
 
   return new Response(
-    JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+    JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
     { status: 500, headers: CORS_HEADERS }
   );
 };

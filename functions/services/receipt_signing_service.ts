@@ -1,5 +1,5 @@
 /**
- * Order Delivery Receipt Signing Service (Đợt 4.2 — ECDSA P-256 / SHA-256)
+ * Order Delivery Receipt Signing Service (Wave 4.2 — ECDSA P-256 / SHA-256)
  *
  * Uses pure Web Crypto API (0 external dependencies, compatible with Cloudflare Workers & Node 24).
  * Uses a dedicated RECEIPT_SIGNING_PRIVATE_KEY secret isolated from JWT_SECRET and MARKETPLACE_CODE_KEY.

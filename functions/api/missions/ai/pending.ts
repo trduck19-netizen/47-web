@@ -14,7 +14,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -23,7 +23,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const aiAuth = await verifyAiKeyAuth(request, env.DB);
     if (!aiAuth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: aiAuth.error || 'Quyền truy cập AI API Key bị từ chối.' }),
+        JSON.stringify({ success: false, message: aiAuth.error || 'AI API key access denied.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -74,7 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải hàng chờ duyệt cho AI.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading AI review queue.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

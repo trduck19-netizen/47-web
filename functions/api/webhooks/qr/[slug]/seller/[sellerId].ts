@@ -1,5 +1,5 @@
 /**
- * Single-Valued Universal QR Webhook Endpoint — GET / POST / OPTIONS /api/webhooks/qr/:slug/seller/:sellerId (Chặng 8.3)
+ * Single-Valued Universal QR Webhook Endpoint — GET / POST / OPTIONS /api/webhooks/qr/:slug/seller/:sellerId (Phase 8.3)
  * - GET / OPTIONS: 200 { ok: true, status: "ready" } with 0 D1 reads/writes.
  * - POST:
  *   1. RAM bad-sig flood shield (> 8 fails/60s -> 429 for 5m, 0 D1 reads/writes).

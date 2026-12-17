@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -56,7 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải kho tri thức AI RAG.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load AI RAG knowledge base.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -68,7 +68,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -83,7 +83,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!out.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: out.error || 'Không thể lưu đoạn tri thức.' }),
+        JSON.stringify({ success: false, error: out.error || 'Unable to save knowledge chunk.' }),
         { status: out.statusCode || 400, headers: CORS_HEADERS }
       );
     }
@@ -94,7 +94,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tạo đoạn tri thức AI RAG.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to create AI RAG knowledge chunk.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -106,7 +106,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -114,7 +114,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     if (!body?.id) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đoạn tri thức (id) khi cập nhật.' }),
+        JSON.stringify({ success: false, error: 'Missing knowledge chunk ID (id) for update.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -127,7 +127,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!out.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: out.error || 'Không thể cập nhật đoạn tri thức.' }),
+        JSON.stringify({ success: false, error: out.error || 'Unable to update knowledge chunk.' }),
         { status: out.statusCode || 400, headers: CORS_HEADERS }
       );
     }
@@ -138,7 +138,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật đoạn tri thức AI RAG.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to update AI RAG knowledge chunk.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -150,7 +150,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -160,7 +160,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const out = await deleteKnowledgeChunkAdmin(env.DB, id);
     if (!out.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: out.error || 'Không thể xóa đoạn tri thức.' }),
+        JSON.stringify({ success: false, error: out.error || 'Unable to delete knowledge chunk.' }),
         { status: out.statusCode || 400, headers: CORS_HEADERS }
       );
     }
@@ -171,7 +171,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa đoạn tri thức AI RAG.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to delete AI RAG knowledge chunk.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

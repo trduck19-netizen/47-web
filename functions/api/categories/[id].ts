@@ -6,7 +6,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * PUT /api/categories/:id
- * Cập nhật danh mục
+ * Update category
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -15,7 +15,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -29,7 +29,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -48,7 +48,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (updates.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không có dữ liệu thay đổi.' }),
+        JSON.stringify({ success: false, message: 'No changes provided.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -57,12 +57,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     await env.DB.prepare(`UPDATE categories SET ${updates.join(', ')} WHERE id = ?`).bind(...bindParams).run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Cập nhật danh mục thành công!' }),
+      JSON.stringify({ success: true, message: 'Category updated successfully!' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi cập nhật danh mục.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating category.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -78,7 +78,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -92,7 +92,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -100,12 +100,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('UPDATE categories SET is_active = 0 WHERE id = ?').bind(id).run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa danh mục thành công.' }),
+      JSON.stringify({ success: true, message: 'Category deleted successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa danh mục.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting category.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

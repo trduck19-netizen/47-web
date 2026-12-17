@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST /api/seller/disputes/:id/respond: Người bán phản hồi khiếu nại (kèm mã thay thế nếu có) (§B)
+// POST /api/seller/disputes/:id/respond: Seller responds to a dispute (optionally with a replacement code) (§B)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -39,19 +39,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!message) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng nhập nội dung phản hồi cho khiếu nại.' }),
+        JSON.stringify({ success: false, error: 'Please enter a response message for the dispute.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (message.length > 1000) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Nội dung phản hồi không được vượt quá 1000 ký tự.' }),
+        JSON.stringify({ success: false, error: 'Response message must not exceed 1000 characters.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Kiểm tra khiếu nại tồn tại và thuộc gian hàng này
+    // 1. Verify the dispute exists and belongs to this store
     const dispute = await env.DB
       .prepare('SELECT * FROM seller_disputes WHERE id = ? AND seller_id = ? LIMIT 1')
       .bind(disputeId, sellerId)
@@ -59,21 +59,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!dispute) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy khiếu nại này trong gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Dispute not found in your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (dispute.status !== 'OPEN' && dispute.status !== 'WAITING_SELLER') {
       return new Response(
-        JSON.stringify({ success: false, error: `Khiếu nại này đã kết thúc với trạng thái ${dispute.status}, không thể phản hồi thêm.` }),
+        JSON.stringify({ success: false, error: `This dispute is already closed with status ${dispute.status} and cannot receive further responses.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const nowIso = new Date().toISOString();
 
-    // 3. Cập nhật phản hồi của người bán và chuyển trạng thái sang WAITING_SELLER
+    // 3. Record seller response and transition status to WAITING_SELLER
     await env.DB
       .prepare(`
         UPDATE seller_disputes
@@ -96,7 +96,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã gửi phản hồi khiếu nại thành công! Thông tin phản hồi đã được chuyển cho Quản trị viên và Khách hàng.',
+        message: 'Dispute response submitted successfully! Your response has been shared with the Administrator and Buyer.',
         dispute_status: 'WAITING_SELLER',
         seller_response: message,
         seller_replacement_code: replacementCode || dispute.seller_replacement_code || null,
@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Seller Respond Dispute Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi gửi phản hồi khiếu nại.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to submit dispute response.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

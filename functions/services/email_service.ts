@@ -655,7 +655,7 @@ export async function sendViaProviderConfig(
       success: false,
       status: 400,
       code: 'INVALID_RECIPIENT',
-      error: 'Không có địa chỉ email người nhận hợp lệ.',
+      error: 'No valid recipient email address provided.',
     };
   }
 
@@ -665,7 +665,7 @@ export async function sendViaProviderConfig(
       success: false,
       status: 503,
       code: 'EMAIL_PROVIDER_NOT_CONFIGURED',
-      error: 'Chưa cấu hình API Key cho nhà cung cấp email.',
+      error: 'Email provider API key is not configured.',
     };
   }
 
@@ -677,7 +677,7 @@ export async function sendViaProviderConfig(
       success: false,
       status: 503,
       code: 'EMAIL_SENDER_NOT_CONFIGURED',
-      error: 'Chưa cấu hình địa chỉ email người gửi hợp lệ (EMAIL_FROM / senderEmail).',
+      error: 'Valid sender email address (EMAIL_FROM / senderEmail) is not configured.',
     };
   }
 
@@ -712,7 +712,7 @@ export async function sendTransactionalEmail(
       success: false,
       status: 400,
       code: 'INVALID_RECIPIENT',
-      error: 'Không có địa chỉ email người nhận hợp lệ.',
+      error: 'No valid recipient email address provided.',
     };
   }
 
@@ -721,7 +721,7 @@ export async function sendTransactionalEmail(
       success: false,
       status: 503,
       code: 'EMAIL_PROVIDER_NOT_CONFIGURED',
-      error: 'Chưa cấu hình API Key gửi email (RESEND_API_KEY / BREVO_API_KEY / SENDGRID_API_KEY).',
+      error: 'Email sending API key is not configured (RESEND_API_KEY / BREVO_API_KEY / SENDGRID_API_KEY).',
     };
   }
 
@@ -735,7 +735,7 @@ export async function sendTransactionalEmail(
       success: false,
       status: 503,
       code: 'EMAIL_SENDER_NOT_CONFIGURED',
-      error: 'Chưa cấu hình địa chỉ email người gửi hợp lệ (EMAIL_FROM / senderEmail).',
+      error: 'Valid sender email address (EMAIL_FROM / senderEmail) is not configured.',
     };
   }
 

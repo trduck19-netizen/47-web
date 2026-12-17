@@ -1,5 +1,5 @@
 /**
- * Encrypted D1 Disaster Recovery Backup Service to Cloudflare R2 (Chặng 5 — Đợt 5.5)
+ * Encrypted D1 Disaster Recovery Backup Service to Cloudflare R2 (Phase 5 — Wave 5.5)
  *
  * Architecture & Rule 15 invariants:
  * - Uses optional binding `env.BACKUP_R2_BUCKET` (no paid binding forced in wrangler.toml).

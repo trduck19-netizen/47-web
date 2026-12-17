@@ -1,6 +1,6 @@
 /**
  * Cloudflare Edge Address Service (Address Book API)
- * Quản lý sổ địa chỉ nhận hàng của người dùng trên CSDL D1.
+ * Manages user shipping address books in D1 database.
  */
 
 export interface UserAddressRecord {
@@ -41,7 +41,7 @@ export interface CreateAddressParams {
 }
 
 /**
- * Tạo địa chỉ đầy đủ (full_address) từ các thành phần
+ * Builds full_address string from individual address components
  */
 function buildFullAddress(detail: string, ward: string, district: string, province: string): string {
   const parts = [detail, ward, district, province].map((p) => (p || '').trim()).filter(Boolean);
@@ -49,7 +49,7 @@ function buildFullAddress(detail: string, ward: string, district: string, provin
 }
 
 /**
- * Lấy danh sách địa chỉ nhận hàng của user
+ * Fetches the list of shipping addresses for a user
  */
 export async function listAddressesForUser(db: D1Database, userId: string): Promise<UserAddressRecord[]> {
   const res = await db
@@ -61,7 +61,7 @@ export async function listAddressesForUser(db: D1Database, userId: string): Prom
 }
 
 /**
- * Thêm địa chỉ nhận hàng mới
+ * Adds a new shipping address
  */
 export async function createAddress(
   db: D1Database,
@@ -77,10 +77,10 @@ export async function createAddress(
     const detail_address = (params.detail_address || params.detailAddress || params.street_address || params.address || '').trim();
 
     if (!recipient_name || !phone_number || !province_city || !detail_address) {
-      return { success: false, message: 'Vui lòng điền đầy đủ họ tên, số điện thoại, tỉnh thành và địa chỉ chi tiết.' };
+      return { success: false, message: 'Please fill in recipient name, phone number, province/city, and detailed street address.' };
     }
 
-    // Đếm số địa chỉ hiện có
+    // Count existing addresses
     const countRes = await db
       .prepare('SELECT COUNT(*) as count FROM user_addresses WHERE user_id = ?')
       .bind(userId)
@@ -90,7 +90,7 @@ export async function createAddress(
     const makeDefault = Boolean(params.is_default ?? params.isDefault) || isFirst;
 
     if (makeDefault) {
-      // Đặt tất cả địa chỉ cũ của user thành phụ
+      // Demote all existing addresses of the user to non-default
       await db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId).run();
     }
 
@@ -131,16 +131,16 @@ export async function createAddress(
 
     return {
       success: true,
-      message: 'Thêm địa chỉ nhận hàng thành công.',
+      message: 'Shipping address added successfully.',
       address: created || undefined,
     };
   } catch (err: any) {
-    return { success: false, message: 'Lỗi khi lưu địa chỉ: ' + (err?.message || String(err)) };
+    return { success: false, message: 'Error saving address: ' + (err?.message || String(err)) };
   }
 }
 
 /**
- * Cập nhật địa chỉ nhận hàng
+ * Updates an existing shipping address
  */
 export async function updateAddress(
   db: D1Database,
@@ -155,7 +155,7 @@ export async function updateAddress(
       .first<UserAddressRecord>();
 
     if (!existing) {
-      return { success: false, message: 'Không tìm thấy địa chỉ cần cập nhật.' };
+      return { success: false, message: 'Address to update was not found.' };
     }
 
     const recipient_name = (params.recipient_name ?? existing.recipient_name).trim();
@@ -217,16 +217,16 @@ export async function updateAddress(
 
     return {
       success: true,
-      message: 'Cập nhật địa chỉ nhận hàng thành công.',
+      message: 'Shipping address updated successfully.',
       address: updated || undefined,
     };
   } catch (err: any) {
-    return { success: false, message: 'Lỗi khi cập nhật địa chỉ: ' + (err?.message || String(err)) };
+    return { success: false, message: 'Error updating address: ' + (err?.message || String(err)) };
   }
 }
 
 /**
- * Xóa một địa chỉ nhận hàng
+ * Deletes a shipping address
  */
 export async function deleteAddress(
   db: D1Database,
@@ -240,12 +240,12 @@ export async function deleteAddress(
       .first<{ id: string; is_default: number }>();
 
     if (!existing) {
-      return { success: false, message: 'Không tìm thấy địa chỉ cần xóa.' };
+      return { success: false, message: 'Address to delete was not found.' };
     }
 
     await db.prepare('DELETE FROM user_addresses WHERE id = ? AND user_id = ?').bind(addressId, userId).run();
 
-    // Nếu vừa xóa địa chỉ mặc định, tự động gán địa chỉ còn lại mới nhất thành mặc định
+    // If the default address was deleted, automatically promote the newest remaining address to default
     if (existing.is_default === 1) {
       const nextAddr = await db
         .prepare('SELECT id FROM user_addresses WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1')
@@ -260,14 +260,14 @@ export async function deleteAddress(
       }
     }
 
-    return { success: true, message: 'Đã xóa địa chỉ thành công.' };
+    return { success: true, message: 'Address deleted successfully.' };
   } catch (err: any) {
-    return { success: false, message: 'Lỗi khi xóa địa chỉ: ' + (err?.message || String(err)) };
+    return { success: false, message: 'Error deleting address: ' + (err?.message || String(err)) };
   }
 }
 
 /**
- * Đặt một địa chỉ làm mặc định
+ * Sets a shipping address as the default
  */
 export async function setDefaultAddress(
   db: D1Database,
@@ -281,7 +281,7 @@ export async function setDefaultAddress(
       .first<{ id: string }>();
 
     if (!existing) {
-      return { success: false, message: 'Không tìm thấy địa chỉ.' };
+      return { success: false, message: 'Address not found.' };
     }
 
     await db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId).run();
@@ -290,8 +290,8 @@ export async function setDefaultAddress(
       .bind(addressId, userId)
       .run();
 
-    return { success: true, message: 'Đã đặt địa chỉ làm mặc định thành công.' };
+    return { success: true, message: 'Default address updated successfully.' };
   } catch (err: any) {
-    return { success: false, message: 'Lỗi khi đặt địa chỉ mặc định: ' + (err?.message || String(err)) };
+    return { success: false, message: 'Error setting default address: ' + (err?.message || String(err)) };
   }
 }

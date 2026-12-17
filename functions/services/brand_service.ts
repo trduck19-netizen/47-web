@@ -1,15 +1,15 @@
 /**
  * Platform Brand Identity Single Source of Truth (SSOT) Service
  *
- * Lưu cấu hình thương hiệu thống nhất tại D1 `system_settings` khóa `wcg_brand_identity_v1`,
- * đồng bộ hai chiều với `wcg_admin_content_v4` (`website_branding` & `footer_support`),
- * đồng bộ tên Gian Hàng Chính Hãng (`seller_universal_mall`) khi bật, và liên kết trực tiếp
- * với `CatalogEpoch` để phản ánh tức thì (< 500ms) trên toàn bộ:
- *   - Web Khách (`/`, `/en/`), Seller Portal (`/seller`, `/en/seller`), Admin Portal (`/admin`)
+ * Persists unified brand configuration in D1 `system_settings` under key `wcg_brand_identity_v1`,
+ * bi-directionally syncs with `wcg_admin_content_v4` (`website_branding` & `footer_support`),
+ * syncs the Official Store name (`seller_universal_mall`) when enabled, and links directly
+ * to `CatalogEpoch` for instant (< 500ms) propagation across:
+ *   - Storefront (`/`, `/en/`), Seller Portal (`/seller`, `/en/seller`), Admin Portal (`/admin`)
  *   - SSR HTML SEO (`<title>`, `<meta>`, JSON-LD, `window.__WCG_BRAND__` Zero-FOUC)
- *   - PWA `/manifest.json` động
- *   - Email OTP / Thông báo / Hủy đăng ký & Bot Telegram
- *   - Nhãn AI (`aiBrandName`) & tên đơn vị Ví/Điểm nội bộ (`coreUnitName`)
+ *   - Dynamic PWA `/manifest.json`
+ *   - OTP / Notification / Unsubscribe emails & Telegram Bot
+ *   - AI label (`aiBrandName`) & internal Wallet/Point unit name (`coreUnitName`)
  */
 
 import { getSettingD1, setSettingD1 } from './d1_service';
@@ -41,14 +41,14 @@ export interface BrandIdentityConfig {
   themeAccent: BrandThemeAccent;
   currencyMode: BrandCurrencyMode;
   syncOfficialStoreName: boolean;
-  // Single Source of Truth (SSOT) cho Hồ sơ Pháp lý Doanh nghiệp (khớp từng ký tự: Chân trang = Chính sách = Tờ khai)
+  // Single Source of Truth (SSOT) for Corporate Legal Profile (exact match across Footer = Policies = Filings)
   legalEntityName: string;
   taxCode: string;
   businessLicenseIssuer: string;
   businessLicenseDate: string;
   legalAddress: string;
   legalRepresentative: string;
-  // Rào chắn Logo Bộ Công Thương (MẶC ĐỊNH TẮT — nghiêm cấm gắn logo tự tạo khi chưa được online.gov.vn phê duyệt)
+  // Ministry of Industry and Trade Badge Guard (OFF BY DEFAULT — strictly prohibited to display self-made badge before online.gov.vn approval)
   moitStatus: BrandMoitStatus;
   moitVerificationUrl: string;
   moitBadgeImageUrl: string;
@@ -63,7 +63,7 @@ export const DEFAULT_BRAND_IDENTITY: BrandIdentityConfig = {
   adminPortalName: 'Pine Universal Mall Admin',
   aiBrandName: 'Pine AI',
   coreUnitName: 'Core',
-  taglineVi: 'Sàn Thương Mại Điện Tử Đa Ngành Chính Hãng',
+  taglineVi: 'Official Multi-Industry E-Commerce Marketplace',
   taglineEn: 'Official Multi-Industry E-Commerce Marketplace',
   copyrightHolder: 'Pine Universal Mall',
   logoUrl: '/logo.webp',
@@ -188,7 +188,7 @@ export function deriveShortName(brandName: string): string {
 }
 
 /**
- * Chuẩn hóa & tự động suy diễn các trường dẫn xuất khi Admin để trống.
+ * Normalizes and automatically derives dependent fields when left blank by Admin.
  */
 export function normalizeBrandIdentity(
   raw?: Partial<BrandIdentityConfig> | null,
@@ -208,7 +208,7 @@ export function normalizeBrandIdentity(
 
   const primaryWord = extractPrimaryBrandWord(shortName || brandName);
 
-  // brandBadge cho phép rỗng có chủ đích (để ẩn huy hiệu cạnh logo)
+  // brandBadge may intentionally be empty (to hide the badge next to the logo)
   const brandBadge =
     src.brandBadge !== undefined
       ? sanitizeText(src.brandBadge, 14)
@@ -335,7 +335,7 @@ export function normalizeBrandIdentity(
 }
 
 /**
- * Suy xuất đồng bộ BrandIdentityConfig từ tập setting đã đọc sẵn (0 query D1 thêm cho /api/sync-lite)
+ * Synchronously derives BrandIdentityConfig from pre-fetched settings map (0 extra D1 queries for /api/sync-lite)
  */
 export function extractBrandFromSettingsMap(
   d1Settings: Record<string, any> | null | undefined
@@ -346,7 +346,7 @@ export function extractBrandFromSettingsMap(
     return normalizeBrandIdentity(explicitBrand, DEFAULT_BRAND_IDENTITY);
   }
 
-  // Fallback ngược sang wcg_admin_content_v4 nếu chưa có wcg_brand_identity_v1
+  // Backward fallback to wcg_admin_content_v4 when wcg_brand_identity_v1 does not exist yet
   const contentItems = Array.isArray(map['wcg_admin_content_v4']) ? map['wcg_admin_content_v4'] : [];
   if (contentItems.length > 0) {
     const brandingItem = contentItems.find((i: any) => i && i.key === 'website_branding');
@@ -360,8 +360,12 @@ export function extractBrandFromSettingsMap(
     const legacyLogo = normalizeLegacyLogoPath(brandingItem?.extraData?.logoUrl || footerItem?.extraData?.brandLogo);
     const legacyFavicon = normalizeLegacyLogoPath(brandingItem?.extraData?.avatarUrl || legacyLogo);
     const rawSubtitle = brandingItem?.extraData?.portalSubtitle;
+    const normalizedSubtitle = String(rawSubtitle || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
     const cleanSubtitleVi =
-      rawSubtitle && !String(rawSubtitle).toLowerCase().includes('cổng tra cứu')
+      rawSubtitle && !normalizedSubtitle.includes('cong tra cuu')
         ? String(rawSubtitle).trim()
         : DEFAULT_BRAND_IDENTITY.taglineVi;
 
@@ -392,7 +396,7 @@ export function invalidateBrandIdentityCache(): void {
 }
 
 /**
- * Đọc BrandIdentityConfig từ Cloudflare D1 với RAM cache gắn chặt CatalogEpoch
+ * Reads BrandIdentityConfig from Cloudflare D1 with RAM cache bound to CatalogEpoch
  */
 export async function getBrandIdentity(
   db?: D1Database | null,
@@ -431,9 +435,9 @@ export async function getBrandIdentity(
 }
 
 /**
- * Lưu BrandIdentityConfig vào D1 (`wcg_brand_identity_v1`), tự động đồng bộ hai chiều sang
- * `wcg_admin_content_v4` (`website_branding` + `footer_support`), cập nhật Official Store nếu bật,
- * và tăng `CatalogEpoch` để toàn sàn cập nhật tức thì.
+ * Saves BrandIdentityConfig to D1 (`wcg_brand_identity_v1`), bi-directionally syncs to
+ * `wcg_admin_content_v4` (`website_branding` + `footer_support`), updates Official Store if enabled,
+ * and bumps `CatalogEpoch` for immediate platform-wide refresh.
  */
 export async function saveBrandIdentity(
   db: D1Database,
@@ -450,10 +454,10 @@ export async function saveBrandIdentity(
     current
   );
 
-  // 1. Lưu nguồn chuẩn duy nhất wcg_brand_identity_v1
+  // 1. Save Single Source of Truth wcg_brand_identity_v1
   await setSettingD1(db, BRAND_IDENTITY_SETTING_KEY, normalized);
 
-  // 2. Đồng bộ hai chiều sang wcg_admin_content_v4 để ContentCMSModule & legacy readers khớp 100%
+  // 2. Bi-directional sync to wcg_admin_content_v4 so ContentCMSModule & legacy readers stay 100% consistent
   try {
     const rawContent = await getSettingD1<any[]>(db, 'wcg_admin_content_v4').catch(() => []);
     const list: any[] = Array.isArray(rawContent) ? [...rawContent] : [];
@@ -463,7 +467,7 @@ export async function saveBrandIdentity(
     const nextWb = {
       ...(prevWb || { id: `cnt_brand_${Date.now()}`, key: 'website_branding', type: 'BRANDING', isActive: true }),
       title: normalized.brandName,
-      content: prevWb?.content || 'Thiết lập nhận diện thương hiệu, tên sàn, nhãn AI và đơn vị ví.',
+      content: prevWb?.content || 'Configure brand identity, platform name, AI label, and wallet currency unit.',
       isActive: true,
       updatedAt: nowIso,
       extraData: {
@@ -491,7 +495,7 @@ export async function saveBrandIdentity(
     const prevFt = ftIdx >= 0 ? list[ftIdx] : null;
     const nextFt = {
       ...(prevFt || { id: `cnt_footer_${Date.now()}`, key: 'footer_support', type: 'FOOTER', isActive: true }),
-      title: prevFt?.title || 'Chân Trang & Hỗ Trợ',
+      title: prevFt?.title || 'Footer & Support',
       content: prevFt?.content || `${normalized.brandName} — ${normalized.taglineVi}.`,
       isActive: true,
       updatedAt: nowIso,
@@ -514,7 +518,7 @@ export async function saveBrandIdentity(
     console.warn('[BrandService] Mirror to wcg_admin_content_v4 failed:', err?.message || err);
   }
 
-  // 3. Tùy chọn đồng bộ tên Gian Hàng Chính Hãng của sàn trong bảng sellers
+  // 3. Optionally sync Official Store name in sellers table
   if (normalized.syncOfficialStoreName) {
     try {
       await db
@@ -527,16 +531,16 @@ export async function saveBrandIdentity(
         )
         .bind(
           `${normalized.brandName} Official Store`,
-          `Gian hàng chính hãng sàn ${normalized.brandName} - Bảo chứng giữ tiền đa tầng (24h - 168h)`,
+          `Official flagship store of ${normalized.brandName} - Multi-tier escrow protection (24h - 168h)`,
           nowIso
         )
         .run();
     } catch {
-      // Bảng sellers có thể chưa khởi tạo ở môi trường unit test tối giản
+      // sellers table may not be initialized in minimal unit test environments
     }
   }
 
-  // 4. Xóa RAM cache & tăng CatalogEpoch ngay lập tức
+  // 4. Clear RAM cache & bump CatalogEpoch immediately
   invalidateBrandIdentityCache();
   const epoch = await bumpCatalogEpoch(db, 'brand_identity_update');
 
@@ -544,7 +548,7 @@ export async function saveBrandIdentity(
 }
 
 /**
- * Tạo payload công khai gọn nhẹ để nhúng vào window.__WCG_BRAND__ (0ms Zero-FOUC)
+ * Builds lightweight public payload embedded into window.__WCG_BRAND__ (0ms Zero-FOUC)
  */
 export function serializeBrandForInlineScript(brand: BrandIdentityConfig): string {
   const safePayload = {
@@ -577,7 +581,7 @@ export function serializeBrandForInlineScript(brand: BrandIdentityConfig): strin
 }
 
 /**
- * Sinh nội dung /manifest.json động cho PWA theo cấu hình thương hiệu D1
+ * Generates dynamic PWA /manifest.json content from D1 brand configuration
  */
 export function buildDynamicManifestJson(brand: BrandIdentityConfig): Record<string, any> {
   const icon192 = brand.faviconUrl && !brand.faviconUrl.startsWith('data:') ? brand.faviconUrl : '/logo.webp';
@@ -602,23 +606,23 @@ export function buildDynamicManifestJson(brand: BrandIdentityConfig): Record<str
     ],
     shortcuts: [
       {
-        name: `Trang Chủ ${brand.shortName}`,
+        name: `${brand.shortName} Home`,
         short_name: brand.shortName,
         description: brand.taglineVi,
         url: '/',
         icons: [{ src: icon192, sizes: '192x192' }],
       },
       {
-        name: 'Cửa Hàng Đa Ngành',
-        short_name: 'Cửa Hàng',
-        description: `Mua sắm & Tiện ích số tại ${brand.brandName}`,
+        name: 'Multi-Industry Store',
+        short_name: 'Store',
+        description: `Shopping & Digital Goods at ${brand.brandName}`,
         url: '/store',
         icons: [{ src: icon192, sizes: '192x192' }],
       },
       {
         name: brand.sellerPortalName,
-        short_name: 'Người Bán',
-        description: `Quản lý gian hàng trên ${brand.brandName}`,
+        short_name: 'Seller',
+        description: `Manage your shop on ${brand.brandName}`,
         url: '/seller',
         icons: [{ src: icon192, sizes: '192x192' }],
       },

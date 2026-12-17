@@ -36,7 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook Crypto.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId in Crypto webhook URL.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -65,7 +65,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra webhook Crypto.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error verifying Crypto webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -79,7 +79,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu sellerId trên URL webhook Crypto.' }),
+      JSON.stringify({ success: false, error: 'Missing sellerId in Crypto webhook URL.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -94,7 +94,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!cfg) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng chưa khởi tạo cổng thanh toán Crypto.' }),
+        JSON.stringify({ success: false, error: 'Store has not configured a Crypto payment gateway.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -104,7 +104,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_ADMIN_LOCKED',
-          error: cfg.admin_lock_reason || 'Cổng Crypto của gian hàng đang tạm khóa bởi Quản trị viên.',
+          error: cfg.admin_lock_reason || 'Store Crypto gateway is temporarily locked by an administrator.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -116,7 +116,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'RATE_LIMITED',
-          error: 'Vượt quá ngưỡng xác thực chữ ký Crypto sai liên tiếp. Vui lòng thử lại sau.',
+          error: 'Exceeded consecutive invalid Crypto signature verification limit. Please try again later.',
           retry_after_seconds: rateLimit.retryAfterSeconds,
         }),
         {
@@ -144,7 +144,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       parsedPayload = parsed;
     } catch {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON IPN Crypto không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid Crypto IPN JSON payload.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -175,7 +175,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: status === 429 ? 'RATE_LIMITED' : 'INVALID_SIGNATURE',
-          error: 'Chữ ký IPN Crypto không hợp lệ hoặc bị từ chối.',
+          error: 'Crypto IPN signature is invalid or rejected.',
           fail_count_1h: failCount,
         }),
         {
@@ -190,7 +190,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'GATEWAY_INACTIVE',
-          error: 'Cổng Crypto của gian hàng hiện đang tắt.',
+          error: 'Store Crypto gateway is currently disabled.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -245,7 +245,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý IPN Crypto.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing Crypto IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

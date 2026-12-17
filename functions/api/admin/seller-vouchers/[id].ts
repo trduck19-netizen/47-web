@@ -49,7 +49,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const auth = await requireAdmin(request, env);
     if (!auth.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -62,7 +62,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy mã giảm giá của shop.' }),
+        JSON.stringify({ success: false, error: 'Seller voucher not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -75,51 +75,51 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     let nextAdminStatus = String(existing.admin_status || 'PENDING').toUpperCase();
     let nextFeatured = Number(existing.is_featured_on_mall || 0);
     let nextActive = Number(existing.is_active || 1);
-    let msg = 'Đã cập nhật trạng thái mã shop.';
+    let msg = 'Updated seller voucher status.';
 
     if (action === 'APPROVE') {
       nextAdminStatus = 'APPROVED';
       nextActive = 1;
-      msg = `Đã duyệt mã "${existing.code}" cho gian hàng hoạt động.`;
+      msg = `Approved voucher "${existing.code}" for store use.`;
     } else if (action === 'APPROVE_AND_FEATURE') {
       nextAdminStatus = 'APPROVED';
       nextActive = 1;
       nextFeatured = 1;
-      msg = `Đã duyệt & ghim mã "${existing.code}" lên Kho Mã Sàn.`;
+      msg = `Approved & featured voucher "${existing.code}" in Platform Voucher Hub.`;
     } else if (action === 'TOGGLE_FEATURE') {
       if (nextAdminStatus !== 'APPROVED') {
         return new Response(
-          JSON.stringify({ success: false, error: 'Chỉ có thể ghim lên Trang Chủ những mã đã được duyệt (APPROVED).' }),
+          JSON.stringify({ success: false, error: 'Only APPROVED vouchers can be featured on the Homepage.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       nextFeatured = nextFeatured ? 0 : 1;
-      msg = nextFeatured ? `Đã ghim mã "${existing.code}" nổi bật.` : `Đã bỏ ghim mã "${existing.code}".`;
+      msg = nextFeatured ? `Featured voucher "${existing.code}".` : `Unfeatured voucher "${existing.code}".`;
     } else if (action === 'REJECT') {
       if (!adminNote || adminNote.length < 3) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng nhập lý do từ chối (>= 3 ký tự) để shop biết chỉnh sửa.' }),
+          JSON.stringify({ success: false, error: 'Please enter a rejection reason (>= 3 characters) so the seller can revise.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       nextAdminStatus = 'REJECTED';
       nextFeatured = 0;
       nextActive = 0;
-      msg = `Đã từ chối mã "${existing.code}".`;
+      msg = `Rejected voucher "${existing.code}".`;
     } else if (action === 'SUSPEND') {
       if (!adminNote || adminNote.length < 3) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng nhập lý do tạm khóa mã vi phạm.' }),
+          JSON.stringify({ success: false, error: 'Please enter a reason for suspending the violating voucher.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
       nextAdminStatus = 'SUSPENDED';
       nextFeatured = 0;
       nextActive = 0;
-      msg = `Đã khóa mã vi phạm "${existing.code}".`;
+      msg = `Suspended violating voucher "${existing.code}".`;
     } else {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hành động kiểm duyệt không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid moderation action.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -161,7 +161,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm duyệt mã shop.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to moderate seller voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -177,7 +177,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const auth = await requireAdmin(request, env);
     if (!auth.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -188,7 +188,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy mã shop.' }),
+        JSON.stringify({ success: false, error: 'Seller voucher not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -219,12 +219,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     }).catch(() => {});
 
     return new Response(
-      JSON.stringify({ success: true, softDeleted, message: softDeleted ? 'Đã khóa vĩnh viễn mã (giữ lịch sử).' : 'Đã xóa mã shop.' }),
+      JSON.stringify({ success: true, softDeleted, message: softDeleted ? 'Permanently disabled voucher (history preserved).' : 'Deleted seller voucher.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xóa mã shop.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to delete seller voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

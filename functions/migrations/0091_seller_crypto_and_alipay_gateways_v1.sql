@@ -1,7 +1,7 @@
 -- 0091_seller_crypto_and_alipay_gateways_v1.sql
--- Cổng thanh toán trực tiếp Tiền Điện Tử (Crypto: NOWPayments / OxaPay / Binance Pay)
--- và Alipay Trung Quốc (Stripe Alipay / Antom Alipay+ / Alipay CN) cho từng Gian hàng (Zero Platform Custody).
--- Toàn bộ bảng độc lập hoàn toàn với seller_sepay_configs / seller_momo_config / platform_wallet_enabled.
+-- Direct Cryptocurrency payment gateways (Crypto: NOWPayments / OxaPay / Binance Pay)
+-- and China Alipay gateways (Stripe Alipay / Antom Alipay+ / Alipay CN) per Store (Zero Platform Custody).
+-- All tables are completely independent from seller_sepay_configs / seller_momo_config / platform_wallet_enabled.
 
 CREATE TABLE IF NOT EXISTS seller_crypto_config (
   seller_id TEXT PRIMARY KEY,

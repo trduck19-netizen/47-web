@@ -1,15 +1,15 @@
 /**
  * functions/services/ssrf_service.ts
  *
- * Dịch vụ bảo vệ SSRF, Cloudflare DoH DNS Rebinding Guard và kiểm định Magic Bytes:
- * - Chặn 100% dải IP nội bộ / private / loopback / link-local / CGNAT / documentation / broadcast.
- * - Hỗ trợ phân tích mọi định dạng IPv4: dot-decimal, octal, hex, dword/integer, 2-part, 3-part.
- * - Hỗ trợ IPv6: loopback (::1), link-local (fe80::/10), ULA (fc00::/7), documentation (2001:db8::/32), IPv4-mapped IPv6 (::ffff:...).
- * - Phân giải DNS hai ngăn xếp qua Cloudflare DoH (A + AAAA), đệ quy theo dõi CNAME (tối đa 3 hops).
- * - Xác thực Magic Bytes nhị phân định dạng ảnh thật (WebP, JPEG, PNG, GIF, AVIF).
+ * SSRF Protection, Cloudflare DoH DNS Rebinding Guard, and Magic Bytes Validation Service:
+ * - Blocks 100% of internal / private / loopback / link-local / CGNAT / documentation / broadcast IP ranges.
+ * - Parses all IPv4 formats: dot-decimal, octal, hex, dword/integer, 2-part, 3-part.
+ * - Supports IPv6: loopback (::1), link-local (fe80::/10), ULA (fc00::/7), documentation (2001:db8::/32), IPv4-mapped IPv6 (::ffff:...).
+ * - Dual-stack DNS resolution via Cloudflare DoH (A + AAAA) with recursive CNAME following (max 3 hops).
+ * - Validates true binary image Magic Bytes (WebP, JPEG, PNG, GIF, AVIF).
  */
 
-// Bảng danh mục dải IPv4 đặc biệt bị chặn theo tiêu chuẩn IANA / IETF
+// Special-use blocked IPv4 ranges per IANA / IETF standards
 export const BLOCKED_IPV4_RANGES = [
   { cidr: '0.0.0.0/8', name: 'Current network (this host on this network)', rfc: 'RFC 1122' },
   { cidr: '10.0.0.0/8', name: 'Private-Use Networks', rfc: 'RFC 1918' },
@@ -38,8 +38,8 @@ export const BLOCKED_IPV6_RANGES = [
 ];
 
 /**
- * Phân tích chuỗi IPv4 sang số nguyên không dấu 32-bit theo chuẩn inet_aton:
- * Hỗ trợ các định dạng: decimal (127.0.0.1), octal (0177.0.0.1, 017700000001), hex (0x7f.0.0.1, 0x7f000001),
+ * Parse an IPv4 string into an unsigned 32-bit integer per inet_aton:
+ * Supports decimal (127.0.0.1), octal (0177.0.0.1, 017700000001), hex (0x7f.0.0.1, 0x7f000001),
  * dword (2130706433), 2-part (127.1), 3-part (127.0.1).
  */
 export function parseIpv4ToNumber(ipStr: string): number | null {
@@ -57,7 +57,7 @@ export function parseIpv4ToNumber(ipStr: string): number | null {
       const n = parseInt(p, 16);
       return isNaN(n) ? null : n;
     }
-    // Octal: 0... (chỉ nhận chữ số 0-7)
+    // Octal: 0... (digits 0-7 only)
     if (p.startsWith('0') && p.length > 1 && /^0[0-7]+$/.test(p)) {
       const n = parseInt(p, 8);
       return isNaN(n) ? null : n;
@@ -113,7 +113,7 @@ export function parseIpv4ToNumber(ipStr: string): number | null {
 }
 
 /**
- * Kiểm tra xem địa chỉ IPv4 (dưới dạng số nguyên 32-bit) có thuộc các dải nội bộ / bảo mật không
+ * Check whether a 32-bit unsigned IPv4 address falls inside private/reserved ranges
  */
 export function isPrivateIpv4(num: number): boolean {
   const a = (num >>> 24) & 0xff;
@@ -127,7 +127,7 @@ export function isPrivateIpv4(num: number): boolean {
   if (a === 10) return true;
 
   // 100.64.0.0/10 (Shared Address Space / Carrier-Grade NAT - RFC 6598)
-  // Dải 100.64.0.0 đến 100.127.255.255
+  // Range 100.64.0.0 to 100.127.255.255
   if (a === 100 && b >= 64 && b <= 127) return true;
 
   // 127.0.0.0/8 (Loopback - RFC 1122)
@@ -137,7 +137,7 @@ export function isPrivateIpv4(num: number): boolean {
   if (a === 169 && b === 254) return true;
 
   // 172.16.0.0/12 (Private-Use Networks - RFC 1918)
-  // Dải 172.16.0.0 đến 172.31.255.255
+  // Range 172.16.0.0 to 172.31.255.255
   if (a === 172 && b >= 16 && b <= 31) return true;
 
   // 192.0.0.0/24 (IETF Protocol Assignments - RFC 6890)
@@ -168,8 +168,8 @@ export function isPrivateIpv4(num: number): boolean {
 }
 
 /**
- * Phân tích địa chỉ IPv6 (đã nén, chưa nén, kèm IPv4 đuôi) thành mảng đúng 8 nhóm 16-bit (0..65535).
- * Trả null nếu không phải cú pháp IPv6 hợp lệ.
+ * Parse an IPv6 address (compressed, expanded, or IPv4-embedded) into 8 16-bit groups (0..65535).
+ * Returns null if the IPv6 syntax is invalid.
  */
 export function parseIpv6ToGroups(rawIp: string): number[] | null {
   if (typeof rawIp !== 'string') return null;
@@ -219,8 +219,8 @@ export function parseIpv6ToGroups(rawIp: string): number[] | null {
 }
 
 /**
- * Kiểm tra xem địa chỉ IPv6 có thuộc các dải nội bộ / loopback / link-local / ULA / NAT64 / metadata không
- * (dùng phân tích số học 8 nhóm 16-bit để chặn cả dạng chưa nén 0000:0000:... và NAT64 64:ff9b::)
+ * Check whether an IPv6 address falls in internal / loopback / link-local / ULA / NAT64 / metadata ranges
+ * (uses numeric 8-group 16-bit parsing to block expanded 0000:0000:... and NAT64 64:ff9b:: forms)
  */
 export function isPrivateIpv6(ipStr: string): boolean {
   if (typeof ipStr !== 'string') return false;
@@ -285,7 +285,7 @@ export function isPrivateIpv6(ipStr: string): boolean {
 }
 
 /**
- * Kiểm tra tính an toàn của URL ngoài trước khi tải về (Chống SSRF cấp 1)
+ * Validate external URL safety prior to fetch (SSRF Layer 1 Guard)
  */
 export function isSafeExternalUrl(urlStr: string): boolean {
   try {
@@ -297,7 +297,7 @@ export function isSafeExternalUrl(urlStr: string): boolean {
       host = host.slice(1, -1);
     }
 
-    // Chặn tên miền nội bộ, localhost, cloud metadata
+    // Block internal domains, localhost, and cloud metadata endpoints
     if (
       host === 'localhost' ||
       host === '::1' ||
@@ -311,12 +311,12 @@ export function isSafeExternalUrl(urlStr: string): boolean {
       return false;
     }
 
-    // Kiểm tra IPv6
+    // Check IPv6
     if (isPrivateIpv6(host)) {
       return false;
     }
 
-    // Kiểm tra IPv4 ở mọi định dạng (dot-decimal, octal, hex, dword)
+    // Check IPv4 in all formats (dot-decimal, octal, hex, dword)
     const ipv4Num = parseIpv4ToNumber(host);
     if (ipv4Num !== null && isPrivateIpv4(ipv4Num)) {
       return false;
@@ -329,7 +329,7 @@ export function isSafeExternalUrl(urlStr: string): boolean {
 }
 
 /**
- * Phân giải DNS qua Cloudflare DoH để chống tấn công DNS Rebinding (Chống SSRF cấp 2)
+ * Resolve DNS via Cloudflare DoH to prevent DNS Rebinding attacks (SSRF Layer 2 Guard)
  */
 export async function resolveAndValidateHostDns(
   hostname: string,
@@ -337,21 +337,21 @@ export async function resolveAndValidateHostDns(
   fetchImpl: typeof fetch = fetch
 ): Promise<{ ok: boolean; error?: string }> {
   if (depth > 3) {
-    return { ok: false, error: `Chuỗi chuyển hướng DNS CNAME vượt quá giới hạn (Loop detected: ${hostname})` };
+    return { ok: false, error: `DNS CNAME redirect chain exceeded limit (Loop detected: ${hostname})` };
   }
 
-  // Nếu host đã là địa chỉ IP trực tiếp, kiểm tra ngay
+  // If hostname is already a literal IP, validate immediately
   const directIpv4 = parseIpv4ToNumber(hostname);
   if (directIpv4 !== null) {
     if (isPrivateIpv4(directIpv4)) {
-      return { ok: false, error: `Địa chỉ IPv4 ${hostname} thuộc dải nội bộ/bị chặn.` };
+      return { ok: false, error: `IPv4 address ${hostname} is in a private/blocked range.` };
     }
     return { ok: true };
   }
 
   if (hostname.includes(':')) {
     if (isPrivateIpv6(hostname)) {
-      return { ok: false, error: `Địa chỉ IPv6 ${hostname} thuộc dải nội bộ/bị chặn.` };
+      return { ok: false, error: `IPv6 address ${hostname} is in a private/blocked range.` };
     }
     return { ok: true };
   }
@@ -373,7 +373,7 @@ export async function resolveAndValidateHostDns(
     const allAnswers = [...answersA, ...answersAAAA];
 
     if (allAnswers.length === 0) {
-      return { ok: false, error: `Tên miền không tồn tại hoặc không thể phân giải qua DNS: ${hostname}` };
+      return { ok: false, error: `Domain does not exist or failed DNS resolution: ${hostname}` };
     }
 
     let hasValidIp = false;
@@ -387,7 +387,7 @@ export async function resolveAndValidateHostDns(
         if (ipv4Num === null || isPrivateIpv4(ipv4Num)) {
           return {
             ok: false,
-            error: `Tên miền ${hostname} phân giải về IPv4 nội bộ (${ip}) bị chặn (Chống SSRF / DNS Rebinding).`,
+            error: `Domain ${hostname} resolved to blocked private IPv4 (${ip}) (SSRF / DNS Rebinding Guard).`,
           };
         }
         hasValidIp = true;
@@ -398,7 +398,7 @@ export async function resolveAndValidateHostDns(
         if (isPrivateIpv6(ip6)) {
           return {
             ok: false,
-            error: `Tên miền ${hostname} phân giải về IPv6 nội bộ (${ip6}) bị chặn (Chống SSRF / DNS Rebinding).`,
+            error: `Domain ${hostname} resolved to blocked private IPv6 (${ip6}) (SSRF / DNS Rebinding Guard).`,
           };
         }
         hasValidIp = true;
@@ -421,17 +421,17 @@ export async function resolveAndValidateHostDns(
     }
 
     if (!hasValidIp) {
-      return { ok: false, error: `Tên miền ${hostname} không có bản ghi A hoặc AAAA hợp lệ.` };
+      return { ok: false, error: `Domain ${hostname} has no valid A or AAAA records.` };
     }
 
     return { ok: true };
   } catch (err: any) {
-    return { ok: false, error: `Kiểm tra DNS chống DNS rebinding thất bại: ${err?.message || 'timeout'}` };
+    return { ok: false, error: `DNS rebinding check failed: ${err?.message || 'timeout'}` };
   }
 }
 
 /**
- * Kiểm tra Magic Bytes nhị phân thật của ảnh (Chống giả mạo đuôi tệp / SVG XSS)
+ * Verify true binary image Magic Bytes (prevents spoofed extensions / SVG XSS)
  */
 export function validateImageMagicBytes(bytes: Uint8Array): { mime: string; ext: string } | null {
   if (!bytes || bytes.length < 12) return null;
@@ -469,7 +469,7 @@ export function validateImageMagicBytes(bytes: Uint8Array): { mime: string; ext:
     return { mime: 'image/webp', ext: 'webp' };
   }
 
-  // GIF: GIF87a hoặc GIF89a
+  // GIF: GIF87a or GIF89a
   if (
     bytes[0] === 0x47 &&
     bytes[1] === 0x49 &&
@@ -481,7 +481,7 @@ export function validateImageMagicBytes(bytes: Uint8Array): { mime: string; ext:
     return { mime: 'image/gif', ext: 'gif' };
   }
 
-  // AVIF: ftypavif hoặc ftypavis
+  // AVIF: ftypavif or ftypavis
   if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
     const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
     if (brand === 'avif' || brand === 'avis') {
@@ -493,7 +493,7 @@ export function validateImageMagicBytes(bytes: Uint8Array): { mime: string; ext:
 }
 
 /**
- * Tải tài nguyên ngoài an toàn (SSRF Layer 1 + Layer 2 DoH DNS + redirect: 'manual' + giới hạn byte streaming).
+ * Safely fetch external resource (SSRF Layer 1 + Layer 2 DoH DNS + redirect: 'manual' + streaming byte limit).
  */
 export async function safeFetchExternalBytes(
   rawUrl: string,
@@ -522,17 +522,17 @@ export async function safeFetchExternalBytes(
 
   while (redirects <= maxRedirects) {
     if (!currentUrl || !isSafeExternalUrl(currentUrl)) {
-      return { ok: false, code: 'SSRF_URL_BLOCKED', error: 'URL trỏ vào địa chỉ nội bộ hoặc giao thức không hợp lệ.' };
+      return { ok: false, code: 'SSRF_URL_BLOCKED', error: 'URL targets an internal address or uses a disallowed protocol.' };
     }
     const parsed = new URL(currentUrl);
     const cleanHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (opts?.allowedHostMatcher && !opts.allowedHostMatcher(cleanHost)) {
-      return { ok: false, code: 'SSRF_HOST_NOT_ALLOWED', error: 'Tên miền không thuộc danh sách được phép.' };
+      return { ok: false, code: 'SSRF_HOST_NOT_ALLOWED', error: 'Domain is not in the allowlist.' };
     }
     if (!opts?.skipDnsCheck) {
       const dnsRes = await resolveAndValidateHostDns(cleanHost, 0, dnsFetchImpl);
       if (!dnsRes.ok) {
-        return { ok: false, code: 'SSRF_DNS_BLOCKED', error: dnsRes.error || 'Tên miền phân giải về IP nội bộ bị chặn.' };
+        return { ok: false, code: 'SSRF_DNS_BLOCKED', error: dnsRes.error || 'Domain resolved to a blocked internal IP.' };
       }
     }
 
@@ -547,13 +547,13 @@ export async function safeFetchExternalBytes(
         return {
           ok: false,
           code: 'SSRF_REDIRECT_BLOCKED',
-          error: `Chặn chuyển hướng HTTP ${res.status} để phòng chống SSRF.`,
+          error: `Blocked HTTP ${res.status} redirect for SSRF protection.`,
           status: res.status,
         };
       }
       const loc = res.headers.get('location');
       if (!loc) {
-        return { ok: false, code: 'SSRF_REDIRECT_INVALID', error: 'Chuyển hướng thiếu header Location.', status: res.status };
+        return { ok: false, code: 'SSRF_REDIRECT_INVALID', error: 'Redirect response is missing Location header.', status: res.status };
       }
       currentUrl = new URL(loc, currentUrl).toString();
       redirects += 1;
@@ -566,13 +566,13 @@ export async function safeFetchExternalBytes(
 
     const declaredLen = Number(res.headers.get('content-length') || 0);
     if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
-      return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Tệp vượt giới hạn ${maxBytes} bytes.` };
+      return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Response exceeds maximum limit of ${maxBytes} bytes.` };
     }
 
     if (!res.body) {
       const ab = await res.arrayBuffer();
       if (ab.byteLength > maxBytes) {
-        return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Tệp vượt giới hạn ${maxBytes} bytes.` };
+        return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Response exceeds maximum limit of ${maxBytes} bytes.` };
       }
       return { ok: true, response: res, bytes: new Uint8Array(ab), finalUrl: currentUrl };
     }
@@ -588,7 +588,7 @@ export async function safeFetchExternalBytes(
           total += value.byteLength;
           if (total > maxBytes) {
             await reader.cancel().catch(() => {});
-            return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Tệp vượt giới hạn ${maxBytes} bytes.` };
+            return { ok: false, code: 'RESPONSE_TOO_LARGE', error: `Response exceeds maximum limit of ${maxBytes} bytes.` };
           }
           chunks.push(value);
         }
@@ -606,5 +606,5 @@ export async function safeFetchExternalBytes(
     return { ok: true, response: res, bytes: out, finalUrl: currentUrl };
   }
 
-  return { ok: false, code: 'SSRF_REDIRECT_LIMIT', error: 'Vượt quá số lần chuyển hướng cho phép.' };
+  return { ok: false, code: 'SSRF_REDIRECT_LIMIT', error: 'Maximum allowed redirect count exceeded.' };
 }

@@ -582,7 +582,7 @@ export async function enforceSellerNotExpired(
       expired: true,
       httpStatus: 403,
       code: 'SELLER_TRIAL_EXPIRED',
-      error: 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để tiếp tục kinh doanh.',
+      error: 'Store subscription has expired. Please renew to continue selling.',
       error_en: 'Store trial period has expired. Please extend your store to continue selling.',
     };
   }
@@ -621,7 +621,7 @@ export async function enforceSellerNotExpired(
       flipped: true,
       httpStatus: 403,
       code: 'SELLER_TRIAL_EXPIRED',
-      error: 'Thời gian dùng thử gian hàng đã hết hạn. Sản phẩm & số dư được bảo toàn — vui lòng gia hạn để mở bán lại.',
+      error: 'Store trial period has expired. All products & balances are preserved — please renew to resume selling.',
       error_en: 'Store trial period has expired. Your products and balance are preserved — submit a promo extension to reopen.',
     };
   }
@@ -639,7 +639,7 @@ export async function enforceSellerNotExpired(
       expired: true,
       httpStatus: 403,
       code: 'SELLER_TRIAL_EXPIRED',
-      error: 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để tiếp tục kinh doanh.',
+      error: 'Store subscription has expired. Please renew to continue selling.',
       error_en: 'Store trial period has expired. Please extend your store to continue selling.',
     };
   }
@@ -663,23 +663,23 @@ function buildLifecycleCopy(
   const safeShop = escapeHtml(shopName);
   if (kind === '3d') {
     return {
-      title: 'Gian hàng còn dưới 3 ngày dùng thử',
-      message: `Gian hàng "${shopName}" sẽ hết hạn trong dưới 3 ngày (${seller?.expires_at || ''}). Hãy gia hạn miễn phí tại Kênh Người Bán để không gián đoạn bán hàng.`,
-      telegramHtml: `⏳ <b>Nhắc nhở gia hạn gian hàng (${safeShop})</b>\nGian hàng của bạn còn dưới <b>3 ngày</b> dùng thử.\nHãy vào Kênh Người Bán → <b>Gia hạn gian hàng</b> để cộng thêm ngày miễn phí!`,
+      title: 'Store has less than 3 trial days remaining',
+      message: `Store "${shopName}" will expire in less than 3 days (${seller?.expires_at || ''}). Renew for free in Seller Portal to avoid interruption.`,
+      telegramHtml: `⏳ <b>Store Renewal Reminder (${safeShop})</b>\nYour store has less than <b>3 days</b> remaining.\nOpen Seller Portal → <b>Store Renewal</b> to extend for free!`,
     };
   }
   if (kind === '24h') {
     return {
-      title: 'Khẩn cấp: Gian hàng còn dưới 24 giờ',
-      message: `Gian hàng "${shopName}" chỉ còn dưới 24 giờ trước khi tạm ẩn khỏi sàn. Nộp bài gia hạn ngay tại Kênh Người Bán!`,
-      telegramHtml: `🚨 <b>Cảnh báo 24h: Gian hàng ${safeShop} sắp hết hạn!</b>\nChỉ còn dưới <b>24 giờ</b> trước khi gian hàng tạm ẩn khỏi sàn.\nNộp link bài viết/video chứa mã xác minh để gia hạn ngay!`,
+      title: 'Urgent: Store expires in less than 24 hours',
+      message: `Store "${shopName}" has less than 24 hours before being temporarily hidden from the marketplace. Submit a renewal post in Seller Portal now!`,
+      telegramHtml: `🚨 <b>24h Warning: Store ${safeShop} expiring soon!</b>\nLess than <b>24 hours</b> remain before your store is temporarily hidden.\nSubmit a post/video link with your verification code to renew now!`,
     };
   }
   if (kind === 'downgrade_30d') {
     return {
-      title: 'Cảnh báo hạ bậc hạn mức xuống dưới 30 ngày',
-      message: `Thời hạn của "${shopName}" đã xuống mức <= 30 ngày. Hạn mức đăng mới trở về bậc cơ bản (sản phẩm hiện có vẫn được giữ nguyên). Gia hạn vượt 30 ngày để giữ bậc mở rộng!`,
-      telegramHtml: `⚠️ <b>Cảnh báo hạ bậc hạn mức (${safeShop})</b>\nSố ngày còn lại đã giảm về mốc <b><= 30 ngày</b>. Hạn mức tạo mới quay về bậc cơ bản (sản phẩm cũ vẫn an toàn).\nGia hạn vượt 30 ngày để mở lại bậc mở rộng!`,
+      title: 'Quota downgrade warning: under 30 days remaining',
+      message: `Remaining duration for "${shopName}" dropped to <= 30 days. New product creation quota reverted to base tier (existing products remain safe). Extend beyond 30 days to restore expanded quota!`,
+      telegramHtml: `⚠️ <b>Quota Tier Downgrade Warning (${safeShop})</b>\nRemaining time dropped to <b><= 30 days</b>. Creation limits reverted to base tier (existing products remain safe).\nExtend past 30 days to restore expanded quota!`,
     };
   }
   if (kind === 'clawback') {
@@ -687,15 +687,15 @@ function buildLifecycleCopy(
     const maxStrikes = Number(payload?.max_strikes ?? 3);
     const banned = Boolean(payload?.banned);
     return {
-      title: 'Thu hồi ngày gia hạn do bài quảng bá không còn hợp lệ',
-      message: `Bài quảng bá của "${shopName}" không còn tồn tại hoặc thiếu mã xác minh sau hậu kiểm (${strikes}/${maxStrikes} lần vi phạm)${banned ? ' — tính năng gia hạn tự động đã tạm khóa' : ''}.`,
-      telegramHtml: `❗ <b>Thu hồi ngày gia hạn (${safeShop})</b>\nBài quảng bá không còn hợp lệ khi hậu kiểm (${strikes}/${maxStrikes} vi phạm)${banned ? '\n⛔ Tính năng gia hạn tự động đã bị tạm khóa.' : ''}`,
+      title: 'Extension days revoked due to invalid promo post',
+      message: `Promo post for "${shopName}" was removed or is missing the verification code upon post-audit (${strikes}/${maxStrikes} strikes)${banned ? ' — auto-extension has been temporarily locked' : ''}.`,
+      telegramHtml: `❗ <b>Extension Days Revoked (${safeShop})</b>\nPromo post failed post-verification (${strikes}/${maxStrikes} strikes)${banned ? '\n⛔ Auto-extension has been temporarily locked.' : ''}`,
     };
   }
   return {
-    title: 'Gian hàng đã hết hạn và tạm ẩn khỏi sàn',
-    message: `Gian hàng "${shopName}" đã hết hạn dùng thử và tạm ẩn khỏi sàn. Toàn bộ sản phẩm & số dư được bảo toàn — nộp bài gia hạn để mở bán lại ngay.`,
-    telegramHtml: `🔒 <b>Gian hàng ${safeShop} đã hết hạn dùng thử</b>\nGian hàng đang tạm ẩn khỏi sàn (sản phẩm & số dư vẫn được bảo toàn).\nVào Kênh Người Bán → <b>Gia hạn gian hàng</b> để mở bán lại ngay!`,
+    title: 'Store has expired and is temporarily hidden',
+    message: `Store "${shopName}" trial has expired and the storefront is temporarily hidden. All products & balances are preserved — submit a renewal to reopen immediately.`,
+    telegramHtml: `🔒 <b>Store ${safeShop} Trial Expired</b>\nYour store is temporarily hidden (all products & balances remain safe).\nOpen Seller Portal → <b>Store Renewal</b> to reopen immediately!`,
   };
 }
 

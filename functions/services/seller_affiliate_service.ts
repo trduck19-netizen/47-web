@@ -65,16 +65,16 @@ export interface Financial3WaySplit {
 }
 
 /**
- * Băm khóa cặp bằng SHA-256
+ * Hash pairwise affiliate key with SHA-256
  */
 export async function hashPairShopKey(rawKey: string): Promise<string> {
   return await computeSha256(rawKey.trim());
 }
 
 /**
- * Sinh khóa theo cặp cho NCC - Shop Gán (Nhóm 1)
- * Định dạng: wcg_shop_<32 hex chars>
- * Khóa thô chỉ hiển thị DUY NHẤT 1 lần, lưu D1 chỉ dạng hash SHA-256
+ * Generate pairwise key for Supplier - Reseller partnership (Group 1)
+ * Format: wcg_shop_<32 hex chars>
+ * Raw key is shown ONCE only; D1 stores only the SHA-256 hash
  */
 export async function generatePairShopApiKey(): Promise<{
   rawKey: string;
@@ -95,8 +95,8 @@ export async function generatePairShopApiKey(): Promise<{
 }
 
 /**
- * Helper dùng chung cho cả đường duyệt NCC (approve.ts) và đường duyệt Admin (/api/admin/affiliate):
- * Sinh cặp khóa wcg_shop_* mới và kích hoạt partnership sang APPROVED, xóa revoked_at.
+ * Shared helper for both Supplier approval (approve.ts) and Admin approval (/api/admin/affiliate):
+ * Generates a new wcg_shop_* key pair, transitions partnership to APPROVED, and clears revoked_at.
  */
 export async function approvePartnershipAndIssueKey(
   db: D1Database,
@@ -121,8 +121,8 @@ export async function approvePartnershipAndIssueKey(
 }
 
 /**
- * Xác thực truy cập bằng khóa cặp (Nhóm 1 & Nhóm 5)
- * Khóa chỉ có quyền đọc sản phẩm đã mở của đúng NCC đó
+ * Authenticate access via pairwise store key (Groups 1 & 5)
+ * Key grants read-only access solely to shared products of the issuing supplier
  */
 export async function verifyPairShopAccess(
   db: D1Database,
@@ -136,7 +136,7 @@ export async function verifyPairShopAccess(
 }> {
   const cleanKey = (rawKey || '').trim();
   if (!cleanKey.startsWith('wcg_shop_')) {
-    return { authorized: false, status: 401, error: 'Khóa API gian hàng không đúng định dạng.' };
+    return { authorized: false, status: 401, error: 'Invalid store API key format.' };
   }
 
   const keyHash = await hashPairShopKey(cleanKey);
@@ -154,28 +154,28 @@ export async function verifyPairShopAccess(
     .first<SellerAffiliatePartnershipRecord>();
 
   if (!partnership) {
-    return { authorized: false, status: 401, error: 'Khóa API gian hàng không hợp lệ hoặc không tồn tại.' };
+    return { authorized: false, status: 401, error: 'Store API key is invalid or does not exist.' };
   }
 
   if (partnership.status === 'REVOKED') {
-    return { authorized: false, status: 401, error: 'Khóa API này đã bị Nhà Cung Cấp thu hồi.' };
+    return { authorized: false, status: 401, error: 'This API key has been revoked by the Supplier.' };
   }
 
   if (partnership.status !== 'APPROVED') {
-    return { authorized: false, status: 403, error: 'Liên kết giữa hai gian hàng chưa được phê duyệt.' };
+    return { authorized: false, status: 403, error: 'Partnership between the two stores has not been approved.' };
   }
 
   const mConfig = await getMarketplaceConfig(db);
   if (!mConfig.affiliate_enabled) {
-    return { authorized: false, status: 403, error: 'Tính năng bán lại liên gian hàng đang tạm tắt bởi Quản trị viên.' };
+    return { authorized: false, status: 403, error: 'Inter-shop reselling is temporarily disabled by administrators.' };
   }
 
-  // Khóa chỉ có quyền đọc của đúng NCC phát hành khóa
+  // Key grants read access strictly to the issuing Supplier
   if (targetSupplierId && partnership.supplier_seller_id !== targetSupplierId) {
-    return { authorized: false, status: 403, error: 'Khóa API này chỉ có quyền truy cập sản phẩm của Nhà Cung Cấp đã cấp khóa.' };
+    return { authorized: false, status: 403, error: 'This API key can only access products belonging to the issuing Supplier.' };
   }
 
-  // Giới hạn tốc độ động từ Admin Config (mặc định 600 yêu cầu / phút / khóa cặp)
+  // Dynamic rate limit from Admin Config (default 600 requests/min/pairwise key)
   const rateLimitRpm = Math.max(10, Number(mConfig.affiliate_rate_limit_rpm) || 600);
   const keyPrefix = partnership.api_key_prefix || (cleanKey.substring(0, 13) + '••••' + cleanKey.substring(cleanKey.length - 4));
   const recentCallsRes = await db
@@ -199,7 +199,7 @@ export async function verifyPairShopAccess(
     return {
       authorized: false,
       status: 429,
-      error: `Quá giới hạn ${rateLimitRpm} yêu cầu / phút cho khóa liên shop này. Vui lòng thử lại sau giây lát.`,
+      error: `Rate limit of ${rateLimitRpm} requests/min exceeded for this inter-shop key. Please retry shortly.`,
     };
   }
 
@@ -207,15 +207,15 @@ export async function verifyPairShopAccess(
 }
 
 /**
- * Tính toán chia tiền 3 bên theo công thức chuẩn đã duyệt (Nhóm 4):
- * - Khách trả P = base_price + markup (>= 0)
- * - Phí sàn F = 5% (hàng số) / 2% (hàng vật lý) × base_price
- * - Hoa hồng H = % do NCC đặt × base_price
- * - Chiết khấu D = % do NCC đặt × base_price
- * - NCC nhận = base_price - D - F - H
- * - Shop gán nhận = markup + H + D
- * - Sàn nhận = F
- * - Tổng khớp tuyệt đối: NCC + Shop gán + Sàn == P
+ * Calculate 3-way revenue split per approved formula (Group 4):
+ * - Buyer pays P = base_price + markup (>= 0)
+ * - Platform fee F = 5% (digital) / 2% (physical) × base_price
+ * - Commission H = supplier-defined % × base_price
+ * - Wholesale discount D = supplier-defined % × base_price
+ * - Supplier receives = base_price - D - F - H
+ * - Reseller receives = markup + H + D
+ * - Platform receives = F
+ * - Exact sum invariant: Supplier + Reseller + Platform == P
  */
 export function calculate3WaySplit(params: {
   basePrice: number;
@@ -246,7 +246,7 @@ export function calculate3WaySplit(params: {
     physicalFeePct,
   } = params;
 
-  // 1. Tính mức tăng (markup)
+  // 1. Calculate reseller markup
   let rawMarkup = 0;
   if (markupType === 'PERCENT') {
     rawMarkup = Math.round(basePrice * (Math.max(0, markupValue) / 100));
@@ -254,7 +254,7 @@ export function calculate3WaySplit(params: {
     rawMarkup = Math.max(0, Math.round(markupValue));
   }
 
-  // 2. Tính giá bán theo chế độ
+  // 2. Calculate retail price by pricing mode
   let sellingPrice = basePrice + rawMarkup;
   let isMapEnforced = false;
 
@@ -263,30 +263,30 @@ export function calculate3WaySplit(params: {
     rawMarkup = Math.max(0, sellingPrice - basePrice);
   }
 
-  // 3. Ràng buộc giá sàn MAP (nếu NCC đặt)
+  // 3. Enforce Minimum Advertised Price (MAP) if configured by Supplier
   if (mapPrice > 0 && sellingPrice < mapPrice) {
     sellingPrice = mapPrice;
     rawMarkup = Math.max(0, sellingPrice - basePrice);
     isMapEnforced = true;
   }
 
-  // 4. Tính chiết khấu & hoa hồng trên giá gốc
+  // 4. Compute wholesale discount & commission on base price
   const discountAmount = Math.round(basePrice * (Math.max(0, discountPct) / 100));
   const commissionAmount = Math.round(basePrice * (Math.max(0, commissionPct) / 100));
 
-  // 5. Phí sàn động theo cấu hình Admin (mặc định 5% hàng số / 2% hàng vật lý)
+  // 5. Dynamic platform fee from Admin Config (default 5% digital / 2% physical)
   const appliedFeePct = isPhysical
     ? (typeof physicalFeePct === 'number' && Number.isFinite(physicalFeePct) ? Math.min(50, Math.max(0, physicalFeePct)) : 2)
     : (typeof digitalFeePct === 'number' && Number.isFinite(digitalFeePct) ? Math.min(50, Math.max(0, digitalFeePct)) : 5);
   const feeRate = appliedFeePct / 100;
   const platformFee = Math.round(basePrice * feeRate);
 
-  // 6. NCC nhận: base_price - discount - platformFee - commission
-  // Đảm bảo không âm nếu chiết khấu/hoa hồng quá cao
+  // 6. Supplier payout: base_price - discount - platformFee - commission
+  // Clamp to non-negative if discount/commission exceeds base price
   const supplierPayout = Math.max(0, basePrice - discountAmount - platformFee - commissionAmount);
 
-  // 7. Shop gán nhận: markup + commission + discount
-  // Điều chỉnh phần lẻ để tổng khớp 100% với sellingPrice
+  // 7. Reseller payout: markup + commission + discount
+  // Adjust rounding delta so sum equals sellingPrice exactly
   const resellerPayout = sellingPrice - platformFee - supplierPayout;
 
   return {
@@ -328,9 +328,9 @@ export interface DirectAffiliateSplitResult {
 }
 
 /**
- * Chia tiền đơn Liên Shop theo chế độ Ví Sàn BẬT hoặc TẮT (0% phí Sàn):
- * - Khi `!platformWalletEnabled`: `platformFeeVnd = 0` và bảo toàn chính xác `supplierPayoutVnd + resellerPayoutVnd === sellingPriceVnd`.
- * - Khi `platformWalletEnabled`: ủy quyền trực tiếp cho `calculateAffiliateOrderSplit` (`calculate3WaySplit`).
+ * Compute Inter-Shop order split with Platform Wallet ON or OFF (0% Platform Fee):
+ * - When `!platformWalletEnabled`: `platformFeeVnd = 0` and guarantees `supplierPayoutVnd + resellerPayoutVnd === sellingPriceVnd`.
+ * - When `platformWalletEnabled`: delegates directly to `calculateAffiliateOrderSplit` (`calculate3WaySplit`).
  */
 export function computeDirectAffiliateSplit(args: {
   sellingPriceVnd: number;
@@ -430,8 +430,8 @@ export function computeDirectAffiliateSplit(args: {
 }
 
 /**
- * Tạo các câu lệnh D1 để ghi nhận sổ cái đối soát 2 chiều (`seller_affiliate_settlements`)
- * ngay bên trong `db.batch()` tất toán đơn hàng (cùng rào `changes() = 1` trên `seller_orders`).
+ * Build D1 statements recording two-way settlement ledger (`seller_affiliate_settlements`)
+ * directly inside the order settlement `db.batch()` (guarded by `changes() = 1` on `seller_orders`).
  */
 export function buildDirectAffiliateSettlementStatements(
   db: any,
@@ -502,7 +502,7 @@ export function buildDirectAffiliateSettlementStatements(
     ];
   }
 
-  // RESELLER_DIRECT: credit đã được giữ chỗ nguyên tử lúc tạo đơn -> chỉ ghi dòng sổ cái OWED, KHÔNG cộng lại open_reseller_debt_vnd
+  // RESELLER_DIRECT: credit was atomically reserved at checkout -> record OWED ledger row only without re-adding open_reseller_debt_vnd
   if (supplierPayoutVnd < 0) return [];
   const settlementAmountVnd = Math.max(0, supplierPayoutVnd);
   return [
@@ -551,7 +551,7 @@ export async function updatePartnershipSettlementPolicy(
   const partnershipId = String(args.partnershipId || '').trim();
   const supplierSellerId = String(args.supplierSellerId || '').trim();
   if (!partnershipId || !supplierSellerId) {
-    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối tác hoặc mã nhà cung cấp.' };
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Missing partnership ID or supplier ID.' };
   }
 
   const existing = await db
@@ -559,10 +559,10 @@ export async function updatePartnershipSettlementPolicy(
     .bind(partnershipId)
     .first();
   if (!existing) {
-    return { ok: false, success: false, status: 404, code: 'PARTNERSHIP_NOT_FOUND', error: 'Không tìm thấy quan hệ đối tác.' };
+    return { ok: false, success: false, status: 404, code: 'PARTNERSHIP_NOT_FOUND', error: 'Partnership not found.' };
   }
   if (String(existing.supplier_seller_id || '') !== supplierSellerId) {
-    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_SUPPLIER_ONLY', error: 'Chỉ Nhà Cung Cấp mới có quyền chỉnh chính sách đối soát.' };
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_SUPPLIER_ONLY', error: 'Only the Supplier can update settlement policy.' };
   }
 
   const updates: string[] = [];
@@ -570,7 +570,7 @@ export async function updatePartnershipSettlementPolicy(
 
   if (args.settlementMode !== undefined) {
     if (args.settlementMode !== 'SUPPLIER_DIRECT' && args.settlementMode !== 'RESELLER_DIRECT') {
-      return { ok: false, success: false, status: 400, code: 'INVALID_SETTLEMENT_MODE', error: 'Chế độ đối soát chỉ nhận SUPPLIER_DIRECT hoặc RESELLER_DIRECT.' };
+      return { ok: false, success: false, status: 400, code: 'INVALID_SETTLEMENT_MODE', error: 'Settlement mode must be SUPPLIER_DIRECT or RESELLER_DIRECT.' };
     }
     updates.push('settlement_mode = ?');
     binds.push(args.settlementMode);
@@ -584,7 +584,7 @@ export async function updatePartnershipSettlementPolicy(
         success: false,
         status: 400,
         code: 'INVALID_CREDIT_LIMIT',
-        error: 'Hạn mức tín dụng phải là số nguyên từ 0 đến 1.000.000.000 VNĐ.',
+        error: 'Credit limit must be an integer between 0 and 1,000,000,000 VND.',
       };
     }
     updates.push('reseller_credit_limit_vnd = ?');
@@ -593,14 +593,14 @@ export async function updatePartnershipSettlementPolicy(
 
   if (args.settlementPaused !== undefined) {
     if (typeof args.settlementPaused !== 'boolean') {
-      return { ok: false, success: false, status: 400, code: 'INVALID_SETTLEMENT_PAUSED', error: 'Giá trị settlement_paused phải là boolean.' };
+      return { ok: false, success: false, status: 400, code: 'INVALID_SETTLEMENT_PAUSED', error: 'settlement_paused must be a boolean.' };
     }
     updates.push('settlement_paused = ?');
     binds.push(args.settlementPaused ? 1 : 0);
   }
 
   if (updates.length === 0) {
-    return { ok: false, success: false, status: 400, code: 'NO_CHANGES', error: 'Không có trường cấu hình hợp lệ để cập nhật.' };
+    return { ok: false, success: false, status: 400, code: 'NO_CHANGES', error: 'No valid configuration fields provided to update.' };
   }
 
   updates.push("updated_at = datetime('now')");
@@ -763,10 +763,10 @@ export async function markAffiliateSettlementPaid(
   const paymentNote = String(args.paymentNote || '').trim();
 
   if (!settlementId || !actorSellerId) {
-    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối soát hoặc mã gian hàng.' };
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Missing settlement ID or store ID.' };
   }
   if (!paymentReference) {
-    return { ok: false, success: false, status: 400, code: 'PAYMENT_REFERENCE_REQUIRED', error: 'Vui lòng nhập mã tham chiếu thanh toán.' };
+    return { ok: false, success: false, status: 400, code: 'PAYMENT_REFERENCE_REQUIRED', error: 'Please enter a payment reference.' };
   }
 
   const existing = await db
@@ -774,10 +774,10 @@ export async function markAffiliateSettlementPaid(
     .bind(settlementId)
     .first();
   if (!existing) {
-    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Không tìm thấy khoản đối soát.' };
+    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Settlement record not found.' };
   }
   if (String(existing.debtor_seller_id || '') !== actorSellerId) {
-    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_DEBTOR_ONLY', error: 'Chỉ bên nợ mới có quyền báo đã thanh toán.' };
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_DEBTOR_ONLY', error: 'Only the debtor may mark this settlement as paid.' };
   }
   if (existing.status !== 'OWED' && existing.status !== 'DISPUTED') {
     return {
@@ -785,7 +785,7 @@ export async function markAffiliateSettlementPaid(
       success: false,
       status: 409,
       code: 'INVALID_STATUS_TRANSITION',
-      error: `Khoản đối soát đang ở trạng thái ${existing.status}, không thể báo đã trả.`,
+      error: `Settlement is in status ${existing.status} and cannot be marked paid.`,
     };
   }
 
@@ -832,7 +832,7 @@ export async function markAffiliateSettlementPaid(
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     if (/malformed JSON|bad_invariant/i.test(msg)) {
-      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời. Vui lòng tải lại.' };
+      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Settlement status changed concurrently. Please reload.' };
     }
     throw err;
   }
@@ -864,7 +864,7 @@ export async function confirmAffiliateSettlementPaid(
   const note = String(args.note || '').trim();
 
   if (!settlementId || !actorSellerId) {
-    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối soát hoặc mã gian hàng.' };
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Missing settlement ID or store ID.' };
   }
 
   const existing = await db
@@ -872,10 +872,10 @@ export async function confirmAffiliateSettlementPaid(
     .bind(settlementId)
     .first();
   if (!existing) {
-    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Không tìm thấy khoản đối soát.' };
+    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Settlement record not found.' };
   }
   if (String(existing.creditor_seller_id || '') !== actorSellerId) {
-    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_CREDITOR_ONLY', error: 'Chỉ bên nhận tiền (chủ nợ) mới có quyền xác nhận đã nhận.' };
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_CREDITOR_ONLY', error: 'Only the creditor may confirm receipt.' };
   }
   if (!['OWED', 'MARKED_PAID', 'DISPUTED'].includes(String(existing.status || ''))) {
     return {
@@ -883,7 +883,7 @@ export async function confirmAffiliateSettlementPaid(
       success: false,
       status: 409,
       code: 'INVALID_STATUS_TRANSITION',
-      error: `Khoản đối soát đang ở trạng thái ${existing.status}, không thể xác nhận.`,
+      error: `Settlement is in status ${existing.status} and cannot be confirmed.`,
     };
   }
 
@@ -945,7 +945,7 @@ export async function confirmAffiliateSettlementPaid(
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     if (/malformed JSON|bad_invariant/i.test(msg)) {
-      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời. Vui lòng tải lại.' };
+      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Settlement status changed concurrently. Please reload.' };
     }
     throw err;
   }
@@ -979,10 +979,10 @@ export async function disputeOrVoidAffiliateSettlement(
   const reason = String(args.reason || '').trim();
 
   if (!settlementId || !actorId) {
-    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Thiếu mã đối soát hoặc mã người thực hiện.' };
+    return { ok: false, success: false, status: 400, code: 'MISSING_PARAMS', error: 'Missing settlement ID or actor ID.' };
   }
   if (!reason) {
-    return { ok: false, success: false, status: 400, code: 'REASON_REQUIRED', error: 'Vui lòng nhập lý do tranh chấp hoặc hủy đối soát.' };
+    return { ok: false, success: false, status: 400, code: 'REASON_REQUIRED', error: 'Please provide a reason for disputing or voiding this settlement.' };
   }
 
   const existing = await db
@@ -990,7 +990,7 @@ export async function disputeOrVoidAffiliateSettlement(
     .bind(settlementId)
     .first();
   if (!existing) {
-    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Không tìm thấy khoản đối soát.' };
+    return { ok: false, success: false, status: 404, code: 'SETTLEMENT_NOT_FOUND', error: 'Settlement record not found.' };
   }
 
   if (args.action === 'DISPUTE') {
@@ -998,7 +998,7 @@ export async function disputeOrVoidAffiliateSettlement(
       String(existing.debtor_seller_id || '') === actorId ||
       String(existing.creditor_seller_id || '') === actorId;
     if (!isParticipant && !args.isAdmin) {
-      return { ok: false, success: false, status: 403, code: 'FORBIDDEN_PARTICIPANT_ONLY', error: 'Bạn không phải bên liên quan của khoản đối soát này.' };
+      return { ok: false, success: false, status: 403, code: 'FORBIDDEN_PARTICIPANT_ONLY', error: 'You are not a party to this settlement.' };
     }
     if (!['OWED', 'MARKED_PAID'].includes(String(existing.status || ''))) {
       return {
@@ -1006,7 +1006,7 @@ export async function disputeOrVoidAffiliateSettlement(
         success: false,
         status: 409,
         code: 'INVALID_STATUS_TRANSITION',
-        error: `Không thể khiếu nại khoản đối soát đang ở trạng thái ${existing.status}.`,
+        error: `Cannot dispute settlement in status ${existing.status}.`,
       };
     }
 
@@ -1049,7 +1049,7 @@ export async function disputeOrVoidAffiliateSettlement(
     } catch (err: any) {
       const msg = String(err?.message || err || '');
       if (/malformed JSON|bad_invariant/i.test(msg)) {
-        return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời.' };
+        return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Settlement status changed concurrently.' };
       }
       throw err;
     }
@@ -1063,7 +1063,7 @@ export async function disputeOrVoidAffiliateSettlement(
 
   // VOID (Admin-only)
   if (!args.isAdmin) {
-    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_ADMIN_ONLY', error: 'Chỉ Quản trị viên mới có quyền hủy (VOID) khoản đối soát.' };
+    return { ok: false, success: false, status: 403, code: 'FORBIDDEN_ADMIN_ONLY', error: 'Only administrators can void (VOID) a settlement.' };
   }
   if (!['OWED', 'MARKED_PAID', 'DISPUTED'].includes(String(existing.status || ''))) {
     return {
@@ -1071,7 +1071,7 @@ export async function disputeOrVoidAffiliateSettlement(
       success: false,
       status: 409,
       code: 'INVALID_STATUS_TRANSITION',
-      error: `Không thể hủy khoản đối soát đang ở trạng thái ${existing.status}.`,
+      error: `Cannot void settlement in status ${existing.status}.`,
     };
   }
 
@@ -1130,7 +1130,7 @@ export async function disputeOrVoidAffiliateSettlement(
   } catch (err: any) {
     const msg = String(err?.message || err || '');
     if (/malformed JSON|bad_invariant/i.test(msg)) {
-      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Trạng thái đối soát vừa thay đổi đồng thời.' };
+      return { ok: false, success: false, status: 409, code: 'CONCURRENT_CONFLICT', error: 'Settlement status changed concurrently.' };
     }
     throw err;
   }
@@ -1143,7 +1143,7 @@ export async function disputeOrVoidAffiliateSettlement(
 }
 
 /**
- * Ghi log cuộc gọi API gán shop (Nhóm 5)
+ * Log inter-shop affiliate API call (Group 5)
  */
 export async function logAffiliateCall(
   db: D1Database,
@@ -1185,7 +1185,7 @@ export async function logAffiliateCall(
 }
 
 /**
- * Đồng bộ giá và trạng thái tồn kho từ NCC sang các listing gán (Nhóm 3)
+ * Sync pricing and stock status from Supplier to linked reseller listings (Group 3)
  */
 export async function syncAffiliatePriceAndStock(
   db: D1Database,
@@ -1203,7 +1203,7 @@ export async function syncAffiliatePriceAndStock(
   }
 ): Promise<{ affectedCount: number; antiLossPausedCount?: number }> {
   try {
-    // 1. Tìm toàn bộ listing gán của sản phẩm NCC này
+    // 1. Find all reseller listings linked to this Supplier product
     const listings = await db
       .prepare(`
         SELECT sal.*,
@@ -1239,7 +1239,7 @@ export async function syncAffiliatePriceAndStock(
 
     for (const item of rows) {
       if (changeType === 'STATUS_CHANGE' && (details?.isDeleted || details?.isDisabled)) {
-        // NCC tắt hoặc xóa -> Ẩn listing bên shop gán
+        // Supplier paused or deleted -> hide reseller listing
         await db
           .prepare(`
             UPDATE seller_affiliate_listings
@@ -1262,7 +1262,7 @@ export async function syncAffiliatePriceAndStock(
 
         affectedCount++;
       } else if (changeType === 'STOCK_CHANGE') {
-        // Tồn kho thay đổi: nếu newStock === 0 -> OUT_OF_STOCK; nếu newStock > 0 và đang OUT_OF_STOCK -> phục hồi ACTIVE
+        // Stock changed: newStock === 0 -> OUT_OF_STOCK; newStock > 0 when OUT_OF_STOCK -> restore ACTIVE
         const newStock = details?.newStock ?? 0;
         const newStatus = newStock > 0 ? 'ACTIVE' : 'OUT_OF_STOCK';
 
@@ -1306,7 +1306,7 @@ export async function syncAffiliatePriceAndStock(
 
         if (item.price_mode === 'FORMULA') {
           const isLoss = split.resellerPayout < 0 || split.sellingPrice < basePrice;
-          const nextWarning = isLoss ? (autoPauseOnLoss ? 'ANTI_LOSS_PAUSED' : `CẢNH BÁO: Giá bán (${split.sellingPrice.toLocaleString('vi-VN')} đ) thấp hơn giá vốn hoặc âm lợi nhuận.`) : null;
+          const nextWarning = isLoss ? (autoPauseOnLoss ? 'ANTI_LOSS_PAUSED' : `WARNING: Selling price (${split.sellingPrice.toLocaleString('en-US')} VND) is below cost or has negative margin.`) : null;
           const nextListingStatus = isLoss && autoPauseOnLoss
             ? 'HIDDEN'
             : (item.price_warning === 'ANTI_LOSS_PAUSED' && item.status === 'HIDDEN' ? 'ACTIVE' : item.status);
@@ -1335,7 +1335,7 @@ export async function syncAffiliatePriceAndStock(
 
           affectedCount++;
         } else if (item.price_mode === 'LOCKED') {
-          // Chế độ khóa giá: kiểm tra giá gốc > giá bán khóa, âm lợi nhuận hoặc vi phạm MAP mới
+          // Price-lock mode: check base price > locked selling price, negative margin, or MAP violation
           const lockedPrice = Number(item.locked_price) || 0;
           const isLoss = basePrice > lockedPrice || split.resellerPayout < 0;
           const isBelowMap = mapPrice > 0 && lockedPrice > 0 && lockedPrice < mapPrice;
@@ -1349,10 +1349,10 @@ export async function syncAffiliatePriceAndStock(
               nextListingStatus = 'HIDDEN';
               antiLossPausedCount++;
             } else {
-              warning = `CẢNH BÁO: Giá gốc nhà cung cấp (${basePrice.toLocaleString('vi-VN')} đ) đã vượt giá bán khóa (${lockedPrice.toLocaleString('vi-VN')} đ).`;
+              warning = `WARNING: Supplier base price (${basePrice.toLocaleString('en-US')} VND) exceeded locked selling price (${lockedPrice.toLocaleString('en-US')} VND).`;
             }
           } else if (isBelowMap) {
-            // Đẩy giá bán sản phẩm lên bằng MAP mới để tuân thủ giá sàn NCC
+            // Raise retail price to match updated Supplier MAP floor
             await db
               .prepare(`
                 UPDATE seller_products
@@ -1362,7 +1362,7 @@ export async function syncAffiliatePriceAndStock(
               .bind(mapPrice, nowIso, item.reseller_product_id)
               .run()
               .catch(() => {});
-            warning = `CẢNH BÁO MAP: Giá khóa (${lockedPrice.toLocaleString('vi-VN')} đ) thấp hơn giá sàn MAP mới (${mapPrice.toLocaleString('vi-VN')} đ); đã tự nâng giá bán bằng MAP.`;
+            warning = `MAP WARNING: Locked price (${lockedPrice.toLocaleString('en-US')} VND) was below updated MAP (${mapPrice.toLocaleString('en-US')} VND); automatically raised to MAP.`;
           } else if (item.price_warning === 'ANTI_LOSS_PAUSED' && item.status === 'HIDDEN') {
             nextListingStatus = 'ACTIVE';
           }
@@ -1382,7 +1382,7 @@ export async function syncAffiliatePriceAndStock(
       }
     }
 
-    // 2. Ghi nhật ký đồng bộ đối soát (seller_affiliate_sync_logs)
+    // 2. Record sync audit log (seller_affiliate_sync_logs)
     const logId = `asl_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
     await db
       .prepare(`

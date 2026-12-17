@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET /api/admin/seller-disputes: Quản trị viên lấy danh sách và thống kê khiếu nại sàn TMĐT (§B)
+// GET /api/admin/seller-disputes: Administrator fetches marketplace dispute list & statistics (§B)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_DISPUTES_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(100, Math.max(10, parseInt(url.searchParams.get('limit') || '30', 10)));
     const offset = (page - 1) * limit;
 
-    // 1. Thống kê theo trạng thái và cờ lạm dụng
+    // 1. Stats by status and abuse flags
     const statsRow = await env.DB
       .prepare(`
         SELECT 
@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       `)
       .first<any>();
 
-    // 2. Lấy danh sách khiếu nại
+    // 2. Fetch disputes list
     let sql = `
       SELECT 
         sd.*,
@@ -116,25 +116,25 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const viewCount = Number(d.buyer_view_count) || 0;
       let recAction = 'MANUAL_REVIEW';
       let recConfidence = 0.8;
-      let recReason = 'Cần đối chiếu thêm thông tin giữa hai bên.';
+      let recReason = 'Further cross-checking between both parties is required.';
 
       if (isPhys) {
-        // Hàng vật lý
-        if (d.order_status === 'CANCELLED' || d.order_status === 'RETURNED' || String(d.report_reason || '').toLowerCase().includes('hoàn')) {
+        // Physical goods
+        if (d.order_status === 'CANCELLED' || d.order_status === 'RETURNED' || String(d.report_reason || '').toLowerCase().includes('ho\u00e0n') || String(d.report_reason || '').toLowerCase().includes('refund')) {
           recAction = 'AUTO_REFUND';
           recConfidence = 0.98;
-          recReason = 'Hàng vật lý giao thất bại hoặc có yêu cầu hoàn bưu gửi. Trợ lý đề xuất hoàn tiền về ví cho người mua.';
+          recReason = 'Physical shipment failed or parcel return requested. Assistant recommends refunding to buyer wallet.';
         } else {
           recAction = 'REQUIRE_UNBOXING_VIDEO';
           recConfidence = 0.95;
-          recReason = 'Đơn hàng vật lý bắt buộc yêu cầu người mua cung cấp video mở hộp / khui hàng niêm phong làm bằng chứng.';
+          recReason = 'Physical orders require the buyer to provide a sealed unboxing video as evidence.';
         }
       } else {
-        // Hàng số
+        // Digital goods
         if (viewCount === 0) {
           recAction = 'AUTO_REFUND';
           recConfidence = 0.99;
-          recReason = 'Người mua chưa từng bấm xem mã trong kho. Trợ lý đề xuất chấp thuận hoàn tiền ngay (không rủi ro lộ mã).';
+          recReason = 'Buyer has never revealed the delivered code. Assistant recommends immediate refund (zero code exposure risk).';
         } else if (d.first_viewed_at) {
           const viewedTime = new Date(d.first_viewed_at).getTime();
           const disputeTime = new Date(d.created_at).getTime();
@@ -142,16 +142,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           if (hoursElapsed > 24) {
             recAction = 'MANUAL_REVIEW_FLAG';
             recConfidence = 0.85;
-            recReason = `Mã đã được xem từ ${hoursElapsed} giờ trước khi mở khiếu nại. Cảnh báo rủi ro người mua đã dùng mã trước khi báo lỗi.`;
+            recReason = `Code was revealed ${hoursElapsed}h before dispute opened. Warning: risk that buyer redeemed code prior to reporting.`;
           } else {
             recAction = 'REPLACE_OR_REFUND';
             recConfidence = 0.90;
-            recReason = `Khiếu nại được tạo sau khi xem mã ${hoursElapsed} giờ (trong ngưỡng bảo hành). Đề xuất đổi mã mới hoặc hoàn tiền.`;
+            recReason = `Dispute opened ${hoursElapsed}h after code reveal (within warranty window). Recommend replacement code or refund.`;
           }
         } else {
           recAction = 'REPLACE_OR_REFUND';
           recConfidence = 0.88;
-          recReason = 'Đơn hàng số gặp sự cố mã. Đề xuất đổi mã mới hoặc giải quyết hoàn tiền.';
+          recReason = 'Digital order code issue reported. Recommend replacement code or refund.';
         }
       }
 
@@ -191,7 +191,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Admin Get Disputes Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy danh sách khiếu nại.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to fetch disputes list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

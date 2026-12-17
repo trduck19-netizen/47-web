@@ -1,7 +1,7 @@
 /**
- * Seller Universal QR Gateways API — GET / POST /api/seller/qr-gateways (Chặng 8.3)
- * - Q3: Mở cho cả gian hàng ACTIVE và TRIAL (chặn PENDING/DORMANT/SUSPENDED/REJECTED/fraud_banned).
- * - Chặn cứng STORE_API_KEY (wcg_sk_*), USER_API_KEY & THIRD_PARTY_TOKEN trên POST (403 INTERACTIVE_SESSION_REQUIRED).
+ * Seller Universal QR Gateways API — GET / POST /api/seller/qr-gateways (Phase 8.3)
+ * - Q3: Open to both ACTIVE and TRIAL stores (blocks PENDING/DORMANT/SUSPENDED/REJECTED/fraud_banned).
+ * - Strictly blocks STORE_API_KEY (wcg_sk_*), USER_API_KEY & THIRD_PARTY_TOKEN on POST (403 INTERACTIVE_SESSION_REQUIRED).
  */
 import { buildLocalQrByStandard, generateUniversalQrMemoCode, type LocalQrStandard } from '../../../services/emvco_qr_builder';
 import { getFxRates } from '../../../services/fx_rate_service';
@@ -38,12 +38,12 @@ export const onRequestOptions: PagesFunction = async () =>
 function assertEligibleSellerForQr(seller: any): { ok: boolean; error?: string } {
   const status = String(seller?.status || '').toUpperCase();
   if (Number(seller?.fraud_banned || 0) === 1) {
-    return { ok: false, error: 'Gian hàng đang bị khóa an ninh, không thể cấu hình cổng thanh toán QR.' };
+    return { ok: false, error: 'Store is security-locked and cannot configure QR payment gateways.' };
   }
   if (status !== 'ACTIVE' && status !== 'TRIAL') {
     return {
       ok: false,
-      error: `Chỉ gian hàng ACTIVE hoặc TRIAL mới được bật cổng Universal QR (trạng thái hiện tại: ${status || 'UNKNOWN'}).`,
+      error: `Only ACTIVE or TRIAL stores can enable Universal QR gateways (current status: ${status || 'UNKNOWN'}).`,
     };
   }
   return { ok: true };
@@ -58,7 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập tài khoản Chủ gian hàng.',
+          error: auth.error || 'Please sign in with the Store Owner account.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình Universal QR.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load Universal QR configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -113,7 +113,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập phiên Web của Chủ gian hàng.',
+          error: auth.error || 'Please sign in via the Store Owner web session.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -124,7 +124,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'INTERACTIVE_SESSION_REQUIRED: Chỉ phiên Web của Chủ gian hàng mới được cấu hình cổng thanh toán Universal QR.',
+          error: 'INTERACTIVE_SESSION_REQUIRED: Only the Store Owner interactive web session can configure Universal QR gateways.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -141,7 +141,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => null)) as any;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON payload.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -155,7 +155,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: true,
-            preview: { qr_payload: null, note: 'Cổng API Dynamic QR sẽ tạo mã trực tiếp khi khách mở đơn.' },
+            preview: { qr_payload: null, note: 'Dynamic QR API gateway generates QR codes on demand when buyers open an order.' },
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -242,7 +242,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'GATEWAY_ALREADY_EXISTS',
-            error: 'Gian hàng đã có cổng cấu hình trùng cặp (provider_code, preset_code). Hãy sửa cổng hiện có.',
+            error: 'Store already has a gateway with this (provider_code, preset_code) pair. Please edit the existing gateway.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -274,7 +274,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cổng thanh toán Universal QR thành công.',
+        message: 'Universal QR payment gateway saved successfully.',
         gateway: saved ? serializeSellerQrGatewayPublic(saved, new URL(request.url).origin) : null,
       }),
       { status: 201, headers: CORS_HEADERS }
@@ -287,7 +287,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình cổng QR.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save QR gateway configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -1,6 +1,6 @@
 /**
  * Product License Metadata, Immutable Order Contract Snapshot, 24h Non-Custodial Dispute SLA & IP Reports
- * (Chặng 5 — Đợt 5.2)
+ * (Phase 5 — Wave 5.2)
  *
  * Invariants:
  * - Preserves `warranty_hours = 0` strictly (range 0..8760; never coalesces `0 || 48` or `0 || 24`).

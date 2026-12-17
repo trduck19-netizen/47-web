@@ -1,5 +1,5 @@
 /**
- * Explicit Router for Chặng 10B — Bot Telegram API Sourcing & Admin Auto-Shop Governance (Migration 0111)
+ * Explicit Router for Phase 10B — Telegram API Sourcing Bot & Admin Auto-Shop Governance (Migration 0111)
  * Mounted inside `seller_gateways_routes.ts` (+0 lines added to `functions/_worker.ts`) BEFORE catch-all `/api*` 404.
  *
  * Routes:
@@ -62,7 +62,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: auth.errorCode || auth.code || 'UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu đăng nhập phiên người bán.',
+          error: auth.error || 'Seller session authentication required.',
         },
         auth.status || 401
       );
@@ -70,7 +70,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
 
     if (method === 'GET') {
       if (!isSellerOwnerOrStock(auth.role)) {
-        return jsonRes({ success: false, code: 'FORBIDDEN_ROLE', error: 'Quyền nhân sự không đủ để xem cấu hình nguồn hàng.' }, 403);
+        return jsonRes({ success: false, code: 'FORBIDDEN_ROLE', error: 'Insufficient staff permissions to view sourcing configuration.' }, 403);
       }
       const [cfg, globalPolicy] = await Promise.all([
         getSellerSourcingConfig(db, auth.seller.id),
@@ -100,20 +100,20 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Chỉ phiên đăng nhập Web của chủ gian hàng mới được cấu hình Bot săn nguồn hàng.',
+          error: 'Only the store owner interactive web session can configure the Sourcing Bot.',
         },
         403
       );
     }
     if (!isSellerOwnerOnly(auth.role)) {
-      return jsonRes({ success: false, code: 'OWNER_ONLY', error: 'Chỉ chủ gian hàng (OWNER) được phép sửa cấu hình nguồn hàng.' }, 403);
+      return jsonRes({ success: false, code: 'OWNER_ONLY', error: 'Only the store owner (OWNER) can modify sourcing configuration.' }, 403);
     }
 
     let body: Record<string, any> = {};
     try {
       body = (await request.json()) as Record<string, any>;
     } catch {
-      return jsonRes({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }, 400);
     }
 
     const res = await upsertSellerSourcingConfig(db, env as any, auth.seller.id, body, {
@@ -137,7 +137,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: auth.errorCode || auth.code || 'UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu đăng nhập phiên người bán.',
+          error: auth.error || 'Seller session authentication required.',
         },
         auth.status || 401
       );
@@ -147,13 +147,13 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Chỉ phiên đăng nhập Web của chủ gian hàng mới được chạy quét nguồn hàng.',
+          error: 'Only the store owner interactive web session can trigger a sourcing scan.',
         },
         403
       );
     }
     if (!isSellerOwnerOnly(auth.role)) {
-      return jsonRes({ success: false, code: 'OWNER_ONLY', error: 'Chỉ chủ gian hàng (OWNER) mới được kích hoạt quét nguồn hàng.' }, 403);
+      return jsonRes({ success: false, code: 'OWNER_ONLY', error: 'Only the store owner (OWNER) can trigger a sourcing scan.' }, 403);
     }
 
     const scanRes = await runSellerApiSourcingScan(db, env, auth.seller.id, {
@@ -180,13 +180,13 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: auth.errorCode || auth.code || 'UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu đăng nhập phiên người bán.',
+          error: auth.error || 'Seller session authentication required.',
         },
         auth.status || 401
       );
     }
     if (!isSellerOwnerOrStock(auth.role)) {
-      return jsonRes({ success: false, code: 'FORBIDDEN_ROLE', error: 'Quyền nhân sự không đủ để xem hàng chờ duyệt nguồn hàng.' }, 403);
+      return jsonRes({ success: false, code: 'FORBIDDEN_ROLE', error: 'Insufficient staff permissions to view the sourcing approval queue.' }, 403);
     }
 
     const url = new URL(request.url);
@@ -235,7 +235,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: auth.errorCode || auth.code || 'UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu đăng nhập phiên người bán.',
+          error: auth.error || 'Seller session authentication required.',
         },
         auth.status || 401
       );
@@ -245,24 +245,24 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Chỉ phiên đăng nhập Web của chủ gian hàng mới được duyệt sản phẩm nguồn hàng.',
+          error: 'Only the store owner interactive web session can review sourcing candidates.',
         },
         403
       );
     }
     if (!isSellerOwnerOnly(auth.role)) {
-      return jsonRes({ success: false, code: 'OWNER_ONLY', error: 'Chỉ chủ gian hàng (OWNER) mới được duyệt/từ chối sản phẩm.' }, 403);
+      return jsonRes({ success: false, code: 'OWNER_ONLY', error: 'Only the store owner (OWNER) can approve or reject sourcing candidates.' }, 403);
     }
 
     let body: Record<string, any> = {};
     try {
       body = (await request.json()) as Record<string, any>;
     } catch {
-      return jsonRes({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }, 400);
     }
     const decision = String(body.decision || '').trim().toUpperCase();
     if (decision !== 'APPROVE' && decision !== 'REJECT') {
-      return jsonRes({ success: false, code: 'INVALID_DECISION', error: 'decision phải là APPROVE hoặc REJECT.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_DECISION', error: 'decision must be APPROVE or REJECT.' }, 400);
     }
 
     const candidateId = decodeURIComponent(matchCandidateDecision[1]);
@@ -298,7 +298,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         {
           success: false,
           code: auth.statusCode === 403 ? 'FORBIDDEN_SCOPE' : 'UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền SELLER_SOURCING_BOT_MANAGE.',
+          error: auth.error || 'SELLER_SOURCING_BOT_MANAGE permission required.',
         },
         auth.statusCode || 401
       );
@@ -366,7 +366,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
     try {
       body = (await request.json()) as Record<string, any>;
     } catch {
-      return jsonRes({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }, 400);
+      return jsonRes({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }, 400);
     }
 
     const action = String(body.action || '').trim().toLowerCase();
@@ -401,7 +401,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
     if (action === 'lock_seller') {
       const sellerId = String(body.seller_id || '').trim();
       if (!sellerId) {
-        return jsonRes({ success: false, code: 'MISSING_SELLER_ID', error: 'Thiếu seller_id.' }, 400);
+        return jsonRes({ success: false, code: 'MISSING_SELLER_ID', error: 'Missing seller_id.' }, 400);
       }
       const adminLocked = body.admin_locked ? 1 : 0;
       const reason = adminLocked ? String(body.reason || 'Locked by administrator').trim().slice(0, 300) : null;
@@ -416,7 +416,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
         .bind(adminLocked, reason, nowIso, sellerId)
         .run();
       if (Number(upd?.meta?.changes || 0) === 0) {
-        return jsonRes({ success: false, code: 'SOURCING_CONFIG_NOT_FOUND', error: 'Gian hàng chưa có cấu hình nguồn hàng API.' }, 404);
+        return jsonRes({ success: false, code: 'SOURCING_CONFIG_NOT_FOUND', error: 'Store does not have an API sourcing configuration.' }, 404);
       }
       await insertSecurityAuditLog(db, {
         actorName,
@@ -442,7 +442,7 @@ export async function handleSourcingBotRoutes(routeCtx: WorkerRouteContext): Pro
       });
     }
 
-    return jsonRes({ success: false, code: 'UNKNOWN_ACTION', error: 'action phải là update_policy hoặc lock_seller.' }, 400);
+    return jsonRes({ success: false, code: 'UNKNOWN_ACTION', error: 'action must be update_policy or lock_seller.' }, 400);
   }
 
   void context;

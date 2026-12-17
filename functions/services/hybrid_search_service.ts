@@ -1,5 +1,5 @@
 /**
- * Hybrid Semantic Search Engine & Zero-Result Demand Tracker (Chặng 5 — Đợt 5.3)
+ * Hybrid Semantic Search Engine & Zero-Result Demand Tracker (Phase 5 — Wave 5.3)
  *
  * Architecture & Rule 15 invariants:
  * - Optional bindings `env.AI` (`@cf/baai/bge-m3`, 1024 dims) and `env.PRODUCT_VECTOR_INDEX` (Vectorize `topK: 24`).

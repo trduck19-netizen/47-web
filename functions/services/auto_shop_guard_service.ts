@@ -1,5 +1,5 @@
 /**
- * Auto-Shop Anti-Spam Onboarding Guard Service (Chặng 10B — Migration 0111)
+ * Auto-Shop Anti-Spam Onboarding Guard Service (Phase 10B — Migration 0111)
  * Protects self-service seller registration against:
  *  - Reserved / official brand impersonation slugs (hard block 400 RESERVED_SHOP_SLUG)
  *  - Banned / suspended member accounts (hard block 403 ACCOUNT_BLOCKED_FROM_SHOP)
@@ -131,7 +131,7 @@ export async function evaluateAutoShopOnboardingGuard(params: {
       deviceHash,
       blockCode: 'ACCOUNT_BLOCKED_FROM_SHOP',
       blockStatus: 403,
-      blockError: 'Tài khoản đang bị khóa hoặc hạn chế, không thể mở gian hàng mới.',
+      blockError: 'Account is suspended or restricted and cannot open a new shop.',
     };
   }
 
@@ -146,7 +146,7 @@ export async function evaluateAutoShopOnboardingGuard(params: {
       deviceHash,
       blockCode: 'RESERVED_SHOP_SLUG',
       blockStatus: 400,
-      blockError: 'Đường dẫn gian hàng thuộc danh sách bảo lưu của hệ thống, vui lòng chọn slug khác.',
+      blockError: 'This shop URL slug is reserved by the system. Please choose a different slug.',
     };
   }
 
@@ -171,7 +171,7 @@ export async function evaluateAutoShopOnboardingGuard(params: {
           deviceHash,
           blockCode: 'SHOP_ONBOARDING_RATE_LIMIT',
           blockStatus: 429,
-          blockError: 'IP của bạn đã đạt giới hạn tạo gian hàng trong 24 giờ qua. Vui lòng thử lại sau.',
+          blockError: 'Your IP address has reached the shop creation limit for the last 24 hours. Please try again later.',
         };
       }
     } catch (err: any) {
@@ -199,7 +199,7 @@ export async function evaluateAutoShopOnboardingGuard(params: {
           deviceHash,
           blockCode: 'SHOP_ONBOARDING_RATE_LIMIT',
           blockStatus: 429,
-          blockError: 'Thiết bị của bạn đã đạt giới hạn tạo gian hàng trong 24 giờ qua.',
+          blockError: 'Your device has reached the shop creation limit for the last 24 hours.',
         };
       }
     } catch (err: any) {

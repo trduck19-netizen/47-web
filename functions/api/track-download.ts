@@ -41,7 +41,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const viaRaw = String(body.via || '').trim().toLowerCase();
 
     if (!gameSlug) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu tham số game_slug' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Missing game_slug parameter' }), {
         status: 400,
         headers: CORS_HEADERS,
       });
@@ -71,7 +71,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý tracking tải game' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error tracking game download' }),
       {
         status: 500,
         headers: CORS_HEADERS,

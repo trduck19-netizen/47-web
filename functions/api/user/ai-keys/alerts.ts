@@ -14,25 +14,25 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/user/ai-keys/alerts
- * Lấy danh sách cảnh báo bảo mật kết nối lạ (Nhóm 4)
+ * Fetch unknown-device security alerts (Group 4)
  */
 export async function onRequestGet(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xem cảnh báo.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Personal AI API keys cannot view security alerts.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
 
     const memberId = auth.member.id;
@@ -55,25 +55,25 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
 
 /**
  * POST /api/user/ai-keys/alerts
- * Nút "Đã biết / Xác nhận" cảnh báo an ninh thiết bị lạ (Nhóm 4)
+ * Acknowledge unknown-device security alerts (Group 4)
  */
 export async function onRequestPost(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const authHeader = request.headers.get('Authorization') || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xác nhận cảnh báo.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Personal AI API keys cannot acknowledge security alerts.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
 
     const memberId = auth.member.id;
@@ -88,7 +88,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
         .bind(nowIso, alertId, memberId)
         .run();
     } else {
-      // Xác nhận tất cả cảnh báo
+      // Acknowledge all alerts
       res = await env.DB
         .prepare("UPDATE user_ai_api_security_alerts SET status = 'ACKNOWLEDGED', acknowledged_at = ? WHERE member_id = ? AND status = 'UNACKNOWLEDGED'")
         .bind(nowIso, memberId)
@@ -99,7 +99,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã xác nhận cảnh báo bảo mật thành công (${count} cảnh báo). Hệ thống đã dừng chu kỳ gửi email cảnh báo.`,
+        message: `Acknowledged ${count} security alert(s) successfully. Alert email cycle stopped.`,
         acknowledgedCount: count,
       }),
       { headers: CORS_HEADERS }

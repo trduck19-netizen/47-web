@@ -1,12 +1,12 @@
 /**
  * Endpoint: POST /api/telegram/notify-followers
- * Endpoint gửi thông báo mã mới cho người theo dõi game (chuẩn Đợt 2).
- * Phía Muse gọi sau khi cào mã mới lên web thành công.
+ * Endpoint dispatching new-code notifications to game followers (Wave 2 spec).
+ * Invoked by Muse after publishing newly collected codes to the platform.
  * 
- * Xác thực:
- * - Khóa API mang scope TELEGRAM_NOTIFY hoặc TELEGRAM_FULL
- * - Hoặc khóa tĩnh TELEGRAM_NOTIFY_KEY từ env/config
- * - Hoặc Master Secret (ADMIN_API_KEY)
+ * Authentication:
+ * - API key with TELEGRAM_NOTIFY or TELEGRAM_FULL scope
+ * - Or static TELEGRAM_NOTIFY_KEY from env/config
+ * - Or Master Secret (ADMIN_API_KEY)
  */
 
 import {
@@ -52,7 +52,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   await ensureTelegramSchema(env.DB);
 
-  // 1. Xác thực quyền gọi
+  // 1. Verify caller authorization
   const effectiveConfig = await getEffectiveTelegramConfig(env);
   const notifyKey = effectiveConfig.notify_key;
 
@@ -79,7 +79,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         ok: false,
-        error: 'Unauthorized: Khóa API không hợp lệ hoặc thiếu quyền TELEGRAM_NOTIFY.',
+        error: 'Unauthorized: Invalid API key or missing TELEGRAM_NOTIFY scope.',
       }),
       { status: 401, headers: CORS_HEADERS }
     );
@@ -90,13 +90,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         ok: false,
-        error: 'telegram_not_configured: Chưa cấu hình TELEGRAM_BOT_TOKEN.',
+        error: 'telegram_not_configured: TELEGRAM_BOT_TOKEN is not configured.',
       }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // 2. Đọc và kiểm tra payload
+  // 2. Parse and validate payload
   let payload: any = {};
   try {
     payload = await request.json();
@@ -113,12 +113,12 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   if (!gameSlug || rawCodes.length === 0) {
     return new Response(
-      JSON.stringify({ ok: false, error: 'Thiếu game_slug hoặc danh sách codes' }),
+      JSON.stringify({ ok: false, error: 'Missing game_slug or codes list' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // Giới hạn tối đa 20 mã cho 1 lần gọi
+  // Cap at 20 codes per request
   let truncated = false;
   if (rawCodes.length > 20) {
     rawCodes = rawCodes.slice(0, 20);
@@ -128,12 +128,12 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const normalizedCodes = normalizeCodes(rawCodes).filter((c) => Boolean(c.code));
   if (normalizedCodes.length === 0) {
     return new Response(
-      JSON.stringify({ ok: false, error: 'Không có mã hợp lệ trong danh sách codes' }),
+      JSON.stringify({ ok: false, error: 'No valid codes found in codes list' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // 3. Tra cứu người đăng ký theo dõi tựa game này
+  // 3. Query followers subscribed to this game
   let subscribers: any[] = [];
   try {
     const subsRes: any = await env.DB.prepare(`
@@ -144,7 +144,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     subscribers = subsRes.results || [];
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ ok: false, error: `Lỗi truy vấn người theo dõi: ${err.message}` }),
+      JSON.stringify({ ok: false, error: `Error querying followers: ${err.message}` }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -158,16 +158,16 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         skipped: 0,
         duplicate: false,
         truncated,
-        message: 'Chưa có người dùng nào đăng ký theo dõi tựa game này.',
+        message: 'No users are currently following this game.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // 4. Lọc người đủ 3 điều kiện:
-  // (a) Đã liên kết: chat_id hợp lệ (không null, không rỗng, không bắt đầu bằng 'web:')
-  // (b) Đang theo dõi game đó (đã có trong danh sách subscribers)
-  // (c) Loại new_code đang bật trong notify_types
+  // 4. Filter followers meeting all 3 criteria:
+  // (a) Linked: valid chat_id (non-null, non-empty, not starting with 'web:')
+  // (b) Actively following this game (already in subscribers list)
+  // (c) new_code enabled in notify_types
   let skipped = 0;
   const eligibleSubscribers: Array<{ user_id?: string; chat_id: string }> = [];
 
@@ -175,9 +175,9 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     const chatId = String(sub.chat_id || '').trim();
     const notifyTypes = String(sub.notify_types || '').toLowerCase();
 
-    // Điều kiện 1: chat_id hợp lệ
+    // Criterion 1: valid chat_id
     const isTelegramLinked = Boolean(chatId && !chatId.startsWith('web:'));
-    // Điều kiện 3: new_code đang bật
+    // Criterion 3: new_code enabled
     const isNewCodeEnabled = notifyTypes.includes('new_code');
 
     if (isTelegramLinked && isNewCodeEnabled) {
@@ -196,14 +196,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         skipped,
         duplicate: false,
         truncated,
-        message: 'Không có người theo dõi nào thỏa mãn điều kiện nhận DM (thiếu chat_id Telegram hoặc đã tắt new_code).',
+        message: 'No followers meet DM criteria (missing Telegram chat_id or new_code disabled).',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // 5. Kiểm tra chống trùng lặp từng cặp (game + mã + chat_id)
-  // ref_key dạng: <game_slug>|<mã>|dm:<chat_id>
+  // 5. Deduplicate per (game + code + chat_id) tuple
+  // ref_key format: <game_slug>|<code>|dm:<chat_id>
   let totalCandidates = 0;
   let duplicateCount = 0;
   const toProcess: Array<{
@@ -233,7 +233,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // Nếu tất cả các cặp đều đã được gửi trước đó -> duplicate = true
+  // If all pairs were already sent previously -> duplicate = true
   if (totalCandidates > 0 && duplicateCount === totalCandidates) {
     return new Response(
       JSON.stringify({
@@ -243,17 +243,17 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         skipped,
         duplicate: true,
         truncated,
-        message: 'Toàn bộ mã này đã được gửi DM trước đó tới người theo dõi (chống gửi trùng).',
+        message: 'All codes were already sent via DM to followers previously (deduplicated).',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // 6. Kiểm tra khung giờ 09:00 - 22:00 giờ Việt Nam
+  // 6. Check 09:00 - 22:00 ICT (Vietnam time) delivery window
   const inWindow = isWithinVietnamNotificationWindow();
 
   if (!inWindow) {
-    // Ngoài khung giờ: Lưu vào telegram_pending_dm để xả vào digest sáng
+    // Outside window: queue in telegram_pending_dm for morning digest
     let held = 0;
     for (const item of toProcess) {
       for (const c of item.codesToSend) {
@@ -283,13 +283,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         skipped,
         duplicate: false,
         truncated,
-        message: `Ngoài khung giờ 09:00–22:00 VN: Đã đưa ${held} thông báo DM vào hàng chờ telegram_pending_dm.`,
+        message: `Outside 09:00–22:00 ICT window: queued ${held} DM notification(s) in telegram_pending_dm.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // 7. Trong khung giờ: Tiến hành gửi DM ngay
+  // 7. Within window: dispatch DMs immediately
   let sent = 0;
   for (const item of toProcess) {
     const dmText = formatFollowerDm({
@@ -303,7 +303,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     if (res.ok) {
       sent++;
       const msgId = String(res.message_id || Date.now());
-      // Ghi log chống trùng cho từng mã đã gửi
+      // Record deduplication log for each sent code
       for (const c of item.codesToSend) {
         const refKey = `${gameSlug}|${c.code}|dm:${item.chat_id}`;
         await recordPostedLog(
@@ -329,7 +329,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       skipped,
       duplicate: false,
       truncated,
-      message: `Đã gửi thành công ${sent} tin nhắn DM thông báo mã mới tới người theo dõi.`,
+      message: `Sent ${sent} new-code DM notification(s) to followers successfully.`,
     }),
     { status: 200, headers: CORS_HEADERS }
   );

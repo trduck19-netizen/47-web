@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/wallets/transactions
- * Danh sách biến động số dư ví (Lịch sử giao dịch ví) + phân trang + lọc
+ * List wallet balance changes (wallet transaction history) with pagination and filters
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -41,7 +41,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'WALLET_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền WALLET_MANAGE hoặc MEMBERS_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: WALLET_MANAGE or MEMBERS_FULL permission required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -224,7 +224,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi lấy lịch sử ví: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while fetching wallet transaction history: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

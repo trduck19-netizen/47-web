@@ -1,7 +1,7 @@
 /**
- * Admin Universal QR Gateways API — GET / PUT /api/admin/seller-qr-gateways (Chặng 8.3)
- * - ISSUE-424: Auth Admin (SELLER_GATEWAYS_MANAGE) ngay đầu hàm.
- * - Hỗ trợ khóa/mở admin_locked kèm xóa RAM cache seller ngay lập tức và ghi security_logs.
+ * Admin Universal QR Gateways API — GET / PUT /api/admin/seller-qr-gateways (Phase 8.3)
+ * - ISSUE-424: Verify Admin auth (SELLER_GATEWAYS_MANAGE) at handler entry.
+ * - Supports locking/unlocking admin_locked with immediate seller RAM cache invalidation and security_logs audit.
  */
 import { logAdminAudit } from '../../../services/d1_service';
 import { getFxRates } from '../../../services/fx_rate_service';
@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SELLER_GATEWAYS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền SELLER_GATEWAYS_MANAGE.' }),
+        JSON.stringify({ success: false, error: auth.error || 'SELLER_GATEWAYS_MANAGE permission required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -77,7 +77,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh sách cổng Universal QR.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load Universal QR gateways.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -89,7 +89,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SELLER_GATEWAYS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền SELLER_GATEWAYS_MANAGE.' }),
+        JSON.stringify({ success: false, error: auth.error || 'SELLER_GATEWAYS_MANAGE permission required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -97,14 +97,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => null)) as any;
     const gatewayId = String(body?.gateway_id || body?.id || '').trim();
     if (!gatewayId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu gateway_id.' }), { status: 400, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Missing gateway_id.' }), { status: 400, headers: CORS_HEADERS });
     }
 
     const existing = await env.DB.prepare('SELECT * FROM seller_qr_gateways WHERE id = ? LIMIT 1')
       .bind(gatewayId)
       .first<SellerQrGatewayRow>();
     if (!existing) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy cổng QR.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'QR gateway not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     const adminLocked = body.admin_locked === true || Number(body.admin_locked) === 1 ? 1 : 0;
@@ -140,13 +140,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         gateway_id: gatewayId,
         admin_locked: adminLocked === 1,
         admin_lock_reason: lockReason,
-        message: adminLocked ? 'Đã khóa cổng Universal QR và xóa cache ngay lập tức.' : 'Đã mở khóa cổng Universal QR.',
+        message: adminLocked ? 'Locked Universal QR gateway and cleared cache immediately.' : 'Unlocked Universal QR gateway.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật trạng thái khóa cổng QR.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to update QR gateway lock status.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

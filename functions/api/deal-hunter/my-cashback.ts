@@ -50,7 +50,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: rate.code,
-          error: 'Tần suất tra cứu lịch sử Hoàn Ví Core vượt ngưỡng cho phép. Vui lòng thử lại sau.',
+          error: 'Core Wallet cashback history lookup rate limit exceeded. Please try again later.',
           retry_after: rate.retryAfter,
         }),
         {
@@ -66,7 +66,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'UNAUTHORIZED',
-          error: mAuth.error || 'Vui lòng đăng nhập để xem lịch sử Hoàn Ví Core.',
+          error: mAuth.error || 'Please sign in to view Core Wallet cashback history.',
         }),
         { status: 401, headers: HEADERS }
       );
@@ -143,7 +143,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         code: 'INTERNAL_ERROR',
-        error: err?.message || 'Lỗi tải lịch sử Hoàn Ví Core.',
+        error: err?.message || 'Error loading Core Wallet cashback history.',
       }),
       { status: 500, headers: HEADERS }
     );

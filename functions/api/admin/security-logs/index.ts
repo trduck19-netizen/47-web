@@ -22,7 +22,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/security-logs
- * Tra cứu danh sách nhật ký kiểm toán và cảnh báo bảo mật
+ * Query audit logs and security alerts
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, 'SECURITY_LOGS_FULL');
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền SECURITY_LOGS_FULL.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'SECURITY_LOGS_FULL permission required.' }),
         { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -145,7 +145,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error.message || 'Lỗi tra cứu nhật ký bảo mật.' }),
+      JSON.stringify({ success: false, message: error.message || 'Failed to query security logs.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -153,7 +153,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/security-logs
- * Ghi nhận nhật ký bảo mật / audit log thủ công từ client quản trị hoặc remote agent
+ * Record manual security / audit log from admin client or remote agent
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -161,7 +161,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -169,7 +169,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const authCheck = await verifyAdminAuth(request, env as any, 'SECURITY_LOGS_FULL');
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền SECURITY_LOGS_FULL.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'SECURITY_LOGS_FULL permission required.' }),
         { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -179,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = await request.json<any>().catch(() => ({}));
     if (!body.action) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu trường action.' }),
+        JSON.stringify({ success: false, message: 'Missing action field.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -212,7 +212,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Ghi nhật ký bảo mật thành công.',
+        message: 'Recorded security log successfully.',
         data: {
           id,
           actor_name: actorName,
@@ -229,7 +229,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error.message || 'Lỗi ghi nhật ký bảo mật.' }),
+      JSON.stringify({ success: false, message: error.message || 'Failed to write security log.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

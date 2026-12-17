@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'UNAUTHORIZED',
-          error: 'Vui lòng đăng nhập để ghi nhận chấp nhận điều khoản.',
+          error: 'Please sign in to record terms acceptance.',
         }),
         { status: 401, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }
       );
@@ -134,7 +134,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Không thể ghi nhận xác nhận điều khoản lúc này.',
+        error: 'Unable to record terms acceptance right now.',
         detail: err?.message ? String(err.message).slice(0, 160) : undefined,
       }),
       { status: 500, headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } }

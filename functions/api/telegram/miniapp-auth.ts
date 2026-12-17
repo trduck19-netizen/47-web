@@ -42,7 +42,7 @@ const MINIAPP_RATE_ACTION = 'TG_MINIAPP_AUTH';
 // Second axis (§4e): per seller bot, so rotating IPs cannot hammer one bot's AES decrypt + HMAC path
 export const MINIAPP_AUTH_BOT_MAX_PER_WINDOW = 60;
 export const MINIAPP_RATE_BOT_ACTION = 'TG_MINIAPP_AUTH_BOT';
-const RATE_LIMIT_UNAVAILABLE_MSG = 'Hệ thống kiểm soát tần suất tạm thời gián đoạn. Vui lòng thử lại sau.';
+const RATE_LIMIT_UNAVAILABLE_MSG = 'Rate limiting service is temporarily unavailable. Please try again later.';
 
 type MiniAppRateCheck =
   | { ok: true }
@@ -69,7 +69,7 @@ async function checkMiniAppAuthIpRateLimit(db: D1Database, request: Request): Pr
       ok: false,
       status: 429,
       code: 'RATE_LIMITED',
-      error: `Bạn gửi quá nhiều yêu cầu xác thực Mini App (tối đa ${MINIAPP_AUTH_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${res.retryAfter} giây.`,
+      error: `Too many Mini App authentication requests (max ${MINIAPP_AUTH_MAX_PER_WINDOW}/minute). Please retry in ${res.retryAfter} seconds.`,
       retryAfter: res.retryAfter,
     };
   }
@@ -91,7 +91,7 @@ async function checkMiniAppAuthBotRateLimit(db: D1Database, sellerId: string): P
       ok: false,
       status: 429,
       code: 'BOT_RATE_LIMITED',
-      error: `Bot Telegram của gian hàng đang nhận quá nhiều yêu cầu xác thực Mini App (tối đa ${MINIAPP_AUTH_BOT_MAX_PER_WINDOW} lượt/phút). Vui lòng thử lại sau ${res.retryAfter} giây.`,
+      error: `This store's Telegram Bot is receiving too many Mini App authentication requests (max ${MINIAPP_AUTH_BOT_MAX_PER_WINDOW}/minute). Please retry in ${res.retryAfter} seconds.`,
       retryAfter: res.retryAfter,
     };
   }
@@ -257,7 +257,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     const policy = await getSellerTelegramBotGlobalPolicy(env.DB);
     if (!policy.global_enabled) {
       return new Response(
-        JSON.stringify({ success: false, code: 'GLOBAL_DISABLED', error: 'Tính năng Bot Telegram Seller đang tạm tắt.' }),
+        JSON.stringify({ success: false, code: 'GLOBAL_DISABLED', error: 'Seller Telegram Bot feature is temporarily disabled.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -274,13 +274,13 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
 
     if (!rawInitData) {
       return new Response(
-        JSON.stringify({ success: false, code: 'EMPTY_INIT_DATA', error: 'Thiếu Telegram initData.' }),
+        JSON.stringify({ success: false, code: 'EMPTY_INIT_DATA', error: 'Missing Telegram initData.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (!sellerIdInput && !sellerSlugInput) {
       return new Response(
-        JSON.stringify({ success: false, code: 'MISSING_SELLER', error: 'Thiếu seller_slug hoặc seller_id.' }),
+        JSON.stringify({ success: false, code: 'MISSING_SELLER', error: 'Missing seller_slug or seller_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -301,7 +301,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, code: 'SELLER_NOT_FOUND', error: 'Gian hàng không tồn tại hoặc chưa hoạt động.' }),
+        JSON.stringify({ success: false, code: 'SELLER_NOT_FOUND', error: 'Store does not exist or is inactive.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -318,7 +318,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
 
     if (!bot || bot.approval_status !== 'APPROVED' || Number(bot.is_enabled) !== 1 || Number(bot.admin_locked) === 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'BOT_NOT_ACTIVE', error: 'Bot Telegram của gian hàng chưa kích hoạt.' }),
+        JSON.stringify({ success: false, code: 'BOT_NOT_ACTIVE', error: 'Store Telegram Bot is not active.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -330,7 +330,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         JSON.stringify({
           success: false,
           code: verified.code || 'INVALID_INIT_DATA',
-          error: 'Xác thực Telegram Mini App initData thất bại hoặc phiên đã quá hạn 24 giờ.',
+          error: 'Telegram Mini App initData verification failed or session expired past 24 hours.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
@@ -344,7 +344,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
           success: false,
           code: 'DIRECT_AUTOLINK_DISABLED',
           error:
-            'Vì lý do bảo mật Ví Core, liên kết tài khoản phải thực hiện qua nút Mở Bot Telegram (/api/telegram/seller-link) để xác nhận chính chủ từ ứng dụng Telegram của bạn.',
+            'For Core Wallet security, account linking must be initiated via the Open Telegram Bot flow (/api/telegram/seller-link) to confirm ownership from your Telegram app.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -413,7 +413,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xác thực Telegram Mini App.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error verifying Telegram Mini App.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

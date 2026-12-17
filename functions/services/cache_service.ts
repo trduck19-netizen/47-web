@@ -88,8 +88,8 @@ export function wasEpochBumpedForRequest(request: Request): boolean {
 }
 
 /**
- * Đọc mã phiên bản Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất).
- * Hỗ trợ Isolate Micro-TTL (mặc định 3s trên Cloudflare Edge) & Single-Flight chống stampede.
+ * Reads the shared Catalog Epoch version from D1 SQL (single-row PK lookup).
+ * Supports Isolate Micro-TTL (default 3s on Cloudflare Edge) & Single-Flight stampede protection.
  */
 export async function getCatalogEpoch(
   db?: D1Database | null,
@@ -296,8 +296,8 @@ async function flushPendingCoalescedEpoch(
 }
 
 /**
- * Tăng Catalog Epoch trong SQL D1 ngay lập tức sau mỗi thao tác ghi danh mục/sản phẩm/banner/tồn kho.
- * Đồng thời xóa RAM cache & micro-TTL epoch của isolate hiện tại.
+ * Increments Catalog Epoch in D1 SQL immediately after any category/product/banner/inventory write.
+ * Also clears RAM cache & micro-TTL epoch for the current isolate.
  */
 export async function bumpCatalogEpoch(
   db?: D1Database | null,
@@ -322,8 +322,8 @@ export async function bumpCatalogEpoch(
 }
 
 /**
- * Nhận diện tuyến thanh toán/tạo đơn hàng để áp dụng gộp epoch cooldown 15s khi còn tồn kho.
- * Thao tác Admin/Seller hoặc hết hàng (forceImmediate) luôn bump tức thì.
+ * Detects checkout/order-creation routes to apply 15s epoch coalescing cooldown while stock remains.
+ * Admin/Seller writes or out-of-stock transitions (forceImmediate) always bump immediately.
  */
 export function isOrderCheckoutPath(pathname: string, method: string): boolean {
   if (String(method || '').toUpperCase() !== 'POST') return false;
@@ -339,8 +339,8 @@ export function isOrderCheckoutPath(pathname: string, method: string): boolean {
 }
 
 /**
- * Gộp lượt bumpCatalogEpoch trong cửa sổ cooldown (mặc định 15s) cho luồng checkout còn tồn kho,
- * kèm Trailing Flush (ctx.waitUntil) và Lazy Flush (single-flight trên Primary DB) chống nuốt trạng thái đơn cuối.
+ * Coalesces bumpCatalogEpoch calls within the cooldown window (default 15s) for in-stock checkout flows,
+ * with Trailing Flush (ctx.waitUntil) and Lazy Flush (single-flight on Primary DB) to never drop the final order state.
  */
 export async function bumpCatalogEpochCoalesced(
   db?: D1Database | null,
@@ -445,7 +445,7 @@ export async function bumpCatalogEpochCoalesced(
 }
 
 /**
- * So khớp header If-None-Match với ETag hiện tại theo RFC 7232 (weak comparison).
+ * Matches the If-None-Match header against the current ETag per RFC 7232 (weak comparison).
  */
 export function matchesIfNoneMatch(ifNoneMatchHeader: string | null | undefined, currentEtag: string): boolean {
   if (!ifNoneMatchHeader || !currentEtag) return false;
@@ -474,8 +474,8 @@ export function matchesIfNoneMatch(ifNoneMatchHeader: string | null | undefined,
 }
 
 /**
- * Phân loại các tuyến ghi (POST/PUT/PATCH/DELETE) làm thay đổi dữ liệu hiển thị trên trang khách
- * để tự động tăng Catalog Epoch trong D1.
+ * Classifies write routes (POST/PUT/PATCH/DELETE) that mutate storefront-visible data
+ * to automatically bump Catalog Epoch in D1.
  */
 export function shouldBumpCatalogEpoch(pathname: string, method: string): boolean {
   const m = String(method || '').toUpperCase();
@@ -485,7 +485,7 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
 
   const p = (pathname || '').replace(/\/+$/, '') || '/';
 
-  // Loại trừ các tuyến không ảnh hưởng danh mục công khai (auth, wishlist, logs, telemetry, tracking)
+  // Exclude routes that do not affect the public catalog (auth, wishlist, logs, telemetry, tracking)
   if (
     p.startsWith('/api/auth/') ||
     p.startsWith('/api/user/') ||
@@ -559,7 +559,7 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
     return true;
   }
 
-  // PA1 Nhóm 4: 4 tuyến ghi còn sót làm thay đổi dữ liệu công khai trên kệ
+  // PA1 Group 4: remaining 4 write routes that mutate public storefront catalog data
   if (
     (m === 'POST' && /^\/api\/seller\/orders\/[^/]+\/resolve-report$/.test(p)) ||
     (m === 'POST' && /^\/api\/admin\/orders\/[^/]+\/refund$/.test(p)) ||
@@ -573,7 +573,7 @@ export function shouldBumpCatalogEpoch(pathname: string, method: string): boolea
 }
 
 /**
- * Gọi Cloudflare Purge Cache REST API để xóa cache trên toàn bộ 300+ Edge PoP của Cloudflare
+ * Calls Cloudflare Purge Cache REST API to purge cache across all 300+ Cloudflare Edge PoPs
  */
 export async function purgeCloudflareGlobalCache(
   urls: string[],
@@ -586,7 +586,7 @@ export async function purgeCloudflareGlobalCache(
     return {
       success: true,
       zonePurged: false,
-      message: 'CLOUDFLARE_ZONE_ID hoặc API_TOKEN chưa được cấu hình. Đã hoàn tất tăng Catalog Epoch D1 và xóa PoP cục bộ.',
+      message: 'CLOUDFLARE_ZONE_ID or API_TOKEN is not configured. Completed D1 Catalog Epoch bump and local PoP purge.',
       purgedUrls: urls,
     };
   }
@@ -607,7 +607,7 @@ export async function purgeCloudflareGlobalCache(
       return {
         success: true,
         zonePurged: true,
-        message: 'Cloudflare Global Cache Purge API đã xóa thành công trên toàn bộ CDN Edge.',
+        message: 'Cloudflare Global Cache Purge API succeeded across the entire CDN Edge.',
         purgedUrls: urls,
         details: data,
       };
@@ -615,7 +615,7 @@ export async function purgeCloudflareGlobalCache(
       return {
         success: false,
         zonePurged: false,
-        message: 'Lỗi phản hồi từ Cloudflare Purge API: ' + (data?.errors?.[0]?.message || resp.statusText),
+        message: 'Error response from Cloudflare Purge API: ' + (data?.errors?.[0]?.message || resp.statusText),
         purgedUrls: urls,
         details: data,
       };
@@ -624,16 +624,16 @@ export async function purgeCloudflareGlobalCache(
     return {
       success: false,
       zonePurged: false,
-      message: 'Ngoại lệ khi gọi Cloudflare Purge API: ' + (err?.message || String(err)),
+      message: 'Exception calling Cloudflare Purge API: ' + (err?.message || String(err)),
       purgedUrls: urls,
     };
   }
 }
 
 /**
- * Kiểm tra cạn kho dùng chung (1 batch SQL duy nhất) cho cả shop thường & Affiliate:
- * - Hàng vật lý (`physical`) hoặc số giao thủ công (`MANUAL_SERVICE`): đọc `stock_quantity <= 0` trên SP gốc.
- * - Hàng số tự động (`AUTO_VAULT`): kiểm tra `seller_codes` còn bản ghi `IN_STOCK` (`deleted_at IS NULL`) trên SP gốc.
+ * Shared stock-depletion check (single SQL batch) for both regular shops and Affiliates:
+ * - Physical items (`physical`) or manual digital (`MANUAL_SERVICE`): reads `stock_quantity <= 0` on the source product.
+ * - Automated digital (`AUTO_VAULT`): checks whether `seller_codes` still has `IN_STOCK` (`deleted_at IS NULL`) records on the source product.
  */
 export async function checkAnyProductStockDepleted(
   db: D1Database | null | undefined,
@@ -732,7 +732,7 @@ async function purgeLocalEdgeCacheUrls(
 }
 
 /**
- * Xóa cache đồng bộ: Tăng Catalog Epoch trên D1 chung + Xóa RAM isolate + Xóa PoP cục bộ + Global Purge API
+ * Synchronized cache invalidation: bumps shared D1 Catalog Epoch + clears isolate RAM + purges local PoP + Global Purge API
  */
 export async function invalidateCatalogEdgeCache(
   ctx: ExecutionContext,
@@ -757,7 +757,7 @@ export async function invalidateCatalogEdgeCache(
     ])
   );
 
-  // 0. Tăng Catalog Epoch chung trong SQL D1 (hỗ trợ coalesce 15s + Trailing Flush khi đơn còn hàng)
+  // 0. Bump shared Catalog Epoch in D1 SQL (supports 15s coalescing + Trailing Flush while stock remains)
   let newEpoch: string;
   if (options?.coalesceCooldownMs && options.coalesceCooldownMs > 0 && !options.forceImmediate) {
     const res = await bumpCatalogEpochCoalesced(env?.DB, url.pathname, {
@@ -779,12 +779,12 @@ export async function invalidateCatalogEdgeCache(
     newEpoch = await bumpCatalogEpoch(env?.DB, url.pathname);
   }
 
-  // 1. Chỉ xóa các khóa PoP cục bộ thực sự lưu dưới URL tĩnh trên đúng origin hiện tại
-  // (Các route /api/sync, /api/sync-lite, /api/homepage-sections, HTML shell đã cách ly theo Catalog Epoch
-  // nên việc bumpCatalogEpoch ở trên tự động vô hiệu hóa tức thì mà không sinh 404 cache-delete miss!)
+  // 1. Only delete local PoP keys actually stored under static URLs on the current origin
+  // (/api/sync, /api/sync-lite, /api/homepage-sections, and HTML shell are isolated by Catalog Epoch,
+  // so bumpCatalogEpoch above invalidates them instantaneously without generating 404 cache-delete misses!)
   await purgeLocalEdgeCacheUrls(url.origin, extraUrls, ctx);
 
-  // 2. Kích hoạt Cloudflare Global Purge REST API không đồng bộ (chỉ khi có cấu hình Zone ID + Token)
+  // 2. Trigger Cloudflare Global Purge REST API asynchronously (only when Zone ID + Token are configured)
   if (env?.CLOUDFLARE_ZONE_ID && env?.CLOUDFLARE_API_TOKEN && ctx && typeof ctx.waitUntil === 'function') {
     ctx.waitUntil(purgeCloudflareGlobalCache(globalPurgeUrls, env).catch(() => null));
   }

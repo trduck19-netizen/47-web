@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Yêu cầu bổ sung thông tin (§3.2)
+// POST: Request additional seller information (§3.2)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -38,7 +38,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!note || note.length < 5) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Ghi chú yêu cầu bổ sung thông tin là bắt buộc (tối thiểu 5 ký tự).' }),
+        JSON.stringify({ success: false, error: 'Information request note is required (minimum 5 characters).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -75,13 +75,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã gửi yêu cầu bổ sung thông tin tới gian hàng "${seller.name}".`,
+        message: `Sent additional information request to store "${seller.name}".`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

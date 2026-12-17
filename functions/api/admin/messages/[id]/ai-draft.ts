@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'AI_AUTOMATION_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (AI_AUTOMATION_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (AI_AUTOMATION_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -41,7 +41,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const conversationId = decodeURIComponent(String(params.id || '')).trim();
     if (!conversationId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã phòng hội thoại.' }),
+        JSON.stringify({ success: false, error: 'Missing conversation room ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tạo gợi ý AI CSKH.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to generate AI support draft.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

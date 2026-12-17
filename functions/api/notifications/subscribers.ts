@@ -22,7 +22,7 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<boolean> {
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Lấy danh sách subscribers cho Admin
+ * List email subscribers for Admin
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -30,7 +30,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu quyền quản trị viên.' }),
+      JSON.stringify({ success: false, message: 'Administrator permission required.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -65,20 +65,20 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
       );
     } catch (err: any) {
       return new Response(
-        JSON.stringify({ success: false, message: err?.message || 'Lỗi đọc danh sách subscribers' }),
+        JSON.stringify({ success: false, message: err?.message || 'Error reading subscribers list' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
   }
 
   return new Response(
-    JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+    JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
     { status: 500, headers: CORS_HEADERS }
   );
 };
 
 /**
- * Xóa hoặc đổi trạng thái subscriber
+ * Delete or update subscriber status
  */
 export const onRequestDelete = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -86,7 +86,7 @@ export const onRequestDelete = async (context: { request: Request; env: Env }) =
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu quyền quản trị viên.' }),
+      JSON.stringify({ success: false, message: 'Administrator permission required.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -97,7 +97,7 @@ export const onRequestDelete = async (context: { request: Request; env: Env }) =
 
     if (!id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu ID subscriber cần xóa.' }),
+        JSON.stringify({ success: false, message: 'Missing subscriber ID to delete.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -105,18 +105,18 @@ export const onRequestDelete = async (context: { request: Request; env: Env }) =
     if (env.DB) {
       await env.DB.prepare('DELETE FROM email_subscribers WHERE id = ?').bind(id).run();
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã xóa người đăng ký thành công.' }),
+        JSON.stringify({ success: true, message: 'Subscriber deleted successfully.' }),
         { headers: CORS_HEADERS }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+      JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi xóa subscriber' }),
+      JSON.stringify({ success: false, message: err?.message || 'Error deleting subscriber' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

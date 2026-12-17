@@ -52,7 +52,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const effectiveConfig = await getEffectiveTelegramConfig(env);
   const webhookSecret = (effectiveConfig.webhook_secret || '').trim();
 
-  // 1. Fail-closed: Đóng webhook nếu chưa cấu hình secret hợp lệ (0 đọc body, 0 ghi D1)
+  // 1. Fail-closed: reject webhook when no valid secret is configured (0 body reads, 0 D1 writes)
   if (!webhookSecret || webhookSecret.length < 8) {
     const { count, shouldLog } = recordRateLimitedAuthFailure('telegram_webhook_unconfigured');
     if (shouldLog) {
@@ -72,7 +72,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     );
   }
 
-  // 2. Xác thực Secret Token từ Telegram bằng so sánh hằng thời gian TRƯỚC KHI đọc body / ghi D1
+  // 2. Verify Telegram Secret Token using constant-time comparison BEFORE reading body / writing D1
   const secretHeader = (request.headers.get('X-Telegram-Bot-Api-Secret-Token') || '').trim();
   if (!secretHeader || !timingSafeEqualStr(secretHeader, webhookSecret)) {
     const { count, shouldLog } = recordRateLimitedAuthFailure('telegram_webhook_unauthorized');
@@ -100,7 +100,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     });
   }
 
-  // 3. Đọc JSON body có giới hạn byte trước khi chạm schema/D1
+  // 3. Read byte-bounded JSON body before touching schema/D1
   const bodyRes = await readJsonBodyWithLimit<any>(request, MAX_TELEGRAM_WEBHOOK_BODY_BYTES);
   if (!bodyRes.ok) {
     return new Response(
@@ -117,10 +117,10 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(JSON.stringify({ ok: true, ignored: true }), { status: 200, headers: CORS_HEADERS });
   }
 
-  // Luôn lưu mọi tin nhắn nhận được vào bảng telegram_messages để API get_recent_messages phục vụ Muse
+  // Always persist incoming messages to telegram_messages for get_recent_messages API used by Muse
   await saveTelegramWebhookMessage(env.DB, message);
 
-  // Chỉ phản hồi lệnh/menu tự động trong chat riêng (private) và tin nhắn mới (tránh spam nhóm/kênh/tin đã sửa)
+  // Only auto-reply to commands/menus in private chats for new messages (prevents spamming groups/channels/edits)
   const isEditedOrChannelPost = Boolean(!update?.message && (update?.edited_message || update?.channel_post));
   const chatType = String(message.chat?.type || '').toLowerCase();
   if (isEditedOrChannelPost || (chatType && chatType !== 'private')) {
@@ -144,7 +144,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(JSON.stringify({ ok: true, saved: true }), { status: 200, headers: CORS_HEADERS });
   }
 
-  // 2. Xử lý lệnh /start link_<token> (Liên kết tài khoản 1 lần, hết hạn 15 phút)
+  // 2. Handle /start link_<token> command (one-time account linking, expires in 15 minutes)
   if (text.startsWith('/start theodoi_')) {
     const slug = text.replace(/^\/start\s+theodoi_/i, '').trim().toLowerCase();
     if (slug) {
@@ -161,7 +161,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         await sendTelegramApiMessage(
           botToken,
           chatId,
-          `✅ <b>Đã theo dõi thành công tựa game: <code>${escapeHtml(slug)}</code>!</b>\nBạn sẽ nhận được tin nhắn riêng ngay khi có Giftcode mới hoặc sự kiện hot được duyệt trên web.\n\n• Hủy theo dõi: <code>/huytheodoi ${escapeHtml(slug)}</code>\n• Danh sách game: <code>/danhsach</code>`,
+          `✅ <b>Now following: <code>${escapeHtml(slug)}</code>!</b>\nYou will receive direct alerts whenever new codes or events are published.\n\n• Unfollow: <code>/unfollow ${escapeHtml(slug)}</code>\n• Following list: <code>/list</code>`,
           { parse_mode: 'HTML' }
         );
         return new Response(JSON.stringify({ ok: true, followed: slug }), { status: 200, headers: CORS_HEADERS });
@@ -180,7 +180,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        `⚠️ <b>Mã liên kết không hợp lệ.</b>\nVui lòng truy cập lại trang Tài khoản trên website <a href="https://universal-mall-shop.pages.dev">${safeBrandLabel}</a> để lấy link liên kết mới.`,
+        `⚠️ <b>Invalid linking code.</b>\nPlease visit your Account page on <a href="https://universal-mall-shop.pages.dev">${safeBrandLabel}</a> to generate a new link.`,
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
@@ -200,13 +200,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         await sendTelegramApiMessage(
           botToken,
           chatId,
-          '⚠️ <b>Mã liên kết đã hết hạn (quá 15 phút) hoặc đã được sử dụng.</b>\nVui lòng vào lại trang Tài khoản trên website để lấy mã liên kết mới.',
+          '⚠️ <b>Linking code has expired (over 15 minutes) or has already been used.</b>\nPlease visit your Account page on the website to generate a new link.',
           { parse_mode: 'HTML' }
         );
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
       }
 
-      // Chiếm mã nguyên tử (chống TOCTOU khi bắn 2 webhook đồng thời)
+      // Claim token atomically (prevents TOCTOU on concurrent webhook deliveries)
       const claimTokenRes: any = await env.DB.prepare(`
         UPDATE telegram_link_tokens
         SET used_at = ?
@@ -216,13 +216,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         await sendTelegramApiMessage(
           botToken,
           chatId,
-          '⚠️ <b>Mã liên kết vừa được sử dụng hoặc đã hết hạn.</b>\nVui lòng vào lại trang Tài khoản trên website để lấy mã liên kết mới.',
+          '⚠️ <b>Linking code was just used or has expired.</b>\nPlease visit your Account page on the website to generate a new link.',
           { parse_mode: 'HTML' }
         );
         return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
       }
 
-      // Gỡ chat_id khỏi tài khoản cũ (nếu có) + gắn chat_id mới + đồng bộ subscription trong 1 db.batch()
+      // Detach chat_id from any previous account + bind new chat_id + sync subscriptions in one db.batch()
       const userId = tokenRecord.user_id;
       const cleanChatIdStr = String(chatId);
       await env.DB.batch([
@@ -247,20 +247,20 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         `).bind(cleanChatIdStr, userId),
       ]);
 
-      // Gửi tin nhắn xác nhận kèm hướng dẫn lệnh
+      // Send confirmation message with command instructions
       const replyMsg = [
-        '🎉 <b>Liên kết tài khoản thành công!</b>',
+        '🎉 <b>Account linked successfully!</b>',
         '',
-        `Tài khoản ${safeBrandLabel} của bạn đã được kết nối với Telegram (@${username || chatId}).`,
-        'Từ bây giờ, bạn có thể nhận thông báo riêng về Giftcode mới và các sự kiện game bạn quan tâm.',
+        `Your ${safeBrandLabel} account is now connected to Telegram (@${username || chatId}).`,
+        'You can now receive direct alerts for new codes and events you follow.',
         '',
-        '📌 <b>Các lệnh hỗ trợ:</b>',
-        '• <code>/theodoi &lt;slug&gt;</code>: Theo dõi nhận mã game (VD: <code>/theodoi genshin-impact</code>)',
-        '• <code>/huytheodoi &lt;slug&gt;</code>: Bỏ theo dõi game',
-        '• <code>/danhsach</code>: Xem danh sách game đang theo dõi',
-        '• <code>/dung</code>: Dừng toàn bộ thông báo riêng',
+        '📌 <b>Available commands:</b>',
+        '• <code>/follow &lt;slug&gt;</code>: Follow updates (e.g., <code>/follow genshin-impact</code>)',
+        '• <code>/unfollow &lt;slug&gt;</code>: Unfollow',
+        '• <code>/list</code>: View followed items',
+        '• <code>/stop</code>: Stop all direct notifications',
         '',
-        `🔗 Truy cập website: <a href="https://universal-mall-shop.pages.dev">${safeBrandLabel}</a>`,
+        `🔗 Visit website: <a href="https://universal-mall-shop.pages.dev">${safeBrandLabel}</a>`,
       ].join('\n');
 
       await sendTelegramApiMessage(botToken, chatId, replyMsg, { parse_mode: 'HTML' });
@@ -270,14 +270,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        '❌ <b>Đã có sự cố xảy ra khi liên kết tài khoản.</b> Vui lòng thử lại sau giây lát.',
+        '❌ <b>An error occurred while linking your account.</b> Please try again shortly.',
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true, error: err?.message }), { status: 200, headers: CORS_HEADERS });
     }
   }
 
-  // 3. Xử lý lệnh theo dõi game: /theodoi <slug> hoặc /follow <slug>
+  // 3. Handle follow command: /theodoi <slug> or /follow <slug>
   if (text.startsWith('/theodoi') || text.startsWith('/follow')) {
     const parts = text.split(/\s+/);
     const slug = (parts[1] || '').toLowerCase().trim();
@@ -285,14 +285,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        '⚠️ Vui lòng nhập mã định danh (slug) của game bạn muốn theo dõi.\nVí dụ: <code>/theodoi genshin-impact</code> hoặc <code>/theodoi free-fire</code>',
+        '⚠️ Please enter the slug you want to follow.\nExample: <code>/follow genshin-impact</code> or <code>/follow free-fire</code>',
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
     }
 
     try {
-      // Tìm user_id liên kết với chat_id nếu có
+      // Find user_id linked to chat_id if any
       const member: any = await env.DB.prepare('SELECT id FROM members WHERE telegram_chat_id = ? LIMIT 1').bind(String(chatId)).first();
       const userId = member?.id || null;
 
@@ -305,7 +305,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        `✅ <b>Đã theo dõi thành công tựa game: <code>${escapeHtml(slug)}</code>!</b>\nBạn sẽ nhận được tin nhắn riêng ngay khi có Giftcode mới hoặc sự kiện hot được duyệt trên web.`,
+        `✅ <b>Now following: <code>${escapeHtml(slug)}</code>!</b>\nYou will receive direct alerts whenever new codes or events are published.`,
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true, followed: slug }), { status: 200, headers: CORS_HEADERS });
@@ -315,7 +315,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // 4. Xử lý lệnh hủy theo dõi: /huytheodoi <slug> hoặc /unfollow <slug>
+  // 4. Handle unfollow command: /huytheodoi <slug> or /unfollow <slug>
   if (text.startsWith('/huytheodoi') || text.startsWith('/unfollow')) {
     const parts = text.split(/\s+/);
     const slug = (parts[1] || '').toLowerCase().trim();
@@ -323,7 +323,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        '⚠️ Vui lòng nhập slug game bạn muốn bỏ theo dõi.\nVí dụ: <code>/huytheodoi genshin-impact</code>',
+        '⚠️ Please enter the slug you want to unfollow.\nExample: <code>/unfollow genshin-impact</code>',
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true }), { status: 200, headers: CORS_HEADERS });
@@ -334,7 +334,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        `✅ Đã hủy theo dõi tựa game: <code>${escapeHtml(slug)}</code>. Bạn sẽ không nhận thông báo riêng của game này nữa.`,
+        `✅ Unfollowed <code>${escapeHtml(slug)}</code>. You will no longer receive direct alerts for it.`,
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true, unfollowed: slug }), { status: 200, headers: CORS_HEADERS });
@@ -344,7 +344,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // 5. Xử lý lệnh xem danh sách theo dõi: /danhsach hoặc /list
+  // 5. Handle list command: /danhsach or /list
   if (text.startsWith('/danhsach') || text.startsWith('/list')) {
     try {
       const rows: any = await env.DB.prepare(`
@@ -359,7 +359,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         await sendTelegramApiMessage(
           botToken,
           chatId,
-          '📋 Bạn hiện chưa theo dõi tựa game nào.\nHãy dùng lệnh <code>/theodoi &lt;slug&gt;</code> để bắt đầu nhận mã nhé!',
+          '📋 You are not following anything yet.\nUse <code>/follow &lt;slug&gt;</code> to start receiving alerts!',
           { parse_mode: 'HTML' }
         );
       } else {
@@ -367,7 +367,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         await sendTelegramApiMessage(
           botToken,
           chatId,
-          `📋 <b>Danh sách game bạn đang theo dõi (${items.length}):</b>\n\n${listText}\n\n• Bỏ theo dõi: <code>/huytheodoi &lt;slug&gt;</code>\n• Dừng tất cả: <code>/dung</code>`,
+          `📋 <b>Currently following (${items.length}):</b>\n\n${listText}\n\n• Unfollow: <code>/unfollow &lt;slug&gt;</code>\n• Stop all: <code>/stop</code>`,
           { parse_mode: 'HTML' }
         );
       }
@@ -378,14 +378,14 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // 6. Xử lý lệnh dừng thông báo: /dung hoặc /stop
+  // 6. Handle stop command: /dung or /stop
   if (text.startsWith('/dung') || text.startsWith('/stop')) {
     try {
       await env.DB.prepare('DELETE FROM telegram_subscriptions WHERE chat_id = ?').bind(String(chatId)).run();
       await sendTelegramApiMessage(
         botToken,
         chatId,
-        '🛑 <b>Đã dừng toàn bộ thông báo riêng.</b>\nBạn có thể theo dõi lại bất cứ lúc nào bằng lệnh <code>/theodoi &lt;slug&gt;</code>.',
+        '🛑 <b>All direct notifications stopped.</b>\nYou can follow again anytime using <code>/follow &lt;slug&gt;</code>.',
         { parse_mode: 'HTML' }
       );
       return new Response(JSON.stringify({ ok: true, stopped: true }), { status: 200, headers: CORS_HEADERS });
@@ -395,17 +395,17 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
   }
 
-  // 7. Lệnh mặc định hoặc trợ giúp (/help, /start bình thường, hoặc câu hỏi lạ)
+  // 7. Default / help command (/help, plain /start, or unrecognized input)
   const helpText = [
-    `👋 <b>Xin chào bạn! Đây là Bot hỗ trợ ${safeBrandLabel}</b>`,
+    `👋 <b>Hello! Welcome to the ${safeBrandLabel} Support Bot</b>`,
     '',
-    '📌 <b>Các lệnh bạn có thể sử dụng:</b>',
-    '• <code>/theodoi &lt;slug&gt;</code>: Theo dõi nhận mã game',
-    '• <code>/huytheodoi &lt;slug&gt;</code>: Bỏ theo dõi game',
-    '• <code>/danhsach</code>: Xem danh sách game đang theo dõi',
-    '• <code>/dung</code>: Dừng toàn bộ thông báo riêng',
+    '📌 <b>Available commands:</b>',
+    '• <code>/follow &lt;slug&gt;</code>: Follow updates',
+    '• <code>/unfollow &lt;slug&gt;</code>: Unfollow',
+    '• <code>/list</code>: View followed items',
+    '• <code>/stop</code>: Stop all direct notifications',
     '',
-    `🔗 Để liên kết tài khoản web, vui lòng vào trang Cá nhân trên <a href="https://universal-mall-shop.pages.dev">${safeBrandLabel}</a> và ấn "Liên kết Telegram".`,
+    `🔗 To link your web account, open your Profile on <a href="https://universal-mall-shop.pages.dev">${safeBrandLabel}</a> and click "Link Telegram".`,
   ].join('\n');
 
   await sendTelegramApiMessage(botToken, chatId, helpText, { parse_mode: 'HTML' });

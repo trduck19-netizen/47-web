@@ -37,13 +37,13 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * GET /api/admin/suppliers
- * Liệt kê nhà cung cấp API ngoài (selective projection — tuyệt đối không trả cột mã hóa)
+ * List external API suppliers (selective projection — never return encrypted columns)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -52,7 +52,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SUPPLIER_CONNECTORS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -118,7 +118,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh sách nguồn hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load suppliers list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -126,13 +126,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/suppliers
- * Tạo mới cấu hình nguồn hàng API ngoài (SSRF HTTPS-only + AES-GCM Fail-Closed)
+ * Create external API supplier configuration (SSRF HTTPS-only + AES-GCM Fail-Closed)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -141,7 +141,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SUPPLIER_CONNECTORS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -162,25 +162,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!name || !rawCode) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng nhập tên (name) và mã định danh (code) nhà cung cấp.' }),
+        JSON.stringify({ success: false, error: 'Please enter the supplier name (name) and identifier code (code).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (!VALID_MODES.has(mode)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chế độ (mode) không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid mode.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (!VALID_AUTH_TYPES.has(authType)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Kiểu xác thực (auth_type) không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid auth_type.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
     if (!VALID_MARKUP_TYPES.has(markupType)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Kiểu biên lợi nhuận (markup_type) không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid markup_type.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -190,7 +190,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `URL không hợp lệ hoặc bị chặn SSRF (${urlCheck.reason || 'HTTPS_REQUIRED'}).`,
+          error: `Invalid or SSRF-blocked URL (${urlCheck.reason || 'HTTPS_REQUIRED'}).`,
           reason: urlCheck.reason,
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -203,7 +203,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
     if (existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Mã nguồn hàng '${rawCode}' đã tồn tại.` }),
+        JSON.stringify({ success: false, error: `Supplier code '${rawCode}' already exists.` }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
@@ -289,7 +289,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tạo nguồn hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to create supplier.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

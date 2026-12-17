@@ -55,7 +55,7 @@ export async function handleDigitalPublicRequest(
     return new Response(null, { status: 204, headers: getDigitalPublicCorsHeaders() });
   }
   if (!env.DB) {
-    return jsonResp({ success: false, error: 'Database chưa sẵn sàng.' }, 500);
+    return jsonResp({ success: false, error: 'Database is not ready.' }, 500);
   }
 
   try {
@@ -104,7 +104,7 @@ export async function handleDigitalPublicRequest(
       const auth = await verifyMemberAuth(request, env as any);
       if (!auth.authorized || !auth.member) {
         return jsonResp(
-          { success: false, code: 'UNAUTHORIZED', error: auth.error || 'Vui lòng đăng nhập để sử dụng Săn mã.' },
+          { success: false, code: 'UNAUTHORIZED', error: auth.error || 'Please sign in to use Code Bounty.' },
           401
         );
       }
@@ -190,7 +190,7 @@ export async function handleDigitalPublicRequest(
         }
         const bundle = (res.bundles || [])[0] || null;
         if (!bundle) {
-          return jsonResp({ success: false, code: 'BUNDLE_NOT_FOUND', error: 'Không tìm thấy chương trình combo.' }, 404);
+          return jsonResp({ success: false, code: 'BUNDLE_NOT_FOUND', error: 'Bundle campaign not found.' }, 404);
         }
         return jsonResp({ success: true, bundle }, 200);
       }
@@ -200,7 +200,7 @@ export async function handleDigitalPublicRequest(
         const auth = await verifyMemberAuth(request, env as any);
         if (!auth.authorized || !auth.member) {
           return jsonResp(
-            { success: false, code: 'UNAUTHORIZED', error: auth.error || 'Vui lòng đăng nhập để tạo báo giá combo.' },
+            { success: false, code: 'UNAUTHORIZED', error: auth.error || 'Please sign in to create a bundle quote.' },
             401
           );
         }
@@ -221,9 +221,9 @@ export async function handleDigitalPublicRequest(
       }
     }
 
-    return jsonResp({ success: false, error: 'Route digital commerce không tồn tại.' }, 404);
+    return jsonResp({ success: false, error: 'Digital commerce route not found.' }, 404);
   } catch (err: any) {
     console.error('[DigitalPublicAPI Error]', err);
-    return jsonResp({ success: false, error: err?.message || 'Lỗi máy chủ.' }, 500);
+    return jsonResp({ success: false, error: err?.message || 'Internal server error.' }, 500);
   }
 }

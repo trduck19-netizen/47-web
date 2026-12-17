@@ -91,7 +91,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error_code: 'REFUND_RECONCILE_ERROR',
-        error: 'Lỗi đối soát trạng thái hoàn tiền: ' + String(err?.message || err),
+        error: 'Failed to check refund status: ' + String(err?.message || err),
       }),
       { status: 500, headers: CORS_HEADERS }
     );
@@ -170,7 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error_code: 'REFUND_SERVER_ERROR',
-        error: 'Lỗi máy chủ khi hoàn tiền đơn hàng: ' + String(err?.message || err),
+        error: 'Server error while refunding order: ' + String(err?.message || err),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

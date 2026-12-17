@@ -25,16 +25,16 @@ export const onRequestOptions: PagesFunction = async () => {
 async function broadcastRealDepositToHub(env: Env, member: any, amount: number, creditedCore: number): Promise<void> {
   try {
     const hub = await getRealEventsHub(env);
-    const rawMemberName = member?.display_name || member?.username || member?.displayName || 'Thành viên';
+    const rawMemberName = member?.display_name || member?.username || member?.displayName || 'Member';
     const maskedName = rawMemberName.length > 3
       ? `${rawMemberName.slice(0, 2)}***${rawMemberName.slice(-1)}`
       : `${rawMemberName.slice(0, 1)}**`;
     hub.events.unshift({
       id: `dep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       type: 'DEPOSIT_WALLET',
-      title: 'Nạp tiền ví thành công',
-      message: `${maskedName} vừa nạp thành công ${amount.toLocaleString('vi-VN')}đ (+${creditedCore} Core)`,
-      timeAgo: 'vừa xong',
+      title: 'Wallet deposit successful',
+      message: `${maskedName} just deposited ${amount.toLocaleString('vi-VN')} VND (+${creditedCore} Core)`,
+      timeAgo: 'just now',
       userName: maskedName,
       depositAmount: amount,
       isRealUser: true,
@@ -53,16 +53,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Database Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Kiểm tra quyền Admin (Tier-0 SEPAY_FULL — bắt buộc SUPER_ADMIN, Master Key, hoặc khóa được cấp SEPAY_FULL/BUNDLE_FINANCE_WALLET)
+    // 1. Verify Admin permission (Tier-0 SEPAY_FULL — requires SUPER_ADMIN, Master Key, or key with SEPAY_FULL/BUNDLE_FINANCE_WALLET)
     const adminCheck = await verifyAdminAuth(request, env as any, 'SEPAY_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: adminCheck.error || 'Unauthorized: Yêu cầu quyền Tier-0 SEPAY_FULL / SUPER_ADMIN để thực hiện thao tác nạp/bù Core SePay.' }),
+        JSON.stringify({ success: false, error: adminCheck.error || 'Unauthorized: Tier-0 SEPAY_FULL / SUPER_ADMIN permission required for manual SePay Core credit.' }),
         { status: adminCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -73,7 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Payload không hợp lệ (JSON format required).' }),
+        JSON.stringify({ success: false, error: 'Invalid payload (JSON format required).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -87,26 +87,26 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const note =
       String(body.note ?? '').trim() ||
       String(body.description ?? '').trim() ||
-      'Nạp tiền / Bù Core thủ công SePay';
+      'Manual SePay deposit / Core adjustment';
     const gateway = String(body.gateway ?? '').trim() || 'SePay-Manual';
 
     if (!memberId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng cung cấp mã hoặc tên thành viên (memberId).' }),
+        JSON.stringify({ success: false, error: 'Please provide a member ID or username (memberId).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (isNaN(amount) || amount <= 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền nạp phải lớn hơn 0.' }),
+        JSON.stringify({ success: false, error: 'Deposit amount must be greater than 0.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     await ensureSchemaUpgrades(env.DB);
 
-    // 3. Tra cứu thành viên trong D1
+    // 3. Look up member in D1
     const member = await env.DB.prepare(`
       SELECT id, username, display_name, email, role, balance, status
       FROM members
@@ -116,19 +116,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên khớp với "${memberId}".` }),
+        JSON.stringify({ success: false, error: `No member found matching "${memberId}".` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (member.status === 'BANNED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tài khoản thành viên này đã bị khóa.' }),
+        JSON.stringify({ success: false, error: 'This member account is banned.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    // 4. Thực thi ACID Transaction Batch trên Cloudflare D1
+    // 4. Execute ACID Transaction Batch on Cloudflare D1
     const txId = `TX-MANUAL-${transactionId}`;
     const webhookTxId = `TX-DEP-${transactionId}`;
 
@@ -136,12 +136,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       "SELECT id, status, member_id, amount_in FROM sepay_transactions WHERE transaction_id = ? LIMIT 1"
     ).bind(transactionId).first<any>();
 
-    // Chặn tuyệt đối cộng tiền trùng lặp (Double-Credit) nếu giao dịch đã có trạng thái SUCCESS
+    // Strictly prevent double-credit if transaction already has status SUCCESS
     if (existingTx && existingTx.status === 'SUCCESS') {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Giao dịch #${transactionId} đã được duyệt nạp thành công trước đó (cộng cho tài khoản ${existingTx.member_id || 'thành viên'}). Không thể duyệt lại để tránh cộng tiền nhân đôi!`,
+          error: `Transaction #${transactionId} was already credited previously (to account ${existingTx.member_id || 'member'}). Cannot re-approve to prevent double crediting!`,
           isDuplicate: true,
           transactionId,
         }),
@@ -149,8 +149,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Rào tiền điều kiện nguyên tử trong batch: chặn trùng kể cả khi webhook và duyệt thủ công đua tranh cùng mili-giây
-    // hoặc khi bảng sepay_transactions đã được dọn nhưng wallet_transactions vẫn giữ TX-MANUAL-* / TX-DEP-*
+    // Atomic precondition guard in batch: prevents duplicates even if webhook and manual credit race in the same millisecond
+    // or when sepay_transactions was pruned while wallet_transactions still retains TX-MANUAL-* / TX-DEP-*
     const stmtGuard = env.DB.prepare(`
       SELECT CASE
         WHEN NOT EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
@@ -160,7 +160,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       END
     `).bind(transactionId, txId, webhookTxId);
 
-    // Atomic upsert: an toàn ngay cả khi dòng UNMATCHED bị xóa đồng thời giữa lúc SELECT và batch()
+    // Atomic upsert: safe even if an UNMATCHED row is deleted concurrently between SELECT and batch()
     const stmt1 = env.DB.prepare(`
       INSERT INTO sepay_transactions (
         transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status, note, created_at
@@ -201,7 +201,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       member.id
     );
 
-    // Rào hậu điều kiện độc lập schema: bắt buộc cả sepay_transactions (SUCCESS) lẫn wallet_transactions (TX-MANUAL-*) đều tồn tại
+    // Schema-independent postcondition guard: both sepay_transactions (SUCCESS) and wallet_transactions (TX-MANUAL-*) must exist
     const stmtPostGuard = env.DB.prepare(`
       SELECT CASE
         WHEN EXISTS (SELECT 1 FROM sepay_transactions WHERE transaction_id = ? AND status = 'SUCCESS')
@@ -213,7 +213,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await env.DB.batch([stmtGuard, stmt1, stmt2, stmt3, stmtPostGuard]);
 
-    // 5. Lấy số dư trước/sau đã ghi nguyên tử trong sổ cái (đảm bảo balanceBefore + creditedCore === balanceAfter ngay cả khi nạp đồng thời)
+    // 5. Read atomically recorded before/after balances from ledger (ensures balanceBefore + creditedCore === balanceAfter under concurrency)
     const ledgerRow = await env.DB.prepare('SELECT balance_before, balance_after FROM wallet_transactions WHERE id = ?')
       .bind(txId)
       .first<{ balance_before: number; balance_after: number }>();
@@ -227,13 +227,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : Number(member.balance || 0) + amount;
     const balanceBefore = ledgerRow ? Number(ledgerRow.balance_before) : balanceAfter - amount;
 
-    // 6. Broadcast sự kiện người dùng thật
+    // 6. Broadcast real user deposit event
     await broadcastRealDepositToHub(env, member, amount, amount);
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã nạp thành công +${amount.toLocaleString('vi-VN')} Core cho tài khoản ${member.display_name || member.username}!`,
+        message: `Credited +${amount.toLocaleString('vi-VN')} Core to account ${member.display_name || member.username} successfully!`,
         member: {
           id: member.id,
           username: member.username,
@@ -255,14 +255,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           isDuplicate: true,
-          error: 'Giao dịch SePay này đã được duyệt nạp trước đó. Không thể duyệt lại để tránh cộng tiền nhân đôi!',
+          error: 'This SePay transaction was already credited previously. Cannot re-approve to prevent double crediting!',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
     console.error('[Admin SePay Credit Error]:', err);
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi nạp tiền: ' + errMsg }),
+      JSON.stringify({ success: false, error: 'Server error while crediting deposit: ' + errMsg }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

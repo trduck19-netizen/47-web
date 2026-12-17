@@ -17,7 +17,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -69,7 +69,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi tải hàng chờ duyệt.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading review queue.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -81,7 +81,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -89,7 +89,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env);
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -101,7 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (action === 'APPROVE') {
       if (!submission_id) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Thiếu submission_id.' }),
+          JSON.stringify({ success: false, message: 'Missing submission_id.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -112,7 +112,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: res.code,
-            message: res.error || 'Không thể duyệt hồ sơ.',
+            message: res.error || 'Unable to approve submission.',
           }),
           { status: res.code === 'PLATFORM_WALLET_DISABLED' ? 503 : 400, headers: CORS_HEADERS }
         );
@@ -123,7 +123,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Duyệt bài thành công! Phần thưởng đã được giao ngay.',
+          message: 'Submission approved! Reward delivered immediately.',
           rewardDelivered: res.rewardDelivered,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -133,7 +133,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     if (action === 'REJECT') {
       if (!submission_id) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Thiếu submission_id.' }),
+          JSON.stringify({ success: false, message: 'Missing submission_id.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -141,7 +141,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const res = await executeRejectSubmission(env.DB, submission_id, adminActor, rejection_reason);
       if (!res.success) {
         return new Response(
-          JSON.stringify({ success: false, message: res.error || 'Không thể từ chối hồ sơ.' }),
+          JSON.stringify({ success: false, message: res.error || 'Unable to reject submission.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -149,7 +149,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await invalidateMissionEdgeCache(request);
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã từ chối hồ sơ nộp bài.' }),
+        JSON.stringify({ success: true, message: 'Submission rejected.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
@@ -174,7 +174,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (targetIds.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Không có hồ sơ nào đang chờ duyệt để xử lý.' }),
+          JSON.stringify({ success: false, message: 'No pending submissions to process.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -196,7 +196,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã duyệt thành công ${successCount}/${targetIds.length} hồ sơ.`,
+          message: `Approved ${successCount}/${targetIds.length} submission(s) successfully.`,
           successCount,
           total: targetIds.length,
           errors: errors.length > 0 ? errors : undefined,
@@ -206,10 +206,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (action === 'BATCH_REJECT') {
-      const { submission_ids, rejection_reason = 'Không đạt yêu cầu qua kiểm tra tự động.' } = body;
+      const { submission_ids, rejection_reason = 'Did not meet automated verification criteria.' } = body;
       if (!Array.isArray(submission_ids) || submission_ids.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Yêu cầu mảng submission_ids (danh sách ID hồ sơ cần từ chối).' }),
+          JSON.stringify({ success: false, message: 'Requires submission_ids array (list of submission IDs to reject).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -231,7 +231,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã từ chối ${successCount}/${submission_ids.length} hồ sơ.`,
+          message: `Rejected ${successCount}/${submission_ids.length} submission(s).`,
           successCount,
           total: submission_ids.length,
           errors: errors.length > 0 ? errors : undefined,
@@ -241,12 +241,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: 'Hành động không hợp lệ (hỗ trợ APPROVE, REJECT, BATCH_APPROVE, BATCH_REJECT, BATCH_APPROVE_AI).' }),
+      JSON.stringify({ success: false, message: 'Invalid action (supported: APPROVE, REJECT, BATCH_APPROVE, BATCH_REJECT, BATCH_APPROVE_AI).' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xử lý duyệt hồ sơ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error processing submission review.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

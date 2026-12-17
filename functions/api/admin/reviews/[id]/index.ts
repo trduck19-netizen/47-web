@@ -20,14 +20,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * DELETE /api/admin/reviews/[id]: Quản trị viên xóa vĩnh viễn đánh giá
+ * DELETE /api/admin/reviews/[id]: Administrator permanently deletes review
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -38,7 +38,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const authAdmin = await verifyAdminAuth(request, env as any, 'REVIEWS_MANAGE');
     if (!authAdmin.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authAdmin.error || 'Yêu cầu quyền REVIEWS_MANAGE hoặc Quản trị viên.' }),
+        JSON.stringify({ success: false, message: authAdmin.error || 'REVIEWS_MANAGE or Administrator permission required.' }),
         { status: authAdmin.statusCode || 403, headers: CORS_HEADERS }
       );
     }
@@ -51,7 +51,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi xóa đánh giá.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Failed to delete review.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

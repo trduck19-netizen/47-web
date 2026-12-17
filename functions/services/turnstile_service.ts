@@ -43,7 +43,7 @@ export async function verifyTurnstileRequest(
       response: new Response(
         JSON.stringify({
           success: false,
-          message: 'Xác minh bảo mật chống bot chưa được cấu hình trên máy chủ. Vui lòng liên hệ quản trị viên.',
+          message: 'Anti-bot security verification is not configured on the server. Please contact an administrator.',
         }),
         { status: 503, headers: corsHeaders }
       ),
@@ -55,7 +55,7 @@ export async function verifyTurnstileRequest(
     return {
       ok: false,
       response: new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu mã xác thực chống bot Cloudflare Turnstile.' }),
+        JSON.stringify({ success: false, message: 'Cloudflare Turnstile anti-bot verification token is required.' }),
         { status: 400, headers: corsHeaders }
       ),
     };
@@ -76,7 +76,7 @@ export async function verifyTurnstileRequest(
       return {
         ok: false,
         response: new Response(
-          JSON.stringify({ success: false, message: 'Xác minh bảo mật chống bot thất bại hoặc đã hết hạn.' }),
+          JSON.stringify({ success: false, message: 'Anti-bot security verification failed or expired.' }),
           { status: 400, headers: corsHeaders }
         ),
       };
@@ -89,7 +89,7 @@ export async function verifyTurnstileRequest(
       response: new Response(
         JSON.stringify({
           success: false,
-          message: 'Dịch vụ xác thực bảo mật tạm thời không khả dụng, vui lòng thử lại sau.',
+          message: 'Security verification service is temporarily unavailable. Please try again later.',
         }),
         { status: 503, headers: corsHeaders }
       ),

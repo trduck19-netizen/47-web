@@ -103,7 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'SHIPMENT_UNAUTHORIZED',
-          error: 'Vui lòng đăng nhập để tra cứu vận đơn của đơn hàng này.',
+          error: 'Please sign in to look up the shipment for this order.',
           error_en: 'Please sign in to inspect shipment details for this order.',
         }),
         { status: 401, headers: CORS_HEADERS }
@@ -120,7 +120,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error_code: 'SHIPMENT_LOOKUP_ERROR',
-        error: err?.message || 'Lỗi tra cứu vận đơn theo mã đơn hàng.',
+        error: err?.message || 'Error looking up shipment by order ID.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );
@@ -148,7 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'SHIPMENT_UNAUTHORIZED',
-          error: 'Vui lòng đăng nhập để khởi tạo vận đơn cho đơn hàng này.',
+          error: 'Please sign in to create a shipment for this order.',
           error_en: 'Please sign in to create a shipment for this order.',
         }),
         { status: 401, headers: CORS_HEADERS }
@@ -181,7 +181,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: false,
         error_code: 'SHIPMENT_CREATE_ERROR',
-        error: err?.message || 'Lỗi khởi tạo vận đơn trên máy chủ.',
+        error: err?.message || 'Server error creating shipment.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

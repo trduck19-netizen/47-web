@@ -44,23 +44,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
-    // 1. Xác thực quyền Quản trị viên
+    // 1. Verify administrator permissions
     const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên để tạo ảnh AI.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required to generate AI images.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
 
-    // 2. Kiểm tra API Key (Cloudflare Secret / Env)
+    // 2. Check API Key (Cloudflare Secret / Env)
     const apiKey = (env.IMAGE_AI_API_KEY || env.GEMINI_API_KEY || env.AI_API_KEY || '').trim();
     if (!apiKey) {
       return new Response(
         JSON.stringify({
           success: false,
           unconfigured: true,
-          message: 'Dịch vụ AI tạo ảnh chưa được cấu hình khóa API (IMAGE_AI_API_KEY hoặc GEMINI_API_KEY) trong Cloudflare Secrets.',
+          message: 'AI image generation API key (IMAGE_AI_API_KEY or GEMINI_API_KEY) is not configured in Cloudflare Secrets.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -74,12 +74,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!userPrompt) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng nhập mô tả ảnh cần tạo.' }),
+        JSON.stringify({ success: false, error: 'Please enter a prompt describing the image to generate.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // 1. Gọi Gemini sinh Alt text song ngữ VI/EN qua callGeminiStructuredJson (system_instruction + responseSchema + token log)
+    // 1. Call Gemini to generate bilingual VI/EN alt text via callGeminiStructuredJson (system_instruction + responseSchema + token log)
     const injScan = detectPromptInjection(userPrompt, 'HOMEPAGE');
     const guardrailFlags: string[] = injScan.detected ? ['PROMPT_INJECTION_ATTEMPT', ...injScan.flags] : [];
     const waitUntilFn = typeof context.waitUntil === 'function' ? context.waitUntil.bind(context) : undefined;
@@ -95,7 +95,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           score: 0,
           decision: 'IMAGE_BLOCKED',
           escalated: true,
-          summaryVi: 'Chặn yêu cầu tạo ảnh AI do phát hiện dấu hiệu Prompt Injection.',
+          summaryVi: 'Blocked AI image generation request due to suspected Prompt Injection.',
           summaryEn: 'Blocked AI image generation request due to prompt injection detection.',
           guardrailFlags,
           latencyMs: 1,
@@ -113,7 +113,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Mô tả tạo ảnh chứa chuỗi lệnh không hợp lệ (Prompt Injection) và đã bị lớp bảo vệ chặn.',
+          error: 'Image prompt contains disallowed instruction patterns (Prompt Injection) and was blocked.',
           guardrail_flags: guardrailFlags,
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -197,9 +197,9 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
 
     const getFallbackAlt = (idx: number) => {
       const cleanPrompt = userPrompt.trim();
-      const styleVi = idx % 2 === 0 ? 'Giao diện đồ họa quảng bá' : 'Hình ảnh thiết kế phong cách hiện đại';
+      const styleVi = idx % 2 === 0 ? 'Promotional graphic interface' : 'Modern design illustration';
       const styleEn = idx % 2 === 0 ? 'Promotional graphic interface' : 'Modern design illustration';
-      const typeVi = aspectRatio === '16:9' ? 'banner trang chủ' : 'biểu tượng lối tắt';
+      const typeVi = aspectRatio === '16:9' ? 'homepage banner' : 'shortcut icon';
       const typeEn = aspectRatio === '16:9' ? 'homepage banner' : 'shortcut icon';
       return {
         alt_vi: `${styleVi} cho ${typeVi}: ${cleanPrompt}`,
@@ -208,7 +208,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
       };
     };
 
-    // Gọi Gemini Imagen API (ưu tiên env.IMAGE_AI_MODEL, mặc định imagen-4.0-generate-001 có fallback nếu model cũ ngừng hỗ trợ)
+    // Call Gemini Imagen API (prefer env.IMAGE_AI_MODEL, default imagen-4.0-generate-001 with fallback if older model is deprecated)
     const configuredImageModel = String((env as any).IMAGE_AI_MODEL || '').trim() || 'imagen-4.0-generate-001';
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 12000);
@@ -277,7 +277,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
         `).bind(logId, redactSensitiveTraceText(JSON.stringify({ error: safeErr, prompt: userPrompt }), 500)).run().catch(() => null);
       }
       await logImageFailure('IMAGE_NETWORK_ERROR', 502, safeErr);
-      throw new Error(`Lỗi kết nối dịch vụ tạo ảnh AI: ${safeErr}`);
+      throw new Error(`AI image generation service connection error: ${safeErr}`);
     });
 
     clearTimeout(timeoutId);
@@ -296,7 +296,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Dịch vụ AI tạo ảnh trả về lỗi HTTP ${res.status}: ${errText.slice(0, 200)}`,
+          error: `AI image generation service returned HTTP ${res.status}: ${errText.slice(0, 200)}`,
         }),
         { status: 502, headers: CORS_HEADERS }
       );
@@ -308,7 +308,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
     if (!Array.isArray(predictions) || predictions.length === 0) {
       await logImageFailure('IMAGE_EMPTY_RESPONSE', 500, 'No image predictions returned');
       return new Response(
-        JSON.stringify({ success: false, error: 'Không nhận được ảnh tạo từ mô hình AI.' }),
+        JSON.stringify({ success: false, error: 'No generated images returned from the AI model.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -322,7 +322,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
       `).bind(logId, redactSensitiveTraceText(JSON.stringify({ reason: 'AI alt generation failed or returned empty; used contextual fallback', prompt: userPrompt }), 500)).run().catch(() => null);
     }
 
-    // Chuyển danh sách ảnh thành candidates dạng data URL kèm Alt text sinh bởi AI
+    // Convert image list into data URL candidates with AI-generated alt text
     const images = predictions.map((p: any, idx: number) => {
       const b64 = p.bytesBase64Encoded || p.image?.imageBytes;
       const mime = p.mimeType || 'image/jpeg';
@@ -346,7 +346,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
         score: 100,
         decision: 'IMAGE_GENERATED',
         escalated: false,
-        summaryVi: `[Imagen] Đã tạo ${images.length} ảnh cho ${sectionId || 'trang chủ'}`,
+        summaryVi: `[Imagen] Generated ${images.length} images for ${sectionId || 'homepage'}`,
         summaryEn: `[Imagen] Generated ${images.length} image(s) for ${sectionId || 'homepage'}`,
         guardrailFlags,
         latencyMs: altMeta.latencyMs,
@@ -380,7 +380,7 @@ Output strictly JSON array: [{"alt_vi": "...", "alt_en": "..."}]`;
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý tạo ảnh AI.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process AI image generation.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

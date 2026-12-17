@@ -104,7 +104,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 400,
       code: 'BOUNTY_QUOTE_INVALID',
-      error: 'Mã báo giá Bounty không hợp lệ.',
+      error: 'Invalid Bounty quote token.',
       error_en: 'Invalid bounty quote token format.',
     };
   }
@@ -117,7 +117,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 500,
       code: 'SERVER_SIGNING_CONFIG_ERROR',
-      error: 'Cấu hình khóa ký máy chủ chưa sẵn sàng.',
+      error: 'Server signing key configuration is not ready.',
       error_en: 'Server signing secret is not configured.',
     };
   }
@@ -128,7 +128,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 400,
       code: 'BOUNTY_QUOTE_INVALID',
-      error: 'Chữ ký mã báo giá Bounty không hợp lệ.',
+      error: 'Invalid Bounty quote token signature.',
       error_en: 'Malformed bounty quote token signature.',
     };
   }
@@ -141,7 +141,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 403,
       code: 'BOUNTY_QUOTE_SIGNATURE_INVALID',
-      error: 'Chữ ký mã báo giá Bounty không hợp lệ hoặc đã bị giả mạo.',
+      error: 'Invalid or tampered Bounty quote token signature.',
       error_en: 'Bounty quote token signature verification failed.',
     };
   }
@@ -152,7 +152,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 400,
       code: 'BOUNTY_QUOTE_INVALID',
-      error: 'Dữ liệu mã báo giá Bounty bị hỏng.',
+      error: 'Corrupted Bounty quote token payload.',
       error_en: 'Corrupted bounty quote token payload.',
     };
   }
@@ -179,7 +179,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 400,
       code: 'BOUNTY_QUOTE_INVALID',
-      error: 'Nội dung mã báo giá Bounty không hợp lệ.',
+      error: 'Invalid Bounty quote token contents.',
       error_en: 'Invalid bounty quote token fields.',
     };
   }
@@ -189,7 +189,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 403,
       code: 'BOUNTY_TOKEN_OWNER_MISMATCH',
-      error: 'Mã báo giá Bounty không thuộc tài khoản của bạn.',
+      error: 'This Bounty quote token does not belong to your account.',
       error_en: 'Bounty quote token does not belong to the authenticated buyer.',
     };
   }
@@ -199,7 +199,7 @@ export async function verifyBountyQuoteToken(
       ok: false,
       status: 409,
       code: 'BOUNTY_QUOTE_EXPIRED',
-      error: 'Mã báo giá Bounty đã hết hạn 30 phút. Vui lòng chọn lại lời chào hàng.',
+      error: 'Bounty quote token has expired (30-minute limit). Please select a proposal again.',
       error_en: 'Bounty quote token has expired. Please request a fresh quote.',
     };
   }
@@ -414,7 +414,7 @@ export async function getBountyDetail(
     .first<any>();
 
   if (!bounty) {
-    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Không tìm thấy yêu cầu săn hàng.' };
+    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Bounty request not found.' };
   }
 
   let proposals: any[] = [];
@@ -480,7 +480,7 @@ export async function createBountyRequest(
       ok: false,
       status: 400,
       code: 'INVALID_BOUNTY_TITLE',
-      error: 'Tiêu đề yêu cầu phải từ 3 đến 160 ký tự.',
+      error: 'Bounty request title must be between 3 and 160 characters.',
       error_en: 'Bounty title must be between 3 and 160 characters.',
     };
   }
@@ -489,7 +489,7 @@ export async function createBountyRequest(
       ok: false,
       status: 400,
       code: 'INVALID_BOUNTY_REQUIREMENTS',
-      error: 'Mô tả chi tiết nhu cầu phải từ 5 đến 2000 ký tự.',
+      error: 'Bounty request description must be between 5 and 2000 characters.',
       error_en: 'Bounty requirements must be between 5 and 2000 characters.',
     };
   }
@@ -498,7 +498,7 @@ export async function createBountyRequest(
       ok: false,
       status: 400,
       code: 'INVALID_BOUNTY_BUDGET',
-      error: 'Ngân sách tối đa không hợp lệ.',
+      error: 'Invalid maximum budget.',
       error_en: 'Invalid max budget.',
     };
   }
@@ -529,7 +529,7 @@ export async function createBountyRequest(
       ok: false,
       status: 429,
       code: 'BOUNTY_OPEN_LIMIT_REACHED',
-      error: 'Bạn chỉ có thể mở tối đa 10 yêu cầu săn hàng cùng lúc.',
+      error: 'You can have at most 10 open bounty requests at the same time.',
       error_en: 'You can have at most 10 open bounty requests at a time.',
     };
   }
@@ -578,10 +578,10 @@ export async function cancelBountyRequest(
     .bind(bountyId)
     .first<any>();
   if (!existing) {
-    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Không tìm thấy yêu cầu săn hàng.' };
+    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Bounty request not found.' };
   }
   if (String(existing.buyer_member_id) !== String(buyerMemberId)) {
-    return { ok: false, status: 403, code: 'FORBIDDEN', error: 'Bạn không có quyền hủy yêu cầu này.' };
+    return { ok: false, status: 403, code: 'FORBIDDEN', error: 'You do not have permission to cancel this bounty request.' };
   }
   const nowIso = new Date().toISOString();
   const res: any = await db
@@ -595,7 +595,7 @@ export async function cancelBountyRequest(
       ok: false,
       status: 409,
       code: 'BOUNTY_CANNOT_CANCEL',
-      error: 'Chỉ có thể hủy yêu cầu đang ở trạng thái OPEN.',
+      error: 'Only bounty requests in OPEN status can be cancelled.',
     };
   }
   return { ok: true, status: 200, data: { id: bountyId, status: 'CANCELLED' } };
@@ -619,7 +619,7 @@ export async function submitBountyProposal(
       ok: false,
       status: 403,
       code: 'SELLER_NOT_ELIGIBLE_FOR_BOUNTY',
-      error: 'Gian hàng chưa ở trạng thái hoạt động hợp lệ để gửi chào hàng.',
+      error: 'Your shop is not active and cannot submit bounty proposals.',
     };
   }
 
@@ -628,7 +628,7 @@ export async function submitBountyProposal(
     .bind(bountyId)
     .first<any>();
   if (!bounty) {
-    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Không tìm thấy yêu cầu săn hàng.' };
+    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Bounty request not found.' };
   }
   const nowIso = new Date().toISOString();
   if (bounty.status !== 'OPEN' || String(bounty.expires_at) <= nowIso) {
@@ -636,7 +636,7 @@ export async function submitBountyProposal(
       ok: false,
       status: 409,
       code: 'BOUNTY_NOT_OPEN',
-      error: 'Yêu cầu săn hàng này đã đóng hoặc hết hạn.',
+      error: 'This bounty request is closed or expired.',
     };
   }
   if (String(bounty.buyer_member_id) === String(seller.owner_member_id)) {
@@ -644,7 +644,7 @@ export async function submitBountyProposal(
       ok: false,
       status: 403,
       code: 'SELF_BOUNTY_PROHIBITED',
-      error: 'Không thể tự gửi chào hàng cho yêu cầu của chính mình.',
+      error: 'You cannot submit a proposal for your own bounty request.',
     };
   }
 
@@ -653,17 +653,17 @@ export async function submitBountyProposal(
   const noteClean = String(input.note_clean ?? input.note ?? '').trim().slice(0, 600);
 
   if (!productId) {
-    return { ok: false, status: 400, code: 'PRODUCT_ID_REQUIRED', error: 'Vui lòng chọn sản phẩm liên kết trong gian hàng.' };
+    return { ok: false, status: 400, code: 'PRODUCT_ID_REQUIRED', error: 'Please select a linked product from your shop.' };
   }
   if (!Number.isFinite(offeredPriceCore) || offeredPriceCore < 1) {
-    return { ok: false, status: 400, code: 'INVALID_OFFERED_PRICE', error: 'Giá chào hàng không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_OFFERED_PRICE', error: 'Invalid offered price.' };
   }
   if (offeredPriceCore > Number(bounty.budget_max_core)) {
     return {
       ok: false,
       status: 400,
       code: 'BOUNTY_PRICE_EXCEEDS_BUDGET',
-      error: 'Giá chào hàng không được vượt quá ngân sách tối đa của người mua.',
+      error: 'Offered price cannot exceed the buyer maximum budget.',
     };
   }
 
@@ -697,7 +697,7 @@ export async function submitBountyProposal(
       ok: false,
       status: 400,
       code: 'BOUNTY_PRODUCT_NOT_ELIGIBLE',
-      error: 'Sản phẩm được chọn không thuộc gian hàng của bạn, chưa được duyệt hoặc đang tạm ngưng bán.',
+      error: 'The selected product does not belong to your shop, is not approved, or is currently paused.',
     };
   }
 
@@ -708,7 +708,7 @@ export async function submitBountyProposal(
       ok: false,
       status: 400,
       code: 'EXTERNAL_LINK_BOUNTY_FORBIDDEN',
-      error: 'Sản phẩm chuyển hướng ngoài sàn (EXTERNAL_LINK) không thể dùng để chào thầu Bounty.',
+      error: 'External redirect products (EXTERNAL_LINK) cannot be used in Bounty proposals.',
     };
   }
 
@@ -728,7 +728,7 @@ export async function submitBountyProposal(
         ok: false,
         status: 409,
         code: 'BOUNTY_PROPOSAL_ALREADY_EXISTS',
-        error: 'Gian hàng của bạn đã gửi chào hàng cho yêu cầu này rồi.',
+        error: 'Your shop has already submitted a proposal for this bounty request.',
       };
     }
     throw err;
@@ -753,13 +753,13 @@ export async function issueBountyQuoteToken(
     .bind(bountyId)
     .first<any>();
   if (!bounty) {
-    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Không tìm thấy yêu cầu săn hàng.' };
+    return { ok: false, status: 404, code: 'BOUNTY_NOT_FOUND', error: 'Bounty request not found.' };
   }
   if (String(bounty.buyer_member_id) !== String(buyerMemberId)) {
-    return { ok: false, status: 403, code: 'FORBIDDEN', error: 'Chỉ chủ yêu cầu mới được chọn lời chào hàng.' };
+    return { ok: false, status: 403, code: 'FORBIDDEN', error: 'Only the bounty owner can accept a proposal.' };
   }
   if (bounty.status !== 'OPEN' || String(bounty.expires_at) <= nowIso) {
-    return { ok: false, status: 409, code: 'BOUNTY_NOT_OPEN', error: 'Yêu cầu săn hàng không còn ở trạng thái mở.' };
+    return { ok: false, status: 409, code: 'BOUNTY_NOT_OPEN', error: 'This bounty request is no longer open.' };
   }
 
   const spCols = await getTableColumnsSafe(db, 'seller_products');
@@ -779,10 +779,10 @@ export async function issueBountyQuoteToken(
     .first<any>();
 
   if (!proposal) {
-    return { ok: false, status: 404, code: 'BOUNTY_PROPOSAL_NOT_FOUND', error: 'Không tìm thấy lời chào hàng.' };
+    return { ok: false, status: 404, code: 'BOUNTY_PROPOSAL_NOT_FOUND', error: 'Bounty proposal not found.' };
   }
   if (proposal.status !== 'PENDING') {
-    return { ok: false, status: 409, code: 'BOUNTY_PROPOSAL_NOT_PENDING', error: 'Lời chào hàng không còn khả dụng.' };
+    return { ok: false, status: 409, code: 'BOUNTY_PROPOSAL_NOT_PENDING', error: 'This bounty proposal is no longer available.' };
   }
   if (
     proposal.product_deleted_at ||
@@ -790,11 +790,11 @@ export async function issueBountyQuoteToken(
     Number(proposal.product_paused || 0) === 1 ||
     String(proposal.fulfillment_mode || '').toUpperCase() === 'EXTERNAL_LINK'
   ) {
-    return { ok: false, status: 409, code: 'BOUNTY_PRODUCT_UNAVAILABLE', error: 'Sản phẩm chào thầu hiện không còn khả dụng.' };
+    return { ok: false, status: 409, code: 'BOUNTY_PRODUCT_UNAVAILABLE', error: 'The proposed product is no longer available.' };
   }
   const sStatus = String(proposal.seller_status || '').toUpperCase();
   if (proposal.seller_deleted_at || Number(proposal.seller_fraud_banned || 0) === 1 || (sStatus !== 'ACTIVE' && sStatus !== 'TRIAL')) {
-    return { ok: false, status: 409, code: 'BOUNTY_SELLER_UNAVAILABLE', error: 'Gian hàng chào thầu hiện không hoạt động.' };
+    return { ok: false, status: 409, code: 'BOUNTY_SELLER_UNAVAILABLE', error: 'The proposing shop is currently inactive.' };
   }
 
   let token = '';
@@ -815,7 +815,7 @@ export async function issueBountyQuoteToken(
       ok: false,
       status: 500,
       code: 'SERVER_SIGNING_CONFIG_ERROR',
-      error: 'Cấu hình khóa ký máy chủ chưa sẵn sàng.',
+      error: 'Server signing key configuration is not ready.',
     };
   }
 

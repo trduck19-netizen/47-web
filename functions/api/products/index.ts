@@ -13,7 +13,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/products
- * Danh sách sản phẩm đa ngành (Phân trang, lọc theo ngành, danh mục, loại hàng vật lý/số, tìm kiếm)
+ * Multi-industry product listing (pagination, filter by industry, category, physical/digital type, search)
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -21,7 +21,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -143,7 +143,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     let effectiveTotal = total;
     let effectiveRawTotal = rawTotal;
 
-    // Fallback/Unified: Nếu bảng products trống, tự động nạp các sản phẩm đã duyệt từ gian hàng hoạt động (seller_products)
+    // Fallback/Unified: if the products table is empty, automatically load approved products from active stores (seller_products)
     if (total === 0 && (!industryId || industryId === 'all') && (!categoryId || categoryId === 'all')) {
       try {
         const sCountRow = await env.DB.prepare(`
@@ -267,7 +267,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải danh sách sản phẩm.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading product list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -275,7 +275,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/products
- * Thêm mới sản phẩm đa ngành (Kèm quản lý biến thể SKU)
+ * Create a new multi-industry product (with SKU variant management)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -283,7 +283,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -297,7 +297,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Bạn không có quyền thêm mới sản phẩm (yêu cầu quyền PRODUCTS_FULL hoặc Admin).' }),
+        JSON.stringify({ success: false, message: 'You do not have permission to create products (PRODUCTS_FULL or Admin required).' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -323,7 +323,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!title || !industry_id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tên sản phẩm và Ngành hàng (industry_id) là bắt buộc.' }),
+        JSON.stringify({ success: false, message: 'Product name and industry (industry_id) are required.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -362,7 +362,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       nowIso
     ).run();
 
-    // Thêm các biến thể nếu có
+    // Insert variants if provided
     if (Array.isArray(variants) && variants.length > 0) {
       for (const v of variants) {
         const vId = `var_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -377,7 +377,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           vId,
           id,
           sku,
-          v.variant_name || 'Mặc định',
+          v.variant_name || 'Default',
           attrJson,
           v.price || current_price,
           v.original_price || original_price,
@@ -390,14 +390,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo sản phẩm mới thành công!',
+        message: 'Product created successfully!',
         data: { id, title, slug: effectiveSlug },
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo sản phẩm.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating product.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

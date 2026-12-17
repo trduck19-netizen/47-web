@@ -37,7 +37,7 @@ async function isAuthorizedAdmin(request: Request, env: Env): Promise<{ authoriz
 export const onRequestOptions = async () => new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Lấy cấu hình email provider (secrets are masked)
+ * Fetch email provider configuration (secrets are masked)
  */
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -45,7 +45,7 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth.authorized) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu quyền quản trị viên.' }),
+      JSON.stringify({ success: false, message: 'Administrator permission required.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -70,20 +70,20 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
       );
     } catch (err: any) {
       return new Response(
-        JSON.stringify({ success: false, message: err?.message || 'Lỗi đọc cấu hình' }),
+        JSON.stringify({ success: false, message: err?.message || 'Error loading configuration' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
   }
 
   return new Response(
-    JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+    JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
     { status: 500, headers: CORS_HEADERS }
   );
 };
 
 /**
- * Lưu cấu hình email provider vào khóa SSOT wcg_email_provider_config_v1
+ * Save email provider configuration to SSOT key wcg_email_provider_config_v1
  */
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
   const { request, env } = context;
@@ -91,7 +91,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
   const auth = await isAuthorizedAdmin(request, env);
   if (!auth.authorized) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Yêu cầu quyền quản trị viên.' }),
+      JSON.stringify({ success: false, message: 'Administrator permission required.' }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
@@ -101,7 +101,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
 
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 database không khả dụng.' }),
+        JSON.stringify({ success: false, message: 'D1 database is unavailable.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -142,7 +142,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
           JSON.stringify({
             success: false,
             code: 'INVALID_SENDER_EMAIL',
-            message: 'Địa chỉ email người gửi không hợp lệ hoặc sử dụng tên miền chưa xác minh (webcodegame.vn / codegame.shop / .pages.dev).',
+            message: 'Sender email address is invalid or uses an unverified domain (webcodegame.vn / codegame.shop / .pages.dev).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -161,7 +161,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
           ? { sendgridApiKey: finalApiKey }
           : { resendApiKey: finalApiKey }),
       senderEmail: finalSenderEmail,
-      senderName: String(body.senderName || `${brand.brandName} - Thông Báo Sự Kiện & Ưu Đãi`).trim(),
+      senderName: String(body.senderName || `${brand.brandName} - Event & Deal Alerts`).trim(),
       isEnabled: Boolean(body.isEnabled),
     };
 
@@ -183,12 +183,12 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     };
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã lưu cấu hình email thành công!', config: maskedConfig }),
+      JSON.stringify({ success: true, message: 'Email configuration saved successfully!', config: maskedConfig }),
       { headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi lưu cấu hình email' }),
+      JSON.stringify({ success: false, message: err?.message || 'Error saving email configuration' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

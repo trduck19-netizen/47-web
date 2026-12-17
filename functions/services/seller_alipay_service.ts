@@ -1,10 +1,10 @@
 /**
  * Seller Direct Alipay Gateway Service (ALIPAY_DIRECT)
- * - Hỗ trợ 3 chế độ chính thức: STRIPE_ALIPAY | ANTOM | ALIPAY_CN
- * - Zero Platform Custody: tiền vào thẳng tài khoản Stripe / Antom / Alipay Merchant của Shop
- * - 100% Web Crypto API thuần (HMAC-SHA256 + anti-replay <= 300s, RSASSA-PKCS1-v1_5 SHA-256 PKCS#8/SPKI)
+ * - Supports 3 official modes: STRIPE_ALIPAY | ANTOM | ALIPAY_CN
+ * - Zero Platform Custody: funds settle directly to the Seller Stripe / Antom / Alipay Merchant account
+ * - 100% pure Web Crypto API (HMAC-SHA256 + anti-replay <= 300s, RSASSA-PKCS1-v1_5 SHA-256 PKCS#8/SPKI)
  * - Hardcoded Official Host Allowlist + redirect: 'manual' + AbortSignal.timeout(15000)
- * - Fail-Closed AES-256-GCM (enc_gw_v1) bằng MARKETPLACE_CODE_KEY
+ * - Fail-Closed AES-256-GCM (enc_gw_v1) via MARKETPLACE_CODE_KEY
  */
 import { ensureMarketplaceSchema } from './d1_service';
 import { convertVndToMinorUnits, getFxRates } from './fx_rate_service';
@@ -177,12 +177,12 @@ export function assertOfficialAlipayUrl(rawUrl: string): URL {
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new SellerGatewayConfigError('SSRF_BLOCKED_URL', 'URL cổng Alipay không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('SSRF_BLOCKED_URL', 'Invalid Alipay gateway URL.', 400);
   }
   if (parsed.protocol !== 'https:' || !ALLOWED_ALIPAY_HOSTS.has(parsed.hostname.toLowerCase())) {
     throw new SellerGatewayConfigError(
       'SSRF_HOST_NOT_ALLOWED',
-      `Host "${parsed.hostname}" không nằm trong Official Alipay Host Allowlist.`,
+      `Host "${parsed.hostname}" is not in the Official Alipay Host Allowlist.`,
       400
     );
   }
@@ -192,7 +192,7 @@ export function assertOfficialAlipayUrl(rawUrl: string): URL {
 export function normalizePkcs8PrivateKeyPem(raw: string): string {
   const trimmed = String(raw || '').trim();
   if (!trimmed) {
-    throw new SellerGatewayConfigError('INVALID_KEY_FORMAT_REQUIRE_PKCS8', 'Private Key không được để trống.', 400);
+    throw new SellerGatewayConfigError('INVALID_KEY_FORMAT_REQUIRE_PKCS8', 'Private Key cannot be empty.', 400);
   }
   const rsaPkcs1Marker = ['BEGIN', 'RSA', 'PRIVATE', 'KEY'].join(' ');
   const ecPkcs1Marker = ['BEGIN', 'EC', 'PRIVATE', 'KEY'].join(' ');
@@ -201,7 +201,7 @@ export function normalizePkcs8PrivateKeyPem(raw: string): string {
   if (trimmed.toUpperCase().includes(rsaPkcs1Marker) || trimmed.toUpperCase().includes(ecPkcs1Marker)) {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_PKCS8',
-      'Web Crypto Workers yêu cầu Private Key định dạng PKCS#8 (PEM chuẩn PKCS#8), không hỗ trợ PKCS#1.',
+      'Workers Web Crypto requires PKCS#8 PEM Private Key format; PKCS#1 is not supported.',
       400
     );
   }
@@ -212,7 +212,7 @@ export function normalizePkcs8PrivateKeyPem(raw: string): string {
   if (!cleanB64 || !/^[A-Za-z0-9+/=]+$/.test(cleanB64)) {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_PKCS8',
-      'Private Key không đúng chuẩn PKCS#8 PEM / Base64.',
+      'Private Key is not valid PKCS#8 PEM / Base64.',
       400
     );
   }
@@ -223,12 +223,12 @@ export function normalizePkcs8PrivateKeyPem(raw: string): string {
 export function normalizeSpkiPublicKeyPem(raw: string): string {
   const trimmed = String(raw || '').trim();
   if (!trimmed) {
-    throw new SellerGatewayConfigError('INVALID_KEY_FORMAT_REQUIRE_PKCS8', 'Public Key không được để trống.', 400);
+    throw new SellerGatewayConfigError('INVALID_KEY_FORMAT_REQUIRE_PKCS8', 'Public Key cannot be empty.', 400);
   }
   if (/BEGIN RSA PUBLIC KEY/i.test(trimmed)) {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_PKCS8',
-      'Web Crypto Workers yêu cầu Public Key định dạng X.509 SPKI (BEGIN PUBLIC KEY).',
+      'Workers Web Crypto requires X.509 SPKI Public Key format (BEGIN PUBLIC KEY).',
       400
     );
   }
@@ -239,7 +239,7 @@ export function normalizeSpkiPublicKeyPem(raw: string): string {
   if (!cleanB64 || !/^[A-Za-z0-9+/=]+$/.test(cleanB64)) {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_PKCS8',
-      'Public Key không đúng chuẩn X.509 SPKI PEM / Base64.',
+      'Public Key is not valid X.509 SPKI PEM / Base64.',
       400
     );
   }
@@ -288,7 +288,7 @@ export async function validateAndNormalizePkcs8PrivateKey(raw: string): Promise<
   } catch {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_PKCS8',
-      'Private Key không hợp lệ hoặc không phải khóa RSA PKCS#8 (crypto.subtle.importKey thất bại).',
+      'Invalid Private Key or not an RSA PKCS#8 key (crypto.subtle.importKey failed).',
       400
     );
   }
@@ -309,7 +309,7 @@ export async function validateAndNormalizeSpkiPublicKey(raw: string): Promise<st
   } catch {
     throw new SellerGatewayConfigError(
       'INVALID_KEY_FORMAT_REQUIRE_PKCS8',
-      'Public Key không hợp lệ hoặc không phải khóa RSA SPKI (crypto.subtle.importKey thất bại).',
+      'Invalid Public Key or not an RSA SPKI key (crypto.subtle.importKey failed).',
       400
     );
   }
@@ -603,7 +603,7 @@ async function safeAlipayFetch(
   if (res.status >= 300 && res.status < 400) {
     throw new SellerGatewayConfigError(
       'SSRF_REDIRECT_BLOCKED',
-      `Từ chối phản hồi chuyển hướng (HTTP ${res.status}) từ cổng Alipay.`,
+      `Rejected redirect response (HTTP ${res.status}) from Alipay gateway.`,
       502
     );
   }
@@ -664,14 +664,14 @@ export async function createAlipayPaymentSession(params: {
     throw new SellerGatewayConfigError(
       'ALIPAY_MIN_AMOUNT',
       currencyForeign === 'CNY'
-        ? 'Cổng Alipay yêu cầu giá trị giao dịch tối thiểu ¥1.00 CNY.'
-        : 'Cổng Alipay yêu cầu giá trị giao dịch tối thiểu $1.00 USD.',
+        ? 'Alipay gateway requires a minimum transaction of ¥1.00 CNY.'
+        : 'Alipay gateway requires a minimum transaction of $1.00 USD.',
       400
     );
   }
 
   if (!cfg.private_key_encrypted) {
-    throw new SellerGatewayConfigError('ALIPAY_NOT_CONFIGURED', 'Gian hàng chưa cấu hình Private/Secret Key Alipay.', 400);
+    throw new SellerGatewayConfigError('ALIPAY_NOT_CONFIGURED', 'Store has not configured Alipay Private/Secret Key.', 400);
   }
 
   const secretOrPrivateKey = await decryptGatewaySecret(cfg.private_key_encrypted, secretKeyMaster);
@@ -713,7 +713,7 @@ export async function createAlipayPaymentSession(params: {
         return {
           success: false,
           providerMode: mode,
-          message: res.data?.error?.message || `Stripe Alipay từ chối khởi tạo phiên (HTTP ${res.status}).`,
+          message: res.data?.error?.message || `Stripe Alipay rejected session creation (HTTP ${res.status}).`,
         };
       }
       return {
@@ -781,7 +781,7 @@ export async function createAlipayPaymentSession(params: {
           providerMode: mode,
           message:
             res.data?.result?.resultMessage ||
-            `Antom Alipay+ từ chối khởi tạo giao dịch (HTTP ${res.status}).`,
+            `Antom Alipay+ rejected payment creation (HTTP ${res.status}).`,
         };
       }
       return {
@@ -841,7 +841,7 @@ export async function createAlipayPaymentSession(params: {
         message:
           precreateResp.sub_msg ||
           precreateResp.msg ||
-          `Alipay CN từ chối khởi tạo QR (${precreateResp.code || res.status}).`,
+          `Alipay CN rejected QR precreate (${precreateResp.code || res.status}).`,
       };
     }
     return {
@@ -856,7 +856,7 @@ export async function createAlipayPaymentSession(params: {
     return {
       success: false,
       providerMode: mode,
-      message: `Lỗi kết nối cổng Alipay (${mode}): ${err?.message || 'Timeout'}`,
+      message: `Alipay (${mode}) gateway connection error: ${err?.message || 'Timeout'}`,
     };
   }
 }
@@ -878,14 +878,14 @@ export async function testAlipayConnection(params: {
   const mode = normalizeAlipayProviderMode(cfg.provider_mode);
 
   if (!cfg.private_key_encrypted) {
-    throw new SellerGatewayConfigError('ALIPAY_NOT_CONFIGURED', 'Vui lòng lưu khóa cấu hình Alipay trước khi kiểm tra.', 400);
+    throw new SellerGatewayConfigError('ALIPAY_NOT_CONFIGURED', 'Please save your Alipay gateway credentials before testing.', 400);
   }
   const privOrSecret = await decryptGatewaySecret(cfg.private_key_encrypted, secretKeyMaster);
 
   let sigPreview = '';
   if (mode === 'STRIPE_ALIPAY') {
     if (!cfg.webhook_secret_encrypted) {
-      throw new SellerGatewayConfigError('ALIPAY_NOT_CONFIGURED', 'Thiếu Stripe Webhook Signing Secret.', 400);
+      throw new SellerGatewayConfigError('ALIPAY_NOT_CONFIGURED', 'Missing Stripe Webhook Signing Secret.', 400);
     }
     const whSecret = await decryptGatewaySecret(cfg.webhook_secret_encrypted, secretKeyMaster);
     const sigHex = await hmacSha256Hex(`ping:${cfg.seller_id}:${Date.now()}`, whSecret);
@@ -903,7 +903,7 @@ export async function testAlipayConnection(params: {
       if (!res.ok) {
         throw new SellerGatewayConfigError(
           'ALIPAY_PING_FAILED',
-          res.data?.error?.message || `Stripe trả lỗi HTTP ${res.status}.`,
+          res.data?.error?.message || `Stripe returned HTTP ${res.status}.`,
           400
         );
       }
@@ -912,7 +912,7 @@ export async function testAlipayConnection(params: {
     if (!cfg.app_id || !cfg.public_key_encrypted) {
       throw new SellerGatewayConfigError(
         'ALIPAY_NOT_CONFIGURED',
-        'Thiếu App ID / Client ID hoặc Public Key RSA2.',
+        'Missing App ID / Client ID or RSA2 Public Key.',
         400
       );
     }
@@ -948,7 +948,7 @@ export async function testAlipayConnection(params: {
         fetchImpl
       );
       if (!res.ok) {
-        throw new SellerGatewayConfigError('ALIPAY_PING_FAILED', `Alipay CN trả HTTP ${res.status}.`, 400);
+        throw new SellerGatewayConfigError('ALIPAY_PING_FAILED', `Alipay CN returned HTTP ${res.status}.`, 400);
       }
       const queryResp = res.data?.alipay_trade_query_response || res.data || {};
       const respCode = String(queryResp.code || '').trim();
@@ -959,7 +959,7 @@ export async function testAlipayConnection(params: {
       if (respCode && respCode !== '10000' && !isExpectedPingMiss) {
         throw new SellerGatewayConfigError(
           'ALIPAY_PING_FAILED',
-          `Alipay CN từ chối xác thực (${respCode}${subCode ? ` / ${subCode}` : ''}): ${queryResp.sub_msg || queryResp.msg || 'Invalid credentials or signature'}`,
+          `Alipay CN rejected authentication (${respCode}${subCode ? ` / ${subCode}` : ''}): ${queryResp.sub_msg || queryResp.msg || 'Invalid credentials or signature'}`,
           400
         );
       }
@@ -973,8 +973,8 @@ export async function testAlipayConnection(params: {
     livePing,
     signaturePreview: sigPreview,
     message: livePing
-      ? `Kết nối trực tiếp Alipay (${mode}) thành công!`
-      : `Giải mã AES-256-GCM và kiểm tra khóa/chữ ký ${mode} thành công.`,
+      ? `Live connection to Alipay (${mode}) succeeded!`
+      : `AES-256-GCM decryption and ${mode} key/signature validation succeeded.`,
   };
 }
 
@@ -1150,7 +1150,7 @@ export async function processAlipayIpnWebhook(params: {
       initialStatus,
       normalizedState === 'FAILED' ? `ALIPAY_${rawStatus}` : null,
       rawPayloadHash,
-      normalizedState === 'FAILED' ? `Alipay trả trạng thái ${rawStatus}` : null,
+      normalizedState === 'FAILED' ? `Alipay returned status ${rawStatus}` : null,
       nowIso
     )
     .run();
@@ -1182,7 +1182,7 @@ export async function processAlipayIpnWebhook(params: {
       } else {
         return {
           status: 'DUPLICATE_IDEMPOTENT',
-          message: `Giao dịch Alipay ${gatewayTransId} đã được xử lý trước đó.`,
+          message: `Alipay transaction ${gatewayTransId} was already processed.`,
           gatewayTransId,
           gatewayFeeVnd: Number(existingTx.gateway_fee_vnd || 0),
         };
@@ -1191,14 +1191,14 @@ export async function processAlipayIpnWebhook(params: {
       if (normalizedState === 'FAILED' && existingTx?.status === 'FAILED') {
         return {
           status: 'GATEWAY_FAILED',
-          message: `Giao dịch Alipay chưa thành công (${rawStatus}).`,
+          message: `Alipay transaction did not succeed (${rawStatus}).`,
           gatewayTransId,
           gatewayFeeVnd: 0,
         };
       }
       return {
         status: 'DUPLICATE_IDEMPOTENT',
-        message: `Giao dịch Alipay ${gatewayTransId} đã được xử lý trước đó.`,
+        message: `Alipay transaction ${gatewayTransId} was already processed.`,
         gatewayTransId,
         gatewayFeeVnd: Number(existingTx?.gateway_fee_vnd || 0),
       };
@@ -1208,7 +1208,7 @@ export async function processAlipayIpnWebhook(params: {
   if (normalizedState === 'PENDING' || normalizedState === 'IGNORED') {
     return {
       status: 'PENDING_CONFIRMATION',
-      message: `Sự kiện Alipay đang chờ xác nhận thanh toán (${rawStatus}).`,
+      message: `Alipay event awaiting payment confirmation (${rawStatus}).`,
       gatewayTransId,
       gatewayFeeVnd: 0,
     };
@@ -1217,7 +1217,7 @@ export async function processAlipayIpnWebhook(params: {
   if (normalizedState === 'FAILED') {
     return {
       status: 'GATEWAY_FAILED',
-      message: `Thanh toán Alipay chưa thành công (${rawStatus}).`,
+      message: `Alipay payment was not successful (${rawStatus}).`,
       gatewayTransId,
       gatewayFeeVnd: 0,
     };
@@ -1291,11 +1291,11 @@ export async function processAlipayIpnWebhook(params: {
     await recordAlipayTx({
       status: 'UNMATCHED',
       exceptionCode: 'UNMATCHED',
-      note: `Không tìm thấy đơn hàng khớp mã "${orderRef}" của shop.`,
+      note: `No matching order found for store reference "${orderRef}".`,
     });
     return {
       status: 'UNMATCHED',
-      message: 'Không tìm thấy đơn hàng khớp mã giao dịch Alipay.',
+      message: 'No order matching Alipay transaction reference was found.',
       gatewayTransId,
       gatewayFeeVnd: 0,
     };
@@ -1359,7 +1359,7 @@ export async function processAlipayIpnWebhook(params: {
   };
 
   if (matchedOrders.every((o) => ['PAID', 'COMPLETED', 'DELIVERED', 'PROCESSING'].includes(String(o.status || '')))) {
-    const dupNote = `CẦN HOÀN TIỀN — Đơn đã hoàn tất trước khi nhận IPN Alipay ${gatewayTransId} (${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}).`;
+    const dupNote = `REFUND REQUIRED — Order already completed before Alipay IPN ${gatewayTransId} (${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}).`;
     await recordAlipayTx({
       status: 'DUPLICATE_PAYMENT',
       exceptionCode: 'REFUND_REQUIRED',
@@ -1373,7 +1373,7 @@ export async function processAlipayIpnWebhook(params: {
     await logDuplicateRefundRequired(dupNote);
     return {
       status: 'DUPLICATE_PAYMENT',
-      message: 'Đơn hàng đã thanh toán trước đó (đã ghi nhận cần hoàn tiền).',
+      message: 'Order was already paid (recorded as duplicate requiring refund).',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -1387,7 +1387,7 @@ export async function processAlipayIpnWebhook(params: {
       .first<{ status?: string }>()
       .catch(() => null);
     if (parentStatusRow && String(parentStatusRow.status || '').toUpperCase() === 'PAYING_CORE') {
-      const payingCoreNote = 'Đơn hàng đang được xử lý qua Ví Core (PAYING_CORE), chặn chốt kép qua Alipay.';
+      const payingCoreNote = 'Order is currently paying via Core Wallet (PAYING_CORE); blocked duplicate Alipay settlement.';
       await recordAlipayTx({
         status: 'DUPLICATE_PAYMENT',
         exceptionCode: 'REFUND_REQUIRED',
@@ -1401,7 +1401,7 @@ export async function processAlipayIpnWebhook(params: {
       await logDuplicateRefundRequired(payingCoreNote);
       return {
         status: 'DUPLICATE_PAYMENT',
-        message: 'Đơn hàng đang xử lý qua Ví Core (PAYING_CORE), không chốt kép qua Alipay.',
+        message: 'Order is being settled via Core Wallet (PAYING_CORE); duplicate Alipay settlement blocked.',
         gatewayTransId,
         gatewayFeeVnd: 0,
         matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -1422,11 +1422,11 @@ export async function processAlipayIpnWebhook(params: {
       buyerMemberId: buyerId,
       amountVnd: requiredAmountVnd,
       expectedMinorUnits,
-      note: `IPN Alipay ${gatewayTransId} (${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}) về sau khi đơn hết hạn 15 phút.`,
+      note: `Alipay IPN ${gatewayTransId} (${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}) arrived after the 15-minute order expiry window.`,
     });
     return {
       status: 'EXPIRED_PAYMENT',
-      message: 'Đơn hàng đã hết hạn 15 phút và hoàn kho, không thể kích hoạt tự động.',
+      message: 'Order expired after 15 minutes and stock was released; cannot auto-fulfill.',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: matchedOrders.map((o) => o.id),
@@ -1443,11 +1443,11 @@ export async function processAlipayIpnWebhook(params: {
       buyerMemberId: buyerId,
       amountVnd: requiredAmountVnd,
       expectedMinorUnits,
-      note: `Sai lệch số tiền/tiền tệ Alipay: nhận ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}, yêu cầu ${(expectedMinorUnits / 100).toFixed(2)} ${expectedCurrency}.`,
+      note: `Alipay amount/currency mismatch: received ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}, expected ${(expectedMinorUnits / 100).toFixed(2)} ${expectedCurrency}.`,
     });
     return {
       status: 'AMOUNT_MISMATCH',
-      message: `Số tiền Alipay không khớp: nhận ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}, yêu cầu ${(expectedMinorUnits / 100).toFixed(2)} ${expectedCurrency}.`,
+      message: `Alipay payment amount mismatch: received ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign}, expected ${(expectedMinorUnits / 100).toFixed(2)} ${expectedCurrency}.`,
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: pendingOrders.map((o) => o.id),
@@ -1478,7 +1478,7 @@ export async function processAlipayIpnWebhook(params: {
     if (/malformed JSON|UNIQUE constraint failed/i.test(errMsg)) {
       return {
         status: 'DUPLICATE_IDEMPOTENT',
-        message: `Giao dịch Alipay ${gatewayTransId} trùng lặp hoặc đang được tất toán.`,
+        message: `Alipay transaction ${gatewayTransId} is duplicate or already settling.`,
         gatewayTransId,
         gatewayFeeVnd: 0,
       };
@@ -1487,7 +1487,7 @@ export async function processAlipayIpnWebhook(params: {
   }
 
   if (outcome.settledCount === 0 && !outcome.anyManualCode) {
-    const raceDupNote = `CẦN HOÀN TIỀN — Đơn đã được tất toán bởi luồng khác trước khi IPN Alipay ${gatewayTransId} hoàn tất.`;
+    const raceDupNote = `REFUND REQUIRED — Order was settled concurrently by another channel before Alipay IPN ${gatewayTransId} completed.`;
     await recordAlipayTx({
       status: 'DUPLICATE_PAYMENT',
       exceptionCode: 'REFUND_REQUIRED',
@@ -1502,7 +1502,7 @@ export async function processAlipayIpnWebhook(params: {
     await logDuplicateRefundRequired(raceDupNote);
     return {
       status: 'DUPLICATE_PAYMENT',
-      message: 'Đơn hàng đã được quyết toán trước đó.',
+      message: 'Order was already settled.',
       gatewayTransId,
       gatewayFeeVnd: 0,
       matchedOrderIds: pendingOrders.map((o) => o.id),
@@ -1525,8 +1525,8 @@ export async function processAlipayIpnWebhook(params: {
     .catch(() => {});
 
   const note = outcome.anyManualCode
-    ? `Alipay (${mode}) nhận đủ ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign} — chờ cấp mã thủ công.`
-    : `Alipay (${mode}) thành công ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign} (${countedOrders} đơn, ~${requiredAmountVnd.toLocaleString('vi-VN')}đ).`;
+    ? `Alipay (${mode}) received ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign} — pending manual delivery.`
+    : `Alipay (${mode}) succeeded ${(paidMinorUnits / 100).toFixed(2)} ${currencyForeign} (${countedOrders} order(s), ~${requiredAmountVnd.toLocaleString('en-US')} VND).`;
 
   await recordAlipayTx({
     status: outcome.anyManualCode ? 'PENDING_MANUAL_CODE' : 'SUCCESS',

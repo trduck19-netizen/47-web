@@ -205,7 +205,7 @@ export async function handleSponsoredRequest(
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return jsonRes(
-        { success: false, code: 'UNAUTHORIZED', error: 'Vui lòng đăng nhập tài khoản để quản lý Slot Tài Trợ.' },
+        { success: false, code: 'UNAUTHORIZED', error: 'Please sign in to manage Sponsored Slots.' },
         401
       );
     }
@@ -380,7 +380,7 @@ export async function handleSponsoredRequest(
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
       const zoneIdRaw = String(body.zone_id || '').trim().toUpperCase();
 
-      // Đợt 7.5: 100%-discount PRO voucher (finalCore === 0) bypasses Platform Wallet OFF check
+      // Wave 7.5: 100%-discount PRO voucher (finalCore === 0) bypasses Platform Wallet OFF check
       // because prepareAtomicDebitParts (L909) debits 0 Core from Platform Wallet.
       let isZeroCoreVoucherPurchase = false;
       let callerSellerId: string | null = null;
@@ -417,20 +417,20 @@ export async function handleSponsoredRequest(
       }
       const zoneId = zoneIdRaw;
       if (!isValidZoneId(zoneId)) {
-        return jsonRes({ success: false, error: 'Khu vực quảng cáo (zone_id) không hợp lệ.' }, 400);
+        return jsonRes({ success: false, error: 'Invalid ad zone (zone_id).' }, 400);
       }
       const walletSource =
         body.wallet_source === 'SELLER_REVENUE' ? 'SELLER_REVENUE' : 'MEMBER_CORE';
       const idempotencyKey =
         String(request.headers.get('Idempotency-Key') || body.idempotency_key || '').trim() || undefined;
 
-      // Personal User API Payment Guard: mua gói tài trợ tiêu Ví Core / Doanh thu shop
+      // Personal User API Payment Guard: purchasing sponsored slots deducts Core Wallet / shop revenue
       let estimatedSpendCore = 0;
       if (auth.authSource === 'USER_API_KEY') {
         const zones = await listSponsoredZones(env.DB);
         const z = zones.find((item: any) => item.zone_id === zoneId);
         if (!z) {
-          return jsonRes({ success: false, code: 'ZONE_NOT_FOUND', error: 'Khu vực quảng cáo (zone_id) không tồn tại hoặc chưa được cấu hình.' }, 400);
+          return jsonRes({ success: false, code: 'ZONE_NOT_FOUND', error: 'Ad zone (zone_id) does not exist or is not configured.' }, 400);
         }
         const days = [1, 3, 7, 30].includes(Number(body.duration_days || 1)) ? Number(body.duration_days || 1) : 1;
         const discPct = Number((z.package_discounts || {})[String(days)] || 0);
@@ -493,7 +493,7 @@ export async function handleSponsoredRequest(
           {
             success: false,
             code: result.code,
-            error: !canViewBuyWallet && isBalErr ? 'Số dư không đủ để mua gói tài trợ này.' : result.error,
+            error: !canViewBuyWallet && isBalErr ? 'Insufficient balance to purchase this sponsored slot.' : result.error,
           },
           result.code === 'VOUCHER_NOT_OWNED' ? 403 : 400
         );
@@ -522,7 +522,7 @@ export async function handleSponsoredRequest(
       const body = (read.data && typeof read.data === 'object' ? read.data : {}) as Record<string, any>;
       const zoneId = String(body.zone_id || '').trim().toUpperCase();
       if (!isValidZoneId(zoneId)) {
-        return jsonRes({ success: false, error: 'Khu vực đấu giá không hợp lệ.' }, 400);
+        return jsonRes({ success: false, error: 'Invalid auction zone.' }, 400);
       }
       const advType: SponsoredAdvertiserType =
         body.advertiser_type === 'EXTERNAL_PARTNER' ? 'EXTERNAL_PARTNER' : 'INTERNAL_SHOP';
@@ -531,7 +531,7 @@ export async function handleSponsoredRequest(
       const idempotencyKey =
         String(request.headers.get('Idempotency-Key') || body.idempotency_key || '').trim() || undefined;
 
-      // Personal User API Payment Guard: đặt/nâng giá thầu đấu giá trừ Ví Core
+      // Personal User API Payment Guard: placing/raising auction bids deducts Core Wallet
       let bidDeltaCore = Math.max(0, Math.round(Number(body.bid_amount_core || 0)));
       if (auth.authSource === 'USER_API_KEY' && body.existing_bid_id) {
         const oldBid = await env.DB
@@ -594,7 +594,7 @@ export async function handleSponsoredRequest(
           {
             success: false,
             code: result.code,
-            error: !canViewBidWallet && isBalErr ? 'Số dư không đủ để đặt thầu đấu giá này.' : result.error,
+            error: !canViewBidWallet && isBalErr ? 'Insufficient balance to place this auction bid.' : result.error,
           },
           400
         );
@@ -634,7 +634,7 @@ export async function handleSponsoredRequest(
         }
       }
       if (!camp || !canManageCamp) {
-        return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
+        return jsonRes({ success: false, error: 'Campaign not found.' }, 404);
       }
       const nextVal = Number(camp.auto_renew) === 1 ? 0 : 1;
       if (nextVal === 1) {
@@ -673,14 +673,14 @@ export async function handleSponsoredRequest(
         }
       }
       if (!camp || !canManageCamp) {
-        return jsonRes({ success: false, error: 'Không tìm thấy chiến dịch của bạn.' }, 404);
+        return jsonRes({ success: false, error: 'Campaign not found.' }, 404);
       }
       if (camp.status === 'ACTIVE' || camp.status === 'PAUSED_OOS') {
         return jsonRes(
           {
             success: false,
             code: 'CANNOT_SELF_CANCEL_ACTIVE',
-            error: 'Chiến dịch đang chạy hoặc tạm dừng hết hàng không thể tự hủy trực tiếp; vui lòng liên hệ Quản trị viên để hỗ trợ hoàn Pro-rata nếu cần.',
+            error: 'Running or out-of-stock paused campaigns cannot be self-cancelled directly; please contact an administrator for pro-rata refund assistance if needed.',
           },
           400
         );
@@ -688,7 +688,7 @@ export async function handleSponsoredRequest(
       const res = await adminCancelCampaignProRata({
         db: env.DB,
         campaignId: campId,
-        reason: 'Nhà quảng cáo tự hủy trước khi lên sóng',
+        reason: 'Advertiser self-cancelled before going live',
         actor: memberEmail || memberId,
       });
       if (!res.ok) return jsonRes({ success: false, error: res.error }, 400);
@@ -698,7 +698,7 @@ export async function handleSponsoredRequest(
     return jsonRes({ success: false, error: 'Sponsored API route not found.' }, 404);
   } catch (err: any) {
     return jsonRes(
-      { success: false, error: err?.message || 'Lỗi xử lý Slot Tài Trợ.' },
+      { success: false, error: err?.message || 'Error processing Sponsored Slots.' },
       500
     );
   }

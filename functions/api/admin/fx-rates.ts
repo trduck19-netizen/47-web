@@ -1,8 +1,8 @@
 /**
- * Admin FX Rates API — GET / PUT /api/admin/fx-rates (Chặng 8.1)
- * - ISSUE-424: Xác thực quyền Admin (SELLER_GATEWAYS_MANAGE) ngay đầu hàm.
- * - Quản lý bảng tỷ giá 21 tiền tệ + fx_spread_pct + FX_SANITY_BOUNDS.
- * - Mọi thao tác PUT đều ghi nhận audit log vào security_logs và xóa RAM cache ngay lập tức.
+ * Admin FX Rates API — GET / PUT /api/admin/fx-rates (Phase 8.1)
+ * - ISSUE-424: Verify Admin permission (SELLER_GATEWAYS_MANAGE) at handler entry.
+ * - Manages the 21-currency FX rate table + fx_spread_pct + FX_SANITY_BOUNDS.
+ * - Every PUT writes an audit log to security_logs and clears RAM cache immediately.
  */
 import { logAdminAudit } from '../../services/d1_service';
 import {
@@ -40,7 +40,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_GATEWAYS_MANAGE).',
+          error: auth.error || 'Administrator permission required (SELLER_GATEWAYS_MANAGE).',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -59,7 +59,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải bảng tỷ giá FX.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load FX rates table.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -73,7 +73,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_GATEWAYS_MANAGE).',
+          error: auth.error || 'Administrator permission required (SELLER_GATEWAYS_MANAGE).',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -82,7 +82,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => null)) as any;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON payload.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -114,7 +114,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật bảng tỷ giá 21 tiền tệ và làm mới RAM cache.',
+        message: 'Updated 21-currency FX rate table and refreshed RAM cache.',
         fx_rates: updated,
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -127,7 +127,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật bảng tỷ giá FX.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to update FX rates table.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

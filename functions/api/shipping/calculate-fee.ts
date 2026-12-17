@@ -7,8 +7,8 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET / POST /api/shipping/calculate-fee
- * Tính cước phí vận chuyển thời gian thực từ API mạng hãng bưu chính (GHTK / GHN / Viettel Post)
- * Đọc token tự động theo thứ tự ưu tiên: Cloudflare Environment Variables > D1 AES-256-GCM Encrypted Config
+ * Calculate real-time shipping fees from carrier APIs (GHTK / GHN / Viettel Post)
+ * Automatically resolves carrier tokens by priority: Cloudflare Environment Variables > D1 AES-256-GCM Encrypted Config
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   return handleCalculateFee(context);
@@ -71,7 +71,7 @@ async function handleCalculateFee(context: EventContext<Env, any, any>): Promise
     return new Response(
       JSON.stringify({
         success: false,
-        error: error?.message || 'Lỗi khi tính cước vận chuyển.',
+        error: error?.message || 'Error calculating shipping fee.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

@@ -38,7 +38,7 @@ export async function handleLegacyDbDiagnosticsRoutes(routeCtx: WorkerRouteConte
     const dbStatusAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_DIAGNOSTICS_READ');
     if (!dbStatusAuth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: dbStatusAuth.error || 'Unauthorized: Yêu cầu quyền SYSTEM_DIAGNOSTICS_READ' }),
+        JSON.stringify({ success: false, error: dbStatusAuth.error || 'Unauthorized: SYSTEM_DIAGNOSTICS_READ permission required' }),
         {
           status: dbStatusAuth.statusCode || 401,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -105,7 +105,7 @@ export async function handleLegacyDbDiagnosticsRoutes(routeCtx: WorkerRouteConte
     const initAuth = await verifyAdminAuth(request, env as any, 'SYSTEM_MAINTENANCE_MANAGE');
     if (!initAuth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: initAuth.error || 'Unauthorized: Yêu cầu quyền SYSTEM_MAINTENANCE_MANAGE' }),
+        JSON.stringify({ success: false, error: initAuth.error || 'Unauthorized: SYSTEM_MAINTENANCE_MANAGE permission required' }),
         {
           status: initAuth.statusCode || 401,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -231,7 +231,7 @@ export async function handleLegacyDbDiagnosticsRoutes(routeCtx: WorkerRouteConte
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Toàn bộ 47+ bảng D1 đã được khởi tạo thành công!',
+          message: 'All 47+ D1 tables initialized successfully!',
           totalTables: tables.length,
           tables,
         }),
@@ -258,7 +258,7 @@ export async function handleLegacyDbDiagnosticsRoutes(routeCtx: WorkerRouteConte
 export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext): Promise<Response | null> {
   const { request, env, url, pathname, method } = routeCtx;
 
-  // 5b. /api/orders/:id/confirm-received (Bảo chứng 168h: Khách xác nhận đã nhận hàng -> Giải ngân cho người bán)
+  // 5b. /api/orders/:id/confirm-received (168h Escrow: Buyer confirms receipt -> Release funds to seller)
   if (pathname.match(/^\/api\/orders\/([^\/]+)\/confirm-received$/)) {
     if (method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': '*' } });
@@ -271,7 +271,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       if (!auth.authenticated || !auth.member) {
         const status = auth.required_scope ? 403 : 401;
         return new Response(
-          JSON.stringify({ success: false, message: auth.error || 'Yêu cầu đăng nhập hợp lệ để xác nhận nhận hàng.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }),
+          JSON.stringify({ success: false, message: auth.error || 'Valid sign-in required to confirm delivery.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }),
           {
             status,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -291,7 +291,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
     }
   }
 
-  // 5c. /api/orders/:id/dispute (Bảo chứng 168h: Khách khiếu nại trong 168h -> Đóng băng tiền, chờ Admin xử lý)
+  // 5c. /api/orders/:id/dispute (168h Escrow: Buyer opens dispute within 168h -> Freeze funds pending Admin review)
   if (pathname.match(/^\/api\/orders\/([^\/]+)\/dispute$/)) {
     if (method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': '*' } });
@@ -304,7 +304,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       if (!auth.authenticated || !auth.member) {
         const status = auth.required_scope ? 403 : 401;
         return new Response(
-          JSON.stringify({ success: false, message: auth.error || 'Yêu cầu đăng nhập hợp lệ để khiếu nại đơn hàng.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }),
+          JSON.stringify({ success: false, message: auth.error || 'Valid sign-in required to dispute an order.', code: auth.required_scope ? 'MISSING_SCOPE' : 'UNAUTHORIZED' }),
           {
             status,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -315,7 +315,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       const orderId = match ? match[1] : '';
       const userId = auth.member.id;
       const body: any = await request.json().catch(() => ({}));
-      const reason = body?.reason || 'Hàng lỗi hoặc không nhận được hàng';
+      const reason = body?.reason || 'Defective item or item not received';
       const detail = body?.detail || '';
       const result = await fileOrderDispute(env.DB, { orderId, userId, reason, detail });
       return new Response(JSON.stringify(result), {
@@ -325,7 +325,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
     }
   }
 
-  // 5d. /api/orders/auto-release-escrow (Bảo chứng 168h: Tự động giải ngân sau 168h không khiếu nại — POST only)
+  // 5d. /api/orders/auto-release-escrow (168h Escrow: Auto-release after 168h without dispute — POST only)
   if (pathname === '/api/orders/auto-release-escrow') {
     if (method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Cron-Secret, X-Admin-Key' } });
@@ -346,7 +346,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
     const escrowAdminAuth = isCronSecret ? { authorized: true } : await verifyAdminAuth(request, env as any, 'ESCROW_MANAGE');
     if (!isCronSecret && !escrowAdminAuth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu quyền ESCROW_MANAGE hoặc Cron Secret hợp lệ để chạy giải ngân tự động.' }),
+        JSON.stringify({ success: false, message: 'ESCROW_MANAGE permission or valid Cron Secret required to run escrow auto-release.' }),
         {
           status: (escrowAdminAuth as any).statusCode || 401,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -360,7 +360,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
     });
   }
 
-  // 5e. /api/admin/orders/:id/resolve-dispute (Admin xử lý khiếu nại: RELEASE hoặc REFUND)
+  // 5e. /api/admin/orders/:id/resolve-dispute (Admin dispute resolution: RELEASE or REFUND)
   if (pathname.match(/^\/api\/admin\/orders\/([^\/]+)\/resolve-dispute$/)) {
     if (method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': '*' } });
@@ -370,7 +370,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       const disputeAdminAuth = await verifyAdminAuth(request, env as any, 'ORDERS_DISPUTES_MANAGE');
       if (!disputeAdminAuth.authorized) {
         return new Response(
-          JSON.stringify({ success: false, message: disputeAdminAuth.error || 'Yêu cầu quyền ORDERS_DISPUTES_MANAGE để xử lý khiếu nại đơn hàng.' }),
+          JSON.stringify({ success: false, message: disputeAdminAuth.error || 'ORDERS_DISPUTES_MANAGE permission required to resolve order disputes.' }),
           {
             status: disputeAdminAuth.statusCode || 403,
             headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
@@ -401,7 +401,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
     if (!env.DB) return new Response(JSON.stringify({ success: false, message: 'D1 binding DB is missing' }), { status: 500, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
     if (method === 'GET') {
       if (!productId) {
-        return new Response(JSON.stringify({ success: false, message: 'Thiếu productId' }), {
+        return new Response(JSON.stringify({ success: false, message: 'Missing productId' }), {
           status: 400,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
         });
@@ -426,7 +426,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       const token = authHeader.replace(/^Bearer\s+/i, '').trim();
       const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
       if (!auth.authenticated || !auth.member) {
-        return new Response(JSON.stringify({ success: false, message: 'Vui lòng đăng nhập để gửi đánh giá sản phẩm.', code: 'UNAUTHORIZED' }), {
+        return new Response(JSON.stringify({ success: false, message: 'Please sign in to submit a product review.', code: 'UNAUTHORIZED' }), {
           status: 401,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
         });
@@ -436,10 +436,10 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       const targetProductId = productId || body?.productId;
       const rating = Number(body?.rating);
       const comment = String(body?.comment || '');
-      const userName = auth.member.display_name || auth.member.username || 'Khách hàng';
+      const userName = auth.member.display_name || auth.member.username || 'Customer';
 
       if (!targetProductId) {
-        return new Response(JSON.stringify({ success: false, message: 'Thiếu productId', code: 'MISSING_PRODUCT_ID' }), {
+        return new Response(JSON.stringify({ success: false, message: 'Missing productId', code: 'MISSING_PRODUCT_ID' }), {
           status: 400,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
         });
@@ -470,7 +470,7 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
     const reviewsAdminAuth = await verifyAdminAuth(request, env as any, 'REVIEWS_MANAGE');
     if (!reviewsAdminAuth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: reviewsAdminAuth.error || 'Yêu cầu quyền REVIEWS_MANAGE để kiểm duyệt đánh giá.' }),
+        JSON.stringify({ success: false, message: reviewsAdminAuth.error || 'REVIEWS_MANAGE permission required to moderate reviews.' }),
         {
           status: reviewsAdminAuth.statusCode || 403,
           headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },

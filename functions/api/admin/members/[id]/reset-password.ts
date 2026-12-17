@@ -59,18 +59,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing member ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Chống leo thang chiếm tài khoản SUPER_ADMIN / ADMIN qua reset-password từ regular ADMIN / MEMBERS_FULL
+    // Prevent privilege escalation against SUPER_ADMIN / ADMIN accounts via reset-password from regular ADMIN / MEMBERS_FULL
     const targetRow = await env.DB.prepare('SELECT id, role FROM members WHERE id = ? LIMIT 1')
       .bind(targetId)
       .first<{ id: string; role?: string }>();
     if (!targetRow) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy thành viên để đổi mật khẩu.' }),
+        JSON.stringify({ success: false, error: 'Member not found for password reset.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -85,7 +85,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_PRIVILEGED_PASSWORD_RESET',
-          error: 'Chỉ SUPER_ADMIN hoặc Master Key mới có quyền đặt lại mật khẩu cho tài khoản quản trị viên.',
+          error: 'Only SUPER_ADMIN or a Master Key may reset passwords for administrator accounts.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -97,7 +97,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!newPassword || newPassword.length < 6) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mật khẩu mới phải có độ dài tối thiểu 6 ký tự.' }),
+        JSON.stringify({ success: false, error: 'New password must be at least 6 characters long.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -106,7 +106,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const pepper = (env.PASSWORD_PEPPER || '').trim();
     if (!pepper || pepper.length < 8) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hệ thống bảo mật chưa sẵn sàng (Thiếu cấu hình pepper bảo mật).' }),
+        JSON.stringify({ success: false, error: 'Security subsystem is not ready (missing password pepper configuration).' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -114,7 +114,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Fail-closed WebCrypto check
     if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
       return new Response(
-        JSON.stringify({ success: false, error: 'WebCrypto không khả dụng để sinh salt an toàn.' }),
+        JSON.stringify({ success: false, error: 'WebCrypto is unavailable to generate a secure salt.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -170,7 +170,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy thành viên để đổi mật khẩu.' }),
+        JSON.stringify({ success: false, error: 'Member not found for password reset.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -203,13 +203,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         auth_pepper_fingerprint: authPepperFingerprint,
-        message: `Đã đổi mật khẩu cho tài khoản ${member.display_name || member.username} thành công bằng chuẩn PBKDF2.`,
+        message: `Reset password for account ${member.display_name || member.username} successfully using PBKDF2.`,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi đổi mật khẩu: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while resetting password: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

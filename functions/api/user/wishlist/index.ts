@@ -19,14 +19,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * GET /api/user/wishlist: Lấy danh sách yêu thích của người dùng
+ * GET /api/user/wishlist: Fetch user wishlist
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để xem danh sách yêu thích.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required to view wishlist.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -61,7 +61,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi lấy danh sách yêu thích.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error fetching wishlist.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });
@@ -69,14 +69,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 };
 
 /**
- * DELETE /api/user/wishlist: Xóa toàn bộ danh sách yêu thích
+ * DELETE /api/user/wishlist: Clear entire wishlist
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -89,7 +89,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -99,7 +99,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -111,7 +111,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       headers: CORS_HEADERS,
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi xóa danh sách yêu thích.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error clearing wishlist.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

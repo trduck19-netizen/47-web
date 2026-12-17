@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Danh sách khóa API của gian hàng + nhật ký gọi gần đây
+// GET: List store API keys + recent call logs
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -30,7 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.',
+          error: auth.error || 'Please sign in or provide a valid API key.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
@@ -38,7 +38,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const sellerId = auth.seller.id;
 
-    // Lấy danh sách khóa API + số thiết bị đang kết nối (Tuyệt đối không trả về key_hash)
+    // Fetch API keys + active device counts (NEVER return key_hash)
     const keysRes = await env.DB
       .prepare(`
         SELECT
@@ -53,7 +53,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .bind(sellerId)
       .all<any>();
 
-    // Lấy 30 bản ghi nhật ký gọi API gần nhất
+    // Fetch 30 most recent API call logs
     const logsRes = await env.DB
       .prepare(`
         SELECT id, key_id, auth_type, endpoint, method, status_code, ip_address, created_at
@@ -80,13 +80,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// POST: Tạo khóa API mới cho gian hàng
+// POST: Create a new store API key
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -97,19 +97,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(auth.errorCode ? { code: auth.errorCode } : {}),
-          error: auth.error || 'Vui lòng đăng nhập bằng tài khoản chủ gian hàng.',
+          error: auth.error || 'Please sign in with the store owner account.',
         }),
         { status: auth.status || 401, headers: CORS_HEADERS }
       );
     }
 
-    // Token bên thứ ba hoặc Store API Key KHÔNG ĐƯỢC PHÉP tạo khóa API mới (bắt buộc phiên Web tương tác)
+    // Third-party tokens or Store API Keys CANNOT create new API keys (interactive web session required)
     if (auth.authType === 'THIRD_PARTY_TOKEN' || auth.authType === 'STORE_API_KEY') {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Chỉ phiên đăng nhập Web của Chủ gian hàng mới được phép tạo khóa API mới.',
+          error: 'Only the store owner interactive web session can create new API keys.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -127,7 +127,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!keyName) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng nhập tên nhận diện cho khóa API (ví dụ: Khóa Quản Lý Kho AI).' }),
+        JSON.stringify({ success: false, error: 'Please enter a label for the API key (e.g., AI Inventory Key).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -145,11 +145,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(keyId, sellerId, keyName, keyHash, keyPrefix, scope, maxDevices, nowIso)
       .run();
 
-    // rawKey chỉ hiển thị ĐÚNG 1 LẦN DUY NHẤT trong phản hồi tạo mới (trả cả top-level raw_key và key.raw_key tương thích ngược)
+    // rawKey is shown EXACTLY ONCE in the creation response (return both top-level raw_key and key.raw_key for backward compatibility)
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Khóa API gian hàng đã được tạo thành công. Vui lòng sao chép và lưu trữ an toàn, khóa thô sẽ không bao giờ hiển thị lại.',
+        message: 'Store API key created successfully. Please copy and store it safely; the raw key will never be shown again.',
         raw_key: rawKey,
         key: {
           id: keyId,
@@ -167,7 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

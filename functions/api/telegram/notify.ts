@@ -53,11 +53,11 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   await ensureTelegramSchema(env.DB);
 
-  // 1. Xác thực quyền gọi:
+  // 1. Verify caller authorization:
   const effectiveConfig = await getEffectiveTelegramConfig(env);
   const notifyKey = effectiveConfig.notify_key;
 
-  // Ưu tiên 1: Khóa tĩnh TELEGRAM_NOTIFY_KEY
+  // Priority 1: Static TELEGRAM_NOTIFY_KEY
   const notifyHeader = request.headers.get('X-Telegram-Notify-Key') || '';
   const authHeader = request.headers.get('Authorization') || '';
   const apiKeyHeader = request.headers.get('X-Api-Key') || '';
@@ -73,7 +73,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     isAuthorized = true;
     callerIdentity = 'Master Admin API Key';
   } else {
-    // Ưu tiên 2: Khóa API mang scope TELEGRAM_NOTIFY hoặc TELEGRAM_FULL
+    // Priority 2: API key with TELEGRAM_NOTIFY or TELEGRAM_FULL scope
     const authResult = await verifyAiKeyAuth(request, env.DB, env as any, 'TELEGRAM_NOTIFY');
     if (authResult.authorized) {
       isAuthorized = true;
@@ -86,13 +86,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       JSON.stringify({
         success: false,
         error: 'Unauthorized',
-        message: 'Khóa API không hợp lệ hoặc thiếu quyền TELEGRAM_NOTIFY.',
+        message: 'Invalid API key or missing TELEGRAM_NOTIFY scope.',
       }),
       { status: 401, headers: CORS_HEADERS }
     );
   }
 
-  // 2. Kiểm tra cấu hình Telegram
+  // 2. Verify Telegram configuration
   const botToken = effectiveConfig.bot_token;
   const groupId = effectiveConfig.group_id;
 
@@ -101,31 +101,31 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       JSON.stringify({
         success: false,
         error: 'telegram_not_configured',
-        message: 'Hệ thống chưa cấu hình TELEGRAM_BOT_TOKEN hoặc TELEGRAM_GROUP_ID trên môi trường.',
+        message: 'TELEGRAM_BOT_TOKEN or TELEGRAM_GROUP_ID is not configured in environment.',
       }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // 3. Phân tích Payload
+  // 3. Parse payload
   let payload: NotifyPayload;
   try {
     payload = await request.json();
   } catch {
     return new Response(
-      JSON.stringify({ success: false, error: 'JSON payload không hợp lệ' }),
+      JSON.stringify({ success: false, error: 'Invalid JSON payload' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
   if (!payload.game_name && !payload.title) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu thông tin game_name hoặc title' }),
+      JSON.stringify({ success: false, error: 'Missing game_name or title' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // 4. Kiểm tra chống trùng lặp (Deduplication qua ref_key trong 7 ngày)
+  // 4. Deduplication check (via ref_key over 7 days)
   const refKey = generateRefKey(payload);
   const isDup = await isDuplicatePost(env.DB, refKey);
   if (isDup) {
@@ -135,13 +135,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         ok: true,
         duplicate: true,
         ref_key: refKey,
-        message: 'Bài viết đã được đăng trước đó trong 7 ngày gần nhất.',
+        message: 'Post was already published within the last 7 days.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   }
 
-  // 5. Gửi thông báo lên Nhóm Telegram
+  // 5. Post notification to Telegram Group
   const postHtml = formatTelegramPost(payload);
   const sendOptions: {
     parse_mode?: string;
@@ -157,13 +157,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const groupRes = await sendTelegramApiMessage(botToken, groupId, postHtml, sendOptions);
 
   if (!groupRes.ok) {
-    // Báo lỗi rõ ràng nếu sai thread_id theo mục 3.2
+    // Return explicit error on invalid thread_id per Section 3.2
     if (groupRes.error?.includes('message thread not found')) {
       return new Response(
         JSON.stringify({
           success: false,
           error: 'thread_not_found',
-          message: `Thread ID (${payload.thread_id}) không tồn tại trong nhóm Telegram.`,
+          message: `Thread ID (${payload.thread_id}) does not exist in the Telegram group.`,
           details: groupRes.error,
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -174,7 +174,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       JSON.stringify({
         success: false,
         error: 'send_failed',
-        message: `Lỗi gửi tin nhắn Telegram: ${groupRes.error}`,
+        message: `Error sending Telegram message: ${groupRes.error}`,
       }),
       { status: 500, headers: CORS_HEADERS }
     );
@@ -182,7 +182,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
 
   const messageId = String(groupRes.message_id || Date.now());
 
-  // Ghi log vào telegram_posted_log
+  // Log to telegram_posted_log
   await recordPostedLog(
     env.DB,
     messageId,
@@ -193,7 +193,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     postHtml
   );
 
-  // 6. Gửi DM cho người theo dõi nếu có danh sách target_chat_ids (Mục 3.4)
+  // 6. Send follower DMs if target_chat_ids is provided (Section 3.4)
   const dmResults: { sent: number; skipped: number } = { sent: 0, skipped: 0 };
   if (Array.isArray(payload.target_chat_ids) && payload.target_chat_ids.length > 0) {
     if (isWithinVietnamNotificationWindow()) {
@@ -234,7 +234,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       message_ids: [messageId],
       dm_sent: dmResults.sent,
       caller: callerIdentity,
-      message: 'Đăng thông báo lên nhóm Telegram thành công.',
+      message: 'Posted notification to Telegram group successfully.',
     }),
     { status: 200, headers: CORS_HEADERS }
   );

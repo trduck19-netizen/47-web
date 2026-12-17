@@ -82,7 +82,7 @@ function serializeCryptoConfig(
 
 /**
  * GET /api/seller/crypto
- * Trả về cấu hình Cổng Crypto (NOWPayments / OxaPay / Binance Pay, đã che bí mật) cho Chủ Gian Hàng.
+ * Returns Crypto Gateway configuration (NOWPayments / OxaPay / Binance Pay, secrets masked) for the Store Owner.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -91,7 +91,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store authentication required.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -132,7 +132,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình Crypto gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store Crypto configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -140,8 +140,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/seller/crypto
- * Chủ Gian Hàng cập nhật Provider, API Key, IPN Secret, Binance Public Key (AES-256-GCM Fail-Closed),
- * danh sách đồng tiền chấp nhận & kích hoạt DORMANT -> TRIAL ở lần lưu hợp lệ đầu tiên.
+ * Store Owner updates Provider, API Key, IPN Secret, and Binance Public Key (AES-256-GCM Fail-Closed),
+ * accepted coin list, and activates DORMANT -> TRIAL on the first valid save.
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -153,7 +153,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(storeAuth.code ? { code: storeAuth.code } : {}),
-          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cấu hình cổng Crypto.',
+          error: storeAuth.error || 'Only the store owner can configure the Crypto gateway.',
         }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
@@ -164,7 +164,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Thay đổi cấu hình cổng Crypto bắt buộc dùng phiên đăng nhập Web tương tác.',
+          error: 'Changing Crypto gateway settings requires an interactive web login session.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -175,7 +175,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'USER_API_KEY_FORBIDDEN',
-          error: 'Khóa API cá nhân không được phép thay đổi cấu hình cổng thanh toán Crypto. Vui lòng thao tác trên Web.',
+          error: 'Personal API keys are not permitted to modify Crypto payment gateway settings. Please use the web portal.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -214,7 +214,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_PAYOUT_RISK_BLOCKED',
-          error: 'Gian hàng đang bị chặn rủi ro hoặc khóa gian lận, không thể thay đổi cấu hình cổng Crypto.',
+          error: 'Store is risk-blocked or fraud-banned and cannot modify Crypto gateway settings.',
           error_en: 'Seller payout gateway changes are blocked due to fraud ban or BLOCKED risk tier.',
         }),
         { status: 403, headers: CORS_HEADERS }
@@ -226,7 +226,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để cấu hình cổng Crypto.',
+          error: expCheck.error || 'Store subscription has expired. Please renew to configure the Crypto gateway.',
           error_en: expCheck.error_en,
         }),
         { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -234,7 +234,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
     if (storeAuth.seller.status === 'SUSPENDED' || storeAuth.seller.status === 'REJECTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng đang bị khóa hoặc bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Store is suspended or rejected.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -306,7 +306,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let credentialsChanged = switchedProvider;
 
     if (provider === 'X402_DIRECT') {
-      // Xóa sạch secret của provider cũ khi chuyển sang X402_DIRECT (ISSUE-426)
+      // Clear previous provider secrets when switching to X402_DIRECT (ISSUE-426)
       apiKeyEncrypted = null;
       apiKeyPrefix = null;
       ipnSecretEncrypted = null;
@@ -318,7 +318,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_X402_WALLET',
-            error: 'Địa chỉ ví EVM X402_DIRECT không hợp lệ (yêu cầu dạng 0x + 40 ký tự hex).',
+            error: 'Invalid X402_DIRECT EVM wallet address (expected 0x followed by 40 hex characters).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -328,7 +328,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_X402_NETWORK',
-            error: 'Mạng X402_DIRECT chỉ hỗ trợ BASE_USDC, ARB_USDC hoặc BSC_USDT.',
+            error: 'X402_DIRECT network only supports BASE_USDC, ARB_USDC, or BSC_USDT.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -348,7 +348,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (rawApiKey) {
       if (rawApiKey.length < 6) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Crypto API Key quá ngắn (tối thiểu 6 ký tự).' }),
+          JSON.stringify({ success: false, error: 'Crypto API Key is too short (minimum 6 characters).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -360,7 +360,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (rawIpnSecret) {
       if (rawIpnSecret.length < 6) {
         return new Response(
-          JSON.stringify({ success: false, error: 'IPN Secret / API Secret quá ngắn (tối thiểu 6 ký tự).' }),
+          JSON.stringify({ success: false, error: 'IPN Secret / API Secret is too short (minimum 6 characters).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -383,7 +383,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'X402_INCOMPLETE_CONFIG',
-              error: 'Vui lòng nhập ví EVM (0x...) và chọn mạng BASE_USDC / ARB_USDC / BSC_USDT trước khi bật X402_DIRECT.',
+              error: 'Please enter an EVM wallet (0x...) and select BASE_USDC / ARB_USDC / BSC_USDT before enabling X402_DIRECT.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -391,13 +391,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       } else {
         if (!apiKeyEncrypted) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Vui lòng nhập API Key trước khi bật cổng Crypto.' }),
+            JSON.stringify({ success: false, error: 'Please enter an API Key before enabling the Crypto gateway.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
         if (provider === 'NOWPAYMENTS' && !ipnSecretEncrypted) {
           return new Response(
-            JSON.stringify({ success: false, error: 'NOWPayments yêu cầu IPN Secret Key trước khi kích hoạt.' }),
+            JSON.stringify({ success: false, error: 'NOWPayments requires an IPN Secret Key before activation.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -405,7 +405,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: 'Binance Pay yêu cầu đầy đủ API Key, API Secret và Binance Public Key (SPKI PEM).',
+              error: 'Binance Pay requires API Key, API Secret, and Binance Public Key (SPKI PEM).',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -514,7 +514,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình Cổng Crypto cho gian hàng.',
+        message: 'Crypto gateway configuration saved for the store.',
         config: serializeCryptoConfig(updatedCfg || null, sellerId, true),
         webhook_url: buildWebhookUrl(request, sellerId),
         eligibility: evaluateSellerCryptoEligibility({
@@ -533,7 +533,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình Crypto.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save Crypto configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

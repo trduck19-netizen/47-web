@@ -47,17 +47,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const userAiKeyHeader = extractUserAiKeyFromRequest(request);
     const token = userAiKeyHeader || authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    // Fast-path fail-closed: trả 401 ngay trước khi đụng vào D1 để chống bão tải & 504/500 trên /api/auth/me
+    // Fast-path fail-closed: return 401 immediately before touching D1 to prevent load storms & 504/500 on /api/auth/me
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu phiên đăng nhập hợp lệ (Bearer token).' }),
+        JSON.stringify({ success: false, message: 'Valid sign-in session required (Bearer token).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -71,7 +71,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SERVER_MISCONFIGURED',
-          message: 'Máy chủ chưa cấu hình JWT_SECRET, vui lòng liên hệ quản trị viên.',
+          message: 'Server is missing JWT_SECRET configuration; please contact an administrator.',
           error: confErr?.message,
         }),
         { status: 503, headers: CORS_HEADERS }
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không tồn tại hoặc đã hết hạn.' }),
+        JSON.stringify({ success: false, message: 'Session does not exist or has expired.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -109,15 +109,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       : null;
     const canViewWalletHistory = !isUserApiKeyCall || Boolean(apiWalletPerms?.payment_enabled && apiWalletPerms?.wallet_view);
 
-    // Nếu mật khẩu tài khoản vừa bị đổi / reset (session_token bị set NULL), yêu cầu đăng nhập lại bằng mật khẩu mới (chỉ áp dụng cho phiên Web)
+    // If account password was recently changed/reset (session_token set to NULL), require re-login with new password (web sessions only)
     if (!isUserApiKeyCall && (member.session_token === null || member.session_token === '')) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mật khẩu tài khoản đã được thay đổi. Vui lòng đăng nhập lại bằng mật khẩu mới.' }),
+        JSON.stringify({ success: false, message: 'Account password was changed. Please sign in again with your new password.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    // Tự động gia hạn và đồng bộ lại token nếu cần để đảm bảo phiên trên thiết bị này luôn hợp lệ (chỉ khi token hợp lệ và khớp)
+    // Automatically refresh and resync token if needed so the session on this device stays valid (only when token is valid and matches)
     let activeToken = token;
     if (valid && member.session_token !== token) {
       const renewedToken = await createSignedToken(member.id, signingSecret);
@@ -130,7 +130,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (member.status === 'BANNED') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản của bạn đã bị khóa.' }),
+        JSON.stringify({ success: false, message: 'Your account has been suspended.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -171,10 +171,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             cl.giveaway_id as campaign_id,
             cl.claimed_at,
             gc.code_content as code_value,
-            COALESCE(g.game_name, 'Sự Kiện') as game_name,
+            COALESCE(g.game_name, 'Event') as game_name,
             COALESCE(g.game_slug, '') as game_slug,
             COALESCE(g.game_icon_url, '') as game_icon_url,
-            COALESCE(g.rewards, g.title, 'Quà tặng sự kiện') as rewards
+            COALESCE(g.rewards, g.title, 'Event reward') as rewards
           FROM giveaway_claims cl
           JOIN giveaway_codes gc ON cl.code_id = gc.id
           LEFT JOIN giveaways g ON cl.giveaway_id = g.id
@@ -274,11 +274,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const userGiveawayClaims = (d1ClaimsRes?.results || []).map((r: any) => ({
       id: r.id,
       campaign_id: r.campaign_id,
-      game_name: r.game_name || 'Sự Kiện',
+      game_name: r.game_name || 'Event',
       game_slug: r.game_slug || '',
       game_icon_url: r.game_icon_url || '',
       code_value: r.code_value,
-      rewards: r.rewards || 'Quà tặng sự kiện',
+      rewards: r.rewards || 'Event reward',
       claimed_at: r.claimed_at,
     }));
 
@@ -349,14 +349,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SERVER_MISCONFIGURED',
-          message: 'Máy chủ chưa cấu hình JWT_SECRET, vui lòng liên hệ quản trị viên.',
+          message: 'Server is missing JWT_SECRET configuration; please contact an administrator.',
           error: err?.message || String(err),
         }),
         { status: 503, headers: CORS_HEADERS }
       );
     }
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi xác thực phiên trên Cloudflare Edge.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error verifying session on Cloudflare Edge.', error: String(err) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -368,7 +368,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -381,7 +381,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu phiên đăng nhập hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Valid sign-in session required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -394,14 +394,14 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       const { valid, userId: tokenUserId } = await verifyToken(token, [env.JWT_SECRET]);
       if (!valid || !tokenUserId) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.' }),
+          JSON.stringify({ success: false, message: 'Session is invalid or expired.' }),
           { status: 401, headers: CORS_HEADERS }
         );
       }
       member = await env.DB.prepare('SELECT * FROM members WHERE id = ? LIMIT 1').bind(tokenUserId).first<any>();
       if (member && isEdgeTokenRevoked(token, member.session_revoked_at, member.session_token)) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Phiên đăng nhập đã bị thu hồi hoặc không còn hiệu lực. Vui lòng đăng nhập lại.' }),
+          JSON.stringify({ success: false, message: 'Session has been revoked or is no longer valid. Please sign in again.' }),
           { status: 401, headers: CORS_HEADERS }
         );
       }
@@ -409,22 +409,22 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản không tồn tại hoặc phiên đã hết hạn.' }),
+        JSON.stringify({ success: false, message: 'Account does not exist or session has expired.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    // Ép kiểm tra thu hồi phiên như handler GET (chỉ áp dụng cho phiên Web, không áp dụng cho Khóa API cá nhân hợp lệ)
+    // Enforce session revocation check matching GET handler (web sessions only; exempts valid Personal API keys)
     if (!isUserApiKey && (!member.session_token || member.session_token !== token)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập đã bị thu hồi hoặc không còn hiệu lực. Vui lòng đăng nhập lại.' }),
+        JSON.stringify({ success: false, message: 'Session has been revoked or is no longer valid. Please sign in again.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
     if (member.status === 'BANNED') {
       return new Response(
-        JSON.stringify({ success: false, message: 'Tài khoản của bạn đã bị khóa.' }),
+        JSON.stringify({ success: false, message: 'Your account has been suspended.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -432,13 +432,13 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     const body: any = await request.json().catch(() => ({}));
     const { displayName, avatar_url, phone, oldPassword, newPassword } = body;
 
-    // HARD-BLOCK BẢO MẬT: Khóa API cá nhân TUYỆT ĐỐI KHÔNG được đổi mật khẩu hoặc email tài khoản
+    // SECURITY HARD-BLOCK: Personal API keys MUST NEVER change account password or email
     if (isUserApiKey && (newPassword !== undefined || oldPassword !== undefined || body.email !== undefined)) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_OPERATION',
-          message: 'Khóa API cá nhân bị chặn vĩnh viễn thao tác đổi mật khẩu hoặc đổi email tài khoản.',
+          message: 'Personal API keys are permanently blocked from changing account password or email.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -468,7 +468,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
             JSON.stringify({
               success: false,
               code: 'INVALID_AVATAR_URL',
-              message: 'Đường dẫn ảnh đại diện chỉ chấp nhận https://, http:// hoặc đường dẫn nội bộ /.',
+              message: 'Avatar URL only accepts https://, http://, or relative paths starting with /.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -491,7 +491,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       const cleanNewPassword = newPassword.trim();
       if (cleanNewPassword.length < 8) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Mật khẩu mới phải có ít nhất 8 ký tự.' }),
+          JSON.stringify({ success: false, message: 'New password must be at least 8 characters long.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -501,7 +501,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Hệ thống bảo mật chưa sẵn sàng (Thiếu cấu hình pepper bảo mật). Vui lòng liên hệ quản trị viên.',
+            message: 'Security system is not ready (missing password pepper configuration). Please contact an administrator.',
           }),
           { status: 500, headers: CORS_HEADERS }
         );
@@ -511,7 +511,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       if (hasLocalPassword(member.password_hash)) {
         if (!oldPassword) {
           return new Response(
-            JSON.stringify({ success: false, message: 'Vui lòng nhập mật khẩu hiện tại để đổi mật khẩu mới.' }),
+            JSON.stringify({ success: false, message: 'Please enter your current password to set a new password.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -551,16 +551,16 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
         if (!isOldPassMatch) {
           return new Response(
-            JSON.stringify({ success: false, message: 'Mật khẩu hiện tại không chính xác.' }),
+            JSON.stringify({ success: false, message: 'Current password is incorrect.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
       }
 
-      // Sinh salt an toàn bằng WebCrypto (fail-closed, 0% Math.random)
+      // Generate cryptographic salt via WebCrypto (fail-closed, zero Math.random)
       if (typeof crypto === 'undefined' || !crypto.getRandomValues) {
         return new Response(
-          JSON.stringify({ success: false, message: 'WebCrypto không khả dụng để sinh salt an toàn.' }),
+          JSON.stringify({ success: false, message: 'WebCrypto is unavailable to generate a secure salt.' }),
           { status: 500, headers: CORS_HEADERS }
         );
       }
@@ -573,7 +573,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       isPasswordChanged = true;
     }
 
-    // Execute update in D1 (thu hồi toàn bộ session_token = NULL & đặt session_revoked_at nếu đổi mật khẩu)
+    // Execute update in D1 (revoke all sessions by setting session_token = NULL & session_revoked_at on password change)
     const revokedAtMs = Date.now();
     try {
       await env.DB.prepare(`
@@ -626,7 +626,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
     if (isPasswordChanged) {
-      // Thu hồi đồng bộ toàn bộ Personal User AI API Keys & Passkeys khi đổi mật khẩu
+      // Synchronously revoke all Personal User AI API Keys & Passkeys on password change
       await env.DB.prepare(`
         UPDATE user_ai_api_keys
         SET is_active = 0, revoked_at = COALESCE(revoked_at, datetime('now'))
@@ -647,14 +647,14 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
         member.email,
         member.id,
         clientIp,
-        JSON.stringify({ note: 'Đổi mật khẩu thành công, toàn bộ phiên cũ đã được thu hồi' })
+        JSON.stringify({ note: 'Password changed successfully; all previous sessions have been revoked' })
       ).run().catch(() => {});
 
       return new Response(
         JSON.stringify({
           success: true,
           passwordChanged: true,
-          message: 'Đổi mật khẩu thành công! Toàn bộ phiên đăng nhập cũ đã được thu hồi. Vui lòng đăng nhập lại bằng mật khẩu mới.',
+          message: 'Password changed successfully! All previous sign-in sessions have been revoked. Please sign in again with your new password.',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -688,14 +688,14 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Cập nhật thông tin nhân vật thành công!',
+        message: 'Profile updated successfully!',
         user: updatedUser,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: 'Lỗi cập nhật hồ sơ.', error: String(err) }),
+      JSON.stringify({ success: false, message: 'Error updating profile.', error: String(err) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

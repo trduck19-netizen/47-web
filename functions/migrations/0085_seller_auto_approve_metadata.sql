@@ -1,5 +1,5 @@
 -- ============================================================================
--- Migration 0085: Seller Auto-Approve Metadata (Nhóm 1 — 11/12/2026)
+-- Migration 0085: Seller Auto-Approve Metadata (Group 1 — 11/12/2026)
 -- - Adds nullable audit metadata columns on `sellers`:
 --   * approval_mode ('AUTO' | 'MANUAL' | NULL)
 --   * auto_approved_at (ISO-8601 timestamp | NULL)

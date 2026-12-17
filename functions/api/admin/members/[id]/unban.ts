@@ -55,7 +55,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing member ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -69,7 +69,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Member "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -85,7 +85,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_ADMIN_TARGET',
-          error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền mở khóa tài khoản ADMIN / SUPER_ADMIN.',
+          error: 'Only SUPER_ADMIN or an ADMIN_FULL key may unban ADMIN / SUPER_ADMIN accounts.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -108,7 +108,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã mở khóa tài khoản thành viên "${member.display_name || member.username}".`,
+        message: `Unbanned member account "${member.display_name || member.username}".`,
         member: {
           id: member.id,
           username: member.username,
@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi mở khóa tài khoản: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while unbanning account: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

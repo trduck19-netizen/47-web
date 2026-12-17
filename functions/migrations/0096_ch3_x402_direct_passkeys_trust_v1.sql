@@ -1,5 +1,5 @@
--- Migration 0096: Chặng 3 — X402_DIRECT P2P Crypto, Personal API min_seller_trust_score & Passkeys WebAuthn
--- Tuân thủ ISSUE-410: tách toàn bộ CREATE INDEX / CREATE UNIQUE INDEX sau ALTER TABLE / CREATE TABLE.
+-- Migration 0096: Phase 3 — X402_DIRECT P2P Crypto, Personal API min_seller_trust_score & Passkeys WebAuthn
+-- Follows ISSUE-410: keep all CREATE INDEX / CREATE UNIQUE INDEX statements separate after ALTER TABLE / CREATE TABLE.
 
 ALTER TABLE seller_crypto_config ADD COLUMN x402_wallet_address TEXT DEFAULT NULL;
 ALTER TABLE seller_crypto_config ADD COLUMN x402_network TEXT DEFAULT NULL;

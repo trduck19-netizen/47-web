@@ -36,7 +36,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -47,7 +47,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MIGRATION_0089_REQUIRED',
-          error: 'CSDL chưa áp dụng Migration 0089 cho tính năng hạn mức & thời hạn gian hàng.',
+          error: 'Database has not applied Migration 0089 for seller quota & expiration features.',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -61,7 +61,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -79,7 +79,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         const parsed = Number(body.max_products_override);
         if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100000) {
           return new Response(
-            JSON.stringify({ success: false, code: 'INVALID_PRODUCTS_OVERRIDE', error: 'Hạn mức sản phẩm ghi đè phải là số >= 0 (0 = không giới hạn) hoặc để trống.' }),
+            JSON.stringify({ success: false, code: 'INVALID_PRODUCTS_OVERRIDE', error: 'Product quota override must be a number >= 0 (0 = unlimited) or left empty.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -96,7 +96,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         const parsed = Number(body.max_images_per_product_override);
         if (!Number.isFinite(parsed) || parsed < 1 || parsed > 10) {
           return new Response(
-            JSON.stringify({ success: false, code: 'INVALID_IMAGES_OVERRIDE', error: 'Hạn mức ảnh ghi đè phải từ 1 đến 10 hoặc để trống.' }),
+            JSON.stringify({ success: false, code: 'INVALID_IMAGES_OVERRIDE', error: 'Image quota override must be between 1 and 10 or left empty.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -126,7 +126,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SELLER_SUSPENDED_OR_REJECTED',
-            error: 'Vui lòng mở khóa gian hàng trước khi đặt trạng thái Hoạt động vĩnh viễn.',
+            error: 'Please unsuspend the store before setting it to Permanent Active status.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -137,7 +137,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const days = Number(body.extend_days);
       if (!Number.isFinite(days) || days === 0 || Math.abs(days) > 3650) {
         return new Response(
-          JSON.stringify({ success: false, code: 'INVALID_EXTEND_DAYS', error: 'Số ngày cộng thêm phải khác 0 và không vượt quá 3650 ngày.' }),
+          JSON.stringify({ success: false, code: 'INVALID_EXTEND_DAYS', error: 'Extension days must be non-zero and not exceed 3650 days.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -158,7 +158,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         const parsedMs = Date.parse(String(body.expires_at));
         if (!Number.isFinite(parsedMs)) {
           return new Response(
-            JSON.stringify({ success: false, code: 'INVALID_EXPIRES_AT', error: 'Định dạng ngày hết hạn expires_at không hợp lệ.' }),
+            JSON.stringify({ success: false, code: 'INVALID_EXPIRES_AT', error: 'Invalid expires_at date format.' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -231,7 +231,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật hạn mức & thời hạn cho gian hàng "${seller.name}".`,
+        message: `Updated quotas & expiration for store "${seller.name}".`,
         seller: updatedSeller,
         effective_quotas: resolveSellerEffectiveQuotas(
           updatedSeller,
@@ -244,7 +244,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi cập nhật hạn mức gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to update store quotas.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

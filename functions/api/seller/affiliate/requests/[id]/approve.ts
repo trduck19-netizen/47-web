@@ -16,21 +16,21 @@ export async function onRequestOptions() {
 
 /**
  * POST /api/seller/affiliate/requests/:id/approve
- * NCC phê duyệt yêu cầu liên kết bán lại -> Sinh khóa cặp wcg_shop_<32 hex> (Nhóm 1)
- * Khóa thô chỉ hiển thị DUY NHẤT 1 lần, D1 chỉ lưu hash SHA-256
+ * Supplier approves a resale partnership request -> generates pair key wcg_shop_<32 hex> (Group 1)
+ * Raw key is shown EXACTLY ONCE; D1 stores only the SHA-256 hash
  */
 export async function onRequestPost(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const supplier = auth.seller;
@@ -50,16 +50,16 @@ export async function onRequestPost(context: { request: Request; params: any; en
       .first<any>();
 
     if (!reqRecord) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy yêu cầu liên kết này.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Partnership request not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (reqRecord.supplier_seller_id !== supplier.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền duyệt yêu cầu liên kết của gian hàng khác.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You do not have permission to approve another store partnership request.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     const mConfig = await getMarketplaceConfig(env.DB);
     if (!mConfig.affiliate_enabled) {
-      return new Response(JSON.stringify({ success: false, error: 'Tính năng bán lại liên gian hàng hiện đang tạm tắt bởi Quản trị viên.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Inter-shop affiliate resale is currently disabled by an Administrator.', code: 'AFFILIATE_DISABLED' }), { status: 403, headers: CORS_HEADERS });
     }
 
     if (reqRecord.status === 'APPROVED') {
@@ -67,7 +67,7 @@ export async function onRequestPost(context: { request: Request; params: any; en
         success: true,
         status: 'APPROVED',
         requires_admin_approval: false,
-        message: `Liên kết với gian hàng ${reqRecord.reseller_name} đã được kích hoạt trước đó.`,
+        message: `Partnership with store ${reqRecord.reseller_name} is already active.`,
         partnership_id: requestId,
         reseller_name: reqRecord.reseller_name,
         key_prefix: reqRecord.api_key_prefix || '',
@@ -78,7 +78,7 @@ export async function onRequestPost(context: { request: Request; params: any; en
       return new Response(JSON.stringify({
         success: false,
         code: 'AWAITING_ADMIN_APPROVAL',
-        error: 'Yêu cầu này đã được NCC đồng ý và đang chờ Quản trị viên phê duyệt.',
+        error: 'This request has already been approved by the Supplier and is awaiting Administrator approval.',
       }), { status: 400, headers: CORS_HEADERS });
     }
 
@@ -86,11 +86,11 @@ export async function onRequestPost(context: { request: Request; params: any; en
       return new Response(JSON.stringify({
         success: false,
         code: 'INVALID_PARTNERSHIP_STATUS',
-        error: `Không thể duyệt yêu cầu đang ở trạng thái ${reqRecord.status}. Gian hàng bán lại cần gửi yêu cầu liên kết mới.`,
+        error: `Cannot approve request in status ${reqRecord.status}. The reseller store must submit a new request.`,
       }), { status: 400, headers: CORS_HEADERS });
     }
 
-    // Nếu Admin bật bắt buộc duyệt (mặc định true): chuyển sang PENDING_ADMIN, chưa sinh Pair Key cho tới khi Admin duyệt
+    // If Admin approval is required (default true): move to PENDING_ADMIN and defer Pair Key generation until Admin approves
     if (mConfig.affiliate_require_admin_approval) {
       await env.DB
         .prepare(`
@@ -106,26 +106,26 @@ export async function onRequestPost(context: { request: Request; params: any; en
         success: true,
         status: 'PENDING_ADMIN',
         requires_admin_approval: true,
-        message: `Đã xác nhận đồng ý hợp tác với ${reqRecord.reseller_name}. Yêu cầu đã chuyển sang trạng thái chờ Quản trị viên phê duyệt kích hoạt.`,
+        message: `Partnership with ${reqRecord.reseller_name} confirmed. The request is now awaiting Administrator activation.`,
         partnership_id: requestId,
         reseller_name: reqRecord.reseller_name,
         key_prefix: '',
       }), { status: 200, headers: CORS_HEADERS });
     }
 
-    // Sinh cặp khóa API chuyên dụng và kích hoạt APPROVED qua helper dùng chung
+    // Generate dedicated pair API key and activate APPROVED via shared helper
     const { keyPrefix } = await approvePartnershipAndIssueKey(env.DB, requestId);
 
     return new Response(JSON.stringify({
       success: true,
       status: 'APPROVED',
       requires_admin_approval: false,
-      message: `Đã phê duyệt liên kết cho gian hàng ${reqRecord.reseller_name}.`,
+      message: `Partnership approved for store ${reqRecord.reseller_name}.`,
       partnership_id: requestId,
       reseller_name: reqRecord.reseller_name,
       key_prefix: keyPrefix,
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi phê duyệt yêu cầu.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to approve partnership request.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

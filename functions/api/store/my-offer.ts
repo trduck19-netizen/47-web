@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -95,7 +95,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // Nếu chưa đăng nhập hoặc token không hợp lệ, trả về offers ở trạng thái 'login_required' để client hiển thị huy hiệu ưu đãi
+    // If not signed in or token is invalid, return offers with 'login_required' status so client displays the promo badge
     if (!member) {
       const anonymousOffers: Record<string, any> = {};
       for (const prod of productRows) {
@@ -162,7 +162,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             max_original_price: fpConfig.max_original_price,
             require_verified_email: fpConfig.require_verified_email,
           },
-          message: 'Đăng nhập để nhận ưu đãi mua lần đầu',
+          message: 'Sign in to claim your first-purchase discount',
           offers: anonymousOffers,
         }),
         { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } }
@@ -280,7 +280,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: 'Lỗi kiểm tra ưu đãi: ' + (err?.message || 'Không xác định'),
+        message: 'Error checking offer: ' + (err?.message || 'Unknown error'),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

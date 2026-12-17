@@ -33,12 +33,12 @@ async function authenticateAdmin(request: Request, env: Env): Promise<{ authoriz
   if (adminCheck.authorized) {
     return { authorized: true };
   }
-  return { authorized: false, error: adminCheck.error || 'Unauthorized: Yêu cầu khóa quản trị hợp lệ.' };
+  return { authorized: false, error: adminCheck.error || 'Unauthorized: Valid administrator key required.' };
 }
 
 /**
  * GET /api/admin/store/first-purchase
- * Danh sách toàn bộ gói cửa hàng kèm 3 cờ: first_purchase_enabled, first_purchase_price, first_purchase_max_price
+ * List all store packages with 3 flags: first_purchase_enabled, first_purchase_price, first_purchase_max_price
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -46,7 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cơ sở dữ liệu Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -90,7 +90,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ khi lấy danh sách ưu đãi gói cửa hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Server error while fetching store package first-purchase offers.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -98,7 +98,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/store/first-purchase/:id
- * Cập nhật 3 cờ của 1 gói cửa hàng: first_purchase_enabled, first_purchase_price, first_purchase_max_price
+ * Update 3 first-purchase flags for a store package: first_purchase_enabled, first_purchase_price, first_purchase_max_price
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -106,7 +106,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Cơ sở dữ liệu Cloudflare D1 chưa được kích hoạt.' }),
+        JSON.stringify({ success: false, error: 'Cloudflare D1 database is not enabled.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -134,7 +134,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã gói cửa hàng (id).' }),
+        JSON.stringify({ success: false, error: 'Missing store package ID (id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -144,7 +144,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Dữ liệu yêu cầu không hợp lệ (JSON format required).' }),
+        JSON.stringify({ success: false, error: 'Invalid request payload (JSON format required).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -155,7 +155,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy gói cửa hàng có mã "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Store package with ID "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -246,14 +246,14 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã cập nhật ưu đãi mua lần đầu cho gói "${updatedRecord.title}".`,
+        message: `Updated first-purchase offer for package "${updatedRecord.title}".`,
         product: resultProduct,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ khi cập nhật ưu đãi gói cửa hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Server error while updating store package first-purchase offer.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

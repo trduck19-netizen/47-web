@@ -1,5 +1,5 @@
 /**
- * Web Push PWA Service — RFC 8291 (aes128gcm ECDH P-256 + HKDF-SHA-256) & VAPID ES256 (Chặng 7 Pha B — Đợt 7.4)
+ * Web Push PWA Service — RFC 8291 (aes128gcm ECDH P-256 + HKDF-SHA-256) & VAPID ES256 (Phase 7 Part B — Wave 7.4)
  *
  * Security & Architecture invariants:
  * - Zero external npm dependencies (100% pure Web Crypto API).

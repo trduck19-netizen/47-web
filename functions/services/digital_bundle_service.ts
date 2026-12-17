@@ -172,10 +172,10 @@ async function validateBundleItemsOwnership(
   normalized?: Array<{ product_id: string; variant_key: string; max_qty_per_bundle: number; sort_order: number }>;
 }> {
   if (!Array.isArray(items) || items.length < 2) {
-    return { ok: false, code: 'BUNDLE_TOO_FEW_ITEMS', error: 'Combo cần tối thiểu 2 SKU hợp lệ trong cùng gian hàng.' };
+    return { ok: false, code: 'BUNDLE_TOO_FEW_ITEMS', error: 'A bundle requires at least 2 valid SKUs from the same shop.' };
   }
   if (items.length > 30) {
-    return { ok: false, code: 'BUNDLE_TOO_MANY_ITEMS', error: 'Mỗi combo tối đa 30 SKU.' };
+    return { ok: false, code: 'BUNDLE_TOO_MANY_ITEMS', error: 'A bundle can contain at most 30 SKUs.' };
   }
 
   const seenKeys = new Set<string>();
@@ -188,14 +188,14 @@ async function validateBundleItemsOwnership(
     const variantKey = cleanText(raw.variant_key || 'default', 80) || 'default';
     const maxQty = Math.max(1, Math.min(5, Math.round(Number(raw.max_qty_per_bundle || 1))));
     if (!productId) {
-      return { ok: false, code: 'BUNDLE_INVALID_SKU', error: `Mục thứ ${i + 1} thiếu product_id.` };
+      return { ok: false, code: 'BUNDLE_INVALID_SKU', error: `Item #${i + 1} is missing product_id.` };
     }
     const dedupKey = `${productId}::${variantKey.toLowerCase()}`;
     if (seenKeys.has(dedupKey)) {
       return {
         ok: false,
         code: 'BUNDLE_DUPLICATE_SKU',
-        error: `SKU "${productId}" (${variantKey}) bị trùng lặp trong danh sách combo.`,
+        error: `SKU "${productId}" (${variantKey}) is duplicated in the bundle list.`,
       };
     }
     seenKeys.add(dedupKey);
@@ -235,27 +235,27 @@ async function validateBundleItemsOwnership(
     }
 
     if (!prodRow || prodRow.deleted_at) {
-      return { ok: false, code: 'BUNDLE_SKU_NOT_FOUND', error: `Không tìm thấy sản phẩm "${productId}".` };
+      return { ok: false, code: 'BUNDLE_SKU_NOT_FOUND', error: `Product "${productId}" not found.` };
     }
     if (String(prodRow.seller_id) !== sellerId) {
       return {
         ok: false,
         code: 'BUNDLE_CROSS_SHOP_NOT_ALLOWED',
-        error: `Sản phẩm "${productId}" không thuộc gian hàng của bạn (đợt đầu chỉ hỗ trợ combo cùng 1 gian hàng).`,
+        error: `Product "${productId}" does not belong to your shop (only single-shop bundles are supported).`,
       };
     }
     if (Number(prodRow.is_affiliate || 0) === 1 || Boolean(prodRow.origin_product_id)) {
       return {
         ok: false,
         code: 'BUNDLE_AFFILIATE_FORBIDDEN',
-        error: `Sản phẩm bán lại liên shop "${productId}" không được phép đưa vào Combo/Bundle.`,
+        error: `Cross-shop affiliate product "${productId}" cannot be included in a bundle.`,
       };
     }
     if ((String(prodRow.status || '') !== 'APPROVED' && String(prodRow.status || '') !== 'ACTIVE') || Number(prodRow.is_paused || 0) === 1) {
-      return { ok: false, code: 'BUNDLE_SKU_INACTIVE', error: `Sản phẩm "${productId}" chưa được duyệt bán hoặc đang tạm dừng.` };
+      return { ok: false, code: 'BUNDLE_SKU_INACTIVE', error: `Product "${productId}" is not approved for sale or is currently paused.` };
     }
     if (String(prodRow.product_type || 'digital') === 'physical') {
-      return { ok: false, code: 'BUNDLE_SKU_NOT_ELIGIBLE', error: `Sản phẩm vật lý "${productId}" không hỗ trợ combo hàng số.` };
+      return { ok: false, code: 'BUNDLE_SKU_NOT_ELIGIBLE', error: `Physical product "${productId}" is not eligible for digital bundles.` };
     }
     const deliveryMode = String(prodRow.delivery_mode || 'INVENTORY').toUpperCase();
     const fulfillMode = String(prodRow.fulfillment_mode || 'AUTO_VAULT').toUpperCase();
@@ -273,14 +273,14 @@ async function validateBundleItemsOwnership(
       return {
         ok: false,
         code: 'BUNDLE_SKU_NOT_ELIGIBLE',
-        error: `Sản phẩm "${productId}" (${deliveryMode}/${fulfillMode}) không hỗ trợ combo hàng số tự động (chỉ hỗ trợ INVENTORY, R2_FILE, REMOTE_MCP).`,
+        error: `Product "${productId}" (${deliveryMode}/${fulfillMode}) is not eligible for automated digital bundles (only INVENTORY, R2_FILE, REMOTE_MCP are supported).`,
       };
     }
     if (billingModeUpper !== 'ONE_TIME' && billingHours < 24) {
       return {
         ok: false,
         code: 'BUNDLE_HOURLY_LEASE_FORBIDDEN',
-        error: `Sản phẩm thuê tự gia hạn dưới 24 giờ ("${productId}") không được gộp vào combo.`,
+        error: `Auto-renewing sub-24h rental product ("${productId}") cannot be included in a bundle.`,
       };
     }
 
@@ -292,7 +292,7 @@ async function validateBundleItemsOwnership(
     return {
       ok: false,
       code: 'BUNDLE_PICK_COUNT_EXCEEDS_ITEMS',
-      error: `Số món cần chọn (${requiredPickCount}) lớn hơn tổng số lượng tối đa có thể chọn (${maxTotalPickable}).`,
+      error: `Required pick count (${requiredPickCount}) exceeds maximum selectable quantity (${maxTotalPickable}).`,
     };
   }
 
@@ -351,23 +351,23 @@ export async function createSellerDigitalBundle(
   const titleVi = cleanText(payload.title_vi, 120);
   const titleEn = cleanText(payload.title_en || titleVi, 120);
   if (!titleVi) {
-    return { ok: false, status: 400, code: 'MISSING_TITLE', error: 'Vui lòng nhập tên chương trình combo.' };
+    return { ok: false, status: 400, code: 'MISSING_TITLE', error: 'Please enter a bundle title.' };
   }
   const requiredPickCount = Math.round(Number(payload.required_pick_count || 3));
   if (requiredPickCount < 2 || requiredPickCount > 10) {
-    return { ok: false, status: 400, code: 'INVALID_PICK_COUNT', error: 'Số món cần chọn phải từ 2 đến 10.' };
+    return { ok: false, status: 400, code: 'INVALID_PICK_COUNT', error: 'Required pick count must be between 2 and 10.' };
   }
   const rawDiscType = String(payload.discount_type || 'PERCENT').toUpperCase();
   if (!['PERCENT', 'FIXED_CORE', 'FIXED_BUNDLE_PRICE'].includes(rawDiscType)) {
-    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_TYPE', error: 'Loại giảm giá combo không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_TYPE', error: 'Invalid bundle discount type.' };
   }
   const discountType = rawDiscType as BundleDiscountType;
   const discountValue = Math.round(Number(payload.discount_value || 0));
   if (discountType === 'PERCENT' && (discountValue < 1 || discountValue > 90)) {
-    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Phần trăm giảm combo phải từ 1% đến 90%.' };
+    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Bundle discount percentage must be between 1% and 90%.' };
   }
   if (discountType !== 'PERCENT' && discountValue <= 0) {
-    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Giá trị giảm/giá combo phải lớn hơn 0 Core.' };
+    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Bundle discount value / fixed price must be greater than 0 Core.' };
   }
 
   const itemsCheck = await validateBundleItemsOwnership(db, sellerId, payload.items as any[], requiredPickCount);
@@ -447,12 +447,12 @@ export async function updateSellerDigitalBundle(
     .bind(cleanText(campaignId, 100), sellerId)
     .first<any>();
   if (!existing) {
-    return { ok: false, status: 404, code: 'BUNDLE_NOT_FOUND', error: 'Không tìm thấy chương trình combo.' };
+    return { ok: false, status: 404, code: 'BUNDLE_NOT_FOUND', error: 'Bundle not found.' };
   }
 
   const nextStatus = payload.status !== undefined ? String(payload.status).toUpperCase() : String(existing.status);
   if (!['DRAFT', 'ACTIVE', 'PAUSED', 'ENDED'].includes(nextStatus)) {
-    return { ok: false, status: 400, code: 'INVALID_STATUS', error: 'Trạng thái combo không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_STATUS', error: 'Invalid bundle status.' };
   }
 
   const isOnlyStopping = (nextStatus === 'PAUSED' || nextStatus === 'ENDED') && payload.items === undefined && payload.discount_value === undefined;
@@ -466,23 +466,23 @@ export async function updateSellerDigitalBundle(
   const requiredPickCount =
     payload.required_pick_count !== undefined ? Math.round(Number(payload.required_pick_count)) : Number(existing.required_pick_count);
   if (requiredPickCount < 2 || requiredPickCount > 10) {
-    return { ok: false, status: 400, code: 'INVALID_PICK_COUNT', error: 'Số món cần chọn phải từ 2 đến 10.' };
+    return { ok: false, status: 400, code: 'INVALID_PICK_COUNT', error: 'Required pick count must be between 2 and 10.' };
   }
 
   const discountType = (
     payload.discount_type !== undefined ? String(payload.discount_type).toUpperCase() : String(existing.discount_type)
   ) as BundleDiscountType;
   if (!['PERCENT', 'FIXED_CORE', 'FIXED_BUNDLE_PRICE'].includes(discountType)) {
-    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_TYPE', error: 'Loại giảm giá không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_TYPE', error: 'Invalid discount type.' };
   }
 
   const discountValue =
     payload.discount_value !== undefined ? Math.round(Number(payload.discount_value)) : Number(existing.discount_value);
   if (discountType === 'PERCENT' && (discountValue < 1 || discountValue > 90)) {
-    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Phần trăm giảm phải từ 1% đến 90%.' };
+    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Discount percentage must be between 1% and 90%.' };
   }
   if (discountType !== 'PERCENT' && discountValue <= 0) {
-    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Giá trị giảm/giá combo phải > 0.' };
+    return { ok: false, status: 400, code: 'INVALID_DISCOUNT_VALUE', error: 'Bundle discount value / fixed price must be > 0.' };
   }
 
   let normalizedItems: Array<{ product_id: string; variant_key: string; max_qty_per_bundle: number; sort_order: number }> | null = null;
@@ -703,12 +703,12 @@ export async function createDigitalBundleQuote(
     .first<any>();
 
   if (!camp) {
-    return { ok: false, status: 404, code: 'BUNDLE_NOT_FOUND', error: 'Không tìm thấy chương trình combo.' };
+    return { ok: false, status: 404, code: 'BUNDLE_NOT_FOUND', error: 'Bundle not found.' };
   }
   const riskMap = await loadShopRiskTierMap(db, [String(camp.seller_id)]);
   const riskTier = riskMap.get(String(camp.seller_id)) || 'SAFE';
   if (String(camp.status) !== 'ACTIVE') {
-    return { ok: false, status: 400, code: 'BUNDLE_INACTIVE', error: 'Chương trình combo hiện không mở bán.' };
+    return { ok: false, status: 400, code: 'BUNDLE_INACTIVE', error: 'This bundle is not currently active.' };
   }
   if (
     camp.seller_deleted_at ||
@@ -716,19 +716,19 @@ export async function createDigitalBundleQuote(
     Number(camp.is_vacation || 0) === 1 ||
     riskTier === 'BLOCKED'
   ) {
-    return { ok: false, status: 403, code: 'SHOP_UNAVAILABLE', error: 'Gian hàng hiện tạm khóa giao dịch.' };
+    return { ok: false, status: 403, code: 'SHOP_UNAVAILABLE', error: 'This shop is currently paused for transactions.' };
   }
   if (String(camp.owner_member_id || '') === params.buyerId) {
-    return { ok: false, status: 400, code: 'SELF_PURCHASE_BLOCKED', error: 'Bạn không thể tự mua combo của chính gian hàng mình.' };
+    return { ok: false, status: 400, code: 'SELF_PURCHASE_BLOCKED', error: 'You cannot purchase a bundle from your own shop.' };
   }
   if (camp.starts_at && String(camp.starts_at) > nowIso) {
-    return { ok: false, status: 400, code: 'BUNDLE_NOT_STARTED', error: 'Chương trình combo chưa đến thời gian mở bán.' };
+    return { ok: false, status: 400, code: 'BUNDLE_NOT_STARTED', error: 'This bundle campaign has not started yet.' };
   }
   if (camp.ends_at && String(camp.ends_at) < nowIso) {
-    return { ok: false, status: 400, code: 'BUNDLE_ENDED', error: 'Chương trình combo đã hết hạn.' };
+    return { ok: false, status: 400, code: 'BUNDLE_ENDED', error: 'This bundle campaign has ended.' };
   }
   if (camp.total_quota !== null && Number(camp.used_count || 0) >= Number(camp.total_quota)) {
-    return { ok: false, status: 409, code: 'BUNDLE_QUOTA_EXHAUSTED', error: 'Chương trình combo đã hết lượt ưu đãi.' };
+    return { ok: false, status: 409, code: 'BUNDLE_QUOTA_EXHAUSTED', error: 'This bundle campaign has reached its redemption quota.' };
   }
 
   const buyerUsage = await db
@@ -744,14 +744,14 @@ export async function createDigitalBundleQuote(
       ok: false,
       status: 409,
       code: 'BUNDLE_BUYER_LIMIT_REACHED',
-      error: `Bạn đã đạt giới hạn tối đa ${maxPerBuyer} lượt mua cho combo này.`,
+      error: `You have reached the maximum limit of ${maxPerBuyer} purchases for this bundle.`,
       error_en: `You have reached the maximum of ${maxPerBuyer} purchase(s) for this bundle.`,
     };
   }
 
   const selections = Array.isArray(params.selections) ? params.selections : [];
   if (selections.length === 0) {
-    return { ok: false, status: 400, code: 'EMPTY_SELECTIONS', error: 'Vui lòng chọn đủ số món cho combo.' };
+    return { ok: false, status: 400, code: 'EMPTY_SELECTIONS', error: 'Please select the required items for this bundle.' };
   }
 
   const mergedMap = new Map<string, { product_id: string; variant_key: string; quantity: number }>();
@@ -760,7 +760,7 @@ export async function createDigitalBundleQuote(
     const vkey = cleanText(s?.variant_key || 'default', 80) || 'default';
     const qty = Math.round(Number(s?.quantity || 1));
     if (!pid || qty <= 0) {
-      return { ok: false, status: 400, code: 'INVALID_SELECTION', error: 'Danh sách món chọn không hợp lệ.' };
+      return { ok: false, status: 400, code: 'INVALID_SELECTION', error: 'Invalid bundle item selection.' };
     }
     const key = `${pid}::${vkey.toLowerCase()}`;
     const prev = mergedMap.get(key);
@@ -776,7 +776,7 @@ export async function createDigitalBundleQuote(
       ok: false,
       status: 400,
       code: 'BUNDLE_PICK_COUNT_MISMATCH',
-      error: `Combo yêu cầu chọn đúng ${requiredPickCount} món (bạn đang chọn ${totalPicked}).`,
+      error: `This bundle requires selecting exactly ${requiredPickCount} items (you selected ${totalPicked}).`,
     };
   }
 
@@ -848,17 +848,17 @@ export async function createDigitalBundleQuote(
       Number(allowed.is_paused || 0) === 1 ||
       allowed.deleted_at
     ) {
-      return { ok: false, status: 400, code: 'BUNDLE_SKU_NOT_ELIGIBLE', error: `SKU "${sel.product_id}" không nằm trong combo hoặc đã ngừng bán.` };
+      return { ok: false, status: 400, code: 'BUNDLE_SKU_NOT_ELIGIBLE', error: `SKU "${sel.product_id}" is not part of this bundle or is no longer on sale.` };
     }
     if (Number(allowed.is_affiliate || 0) === 1 || Boolean(allowed.origin_product_id)) {
-      return { ok: false, status: 400, code: 'BUNDLE_AFFILIATE_FORBIDDEN', error: `Sản phẩm bán lại liên shop "${sel.product_id}" không được phép áp dụng giảm giá Combo/Bundle.` };
+      return { ok: false, status: 400, code: 'BUNDLE_AFFILIATE_FORBIDDEN', error: `Cross-shop affiliate product "${sel.product_id}" is not eligible for bundle discounts.` };
     }
     if (sel.quantity > Number(allowed.max_qty_per_bundle || 1)) {
       return {
         ok: false,
         status: 400,
         code: 'BUNDLE_MAX_QTY_EXCEEDED',
-        error: `Món "${allowed.product_title}" chỉ được chọn tối đa ${allowed.max_qty_per_bundle} trong combo này.`,
+        error: `Item "${allowed.product_title}" can be selected at most ${allowed.max_qty_per_bundle} time(s) in this bundle.`,
       };
     }
     const itemDMode = String(allowed.delivery_mode || 'INVENTORY').toUpperCase();
@@ -877,7 +877,7 @@ export async function createDigitalBundleQuote(
         ok: false,
         status: 409,
         code: 'BUNDLE_INSUFFICIENT_STOCK',
-        error: `Món "${allowed.product_title}" chỉ còn ${availStock} mã sẵn sàng trong kho (tổng số lượng cần cho sản phẩm này là ${aggProductQty}). Vui lòng chọn món khác.`,
+        error: `Item "${allowed.product_title}" only has ${availStock} code(s) available in stock (${aggProductQty} required). Please pick another item.`,
       };
     }
     linesForAlloc.push({
@@ -989,17 +989,17 @@ export async function validateDigitalBundleQuoteForOrder(
     .bind(quoteId)
     .first<any>();
   if (!quote) {
-    return { ok: false, status: 404, code: 'BUNDLE_QUOTE_NOT_FOUND', error: 'Không tìm thấy báo giá combo.' };
+    return { ok: false, status: 404, code: 'BUNDLE_QUOTE_NOT_FOUND', error: 'Bundle quote not found.' };
   }
   if (String(quote.buyer_member_id) !== params.buyerId) {
-    return { ok: false, status: 403, code: 'BUNDLE_QUOTE_FORBIDDEN', error: 'Báo giá combo này không thuộc tài khoản của bạn.' };
+    return { ok: false, status: 403, code: 'BUNDLE_QUOTE_FORBIDDEN', error: 'This bundle quote does not belong to your account.' };
   }
   if (String(quote.status) !== 'OPEN') {
     return {
       ok: false,
       status: 409,
       code: 'BUNDLE_QUOTE_ALREADY_USED',
-      error: `Báo giá combo đã ở trạng thái ${quote.status}. Vui lòng tạo báo giá mới.`,
+      error: `Bundle quote is already in ${quote.status} status. Please generate a new quote.`,
     };
   }
   if (String(quote.expires_at) <= nowIso) {
@@ -1012,7 +1012,7 @@ export async function validateDigitalBundleQuoteForOrder(
       ok: false,
       status: 409,
       code: 'BUNDLE_QUOTE_EXPIRED',
-      error: 'Báo giá combo đã hết hiệu lực. Vui lòng xem lại tổng tiền và tạo báo giá mới.',
+      error: 'Bundle quote has expired. Please review the total and generate a new quote.',
     };
   }
 
@@ -1045,7 +1045,7 @@ export async function validateDigitalBundleQuoteForOrder(
       ok: false,
       status: 409,
       code: 'BUNDLE_CAMPAIGN_UNAVAILABLE',
-      error: 'Chương trình combo đã tạm dừng, hết hạn hoặc hết lượt ưu đãi.',
+      error: 'This bundle campaign is paused, expired, or out of quota.',
       error_en: 'This bundle campaign is paused, expired, or out of quota.',
     };
   }
@@ -1064,7 +1064,7 @@ export async function validateDigitalBundleQuoteForOrder(
       ok: false,
       status: 409,
       code: 'BUNDLE_BUYER_LIMIT_REACHED',
-      error: `Bạn đã đạt giới hạn tối đa ${maxUsesPerBuyer} lượt mua cho combo này.`,
+      error: `You have reached the maximum limit of ${maxUsesPerBuyer} purchases for this bundle.`,
       error_en: `You have reached the maximum limit of ${maxUsesPerBuyer} purchase(s) for this bundle.`,
     };
   }
@@ -1075,7 +1075,7 @@ export async function validateDigitalBundleQuoteForOrder(
       ok: false,
       status: 400,
       code: 'BUNDLE_VOUCHER_STACKING_NOT_ALLOWED',
-      error: 'Combo tự chọn không áp dụng cộng dồn với mã giảm giá shop hoặc voucher sàn.',
+      error: 'Pick-your-own bundles cannot be stacked with shop or platform vouchers.',
     };
   }
 
@@ -1089,7 +1089,7 @@ export async function validateDigitalBundleQuoteForOrder(
       ok: false,
       status: 409,
       code: 'BUNDLE_QUOTE_STALE',
-      error: 'Chương trình combo vừa được người bán cập nhật. Vui lòng lấy báo giá mới trước khi đặt hàng.',
+      error: 'This bundle was recently updated by the seller. Please request a fresh quote before placing the order.',
     };
   }
 
@@ -1098,10 +1098,10 @@ export async function validateDigitalBundleQuoteForOrder(
     const parsed = JSON.parse(String(quote.items_json || '[]'));
     if (Array.isArray(parsed)) units = parsed;
   } catch {
-    return { ok: false, status: 400, code: 'BUNDLE_QUOTE_CORRUPT', error: 'Dữ liệu báo giá combo không hợp lệ.' };
+    return { ok: false, status: 400, code: 'BUNDLE_QUOTE_CORRUPT', error: 'Corrupted bundle quote payload.' };
   }
   if (units.length === 0) {
-    return { ok: false, status: 400, code: 'BUNDLE_QUOTE_EMPTY', error: 'Báo giá combo trống.' };
+    return { ok: false, status: 400, code: 'BUNDLE_QUOTE_EMPTY', error: 'Bundle quote is empty.' };
   }
 
   const uniqueProductIds = Array.from(new Set(units.map((u) => u.product_id)));
@@ -1135,7 +1135,7 @@ export async function validateDigitalBundleQuoteForOrder(
         ok: false,
         status: 409,
         code: 'BUNDLE_QUOTE_STALE',
-        error: `Sản phẩm "${u.product_title}" trong combo không còn mở bán. Vui lòng chọn lại combo.`,
+        error: `Product "${u.product_title}" in this bundle is no longer on sale. Please re-select the bundle.`,
       };
     }
     const livePrice = Math.round(Number(lp.price_core || 0));
@@ -1149,14 +1149,14 @@ export async function validateDigitalBundleQuoteForOrder(
         ok: false,
         status: 409,
         code: 'BUNDLE_QUOTE_STALE',
-        error: `Giá của "${u.product_title}" vừa thay đổi (${u.unit_price_core.toLocaleString('vi-VN')} → ${livePrice.toLocaleString('vi-VN')} Core). Vui lòng xác nhận báo giá mới.`,
+        error: `Price of "${u.product_title}" changed (${u.unit_price_core.toLocaleString('en-US')} -> ${livePrice.toLocaleString('en-US')} Core). Please confirm a fresh quote.`,
       };
     }
   }
 
   const sumPayable = units.reduce((s, u) => s + Number(u.allocated_price_core || 0), 0);
   if (sumPayable !== Number(quote.total_payable_core || 0)) {
-    return { ok: false, status: 400, code: 'BUNDLE_ALLOCATION_MISMATCH', error: 'Lỗi đối soát phân bổ giá combo.' };
+    return { ok: false, status: 400, code: 'BUNDLE_ALLOCATION_MISMATCH', error: 'Bundle price allocation reconciliation mismatch.' };
   }
 
   return {

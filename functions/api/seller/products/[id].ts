@@ -59,7 +59,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Chi tiết 1 sản phẩm
+// GET: Single product details
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -67,7 +67,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -102,7 +102,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc bạn không có quyền truy cập.' }),
+        JSON.stringify({ success: false, error: 'Product does not exist or you do not have access.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -126,13 +126,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PUT: Cập nhật toàn diện sản phẩm đa ngành (tối đa 10 ảnh, biến thể, thông số, ngành hàng)
+// PUT: Full multi-category product update (up to 10 images, variants, specs, industry)
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -140,7 +140,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -154,7 +154,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn trước khi chỉnh sửa sản phẩm.',
+          error: expCheck.error || 'Store subscription has expired. Please renew before editing products.',
           error_en: expCheck.error_en,
         }),
         { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -176,7 +176,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc bạn không có quyền chỉnh sửa.' }),
+        JSON.stringify({ success: false, error: 'Product does not exist or you do not have permission to edit it.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -186,7 +186,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MODERATION_ADMIN_ONLY',
-          error: 'Không được phép tự duyệt hoặc thay đổi trạng thái kiểm duyệt sản phẩm.',
+          error: 'Self-approving or changing product moderation status is not permitted.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -208,7 +208,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'AFFILIATE_LISTING_LOCKED_FIELDS',
-            error: 'Không thể tự sửa giá, tồn kho, biến thể hoặc loại giao hàng của sản phẩm liên kết (Affiliate). Vui lòng chỉnh qua cấu hình Affiliate.',
+            error: 'Cannot directly edit price, stock, variants, or delivery type of an Affiliate product. Please update it via Affiliate settings.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -224,7 +224,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const parsedPrice = parseInt(body.price_core, 10);
       if (isNaN(parsedPrice) || parsedPrice <= 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Giá bán không hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Invalid selling price.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -238,7 +238,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Gian hàng thử việc chỉ được đặt giá tối đa ${maxOrderPrice}.`,
+            error: `Trial stores may set a maximum price of ${maxOrderPrice}.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -327,7 +327,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'EXTERNAL_LINK_TRIAL_LIMIT_REACHED',
-              error: 'Gian hàng dùng thử chỉ được đăng tối đa 5 sản phẩm liên kết sàn ngoài.',
+              error: 'Trial stores may list at most 5 external-link products.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -363,7 +363,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const numStock = Number(body.stock_quantity);
       if (!Number.isFinite(numStock) || !Number.isInteger(numStock) || numStock < 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Số lượng tồn kho (stock_quantity) phải là số nguyên >= 0.' }),
+          JSON.stringify({ success: false, error: 'Stock quantity (stock_quantity) must be an integer >= 0.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -403,7 +403,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'REMOTE_MCP_SKU_REQUIRED',
-            error: 'Sản phẩm giao qua REMOTE_MCP bắt buộc có mã SKU hợp lệ (^[A-Za-z0-9._-]{1,64}$).',
+            error: 'Products delivered via REMOTE_MCP require a valid SKU (^[A-Za-z0-9._-]{1,64}$).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -418,7 +418,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'DUPLICATE_REMOTE_MCP_SKU',
-            error: `Mã SKU "${nextSku}" đã tồn tại trên một sản phẩm khác của gian hàng.`,
+            error: `SKU "${nextSku}" already exists on another product in this store.`,
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -499,10 +499,10 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     let nextRejectReason: string | null = product.reject_reason ?? null;
     if (editRuleOutcome.hardReject) {
       newStatus = 'REJECTED';
-      nextRejectReason = `${editRuleOutcome.reasonVi || 'Vi phạm chính sách kiểm duyệt nội dung sàn.'} (${editRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`;
+      nextRejectReason = `${editRuleOutcome.reasonVi || 'Violated marketplace listing content policy.'} (${editRuleOutcome.reasonEn || 'Violated marketplace listing policy.'})`;
     } else if (editScamMatch?.matched) {
       newStatus = 'REJECTED';
-      nextRejectReason = editScamMatch.rejectReasonCombined || 'Nội dung sản phẩm trùng tín hiệu cảnh báo lừa đảo.';
+      nextRejectReason = editScamMatch.rejectReasonCombined || 'Product content matched scam risk warning signals.';
     } else if (product.status === 'REJECTED') {
       newStatus = 'PENDING_REVIEW';
       nextRejectReason = null;
@@ -727,7 +727,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       const hHeightCm = body.height_cm !== undefined ? parseInt(body.height_cm, 10) : 10;
       const codVal = body.cod_allowed !== undefined ? (body.cod_allowed ? 1 : 0) : 0;
       const wGrams = parsedWeight || product.weight_grams || 500;
-      const wAddr = cleanWarehouse || product.warehouse_address || 'Kho Tổng Universal Mall';
+      const wAddr = cleanWarehouse || product.warehouse_address || 'Universal Mall Central Warehouse';
 
       await env.DB
         .prepare(`
@@ -797,7 +797,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         externalPlatform: nextExternalPlatform,
       }).catch((e) => console.warn('[SellerProducts Edit Rule Engine Log warning]', e?.message));
     } else if (editScamMatch?.matched) {
-      // Đã ghi ai_automation_logs trong checkProductTextAgainstScamReports
+      // Already logged to ai_automation_logs inside checkProductTextAgainstScamReports
     } else if (newStatus === 'APPROVED') {
       await recordLayer1ProductPassForActiveShop({
         db: env.DB,
@@ -824,8 +824,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         success: true,
         message:
           newStatus === 'REJECTED'
-            ? `Cập nhật đã bị hệ thống AI Rule Engine từ chối: ${editRuleOutcome.reasonVi || editScamMatch?.reasonVi || 'Vi phạm chính sách kiểm duyệt.'}`
-            : 'Đã lưu cập nhật sản phẩm thành công!',
+            ? `Update was rejected by the AI Rule Engine: ${editRuleOutcome.reasonEn || editRuleOutcome.reasonVi || editScamMatch?.reasonVi || 'Violated moderation policy.'}`
+            : 'Product updated successfully!',
         status: newStatus,
         industry_id: nextIndustryId,
         canonical_category: nextIndustryId,
@@ -842,13 +842,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PATCH: Bật/tắt tạm ẩn (is_paused), ghim nổi bật (is_featured), hoặc sửa nhanh Giá/Tồn kho
+// PATCH: Toggle pause (is_paused), featured pin (is_featured), or quick-edit Price/Stock
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -856,7 +856,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -870,7 +870,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để tiếp tục thao tác.',
+          error: expCheck.error || 'Store subscription has expired. Please renew to continue.',
           error_en: expCheck.error_en,
         }),
         { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -886,7 +886,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc bạn không có quyền cập nhật.' }),
+        JSON.stringify({ success: false, error: 'Product does not exist or you do not have permission to update it.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -896,7 +896,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MODERATION_ADMIN_ONLY',
-          error: 'Không được phép tự duyệt hoặc thay đổi trạng thái kiểm duyệt sản phẩm.',
+          error: 'Self-approving or changing product moderation status is not permitted.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -914,7 +914,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'AFFILIATE_LISTING_LOCKED_FIELDS',
-          error: 'Không thể tự sửa giá, tồn kho hoặc loại giao hàng của sản phẩm liên kết (Affiliate). Vui lòng chỉnh qua cấu hình Affiliate.',
+          error: 'Cannot directly edit price, stock, or delivery type of an Affiliate product. Please update it via Affiliate settings.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -938,7 +938,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'CANNOT_SELF_APPROVE_PRODUCT',
-            error: 'Sản phẩm đang chờ duyệt, nháp hoặc bị từ chối không thể tự chuyển sang Đang bán (APPROVED).',
+            error: 'Pending, draft, or rejected products cannot self-transition to APPROVED.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -953,7 +953,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'CANNOT_SELF_APPROVE_PRODUCT',
-            error: 'Sản phẩm đang chờ duyệt, nháp hoặc bị từ chối không thể tự kích hoạt bán.',
+            error: 'Pending, draft, or rejected products cannot self-activate for sale.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -1017,13 +1017,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// DELETE: Xóa mềm sản phẩm (§0: cấm hard delete)
+// DELETE: Soft-delete product (§0: hard delete forbidden)
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -1031,7 +1031,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -1048,7 +1048,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Sản phẩm không tồn tại hoặc bạn không có quyền xóa.' }),
+        JSON.stringify({ success: false, error: 'Product does not exist or you do not have permission to delete it.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -1062,7 +1062,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Không thể xóa sản phẩm khi đang có đơn hàng khiếu nại báo lỗi chưa giải quyết.',
+          error: 'Cannot delete a product while it has unresolved reported/disputed orders.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -1080,12 +1080,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     if (typeof context.waitUntil === 'function') context.waitUntil(vecDel);
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa sản phẩm thành công.' }),
+      JSON.stringify({ success: true, message: 'Product deleted successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -17,7 +17,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const memberCheck = await verifyMemberAuth(request, env);
     if (!memberCheck.authorized || !memberCheck.member) {
       return new Response(
-        JSON.stringify({ success: false, message: memberCheck.error || 'Vui lòng đăng nhập để nộp bằng chứng.' }),
+        JSON.stringify({ success: false, message: memberCheck.error || 'Please sign in to submit proof.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -38,7 +38,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!mission_id) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu mã nhiệm vụ (mission_id).' }),
+        JSON.stringify({ success: false, message: 'Missing mission_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!mission) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Nhiệm vụ không tồn tại.' }),
+        JSON.stringify({ success: false, message: 'Mission does not exist.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -64,7 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: mission.status === 'PAUSED' ? 'Nhiệm vụ hiện đang tạm dừng.' : 'Nhiệm vụ đã kết thúc.',
+          message: mission.status === 'PAUSED' ? 'Mission is currently paused.' : 'Mission has ended.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -72,40 +72,40 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const nowMs = Date.now();
 
-    // 2.1. Check start_time: Chưa tới giờ bắt đầu thì không mở
+    // 2.1. Check start_time: not open before scheduled start
     if (mission.start_time) {
       const startMs = new Date(mission.start_time).getTime();
       if (!isNaN(startMs) && nowMs < startMs) {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Nhiệm vụ chưa bắt đầu (Thời gian mở: ${mission.start_time}). Vui lòng quay lại sau!`,
+            message: `Mission has not started yet (Opens: ${mission.start_time}). Please check back later!`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
     }
 
-    // 2.2. Check end_time: Quá giờ kết thúc thì tự đóng với người mới
+    // 2.2. Check end_time: auto-closed past deadline
     if (mission.end_time) {
       const endMs = new Date(mission.end_time).getTime();
       if (!isNaN(endMs) && nowMs > endMs) {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Nhiệm vụ đã kết thúc thời gian nhận bài nộp (Hạn chót: ${mission.end_time}).`,
+            message: `Mission submission window has closed (Deadline: ${mission.end_time}).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
     }
 
-    // 3. Quota check: Hết quota thì tự đóng với người mới
+    // 3. Quota check: close to new submissions once quota is exhausted
     if (mission.completed_count >= mission.quota) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Nhiệm vụ đã đạt tối đa số lượt hoàn thành (hết quota). Bạn không thể nộp thêm hồ sơ mới.',
+          message: 'Mission has reached its maximum completion quota. No further submissions are accepted.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -119,7 +119,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: `Nhiệm vụ này yêu cầu tài khoản phải được tạo tối thiểu ${mission.min_account_age_days} ngày trước (tài khoản của bạn mới được ${Math.floor(ageDays)} ngày).`,
+            message: `This mission requires an account at least ${mission.min_account_age_days} day(s) old (your account is ${Math.floor(ageDays)} day(s) old).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -138,7 +138,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Bạn đang có 5 hồ sơ chờ duyệt trên toàn sàn. Vui lòng đợi quản trị viên duyệt trước khi nộp thêm bài mới.',
+          message: 'You already have 5 pending submissions across the platform. Please wait for review before submitting more.',
         }),
         { status: 429, headers: CORS_HEADERS }
       );
@@ -148,7 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const linkValidation = validateProofLink(proof_link, mission.allowed_domains);
     if (!linkValidation.valid || !linkValidation.normalizedUrl) {
       return new Response(
-        JSON.stringify({ success: false, message: linkValidation.reason || 'Link bài đăng không hợp lệ.' }),
+        JSON.stringify({ success: false, message: linkValidation.reason || 'Invalid proof link.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -161,7 +161,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .bind(mission.id, member.id)
       .first<any>();
 
-    // 7. Anti-Cheat: 1 link bài đăng chỉ dùng 1 lần cho cùng 1 nhiệm vụ trên toàn hệ thống
+    // 7. Anti-Cheat: each proof URL can only be used once per mission platform-wide
     const duplicateLinkRow = await env.DB.prepare(
       "SELECT id, user_id, status FROM mission_submissions WHERE mission_id = ? AND proof_link = ? AND id != ? AND status != 'REJECTED' LIMIT 1"
     )
@@ -172,7 +172,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Đường link bằng chứng này đã được sử dụng trong hệ thống cho nhiệm vụ này. Vui lòng cung cấp bài đăng chính chủ và duy nhất của bạn.',
+          message: 'This proof URL has already been used for this mission. Please submit your own unique proof link.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -193,7 +193,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: 'Bạn đã hoàn thành và nhận phần thưởng của nhiệm vụ này rồi!',
+              message: 'You have already completed this mission and received its reward!',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -209,8 +209,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 code: 'MISSION_RECURRENCE_COOLDOWN',
                 message:
                   recUpper === 'DAILY'
-                    ? 'Bạn đã hoàn thành nhiệm vụ hàng ngày này trong 24 giờ qua. Vui lòng quay lại vào chu kỳ tiếp theo!'
-                    : 'Bạn đã hoàn thành nhiệm vụ hàng tuần này trong 7 ngày qua. Vui lòng quay lại vào tuần sau!',
+                    ? 'You already completed this daily mission within the past 24 hours. Please return in the next cycle!'
+                    : 'You already completed this weekly mission within the past 7 days. Please return next week!',
               }),
               { status: 429, headers: CORS_HEADERS }
             );
@@ -222,7 +222,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Bạn đang có một bài nộp đang chờ duyệt cho nhiệm vụ này. Vui lòng kiên nhẫn chờ kết quả!',
+            message: 'You already have a pending submission for this mission. Please wait for review!',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -235,13 +235,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: `Bạn đã hết số lần nộp lại cho phép đối với nhiệm vụ này (tối đa ${maxResubmissions} lần).`,
+              message: `You have reached the maximum number of resubmissions for this mission (max ${maxResubmissions}).`,
             }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
 
-        // Cooldown check: Giãn cách thời gian giữa 2 lần nộp lại
+        // Cooldown check: minimum delay between resubmissions
         const lastActionTime = existingUserSub.reviewed_at || existingUserSub.updated_at || existingUserSub.created_at;
         const lastActionMs = new Date(lastActionTime).getTime();
         const cooldownSec = Number(mission.resubmission_cooldown_seconds) || 60;
@@ -251,7 +251,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: `Vui lòng đợi ${waitSec} giây nữa trước khi nộp lại bằng chứng mới (Thời gian giãn cách nộp lại: ${cooldownSec} giây).`,
+              message: `Please wait ${waitSec} more second(s) before resubmitting proof (cooldown: ${cooldownSec}s).`,
             }),
             { status: 429, headers: CORS_HEADERS }
           );
@@ -285,7 +285,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              message: 'Trạng thái hồ sơ vừa thay đổi đồng thời. Vui lòng tải lại trang và kiểm tra lại.',
+              message: 'Submission status changed concurrently. Please reload the page and try again.',
             }),
             { status: 409, headers: CORS_HEADERS }
           );
@@ -302,14 +302,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           existingUserSub.id,
           member.id,
           member.display_name || member.username || member.id,
-          `Nộp lại bằng chứng (Lần nộp lại thứ ${currentResubmissionCount + 1}): ${cleanUrl}`,
+          `Resubmitted proof (Attempt #${currentResubmissionCount + 1}): ${cleanUrl}`,
           nowIso
         ).run();
 
         return new Response(
           JSON.stringify({
             success: true,
-            message: 'Nộp lại bằng chứng thành công! Hồ sơ đã được chuyển vào hàng chờ duyệt.',
+            message: 'Proof resubmitted successfully! Your submission has been placed in the review queue.',
             submission_id: existingUserSub.id,
           }),
           { status: 200, headers: CORS_HEADERS }
@@ -372,7 +372,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           submissionId,
           mission.id,
           member.id,
-          member.display_name || member.username || 'Thành viên',
+          member.display_name || member.username || 'Member',
           member.email || '',
           cleanUrl,
           String(proof_note || '').trim(),
@@ -389,7 +389,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           submissionId,
           member.id,
           member.display_name || member.username || member.id,
-          `Nộp bằng chứng mới: ${cleanUrl}`,
+          `Submitted new proof: ${cleanUrl}`,
           nowIso
         ),
       ]);
@@ -399,7 +399,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'MISSION_SUBMIT_CONFLICT',
-            message: 'Bài nộp bị trùng lặp hoặc chưa qua chu kỳ làm lại của nhiệm vụ.',
+            message: 'Duplicate submission or mission repeat cycle has not elapsed yet.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -412,14 +412,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Nộp bằng chứng thành công! Hồ sơ của bạn đã được gửi và đang chờ xét duyệt.',
+        message: 'Proof submitted successfully! Your submission is pending review.',
         submission_id: submissionId,
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi xử lý nộp bằng chứng.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error processing proof submission.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

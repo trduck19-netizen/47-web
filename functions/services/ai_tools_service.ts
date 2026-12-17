@@ -55,17 +55,17 @@ export const AI_CSKH_FUNCTION_DECLARATIONS: Array<Record<string, any>> = [
   {
     name: 'lookup_my_order',
     description:
-      'Tra cứu trạng thái đơn hàng, tình trạng giao mã/vận đơn và hạn bảo chứng của chính khách hàng hoặc gian hàng trong cuộc hội thoại hiện tại. Không bao giờ trả mã sản phẩm số bí mật.',
+      'Look up order status, code delivery/shipment status, and escrow window for the authenticated customer or seller in the current conversation. Never returns secret digital product codes.',
     parameters: {
       type: 'OBJECT',
       properties: {
         order_code: {
           type: 'STRING',
-          description: 'Mã đơn hàng cụ thể (vd ORD-..., CGM-..., UTL-...). Bỏ trống để lấy tối đa 5 đơn gần nhất của tài khoản hiện tại.',
+          description: 'Specific order code (e.g., ORD-..., CGM-..., UTL-...). Leave empty to fetch up to 5 most recent orders for the current account.',
         },
         limit: {
           type: 'INTEGER',
-          description: 'Số lượng đơn tối đa (1..5) khi không truyền order_code.',
+          description: 'Maximum number of orders (1..5) when order_code is omitted.',
         },
       },
     },
@@ -73,17 +73,17 @@ export const AI_CSKH_FUNCTION_DECLARATIONS: Array<Record<string, any>> = [
   {
     name: 'check_product_availability',
     description:
-      'Kiểm tra sản phẩm đang mở bán công khai trên Universal Mall, giá bán, thời gian bảo hành và tồn kho thực tế (tự động đếm kho mã AUTO_VAULT).',
+      'Check publicly listed products on Universal Mall, including price, warranty period, and real-time stock (automatically counts AUTO_VAULT codes).',
     parameters: {
       type: 'OBJECT',
       properties: {
         query: {
           type: 'STRING',
-          description: 'Tên sản phẩm hoặc từ khóa tìm kiếm (tối đa 80 ký tự).',
+          description: 'Product name or search keyword (max 80 characters).',
         },
         product_id: {
           type: 'STRING',
-          description: 'Mã sản phẩm chính xác nếu có (vd sprod_...).',
+          description: 'Exact product ID if known (e.g., sprod_...).',
         },
       },
     },
@@ -91,17 +91,17 @@ export const AI_CSKH_FUNCTION_DECLARATIONS: Array<Record<string, any>> = [
   {
     name: 'lookup_my_wallet_transactions',
     description:
-      'Xem lịch sử giao dịch Ví Core gần nhất (tối đa 5 dòng) của chính người mua hiện tại, hoặc tóm tắt số dư/công nợ phí của chính gian hàng trong kênh SELLER_ADMIN.',
+      'View recent Core Wallet transaction history (up to 5 entries) for the current buyer, or a balance/fee debt summary for the seller in the SELLER_ADMIN channel.',
     parameters: {
       type: 'OBJECT',
       properties: {
         limit: {
           type: 'INTEGER',
-          description: 'Số dòng lịch sử ví cần xem (1..5).',
+          description: 'Number of wallet history entries to view (1..5).',
         },
         type: {
           type: 'STRING',
-          description: 'Tùy chọn lọc loại giao dịch (vd DEPOSIT, PURCHASE, REFUND).',
+          description: 'Optional transaction type filter (e.g., DEPOSIT, PURCHASE, REFUND).',
         },
       },
     },
@@ -109,17 +109,17 @@ export const AI_CSKH_FUNCTION_DECLARATIONS: Array<Record<string, any>> = [
   {
     name: 'search_platform_policies',
     description:
-      'Tra cứu chính sách chính thức, điều khoản sử dụng, quy định bảo hành 48h/168h, thanh toán, voucher và FAQ của Universal Mall kèm đường dẫn trích dẫn chính xác.',
+      'Search official policies, terms of service, 48h/168h escrow warranty rules, payments, vouchers, and FAQs on Universal Mall with exact citation paths.',
     parameters: {
       type: 'OBJECT',
       properties: {
         query: {
           type: 'STRING',
-          description: 'Câu hỏi hoặc chủ đề chính sách cần tra cứu.',
+          description: 'Policy question or topic to search.',
         },
         source_doc: {
           type: 'STRING',
-          description: 'Tùy chọn lọc nhóm tài liệu (pricing, payment, delivery_refund, complaint, service_restrictions, terms, privacy, seller_rules, support_faq).',
+          description: 'Optional document category filter (pricing, payment, delivery_refund, complaint, service_restrictions, terms, privacy, seller_rules, support_faq).',
         },
       },
       required: ['query'],
@@ -128,22 +128,22 @@ export const AI_CSKH_FUNCTION_DECLARATIONS: Array<Record<string, any>> = [
   {
     name: 'create_admin_escalation_request',
     description:
-      'Tạo yêu cầu hỗ trợ / khiếu nại / đối soát hoàn tiền chuyển Quản trị viên xét duyệt thủ công. Công cụ này KHÔNG tự hoàn tiền hoặc sửa số dư.',
+      'Create a support/dispute/refund reconciliation escalation ticket for manual Admin review. This tool NEVER executes refunds or modifies balances automatically.',
     parameters: {
       type: 'OBJECT',
       properties: {
         category: {
           type: 'STRING',
           enum: ['REFUND_REQUEST', 'DISPUTE', 'PAYMENT_VERIFY', 'ACCOUNT_ISSUE', 'BUG_REPORT'],
-          description: 'Nhóm yêu cầu cần Quản trị viên xử lý.',
+          description: 'Category of request requiring Admin review.',
         },
         order_code: {
           type: 'STRING',
-          description: 'Mã đơn hàng liên quan nếu có.',
+          description: 'Related order code if applicable.',
         },
         summary: {
           type: 'STRING',
-          description: 'Tóm tắt ngắn gọn nội dung cần Admin thẩm định (tối đa 240 ký tự).',
+          description: 'Concise summary of the issue for Admin review (max 240 characters).',
         },
       },
       required: ['category', 'summary'],
@@ -656,7 +656,7 @@ async function execCreateAdminEscalationRequest(
   const rawCat = String(args?.category || 'DISPUTE').trim().toUpperCase();
   const category = ALLOWED_TICKET_CATEGORIES.has(rawCat) ? rawCat : 'DISPUTE';
   const orderCode = String(args?.order_code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 48);
-  const summary = redactSensitiveTraceText(String(args?.summary || 'Yêu cầu Admin kiểm tra trực tiếp.'), 240);
+  const summary = redactSensitiveTraceText(String(args?.summary || 'Request direct Admin review.'), 240);
 
   // Deduplicate pending escalation tickets per conversation within 10 minutes
   const tenMinAgoIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
@@ -679,7 +679,7 @@ async function execCreateAdminEscalationRequest(
         deduplicated: true,
         ticket_id: existing.id,
         status: 'PENDING_ADMIN_REVIEW',
-        note: 'Yêu cầu hỗ trợ cho hội thoại này đã được ghi nhận và đang chờ Quản trị viên thẩm định.',
+        note: 'A support request for this conversation has been recorded and is awaiting Admin review.',
       },
       verifiedOrderCodes: [],
       ragSources: [],
@@ -729,7 +729,7 @@ async function execCreateAdminEscalationRequest(
         created: false,
         status: 'PERSIST_FAILED',
         reason: String(err?.message || 'D1 write failed').slice(0, 120),
-        note: 'Không thể lưu phiếu tạm vào DB nhưng hội thoại vẫn được chuyển bắt buộc sang Quản trị viên.',
+        note: 'Could not persist the draft ticket in DB, but the conversation has still been escalated to an Admin.',
       },
       verifiedOrderCodes: [],
       ragSources: [],
@@ -748,7 +748,7 @@ async function execCreateAdminEscalationRequest(
       category,
       status: 'PENDING_ADMIN_REVIEW',
       requires_human_approval: true,
-      note: 'Đã tạo phiếu yêu cầu chuyển Quản trị viên thẩm định thủ công. Không có giao dịch tài chính nào được thực thi tự động.',
+      note: 'Escalation ticket created for manual Admin review. No financial transaction was executed automatically.',
     },
     verifiedOrderCodes: [],
     ragSources: [],

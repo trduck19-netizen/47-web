@@ -1,4 +1,4 @@
--- Migration 0097: Đợt 4.3 — Standing Sealed-Floor Auto-RFQ (<50ms, 0-polling)
+-- Migration 0097: Wave 4.3 — Standing Sealed-Floor Auto-RFQ (<50ms, 0-polling)
 -- Strictly separate CREATE INDEX after ALTER TABLE per ISSUE-410.
 
 ALTER TABLE seller_products ADD COLUMN rfq_enabled INTEGER NOT NULL DEFAULT 0;

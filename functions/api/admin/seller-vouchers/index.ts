@@ -40,7 +40,7 @@ async function requireAdmin(request: Request, env: Env): Promise<{ ok: boolean; 
 
 /**
  * GET /api/admin/seller-vouchers
- * Admin liệt kê toàn bộ mã giảm giá do các Shop tạo + đếm số chờ duyệt + chính sách hiện hành.
+ * Admin lists all seller-created vouchers + pending count + active voucher policy.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await requireAdmin(request, env);
     if (!auth.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -121,7 +121,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh sách mã shop.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load seller vouchers.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -129,7 +129,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/seller-vouchers
- * Lưu cấu hình chính sách Mã Giảm Giá toàn sàn (trần mã/shop, % giảm tối đa, gộp Mã Sàn + Mã Shop).
+ * Save platform-wide voucher policy (max vouchers/store, max discount %, platform + shop voucher stacking).
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -138,7 +138,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await requireAdmin(request, env);
     if (!auth.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -148,13 +148,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         policy: saved,
-        message: 'Đã lưu cấu hình chính sách Mã Giảm Giá toàn sàn!',
+        message: 'Saved platform-wide voucher policy successfully!',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu chính sách voucher.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save voucher policy.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

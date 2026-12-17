@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/crawler/sources
- * Lấy danh sách các nguồn cào tự động
+ * Retrieve list of automated crawler sources
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request } = context;
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CRAWLER_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: CRAWLER_MANAGE, GAMES_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -97,7 +97,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi truy vấn nguồn cào' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to query crawler sources' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -105,7 +105,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/admin/crawler/sources
- * Thêm nguồn cào mới
+ * Add a new crawler source
  * Body: { name: string; url: string; type?: string; description?: string; isEnabled?: boolean }
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -122,7 +122,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'CRAWLER_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền CRAWLER_MANAGE, GAMES_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: CRAWLER_MANAGE, GAMES_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -138,7 +138,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -147,7 +147,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const url = String(body.url || '').trim();
     if (!name || !url) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Tên nguồn (name) và đường link (url) là bắt buộc' }),
+        JSON.stringify({ success: false, error: 'Source name (name) and URL (url) are required' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -201,14 +201,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Thêm nguồn cào thành công.',
+        message: 'Added crawler source successfully.',
         source: newSource,
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi thêm nguồn cào' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to add crawler source' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

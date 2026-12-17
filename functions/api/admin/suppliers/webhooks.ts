@@ -51,7 +51,7 @@ export async function handleAdminSupplierWebhooksRequest(
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -60,7 +60,7 @@ export async function handleAdminSupplierWebhooksRequest(
     const auth = await verifyAdminAuth(request, env as any, 'SUPPLIER_FULFILLMENT_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị Webhook NCC.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Supplier Webhook administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -133,7 +133,7 @@ export async function handleAdminSupplierWebhooksRequest(
       );
     }
 
-    // 4. POST /api/admin/suppliers/webhooks (Tạo mới webhook HMAC)
+    // 4. POST /api/admin/suppliers/webhooks (Create HMAC webhook)
     if (method === 'POST' && !seg0) {
       const body = (await request.json().catch(() => ({}))) as any;
       const sellerId = String(body.seller_id || 'official_store').trim();
@@ -141,7 +141,7 @@ export async function handleAdminSupplierWebhooksRequest(
       const webhookUrlRaw = String(body.webhook_url || '').trim();
       if (!name || !webhookUrlRaw) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Vui lòng nhập tên (name) và URL webhook HTTPS.' }),
+          JSON.stringify({ success: false, error: 'Please enter a webhook name (name) and HTTPS webhook URL.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -151,7 +151,7 @@ export async function handleAdminSupplierWebhooksRequest(
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Webhook URL bị chặn SSRF hoặc không phải HTTPS (${urlCheck.reason}).`,
+            error: `Webhook URL blocked by SSRF policy or is not HTTPS (${urlCheck.reason}).`,
             reason: urlCheck.reason,
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -218,7 +218,7 @@ export async function handleAdminSupplierWebhooksRequest(
         .bind(seg0)
         .first<any>();
       if (!hook) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy webhook.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Webhook not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -250,7 +250,7 @@ export async function handleAdminSupplierWebhooksRequest(
         .bind(seg0)
         .first<any>();
       if (!existing) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy webhook.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Webhook not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -273,7 +273,7 @@ export async function handleAdminSupplierWebhooksRequest(
         const urlCheck = validateOutboundHttpsUrl(String(body.webhook_url));
         if (!urlCheck.ok || !urlCheck.normalizedUrl) {
           return new Response(
-            JSON.stringify({ success: false, error: `URL bị từ chối (${urlCheck.reason}).`, reason: urlCheck.reason }),
+            JSON.stringify({ success: false, error: `URL rejected (${urlCheck.reason}).`, reason: urlCheck.reason }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -339,7 +339,7 @@ export async function handleAdminSupplierWebhooksRequest(
       });
     }
 
-    return new Response(JSON.stringify({ success: false, error: 'Route webhook không tồn tại.' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Webhook route not found.' }), {
       status: 404,
       headers: CORS_HEADERS,
     });
@@ -351,7 +351,7 @@ export async function handleAdminSupplierWebhooksRequest(
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý webhook NCC.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process supplier webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -34,15 +34,15 @@ export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Dispatcher cho mọi route con của /api/admin/suppliers/:id/*
+ * Dispatcher for all sub-routes under /api/admin/suppliers/:id/*
  * - GET    /api/admin/suppliers/:id
  * - PATCH  /api/admin/suppliers/:id
  * - DELETE /api/admin/suppliers/:id
  * - POST   /api/admin/suppliers/:id/test
  * - POST   /api/admin/suppliers/:id/sync
- * - GET    /api/admin/suppliers/:id/products      (hỗ trợ :id = 'all')
+ * - GET    /api/admin/suppliers/:id/products      (supports :id = 'all')
  * - PATCH  /api/admin/suppliers/:id/products/:pid
- * - GET    /api/admin/suppliers/:id/ledger        (hỗ trợ :id = 'all')
+ * - GET    /api/admin/suppliers/:id/ledger        (supports :id = 'all')
  * - POST   /api/admin/suppliers/:id/settle
  */
 export async function handleAdminSupplierByIdRequest(
@@ -55,7 +55,7 @@ export async function handleAdminSupplierByIdRequest(
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -64,7 +64,7 @@ export async function handleAdminSupplierByIdRequest(
     const auth = await verifyAdminAuth(request, env as any, 'SUPPLIER_CONNECTORS_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền quản trị.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -76,13 +76,13 @@ export async function handleAdminSupplierByIdRequest(
     const thirdSeg = subPathSegments[2] || '';
 
     if (!supplierId) {
-      return new Response(JSON.stringify({ success: false, error: 'Thiếu mã nhà cung cấp.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Missing supplier ID.' }), {
         status: 400,
         headers: CORS_HEADERS,
       });
     }
 
-    // 1. GET /api/admin/suppliers/:id/products (hỗ trợ 'all')
+    // 1. GET /api/admin/suppliers/:id/products (supports 'all')
     if (method === 'GET' && action === 'products') {
       const url = new URL(request.url);
       const pausedOnly = url.searchParams.get('paused') === '1';
@@ -108,14 +108,14 @@ export async function handleAdminSupplierByIdRequest(
       );
     }
 
-    // 2. PATCH /api/admin/suppliers/:id/products/:pid (cập nhật giá/mapping/chống lỗ)
+    // 2. PATCH /api/admin/suppliers/:id/products/:pid (update pricing/mapping/loss guard)
     if (method === 'PATCH' && action === 'products' && thirdSeg) {
       const prodRow = await env.DB
         .prepare('SELECT * FROM external_supplier_products WHERE id = ? LIMIT 1')
         .bind(thirdSeg)
         .first<any>();
       if (!prodRow) {
-        return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm ánh xạ.' }), {
+        return new Response(JSON.stringify({ success: false, error: 'Mapped supplier product not found.' }), {
           status: 404,
           headers: CORS_HEADERS,
         });
@@ -182,7 +182,7 @@ export async function handleAdminSupplierByIdRequest(
       });
     }
 
-    // 3. GET /api/admin/suppliers/:id/ledger (hỗ trợ 'all')
+    // 3. GET /api/admin/suppliers/:id/ledger (supports 'all')
     if (method === 'GET' && action === 'ledger') {
       let sql = `
         SELECT esl.*, es.name AS supplier_name, es.code AS supplier_code
@@ -203,14 +203,14 @@ export async function handleAdminSupplierByIdRequest(
       );
     }
 
-    // Kiểm tra sự tồn tại của NCC cho các thao tác cụ thể theo :id
+    // Verify supplier existence for :id-scoped operations
     const supplier = await env.DB
       .prepare(`SELECT ${EXTERNAL_SUPPLIER_SAFE_SELECT} FROM external_suppliers WHERE id = ? LIMIT 1`)
       .bind(supplierId)
       .first<any>();
 
     if (!supplier) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy nhà cung cấp.' }), {
+      return new Response(JSON.stringify({ success: false, error: 'Supplier not found.' }), {
         status: 404,
         headers: CORS_HEADERS,
       });
@@ -237,7 +237,7 @@ export async function handleAdminSupplierByIdRequest(
       if (body.mode !== undefined) {
         const m = String(body.mode).trim().toUpperCase();
         if (!['POSTPAID_CREDIT', 'AFFILIATE_POSTBACK', 'PREPAID_GUARD'].includes(m)) {
-          return new Response(JSON.stringify({ success: false, error: 'Chế độ không hợp lệ.' }), {
+          return new Response(JSON.stringify({ success: false, error: 'Invalid mode.' }), {
             status: 400,
             headers: CORS_HEADERS,
           });
@@ -249,7 +249,7 @@ export async function handleAdminSupplierByIdRequest(
         const urlCheck = validateOutboundHttpsUrl(String(body.base_url));
         if (!urlCheck.ok || !urlCheck.normalizedUrl) {
           return new Response(
-            JSON.stringify({ success: false, error: `URL bị từ chối (${urlCheck.reason}).`, reason: urlCheck.reason }),
+            JSON.stringify({ success: false, error: `URL rejected (${urlCheck.reason}).`, reason: urlCheck.reason }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -417,13 +417,13 @@ export async function handleAdminSupplierByIdRequest(
       });
     }
 
-    // 9. POST /api/admin/suppliers/:id/settle (Quyết toán công nợ nguyên tử)
+    // 9. POST /api/admin/suppliers/:id/settle (Atomic supplier balance settlement)
     if (method === 'POST' && action === 'settle') {
       const body = (await request.json().catch(() => ({}))) as any;
       const settleAmount = Number(body.amount_core || 0);
       if (!Number.isFinite(settleAmount) || settleAmount <= 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Số tiền tất toán phải lớn hơn 0.' }),
+          JSON.stringify({ success: false, error: 'Settlement amount must be greater than 0.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -431,7 +431,7 @@ export async function handleAdminSupplierByIdRequest(
       const nowIso = new Date().toISOString();
       const ledgerId = generateConnectorId('esl_settle');
       const ref = String(body.reference || `SETTLE-${Date.now()}`).trim();
-      const note = String(body.note || 'Admin ghi nhận đã tất toán công nợ cho NCC').trim();
+      const note = String(body.note || 'Admin recorded supplier balance settlement').trim();
 
       await env.DB.batch([
         env.DB
@@ -475,7 +475,7 @@ export async function handleAdminSupplierByIdRequest(
       );
     }
 
-    return new Response(JSON.stringify({ success: false, error: 'Hành động không được hỗ trợ.' }), {
+    return new Response(JSON.stringify({ success: false, error: 'Action is not supported.' }), {
       status: 404,
       headers: CORS_HEADERS,
     });
@@ -487,7 +487,7 @@ export async function handleAdminSupplierByIdRequest(
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý nguồn hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process supplier request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

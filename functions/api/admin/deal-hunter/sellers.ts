@@ -58,7 +58,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: auth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: HEADERS }
       );
@@ -197,7 +197,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(method === 'HEAD' ? null : JSON.stringify(payload), { status: 200, headers: HEADERS });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi tải danh sách Shop Con.' }),
+      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Failed to load sub-seller list.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -222,7 +222,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: auth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: HEADERS }
       );
@@ -232,7 +232,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -244,7 +244,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_ACTION',
-          error: 'Vui lòng cung cấp seller_id và action hợp lệ (approve | reject | lock | unlock | override).',
+          error: 'Please provide seller_id and a valid action (approve | reject | lock | unlock | override).',
         }),
         { status: 400, headers: HEADERS }
       );
@@ -255,7 +255,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       .first<{ id: string; name: string; slug: string }>();
     if (!sellerRow) {
       return new Response(
-        JSON.stringify({ success: false, code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, code: 'SELLER_NOT_FOUND', error: 'Store not found.' }),
         { status: 404, headers: HEADERS }
       );
     }
@@ -287,7 +287,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         .bind(actor, nowIso, nowIso, sellerId)
         .run();
     } else if (action === 'reject') {
-      const reason = String(body.reason || body.lock_reason || 'Không đạt tiêu chí kiểm duyệt Săn Giá').trim().slice(0, 300);
+      const reason = String(body.reason || body.lock_reason || 'Did not meet Deal Hunter review criteria').trim().slice(0, 300);
       await env.DB.prepare(
         `UPDATE seller_deal_hunter_configs
          SET approval_status = 'REJECTED',
@@ -298,7 +298,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         .bind(reason, nowIso, sellerId)
         .run();
     } else if (action === 'lock' || action === 'hot_lock') {
-      const reason = String(body.lock_reason || body.reason || 'Khóa nóng bởi Quản trị Sàn Tổng').trim().slice(0, 300);
+      const reason = String(body.lock_reason || body.reason || 'Emergency locked by Marketplace Administrator').trim().slice(0, 300);
       await env.DB.prepare(
         `UPDATE seller_deal_hunter_configs
          SET admin_locked = 1,
@@ -370,7 +370,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'INVALID_CUSTOM_SPLIT',
-              error: 'Tỷ lệ ghi đè hoa hồng của shop không hợp lệ (tổng <= 100%).',
+              error: 'Invalid seller commission override rates (total must be <= 100%).',
             }),
             { status: 400, headers: HEADERS }
           );
@@ -421,7 +421,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, code: 'GOVERNANCE_FAILED', error: err?.message || 'Lỗi cập nhật trạng thái Shop Con.' }),
+      JSON.stringify({ success: false, code: 'GOVERNANCE_FAILED', error: err?.message || 'Failed to update sub-seller status.' }),
       { status: 500, headers: HEADERS }
     );
   }

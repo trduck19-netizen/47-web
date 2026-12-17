@@ -28,14 +28,14 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * POST /api/cart/sync: Đồng bộ hoặc gộp giỏ khách có chủ đích vào D1 theo phiên bản máy chủ (không phụ thuộc đồng hồ client)
+ * POST /api/cart/sync: Sync or intentionally merge guest cart into D1 using server version (independent of client clock)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }), {
+      return new Response(JSON.stringify({ success: false, message: 'D1 Database is not configured.' }), {
         status: 500,
         headers: CORS_HEADERS,
       });
@@ -48,7 +48,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!token) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Yêu cầu đăng nhập để đồng bộ giỏ hàng.' }),
+        JSON.stringify({ success: false, message: 'Sign-in required to sync cart.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -58,7 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!authRes.authenticated || !authRes.member) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Phiên đăng nhập không hợp lệ.' }),
+        JSON.stringify({ success: false, message: 'Invalid session.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -85,7 +85,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'CART_MERGE_OP_ID_REQUIRED',
-          message: 'Gộp giỏ khách khi đăng nhập yêu cầu merge_op_id hợp lệ.',
+          message: 'Merging guest cart on sign-in requires a valid merge_op_id.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -99,7 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error_code: 'CART_SYNC_INVALID_VERSION',
-            message: 'base_version phải là số nguyên không âm.',
+            message: 'base_version must be a non-negative integer.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -118,7 +118,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đồng bộ giỏ hàng thành công.',
+        message: 'Cart synced successfully.',
         ...serializeCartSummaryFields(summary),
         owner_id: authRes.member.id,
         stale_sync_discarded: Boolean(summary.staleSyncDiscarded),
@@ -146,7 +146,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 409, headers: CORS_HEADERS }
       );
     }
-    return new Response(JSON.stringify({ success: false, message: err?.message || 'Lỗi đồng bộ giỏ hàng.' }), {
+    return new Response(JSON.stringify({ success: false, message: err?.message || 'Error syncing cart.' }), {
       status: 500,
       headers: CORS_HEADERS,
     });

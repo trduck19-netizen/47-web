@@ -33,7 +33,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * PATCH /api/api-keys/:id
- * Cập nhật trạng thái, gia hạn thời gian hoặc ĐỔI KHÓA MỚI (Key Rotation)
+ * Update status, extend expiry, or rotate API key (Key Rotation)
  */
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -41,7 +41,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. API_KEYS_FULL permission required.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -57,7 +57,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const keyId = params.id as string;
     if (!keyId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu ID khóa API.' }),
+        JSON.stringify({ success: false, message: 'Missing API key ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -67,7 +67,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Chỉ tài khoản SUPER_ADMIN (Chủ Sàn) hoặc Master Key mới có quyền quản lý khóa ADMIN_API_KEY.',
+          message: 'Only SUPER_ADMIN (Platform Owner) or Master Key may manage ADMIN_API_KEY.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -76,7 +76,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     const body: any = await request.json().catch(() => ({}));
 
     // ==========================================
-    // THAO TÁC XOAY KHÓA / TẠO MỚI KHÓA API (ROTATE / REGENERATE KEY)
+    // ROTATE / REGENERATE API KEY
     // ==========================================
     if (body.action === 'rotate' || body.action === 'regenerate') {
       const existing = await env.DB.prepare(
@@ -85,7 +85,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
       if (!existing && !isMasterKey) {
         return new Response(
-          JSON.stringify({ success: false, message: 'Không tìm thấy khóa API để đổi.' }),
+          JSON.stringify({ success: false, message: 'API key not found for rotation.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -96,13 +96,13 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'FORBIDDEN_TIER0_SCOPE',
-            message: 'Chỉ SUPER_ADMIN mới có quyền xoay khóa sở hữu quyền Tier-0 / ADMIN_FULL.',
+            message: 'Only SUPER_ADMIN may rotate keys with Tier-0 / ADMIN_FULL permissions.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
       }
 
-      // Sinh 24 bytes ngẫu nhiên (48 ký tự hex) bằng WebCrypto CSPRNG
+      // Generate 24 random bytes (48 hex chars) via WebCrypto CSPRNG
       const randomHex = generateCsprngHex(24);
 
       let prefixTag = 'wcg_sec_';
@@ -123,15 +123,15 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       const nowIso = new Date().toISOString();
       const resolvedName =
         existing?.key_name ||
-        (isMasterKey ? 'ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao)' : 'API Key');
+        (isMasterKey ? 'ADMIN_API_KEY (Supreme Master Admin Access)' : 'API Key');
       const resolvedDesc =
         existing?.description ||
         (isMasterKey
-          ? 'Khóa ADMIN_API_KEY (Toàn Quyền Quản Trị Tối Cao) tạo từ Web Quản Trị — lưu băm SHA-256 trong D1, có thể chuyển sang Cloudflare Secret sau.'
+          ? 'ADMIN_API_KEY (Supreme Master Admin Access) created from Web Admin — stored as SHA-256 hash in D1; can be migrated to Cloudflare Secret later.'
           : '');
       const resolvedExp = existing?.expires_at || '';
 
-      // Rule 10.1: Tuyệt đối KHÔNG lưu chuỗi khóa thô (raw_key = '') trong D1, chỉ trả về 1 lần duy nhất ở response này
+      // Rule 10.1: NEVER store raw key string (raw_key = '') in D1; return it once in this response only
       if (isMasterKey) {
         await env.DB.prepare(`
           INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, raw_key, is_active, last_used_at, created_at)
@@ -156,7 +156,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         `).bind(keyHash, keyPrefix, nowIso, keyId).run();
       }
 
-      // Ghi nhật ký kiểm toán an ninh
+      // Write security audit log
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
         VALUES (?, ?, ?, ?, ?, 'WARN', ?, ?)
@@ -173,7 +173,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Khóa cũ đã hết hạn. Đã tạo/đổi thành công khóa API mới cho "${resolvedName}".`,
+          message: `Previous key invalidated. Successfully created/rotated new API key for "${resolvedName}".`,
           key: {
             id: keyId,
             key_name: resolvedName,
@@ -193,7 +193,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
 
     // ==========================================
-    // CẬP NHẬT THÔNG TIN / GIA HẠN / BẬT TẮT
+    // UPDATE METADATA / EXTEND EXPIRY / TOGGLE STATUS
     // ==========================================
     const { is_active, key_name, scope, scopes, description, expires_at, extend_days } = body;
 
@@ -206,8 +206,8 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           message: isMasterKey
-            ? 'Chưa có khóa ADMIN_API_KEY tạo trên Web Quản Trị. Vui lòng bấm "Tạo Mới ADMIN_API_KEY" trước.'
-            : 'Không tìm thấy khóa API.',
+            ? 'No Web Admin ADMIN_API_KEY has been created yet. Please click "Create New ADMIN_API_KEY" first.'
+            : 'API key not found.',
         }),
         { status: 404, headers: CORS_HEADERS }
       );
@@ -240,7 +240,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_TIER0_SCOPE',
-          message: 'Chỉ SUPER_ADMIN mới có quyền cấp hoặc chỉnh sửa khóa sở hữu quyền Tier-0 / ADMIN_FULL.',
+          message: 'Only SUPER_ADMIN may grant or modify keys with Tier-0 / ADMIN_FULL permissions.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -266,7 +266,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: nextActive === 1 ? 'Đã kích hoạt khóa API.' : 'Đã tạm vô hiệu hóa khóa API.',
+        message: nextActive === 1 ? 'API key activated.' : 'API key temporarily disabled.',
         id: keyId,
         is_active: nextActive,
         expires_at: nextExpiresAt,
@@ -275,7 +275,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi cập nhật khóa API.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating API key.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -283,7 +283,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/api-keys/:id
- * Tương đương PATCH (cho phép gọi xoay khóa hoặc cập nhật qua phương thức POST)
+ * Equivalent to PATCH (allows key rotation or updates via POST)
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   return onRequestPatch(context);
@@ -291,7 +291,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/api-keys/:id
- * Thu hồi và xóa vĩnh viễn khóa API khỏi cơ sở dữ liệu
+ * Revoke and permanently delete an API key from the database
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -299,7 +299,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -307,7 +307,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const adminCheck = await verifyAdminAuth(request, env, 'API_KEYS_FULL');
     if (!adminCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: adminCheck.error || 'Quyền truy cập bị từ chối. Yêu cầu quyền API_KEYS_FULL.' }),
+        JSON.stringify({ success: false, message: adminCheck.error || 'Access denied. API_KEYS_FULL permission required.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -315,7 +315,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const keyId = params.id as string;
     if (!keyId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu ID khóa API.' }),
+        JSON.stringify({ success: false, message: 'Missing API key ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -325,7 +325,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: 'Chỉ SUPER_ADMIN mới có quyền thu hồi khóa ADMIN_API_KEY tạo trên Web Quản Trị.',
+            message: 'Only SUPER_ADMIN may revoke the Web Admin ADMIN_API_KEY.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -345,7 +345,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã thu hồi khóa ADMIN_API_KEY tạm thời trên Web Quản Trị (sẵn sàng dùng Cloudflare Secret).',
+          message: 'Revoked temporary Web Admin ADMIN_API_KEY (ready to use Cloudflare Secret).',
           id: keyId,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -364,7 +364,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_TIER0_SCOPE',
-          message: 'Chỉ SUPER_ADMIN mới có quyền xóa khóa sở hữu quyền Tier-0 / ADMIN_FULL.',
+          message: 'Only SUPER_ADMIN may delete keys with Tier-0 / ADMIN_FULL permissions.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -375,14 +375,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã thu hồi và xóa khóa API thành công.',
+        message: 'API key revoked and deleted successfully.',
         id: keyId,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa khóa API.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting API key.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

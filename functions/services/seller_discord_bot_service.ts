@@ -237,61 +237,6 @@ export interface DiscordCopyPack {
   helpText: string;
 }
 
-const COPY_VI: DiscordCopyPack = {
-  globalDisabled: 'Hệ thống Bot bán hàng Discord tạm thời đang bảo trì. Vui lòng mua trực tiếp trên website sàn.',
-  botInactive: 'Bot của gian hàng hiện đang tạm tắt hoặc chờ quản trị viên duyệt.',
-  shopNotActive: 'Gian hàng này hiện không ở trạng thái hoạt động (ACTIVE).',
-  guildAdminOnly: 'Chỉ Quản trị viên máy chủ Discord (Administrator / Manage Server) mới có quyền dùng lệnh này.',
-  linkCodeInvalid: 'Mã liên kết không hợp lệ, đã hết hạn (10 phút) hoặc đã được sử dụng.',
-  linkSuccess: (shop, guild) =>
-    `Đã liên kết máy chủ **${shop}** thành công với **${guild}**! Bạn có thể gõ \`/post-panel\` trong kênh bán hàng để ghim bảng sản phẩm.`,
-  unlinkSuccess: 'Đã ngắt liên kết gian hàng khỏi máy chủ Discord này. Bot quay về chế độ Chợ Toàn Sàn.',
-  unlinkNotLinked: 'Máy chủ này hiện chưa liên kết với gian hàng nào.',
-  noProducts: 'Hiện chưa có sản phẩm khả dụng phù hợp với yêu cầu của bạn.',
-  panelTitle: (shop) => `Gian hàng ${shop} — Mua Tự Động 24/7`,
-  globalPanelTitle: 'Pine Universal Mall — Chợ Đa Ngành Tự Động 24/7',
-  panelDesc: 'Chọn sản phẩm bên dưới để thanh toán riêng tư (chỉ mình bạn thấy) và nhận mã tức thì trong 0 giây.',
-  selectProductPlaceholder: 'Chọn sản phẩm để xem hoặc mua ngay...',
-  chooseGatewayTitle: (name, vnd) =>
-    `Chọn phương thức thanh toán cho **${name}** (${vnd.toLocaleString('vi-VN')}đ):`,
-  noDirectGateway: 'Gian hàng chưa bật cổng thanh toán trực tiếp cho sản phẩm này. Vui lòng mở trang gian hàng trên Web.',
-  openWebStoreBtn: 'Mở Trang Gian Hàng',
-  outOfStock: 'Sản phẩm hiện đã hết mã trong kho. Vui lòng chọn sản phẩm khác.',
-  pendingLimitReached: 'Bạn đang có tối đa 2 đơn chờ thanh toán. Vui lòng hoàn tất hoặc chờ đơn cũ hết hạn (15 phút).',
-  orderCreatedTitle: (code) => `Đơn hàng ${code} — Giữ kho 15 phút`,
-  sepayPayDesc: (bank, acc, holder, vnd, memo) =>
-    `Quét mã VietQR bên dưới hoặc chuyển khoản chính xác:\n• Ngân hàng: **${bank}**\n• STK: \`${acc}\` (${holder})\n• Số tiền: **${vnd.toLocaleString('vi-VN')}đ**\n• Nội dung: \`${memo}\`\n\nHệ thống tự động giao mã ngay trong tin nhắn riêng tư này sau khi nhận tiền.`,
-  momoPayDesc: (vnd) =>
-    `Bấm nút bên dưới để thanh toán **${vnd.toLocaleString('vi-VN')}đ** qua MoMo Direct. Mã sẽ tự động trả về ngay trong tin nhắn này.`,
-  alipayPayDesc: (vnd) =>
-    `Bấm nút bên dưới để thanh toán **${vnd.toLocaleString('vi-VN')}đ** qua Alipay Direct. Mã sẽ tự động trả về ngay trong tin nhắn này.`,
-  x402PayDesc: (chain, token, amount, wallet) =>
-    `Chuyển đúng **${amount} ${token}** trên mạng **${chain}** tới ví nhận của gian hàng:\n\`${wallet}\`\n\nSau khi chuyển xong, bấm nút **Nhập TxHash** bên dưới để xác minh on-chain & nhận mã tức thì.`,
-  x402SubmitBtn: 'Tôi đã chuyển Crypto (Nhập TxHash)',
-  x402RecheckBtn: 'Kiểm tra lại xác nhận on-chain',
-  x402ModalTitle: 'Xác minh thanh toán Crypto X402',
-  x402ModalLabel: 'Mã giao dịch TxHash (0x...)',
-  x402Confirming: 'Giao dịch đã xuất hiện trên mạng nhưng chưa đủ block xác nhận. Vui lòng đợi 5 giây rồi bấm **Kiểm tra lại** bên dưới.',
-  deliveredTitle: (code) => `Giao hàng thành công — Đơn ${code}`,
-  deliveredBody: (name, codes, url) =>
-    `Sản phẩm: **${name}**\nMã nhận được:\n\`\`\`\n${codes}\n\`\`\`\nHỗ trợ & Bảo hành SLA 24h: ${url}`,
-  warrantyBtn: 'Báo lỗi / Bảo hành (SLA 24h)',
-  warrantyModalTitle: 'Gửi yêu cầu bảo hành SLA 24h',
-  warrantyReasonLabel: 'Lý do ngắn (ví dụ: Mã không dùng được)',
-  warrantyDetailLabel: 'Chi tiết lỗi / ảnh bằng chứng (nếu có)',
-  warrantyCreated: (id, code) =>
-    `Đã tạo phiếu bảo hành **${id}** cho đơn **${code}** (cam kết phản hồi SLA 24h). Chủ shop đã nhận thông báo và sẽ xử lý sớm nhất.`,
-  warrantyDuplicate: 'Đơn hàng này đã có phiếu bảo hành đang mở hoặc không đủ điều kiện khiếu nại.',
-  orderNotFound: 'Không tìm thấy đơn hàng khớp với tài khoản Discord của bạn.',
-  orderPendingPayment: (code) =>
-    `Đơn hàng **${code}** đang chờ thanh toán (\`PENDING_PAYMENT\`). Mã sản phẩm chỉ được mở khóa và tự động giao ngay sau khi hệ thống xác nhận thanh toán thành công.`,
-  orderCancelledOrExpired: (code, status) =>
-    `Đơn hàng **${code}** đã kết thúc ở trạng thái \`${status}\` và không còn hiệu lực giao mã. Vui lòng tạo đơn mới nếu bạn vẫn muốn mua.`,
-  productNotInBoundShop: 'Sản phẩm này không thuộc gian hàng được gắn với máy chủ/bot Discord hiện tại.',
-  helpText:
-    '**Hướng dẫn Bot Pine Universal Mall:**\n• `/search <từ khóa>` — Tìm sản phẩm trên toàn sàn / gian hàng\n• `/shop [slug]` — Xem danh mục & mua hàng tức thì\n• `/buy <mã_sp>` — Mua nhanh sản phẩm\n• `/my-order <mã_đơn>` — Xem lại mã đã mua & trạng thái bảo hành\n• `/link-shop <mã>` — (Admin Server) Gắn gian hàng vào máy chủ Discord\n• `/post-panel` — (Admin Server) Ghim bảng bán hàng công khai',
-};
-
 const COPY_EN: DiscordCopyPack = {
   globalDisabled: 'Discord sales bot is temporarily under maintenance. Please order on the web storefront.',
   botInactive: 'This store bot is currently disabled or pending admin approval.',
@@ -346,6 +291,8 @@ const COPY_EN: DiscordCopyPack = {
   helpText:
     '**Pine Universal Mall Discord Bot Commands:**\n• `/search <keyword>` — Search marketplace / store products\n• `/shop [slug]` — Browse catalog & buy instantly\n• `/buy <product_id>` — Quick checkout\n• `/my-order <order_code>` — View delivered code & warranty status\n• `/link-shop <code>` — (Server Admin) Link your store to this server\n• `/post-panel` — (Server Admin) Post a public storefront panel',
 };
+
+const COPY_VI: DiscordCopyPack = COPY_EN;
 
 export function getDiscordCopy(locale: DiscordBotLocale): DiscordCopyPack {
   return locale === 'vi' ? COPY_VI : COPY_EN;
@@ -564,7 +511,7 @@ export function buildDiscordSlashCommandDefinitions(isPlatformBot: boolean): Arr
   const common: Array<Record<string, unknown>> = [
     {
       name: 'shop',
-      description: 'Browse products & buy instantly / Xem gian hàng và mua ngay',
+      description: 'Browse products & buy instantly',
       options: isPlatformBot
         ? [
             {
@@ -578,31 +525,31 @@ export function buildDiscordSlashCommandDefinitions(isPlatformBot: boolean): Arr
     },
     {
       name: 'search',
-      description: 'Search products by keyword / Tìm sản phẩm theo từ khóa',
+      description: 'Search products by keyword',
       options: [
         {
           type: 3,
           name: 'keyword',
-          description: 'Search query / Từ khóa tìm kiếm',
+          description: 'Search query',
           required: true,
         },
       ],
     },
     {
       name: 'buy',
-      description: 'Quick buy a product by ID / Mua nhanh sản phẩm',
+      description: 'Quick buy a product by ID',
       options: [
         {
           type: 3,
           name: 'product_id',
-          description: 'Product ID / Mã sản phẩm',
+          description: 'Product ID',
           required: true,
         },
       ],
     },
     {
       name: 'my-order',
-      description: 'View your delivered order & warranty / Tra cứu đơn & bảo hành',
+      description: 'View your delivered order & warranty',
       options: [
         {
           type: 3,
@@ -619,7 +566,7 @@ export function buildDiscordSlashCommandDefinitions(isPlatformBot: boolean): Arr
     },
     {
       name: 'help',
-      description: 'Show Discord store bot commands / Hướng dẫn lệnh Bot bán hàng',
+      description: 'Show Discord store bot commands',
     },
   ];
   if (isPlatformBot) {
@@ -1819,8 +1766,8 @@ export async function handleDiscordWarrantySubmit(params: {
     order.seller_id,
     'DISPUTE',
     {
-      title: `Phiếu bảo hành SLA 24h mới — ${order.order_code}`,
-      description: `Mã phiếu: **${disputeId}**\nSản phẩm: **${sanitizeDiscordText(order.product_name, 120)}**\nLý do: ${cleanReason}`,
+      title: `New 24h SLA Warranty Ticket — ${order.order_code}`,
+      description: `Ticket ID: **${disputeId}**\nProduct: **${sanitizeDiscordText(order.product_name, 120)}**\nReason: ${cleanReason}`,
       color: 0xef4444,
       timestamp: nowIso,
     },
@@ -2065,8 +2012,8 @@ export async function notifySellerDiscordBotOrderSettled(
       sess.seller_id,
       'ORDER',
       {
-        title: `Đơn Discord mới đã thanh toán — ${sess.order_code}`,
-        description: `Sản phẩm: **${sanitizeDiscordText(productName, 120)}**\nGiá trị: **${orderRevenue.toLocaleString('vi-VN')}đ**\nKênh: ${params.paymentChannel || 'DIRECT'}`,
+        title: `New Paid Discord Order — ${sess.order_code}`,
+        description: `Product: **${sanitizeDiscordText(productName, 120)}**\nTotal: **${orderRevenue.toLocaleString('en-US')} VND**\nChannel: ${params.paymentChannel || 'DIRECT'}`,
         color: 0x10b981,
         timestamp: nowIso,
       },
@@ -2087,8 +2034,8 @@ export async function notifySellerDiscordBotOrderSettled(
           sess.seller_id,
           'LOW_STOCK',
           {
-            title: `Cảnh báo sắp hết kho — ${sanitizeDiscordText(productName, 100)}`,
-            description: `Kho mã \`AUTO_VAULT\` chỉ còn **${remaining}** mã. Vui lòng nạp thêm mã tại Seller Portal.`,
+            title: `Low Stock Alert — ${sanitizeDiscordText(productName, 100)}`,
+            description: `\`AUTO_VAULT\` code stock is down to **${remaining}** code(s). Please restock in Seller Portal.`,
             color: 0xf59e0b,
             timestamp: nowIso,
           },
@@ -2121,7 +2068,7 @@ function buildCatalogEmbedAndComponents(params: {
   }
 
   const fields = slice.map((p) => ({
-    name: `${sanitizeDiscordText(p.name, 90)} — ${p.price_core.toLocaleString('vi-VN')}đ`,
+    name: `${sanitizeDiscordText(p.name, 90)} — ${p.price_core.toLocaleString('en-US')} VND`,
     value:
       p.channel_mode === 'BOT_CHAT_DIRECT'
         ? `⚡ Auto (${p.in_stock_codes} in stock) · ${sanitizeDiscordText(p.seller_name, 40)} ★${p.seller_reputation}`
@@ -2140,7 +2087,7 @@ function buildCatalogEmbedAndComponents(params: {
           options: slice.map((p) => ({
             label: sanitizeDiscordText(p.name, 85),
             value: p.id,
-            description: `${p.price_core.toLocaleString('vi-VN')}đ · ${sanitizeDiscordText(p.seller_name, 40)}`.slice(0, 95),
+            description: `${p.price_core.toLocaleString('en-US')} VND · ${sanitizeDiscordText(p.seller_name, 40)}`.slice(0, 95),
           })),
         },
       ],

@@ -20,7 +20,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Xem mã nguyên vẹn trong kho (ghi nhật ký kiểm toán)
+// POST: Reveal full plaintext code in inventory (logged to audit trail)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -28,7 +28,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -36,7 +36,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const codeId = params.id as string;
     const sellerId = storeAuth.seller.id;
 
-    // Tìm mã và kiểm tra quyền
+    // Look up code and verify ownership
     const codeRow = await env.DB
       .prepare(`
         SELECT sc.id, sc.seller_id, sc.code_encrypted, sc.status
@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!codeRow) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mã không tồn tại hoặc bạn không có quyền xem.' }),
+        JSON.stringify({ success: false, error: 'Code not found or you do not have permission to view it.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -57,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const codeSecretKey = (env.MARKETPLACE_CODE_KEY || env.JWT_SECRET || '').trim();
     if (!codeSecretKey || codeSecretKey.length < 16) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Chưa cấu hình khóa mã hóa an toàn (MARKETPLACE_CODE_KEY hoặc JWT_SECRET tối thiểu 16 ký tự) trên máy chủ.' }),
+        JSON.stringify({ success: false, error: 'Secure encryption key (MARKETPLACE_CODE_KEY or JWT_SECRET of at least 16 characters) is not configured on the server.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -73,7 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       ? `APP:${storeAuth.keyName || 'AppToken'}`
       : (storeAuth.member?.username || storeAuth.seller?.name || 'Seller');
 
-    // Ghi audit log vào seller_code_views (§5.2)
+    // Record audit log entry in seller_code_views (§5.2)
     await env.DB
       .prepare(`
         INSERT INTO seller_code_views (
@@ -102,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

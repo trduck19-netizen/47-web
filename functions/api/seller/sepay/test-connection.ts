@@ -31,7 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được kiểm tra kết nối SePay.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can test the SePay connection.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -47,7 +47,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Chưa có SePay API Token để kiểm tra. Vui lòng dán API Token từ my.sepay.vn hoặc sử dụng kết nối Webhook thuần túy.',
+            error: 'No SePay API Token configured to test. Please paste an API Token from my.sepay.vn or use webhook-only mode.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -58,7 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const result = await fetchSepayBankAccounts(tokenToUse);
     if (!result.success) {
       return new Response(
-        JSON.stringify({ success: false, error: result.error || 'Không thể kết nối SePay.', accounts: [] }),
+        JSON.stringify({ success: false, error: result.error || 'Unable to connect to SePay.', accounts: [] }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -78,7 +78,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       entityId: seller.id,
       delta: 3,
       reasonCode: 'SEPAY_VERIFIED',
-      reasonText: 'Xác minh kết nối cổng thanh toán Direct SePay thành công',
+      reasonText: 'Verified Direct SePay payment gateway connection successfully',
       refType: 'SELLER_SEPAY',
       refId: seller.id,
       actorId: storeAuth.member?.id || seller.owner_member_id || 'seller',
@@ -88,7 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Kết nối SePay thành công! Tìm thấy ${result.accounts.length} tài khoản ngân hàng.`,
+        message: `SePay connection succeeded! Found ${result.accounts.length} bank account(s).`,
         accounts: result.accounts,
         verified_at: nowIso,
       }),
@@ -102,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra kết nối SePay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to test SePay connection.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

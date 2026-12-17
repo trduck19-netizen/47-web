@@ -1,5 +1,5 @@
 /**
- * Marketplace Service (Sàn TMĐT Số - Nền Gian Hàng MVP)
+ * Marketplace Service (Digital E-Commerce Platform - Seller MVP Foundation)
  * Handles encryption, batch validation, stock lifecycle, seller permission checks,
  * atomic Core transactions, and dispute resolutions.
  */
@@ -122,7 +122,7 @@ export interface SellerOrderRecord {
   updated_at: string;
 }
 
-// Băm SHA-256 mã code để kiểm tra trùng lặp
+// SHA-256 hash of product code for deduplication
 export async function hashCode(code: string): Promise<string> {
   const clean = code.trim();
   const encoder = new TextEncoder();
@@ -132,16 +132,16 @@ export async function hashCode(code: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Mã hóa mã code an toàn chuẩn AES-GCM với Web Crypto (Rule 10.2 Fail-Closed: cấm khóa fallback tĩnh)
+// Encrypt product code using Web Crypto AES-GCM (Rule 10.2 Fail-Closed: no static fallback keys)
 export async function encryptCode(code: string, secretKeyStr?: string): Promise<string> {
   const effectiveKey = typeof secretKeyStr === 'string' ? secretKeyStr.trim() : '';
   if (effectiveKey.length < 16) {
-    throw new Error('SERVER_CONFIG_ERROR: Thiếu khóa mã hóa MARKETPLACE_CODE_KEY hợp lệ (>= 16 ký tự).');
+    throw new Error('SERVER_CONFIG_ERROR: Missing valid MARKETPLACE_CODE_KEY encryption key (>= 16 chars).');
   }
 
   const clean = code.trim();
   if (!clean) {
-    throw new Error('Mã code không được để trống.');
+    throw new Error('Product code cannot be empty.');
   }
 
   const encoder = new TextEncoder();
@@ -151,31 +151,31 @@ export async function encryptCode(code: string, secretKeyStr?: string): Promise<
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, data);
   
-  // Ghép iv và ciphertext thành chuỗi hex có tiền tố enc_v1
+  // Combine IV and ciphertext into hex string prefixed with enc_v1
   const ivHex = Array.from(iv).map((b) => b.toString(16).padStart(2, '0')).join('');
   const encryptedArray = Array.from(new Uint8Array(encrypted));
   const cipherHex = encryptedArray.map((b) => b.toString(16).padStart(2, '0')).join('');
   return `enc_v1:${ivHex}:${cipherHex}`;
 }
 
-// Giải mã mã code chuẩn AES-GCM (Rule 10.2 Fail-Closed: cấm khóa fallback tĩnh)
+// Decrypt product code via AES-GCM (Rule 10.2 Fail-Closed: no static fallback keys)
 export async function decryptCode(cipherText: string, secretKeyStr?: string): Promise<string> {
   const effectiveKey = typeof secretKeyStr === 'string' ? secretKeyStr.trim() : '';
   if (effectiveKey.length < 16) {
-    throw new Error('SERVER_CONFIG_ERROR: Thiếu khóa giải mã MARKETPLACE_CODE_KEY hợp lệ (>= 16 ký tự).');
+    throw new Error('SERVER_CONFIG_ERROR: Missing valid MARKETPLACE_CODE_KEY decryption key (>= 16 chars).');
   }
 
   if (!cipherText || typeof cipherText !== 'string') {
-    throw new Error('Dữ liệu mã hóa không hợp lệ.');
+    throw new Error('Invalid encrypted payload.');
   }
 
   if (!cipherText.startsWith('enc_v1:')) {
-    throw new Error('Định dạng mã hóa không hợp lệ hoặc không được hỗ trợ.');
+    throw new Error('Invalid or unsupported encryption format.');
   }
 
   const parts = cipherText.split(':');
   if (parts.length !== 3) {
-    throw new Error('Cấu trúc mã hóa enc_v1 không hợp lệ.');
+    throw new Error('Invalid enc_v1 ciphertext structure.');
   }
 
   const ivHex = parts[1];
@@ -184,7 +184,7 @@ export async function decryptCode(cipherText: string, secretKeyStr?: string): Pr
   const cipherMatches = cipherHex.match(/.{1,2}/g);
 
   if (!ivMatches || !cipherMatches) {
-    throw new Error('Dữ liệu hex mã hóa bị hỏng.');
+    throw new Error('Corrupted encrypted hex payload.');
   }
 
   const iv = new Uint8Array(ivMatches.map((byte) => parseInt(byte, 16)));
@@ -196,7 +196,7 @@ export async function decryptCode(cipherText: string, secretKeyStr?: string): Pr
   return new TextDecoder().decode(decrypted);
 }
 
-// Ẩn một phần mã code để bảo vệ bí mật
+// Partially mask product code to protect secrets
 export function maskCode(code: string): string {
   const clean = code.trim();
   if (clean.length <= 4) return '••••••';
@@ -204,21 +204,21 @@ export function maskCode(code: string): string {
   return clean.slice(0, 3) + '••••••' + clean.slice(-3);
 }
 
-// Kiểm tra quyền của Member đối với Gian hàng
+// Verify member access permissions for a Shop
 export async function verifySellerAccess(
   db: D1Database,
   memberId: string,
   sellerId: string,
   requiredRole: 'ANY' | 'MANAGE_STOCK' | 'OWNER' = 'ANY'
 ): Promise<{ allowed: boolean; role?: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS'; seller?: SellerRecord; error?: string }> {
-  // 1. Kiểm tra có phải Owner
+  // 1. Check if caller is Owner
   const seller = await db
     .prepare("SELECT * FROM sellers WHERE id = ? AND deleted_at IS NULL LIMIT 1")
     .bind(sellerId)
     .first<SellerRecord>();
 
   if (!seller) {
-    return { allowed: false, error: 'Gian hàng không tồn tại hoặc đã bị xóa.' };
+    return { allowed: false, error: 'Shop does not exist or has been deleted.' };
   }
 
   if (seller.owner_member_id === memberId) {
@@ -226,27 +226,27 @@ export async function verifySellerAccess(
   }
 
   if (requiredRole === 'OWNER') {
-    return { allowed: false, error: 'Chỉ chủ gian hàng mới có quyền thực hiện thao tác này.' };
+    return { allowed: false, error: 'Only the shop owner can perform this action.' };
   }
 
-  // 2. Kiểm tra subaccount
+  // 2. Check sub-account
   const sub = await db
     .prepare("SELECT * FROM seller_subaccounts WHERE seller_id = ? AND member_id = ? LIMIT 1")
     .bind(sellerId, memberId)
     .first<any>();
 
   if (!sub) {
-    return { allowed: false, error: 'Bạn không có quyền truy cập gian hàng này.' };
+    return { allowed: false, error: 'You do not have permission to access this shop.' };
   }
 
   if (requiredRole === 'MANAGE_STOCK' && sub.role !== 'MANAGE_STOCK') {
-    return { allowed: false, error: 'Tài khoản phụ cần quyền Quản lý kho (MANAGE_STOCK).' };
+    return { allowed: false, error: 'Sub-account requires inventory management permission (MANAGE_STOCK).' };
   }
 
   return { allowed: true, role: sub.role, seller };
 }
 
-// Cấu hình sàn TMĐT & Hạn mức thử việc (TRIAL) & Giai đoạn 2 (Tiền thật, Phí, Giữ tiền, Rút tiền)
+// Marketplace configuration, TRIAL quotas & Phase 2 settings (Real money, Fees, Escrow Hold, Withdrawals)
 export type SellerPortalThemePreset = 'shopee_orange' | 'enterprise_indigo' | 'emerald_fintech' | 'royal_violet';
 
 export function sanitizeSellerPortalThemePreset(raw: unknown): SellerPortalThemePreset {
@@ -312,52 +312,52 @@ export interface MarketplaceConfig {
   promo_tier_days: PromoTierDaysConfig;
   batch_freeze_error_rate: number;
   min_batch_size_for_freeze: number;
-  // Giai đoạn 2
-  hold_hours: number; // Mặc định 168 giờ (7 ngày)
-  fee_rate: number; // Mặc định 0.05 (5%)
-  withdraw_approval_threshold_core: number; // Mặc định 500 Core
-  test_seller_ids: string[]; // Danh sách gian hàng thử nghiệm bán tiền thật
-  max_rejected_disputes_30d: number; // Ngưỡng số khiếu nại bị từ chối trong 30 ngày để gắn cờ lạm dụng (mặc định 3)
-  // Bán lại liên gian hàng nội bộ (tự do điều chỉnh trong Admin)
-  affiliate_enabled: boolean; // Mặc định true
-  affiliate_digital_fee_pct: number; // Mặc định 5 (%)
-  affiliate_physical_fee_pct: number; // Mặc định 2 (%)
-  affiliate_auto_pause_on_loss: boolean; // Mặc định true
-  affiliate_require_admin_approval: boolean; // Mặc định true (bắt buộc Admin duyệt ngay từ đầu)
-  affiliate_max_markup_pct: number; // Mặc định 500 (%)
-  affiliate_rate_limit_rpm: number; // Mặc định 600 req/phút/khóa cặp
-  // Cổng SePay riêng từng Gian hàng (DIRECT_SEPAY — mặc định 0% phí + hỗ trợ công nợ trả sau)
-  direct_sepay_global_enabled: boolean; // Mặc định true
-  direct_sepay_fee_pct: number; // Mặc định 0 (%) — miễn phí hoa hồng trên đơn SePay riêng
-  direct_sepay_debt_limit_core: number; // Mặc định 500000 Core khi bật % phí > 0
-  // Cổng Quản Trị Gian Hàng độc lập (/seller & /en/seller) — Admin tùy chỉnh giao diện
-  seller_portal_theme_preset: SellerPortalThemePreset; // Mặc định 'shopee_orange' (#ee4d2d)
-  seller_portal_allow_dark_mode: boolean; // Mặc định true
-  seller_portal_banner_vi: string; // Thông báo ghim đầu trang /seller (VI)
-  seller_portal_banner_en: string; // Thông báo ghim đầu trang /en/seller (EN)
-  // Ngưỡng tối thiểu đơn hàng / chu kỳ thu tiền để được cộng Điểm Uy Tín (Mục 516)
-  trust_min_order_core: number; // Mặc định 10000 Core
-  trust_daily_billing_min_vnd: number; // Mặc định 10000 VNĐ
-  // Chính sách & Lịch Bật/Tắt Giao Diện Lễ Hội Toàn Sàn (Mục 518)
-  holiday_themes_enabled: boolean; // Công tắc tổng cho phép giao diện lễ hội trên sàn
+  // Phase 2
+  hold_hours: number; // Default 168 hours (7 days)
+  fee_rate: number; // Default 0.05 (5%)
+  withdraw_approval_threshold_core: number; // Default 500 Core
+  test_seller_ids: string[]; // Pilot shops authorized for real-money QR sales
+  max_rejected_disputes_30d: number; // 30-day rejected dispute threshold for abuse flagging (default 3)
+  // Internal cross-shop affiliate/reseller settings (configurable in Admin)
+  affiliate_enabled: boolean; // Default true
+  affiliate_digital_fee_pct: number; // Default 5 (%)
+  affiliate_physical_fee_pct: number; // Default 2 (%)
+  affiliate_auto_pause_on_loss: boolean; // Default true
+  affiliate_require_admin_approval: boolean; // Default true (Admin approval required upfront)
+  affiliate_max_markup_pct: number; // Default 500 (%)
+  affiliate_rate_limit_rpm: number; // Default 600 req/min/key-pair
+  // Per-shop Direct SePay Gateway (DIRECT_SEPAY — default 0% fee + postpaid fee debt support)
+  direct_sepay_global_enabled: boolean; // Default true
+  direct_sepay_fee_pct: number; // Default 0 (%) — zero commission on direct SePay orders
+  direct_sepay_debt_limit_core: number; // Default 500,000 Core when fee pct > 0
+  // Standalone Seller Portal (/seller & /en/seller) — Admin theme customization
+  seller_portal_theme_preset: SellerPortalThemePreset; // Default 'shopee_orange' (#ee4d2d)
+  seller_portal_allow_dark_mode: boolean; // Default true
+  seller_portal_banner_vi: string; // Pinned banner notice for /seller (VI)
+  seller_portal_banner_en: string; // Pinned banner notice for /en/seller (EN)
+  // Minimum order / billing cycle amount required to earn Trust Score points (Section 516)
+  trust_min_order_core: number; // Default 10,000 Core
+  trust_daily_billing_min_vnd: number; // Default 10,000 VND
+  // Platform-wide Holiday Theme Policy & Schedule (Section 518)
+  holiday_themes_enabled: boolean; // Master toggle enabling platform holiday themes
   holiday_schedule_mode: HolidayScheduleMode; // 'always' | 'scheduled' | 'off'
-  holiday_active_from: string; // ISO datetime hoặc ''
-  holiday_active_until: string; // ISO datetime hoặc ''
-  holiday_allowed_presets: string[]; // Danh sách mã lễ hội được phép dùng
-  // Cổng MoMo riêng từng Gian hàng (MOMO_DIRECT — mặc định 0% phí Sàn, phí cổng ước tính do Shop chịu)
+  holiday_active_from: string; // ISO datetime or ''
+  holiday_active_until: string; // ISO datetime or ''
+  holiday_allowed_presets: string[]; // Allowed holiday preset slugs
+  // Per-shop Direct MoMo Gateway (MOMO_DIRECT — default 0% platform fee, gateway fees borne by shop)
   direct_momo_global_enabled: boolean;
   momo_estimated_fee_pct: number;
-  // Cổng Tiền Điện Tử (CRYPTO_DIRECT) & Alipay (ALIPAY_DIRECT) riêng từng Gian hàng
+  // Per-shop Direct Crypto (CRYPTO_DIRECT) & Alipay (ALIPAY_DIRECT) Gateways
   direct_crypto_global_enabled: boolean;
   crypto_estimated_fee_pct: number;
   direct_alipay_global_enabled: boolean;
   alipay_estimated_fee_pct: number;
-  // Chế độ Tự động duyệt gian hàng (Chỉ SUPER_ADMIN xem/đổi — mặc định TẮT, đích TRIAL)
+  // Automatic shop approval mode (SUPER_ADMIN only — default OFF, target TRIAL)
   auto_approve_seller_enabled: boolean;
   auto_approve_seller_target_status: 'TRIAL' | 'ACTIVE';
-  // Kill-switch Ví Sàn (Core Wallet — mặc định TẮT Fail-Closed)
+  // Platform Wallet kill-switch (Core Wallet — default OFF Fail-Closed)
   platform_wallet_enabled: boolean;
-  // Đối soát Liên Shop Trực Tiếp 0% phí Sàn (mặc định BẬT khi Ví Sàn tắt)
+  // Direct Cross-Shop Affiliate Settlement 0% platform fee (default ON when Platform Wallet is OFF)
   affiliate_direct_settlement_enabled?: boolean;
 }
 
@@ -385,7 +385,7 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   hold_hours: 168,
   fee_rate: 0.05,
   withdraw_approval_threshold_core: 500,
-  test_seller_ids: [], // Fail-closed: mặc định rỗng trên mã nguồn (cấu hình thực qua D1)
+  test_seller_ids: [], // Fail-closed: empty default in source code (configured via D1)
   max_rejected_disputes_30d: 3,
   affiliate_enabled: true,
   affiliate_digital_fee_pct: 5,
@@ -420,7 +420,7 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   affiliate_direct_settlement_enabled: true,
 };
 
-// Interface các thực thể Giai đoạn 2
+// Phase 2 entity interfaces
 export interface SellerParentOrderRecord {
   id: string;
   parent_order_code: string;
@@ -731,7 +731,7 @@ export async function getMarketplaceConfigStrict(db: D1Database): Promise<Market
   };
 }
 
-// Đọc cấu hình sàn TMĐT từ D1 (system_settings), có fallback mặc định an toàn
+// Reads marketplace configuration from D1 (system_settings) with safe default fallback
 export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceConfig> {
   const res = await getMarketplaceConfigStrict(db);
   if (res.ok) {
@@ -742,8 +742,8 @@ export async function getMarketplaceConfig(db: D1Database): Promise<MarketplaceC
 }
 
 /**
- * Đọc trạng thái Ví Sàn (platform_wallet_enabled) theo chế độ Fail-Closed trực tiếp từ D1 (bỏ qua cache RAM).
- * Chỉ trả enabled=true khi đọc D1 thành công (status='OK') và giá trị === true; mọi lỗi/thiếu/hỏng JSON đều tắt (false).
+ * Reads Platform Wallet status (platform_wallet_enabled) in Fail-Closed mode directly from D1 (bypasses RAM cache).
+ * Only returns enabled=true on a clean D1 read (status='OK') with value === true; any error, missing key, or corrupt JSON resolves to false.
  */
 export async function readPlatformWalletEnabledStrict(
   db: D1Database | undefined | null
@@ -758,7 +758,7 @@ export async function readPlatformWalletEnabledStrict(
       ok: false,
       status: 'READ_ERROR',
       enabled: false,
-      error: 'D1 Database chưa được cấu hình.',
+      error: 'D1 Database is not configured.',
     };
   }
   const res = await getMarketplaceConfigStrict(db);
@@ -785,7 +785,7 @@ export async function readPlatformWalletEnabledStrict(
 }
 
 /**
- * Chốt chặn HTTP 503 Fail-Closed cho các endpoint phụ thuộc Ví Sàn (Core Wallet).
+ * HTTP 503 Fail-Closed guard for endpoints depending on the Platform Core Wallet.
  */
 export async function assertPlatformWalletEnabled(
   db: D1Database | undefined | null,
@@ -799,7 +799,7 @@ export async function assertPlatformWalletEnabled(
     JSON.stringify({
       success: false,
       code: 'PLATFORM_WALLET_DISABLED',
-      error: 'Ví của sàn hiện đang tạm tắt.',
+      error: 'Platform wallet is currently paused.',
       error_en: 'Platform wallet is currently disabled.',
     }),
     {
@@ -814,8 +814,8 @@ export async function assertPlatformWalletEnabled(
 }
 
 /**
- * Đọc trạng thái Đối Soát Liên Shop Trực Tiếp (affiliate_direct_settlement_enabled) từ wcg_marketplace_config_v1.
- * Mặc định `true` khi khóa chưa được định nghĩa trong config hoặc chưa khởi tạo; Fail-Closed (`false`) khi lỗi đọc D1 hoặc JSON hỏng.
+ * Reads Direct Affiliate Settlement toggle (affiliate_direct_settlement_enabled) from wcg_marketplace_config_v1.
+ * Defaults to `true` when key is undefined or uninitialized; Fail-Closed (`false`) on D1 read errors or corrupt JSON.
  */
 export async function isAffiliateDirectSettlementEnabled(
   db: D1Database | undefined | null | any
@@ -827,9 +827,9 @@ export async function isAffiliateDirectSettlementEnabled(
 }
 
 /**
- * Cổng kiểm tra vận hành Bán Lại Liên Shop:
- * Cho phép khi Ví Sàn đang BẬT HOẶC Đối Soát Trực Tiếp Liên Shop đang BẬT.
- * Khi cả hai đều TẮT -> trả HTTP 403 chặn Fail-Closed.
+ * Operational gate for Cross-Shop Affiliate Reselling:
+ * Allowed when either Platform Wallet OR Direct Affiliate Settlement is ON.
+ * When both are OFF -> returns HTTP 403 Fail-Closed.
  */
 export async function assertAffiliateOperational(
   db: D1Database | undefined | null | any,
@@ -855,7 +855,7 @@ export async function assertAffiliateOperational(
         error_code: 'PLATFORM_WALLET_DISABLED',
         code: 'AFFILIATE_REQUIRES_PLATFORM_WALLET',
         error:
-          'Tính năng bán lại liên shop hiện đang tạm tắt (Ví Sàn và Đối Soát Trực Tiếp đều đang tắt — AFFILIATE_REQUIRES_PLATFORM_WALLET).',
+          'Cross-shop affiliate reselling is currently disabled (both Platform Wallet and Direct Settlement are OFF — AFFILIATE_REQUIRES_PLATFORM_WALLET).',
         error_en:
           'Inter-shop affiliate is disabled (both platform wallet and direct affiliate settlement are disabled — AFFILIATE_REQUIRES_PLATFORM_WALLET).',
       }),
@@ -872,7 +872,7 @@ export async function assertAffiliateOperational(
 }
 
 /**
- * % phí hoa hồng Direct SePay thực tế: ép về 0 khi Ví Sàn đang tắt (không tích lũy công nợ Core).
+ * Effective Direct SePay commission percentage: forced to 0 when Platform Wallet is OFF (no Core debt accumulation).
  */
 export function getEffectiveDirectSepayFeePct(
   config: Pick<MarketplaceConfig, 'platform_wallet_enabled' | 'direct_sepay_fee_pct'>
@@ -884,7 +884,7 @@ export function getEffectiveDirectSepayFeePct(
   return Number.isFinite(raw) ? Math.min(50, Math.max(0, raw)) : 0;
 }
 
-// Kiểm tra xem gian hàng có nằm trong danh sách được phép bán tiền thật (QR) không (§1.11)
+// Checks whether a shop is authorized for real-money QR sales (§1.11)
 export function isTestSellerAllowed(config: MarketplaceConfig, sellerId: string): boolean {
   if (!config.test_seller_ids || config.test_seller_ids.length === 0) {
     return false;
@@ -892,7 +892,7 @@ export function isTestSellerAllowed(config: MarketplaceConfig, sellerId: string)
   return config.test_seller_ids.includes(sellerId);
 }
 
-// Ghi một dòng vào sổ cái seller_ledger (APPEND-ONLY) và cập nhật 3 ngăn số dư của gian hàng
+// Appends a row to seller_ledger (APPEND-ONLY) and updates the shop 3-bucket balances
 export async function recordLedgerTransaction(
   db: D1Database,
   params: {
@@ -920,7 +920,7 @@ export async function recordLedgerTransaction(
     const absAmount = Math.abs(Math.round(Number(amountCore) || 0));
     const signedAdjust = Math.round(Number(amountCore) || 0);
 
-    // 0. Fast-path idempotency guard (đặc biệt bảo vệ HOLD/idempotencyId không bao giờ lặp 2 lần)
+    // 0. Fast-path idempotency guard (ensures HOLD/idempotencyId never applies twice)
     if (idempotencyId || (type === 'HOLD' && orderId)) {
       const existing = idempotencyId && orderId
         ? await db
@@ -970,14 +970,14 @@ export async function recordLedgerTransaction(
     if (!['HOLD', 'RELEASE', 'FEE', 'WITHDRAW', 'REFUND', 'ADJUST'].includes(type)) {
       return {
         success: false,
-        error: `Loại giao dịch sổ cái ${type} không hợp lệ.`,
+        error: `Invalid ledger entry type: ${type}.`,
         balance_held_after: 0,
         balance_available_after: 0,
         balance_withdrawn_after: 0,
       };
     }
 
-    // 1. Pre-check sự tồn tại của gian hàng (để báo lỗi rõ ràng)
+    // 1. Pre-check shop existence for a clear error message
     const seller = await db
       .prepare(`
         SELECT id, pending_balance_core, available_balance_core, withdrawn_balance_core
@@ -990,7 +990,7 @@ export async function recordLedgerTransaction(
     if (!seller) {
       return {
         success: false,
-        error: `Không tìm thấy gian hàng ${sellerId} để ghi sổ cái.`,
+        error: `Shop ${sellerId} not found for ledger entry.`,
         balance_held_after: 0,
         balance_available_after: 0,
         balance_withdrawn_after: 0,
@@ -1002,7 +1002,7 @@ export async function recordLedgerTransaction(
     const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('');
     const ledgerId = idempotencyId || `ledg_${Date.now()}_${randHex}`;
 
-    // 2. Xây dựng giao dịch nguyên tử 1 db.batch(): rào tiền điều kiện -> cập nhật tương đối -> INSERT SELECT số dư -> rào hậu điều kiện
+    // 2. Build 1 atomic db.batch(): pre-condition guard -> relative balance update -> INSERT SELECT snapshot -> post-condition guard
     const guardConds: string[] = [`EXISTS (SELECT 1 FROM sellers WHERE id = ?)`];
     const guardBinds: any[] = [sellerId];
 
@@ -1183,8 +1183,8 @@ export async function recordLedgerTransaction(
       return {
         success: false,
         error: /malformed JSON/i.test(msg)
-          ? `Số dư bảo chứng/khả dụng của gian hàng ${sellerId} không đủ cho bút toán ${type} (${absAmount} Core).`
-          : msg || 'Lỗi khi ghi sổ cái.',
+          ? `Shop ${sellerId} lacks sufficient escrow/available balance for ${type} (${absAmount} Core).`
+          : msg || 'Error writing ledger entry.',
         balance_held_after: Number(seller.pending_balance_core) || 0,
         balance_available_after: Number(seller.available_balance_core) || 0,
         balance_withdrawn_after: Number(seller.withdrawn_balance_core) || 0,
@@ -1211,7 +1211,7 @@ export async function recordLedgerTransaction(
     console.error('[recordLedgerTransaction error]', err);
     return {
       success: false,
-      error: err?.message || 'Lỗi khi ghi sổ cái.',
+      error: err?.message || 'Error writing ledger entry.',
       balance_held_after: 0,
       balance_available_after: 0,
       balance_withdrawn_after: 0,
@@ -1221,13 +1221,13 @@ export async function recordLedgerTransaction(
 
 /**
  * [§7b Atomic Direct-Gateway Release]
- * Giải ngân nguyên tử trong 1 db.batch() duy nhất cho đơn cổng trực tiếp (DIRECT_SEPAY / DIRECT_MOMO):
- * - Shop bán nhận 100% tiền thật ngoài sàn -> 0 Core cộng vào Ví Sàn của shop bán.
- * - Với đơn liên shop (affiliate) có affiliate_wholesale_reserved_core > 0:
- *   khấu trừ pending_balance_core của nhà cung cấp (guard >= wholesaleCore) + cộng available_balance_core
- *   + ghi seller_ledger (idempotencyId = rel_aff_direct_<orderId>) trong CÙNG 1 transaction với UPDATE seller_orders -> COMPLETED.
- * - Chống deadlock trên đơn cũ đã ghi ledger một phần: kiểm tra trước nếu ledger đã tồn tại thì chỉ chốt COMPLETED không cộng lần 2.
- * - Nếu bất kỳ câu lệnh D1 nào lỗi -> rollback sạch toàn bộ, đơn giữ nguyên PAID để cron/retry tự hội tụ.
+ * Atomic single-batch escrow release for direct-gateway orders (DIRECT_SEPAY / DIRECT_MOMO):
+ * - Reseller/shop already collected 100% real funds off-platform -> 0 Core credited to reseller Platform Wallet.
+ * - For Affiliate orders with affiliate_wholesale_reserved_core > 0:
+ *   debits supplier pending_balance_core (guarded >= wholesaleCore) + credits available_balance_core
+ *   + inserts seller_ledger (idempotencyId = rel_aff_direct_<orderId>) in the SAME transaction as UPDATE seller_orders -> COMPLETED.
+ * - Deadlock-safe for partially reconciled legacy orders: if ledger entry already exists, only finalizes COMPLETED without double-crediting.
+ * - On any D1 error -> rolls back cleanly, leaving order PAID for cron/retry convergence.
  */
 export async function releaseDirectGatewayOrderAtomic(
   db: D1Database,
@@ -1269,7 +1269,7 @@ export async function releaseDirectGatewayOrderAtomic(
       return {
         success: false,
         releasedAmount: 0,
-        error: `Lỗi đọc sổ cái đối soát nhà cung cấp: ${readErr?.message || 'D1_READ_ERROR'}`,
+        error: `Error reading supplier reconciliation ledger: ${readErr?.message || 'D1_READ_ERROR'}`,
       };
     }
   }
@@ -1358,7 +1358,7 @@ export async function releaseDirectGatewayOrderAtomic(
         )
         .bind(
           params.resolveDisputeAdminId,
-          params.resolveDisputeNote || 'Quản trị viên giải quyết giải ngân cho người bán',
+          params.resolveDisputeNote || 'Administrator resolved dispute in favor of seller release',
           params.nowIso,
           order.id
         )
@@ -1413,7 +1413,7 @@ export async function releaseDirectGatewayOrderAtomic(
           success: false,
           alreadySettledOrIneligible: false,
           releasedAmount: 0,
-          error: `DIRECT_GATEWAY_RECHECK_READ_FAILED: Không thể đọc lại trạng thái đơn ${order.order_code || order.id} sau xung đột giải ngân (${readMsg})`,
+          error: `DIRECT_GATEWAY_RECHECK_READ_FAILED: Unable to re-read order ${order.order_code || order.id} after release conflict (${readMsg})`,
         };
       }
       const freshStatus = String(freshOrd?.status || '').toUpperCase();
@@ -1437,7 +1437,7 @@ export async function releaseDirectGatewayOrderAtomic(
           success: false,
           alreadySettledOrIneligible: true,
           releasedAmount: 0,
-          error: 'Đơn hàng đã thanh toán qua cổng trực tiếp và đang chờ người bán giao mã thủ công.',
+          error: 'Order was paid via direct gateway and is awaiting manual delivery by the seller.',
         };
       }
       if (
@@ -1452,22 +1452,22 @@ export async function releaseDirectGatewayOrderAtomic(
           releasedAmount: 0,
           error:
             freshStatus === 'DISPUTED' || freshStatus === 'REPORTED'
-              ? 'Đơn hàng đang có khiếu nại chưa giải quyết, không thể giải ngân.'
-              : 'Đơn hàng này đã được giải ngân, hoàn tiền hoặc không ở trạng thái hợp lệ để giải ngân.',
+              ? 'Order has an unresolved dispute and cannot be released.'
+              : 'This order has already been released, refunded, or is not in a releasable status.',
         };
       }
       return {
         success: false,
         releasedAmount: 0,
         error: needsSupplierCredit
-          ? `Không đủ số dư bảo chứng chờ giải ngân (${wholesaleCore} Core) của nhà cung cấp ${supplierId} hoặc xung đột đồng thời khi giải ngân đơn ${order.order_code || order.id}.`
-          : `Xung đột trạng thái đồng thời khi giải ngân đơn ${order.order_code || order.id}.`,
+          ? `Supplier ${supplierId} has insufficient pending escrow balance (${wholesaleCore} Core) or a concurrent conflict occurred while releasing order ${order.order_code || order.id}.`
+          : `Concurrent status conflict while releasing order ${order.order_code || order.id}.`,
       };
     }
     return {
       success: false,
       releasedAmount: 0,
-      error: `Lỗi D1 khi giải ngân nguyên tử đơn ${params.paymentChannelUpper} ${order.order_code || order.id}: ${msg}`,
+      error: `D1 error during atomic release of ${params.paymentChannelUpper} order ${order.order_code || order.id}: ${msg}`,
     };
   }
 }
@@ -1499,7 +1499,7 @@ export async function releaseEscrowOrderAtomic(
   const actor = String(params.actor || 'system').trim() || 'system';
   const nowIso = params.nowIso;
 
-  // Nhánh 1: Đơn liên shop (Affiliate / Reseller) chia 3 bên nguyên tử trong 1 db.batch()
+  // Branch 1: Affiliate / Reseller order with atomic 3-way split in 1 db.batch()
   if (Number(order.is_affiliate_order || 0) === 1 && order.affiliate_breakdown) {
     let breakdown: any = {};
     try {
@@ -1592,7 +1592,7 @@ export async function releaseEscrowOrderAtomic(
             order.id,
             resellerPayout,
             actor,
-            `Giải ngân doanh thu Shop Gán đơn liên shop ${order.order_code || order.id} (Mức tăng + Hoa hồng + Chiết khấu)`,
+            `Release reseller earnings for Affiliate order ${order.order_code || order.id} (Markup + Commission + Discount)`,
             nowIso,
             resellerId
           )
@@ -1628,7 +1628,7 @@ export async function releaseEscrowOrderAtomic(
             order.id,
             supplierCredit,
             actor,
-            `Giải ngân tiền hàng NCC đơn liên shop ${order.order_code || order.id} (Giá gốc - Chiết khấu - Phí sàn - Hoa hồng + Ship)`,
+            `Release supplier proceeds for Affiliate order ${order.order_code || order.id} (Base - Discount - Platform Fee - Commission + Shipping)`,
             nowIso,
             supplierId
           )
@@ -1650,7 +1650,7 @@ export async function releaseEscrowOrderAtomic(
             supplierId || resellerId,
             order.id,
             platformFee,
-            `Thu phí sàn ${breakdown.feeRatePct ?? params.feeRatePct}% trên giá gốc cho đơn liên shop ${order.order_code || order.id}`,
+            `Platform fee (${breakdown.feeRatePct ?? params.feeRatePct}%) on base price for Affiliate order ${order.order_code || order.id}`,
             nowIso
           )
       );
@@ -1670,7 +1670,7 @@ export async function releaseEscrowOrderAtomic(
           )
           .bind(
             params.resolveDisputeAdminId,
-            params.resolveDisputeNote || 'Quản trị viên giải quyết giải ngân cho người bán',
+            params.resolveDisputeNote || 'Administrator resolved dispute in favor of seller release',
             nowIso,
             order.id
           )
@@ -1695,7 +1695,7 @@ export async function releaseEscrowOrderAtomic(
         success: true,
         releasedAmount: amount,
         feeCore: platformFee,
-        message: `Đã giải ngân thành công đơn liên shop ${order.id}: NCC nhận ${supplierCredit.toLocaleString('vi-VN')} Core, Shop gán nhận ${resellerPayout.toLocaleString('vi-VN')} Core, Sàn thu ${platformFee.toLocaleString('vi-VN')} Core.`,
+        message: `Successfully released Affiliate order ${order.id}: Supplier received ${supplierCredit.toLocaleString('en-US')} Core, Reseller received ${resellerPayout.toLocaleString('en-US')} Core, Platform fee ${platformFee.toLocaleString('en-US')} Core.`,
       };
     } catch (err: any) {
       const msg = String(err?.message || err || 'AFFILIATE_RELEASE_FAILED');
@@ -1705,14 +1705,14 @@ export async function releaseEscrowOrderAtomic(
         releasedAmount: 0,
         feeCore: 0,
         message: /malformed JSON/i.test(msg)
-          ? 'Đơn hàng này đã được giải ngân, hoàn tiền hoặc số dư bảo chứng không đủ để giải ngân liên shop.'
-          : `Lỗi khi giải ngân nguyên tử đơn liên shop: ${msg}`,
+          ? 'This order has already been released/refunded or escrow balance is insufficient for Affiliate settlement.'
+          : `Error during atomic Affiliate order release: ${msg}`,
         error: msg,
       };
     }
   }
 
-  // Nhánh 2: Đơn thường (seller_orders hoặc orders) — 100% nguyên tử trạng thái + RELEASE + FEE trong 1 db.batch()
+  // Branch 2: Standard order (seller_orders or orders) — 100% atomic status + RELEASE + FEE in 1 db.batch()
   const sellerId = params.sellerId;
   const feeRate = params.feeRatePct / 100;
   const feeCore = Math.min(amount, Math.max(0, Math.round(amount * feeRate)));
@@ -1805,7 +1805,7 @@ export async function releaseEscrowOrderAtomic(
         order.id,
         amount,
         actor,
-        `Xác nhận đã nhận hàng - Giải ngân cho đơn ${order.order_code || order.id} (${params.isPhysical ? 'Hàng vật lý' : 'Hàng số'})`,
+        `Receipt confirmed - Escrow release for order ${order.order_code || order.id} (${params.isPhysical ? 'Physical Goods' : 'Digital Goods'})`,
         nowIso,
         sellerId
       ),
@@ -1839,7 +1839,7 @@ export async function releaseEscrowOrderAtomic(
           feeLedgerId,
           order.id,
           feeCore,
-          `Thu phí hoa hồng sàn ${params.feeRatePct}% cho đơn ${order.order_code || order.id}`,
+          `Platform commission fee (${params.feeRatePct}%) for order ${order.order_code || order.id}`,
           nowIso,
           sellerId
         )
@@ -1860,7 +1860,7 @@ export async function releaseEscrowOrderAtomic(
         )
         .bind(
           params.resolveDisputeAdminId,
-          params.resolveDisputeNote || 'Quản trị viên giải quyết giải ngân cho người bán',
+          params.resolveDisputeNote || 'Administrator resolved dispute in favor of seller release',
           nowIso,
           order.id
         )
@@ -1886,7 +1886,7 @@ export async function releaseEscrowOrderAtomic(
       success: true,
       releasedAmount: amount,
       feeCore,
-      message: `Xác nhận thành công! Đã giải ngân ${amount.toLocaleString('vi-VN')} Core cho người bán (phí sàn ${feeCore.toLocaleString('vi-VN')} Core).`,
+      message: `Confirmed successfully! Released ${amount.toLocaleString('en-US')} Core to seller (platform fee: ${feeCore.toLocaleString('en-US')} Core).`,
     };
   } catch (err: any) {
     const msg = String(err?.message || err || 'ESCROW_RELEASE_FAILED');
@@ -1896,14 +1896,14 @@ export async function releaseEscrowOrderAtomic(
       releasedAmount: 0,
       feeCore: 0,
       message: /malformed JSON/i.test(msg)
-        ? 'Đơn hàng này đã được giải ngân, hoàn tiền hoặc số dư bảo chứng chờ giải ngân không đủ.'
-        : `Lỗi khi ghi sổ cái giải ngân nguyên tử: ${msg}`,
+        ? 'This order has already been released/refunded or pending escrow balance is insufficient.'
+        : `Error executing atomic escrow release ledger batch: ${msg}`,
       error: msg,
     };
   }
 }
 
-// Quét và tự động giải ngân các đơn hàng sàn đã hết thời gian giữ tiền (§6.1)
+// Scans and auto-releases marketplace orders whose escrow hold period has expired (§6.1)
 export async function releaseDueSellerOrders(
   db: D1Database,
   actor = 'system_cron'
@@ -1911,7 +1911,7 @@ export async function releaseDueSellerOrders(
   const config = await getMarketplaceConfig(db);
   const nowIso = new Date().toISOString();
 
-  // Tìm các đơn con PAID / DELIVERED / SHIPPING, đã qua hold_until, không bị khiếu nại/báo cáo, chưa giải ngân
+  // Find PAID / DELIVERED / SHIPPING orders past hold_until without active disputes/reports and not yet released
   const dueOrdersRes = await db
     .prepare(`
       SELECT * FROM seller_orders
@@ -1937,7 +1937,7 @@ export async function releaseDueSellerOrders(
 
   for (const order of dueOrders) {
     try {
-      // Cô lập tuyệt đối với Ví Sàn cho đơn DIRECT_SEPAY / DIRECT_MOMO (chủ shop đã nhận 100% tiền thật ngoài ngân hàng/MoMo)
+      // Strict Platform Wallet isolation for DIRECT_SEPAY / DIRECT_MOMO orders (shop already received 100% real funds via bank/MoMo)
       const paymentChannelUpper = String((order as any).payment_channel || '').toUpperCase();
       if (
         paymentChannelUpper === 'DIRECT_SEPAY' ||
@@ -1951,11 +1951,11 @@ export async function releaseDueSellerOrders(
           nowIso,
           paymentChannelUpper,
           requirePaidStatusOnly: false,
-          reasonPrefix: 'Giải ngân tự động vốn sỉ đơn Liên Shop',
+          reasonPrefix: 'Auto-release wholesale funds for Affiliate order',
         });
         if (!directRes.success) {
           if (!directRes.alreadySettledOrIneligible) {
-            errors.push(`Đơn ${order.id}: ${directRes.error || 'Lỗi giải ngân cổng trực tiếp'}`);
+            errors.push(`Order ${order.id}: ${directRes.error || 'Direct gateway release error'}`);
           }
           continue;
         }
@@ -1976,13 +1976,13 @@ export async function releaseDueSellerOrders(
       });
       if (!relRes.success) {
         if (!relRes.alreadySettledOrIneligible) {
-          errors.push(`Đơn ${order.id}: ${relRes.error || relRes.message}`);
+          errors.push(`Order ${order.id}: ${relRes.error || relRes.message}`);
         }
         continue;
       }
       successCount++;
     } catch (err: any) {
-      errors.push(`Đơn ${order.id}: ${err?.message || 'Lỗi xử lý giải ngân'}`);
+      errors.push(`Order ${order.id}: ${err?.message || 'Escrow release error'}`);
     }
   }
 
@@ -1993,7 +1993,7 @@ export async function releaseDueSellerOrders(
   };
 }
 
-// Đối soát 3 nguồn hằng ngày (Sổ đơn - SePay - Sổ cái) (§7)
+// Daily 3-Way Reconciliation (Orders - SePay - Ledger) (§7)
 export async function runDailyReconciliation(
   db: D1Database,
   targetDateStr?: string,
@@ -2009,7 +2009,7 @@ export async function runDailyReconciliation(
   status: 'COMPLETED' | 'COMPLETED_WITH_EXCEPTIONS';
   exceptions: ReconciliationExceptionRecord[];
 }> {
-  // Xác định ngày đối soát (mặc định hôm qua giờ VN: UTC+7)
+  // Determine reconciliation date (defaults to yesterday in UTC+7)
   let runDate = targetDateStr;
   if (!runDate) {
     const d = new Date(Date.now() + 7 * 3600 * 1000 - 24 * 3600 * 1000);
@@ -2020,7 +2020,7 @@ export async function runDailyReconciliation(
   const exceptions: ReconciliationExceptionRecord[] = [];
   const nowIso = new Date().toISOString();
 
-  // 1. Sổ đơn: Tất cả đơn con sàn trong ngày (PAID, COMPLETED, REFUNDED)
+  // 1. Orders ledger: all marketplace orders for the day (PAID, COMPLETED, REFUNDED)
   const ordersRes = await db
     .prepare(`
       SELECT id, order_code, seller_id, price_core, status, sepay_transaction_id,
@@ -2035,7 +2035,7 @@ export async function runDailyReconciliation(
     .all<any>();
   const orders = ordersRes?.results || [];
 
-  // 2. Giao dịch SePay: Các giao dịch khớp đơn con trong ngày
+  // 2. SePay transactions matching orders on that date
   const sepayRes = await db
     .prepare(`
       SELECT transaction_id, amount_in, status, note, created_at
@@ -2048,7 +2048,7 @@ export async function runDailyReconciliation(
     .all<any>();
   const sepayTxs = sepayRes?.results || [];
 
-  // 3. Sổ cái: Các dòng ledger trong ngày
+  // 3. Ledger rows recorded on that date
   const ledgerRes = await db
     .prepare(`
       SELECT id, seller_id, order_id, type, amount_core, created_at
@@ -2061,9 +2061,9 @@ export async function runDailyReconciliation(
 
   let matchedCount = 0;
 
-  // Đối chiếu từng đơn con
+  // Reconcile each order
   for (const ord of orders) {
-    // Tìm giao dịch SePay tương ứng nếu đơn thanh toán bằng QR_SEPAY
+    // Find matching SePay transaction for QR_SEPAY orders
     if (ord.sepay_transaction_id) {
       const tx = sepayTxs.find((t: any) => t.transaction_id === ord.sepay_transaction_id);
       if (!tx) {
@@ -2074,7 +2074,7 @@ export async function runDailyReconciliation(
           reference_id: ord.sepay_transaction_id,
           expected_amount: ord.price_core,
           actual_amount: 0,
-          suggested_cause: `Đơn ${ord.order_code} gắn mã giao dịch ${ord.sepay_transaction_id} nhưng không tìm thấy trong sepay_transactions thành công của ngày.`,
+          suggested_cause: `Order ${ord.order_code} references transaction ${ord.sepay_transaction_id}, which was not found in successful sepay_transactions for that date.`,
           status: 'OPEN',
           created_at: nowIso,
           updated_at: nowIso,
@@ -2087,7 +2087,7 @@ export async function runDailyReconciliation(
           reference_id: ord.order_code,
           expected_amount: ord.price_core,
           actual_amount: Number(tx.amount_in),
-          suggested_cause: `Lệch số tiền: Đơn ${ord.order_code} giá ${ord.price_core} Core nhưng SePay nhận ${tx.amount_in}đ.`,
+          suggested_cause: `Amount mismatch: Order ${ord.order_code} is ${ord.price_core} Core but SePay received ${tx.amount_in} VND.`,
           status: 'OPEN',
           created_at: nowIso,
           updated_at: nowIso,
@@ -2095,7 +2095,7 @@ export async function runDailyReconciliation(
       }
     }
 
-    // Kiểm tra dòng sổ cái HOLD tương ứng (bỏ qua đơn Direct Gateway vì 0 Core bảo chứng trên Ví Sàn)
+    // Verify corresponding HOLD ledger row (skip Direct Gateway orders as 0 Core is held in Platform Wallet)
     const payChannelUpper = String(ord.payment_channel || 'CORE').toUpperCase();
     const isDirectOrder =
       payChannelUpper === 'DIRECT_SEPAY' ||
@@ -2115,7 +2115,7 @@ export async function runDailyReconciliation(
           reference_id: ord.order_code,
           expected_amount: ord.price_core,
           actual_amount: 0,
-          suggested_cause: `Đơn ${ord.order_code} ở trạng thái ${ord.status} nhưng chưa có dòng HOLD trong sổ cái.`,
+          suggested_cause: `Order ${ord.order_code} is in status ${ord.status} but has no HOLD entry in seller_ledger.`,
           status: 'OPEN',
           created_at: nowIso,
           updated_at: nowIso,
@@ -2126,7 +2126,7 @@ export async function runDailyReconciliation(
     }
   }
 
-  // 4. Kiểm tra đối soát số dư của từng gian hàng so với tổng các dòng sổ cái
+  // 4. Reconcile each shop's 3-bucket balances against aggregated seller_ledger entries
   const sellersRes = await db
     .prepare("SELECT id, name, pending_balance_core, available_balance_core, withdrawn_balance_core FROM sellers WHERE deleted_at IS NULL")
     .all<any>();
@@ -2180,7 +2180,9 @@ export async function runDailyReconciliation(
         case 'REFUND': {
           const isPostReleaseClawback =
             (oid && releasedOrderIds.has(oid)) ||
-            /đã\s*giải\s*ngân|sau\s*giải\s*ngân|after.?release|available_balance/i.test(String(line.reason || ''));
+            /da\s*giai\s*ngan|sau\s*giai\s*ngan|after.?release|available_balance/i.test(
+              String(line.reason || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0110/g, 'D').replace(/\u0111/g, 'd')
+            );
           if (isPostReleaseClawback) {
             calcAvailable = Math.max(0, calcAvailable - amt);
           } else {
@@ -2209,7 +2211,7 @@ export async function runDailyReconciliation(
         reference_id: sel.id,
         expected_amount: calcAvailable,
         actual_amount: Number(sel.available_balance_core || 0),
-        suggested_cause: `Số dư 3 ngăn trên bảng sellers của gian hàng "${sel.name}" lệch so với tổng dòng sổ cái (Held: ${sel.pending_balance_core} vs ${calcHeld}, Avail: ${sel.available_balance_core} vs ${calcAvailable}, Withdrawn: ${sel.withdrawn_balance_core} vs ${calcWithdrawn}).`,
+        suggested_cause: `3-bucket balance on sellers for "${sel.name}" diverges from seller_ledger totals (Held: ${sel.pending_balance_core} vs ${calcHeld}, Avail: ${sel.available_balance_core} vs ${calcAvailable}, Withdrawn: ${sel.withdrawn_balance_core} vs ${calcWithdrawn}).`,
         status: 'OPEN',
         created_at: nowIso,
         updated_at: nowIso,
@@ -2219,7 +2221,7 @@ export async function runDailyReconciliation(
 
   const runStatus = exceptions.length > 0 ? 'COMPLETED_WITH_EXCEPTIONS' : 'COMPLETED';
 
-  // Lưu phiên đối soát vào CSDL
+  // Persist reconciliation run in D1
   await db
     .prepare(`
       INSERT INTO reconciliation_runs (
@@ -2240,7 +2242,7 @@ export async function runDailyReconciliation(
     )
     .run();
 
-  // Lưu các ngoại lệ phát hiện
+  // Persist detected reconciliation exceptions
   for (const ex of exceptions) {
     await db
       .prepare(`
@@ -2278,7 +2280,7 @@ export async function runDailyReconciliation(
   };
 }
 
-// Chuẩn hóa và sinh chuỗi mã VietQR EMVCo TLV (Napas 247)
+// Normalize and generate VietQR EMVCo TLV payload (Napas 247)
 export function crc16Ccitt(str: string): string {
   let crc = 0xFFFF;
   for (let i = 0; i < str.length; i++) {
@@ -2299,8 +2301,8 @@ function removeVietnameseAccents(str: string): string {
   return (str || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D');
+    .replace(/\u0111/g, 'd')
+    .replace(/\u0110/g, 'D');
 }
 
 export const BANK_BIN_MAP: Record<string, string> = {
@@ -2396,7 +2398,7 @@ export function getBankBin(bankName: string): string {
   const raw = removeVietnameseAccents(String(bankName || '')).toUpperCase().trim();
   const clean = raw.replace(/[^A-Z0-9]/g, '');
   if (!clean) {
-    throw new Error('INVALID_VIETQR_BANK: Thiếu tên ngân hàng hoặc mã BIN VietQR.');
+    throw new Error('INVALID_VIETQR_BANK: Missing bank name or VietQR BIN code.');
   }
   // 1. Direct 6-digit NAPAS/VietQR BIN pass-through
   if (/^9704\d{2}$/.test(clean) || VALID_DIRECT_NAPAS_BINS.has(clean)) {
@@ -2415,7 +2417,7 @@ export function getBankBin(bankName: string): string {
   for (const [key, bin] of SORTED_LONG_BANK_BIN_ENTRIES) {
     if (clean.includes(key)) return bin;
   }
-  throw new Error(`INVALID_VIETQR_BANK: Ngân hàng "${String(bankName || '').trim().slice(0, 60)}" chưa khớp mã BIN NAPAS hợp lệ.`);
+  throw new Error(`INVALID_VIETQR_BANK: Bank "${String(bankName || '').trim().slice(0, 60)}" does not match a valid NAPAS BIN code.`);
 }
 
 export function tlv(tag: string, value: string): string {
@@ -2461,7 +2463,7 @@ export function generateVietQrPayload(params: {
   return raw + checksum;
 }
 
-// Tự động kiểm tra tỷ lệ lỗi lô mã và đóng băng nếu vượt ngưỡng (§5.2)
+// Automatically evaluate batch defect rate and freeze remaining codes if threshold exceeded (§5.2)
 export async function checkAndFreezeBatchIfHighErrorRate(db: D1Database, batchId: string): Promise<boolean> {
   if (!batchId) return false;
   try {
@@ -2480,7 +2482,7 @@ export async function checkAndFreezeBatchIfHighErrorRate(db: D1Database, batchId
     if (stats && stats.total_count >= config.min_batch_size_for_freeze) {
       const errorRate = (stats.reported_count || 0) / stats.total_count;
       if (errorRate >= config.batch_freeze_error_rate) {
-        // Tự động đóng băng các mã IN_STOCK còn lại trong lô này chuyển sang RECALLED
+        // Automatically freeze remaining IN_STOCK codes in this batch by transitioning them to RECALLED
         await db
           .prepare(`
             UPDATE seller_codes 

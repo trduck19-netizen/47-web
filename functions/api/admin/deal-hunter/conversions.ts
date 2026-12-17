@@ -54,7 +54,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: auth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: auth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: HEADERS }
       );
@@ -137,7 +137,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(method === 'HEAD' ? null : JSON.stringify(payload), { status: 200, headers: HEADERS });
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Lỗi tải sổ đối soát Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'INTERNAL_ERROR', error: err?.message || 'Failed to load Deal Hunter reconciliation ledger.' }),
       { status: 500, headers: HEADERS }
     );
   }
@@ -158,7 +158,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -180,7 +180,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             code: 'TIER0_SETTLE_REQUIRED',
             error:
               settleAuth.error ||
-              'Yêu cầu quyền Tier-0 DEAL_HUNTER_SETTLE (SUPER_ADMIN) để duyệt giải ngân Hoàn Ví Core.',
+              'Tier-0 DEAL_HUNTER_SETTLE (SUPER_ADMIN) permission required to approve Core Wallet cashback payout.',
           }),
           { status: settleAuth.statusCode || 403, headers: HEADERS }
         );
@@ -223,7 +223,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ADMIN_UNAUTHORIZED',
-          error: manageAuth.error || 'Yêu cầu quyền DEAL_HUNTER_MANAGE.',
+          error: manageAuth.error || 'DEAL_HUNTER_MANAGE permission required.',
         }),
         { status: manageAuth.statusCode || 401, headers: HEADERS }
       );
@@ -245,7 +245,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INVALID_NUMERIC_FIELD',
-          error: 'Giá trị đơn hàng và hoa hồng gộp phải là số không âm hợp lệ.',
+          error: 'Order amount and gross commission must be valid non-negative numbers.',
         }),
         { status: 400, headers: HEADERS }
       );
@@ -285,7 +285,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'CONVERSION_ACTION_FAILED', error: err?.message || 'Lỗi xử lý đối soát Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'CONVERSION_ACTION_FAILED', error: err?.message || 'Failed to process Deal Hunter conversion reconciliation.' }),
       { status: 500, headers: HEADERS }
     );
   }

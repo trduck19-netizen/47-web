@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET /api/admin/seller-ratings: Quản trị viên lấy danh sách và thống kê đánh giá gian hàng
+// GET /api/admin/seller-ratings: Administrator fetches seller ratings list & statistics
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_RATINGS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(100, Math.max(10, parseInt(url.searchParams.get('limit') || '30', 10)));
     const offset = (page - 1) * limit;
 
-    // 1. Thống kê theo trạng thái
+    // 1. Statistics by status
     const statsRow = await env.DB
       .prepare(`
         SELECT 
@@ -51,7 +51,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       `)
       .first<any>();
 
-    // 2. Lấy danh sách đánh giá
+    // 2. Fetch ratings list
     let sql = `
       SELECT 
         sr.*,
@@ -99,7 +99,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const rowsRes = await env.DB.prepare(sql).bind(...binds).all<any>();
 
-    // Merge các đánh giá sản phẩm từ bảng product_reviews (Việc 2)
+    // Merge product reviews from product_reviews table (Task 2)
     const prRows = await env.DB.prepare(`
       SELECT 
         pr.id,
@@ -155,7 +155,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Admin Get Ratings Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy danh sách đánh giá.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to fetch ratings list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

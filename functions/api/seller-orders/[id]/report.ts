@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Khách hàng báo mã lỗi một chạm cho đơn hàng đã mua (§6.3)
+// POST: Buyer submits a one-tap faulty-code report for a purchased order (§6.3)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -37,10 +37,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const body = (await request.json().catch(() => ({}))) as any;
     const { reason, note } = body;
 
-    // Lý do chuẩn theo đặc tả: not_working hoặc expired
+    // Standard reasons per spec: not_working or expired
     const validReason = reason === 'expired' ? 'expired' : 'not_working';
 
-    // 1. Kiểm tra đơn hàng thuộc về chính khách hàng
+    // 1. Verify the order belongs to the current buyer
     const order = await env.DB
       .prepare(`
         SELECT so.*, sc.batch_id
@@ -54,35 +54,35 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!order) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'Your order was not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (order.status === 'REPORTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng này đã được gửi báo lỗi trước đó và đang chờ người bán xử lý.' }),
+        JSON.stringify({ success: false, error: 'A faulty-code report has already been submitted for this order and is awaiting seller resolution.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
 
     if (order.released_at || order.status === 'COMPLETED' || order.status === 'REFUNDED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Đơn hàng đã hoàn tất giải ngân hoặc đã hoàn tiền, không thể báo lỗi tự động.' }),
+        JSON.stringify({ success: false, error: 'This order has already been settled or refunded and can no longer be reported automatically.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     if (!['PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED'].includes(String(order.status || ''))) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không thể báo lỗi cho đơn hàng đang ở trạng thái ${order.status}.` }),
+        JSON.stringify({ success: false, error: `Cannot report an order currently in status ${order.status}.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
     const nowIso = new Date().toISOString();
 
-    // 2. Chuyển trạng thái đơn và mã kho sang REPORTED nguyên tử (chặn giải ngân song song)
+    // 2. Atomically transition order and inventory code to REPORTED (preventing concurrent release)
     const batchUpdates: D1PreparedStatement[] = [
       env.DB.prepare(`
         SELECT CASE
@@ -134,7 +134,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'ORDER_STATE_CHANGED_CANNOT_REPORT',
-            error: 'Đơn hàng vừa đổi trạng thái hoặc đã được giải ngân, không thể báo lỗi.',
+            error: 'The order status just changed or has already been settled, so it cannot be reported.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -142,7 +142,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       throw batchErr;
     }
 
-    // 3. Tự động kiểm tra tỷ lệ lỗi của lô mã và đóng băng nếu vượt ngưỡng 25% (§5.2)
+    // 3. Automatically check the batch defect rate and freeze the batch if it exceeds 25% (§5.2)
     if (order.batch_id) {
       await checkAndFreezeBatchIfHighErrorRate(env.DB, order.batch_id);
     }
@@ -163,13 +163,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Báo lỗi thành công! Yêu cầu của bạn đã được chuyển tới người bán để đổi mã mới hoặc hoàn tiền.',
+        message: 'Report submitted successfully! Your request has been sent to the seller for code replacement or refund.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

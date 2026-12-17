@@ -57,7 +57,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing member ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -71,7 +71,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!member) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Member "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -97,7 +97,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -105,7 +105,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/admin/members/:id
- * Sửa thông tin thành viên (displayName, email, phone, role, status)
+ * Update member profile fields (displayName, email, phone, role, status)
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -130,7 +130,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const targetId = extractTargetId(params, new URL(request.url));
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã thành viên (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing member ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -154,7 +154,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy thành viên "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Member "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -166,13 +166,13 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       auth.scope === 'ADMIN_FULL';
     const existingRoleUpper = String(existing.role || '').toUpperCase();
 
-    // Chống chiếm quyền SUPER_ADMIN / ADMIN qua đổi email/status hoặc tác động bất kỳ lên tài khoản quản trị
+    // Prevent SUPER_ADMIN / ADMIN takeover via email/status changes or unauthorized mutations on admin accounts
     if ((existingRoleUpper === 'SUPER_ADMIN' || existingRoleUpper === 'ADMIN') && !callerIsSuper) {
       return new Response(
         JSON.stringify({
           success: false,
           code: 'FORBIDDEN_ADMIN_TARGET',
-          error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới được chỉnh sửa tài khoản ADMIN / SUPER_ADMIN.',
+          error: 'Only SUPER_ADMIN or an ADMIN_FULL key may modify ADMIN / SUPER_ADMIN accounts.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -200,7 +200,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               code: 'FORBIDDEN_SUPER_ADMIN_ROLE',
-              error: 'Chỉ SUPER_ADMIN hoặc khóa ADMIN_FULL mới có quyền cấp hoặc thay đổi vai trò ADMIN / SUPER_ADMIN.',
+              error: 'Only SUPER_ADMIN or an ADMIN_FULL key may grant or change ADMIN / SUPER_ADMIN roles.',
             }),
             { status: 403, headers: CORS_HEADERS }
           );
@@ -295,7 +295,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật thông tin thành viên thành công.',
+        message: 'Updated member information successfully.',
         member: {
           id: updated.id,
           username: updated.username,
@@ -314,7 +314,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Lỗi máy chủ khi cập nhật thành viên: ' + (err?.message || String(err)) }),
+      JSON.stringify({ success: false, error: 'Server error while updating member: ' + (err?.message || String(err)) }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -1,5 +1,5 @@
--- Migration 0104: Chặng 7 Pha B Đợt 7.4 — Web Push PWA Subscriptions (RFC 8291 + VAPID ES256)
--- Tuân thủ ISSUE-410 & Rule 10 (Fail-Closed khi thiếu VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY).
+-- Migration 0104: Phase 7 Part B Wave 7.4 — Web Push PWA Subscriptions (RFC 8291 + VAPID ES256)
+-- Follows ISSUE-410 & Rule 10 (Fail-Closed when VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY is missing).
 
 CREATE TABLE IF NOT EXISTS user_push_subscriptions (
   id TEXT PRIMARY KEY,

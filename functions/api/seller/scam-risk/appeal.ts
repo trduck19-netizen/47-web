@@ -24,7 +24,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được gửi khiếu nại.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can submit an appeal.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -59,7 +59,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi gửi khiếu nại rủi ro gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to submit store risk appeal.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

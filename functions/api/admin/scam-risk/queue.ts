@@ -29,7 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -124,7 +124,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải hàng chờ xem xét rủi ro.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load risk review queue.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -136,7 +136,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -148,7 +148,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!queueId || !['CLEARED', 'CONFIRMED', 'BLOCKED', 'APPEAL_APPROVE', 'APPEAL_REJECT'].includes(action)) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu queue_id hoặc action không hợp lệ (CLEARED | CONFIRMED | BLOCKED | APPEAL_APPROVE | APPEAL_REJECT).' }),
+        JSON.stringify({ success: false, error: 'Missing queue_id or invalid action (CLEARED | CONFIRMED | BLOCKED | APPEAL_APPROVE | APPEAL_REJECT).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -177,7 +177,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý hàng chờ xem xét.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process risk review queue item.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

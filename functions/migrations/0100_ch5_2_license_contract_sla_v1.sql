@@ -1,5 +1,5 @@
--- Migration 0100: Chặng 5 Đợt 5.2 — License Metadata, Order Contract Snapshot, SLA on seller_disputes & IP Copyright Reports
--- Tuân thủ ISSUE-410 & Đợt 5.2: KHÔNG thêm trùng cột warranty_hours, KHÔNG tạo bảng trùng order_disputes.
+-- Migration 0100: Phase 5 Wave 5.2 — License Metadata, Order Contract Snapshot, SLA on seller_disputes & IP Copyright Reports
+-- Follows ISSUE-410 & Wave 5.2: Do NOT duplicate column warranty_hours, do NOT create duplicate table order_disputes.
 
 ALTER TABLE seller_products ADD COLUMN license_type TEXT NOT NULL DEFAULT 'PERSONAL';
 ALTER TABLE seller_products ADD COLUMN artifact_format TEXT DEFAULT NULL;

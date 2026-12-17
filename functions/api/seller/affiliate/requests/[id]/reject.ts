@@ -14,20 +14,20 @@ export async function onRequestOptions() {
 
 /**
  * POST /api/seller/affiliate/requests/:id/reject
- * NCC từ chối yêu cầu liên kết bán lại (Nhóm 1)
+ * Supplier rejects a resale partnership request (Group 1)
  */
 export async function onRequestPost(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
 
     const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!auth.authorized || !auth.seller) {
-      return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc quyền gian hàng không hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: auth.error || 'Sign-in required or invalid store permissions.' }), { status: auth.status || 401, headers: CORS_HEADERS });
     }
 
     const supplier = auth.seller;
@@ -39,11 +39,11 @@ export async function onRequestPost(context: { request: Request; params: any; en
       .first<any>();
 
     if (!reqRecord) {
-      return new Response(JSON.stringify({ success: false, error: 'Không tìm thấy yêu cầu liên kết này.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Partnership request not found.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     if (reqRecord.supplier_seller_id !== supplier.id) {
-      return new Response(JSON.stringify({ success: false, error: 'Bạn không có quyền từ chối yêu cầu của gian hàng khác.' }), { status: 403, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'You do not have permission to reject another store request.' }), { status: 403, headers: CORS_HEADERS });
     }
 
     if (reqRecord.status !== 'PENDING') {
@@ -51,7 +51,7 @@ export async function onRequestPost(context: { request: Request; params: any; en
         JSON.stringify({
           success: false,
           code: 'INVALID_PARTNERSHIP_STATE',
-          error: `Chỉ có thể từ chối yêu cầu đang chờ duyệt (trạng thái hiện tại: ${reqRecord.status}).`,
+          error: `Only pending requests can be rejected (current status: ${reqRecord.status}).`,
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -64,16 +64,16 @@ export async function onRequestPost(context: { request: Request; params: any; en
     const rejChanges = Number(rejRes?.meta?.changes ?? rejRes?.changes ?? 0);
     if (rejChanges !== 1) {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_PARTNERSHIP_STATE', error: 'Yêu cầu liên kết vừa thay đổi trạng thái.' }),
+        JSON.stringify({ success: false, code: 'INVALID_PARTNERSHIP_STATE', error: 'Partnership request status just changed.' }),
         { status: 409, headers: CORS_HEADERS }
       );
     }
 
     return new Response(JSON.stringify({
       success: true,
-      message: 'Đã từ chối yêu cầu liên kết bán lại.'
+      message: 'Resale partnership request rejected.'
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi từ chối yêu cầu.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to reject partnership request.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

@@ -37,7 +37,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -87,7 +87,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi đọc trạng thái Cloudflare Queue.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to read Cloudflare Queue status.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -99,7 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'SCAM_RISK_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (SCAM_RISK_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (SCAM_RISK_MANAGE).' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -187,14 +187,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         job_type: job.type,
         inline_result: inlineResult,
         message: dispatchRes.queued
-          ? 'Đã đẩy tác vụ đồng bộ & chấm điểm lại vào Cloudflare Queue.'
-          : 'Môi trường chưa gắn binding SCAM_SYNC_QUEUE, đã xử lý dự phòng trực tiếp.',
+          ? 'Enqueued sync & risk rescoring job to Cloudflare Queue.'
+          : 'SCAM_SYNC_QUEUE binding not configured; executed direct fallback inline.',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kích hoạt Cloudflare Queue.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to trigger Cloudflare Queue.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

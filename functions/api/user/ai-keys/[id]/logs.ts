@@ -14,13 +14,13 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/user/ai-keys/:id/logs
- * Xem nhật ký gọi API của khóa này (Nhóm 1 & Nhóm 5)
+ * View API call logs for this key (Group 1 & Group 5)
  */
 export async function onRequestGet(context: { request: Request; params: any; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, params, env } = context;
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     const keyId = params.id as string;
@@ -29,26 +29,26 @@ export async function onRequestGet(context: { request: Request; params: any; env
 
     if (token.startsWith('wcg_ai_usr_') || Boolean(extractUserAiKeyFromRequest(request))) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Khóa API AI không có quyền tự xem nhật ký.' }),
+        JSON.stringify({ success: false, error: 'Personal AI API keys cannot view their own logs.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
     const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
     if (!auth.authenticated || !auth.member) {
-      return new Response(JSON.stringify({ success: false, error: 'Yêu cầu đăng nhập.' }), { status: 401, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Sign-in required.' }), { status: 401, headers: CORS_HEADERS });
     }
 
     const memberId = auth.member.id;
 
-    // Xác nhận khóa thuộc về member này
+    // Verify key ownership for this member
     const key = await env.DB
       .prepare('SELECT id, name, key_prefix FROM user_ai_api_keys WHERE id = ? AND member_id = ? LIMIT 1')
       .bind(keyId, memberId)
       .first<{ id: string; name: string; key_prefix: string }>();
 
     if (!key) {
-      return new Response(JSON.stringify({ success: false, error: 'Khóa không tồn tại hoặc bạn không có quyền xem.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'API key not found or you do not have permission to view it.' }), { status: 404, headers: CORS_HEADERS });
     }
 
     const rows = await env.DB

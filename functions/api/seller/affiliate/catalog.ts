@@ -15,8 +15,8 @@ export async function onRequestOptions() {
 
 /**
  * GET /api/seller/affiliate/catalog
- * Shop Gán xem danh sách sản phẩm được NCC mở bán lại (Nhóm 2)
- * Hỗ trợ xác thực bằng Session đăng nhập hoặc Header Authorization: Bearer wcg_shop_<32 hex>
+ * Reseller views the catalog of products enabled for resale by the Supplier (Group 2)
+ * Supports authentication via login session or header Authorization: Bearer wcg_shop_<32 hex>
  */
 export async function onRequestGet(context: { request: Request; env: { DB: D1Database; JWT_SECRET?: string } }) {
   const { request, env } = context;
@@ -27,7 +27,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
 
   try {
     if (!env.DB) {
-      return new Response(JSON.stringify({ success: false, error: 'Database chưa sẵn sàng.' }), { status: 500, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), { status: 500, headers: CORS_HEADERS });
     }
 
     await ensureSchemaUpgrades(env.DB);
@@ -36,7 +36,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
     const cleanToken = authHeader.replace(/^Bearer\s+/i, '').trim();
     let supplierId = '';
 
-    // Trường hợp 1: Gọi bằng khóa cặp wcg_shop_...
+    // Case 1: Authenticate via pair shop key wcg_shop_...
     if (cleanToken.startsWith('wcg_shop_')) {
       const authPair = await verifyPairShopAccess(env.DB, cleanToken);
       if (!authPair.authorized || !authPair.partnership) {
@@ -46,7 +46,7 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
           statusCode: authPair.status || 401,
           responseTimeMs: Date.now() - startMs
         });
-        return new Response(JSON.stringify({ success: false, error: authPair.error || 'Khóa không hợp lệ.' }), { status: authPair.status || 401, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: authPair.error || 'Invalid key.' }), { status: authPair.status || 401, headers: CORS_HEADERS });
       }
 
       partnerId = authPair.partnership.id;
@@ -54,10 +54,10 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       keyPrefix = authPair.partnership.api_key_prefix;
       supplierId = authPair.partnership.supplier_seller_id;
     } else {
-      // Trường hợp 2: Gọi bằng phiên web đăng nhập (Session) hoặc Store API Key
+      // Case 2: Authenticate via web login session or Store API Key
       const auth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
       if (!auth.authorized || !auth.seller) {
-        return new Response(JSON.stringify({ success: false, error: auth.error || 'Yêu cầu đăng nhập hoặc khóa API hợp lệ.' }), { status: auth.status || 401, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: auth.error || 'Valid sign-in or API key is required.' }), { status: auth.status || 401, headers: CORS_HEADERS });
       }
 
       callerSellerId = auth.seller.id;
@@ -76,22 +76,22 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       }
 
       if (!supplierId) {
-        return new Response(JSON.stringify({ success: false, error: 'Vui lòng cung cấp supplier_id hoặc partnership_id hợp lệ.' }), { status: 400, headers: CORS_HEADERS });
+        return new Response(JSON.stringify({ success: false, error: 'Please provide a valid supplier_id or partnership_id.' }), { status: 400, headers: CORS_HEADERS });
       }
     }
 
-    // Lấy thông tin NCC
+    // Fetch Supplier details
     const supplier = await env.DB
       .prepare("SELECT id, name, slug FROM sellers WHERE id = ? AND status = 'ACTIVE' LIMIT 1")
       .bind(supplierId)
       .first<any>();
 
     if (!supplier) {
-      return new Response(JSON.stringify({ success: false, error: 'Nhà Cung Cấp không tồn tại hoặc đã dừng hoạt động.' }), { status: 404, headers: CORS_HEADERS });
+      return new Response(JSON.stringify({ success: false, error: 'Supplier does not exist or is no longer active.' }), { status: 404, headers: CORS_HEADERS });
     }
 
-    // Truy vấn danh mục sản phẩm NCC đã mở bán lại:
-    // CHẶN GÁN TẦNG 2: Chỉ lấy sản phẩm gốc (origin_product_id IS NULL AND is_affiliate = 0)
+    // Query Supplier products enabled for resale:
+    // BLOCK TIER-2 RESALE: Only select original products (origin_product_id IS NULL AND is_affiliate = 0)
     const query = `
       SELECT sp.id, sp.seller_id, sp.name, sp.cover_url, sp.description, sp.game_slug, sp.game_name,
              sp.price_core as base_price,
@@ -148,6 +148,6 @@ export async function onRequestGet(context: { request: Request; env: { DB: D1Dat
       products
     }), { status: 200, headers: CORS_HEADERS });
   } catch (err: any) {
-    return new Response(JSON.stringify({ success: false, error: err?.message || 'Lỗi tải danh mục sản phẩm.' }), { status: 500, headers: CORS_HEADERS });
+    return new Response(JSON.stringify({ success: false, error: err?.message || 'Failed to load product catalog.' }), { status: 500, headers: CORS_HEADERS });
   }
 }

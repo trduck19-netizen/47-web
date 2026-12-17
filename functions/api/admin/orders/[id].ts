@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/admin/orders/:id
- * Tải chi tiết đầy đủ (bao gồm mã kho đã phát) cho cả đơn nền tảng (`orders`) và đơn gian hàng (`seller_orders`).
+ * Load full order details (including delivered inventory codes) for both platform (`orders`) and seller (`seller_orders`) orders.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -67,7 +67,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing order ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -121,7 +121,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             orderCode: order.order_code || order.id,
             orderSource: 'PLATFORM',
             memberId: order.member_id || order.user_id || '',
-            buyerName: order.customer_name || order.buyer_email || order.customer_email || 'Khách hàng',
+            buyerName: order.customer_name || order.buyer_email || order.customer_email || 'Customer',
             buyerEmail: order.buyer_email || order.customer_email || '',
             buyerPhone: order.customer_phone || order.shipping_phone || '',
             shippingName: order.shipping_name || order.customer_name || '',
@@ -184,7 +184,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!sellerOrder) {
       return new Response(
-        JSON.stringify({ success: false, error: `Không tìm thấy đơn hàng "${targetId}".` }),
+        JSON.stringify({ success: false, error: `Order "${targetId}" not found.` }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -223,7 +223,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           parentOrderCode: sellerOrder.parent_order_code || null,
           orderSource: 'MARKETPLACE',
           memberId: sellerOrder.buyer_member_id || '',
-          buyerName: sellerOrder.buyer_name || sellerOrder.buyer_email || 'Khách hàng',
+          buyerName: sellerOrder.buyer_name || sellerOrder.buyer_email || 'Customer',
           buyerEmail: sellerOrder.buyer_email || '',
           buyerPhone: shipPhoneVal,
           shippingName: shipNameVal,
@@ -271,7 +271,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Lỗi máy chủ khi lấy chi tiết đơn hàng: ' + (err?.message || String(err)),
+        error: 'Server error while fetching order details: ' + (err?.message || String(err)),
       }),
       { status: 500, headers: CORS_HEADERS }
     );
@@ -280,7 +280,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/admin/orders/:id
- * Dọn dẹp đơn test per Rule 7 (Zero Test Artifacts on Production)
+ * Clean up test orders per Rule 7 (Zero Test Artifacts on Production)
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { env, request, params } = context;
@@ -313,7 +313,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!targetId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu mã đơn hàng (:id).' }),
+        JSON.stringify({ success: false, error: 'Missing order ID (:id).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -325,7 +325,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           error_code: 'PRODUCTION_ORDER_DELETE_FORBIDDEN',
-          error: 'Cấm xóa vĩnh viễn đơn hàng thật; chỉ cho phép dọn đơn thử nghiệm mang tiền tố __TEST_VERIFY__ / test_verify_.',
+          error: 'Deleting real orders is forbidden; only test orders prefixed with __TEST_VERIFY__ / test_verify_ may be removed.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -349,14 +349,14 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .catch(() => {});
 
     return new Response(
-      JSON.stringify({ success: true, message: `Đã xóa đơn hàng "${targetId}".` }),
+      JSON.stringify({ success: true, message: `Deleted order "${targetId}".` }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Lỗi máy chủ khi xóa đơn hàng: ' + (err?.message || String(err)),
+        error: 'Server error while deleting order: ' + (err?.message || String(err)),
       }),
       { status: 500, headers: CORS_HEADERS }
     );

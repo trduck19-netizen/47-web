@@ -50,7 +50,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -71,7 +71,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải dữ liệu uy tín.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load trust score data.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -85,7 +85,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'TRUST_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền TRUST_MANAGE hoặc SUPER_ADMIN để điều chỉnh điểm uy tín.' }),
+        JSON.stringify({ success: false, error: auth.error || 'TRUST_MANAGE or SUPER_ADMIN permission required to adjust trust scores.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -98,7 +98,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!entityType || !entityId) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Thiếu entity_type (SELLER | MEMBER) hoặc entity_id hợp lệ.' }),
+        JSON.stringify({ success: false, error: 'Missing valid entity_type (SELLER | MEMBER) or entity_id.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Mức điều chỉnh điểm phải là số nguyên khác 0 trong [${ADMIN_ADJUST_MIN_DELTA}, ${ADMIN_ADJUST_MAX_DELTA}].`,
+          error: `Score adjustment must be a non-zero integer within [${ADMIN_ADJUST_MIN_DELTA}, ${ADMIN_ADJUST_MAX_DELTA}].`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -115,7 +115,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (reason.length < 3) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Vui lòng nhập lý do điều chỉnh (tối thiểu 3 ký tự).' }),
+        JSON.stringify({ success: false, error: 'Please enter an adjustment reason (minimum 3 characters).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -131,7 +131,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!result.ok) {
       return new Response(
-        JSON.stringify({ success: false, error: result.error || 'Không tìm thấy gian hàng hoặc thành viên cần điều chỉnh.' }),
+        JSON.stringify({ success: false, error: result.error || 'Target store or member not found for trust adjustment.' }),
         { status: result.httpStatus || 404, headers: CORS_HEADERS }
       );
     }
@@ -163,7 +163,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi điều chỉnh điểm uy tín.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to adjust trust score.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

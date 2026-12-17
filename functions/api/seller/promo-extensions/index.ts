@@ -41,7 +41,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới có quyền truy cập.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner has access.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -155,7 +155,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải dữ liệu gia hạn.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load extension data.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -168,7 +168,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới có quyền thực hiện.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can perform this action.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -179,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'MIGRATION_0089_REQUIRED',
-          error: 'Hệ thống chưa nâng cấp bảng dữ liệu gia hạn (Migration 0089).',
+          error: 'Extension data tables have not been upgraded yet (Migration 0089).',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -197,7 +197,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PROMO_EXTENSION_DISABLED',
-            error: 'Tính năng gia hạn tự động hiện đang tạm tắt bởi Quản trị viên.',
+            error: 'Automatic promo extensions are currently disabled by an Administrator.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -207,7 +207,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'PROMO_EXTENSION_BANNED',
-            error: 'Gian hàng đang bị khóa tính năng gia hạn tự động do vi phạm hậu kiểm.',
+            error: 'Automatic promo extensions are locked for this store due to a post-audit violation.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -273,12 +273,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, code: 'INVALID_ACTION', error: 'Hành động không hợp lệ (hỗ trợ generate_code hoặc submit).' }),
+      JSON.stringify({ success: false, code: 'INVALID_ACTION', error: 'Invalid action (supported: generate_code or submit).' }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý yêu cầu gia hạn.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process extension request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

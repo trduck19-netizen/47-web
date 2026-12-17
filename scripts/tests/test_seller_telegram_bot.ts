@@ -555,8 +555,8 @@ async function run() {
 
     const newMessages = tgLogs.slice(beforeLogCount).filter((c) => c.method === 'sendMessage');
     const buyerDeliveryMsg = newMessages.find((m) => String(m.body.chat_id) === '6001');
-    const ownerOrderMsg = newMessages.find((m) => String(m.body.chat_id) === '777000999' && String(m.body.text).includes('Đơn hàng mới'));
-    const ownerLowStockMsg = newMessages.find((m) => String(m.body.chat_id) === '777000999' && String(m.body.text).includes('sắp hết kho mã'));
+    const ownerOrderMsg = newMessages.find((m) => String(m.body.chat_id) === '777000999' && String(m.body.text).includes('New Paid Order'));
+    const ownerLowStockMsg = newMessages.find((m) => String(m.body.chat_id) === '777000999' && String(m.body.text).includes('Low Code Stock Alert'));
 
     assert.ok(buyerDeliveryMsg, 'Buyer must receive delivered code in Telegram chat');
     assert.ok(String(buyerDeliveryMsg!.body.text).includes('STEAM-TEST-CODE-'), 'Delivered message must include decrypted code');

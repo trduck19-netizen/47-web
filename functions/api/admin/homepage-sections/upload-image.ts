@@ -46,7 +46,7 @@ export {
 };
 const detectImageMime = validateImageMagicBytes;
 
-// Tải an toàn ảnh ngoài: HEAD request kiểm tra kích thước & Content-Type, follow redirect an toàn
+// Safely download external image: HEAD check for size & Content-Type, safe redirect following
 async function fetchSafeExternalImage(
   initialUrl: string,
   maxHops = 3
@@ -54,7 +54,7 @@ async function fetchSafeExternalImage(
   let currentUrl = initialUrl;
   for (let hop = 0; hop < maxHops; hop++) {
     if (!isSafeExternalUrl(currentUrl)) {
-      return { ok: false, error: 'Đường dẫn ảnh bị chặn vì lý do bảo mật (chặn private IP / SSRF).' };
+      return { ok: false, error: 'Image URL blocked for security reasons (private IP / SSRF protection).' };
     }
 
     try {
@@ -64,10 +64,10 @@ async function fetchSafeExternalImage(
         return { ok: false, error: dnsCheck.error };
       }
     } catch {
-      return { ok: false, error: 'URL không hợp lệ.' };
+      return { ok: false, error: 'Invalid URL.' };
     }
 
-    // 1. Kiểm tra nhanh bằng HEAD
+    // 1. Quick pre-check via HEAD
     try {
       const headRes = await fetch(currentUrl, {
         method: 'HEAD',
@@ -81,24 +81,24 @@ async function fetchSafeExternalImage(
 
       if ([301, 302, 303, 307, 308].includes(headRes.status)) {
         const nextLoc = headRes.headers.get('Location');
-        if (!nextLoc) return { ok: false, error: 'Chuyển hướng thiếu header Location.' };
+        if (!nextLoc) return { ok: false, error: 'Redirect response missing Location header.' };
         currentUrl = new URL(nextLoc, currentUrl).toString();
         continue;
       }
 
       const contentLength = headRes.headers.get('Content-Length');
       if (contentLength && parseInt(contentLength, 10) > 10 * 1024 * 1024) {
-        return { ok: false, error: 'Ảnh ngoài vượt quá giới hạn 10MB.' };
+        return { ok: false, error: 'External image exceeds the 10MB limit.' };
       }
       const cType = headRes.headers.get('Content-Type') || '';
       if (cType && !cType.toLowerCase().startsWith('image/')) {
-        return { ok: false, error: `Link không trả về ảnh hợp lệ (Content-Type: ${cType}).` };
+        return { ok: false, error: `URL did not return a valid image (Content-Type: ${cType}).` };
       }
     } catch {
-      // Fallback sang GET nếu máy chủ không hỗ trợ HEAD
+      // Fall back to GET if server does not support HEAD
     }
 
-    // 2. Tải toàn bộ bằng GET với redirect manual
+    // 2. Fetch full body via GET with manual redirects
     const getRes = await fetch(currentUrl, {
       headers: {
         'User-Agent': 'UniversalMall-ImageOptimizer/1.0',
@@ -110,23 +110,23 @@ async function fetchSafeExternalImage(
 
     if ([301, 302, 303, 307, 308].includes(getRes.status)) {
       const nextLoc = getRes.headers.get('Location');
-      if (!nextLoc) return { ok: false, error: 'Chuyển hướng thiếu header Location.' };
+      if (!nextLoc) return { ok: false, error: 'Redirect response missing Location header.' };
       currentUrl = new URL(nextLoc, currentUrl).toString();
       continue;
     }
 
     if (!getRes.ok) {
-      return { ok: false, error: `Máy chủ ngoài trả lỗi HTTP ${getRes.status}: ${getRes.statusText}` };
+      return { ok: false, error: `External server returned HTTP ${getRes.status}: ${getRes.statusText}` };
     }
 
     const cType = getRes.headers.get('Content-Type') || '';
     if (cType && !cType.toLowerCase().startsWith('image/')) {
-      return { ok: false, error: `Link ngoài không phải định dạng ảnh (Content-Type: ${cType}).` };
+      return { ok: false, error: `External URL is not an image (Content-Type: ${cType}).` };
     }
 
     const ab = await getRes.arrayBuffer();
     if (ab.byteLength > 10 * 1024 * 1024) {
-      return { ok: false, error: 'Ảnh tải về vượt quá giới hạn 10MB.' };
+      return { ok: false, error: 'Downloaded image exceeds the 10MB limit.' };
     }
 
     return {
@@ -136,17 +136,17 @@ async function fetchSafeExternalImage(
     };
   }
 
-  return { ok: false, error: 'Quá nhiều lần chuyển hướng (vượt quá 3 lần).' };
+  return { ok: false, error: 'Too many redirects (exceeded 3 hops).' };
 }
 
-// Băm SHA-256 dùng WebCrypto native trên Cloudflare Worker
+// Compute SHA-256 hash using native WebCrypto on Cloudflare Workers
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const hashBuffer = await crypto.subtle.digest('SHA-256', bytes);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Kiểm tra cache ảnh đã tối ưu qua TinyPNG
+// Check TinyPNG optimized image cache
 async function getCachedTinyPng(db: D1Database, hash: string): Promise<Uint8Array | null> {
   try {
     const row = await db
@@ -160,7 +160,7 @@ async function getCachedTinyPng(db: D1Database, hash: string): Promise<Uint8Arra
   return null;
 }
 
-// Lưu cache ảnh TinyPNG theo hash SHA-256
+// Save TinyPNG image cache keyed by SHA-256 hash
 async function saveCachedTinyPng(db: D1Database, hash: string, bytes: Uint8Array): Promise<void> {
   try {
     const b64 = uint8ToBase64(bytes);
@@ -175,15 +175,15 @@ async function saveCachedTinyPng(db: D1Database, hash: string, bytes: Uint8Array
   } catch {}
 }
 
-// Cấu trúc theo dõi hạn mức gọi API TinyPNG thực tế
+// Structure tracking real TinyPNG API quota usage
 interface TinyPngUsageTracker {
   month: string;        // e.g. "2026-11"
-  monthlyCalls: number; // max 500 ảnh/tháng
+  monthlyCalls: number; // max 500 images/month
   day: string;          // e.g. "2026-11-22"
-  dailyCalls: number;   // max 20 ảnh/ngày
+  dailyCalls: number;   // max 20 images/day
 }
 
-// Kiểm tra hạn mức TinyPNG kép (tối đa 20 ảnh/ngày và tối đa 500 ảnh/tháng)
+// Check dual TinyPNG quota limits (max 20 images/day and max 500 images/month)
 async function checkTinyPngQuota(db: D1Database): Promise<{ allowed: boolean; reason?: string }> {
   try {
     const now = new Date();
@@ -213,10 +213,10 @@ async function checkTinyPngQuota(db: D1Database): Promise<{ allowed: boolean; re
     }
 
     if (tracker.monthlyCalls >= 500) {
-      return { allowed: false, reason: 'Đã đạt giới hạn hạn mức TinyPNG 500 ảnh/tháng.' };
+      return { allowed: false, reason: 'Reached TinyPNG monthly quota limit (500 images/month).' };
     }
     if (tracker.dailyCalls >= 20) {
-      return { allowed: false, reason: 'Đã đạt giới hạn hạn mức TinyPNG 20 ảnh/ngày.' };
+      return { allowed: false, reason: 'Reached TinyPNG daily quota limit (20 images/day).' };
     }
     return { allowed: true };
   } catch {
@@ -224,7 +224,7 @@ async function checkTinyPngQuota(db: D1Database): Promise<{ allowed: boolean; re
   }
 }
 
-// Ghi nhận lần gọi API TinyPNG thực tế và lưu log bền vững nếu có lỗi
+// Record real TinyPNG API call and persist error log on failure
 async function recordTinyPngCall(db: D1Database, isSuccess: boolean, errorMessage?: string): Promise<void> {
   try {
     const now = new Date();
@@ -270,7 +270,7 @@ async function recordTinyPngCall(db: D1Database, isSuccess: boolean, errorMessag
   }
 }
 
-// Nén WebP máy chủ bằng ImageScript (Nhóm 1 & 2)
+// Server-side WebP compression using ImageScript (Groups 1 & 2)
 async function compressServerWebp(
   inputBytes: Uint8Array,
   maxDimension: number,
@@ -285,7 +285,7 @@ async function compressServerWebp(
   try {
     const decoded: any = await decode(inputBytes);
     if (!decoded || !decoded.width || !decoded.height) {
-      return { success: false, error: 'Không thể giải mã dữ liệu ảnh bằng máy chủ.' };
+      return { success: false, error: 'Server unable to decode image data.' };
     }
 
     const origWidth = decoded.width;
@@ -305,11 +305,11 @@ async function compressServerWebp(
       decoded.resize(targetWidth, targetHeight);
     }
 
-    // Nén bước 1 với quality 80
+    // Step 1 compression at quality 80
     let quality = 80;
     let webpUint8 = await decoded.encodeWebP(quality);
 
-    // Nếu vượt quá giới hạn dung lượng, giảm quality xuống 65
+    // If size exceeds limit, lower quality to 65
     if (webpUint8.length > maxSizeBytes) {
       quality = 65;
       const retryUint8 = await decoded.encodeWebP(quality);
@@ -318,7 +318,7 @@ async function compressServerWebp(
       }
     }
 
-    // Nếu vẫn vượt quá, giảm quality xuống 50
+    // If still over limit, lower quality to 50
     if (webpUint8.length > maxSizeBytes) {
       quality = 50;
       const retryUint8 = await decoded.encodeWebP(quality);
@@ -335,18 +335,18 @@ async function compressServerWebp(
       width: targetWidth,
       height: targetHeight,
       error: !isWithinLimits
-        ? `Ảnh sau nén máy chủ (${(webpUint8.length / 1024).toFixed(0)}KB) vượt giới hạn ${(maxSizeBytes / 1024).toFixed(0)}KB.`
+        ? `Server-compressed image (${(webpUint8.length / 1024).toFixed(0)}KB) exceeds limit ${(maxSizeBytes / 1024).toFixed(0)}KB.`
         : undefined,
     };
   } catch (err: any) {
     return {
       success: false,
-      error: err?.message || 'Lỗi xử lý nén WebP phía máy chủ.',
+      error: err?.message || 'Server-side WebP compression failed.',
     };
   }
 }
 
-// Tối ưu hóa ảnh qua API ngoài TinyPNG / Tinify (Nhóm 3 & 4)
+// Optimize image via external TinyPNG / Tinify API (Groups 3 & 4)
 async function compressWithTinyPng(
   bytes: Uint8Array,
   apiKey: string
@@ -376,18 +376,18 @@ async function compressWithTinyPng(
         }
       }
     } else if (res.status === 429) {
-      return { success: false, error: 'TinyPNG vượt hạn mức miễn phí (Rate limit 429).' };
+      return { success: false, error: 'TinyPNG exceeded free tier rate limit (HTTP 429).' };
     } else {
       const errText = await res.text().catch(() => '');
-      return { success: false, error: `TinyPNG API lỗi HTTP ${res.status}: ${errText.slice(0, 100)}` };
+      return { success: false, error: `TinyPNG API error HTTP ${res.status}: ${errText.slice(0, 100)}` };
     }
-    return { success: false, error: 'TinyPNG không trả về URL ảnh kết quả.' };
+    return { success: false, error: 'TinyPNG did not return an output image URL.' };
   } catch (err: any) {
-    return { success: false, error: `Lỗi kết nối TinyPNG: ${err.message || err}` };
+    return { success: false, error: `TinyPNG connection error: ${err.message || err}` };
   }
 }
 
-// Chuyển Uint8Array thành base64 an toàn trên Cloudflare Worker
+// Convert Uint8Array to base64 safely on Cloudflare Workers
 function uint8ToBase64(bytes: Uint8Array): string {
   let binary = '';
   const len = bytes.byteLength;
@@ -397,7 +397,7 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-// Chuyển base64 thành Uint8Array
+// Convert base64 to Uint8Array
 function base64ToUint8(b64: string): Uint8Array {
   const cleanB64 = b64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '').trim();
   const binary = atob(cleanB64);
@@ -415,11 +415,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     await ensureSchemaUpgrades(env.DB);
 
-    // Xác thực quyền Quản trị viên
+    // Verify administrator permissions
     const auth = await verifyAdminAuth(request, env as any, 'HOMEPAGE_SECTIONS_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên để tải hoặc nén ảnh.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required to upload or compress images.' }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -431,13 +431,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const maxSizeBytes = targetType === 'banner' ? 300 * 1024 : 100 * 1024;
 
     // =========================================================================
-    // HÀNH ĐỘNG 1: THỬ NÉN LẠI ẢNH CHƯA ĐẠT CHUẨN (Nhóm 1 - Nút "Nén lại")
+    // ACTION 1: RETRY COMPRESSION FOR UNOPTIMIZED IMAGE (Group 1 - "Recompress" button)
     // =========================================================================
     if (action === 'retry_compress') {
       const imageId = String(body.image_id || '').trim();
       if (!imageId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu mã định danh ảnh (image_id).' }),
+          JSON.stringify({ success: false, error: 'Missing image identifier (image_id).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -449,7 +449,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!existing || !existing.image_base64) {
         return new Response(
-          JSON.stringify({ success: false, error: `Không tìm thấy ảnh với mã: ${imageId}` }),
+          JSON.stringify({ success: false, error: `Image not found with ID: ${imageId}` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -488,15 +488,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             compression_status: 'compressed',
             width: compressResult.width,
             height: compressResult.height,
-            message: 'Đã nén lại thành công sang WebP đạt chuẩn.',
+            message: 'Recompressed to compliant WebP successfully.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       } else {
-        // Nén lại thất bại: giữ nguyên bản gốc và cập nhật thông báo lỗi
+        // Recompression failed: keep original and update error message
         await env.DB
           .prepare("UPDATE homepage_section_images SET compression_error = ?, updated_at = datetime('now') WHERE id = ?")
-          .bind(compressResult.error || 'Nén lại thất bại', imageId)
+          .bind(compressResult.error || 'Recompression failed', imageId)
           .run();
 
         return new Response(
@@ -508,7 +508,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             compressed_size: rawBytes.length,
             is_compressed: false,
             compression_status: 'failed',
-            compression_error: compressResult.error || 'Nén lại thất bại',
+            compression_error: compressResult.error || 'Recompression failed',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -516,7 +516,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // =========================================================================
-    // HÀNH ĐỘNG 2 & 3: TẢI ẢNH LÊN TRỰC TIẾP HOẶC DÁN LINK NGOÀI (Nhóm 1, 2, 3)
+    // ACTIONS 2 & 3: DIRECT IMAGE UPLOAD OR EXTERNAL URL IMPORT (Groups 1, 2, 3)
     // =========================================================================
     let rawBytes: Uint8Array | null = null;
     let fileName = String(body.file_name || 'image').trim();
@@ -532,7 +532,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: mirrorRes.error || 'Không thể tải ảnh từ link ngoài.',
+            error: mirrorRes.error || 'Unable to fetch image from external URL.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -547,11 +547,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         fileName = 'mirrored-image';
       }
     } else {
-      // Tải ảnh trực tiếp (Base64 Data URL hoặc raw base64)
+      // Direct image upload (Base64 Data URL or raw base64)
       const base64Data = String(body.image_base64 || body.file_data || '').trim();
       if (!base64Data) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu dữ liệu ảnh (image_base64).' }),
+          JSON.stringify({ success: false, error: 'Missing image data (image_base64).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -560,7 +560,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         rawBytes = base64ToUint8(base64Data);
       } catch {
         return new Response(
-          JSON.stringify({ success: false, error: 'Dữ liệu base64 ảnh không hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Invalid base64 image data.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -568,23 +568,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!rawBytes || rawBytes.length === 0) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Dữ liệu ảnh rỗng.' }),
+        JSON.stringify({ success: false, error: 'Image data is empty.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Giới hạn ảnh tải lên tối đa 10MB trước khi nén
+    // Enforce 10MB max raw upload size before compression
     if (rawBytes.length > 10 * 1024 * 1024) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Ảnh gốc quá lớn (${(rawBytes.length / (1024 * 1024)).toFixed(1)}MB). Giới hạn tối đa là 10MB.`,
+          error: `Original image is too large (${(rawBytes.length / (1024 * 1024)).toFixed(1)}MB). Maximum allowed is 10MB.`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
 
-    // Giới hạn số lượng ảnh cho mỗi mục (tối đa 10 ảnh / mục) - Yêu cầu bắt buộc section_id (Fail-Closed)
+    // Limit images per section (max 10 images/section) - requires section_id (Fail-Closed)
     const sectionId = String(body.section_id || body.item_id || '').trim();
     const quotaCheck = await checkSectionImageLimit(env.DB, sectionId);
     if (!quotaCheck.allowed) {
@@ -598,13 +598,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     const safeSectionId = sectionId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'sec';
 
-    // Kiểm tra Magic Bytes để xác thực định dạng ảnh thật (Nhóm 5)
+    // Inspect Magic Bytes to verify actual image format (Group 5)
     const detected = detectImageMime(rawBytes);
     if (!detected) {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Tệp không phải định dạng ảnh hợp lệ (chỉ chấp nhận JPEG, PNG, WebP, GIF, AVIF). File SVG không được nhận.',
+          error: 'File is not a valid image format (only JPEG, PNG, WebP, GIF, AVIF are accepted; SVG is rejected).',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -612,25 +612,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const originalSizeBytes = rawBytes.length;
 
-    // Sinh ID duy nhất cho tệp lưu trữ có gắn tiền tố mục để đếm quota và quản lý chính xác
+    // Generate unique storage ID with section prefix for accurate quota counting and management
     const timestamp = Date.now();
     const randomHex = Math.random().toString(36).substring(2, 10);
     const imageId = `sec_${safeSectionId}_${timestamp}_${randomHex}.webp`;
 
     // =========================================================================
-    // NÉN ẢNH PHÍA MÁY CHỦ (TinyPNG API ngoài + ImageScript WebP máy chủ + Fallback an toàn)
+    // SERVER-SIDE IMAGE COMPRESSION (External TinyPNG API + ImageScript WebP + Safe Fallback)
     // =========================================================================
     let bytesToCompress = rawBytes;
     const compressionNotes: string[] = [];
     const tinyPngKey = (env.TINYPNG_API_KEY || env.TINIFY_API_KEY || '').trim();
 
     if (tinyPngKey) {
-      // 1. Kiểm tra cache SHA-256 của ảnh để không gọi trùng
+      // 1. Check SHA-256 image cache to avoid duplicate API calls
       const imgHash = await sha256Hex(rawBytes);
       const cached = await getCachedTinyPng(env.DB, imgHash);
       if (cached) {
         bytesToCompress = cached;
-        compressionNotes.push('Đã tối ưu qua TinyPNG (từ cache SHA-256)');
+        compressionNotes.push('Optimized via TinyPNG (from SHA-256 cache)');
       } else {
         const quotaCheck = await checkTinyPngQuota(env.DB);
         if (quotaCheck.allowed) {
@@ -639,13 +639,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           if (tinyResult.success && tinyResult.bytes) {
             bytesToCompress = tinyResult.bytes;
             await saveCachedTinyPng(env.DB, imgHash, tinyResult.bytes);
-            compressionNotes.push('Đã tối ưu sơ bộ qua TinyPNG API');
+            compressionNotes.push('Pre-optimized via TinyPNG API');
           } else {
             console.error(`[TinyPNG API Error] ${tinyResult.error}`);
-            compressionNotes.push(`TinyPNG (${tinyResult.error || 'Lỗi'}). Tự động fallback dùng bộ nén nội bộ.`);
+            compressionNotes.push(`TinyPNG (${tinyResult.error || 'Error'}). Automatically fell back to built-in compressor.`);
           }
         } else {
-          compressionNotes.push(`${quotaCheck.reason || 'Hạn mức TinyPNG đã chạm ngưỡng'}, dùng bộ nén nội bộ ImageScript.`);
+          compressionNotes.push(`${quotaCheck.reason || 'TinyPNG quota limit reached'}, using built-in ImageScript compressor.`);
         }
       }
     }
@@ -663,17 +663,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       finalBytes = serverCompress.webpBytes;
       finalContentType = 'image/webp';
       isCompressed = true;
-      compressionError = serverCompress.error; // Chỉ gán nếu serverCompress thực tế có warning/error
+      compressionError = serverCompress.error; // Only assign if serverCompress actually returned a warning/error
       imageWidth = serverCompress.width || 0;
       imageHeight = serverCompress.height || 0;
     } else {
-      // Nén thất bại -> Fallback lưu bản tốt nhất có được, đánh dấu để admin nén lại sau (Không chặn tải lên!)
+      // Compression failed -> Fall back to best available binary and flag for later admin recompression (non-blocking upload!)
       isCompressed = false;
-      compressionError = serverCompress.error || 'Máy chủ chưa thể nén sang WebP, đã lưu bản gốc.';
+      compressionError = serverCompress.error || 'Server could not compress to WebP; original file saved.';
     }
 
-    // Sửa lỗi: Chỉ ghép compressionNotes vào compressionError khi thực tế có lỗi (isCompressed === false)!
-    // Khi nén thành công, không bao giờ gán chuỗi "Đã tối ưu sơ bộ qua TinyPNG API" vào compressionError!
+    // Fix: Only append compressionNotes into compressionError when compression actually failed (isCompressed === false)!
+    // When compression succeeds, never write informational notes into compressionError!
     if (!isCompressed && compressionNotes.length > 0) {
       compressionError = compressionError
         ? `${compressionNotes.join(' | ')} - ${compressionError}`
@@ -683,7 +683,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const finalSizeBytes = finalBytes.length;
     const finalBase64 = uint8ToBase64(finalBytes);
 
-    // Lưu vào D1 bảng homepage_section_images (Không lưu vào system_settings để chống phình CSDL)
+    // Store in D1 homepage_section_images table (never in system_settings to prevent DB bloat)
     await insertSectionImage(env.DB, {
       id: imageId,
       file_name: fileName,
@@ -699,7 +699,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       section_id: sectionId,
     });
 
-    // Kiểm tra nguyên tử chống tranh chấp đồng thời (Post-Insert Atomic Concurrency Guard)
+    // Post-Insert Atomic Concurrency Guard to prevent quota race conditions
     const postCheck = await postInsertAtomicCheckAndRollback(env.DB, sectionId, imageId);
     if (!postCheck.valid) {
       return new Response(
@@ -732,7 +732,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống khi xử lý ảnh.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error while processing image.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

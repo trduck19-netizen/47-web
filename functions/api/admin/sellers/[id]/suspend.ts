@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Tạm khóa gian hàng (SUSPENDED)
+// POST: Suspend seller store (SUSPENDED)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -33,7 +33,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -46,7 +46,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -76,8 +76,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       env.DB,
       sellerId,
       fraudBan
-        ? `Gian hàng bị khóa vĩnh viễn do gian lận (${banReason || 'fraud_ban'}) — thu hồi Slot Tài Trợ 0 hoàn tiền.`
-        : `Gian hàng bị tạm khóa — hạ khẩn cấp Slot Tài Trợ.`
+        ? `Store permanently banned for fraud (${banReason || 'fraud_ban'}) — Sponsored Slots revoked without refund.`
+        : `Store suspended — Sponsored Slots taken down immediately.`
     );
     if (!sponsoredForfeit.ok) {
       console.error('[Suspend] Sponsored slots forfeit failed (fail-closed flagged):', sellerId, sponsoredForfeit.error);
@@ -127,8 +127,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: fraudBan
-          ? `Đã khóa vĩnh viễn gian hàng "${seller.name}" (fraud_banned=1) và tính lại ${riskCross?.cross_linked_count || 0} shop liên kết.`
-          : `Đã khóa gian hàng "${seller.name}".`,
+          ? `Permanently fraud-banned store "${seller.name}" (fraud_banned=1) and rescored ${riskCross?.cross_linked_count || 0} cross-linked stores.`
+          : `Suspended store "${seller.name}".`,
         status: 'SUSPENDED',
         fraud_banned: fraudBan ? 1 : Number(seller.fraud_banned || 0),
         scam_risk: riskCross?.primary || null,
@@ -138,7 +138,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

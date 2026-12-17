@@ -1,5 +1,5 @@
 /**
- * Buyer MCP JSON-RPC 2.0 Server (Chặng 2 Đợt 2.2)
+ * Buyer MCP JSON-RPC 2.0 Server (Phase 2 Wave 2.2)
  * Route: POST / OPTIONS /api/mcp/buyer
  * Auth: X-User-AI-Key (`wcg_uak_*`, scope: `shopping`) or authenticated member session.
  * Supports Sandbox Mode (`X-Mall-Mode: sandbox`, `sbx_*`, `mock_payment`, zero production writes).
@@ -721,7 +721,7 @@ export async function handleBuyerMcpRequest(
           );
         }
 
-        // Enforce daily_spend_limit & Đợt 5.4 HITL approval gate (per_order_spend_limit, !auto_approve_pay, require_confirm_new_seller)
+        // Enforce daily_spend_limit & Wave 5.4 HITL approval gate (per_order_spend_limit, !auto_approve_pay, require_confirm_new_seller)
         const todayStr = new Date().toISOString().slice(0, 10);
         const dailyCap = keyRecord ? Number(keyRecord.daily_spend_limit || 0) : 0;
         if (keyRecord && dailyCap > 0) {
@@ -1179,7 +1179,7 @@ export async function handleBuyerMcpRequest(
         };
       }
 
-      // 7. request_product_trial (Đợt 7.1)
+      // 7. request_product_trial (Wave 7.1)
       if (toolName === 'request_product_trial') {
         const productId = String(args.product_id || '').trim();
         if (!productId) return toolErr('MISSING_PRODUCT_ID', 'product_id is required');
@@ -1205,7 +1205,7 @@ export async function handleBuyerMcpRequest(
         return { sandbox: false, ...trialRes };
       }
 
-      // 8. list_digital_bundles (Đợt 7.4)
+      // 8. list_digital_bundles (Wave 7.4)
       if (toolName === 'list_digital_bundles') {
         const slugFilter = scopedSeller ? scopedSeller.slug : String(args.seller_slug || '').trim().toLowerCase();
         const rows = await db
@@ -1225,7 +1225,7 @@ export async function handleBuyerMcpRequest(
         return { sandbox, bundles: rows?.results || [] };
       }
 
-      // 9. create_bundle_direct_order (Đợt 7.4 — full parity HITL/Trust/Scope/Spend/Stock-Lock, CRITICAL-09)
+      // 9. create_bundle_direct_order (Wave 7.4 — full parity HITL/Trust/Scope/Spend/Stock-Lock, CRITICAL-09)
       if (toolName === 'create_bundle_direct_order') {
         const campaignId = String(args.campaign_id || '').trim();
         const selections = Array.isArray(args.selections) ? args.selections : [];
@@ -1403,7 +1403,7 @@ export async function handleBuyerMcpRequest(
           const childId = generateId('bsord');
           childIds.push(childId);
 
-          // Khóa mã tồn kho cho sản phẩm AUTO_VAULT trong combo ngay trong db.batch()
+          // Lock AUTO_VAULT inventory codes for bundle items directly inside db.batch()
           const prodMeta = await db
             .prepare(
               `SELECT sp.fulfillment_mode, sp.product_type, COALESCE(dc.delivery_mode, 'INVENTORY') AS delivery_mode

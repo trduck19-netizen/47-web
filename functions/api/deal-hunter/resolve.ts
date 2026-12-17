@@ -53,7 +53,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: rate.code,
-          error: 'Bạn đang tra cứu liên kết quá nhanh (tối đa 30 lượt/phút). Vui lòng đợi giây lát.',
+          error: 'You are resolving links too quickly (max 30 requests/minute). Please wait a moment.',
           retry_after: rate.retryAfter,
         }),
         {
@@ -68,7 +68,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Payload JSON không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_JSON', error: 'Invalid JSON payload.' }),
         { status: 400, headers: HEADERS }
       );
     }
@@ -110,7 +110,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, code: 'RESOLVE_FAILED', error: err?.message || 'Lỗi phân tích liên kết Săn Giá.' }),
+      JSON.stringify({ success: false, code: 'RESOLVE_FAILED', error: err?.message || 'Error resolving Deal Hunter link.' }),
       { status: 500, headers: HEADERS }
     );
   }

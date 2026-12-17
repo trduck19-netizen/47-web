@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () => {
 };
 
 /**
- * Xác thực quyền quản trị Store & Inventory (Chấp nhận Scope STORE_FULL, STORE_PRODUCTS_FULL, ADMIN_FULL, FULL hoặc Master Admin Secret)
+ * Verify Store & Inventory admin authorization (accepts STORE_FULL, STORE_PRODUCTS_FULL, ADMIN_FULL, FULL scope or Master Admin Secret)
  */
 async function authorizeStoreRequest(
   request: Request,
@@ -39,14 +39,14 @@ async function authorizeStoreRequest(
   actorEmail?: string;
   error?: string;
 }> {
-  // 1. Kiểm tra Admin Cookie / Bearer JWT / Scoped Key (STORE_FULL)
+  // 1. Check Admin Cookie / Bearer JWT / Scoped Key (STORE_FULL)
   const adminCheck = await verifyAdminAuth(request, env, 'STORE_FULL');
   if (adminCheck.authorized) {
     return {
       authorized: true,
       keyRecord: {
         id: adminCheck.adminId || 'admin_session',
-        key_name: adminCheck.adminName || 'Quản Trị Viên (Admin Session)',
+        key_name: adminCheck.adminName || 'Administrator (Admin Session)',
         scope: adminCheck.scope || 'ADMIN_FULL',
       },
       actor: adminCheck.adminName || 'Super Admin',
@@ -56,7 +56,7 @@ async function authorizeStoreRequest(
     };
   }
 
-  // 2. Kiểm tra API Key từ Header (Authorization: Bearer <key>, X-Api-Key, X-Admin-Key, X-Sync-Key)
+  // 2. Check API key from headers (Authorization: Bearer <key>, X-Api-Key, X-Admin-Key, X-Sync-Key)
   if (env.DB) {
     const aiKeyCheck = await verifyAiKeyAuth(request, env.DB, env, 'STORE_FULL');
     if (aiKeyCheck.authorized && aiKeyCheck.keyRecord) {
@@ -76,7 +76,7 @@ async function authorizeStoreRequest(
       return {
         authorized: false,
         actor: '',
-        error: `Khóa API '${aiKeyCheck.keyRecord.key_name}' không có quyền STORE_FULL / STORE_PRODUCTS_FULL (Phạm vi hiện tại: ${scope || 'NONE'}).`,
+        error: `API key '${aiKeyCheck.keyRecord.key_name}' does not have STORE_FULL / STORE_PRODUCTS_FULL permission (current scope: ${scope || 'NONE'}).`,
       };
     }
     if (aiKeyCheck.error) {
@@ -87,12 +87,12 @@ async function authorizeStoreRequest(
   return {
     authorized: false,
     actor: '',
-    error: 'Từ chối truy cập. Yêu cầu đính kèm header X-Api-Key hoặc Authorization: Bearer có quyền STORE_FULL hoặc STORE_PRODUCTS_FULL.',
+    error: 'Access denied. Requires X-Api-Key or Authorization: Bearer header with STORE_FULL or STORE_PRODUCTS_FULL permission.',
   };
 }
 
 /**
- * Ghi nhật ký kiểm toán (Audit Log)
+ * Write Audit Log entry
  */
 async function logStoreAudit(
   db: D1Database | undefined,
@@ -118,7 +118,7 @@ async function logStoreAudit(
 }
 
 /**
- * Chuẩn hóa danh sách mã code gửi lên (chấp nhận cả mảng chuỗi, mảng object, hoặc text nhiều dòng)
+ * Normalize incoming code list (accepts string array, object array, or multiline text)
  */
 function normalizeIncomingCodes(rawInput: any): string[] {
   if (!rawInput) return [];
@@ -146,7 +146,7 @@ function normalizeIncomingCodes(rawInput: any): string[] {
 }
 
 /**
- * Đồng bộ toàn diện vào wcg_admin_store_products_v4, wcg_master_state_v4 và làm sạch cache biên
+ * Sync comprehensively into wcg_admin_store_products_v4, wcg_master_state_v4 and purge edge cache
  */
 async function syncPublicStoreState(env: Env, context: any): Promise<void> {
   if (!env.DB) return;
@@ -161,7 +161,7 @@ async function syncPublicStoreState(env: Env, context: any): Promise<void> {
     await setSettingD1(env.DB, 'wcg_master_state_v4', currentMaster).catch(() => {});
     invalidateSettingMemoryCache('wcg_master_state_v4');
 
-    // Xóa Edge Cache trên Cloudflare CDN
+    // Purge Edge Cache on Cloudflare CDN
     invalidateCatalogEdgeCache(context, env, 'https://universal-mall-shop.pages.dev/api/sync');
   } catch {}
 }
@@ -181,7 +181,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   if (!env.DB) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Cơ sở dữ liệu D1 chưa được cấu hình.' }),
+      JSON.stringify({ success: false, error: 'D1 Database is not configured.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -191,7 +191,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const action = (urlObj.searchParams.get('action') || 'list_products').toLowerCase().trim();
 
   try {
-    // 1. Thống kê tổng quan (Summary / Stats)
+    // 1. Overview Statistics (Summary / Stats)
     if (action === 'summary' || action === 'stats') {
       const products = await loadAllStoreProductsD1(env.DB);
       const totalProducts = products.length;
@@ -224,12 +224,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 2. Chi tiết một sản phẩm (Get Product)
+    // 2. Single Product Details (Get Product)
     if (action === 'get_product' || action === 'product') {
       const id = String(urlObj.searchParams.get('id') || urlObj.searchParams.get('product_id') || '').trim();
       if (!id) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu tham số id sản phẩm cần tra cứu.' }),
+          JSON.stringify({ success: false, error: 'Missing product id parameter.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -238,7 +238,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       const product = products.find((p) => p.id === id || p.sku === id);
       if (!product) {
         return new Response(
-          JSON.stringify({ success: false, error: `Không tìm thấy gói sản phẩm có ID '${id}'.` }),
+          JSON.stringify({ success: false, error: `Product package not found with ID '${id}'.` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -250,7 +250,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         product.escalating_next_price = escInfo.next_price;
       }
 
-      // Lấy 50 mã code tồn kho gần nhất
+      // Fetch 50 most recent codes in stock
       const codesRes = await env.DB.prepare(`
         SELECT id, product_id, code_content, status, order_id, sold_at, created_at
         FROM inventory_codes
@@ -270,7 +270,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Danh sách mã code trong kho (List Codes)
+    // 3. Inventory Codes List (List Codes)
     if (action === 'list_codes' || action === 'codes') {
       const productId = String(urlObj.searchParams.get('product_id') || urlObj.searchParams.get('sku') || urlObj.searchParams.get('id') || '').trim();
       const statusFilter = String(urlObj.searchParams.get('status') || 'ALL').toUpperCase().trim();
@@ -294,7 +294,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
       const codesRes = await env.DB.prepare(sql).bind(...params).all();
 
-      // Đếm tổng số bản ghi
+      // Count total records
       let countSql = 'SELECT COUNT(*) as total FROM inventory_codes WHERE 1=1';
       const countParams: any[] = [];
       if (productId) {
@@ -322,7 +322,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 4. Danh sách danh mục gói bán (List Categories)
+    // 4. Store Categories List (List Categories)
     if (action === 'list_categories' || action === 'categories') {
       const cats = (await getSettingD1<any[]>(env.DB, 'wcg_admin_store_categories_v4', [])) || [];
       return new Response(
@@ -331,7 +331,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 5. Mặc định: Danh sách gói sản phẩm (List Products)
+    // 5. Default: Store Products List (List Products)
     const gameSlugFilter = String(urlObj.searchParams.get('game_slug') || '').trim().toLowerCase();
     const categoryFilter = String(urlObj.searchParams.get('category') || '').trim();
     const statusFilter = String(urlObj.searchParams.get('status') || 'ALL').toUpperCase().trim();
@@ -361,14 +361,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi xử lý yêu cầu GET Store API.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing GET Store API request.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
 // =============================================================================
-// POST HANDLER (Tạo, Sửa, Xóa Gói Bán & Nạp / Xóa Mã Code Kho)
+// POST HANDLER (Create, Update, Delete Store Products & Import / Delete Stock Codes)
 // =============================================================================
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -382,7 +382,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   if (!env.DB) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Cơ sở dữ liệu D1 chưa được cấu hình.' }),
+      JSON.stringify({ success: false, error: 'D1 Database is not configured.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -394,7 +394,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     body = await request.json();
   } catch {
     return new Response(
-      JSON.stringify({ success: false, error: 'Dữ liệu JSON không hợp lệ.' }),
+      JSON.stringify({ success: false, error: 'Invalid JSON payload.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
@@ -404,7 +404,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Thiếu trường action bắt buộc. Các action hợp lệ: create_product, update_product, delete_product, import_codes, delete_codes, update_code_status, adjust_fomo.',
+        error: 'Missing required action field. Valid actions: create_product, update_product, delete_product, import_codes, delete_codes, update_code_status, adjust_fomo.',
       }),
       { status: 400, headers: CORS_HEADERS }
     );
@@ -412,13 +412,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
   try {
     // -------------------------------------------------------------------------
-    // ACTION: CREATE_PRODUCT (Tạo gói sản phẩm bán mới)
+    // ACTION: CREATE_PRODUCT (Create a new store product)
     // -------------------------------------------------------------------------
     if (action === 'create_product') {
       const title = String(body.title || '').trim();
       if (!title) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu tiêu đề gói sản phẩm (title).' }),
+          JSON.stringify({ success: false, error: 'Missing product title.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -429,7 +429,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const originalPrice = Math.max(currentPrice, Number(body.original_price ?? body.originalPrice ?? currentPrice));
       const discountPercent = originalPrice > 0 ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100) : 0;
       const category = String(body.category || body.package_type || 'pack').trim();
-      const categoryLabel = String(body.category_label || body.categoryLabel || 'Gói nạp').trim();
+      const categoryLabel = String(body.category_label || body.categoryLabel || 'Top-up Pack').trim();
       const badge = String(body.badge || '').trim();
       const description = String(body.description || '').trim();
       const coverImageUrl = String(body.cover_image_url || body.coverImageUrl || body.image || '').trim();
@@ -446,7 +446,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ? Math.max(0, Number(body.escalating_max_price ?? body.escalatingMaxPrice))
         : null;
 
-      // Ưu đãi mua lần đầu theo gói: Nếu bật Nâng Giá thì first_purchase_enabled tự động = 0
+      // Per-package first-purchase promo: enabling Escalating Pricing automatically sets first_purchase_enabled = 0
       const firstPurchaseEnabled = isEscalatingReq
         ? 0
         : (body.first_purchase_enabled !== undefined ? (body.first_purchase_enabled ? 1 : 0) : 1);
@@ -457,7 +457,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ? Math.max(1, Number(body.first_purchase_max_price))
         : null;
 
-      // Sinh ID định danh duy nhất cho sản phẩm
+      // Generate unique product ID
       const customId = String(body.id || body.product_id || '').trim();
       const cleanSlugPart = gameSlug ? gameSlug.replace(/[^a-z0-9]+/g, '-') : 'prod';
       const productId = customId || `sp_${cleanSlugPart}_${Date.now().toString(36)}`;
@@ -527,7 +527,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         nowIso
       ).run();
 
-      // Cập nhật metadata mở rộng (guide_links, product_images...) vào setting wcg_admin_store_products_v4
+      // Update extended metadata (guide_links, product_images, etc.) in wcg_admin_store_products_v4
       const existingMetaList = (await getSettingD1<any[]>(env.DB, 'wcg_admin_store_products_v4', [])) || [];
       const productMeta = {
         id: productId,
@@ -548,7 +548,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         cover_image_url: coverImageUrl,
         game_icon_url: gameIconUrl,
         product_images: Array.isArray(body.product_images) && body.product_images.length > 0 ? body.product_images : (coverImageUrl ? [coverImageUrl] : []),
-        guide_links: Array.isArray(body.guide_links) ? body.guide_links : (body.guide_url ? [{ id: 'guide_1', text: body.guide_text || 'Xem hướng dẫn', url: body.guide_url }] : []),
+        guide_links: Array.isArray(body.guide_links) ? body.guide_links : (body.guide_url ? [{ id: 'guide_1', text: body.guide_text || 'View guide', url: body.guide_url }] : []),
         guide_url: body.guide_url || '',
         guide_text: body.guide_text || '',
         show_guide_link: body.show_guide_link !== false,
@@ -574,7 +574,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
       await setSettingD1(env.DB, 'wcg_admin_store_products_v4', existingMetaList);
 
-      // Nếu có kèm danh sách mã khởi tạo ban đầu (initial_codes)
+      // If initial stock codes (initial_codes) are included
       let initialCodesImported = 0;
       const initialCodes = normalizeIncomingCodes(body.initial_codes || body.codes);
       if (initialCodes.length > 0) {
@@ -596,13 +596,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       await syncProductStockCounter(env.DB, productId);
       await syncPublicStoreState(env, context);
-      await logStoreAudit(env.DB, productId, title, 'CREATE_STORE_PRODUCT', auth.actor, `Tạo gói sản phẩm ${title} (${productId}) thành công. Nạp ${initialCodesImported} mã ban đầu.`);
+      await logStoreAudit(env.DB, productId, title, 'CREATE_STORE_PRODUCT', auth.actor, `Created store product ${title} (${productId}) successfully. Imported ${initialCodesImported} initial code(s).`);
 
       return new Response(
         JSON.stringify({
           success: true,
           action: 'create_product',
-          message: `Đã tạo gói sản phẩm '${title}' thành công!`,
+          message: `Created store product '${title}' successfully!`,
           product: { ...productMeta, stock_quantity: initialCodesImported },
           initial_codes_imported: initialCodesImported,
         }),
@@ -611,13 +611,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: UPDATE_PRODUCT (Cập nhật gói sản phẩm)
+    // ACTION: UPDATE_PRODUCT (Update store product)
     // -------------------------------------------------------------------------
     if (action === 'update_product') {
       const productId = String(body.id || body.product_id || '').trim();
       if (!productId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu ID gói sản phẩm cần cập nhật (id hoặc product_id).' }),
+          JSON.stringify({ success: false, error: 'Missing product ID to update (id or product_id).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -625,7 +625,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const existingRow: any = await env.DB.prepare('SELECT * FROM store_products WHERE id = ? LIMIT 1').bind(productId).first();
       if (!existingRow) {
         return new Response(
-          JSON.stringify({ success: false, error: `Không tìm thấy gói sản phẩm có ID '${productId}'.` }),
+          JSON.stringify({ success: false, error: `Product package not found with ID '${productId}'.` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -645,28 +645,28 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const isActive = body.is_active !== undefined ? (body.is_active ? 1 : 0) : existingRow.is_active;
       const virtualSoldCount = body.virtual_sold_count !== undefined ? Math.max(0, Number(body.virtual_sold_count)) : existingRow.virtual_sold_count;
       const showSoldCount = body.show_sold_count !== undefined ? (body.show_sold_count ? 1 : 0) : existingRow.show_sold_count;
-      // 1. Phân giải trạng thái hình thức mua (Thường / Ưu Đãi Lần Đầu / Nâng Giá - Mỗi gói chỉ 1 hình thức)
+      // 1. Resolve pricing mode (Normal / First Purchase / Escalating - mutually exclusive per package)
       let finalSaleMode = existingRow.sale_mode || 'normal';
       let finalFpEnabled = existingRow.first_purchase_enabled !== undefined && existingRow.first_purchase_enabled !== null
         ? (existingRow.first_purchase_enabled === 1 || existingRow.first_purchase_enabled === true || String(existingRow.first_purchase_enabled) === '1' ? 1 : 0)
         : 1;
 
-      // Nếu client gửi sale_mode
+      // If client sent sale_mode
       if (body.sale_mode !== undefined || body.saleMode !== undefined) {
         const rawSale = String(body.sale_mode || body.saleMode || 'normal').trim().toLowerCase();
         if (rawSale === 'escalating') {
           finalSaleMode = 'escalating';
-          finalFpEnabled = 0; // Bật Nâng Giá -> Tự động tắt Ưu đãi lần đầu
+          finalFpEnabled = 0; // Enabling Escalating Pricing automatically disables First Purchase promo
         } else {
           finalSaleMode = 'normal';
         }
       }
 
-      // Nếu client gửi first_purchase_enabled
+      // If client sent first_purchase_enabled
       if (body.first_purchase_enabled !== undefined) {
         finalFpEnabled = body.first_purchase_enabled ? 1 : 0;
         if (finalFpEnabled === 1) {
-          finalSaleMode = 'normal'; // Bật Ưu đãi lần đầu -> Tự động tắt Nâng Giá
+          finalSaleMode = 'normal'; // Enabling First Purchase promo automatically disables Escalating Pricing
         }
       }
 
@@ -686,7 +686,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         ? Math.max(0, Number(rawMax))
         : null;
 
-      // Ưu đãi mua lần đầu theo gói: Giá riêng và Trần riêng
+      // Per-package first-purchase promo: custom price and cap
       const firstPurchasePrice = (finalFpEnabled === 1 && body.first_purchase_price !== undefined)
         ? (body.first_purchase_price !== null && String(body.first_purchase_price).trim() !== '' ? Math.max(1, Number(body.first_purchase_price)) : null)
         : (finalFpEnabled === 1 ? existingRow.first_purchase_price : null);
@@ -752,7 +752,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         productId
       ).run();
 
-      // Cập nhật metadata setting
+      // Update settings metadata
       const existingMetaList = (await getSettingD1<any[]>(env.DB, 'wcg_admin_store_products_v4', [])) || [];
       const metaIdx = existingMetaList.findIndex((m) => m && m.id === productId);
       const updatedMeta = {
@@ -799,13 +799,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       await syncProductStockCounter(env.DB, productId);
       await syncPublicStoreState(env, context);
-      await logStoreAudit(env.DB, productId, title, 'UPDATE_STORE_PRODUCT', auth.actor, `Cập nhật thông tin gói sản phẩm ${title} (${productId}).`);
+      await logStoreAudit(env.DB, productId, title, 'UPDATE_STORE_PRODUCT', auth.actor, `Updated store product ${title} (${productId}).`);
 
       return new Response(
         JSON.stringify({
           success: true,
           action: 'update_product',
-          message: `Đã cập nhật gói sản phẩm '${title}' thành công!`,
+          message: `Updated store product '${title}' successfully!`,
           product: updatedMeta,
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -813,13 +813,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: DELETE_PRODUCT (Xóa gói sản phẩm)
+    // ACTION: DELETE_PRODUCT (Delete store product)
     // -------------------------------------------------------------------------
     if (action === 'delete_product') {
       const productId = String(body.id || body.product_id || '').trim();
       if (!productId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu ID gói sản phẩm cần xóa (id hoặc product_id).' }),
+          JSON.stringify({ success: false, error: 'Missing product ID to delete (id or product_id).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -827,10 +827,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const existingRow: any = await env.DB.prepare('SELECT * FROM store_products WHERE id = ? LIMIT 1').bind(productId).first();
       const productTitle = existingRow?.title || productId;
 
-      // 1. Xóa trong D1 (xóa unsold codes, hard delete hoặc soft-delete nếu có FK orders)
+      // 1. Delete in D1 (remove unsold codes; hard-delete or soft-delete if order FKs exist)
       await deleteStoreProductD1(env.DB, productId);
 
-      // 2. Ghi nhận Tombstone chống hồi sinh
+      // 2. Record tombstone to prevent resurrection
       await recordSoftDelete(env.DB, {
         recordType: 'store_product',
         recordId: productId,
@@ -847,33 +847,33 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         await setSettingD1(env.DB, 'wcg_deleted_store_products', delStoreList);
       }
 
-      // 3. Xóa khỏi setting wcg_admin_store_products_v4
+      // 3. Remove from wcg_admin_store_products_v4 setting
       const existingMetaList = (await getSettingD1<any[]>(env.DB, 'wcg_admin_store_products_v4', [])) || [];
       const filteredMeta = existingMetaList.filter((m) => m && m.id !== productId);
       await setSettingD1(env.DB, 'wcg_admin_store_products_v4', filteredMeta);
 
       await syncPublicStoreState(env, context);
-      await logStoreAudit(env.DB, productId, productTitle, 'DELETE_STORE_PRODUCT', auth.actor, `Đã xóa gói sản phẩm ${productTitle} (${productId}) và toàn bộ mã tồn kho.`);
+      await logStoreAudit(env.DB, productId, productTitle, 'DELETE_STORE_PRODUCT', auth.actor, `Deleted store product ${productTitle} (${productId}) and all remaining stock codes.`);
 
       return new Response(
         JSON.stringify({
           success: true,
           action: 'delete_product',
           product_id: productId,
-          message: `Đã xóa thành công gói sản phẩm '${productTitle}' khỏi sàn!`,
+          message: `Deleted store product '${productTitle}' from the platform!`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: IMPORT_CODES / ADD_CODES (Nạp kho mã code bán)
+    // ACTION: IMPORT_CODES / ADD_CODES (Import stock codes)
     // -------------------------------------------------------------------------
     if (action === 'import_codes' || action === 'add_codes') {
       const productId = String(body.product_id || body.sku || body.id || '').trim();
       if (!productId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu product_id (hoặc sku) của gói sản phẩm cần nạp mã code.' }),
+          JSON.stringify({ success: false, error: 'Missing product_id (or sku) to import codes into.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -881,7 +881,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const productRow: any = await env.DB.prepare('SELECT title FROM store_products WHERE id = ? LIMIT 1').bind(productId).first();
       if (!productRow) {
         return new Response(
-          JSON.stringify({ success: false, error: `Gói sản phẩm '${productId}' không tồn tại trên hệ thống.` }),
+          JSON.stringify({ success: false, error: `Product package '${productId}' does not exist.` }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -889,12 +889,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const incomingCodes = normalizeIncomingCodes(body.codes || body.codes_text || body.code_list);
       if (incomingCodes.length === 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Danh sách mã code rỗng hoặc không hợp lệ. Vui lòng gửi mảng chuỗi mã (codes) hoặc chuỗi text (codes_text).' }),
+          JSON.stringify({ success: false, error: 'Code list is empty or invalid. Please pass a string array (codes) or text string (codes_text).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
-      // Lấy danh sách mã đã có trong kho của sản phẩm này để lọc trùng
+      // Fetch existing stock codes for this product to filter duplicates
       const existingCodesRes = await env.DB.prepare(`
         SELECT code_content FROM inventory_codes WHERE product_id = ?
       `).bind(productId).all();
@@ -938,7 +938,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await syncProductStockCounter(env.DB, productId);
       await syncPublicStoreState(env, context);
 
-      // Lấy lại tồn kho mới nhất
+      // Reload updated stock count
       const updatedProduct: any = await env.DB.prepare('SELECT stock_quantity, sold_count FROM store_products WHERE id = ?').bind(productId).first();
       const newStock = Number(updatedProduct?.stock_quantity || 0);
 
@@ -948,7 +948,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         productRow.title,
         'IMPORT_INVENTORY_CODES',
         auth.actor,
-        `Nạp thành công ${insertedCount} mã code mới vào gói '${productRow.title}'. Bỏ qua ${duplicateCount} mã trùng lặp. Tồn kho mới: ${newStock}.`
+        `Imported ${insertedCount} new code(s) into '${productRow.title}'. Skipped ${duplicateCount} duplicate(s). New stock: ${newStock}.`
       );
 
       return new Response(
@@ -960,14 +960,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           imported_count: insertedCount,
           duplicate_ignored_count: duplicateCount,
           total_stock_now: newStock,
-          message: `Nạp thành công ${insertedCount} mã code vào kho của gói '${productRow.title}'! (Bỏ qua ${duplicateCount} mã trùng lặp)`,
+          message: `Imported ${insertedCount} code(s) into '${productRow.title}'! (Skipped ${duplicateCount} duplicate(s))`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: DELETE_CODES (Xóa lẻ mã code hoặc xóa hàng loạt mã chưa bán)
+    // ACTION: DELETE_CODES (Delete specific codes or bulk-delete unsold codes)
     // -------------------------------------------------------------------------
     if (action === 'delete_codes') {
       const productId = String(body.product_id || body.sku || '').trim();
@@ -1001,7 +1001,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: 'Vui lòng cung cấp danh sách code_ids, danh sách codes hoặc delete_all_unsold: true kèm product_id.',
+            error: 'Please provide code_ids, codes, or delete_all_unsold: true along with product_id.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -1017,10 +1017,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       await logStoreAudit(
         env.DB,
         productId || 'MULTIPLE',
-        'Kho Code Bán',
+        'Store Code Vault',
         'DELETE_INVENTORY_CODES',
         auth.actor,
-        `Đã xóa ${deletedCount} mã code chưa bán khỏi kho.`
+        `Deleted ${deletedCount} unsold code(s) from stock.`
       );
 
       return new Response(
@@ -1029,14 +1029,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           action: 'delete_codes',
           deleted_count: deletedCount,
           product_id: productId || null,
-          message: `Đã xóa thành công ${deletedCount} mã code khỏi kho!`,
+          message: `Deleted ${deletedCount} code(s) from stock!`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: UPDATE_CODE_STATUS (Cập nhật trạng thái mã: AVAILABLE, RESERVED, SOLD)
+    // ACTION: UPDATE_CODE_STATUS (Update code status: AVAILABLE, RESERVED, SOLD)
     // -------------------------------------------------------------------------
     if (action === 'update_code_status') {
       const codeId = String(body.code_id || body.id || '').trim();
@@ -1045,7 +1045,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!['AVAILABLE', 'RESERVED', 'SOLD'].includes(newStatus)) {
         return new Response(
-          JSON.stringify({ success: false, error: "Trạng thái mới không hợp lệ. Chỉ chấp nhận 'AVAILABLE', 'RESERVED' hoặc 'SOLD'." }),
+          JSON.stringify({ success: false, error: "Invalid new status. Only 'AVAILABLE', 'RESERVED', or 'SOLD' are accepted." }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1059,7 +1059,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!targetRow) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy mã code cần cập nhật trạng thái.' }),
+          JSON.stringify({ success: false, error: 'Code not found for status update.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -1079,20 +1079,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           product_id: targetRow.product_id,
           previous_status: targetRow.status,
           new_status: newStatus,
-          message: `Đã đổi trạng thái mã code sang '${newStatus}' thành công!`,
+          message: `Updated code status to '${newStatus}' successfully!`,
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: ADJUST_FOMO (Điều chỉnh số đo ảo & cấu hình hiển thị FOMO)
+    // ACTION: ADJUST_FOMO (Adjust virtual metrics and FOMO display settings)
     // -------------------------------------------------------------------------
     if (action === 'adjust_fomo') {
       const productId = String(body.id || body.product_id || '').trim();
       if (!productId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu ID gói sản phẩm cần chỉnh số đo FOMO.' }),
+          JSON.stringify({ success: false, error: 'Missing product ID for FOMO adjustment.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1116,7 +1116,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         await env.DB.prepare(`UPDATE store_products SET ${updates.join(', ')} WHERE id = ?`).bind(...params).run();
       }
 
-      // Cập nhật metadata
+      // Update metadata
       const existingMetaList = (await getSettingD1<any[]>(env.DB, 'wcg_admin_store_products_v4', [])) || [];
       const metaIdx = existingMetaList.findIndex((m) => m && m.id === productId);
       if (metaIdx !== -1) {
@@ -1136,14 +1136,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           virtual_sold_count: virtualSoldCount,
           show_sold_count: showSoldCount,
           show_stock_count: showStockCount,
-          message: 'Đã cập nhật các chỉ số FOMO thành công!',
+          message: 'FOMO metrics updated successfully!',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     // -------------------------------------------------------------------------
-    // ACTION: RECONCILE_MEMBER_BALANCE (Điều chỉnh & chuẩn hóa số dư ví thành viên)
+    // ACTION: RECONCILE_MEMBER_BALANCE (Reconcile and normalize member wallet balance)
     // -------------------------------------------------------------------------
     if (action === 'reconcile_member_balance') {
       const clientIp =
@@ -1171,7 +1171,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'SUPER_ADMIN_REQUIRED',
-            error: 'Chỉ SUPER_ADMIN hoặc OWNER_MASTER mới được phép điều chỉnh số dư ví thành viên.',
+            error: 'Only SUPER_ADMIN or OWNER_MASTER may adjust member wallet balances.',
           }),
           { status: 403, headers: CORS_HEADERS }
         );
@@ -1184,14 +1184,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!email && !memberId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu email hoặc member_id cần điều chỉnh.' }),
+          JSON.stringify({ success: false, error: 'Missing email or member_id to reconcile.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
       if (isNaN(newBal) || newBal < 0) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Số dư mới không hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Invalid new balance.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -1202,7 +1202,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (!member) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy thành viên trong cơ sở dữ liệu.' }),
+          JSON.stringify({ success: false, error: 'Member not found in database.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -1214,7 +1214,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         stmts.push(env.DB.prepare('UPDATE members SET balance = ? WHERE id = ?').bind(newBal, member.id));
       }
 
-      // Chuẩn hóa timestamp của các transaction của member này sang ISO 8601 UTC
+      // Normalize timestamps of this member's transactions to ISO 8601 UTC
       const allTxRes = await env.DB.prepare(
         'SELECT id, created_at, type, amount, balance_before, balance_after FROM wallet_transactions WHERE member_id = ?'
       ).bind(member.id).all<any>();
@@ -1227,14 +1227,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
       }
 
-      // Nếu có cập nhật cụ thể cho transaction thứ 2 của đơn 1 Core
+      // If specific update provided for the 2nd transaction of a 1-Core order
       if (body.update_tx_id && body.tx_balance_before !== undefined && body.tx_balance_after !== undefined) {
         stmts.push(env.DB.prepare(
           'UPDATE wallet_transactions SET balance_before = ?, balance_after = ? WHERE id = ?'
         ).bind(Number(body.tx_balance_before), Number(body.tx_balance_after), String(body.update_tx_id)));
       }
 
-      // Ghi log kiểm toán bất biến (Audit Log) vào bảng security_logs trên D1
+      // Write immutable audit log entry to security_logs table in D1
       const secLogId = `sec_rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const logDetails = JSON.stringify({
         member_id: member.id,
@@ -1266,7 +1266,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           previous_balance: member.balance,
           new_balance: newBal,
           total_spent: totalSpent !== undefined ? totalSpent : member.total_spent,
-          message: 'Đã chuẩn hóa số dư và toàn bộ nhật ký giao dịch của thành viên thành công!',
+          message: 'Member wallet balance and transaction history reconciled successfully!',
         }),
         { status: 200, headers: CORS_HEADERS }
       );
@@ -1275,13 +1275,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: `Action '${action}' không được hỗ trợ. Các action hợp lệ: create_product, update_product, delete_product, import_codes, delete_codes, update_code_status, adjust_fomo, reconcile_member_balance.`,
+        error: `Action '${action}' is not supported. Valid actions: create_product, update_product, delete_product, import_codes, delete_codes, update_code_status, adjust_fomo, reconcile_member_balance.`,
       }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi khi xử lý thao tác Store API.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Error processing Store API action.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

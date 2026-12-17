@@ -263,7 +263,7 @@ async function findStoreProductForPublic(db: D1Database, idOrSlug: string): Prom
 
 /**
  * GET /api/products/:id
- * Chi tiết sản phẩm kèm toàn bộ biến thể (variants), hỗ trợ cả bảng products, seller_products và store_products
+ * Product details with all variants, supporting products, seller_products, and store_products tables
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { params, env } = context;
@@ -272,7 +272,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -299,7 +299,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         );
       }
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy sản phẩm.' }),
+        JSON.stringify({ success: false, message: 'Product not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -309,7 +309,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     try { images = JSON.parse(product.images_json || '[]'); } catch {}
     try { specifications = JSON.parse(product.specifications_json || '{}'); } catch {}
 
-    // Lấy danh sách variants
+    // Fetch product variants
     const { results: variants } = await env.DB.prepare(`
       SELECT id, sku, variant_name, attributes_json, price, original_price, stock_quantity, image_url, is_active
       FROM product_variants
@@ -337,7 +337,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải chi tiết sản phẩm.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading product details.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -345,7 +345,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * PUT /api/products/:id
- * Cập nhật thông tin sản phẩm và tồn kho
+ * Update product details and inventory
  */
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -354,7 +354,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -368,7 +368,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối (yêu cầu quyền PRODUCTS_FULL).' }),
+        JSON.stringify({ success: false, message: 'Access denied (PRODUCTS_FULL permission required).' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -391,7 +391,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const existing = await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(id).first<any>();
     if (!existing) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Không tìm thấy sản phẩm để cập nhật.' }),
+        JSON.stringify({ success: false, message: 'Product not found for update.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -420,12 +420,12 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     `).bind(...bindParams).run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Cập nhật sản phẩm thành công!' }),
+      JSON.stringify({ success: true, message: 'Product updated successfully!' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi cập nhật sản phẩm.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error updating product.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -433,7 +433,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
 /**
  * DELETE /api/products/:id
- * Xóa mềm hoặc xóa sản phẩm
+ * Soft-delete or permanently delete product
  */
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, params, env } = context;
@@ -442,7 +442,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -456,7 +456,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối.' }),
+        JSON.stringify({ success: false, message: 'Access denied.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -464,12 +464,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id).run();
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa hoàn toàn sản phẩm khỏi hệ thống!' }),
+      JSON.stringify({ success: true, message: 'Product permanently deleted from the system!' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi xóa sản phẩm.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error deleting product.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -20,7 +20,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Duyệt hồ sơ gian hàng -> TRIAL hoặc thăng cấp lên ACTIVE (§3.2)
+// POST: Approve seller application -> TRIAL or promote to ACTIVE (§3.2)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -28,7 +28,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -41,7 +41,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!seller) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy gian hàng.' }),
+        JSON.stringify({ success: false, error: 'Store not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -86,7 +86,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã nâng hạng gian hàng "${seller.name}" lên trạng thái Hoạt Động Chính Thức (ACTIVE).`,
+          message: `Promoted store "${seller.name}" to Official Active status (ACTIVE).`,
           status: 'ACTIVE',
           seller_id: sellerId,
         }),
@@ -132,7 +132,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: true,
-          message: `Đã duyệt gian hàng "${seller.name}" vào giai đoạn thử việc (TRIAL).`,
+          message: `Approved store "${seller.name}" into trial period (TRIAL).`,
           status: 'TRIAL',
           trial_product_limit: config.default_trial_product_limit,
           trial_order_max: config.default_trial_order_max,
@@ -143,7 +143,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

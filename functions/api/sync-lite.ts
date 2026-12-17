@@ -81,8 +81,8 @@ function getInFlightSyncLiteMap(db?: unknown): Map<string, Promise<SyncLiteCompu
 
 /**
  * GET /api/sync-lite (Lightweight Homepage Data Sync)
- * Cung cấp gói dữ liệu tinh gọn cho trang chủ (dung lượng nén ~49KB, TTFB < 100ms)
- * Chỉ chứa các trường thiết yếu để vẽ màn hình đầu tiên, banner, autocomplete và tin mới nhất.
+ * Serves lightweight homepage data bundle (~49KB compressed, TTFB < 100ms)
+ * Contains only essential fields for first-screen rendering, banners, autocomplete, and latest updates.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const reqStart = Date.now();
@@ -103,7 +103,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const cfCache = typeof caches !== 'undefined' ? (caches as any).default : null;
   const readDb = getPublicReadDb(env);
 
-  // 0. Đọc Catalog Epoch chung từ SQL D1 (1 row PK lookup duy nhất + Micro-TTL 3s trên Edge)
+  // 0. Read shared Catalog Epoch from D1 SQL (single PK lookup + 3s Edge Micro-TTL)
   const epochStart = Date.now();
   const legacySuffix = '0';
   const legacyEtagPart = '';
@@ -118,7 +118,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   );
 
-  // 0b. ETag / If-None-Match -> Trả 304 Not Modified tức thì (0 KB body, 0 query bảng sản phẩm)
+  // 0b. ETag / If-None-Match -> Return 304 Not Modified immediately (0 KB body, 0 product table queries)
   if (!isNoCache && matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
     const totalMs = Date.now() - reqStart;
     return new Response(null, {
@@ -138,7 +138,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  // 1. In-Memory Isolate Cache (CHỈ HIT khi epoch + legacy flag khớp 100% và < 5 phút lưới an toàn)
+  // 1. In-Memory Isolate Cache (ONLY HIT when epoch + legacy flag match 100% within 5-minute safety window)
   if (!isNoCache && globalScope.__wcg_sync_lite_cache) {
     if (
       globalScope.__wcg_sync_lite_cache.epoch === `${currentEpoch}:lg${legacySuffix}` &&
@@ -163,7 +163,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   }
 
-  // 2. Cloudflare Edge Cache API theo khóa bất biến ?_epoch=<currentEpoch> (< 15ms khi isolate lạnh)
+  // 2. Cloudflare Edge Cache API keyed by immutable ?_epoch=<currentEpoch> (< 15ms on cold isolate)
   if (!isNoCache && cfCache) {
     try {
       const cached = await cfCache.match(epochCacheKey);
@@ -383,10 +383,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeCategories = Array.isArray(rawStoreCats) && rawStoreCats.length > 0
       ? rawStoreCats
       : [
-          { id: 'pack', label: 'Gói nạp', icon: '📦', isSystem: true },
-          { id: 'monthly', label: 'Thẻ tháng / Pass', icon: '🎫', isSystem: true },
+          { id: 'pack', label: 'Top-up Pack', icon: '📦', isSystem: true },
+          { id: 'monthly', label: 'Monthly Card / Pass', icon: '🎫', isSystem: true },
           { id: 'gift', label: 'Code VIP', icon: '🎁', isSystem: true },
-          { id: 'account', label: 'Tài khoản', icon: '🎮', isSystem: true },
+          { id: 'account', label: 'Account', icon: '🎮', isSystem: true },
         ];
     const deletedStoreProducts = Array.from(delStoreSet);
 

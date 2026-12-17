@@ -42,11 +42,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 1,
     supported: true,
     defaultConfig: { min_offers_to_display: 2, require_admin_approval: true },
-    name_vi: 'So sánh người bán',
+    name_vi: 'Seller Offer Comparison',
     name_en: 'Seller Offer Comparison',
-    desc_vi: 'So sánh các gian hàng bán đúng cùng một mã số chuẩn hóa (vùng, nền tảng, kỳ hạn).',
+    desc_vi: 'Compare approved shops selling the exact same normalized digital code (region, platform, duration).',
     desc_en: 'Compare approved shops selling the exact same normalized digital code (region, platform, duration).',
-    when_off_vi: 'Ẩn bảng chào giá so sánh; người mua vẫn xem và mua từng sản phẩm lẻ bình thường.',
+    when_off_vi: 'Hides the comparison table; buying individual listings continues normally.',
     when_off_en: 'Hides the comparison table; buying individual listings continues normally.',
   },
   digital_watch: {
@@ -55,11 +55,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 1,
     supported: true,
     defaultConfig: { max_rules_per_user: 30, batch_limit: 50, email_enabled: false },
-    name_vi: 'Săn mã theo điều kiện',
+    name_vi: 'Digital Stock & Price Watch',
     name_en: 'Digital Stock & Price Watch',
-    desc_vi: 'Cho phép khách đăng ký nhận thông báo khi mã có hàng lại hoặc giá chạm ngưỡng.',
+    desc_vi: 'Let buyers subscribe to restock and target-price alerts for specific digital variants.',
     desc_en: 'Let buyers subscribe to restock and target-price alerts for specific digital variants.',
-    when_off_vi: 'Dừng tạo/sửa điều kiện và phát báo mới; khách vẫn xem, xóa hoặc hủy theo dõi đã lưu.',
+    when_off_vi: 'Stops new rules and alerts; buyers can still view, pause, or delete existing rules.',
     when_off_en: 'Stops new rules and alerts; buyers can still view, pause, or delete existing rules.',
   },
   pick_bundle: {
@@ -68,11 +68,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 1,
     supported: true,
     defaultConfig: { quote_ttl_minutes: 15, allow_voucher_stacking: false },
-    name_vi: 'Combo tự chọn',
+    name_vi: 'Pick-Your-Own Bundle',
     name_en: 'Pick-Your-Own Bundle',
-    desc_vi: 'Shop tạo gói chọn N mã cùng kho; máy chủ báo giá và phân bổ giá từng dòng nguyên tử.',
+    desc_vi: 'Shops publish pick-N digital bundles with server quotes and exact per-line price allocation.',
     desc_en: 'Shops publish pick-N digital bundles with server quotes and exact per-line price allocation.',
-    when_off_vi: 'Dừng tạo combo và đơn combo mới; đơn combo đã chốt tiếp tục giao mã và bảo hành.',
+    when_off_vi: 'Stops new bundles and quotes; already-created bundle orders continue fulfillment normally.',
     when_off_en: 'Stops new bundles and quotes; already-created bundle orders continue fulfillment normally.',
   },
   renewal_reminder: {
@@ -81,11 +81,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 2,
     supported: false,
     defaultConfig: {},
-    name_vi: 'Nhắc mua lại đúng gói',
+    name_vi: 'Renewal Reminder',
     name_en: 'Renewal Reminder',
-    desc_vi: 'Đợt mở rộng: nhắc khách tự nguyện đặt lịch gia hạn đúng gói dịch vụ đã mua.',
+    desc_vi: 'Phase-2 roadmap: voluntary renewal reminders for previously purchased subscription packages.',
     desc_en: 'Phase-2 roadmap: voluntary renewal reminders for previously purchased subscription packages.',
-    when_off_vi: 'Tính năng thuộc đợt mở rộng, đang khóa chờ triển khai.',
+    when_off_vi: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
     when_off_en: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
   },
   gift_choice: {
@@ -94,11 +94,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 2,
     supported: false,
     defaultConfig: {},
-    name_vi: 'Quà số tự chọn',
+    name_vi: 'Digital Gift Choice',
     name_en: 'Digital Gift Choice',
-    desc_vi: 'Đợt mở rộng: bán suất quà cho phép người nhận chọn một trong các mã đã cam kết.',
+    desc_vi: 'Phase-2 roadmap: gift entitlements letting recipients choose one code from a curated set.',
     desc_en: 'Phase-2 roadmap: gift entitlements letting recipients choose one code from a curated set.',
-    when_off_vi: 'Tính năng thuộc đợt mở rộng, đang khóa chờ triển khai.',
+    when_off_vi: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
     when_off_en: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
   },
   group_buy: {
@@ -107,11 +107,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 2,
     supported: false,
     defaultConfig: {},
-    name_vi: 'Gom đơn mở giá',
+    name_vi: 'Group Buy Tiers',
     name_en: 'Group Buy Tiers',
-    desc_vi: 'Đợt mở rộng: chiến dịch gom người mua đạt mốc số lượng để mở khóa mức giá ưu đãi.',
+    desc_vi: 'Phase-2 roadmap: tiered group-buy campaigns unlocking discounted purchase windows.',
     desc_en: 'Phase-2 roadmap: tiered group-buy campaigns unlocking discounted purchase windows.',
-    when_off_vi: 'Tính năng thuộc đợt mở rộng, đang khóa chờ triển khai.',
+    when_off_vi: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
     when_off_en: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
   },
   denomination_mix: {
@@ -120,11 +120,11 @@ export const DIGITAL_FEATURE_CATALOG: Record<DigitalFeatureKey, DigitalFeatureDe
     phase: 2,
     supported: false,
     defaultConfig: {},
-    name_vi: 'Ghép mệnh giá',
+    name_vi: 'Denomination Mix',
     name_en: 'Denomination Mix',
-    desc_vi: 'Đợt mở rộng: gợi ý tổ hợp mã cộng dồn ít mã nhất hoặc phần dư thấp nhất.',
+    desc_vi: 'Phase-2 roadmap: suggest stackable voucher combinations minimizing code count or surplus.',
     desc_en: 'Phase-2 roadmap: suggest stackable voucher combinations minimizing code count or surplus.',
-    when_off_vi: 'Tính năng thuộc đợt mở rộng, đang khóa chờ triển khai.',
+    when_off_vi: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
     when_off_en: 'Phase-2 roadmap feature; locked until server and UI support are shipped.',
   },
 };
@@ -418,7 +418,7 @@ export async function requireDigitalFeatureEnabled(
       version: 0,
       config: {},
       code: 'FEATURE_DISABLED',
-      error_vi: 'Tính năng này hiện chưa được kích hoạt.',
+      error_vi: 'This feature is currently disabled.',
       error_en: 'This feature is currently disabled.',
     };
   }
@@ -434,7 +434,7 @@ export async function requireDigitalFeatureEnabled(
         version: parsed.version,
         config: parsed.config,
         code: 'FEATURE_DISABLED',
-        error_vi: `Tính năng "${def.name_vi}" đang tạm tắt bởi Quản trị viên.`,
+        error_vi: `Feature "${def.name_en}" is currently disabled by Administrator.`, 
         error_en: `Feature "${def.name_en}" is currently disabled by Administrator.`,
       };
     }
@@ -450,7 +450,7 @@ export async function requireDigitalFeatureEnabled(
       version: 0,
       config: {},
       code: 'FEATURE_DISABLED',
-      error_vi: `Tính năng "${def.name_vi}" tạm thời không khả dụng.`,
+      error_vi: `Feature "${def.name_en}" is temporarily unavailable.`, 
       error_en: `Feature "${def.name_en}" is temporarily unavailable.`,
     };
   }
@@ -487,7 +487,7 @@ export async function updateDigitalFeatureFlag(
       ok: false,
       status: 400,
       code: 'INVALID_FEATURE_KEY',
-      error: `Khóa tính năng không hợp lệ: "${rawKey}".`,
+      error: `Invalid feature key: "${rawKey}".`,
     };
   }
   const def = DIGITAL_FEATURE_CATALOG[rawKey];
@@ -497,7 +497,7 @@ export async function updateDigitalFeatureFlag(
       ok: false,
       status: 400,
       code: 'INVALID_ENABLED_VALUE',
-      error: 'Trường "enabled" bắt buộc là kiểu boolean (true/false).',
+      error: 'Field "enabled" must be a boolean (true/false).',
     };
   }
 
@@ -507,7 +507,7 @@ export async function updateDigitalFeatureFlag(
       ok: false,
       status: 400,
       code: 'INVALID_EXPECTED_VERSION',
-      error: 'Trường "expectedVersion" bắt buộc là số nguyên >= 1 để chống ghi đè đồng thời.',
+      error: 'Field "expectedVersion" must be an integer >= 1 to prevent concurrent overwrites.',
     };
   }
 
@@ -516,7 +516,7 @@ export async function updateDigitalFeatureFlag(
       ok: false,
       status: 409,
       code: 'FEATURE_NOT_IMPLEMENTED',
-      error: `Tính năng "${def.name_vi}" (${def.key}) thuộc đợt mở rộng và chưa hỗ trợ bật trên máy chủ.`,
+      error: `Feature "${def.name_en}" (${def.key}) belongs to the Phase-2 roadmap and cannot be enabled on this server yet.`, 
     };
   }
 
@@ -536,7 +536,7 @@ export async function updateDigitalFeatureFlag(
       ok: false,
       status: 409,
       code: 'FEATURE_VERSION_CONFLICT',
-      error: `Phiên bản cấu hình đã thay đổi (kỳ vọng v${expectedVersion}, hiện tại v${currentVal.version}). Vui lòng tải lại trạng thái mới nhất.`,
+      error: `Configuration version conflict (expected v${expectedVersion}, current v${currentVal.version}). Please reload the latest state.`, 
       latest,
     };
   }
@@ -611,7 +611,7 @@ export async function updateDigitalFeatureFlag(
         ok: false,
         status: 409,
         code: 'FEATURE_VERSION_CONFLICT',
-        error: 'Cờ tính năng vừa được một quản trị viên khác cập nhật đồng thời. Vui lòng xem trạng thái mới nhất.',
+        error: 'Feature flag was updated concurrently by another administrator. Please refresh to view the latest state.',
         latest,
       };
     }
@@ -644,7 +644,7 @@ export async function updateDigitalFeatureFlag(
       ok: false,
       status: 500,
       code: 'FEATURE_UPDATE_FAILED',
-      error: `Không thể lưu thay đổi cờ tính năng: ${err?.message || 'Lỗi cơ sở dữ liệu.'}`,
+      error: `Failed to save feature flag update: ${err?.message || 'Database error.'}`,
     };
   }
 }

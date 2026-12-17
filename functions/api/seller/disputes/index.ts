@@ -18,7 +18,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET /api/seller/disputes: Người bán xem danh sách khiếu nại của gian hàng mình (§B)
+// GET /api/seller/disputes: Seller lists disputes for their store (§B)
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -26,7 +26,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -39,7 +39,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const limit = Math.min(100, Math.max(10, parseInt(url.searchParams.get('limit') || '30', 10)));
     const offset = (page - 1) * limit;
 
-    // Đếm số khiếu nại chưa xử lý (OPEN hoặc WAITING_SELLER)
+    // Count unresolved disputes (OPEN or WAITING_SELLER)
     const countUnresolvedRow = await env.DB
       .prepare(`
         SELECT COUNT(*) as unresolved_count
@@ -126,7 +126,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[Seller Get Disputes Error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lấy danh sách khiếu nại của gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to fetch store disputes.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

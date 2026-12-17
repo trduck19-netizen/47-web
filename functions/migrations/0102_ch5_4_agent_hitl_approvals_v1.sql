@@ -1,6 +1,6 @@
--- Migration 0102: Chặng 5 Đợt 5.4 — 5-Level Agent Action Governance & Human-in-the-Loop Approvals
--- Tuân thủ Đợt 5.4: CHỈ thêm duy nhất 1 cột mới `require_confirm_new_seller` trên `user_ai_api_keys`
--- (tái sử dụng 100% `daily_spend_limit`, `daily_spent_today`, `daily_spent_date`, `wallet_permissions.auto_approve_pay`, `wallet_permissions.per_order_spend_limit`).
+-- Migration 0102: Phase 5 Wave 5.4 — 5-Level Agent Action Governance & Human-in-the-Loop Approvals
+-- Follows Wave 5.4: ONLY add a single new column `require_confirm_new_seller` on `user_ai_api_keys`
+-- (100% reuses `daily_spend_limit`, `daily_spent_today`, `daily_spent_date`, `wallet_permissions.auto_approve_pay`, `wallet_permissions.per_order_spend_limit`).
 
 ALTER TABLE user_ai_api_keys ADD COLUMN require_confirm_new_seller INTEGER NOT NULL DEFAULT 1;
 

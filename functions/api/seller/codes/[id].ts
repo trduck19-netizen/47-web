@@ -19,7 +19,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// DELETE: Xóa mềm mã kho chưa bán (§5.2: cấm xóa/sửa mã đã bán)
+// DELETE: Soft-delete unsold inventory code (§5.2: modifying/deleting sold codes is forbidden)
 export const onRequestDelete: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -27,7 +27,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'MANAGE_STOCK' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập hoặc cung cấp khóa API hợp lệ.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in or provide a valid API key.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -47,7 +47,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
 
     if (!codeRow) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Mã không tồn tại hoặc bạn không có quyền xóa.' }),
+        JSON.stringify({ success: false, error: 'Code not found or you do not have permission to delete it.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -56,7 +56,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: `Không thể xóa mã ở trạng thái ${codeRow.status}. Tuyệt đối không xóa mã đã bán hoặc đang tranh chấp.`,
+          error: `Cannot delete a code in status ${codeRow.status}. Sold or disputed codes must never be deleted.`,
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -68,7 +68,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       .bind(nowIso, nowIso, codeId)
       .run();
 
-    // Đồng bộ tức thời cập nhật lại tồn kho thực tế cho các listing gán liên shop
+    // Immediately sync live stock counts to linked inter-shop affiliate listings
     const totalStockRes = await env.DB
       .prepare("SELECT COUNT(*) as cnt FROM seller_codes WHERE product_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL")
       .bind(codeRow.product_id)
@@ -92,12 +92,12 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
     });
 
     return new Response(
-      JSON.stringify({ success: true, message: 'Đã xóa mã khỏi kho thành công.' }),
+      JSON.stringify({ success: true, message: 'Code removed from inventory successfully.' }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

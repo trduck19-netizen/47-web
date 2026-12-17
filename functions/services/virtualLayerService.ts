@@ -1,22 +1,22 @@
 /**
  * Serverless Virtual Layer Engine (Two-Layer SSOT Architecture)
  * 
- * 1. LỚP GỐC (Dữ liệu thật): Đơn thật, bán thật, tồn thật, claim thật.
- *    Bảo toàn 100% trong D1 (orders, inventory_codes, store_products, utilities, giveaways).
- *    Mọi hoạt động ảo TUYỆT ĐỐI KHÔNG ghi đè, sửa đổi hay xoá dữ liệu gốc.
+ * 1. BASE LAYER (Real data): Real orders, real sales, real stock, real claims.
+ *    Preserved 100% in D1 (orders, inventory_codes, store_products, utilities, giveaways).
+ *    Virtual layer operations NEVER overwrite, modify, or delete real base data.
  * 
- * 2. LỚP ẢO (Thống kê riêng): Bán ảo, bộ đệm ảo (virtual_buffer), claim ảo, restock ảo.
- *    Lưu trữ trong bảng riêng: wcg_virtual_aggregates & wcg_virtual_events.
- *    Gộp số hiển thị lúc đọc:
+ * 2. VIRTUAL LAYER (Isolated telemetry): Virtual sales, virtual_buffer, virtual claims, virtual restocks.
+ *    Stored in separate tables: wcg_virtual_aggregates & wcg_virtual_events.
+ *    Merged on read for display:
  *      - display_sold = real_sold + virtual_sold
  *      - display_stock = real_stock > 0 ? (real_stock + virtual_buffer) : 0
- *      (Khi real_stock = 0 -> display_stock = 0, floor = tồn gốc).
+ *      (When real_stock = 0 -> display_stock = 0, floor = real_stock).
  * 
- * 3. TIẾT KIỆM QUOTA CLOUDFLARE D1:
- *    - Không ghi D1 theo từng toast/sự kiện ảo.
- *    - Giữ aggregate và sự kiện trong Edge In-Memory / Cache API.
- *    - Flush theo lô (Batch Flush) mỗi 5 phút hoặc khi đủ 200 sự kiện ảo.
- *    - Cầu dao (Circuit Breaker) tự động ngắt D1 khi có cảnh báo hạn mức.
+ * 3. CLOUDFLARE D1 QUOTA PROTECTION:
+ *    - Never write to D1 per virtual toast/event.
+ *    - Keep aggregates and events in Edge In-Memory / Cache API.
+ *    - Batch flush every 5 minutes or upon reaching 200 virtual events.
+ *    - Circuit breaker automatically halts D1 writes under quota pressure.
  */
 
 import {
@@ -88,54 +88,54 @@ export const CONVERSION_TABLE: Record<string, {
   description: string;
 }> = {
   BUY_STORE: {
-    name: 'Đơn hàng Cửa Hàng',
+    name: 'Store Order',
     target: 'product',
     delta: { sold: 1, stock: -1 },
-    description: 'Số bán tăng +1, kho còn giảm -1 trên toàn bộ hệ thống.'
+    description: 'Sales +1, remaining stock -1 across display counters.'
   },
   BUY_UTILITY: {
-    name: 'Đơn hàng Tiện Ích',
+    name: 'Utility Order',
     target: 'product',
     delta: { sold: 1, stock: -1 },
-    description: 'Số bán tăng +1, kho còn giảm -1 trên toàn bộ hệ thống.'
+    description: 'Sales +1, remaining stock -1 across display counters.'
   },
   CLAIM_GIVEAWAY: {
-    name: 'Săn quà sự kiện Giveaway',
+    name: 'Giveaway Claim',
     target: 'giveaway',
     delta: { claimed: 1, remaining: -1 },
-    description: 'Đã giật tăng +1, code còn giảm -1 trên toàn bộ hệ thống.'
+    description: 'Claimed +1, remaining codes -1 across display counters.'
   },
   COPY_CODE: {
-    name: 'Sao chép mã Giftcode',
+    name: 'Giftcode Copy',
     target: 'master_copy',
     delta: { copyClicks: 1 },
-    description: 'Lượt sao chép tăng +1 trên toàn bộ hệ thống.'
+    description: 'Copy count +1 across display counters.'
   },
   STATS_COPY: {
-    name: 'Thống kê tổng lượt sao chép',
+    name: 'Total Copies Milestone',
     target: 'master_copy',
     delta: { copyClicks: 1 },
-    description: 'Cột mốc thống kê tương tác, lượt sao chép tăng +1.'
+    description: 'Engagement milestone, copy count +1.'
   },
   RESTOCK_PRODUCT: {
-    name: 'Bổ sung tồn kho / code mới',
+    name: 'Inventory / Code Restock',
     target: 'product',
     delta: { restock: 20 },
-    description: 'Kho còn hoặc code còn tăng thêm đúng mức cài đặt autoRestockAmount.'
+    description: 'Stock or remaining codes increased by configured autoRestockAmount.'
   },
   DEPOSIT_WALLET: {
-    name: 'Nạp tiền vào ví Core',
+    name: 'Core Wallet Top-Up',
     target: 'none',
     delta: {},
-    description: 'Chỉ hiển thị kích hoạt tương tác, KHÔNG làm thay đổi 5 bộ đếm hàng hóa.'
+    description: 'Display-only engagement event; does NOT mutate the 5 inventory counters.'
   },
 };
 
-export const SLOT_DURATION_MS = 10000; // 10s per deterministic time slot (Nhịp 10 giây cố định toàn hệ thống)
+export const SLOT_DURATION_MS = 10000; // 10s per deterministic time slot (system-wide 10-second cadence)
 export const BATCH_FLUSH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 export const BATCH_FLUSH_EVENT_THRESHOLD = 200;
 
-// Mốc thời gian neo và bảng snapshot số liệu lũy kế tại 15:33 25/10/2026 (trước khi triển khai bản 10 giây)
+// Anchor timestamp & cumulative baseline snapshot at 15:33 25/10/2026 (prior to 10s cadence rollout)
 export const BASELINE_ANCHOR_TIME_MS = 1792917180000; // 15:33:00 25/10/2026 (GMT+7)
 
 export interface ItemBaseline {
@@ -147,13 +147,13 @@ export interface ItemBaseline {
 }
 
 export const CUMULATIVE_BASELINES_20261025: Record<string, ItemBaseline> = {
-  // Flagship Product VIP 7 Days VS Phone (ut_vs_05_vip_7d): tại 15:33 là 415 đã bán, 433 còn (8 thật + 425 buffer), 41 lần nhập lại
+  // Flagship Product VIP 7 Days VS Phone (ut_vs_05_vip_7d): at 15:33 baseline 415 sold, 433 remaining (8 real + 425 buffer), 41 restocks
   'ut_vs_05_vip_7d': {
     virtualSold: 415,
     virtualBuffer: 425,
     virtualRestockCount: 41,
   },
-  // 17 Utilities còn lại (mục đã bán có số lượng < 10, bổ sung ngẫu nhiên 32-212)
+  // Remaining 17 Utilities (items with < 10 sold seeded with 32-212 baseline)
   'ut_vs_01_basic_1d': {
     virtualSold: 187,
     virtualBuffer: 0,
@@ -432,7 +432,7 @@ export async function initializeVirtualLayer(env: any, forceRefresh: boolean = f
       const priority = pw.priority || 'off';
 
       let virtualBuffer = (realRemaining > 0 && priority !== 'off') ? defaultBonus : 0;
-      // BẢNG ADMIN LÀ CHÂN LÝ: Số ảo đã giật luôn lấy chính xác từ virtual_claimed_offset do Admin cấu hình
+      // ADMIN TABLE IS SOURCE OF TRUTH: virtualClaimed always uses Admin-configured virtual_claimed_offset
       const virtualClaimed = gw.virtual_claimed_offset !== undefined && gw.virtual_claimed_offset !== null
         ? Math.max(0, Number(gw.virtual_claimed_offset) || 0)
         : 0;
@@ -441,7 +441,7 @@ export async function initializeVirtualLayer(env: any, forceRefresh: boolean = f
 
       const baseline = CUMULATIVE_BASELINES_20261025[id];
       if (memState && state.lastProcessedSlot >= 0) {
-        // virtualClaimed luôn tuân thủ virtual_claimed_offset từ D1 (Admin cấu hình), không lấy cache phình to cũ trong RAM
+        // virtualClaimed strictly honors D1 virtual_claimed_offset (Admin-configured) rather than stale inflated RAM cache
         virtualBuffer = memState.virtualRemainingBuffer;
         restockCount = memState.virtualRestockCount;
         lastRestock = memState.lastRestockAt;
@@ -508,7 +508,7 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
       p.virtualRestockCount = 0;
     });
     state.giveaways.forEach((g, id) => {
-      // BẢNG ADMIN LÀ CHÂN LÝ: Giữ nguyên g.virtualClaimed chuẩn xác từ virtual_claimed_offset do Admin cấu hình
+      // ADMIN TABLE IS SOURCE OF TRUTH: preserve exact g.virtualClaimed from Admin virtual_claimed_offset
       const b = CUMULATIVE_BASELINES_20261025[id];
       g.virtualRemainingBuffer = (g.realRemaining > 0 && (b || (g.priority !== 'off' && g.autoRestockAmount > 0))) ? (g.autoRestockAmount || (b ? (b.virtualRemainingBuffer || 20) : 0)) : 0;
       g.virtualRestockCount = 0;
@@ -520,15 +520,15 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
   }
 
   // =========================================================================
-  // BƯỚC 1: TÁCH SỐ ẢO KHỎI SỐ KHE (TIME-ANCHORED CUMULATIVE SNAPSHOT)
-  // Khi đổi nhịp khe (SLOT_DURATION_MS), số ảo tích lũy được bảo toàn tuyệt đối,
-  // không bị nhân lên hay phát lại từ slot 0 của ngày.
+  // STEP 1: DECOUPLE VIRTUAL COUNTERS FROM SLOT COUNT (TIME-ANCHORED CUMULATIVE SNAPSHOT)
+  // Changing SLOT_DURATION_MS preserves cumulative virtual totals cleanly
+  // without multiplying or replaying from slot 0 of the day.
   // =========================================================================
   const elapsedSinceAnchorMs = Math.max(0, nowMs - BASELINE_ANCHOR_TIME_MS);
   const elapsedMinutes = elapsedSinceAnchorMs / 60000;
 
-  // Tốc độ tăng trưởng tự nhiên độc lập với nhịp khe:
-  // VIP 7 Days: ~26 đơn/giờ toàn sàn -> 0.4333 đơn/phút
+  // Organic growth rate independent of slot cadence:
+  // VIP 7 Days: ~26 orders/hour marketplace-wide -> 0.4333 orders/minute
   const deltaSold = Math.floor(elapsedMinutes * 0.4333);
   const deltaRestocks = Math.floor(deltaSold / 20);
 
@@ -538,10 +538,10 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
   const elapsedMigrationMinutes = elapsedSinceMigrationMs / 60000;
   state.masterCopy.virtualCopy = Math.floor(elapsedMigrationMinutes * 0.5);
 
-  // Cập nhật số liệu tích lũy cho Products / Utilities
+  // Update cumulative metrics for Products / Utilities
   state.products.forEach((p, id) => {
     if (p.realStock <= 0) {
-      // Quy tắc kho hàng nghiêm ngặt (Rule 3.1): Hết hàng thật thì tồn kho ảo = 0
+      // Strict inventory rule (Rule 3.1): Zero real stock forces virtual display stock = 0
       p.virtualBuffer = 0;
       p.virtualRestockCount = 0;
       const b = CUMULATIVE_BASELINES_20261025[id];
@@ -563,11 +563,11 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
     state.dirtyAggregateIds.add(id);
   });
 
-  // Cập nhật số liệu tích lũy cho Giveaways
-  // BẢNG ADMIN LÀ CHÂN LÝ: virtualClaimed tuyệt đối không cộng tăng trưởng ngoại tuyến để đảm bảo chính xác 100% số Admin cài
+  // Update cumulative metrics for Giveaways
+  // ADMIN TABLE IS SOURCE OF TRUTH: never add offline growth to virtualClaimed so it matches Admin setting 100%
   state.giveaways.forEach((g, id) => {
     if (g.realRemaining <= 0) {
-      // Quy tắc kho hàng: Hết mã thật thì tồn ảo = 0
+      // Inventory rule: Zero real codes forces virtual stock = 0
       g.virtualRemainingBuffer = 0;
       g.virtualRestockCount = 0;
       state.dirtyAggregateIds.add(id);
@@ -580,9 +580,9 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
   });
 
   // =========================================================================
-  // BƯỚC 2: SINH SỰ KIỆN MÔ PHỎNG THEO KHE CHO CÁC KHE GẦN NHẤT (TOAST NOTIFICATIONS)
-  // Chỉ sinh cho các khe gần nhất (tối đa 15 khe ~ 2.5 phút) để phục vụ thông báo
-  // Tuyệt đối không vòng lặp hàng nghìn slot từ đầu ngày.
+  // STEP 2: GENERATE SLOT-BASED SIMULATED EVENTS FOR RECENT SLOTS (TOAST NOTIFICATIONS)
+  // Only generate for the most recent slots (max 15 slots ~ 2.5 min) for toast feed
+  // Never loop across thousands of slots from midnight.
   // =========================================================================
   const sortedProducts = Array.from(state.products.values())
     .filter((p) => p.realStock > 0 && p.priority !== 'off')
@@ -593,8 +593,8 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
     .sort((a, b) => a.campaignId.localeCompare(b.campaignId));
 
   const games = [
-    'Free Fire', 'Liên Quân Mobile', 'Genshin Impact', 'Honkai: Star Rail',
-    'Roblox', 'Blox Fruits', 'Thức Thần Ký', 'Kỳ Tích Trở Lại'
+    'Free Fire', 'Arena of Valor', 'Genshin Impact', 'Honkai: Star Rail',
+    'Roblox', 'Blox Fruits', 'Cloud VPS', 'Digital Utilities'
   ];
 
   const startSlot = Math.max(0, currentSlotIndex - 15);
@@ -602,7 +602,7 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
   for (let slot = startSlot; slot <= currentSlotIndex; slot++) {
     const slotEvtPrefix = `sim_slot_${slot}`;
     if (state.recentVirtualEvents.some((e) => e && e.id && e.id.startsWith(slotEvtPrefix))) {
-      continue; // Khe này đã có sự kiện trong bộ nhớ đệm
+      continue; // Slot already has a cached event
     }
 
     const slotSeed = (Math.imul(slot, 0x9e3779b9) ^ 0x85ebca6b) >>> 0;
@@ -698,7 +698,7 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
     }
   }
 
-  // Giữ buffer sự kiện gần nhất tối đa 50 mục
+  // Keep recent event buffer capped at 50 entries
   if (state.recentVirtualEvents.length > 50) {
     state.recentVirtualEvents = state.recentVirtualEvents.slice(0, 50);
   }
@@ -762,13 +762,13 @@ export async function getUnifiedRealtimePayload(env: any, waitUntil?: (p: Promis
       combinedEvents.push({
         id: ev.id,
         type: ev.type,
-        title: ev.title || 'Giao dịch thành công',
-        message: ev.message ? maskServerName(ev.message) : 'Khách hàng vừa thực hiện giao dịch',
-        timeAgo: 'Vừa xong',
+        title: ev.title || 'Transaction Successful',
+        message: ev.message ? maskServerName(ev.message) : 'A customer just completed a transaction',
+        timeAgo: 'Just now',
         timestamp: ev.timestamp || now,
         userName: ev.userName || (ev.user ? ev.user.name : undefined),
         isRealUser: true,
-        is_simulated: false, // Bắt buộc boolean false cho sự kiện thật
+        is_simulated: false, // Must be boolean false for real events
         productId: effectiveProductId,
         giveawayId: effectiveGiveawayId,
         targetId: targetId,
@@ -785,19 +785,19 @@ export async function getUnifiedRealtimePayload(env: any, waitUntil?: (p: Promis
     try { detailsObj = JSON.parse(ve.details || '{}'); } catch {}
 
     let message = '';
-    const user = detailsObj.userName || 'Khách hàng';
+    const user = detailsObj.userName || 'Customer';
     if (ve.type === 'COPY_CODE') {
-      message = `${user} vừa sao chép 1 Giftcode game ${ve.item_name || 'VIP'}`;
+      message = `${user} just copied a code for ${ve.item_name || 'VIP'}`;
     } else if (ve.type === 'BUY_STORE' || ve.type === 'BUY_UTILITY') {
-      message = `${user} vừa mua thành công ${ve.item_name || 'sản phẩm'}`;
+      message = `${user} just purchased ${ve.item_name || 'a product'}`;
     } else if (ve.type === 'CLAIM_GIVEAWAY') {
-      message = `${user} vừa nhận mã quà tặng sự kiện ${ve.item_name || 'Code VIP'}`;
+      message = `${user} just claimed an event giveaway ${ve.item_name || 'VIP Code'}`;
     } else if (ve.type === 'RESTOCK_PRODUCT') {
-      message = `Kho hàng vừa bổ sung thêm +${ve.amount || 20} ${ve.item_name || 'sản phẩm'}!`;
+      message = `Inventory restocked +${ve.amount || 20} ${ve.item_name || 'items'}!`;
     } else if (ve.type === 'DEPOSIT_WALLET') {
-      message = `${user} vừa nạp thành công ${(ve.amount || 50000).toLocaleString('vi-VN')}đ vào ví Core`;
+      message = `${user} just topped up ${(ve.amount || 50000).toLocaleString('en-US')} VND to Core Wallet`;
     } else if (ve.type === 'STATS_COPY') {
-      message = `Hệ thống vừa ghi nhận ${(ve.amount || 1200).toLocaleString('vi-VN')} lượt sao chép giftcode hôm nay!`;
+      message = `Platform reached ${(ve.amount || 1200).toLocaleString('en-US')} code claims today!`;
     }
 
     const simDelta: { sold?: number; stock?: number; claimed?: number; remaining?: number; copyClicks?: number } = {};
@@ -825,13 +825,13 @@ export async function getUnifiedRealtimePayload(env: any, waitUntil?: (p: Promis
     combinedEvents.push({
       id: ve.id,
       type: ve.type,
-      title: 'Thông báo',
+      title: 'Notification',
       message,
-      timeAgo: 'Vừa xong',
+      timeAgo: 'Just now',
       timestamp: new Date(ve.created_at).getTime(),
       userName: user,
       isRealUser: false,
-      is_simulated: true, // Bắt buộc boolean true cho sự kiện ảo
+      is_simulated: true, // Must be boolean true for simulated events
       slotIndex: nowSlotIndex,
       productId: ve.product_id || null,
       giveawayId: ve.type === 'CLAIM_GIVEAWAY' ? ve.product_id : undefined,
@@ -895,7 +895,7 @@ export async function getUnifiedRealtimePayload(env: any, waitUntil?: (p: Promis
 
   const masterCopyTotal = state.masterCopy.realClicks + state.masterCopy.virtualCopy;
 
-  // Stream Health & Silence Gap Monitoring (Đồng bộ theo nhịp khe 10 giây mới)
+  // Stream Health & Silence Gap Monitoring (synced to 10-second slot cadence)
   const newestEventTimestamp = combinedEvents[0]?.timestamp || now;
   const lastEventAgeSeconds = Math.max(0, Math.floor((now - newestEventTimestamp) / 1000));
   const isHealthy = lastEventAgeSeconds <= 30; // <= 3 time slots (10s each)

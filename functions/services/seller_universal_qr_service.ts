@@ -1,5 +1,5 @@
 /**
- * Universal 4-Engine Non-Custodial QR Payment Core Service (Chặng 8.2 — v1.2 Final)
+ * Universal 4-Engine Non-Custodial QR Payment Core Service (Phase 8.2 — v1.2 Final)
  * Zero external npm packages. Reuses MARKETPLACE_CODE_KEY AES-256-GCM from seller_gateway_shared.ts,
  * BigInt 21-currency FX from fx_rate_service.ts, 8 QR builders from emvco_qr_builder.ts,
  * and SSRF protection from ssrf_service.ts.
@@ -531,7 +531,7 @@ export async function safeUniversalQrFetch(
   try {
     parsed = new URL(urlStr);
   } catch {
-    throw new SellerGatewayConfigError('SSRF_BLOCKED', 'URL gọi cổng thanh toán QR không hợp lệ.', 400);
+    throw new SellerGatewayConfigError('SSRF_BLOCKED', 'Invalid QR payment gateway endpoint URL.', 400);
   }
   const host = parsed.hostname.toLowerCase();
   const allowed =
@@ -540,7 +540,7 @@ export async function safeUniversalQrFetch(
   if (parsed.protocol !== 'https:' || !allowed || !isSafeExternalUrl(urlStr)) {
     throw new SellerGatewayConfigError(
       'SSRF_HOST_NOT_ALLOWED',
-      `Host "${host}" không thuộc danh sách ALLOWED_UNIVERSAL_QR_HOSTS.`,
+      `Host "${host}" is not in ALLOWED_UNIVERSAL_QR_HOSTS.`,
       403
     );
   }
@@ -691,7 +691,7 @@ export async function prepareSellerQrGatewayWrite(params: {
   const providerCode = String(params.provider_code || '').toUpperCase().trim();
   const spec = UNIVERSAL_QR_PROVIDERS[providerCode];
   if (!spec) {
-    throw new SellerGatewayConfigError('UNSUPPORTED_QR_PROVIDER', `Nhà cung cấp QR "${providerCode}" không hợp lệ.`, 400);
+    throw new SellerGatewayConfigError('UNSUPPORTED_QR_PROVIDER', `Unsupported QR provider "${providerCode}".`, 400);
   }
 
   let presetCode = '';
@@ -700,7 +700,7 @@ export async function prepareSellerQrGatewayWrite(params: {
     if (!rawPreset || !CUSTOM_WEBHOOK_PRESETS[rawPreset]) {
       throw new SellerGatewayConfigError(
         'INVALID_WEBHOOK_PRESET',
-        `CUSTOM_WEBHOOK bắt buộc preset_code hợp lệ (${Object.keys(CUSTOM_WEBHOOK_PRESETS).join(', ')}).`,
+        `CUSTOM_WEBHOOK requires a valid preset_code (${Object.keys(CUSTOM_WEBHOOK_PRESETS).join(', ')}).`,
         400
       );
     }
@@ -718,7 +718,7 @@ export async function prepareSellerQrGatewayWrite(params: {
   if (!isMultiCurrencyGateway && !allowedCurrencies.includes(currency)) {
     throw new SellerGatewayConfigError(
       'GATEWAY_CURRENCY_MISMATCH',
-      `Cổng thanh toán nội địa ${presetCode || providerCode} chỉ hỗ trợ đồng tiền bản địa ${allowedCurrencies.join('/')}, không thể cấu hình ${currency}.`,
+      `Local gateway ${presetCode || providerCode} only supports native currency ${allowedCurrencies.join('/')}, cannot configure ${currency}.`,
       400
     );
   }
@@ -731,14 +731,14 @@ export async function prepareSellerQrGatewayWrite(params: {
   if (!spec.allowed_match_modes.includes(matchModeRaw)) {
     throw new SellerGatewayConfigError(
       'INVALID_MATCH_MODE',
-      `Chế độ đối soát "${matchModeRaw}" không tương thích với ${providerCode} (cho phép: ${spec.allowed_match_modes.join(', ')}).`,
+      `Match mode "${matchModeRaw}" is incompatible with ${providerCode} (allowed: ${spec.allowed_match_modes.join(', ')}).`,
       400
     );
   }
 
   const displayLabel = String(params.display_label || presetSpec?.label || providerCode).trim().slice(0, 80);
   if (displayLabel.length < 2) {
-    throw new SellerGatewayConfigError('INVALID_DISPLAY_LABEL', 'Tên hiển thị cổng thanh toán tối thiểu 2 ký tự.', 400);
+    throw new SellerGatewayConfigError('INVALID_DISPLAY_LABEL', 'Payment gateway display label must be at least 2 characters.', 400);
   }
 
   const publicAccount = params.public_account && typeof params.public_account === 'object' ? params.public_account : {};
@@ -761,7 +761,7 @@ export async function prepareSellerQrGatewayWrite(params: {
       if ((spec.engine_type === 'BALANCE_WEBHOOK' || providerCode === 'CUSTOM_WEBHOOK') && secretForLen.length < 16) {
         throw new SellerGatewayConfigError(
           'WEAK_WEBHOOK_SECRET',
-          'Khóa bí mật webhook cho BALANCE_WEBHOOK / CUSTOM_WEBHOOK bắt buộc tối thiểu 16 ký tự.',
+          'Webhook secret for BALANCE_WEBHOOK / CUSTOM_WEBHOOK must be at least 16 characters.',
           400
         );
       }
@@ -775,7 +775,7 @@ export async function prepareSellerQrGatewayWrite(params: {
   if (spec.requires_secret && isEnabled === 1 && !credsEncrypted) {
     throw new SellerGatewayConfigError(
       'MISSING_GATEWAY_CREDENTIALS',
-      `Cổng ${providerCode} yêu cầu thông tin xác thực/khóa bí mật trước khi bật.`,
+      `Gateway ${providerCode} requires credentials/secret before enabling.`,
       400
     );
   }
@@ -835,7 +835,7 @@ export async function allocateUniqueSuffixMinor(
   }
   throw new SellerGatewayConfigError(
     'EXACT_AMOUNT_SLOTS_FULL',
-    'Hiện có quá nhiều đơn chờ cùng số tiền trên cổng này. Vui lòng thử lại sau ít phút.',
+    'Too many pending orders with the same amount on this gateway. Please try again shortly.',
     429
   );
 }
@@ -963,7 +963,7 @@ async function callDynamicQrProviderApi(params: {
     const apiKey = creds.api_key || '';
     const checksumKey = creds.checksum_key || creds.webhook_secret || '';
     if (!clientId || !apiKey || !checksumKey) {
-      throw new SellerGatewayConfigError('PAYOS_CREDS_INCOMPLETE', 'PayOS yêu cầu đủ client_id, api_key và checksum_key.', 400);
+      throw new SellerGatewayConfigError('PAYOS_CREDS_INCOMPLETE', 'PayOS requires client_id, api_key, and checksum_key.', 400);
     }
     const numericOrderCode = Number(String(Date.now()).slice(-9)) * 10 + Math.floor(Math.random() * 9);
     const description = memoCode.slice(0, 25);
@@ -991,7 +991,7 @@ async function callDynamicQrProviderApi(params: {
     );
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || !json?.data?.qrCode) {
-      throw new SellerGatewayConfigError('PAYOS_API_ERROR', json?.desc || `PayOS trả mã HTTP ${res.status}`, 502);
+      throw new SellerGatewayConfigError('PAYOS_API_ERROR', json?.desc || `PayOS returned HTTP ${res.status}`, 502);
     }
     return {
       externalIntentId: String(json.data.paymentLinkId || numericOrderCode),
@@ -1004,7 +1004,7 @@ async function callDynamicQrProviderApi(params: {
   if (gateway.provider_code === 'OPENPIX') {
     const appId = creds.app_id || creds.api_key || '';
     if (!appId) {
-      throw new SellerGatewayConfigError('OPENPIX_CREDS_INCOMPLETE', 'OpenPix yêu cầu AppID.', 400);
+      throw new SellerGatewayConfigError('OPENPIX_CREDS_INCOMPLETE', 'OpenPix requires AppID.', 400);
     }
     const res = await safeUniversalQrFetch(
       'https://api.openpix.com.br/api/v1/charge',
@@ -1022,7 +1022,7 @@ async function callDynamicQrProviderApi(params: {
     const json: any = await res.json().catch(() => ({}));
     const charge = json?.charge || json;
     if (!res.ok || !charge?.brCode) {
-      throw new SellerGatewayConfigError('OPENPIX_API_ERROR', json?.error || `OpenPix trả mã HTTP ${res.status}`, 502);
+      throw new SellerGatewayConfigError('OPENPIX_API_ERROR', json?.error || `OpenPix returned HTTP ${res.status}`, 502);
     }
     return {
       externalIntentId: String(charge.correlationID || charge.transactionID || memoCode),
@@ -1035,7 +1035,7 @@ async function callDynamicQrProviderApi(params: {
   if (gateway.provider_code === 'HITPAY') {
     const apiKey = creds.api_key || '';
     if (!apiKey) {
-      throw new SellerGatewayConfigError('HITPAY_CREDS_INCOMPLETE', 'HitPay yêu cầu API Key.', 400);
+      throw new SellerGatewayConfigError('HITPAY_CREDS_INCOMPLETE', 'HitPay requires API Key.', 400);
     }
     const baseUrl = sandboxMode ? 'https://api.sandbox.hit-pay.com' : 'https://api.hit-pay.com';
     const res = await safeUniversalQrFetch(
@@ -1059,7 +1059,7 @@ async function callDynamicQrProviderApi(params: {
     );
     const json: any = await res.json().catch(() => ({}));
     if (!res.ok || (!json?.id && !json?.url)) {
-      throw new SellerGatewayConfigError('HITPAY_API_ERROR', json?.message || `HitPay trả mã HTTP ${res.status}`, 502);
+      throw new SellerGatewayConfigError('HITPAY_API_ERROR', json?.message || `HitPay returned HTTP ${res.status}`, 502);
     }
     return {
       externalIntentId: String(json.id || memoCode),
@@ -1073,7 +1073,7 @@ async function callDynamicQrProviderApi(params: {
     const clientId = creds.client_id || '';
     const apiKey = creds.api_key || '';
     if (!clientId || !apiKey) {
-      throw new SellerGatewayConfigError('AIRWALLEX_CREDS_INCOMPLETE', 'Airwallex yêu cầu client_id và api_key.', 400);
+      throw new SellerGatewayConfigError('AIRWALLEX_CREDS_INCOMPLETE', 'Airwallex requires client_id and api_key.', 400);
     }
     const baseUrl = sandboxMode ? 'https://api-demo.airwallex.com' : 'https://api.airwallex.com';
     const tokenKey = `airwallex:${gateway.id}:${sandboxMode ? 'sbx' : 'prod'}`;
@@ -1097,7 +1097,7 @@ async function callDynamicQrProviderApi(params: {
       );
       const authJson: any = await authRes.json().catch(() => ({}));
       if (!authRes.ok || !authJson?.token) {
-        throw new SellerGatewayConfigError('AIRWALLEX_AUTH_ERROR', authJson?.message || `Airwallex OAuth trả mã HTTP ${authRes.status}`, 502);
+        throw new SellerGatewayConfigError('AIRWALLEX_AUTH_ERROR', authJson?.message || `Airwallex OAuth returned HTTP ${authRes.status}`, 502);
       }
       bearerToken = String(authJson.token);
       const expMs = authJson.expires_at ? Date.parse(String(authJson.expires_at)) : NaN;
@@ -1127,7 +1127,7 @@ async function callDynamicQrProviderApi(params: {
     );
     const json: any = await createRes.json().catch(() => ({}));
     if (!createRes.ok || !json?.id) {
-      throw new SellerGatewayConfigError('AIRWALLEX_API_ERROR', json?.message || `Airwallex trả mã HTTP ${createRes.status}`, 502);
+      throw new SellerGatewayConfigError('AIRWALLEX_API_ERROR', json?.message || `Airwallex returned HTTP ${createRes.status}`, 502);
     }
 
     let finalObj = json;
@@ -1176,7 +1176,7 @@ async function callDynamicQrProviderApi(params: {
       if (!confirmRes.ok || !cfmJson?.id) {
         throw new SellerGatewayConfigError(
           'AIRWALLEX_CONFIRM_ERROR',
-          cfmJson?.message || `Airwallex confirm (${pmType}) trả mã HTTP ${confirmRes.status}`,
+          cfmJson?.message || `Airwallex confirm (${pmType}) returned HTTP ${confirmRes.status}`,
           502
         );
       }
@@ -1197,7 +1197,7 @@ async function callDynamicQrProviderApi(params: {
     if (!awxQrPayload && !awxQrImageUrl && !awxCheckoutUrl) {
       throw new SellerGatewayConfigError(
         'AIRWALLEX_NO_QR_PAYLOAD',
-        'Airwallex không trả về mã QR hoặc đường dẫn thanh toán hợp lệ.',
+        'Airwallex did not return a valid QR code or payment URL.',
         502
       );
     }
@@ -1214,7 +1214,7 @@ async function callDynamicQrProviderApi(params: {
     const merchantId = String(creds.client_id || pubAcc?.merchant_id || '').trim();
     const apiKey = creds.api_key || '';
     if (!merchantId || !apiKey) {
-      throw new SellerGatewayConfigError('ABA_PAYWAY_CREDS_INCOMPLETE', 'ABA PayWay yêu cầu merchant_id (client_id) và api_key.', 400);
+      throw new SellerGatewayConfigError('ABA_PAYWAY_CREDS_INCOMPLETE', 'ABA PayWay requires merchant_id (client_id) and api_key.', 400);
     }
     const baseUrl = sandboxMode ? 'https://checkout-sandbox.payway.com.kh' : 'https://checkout.payway.com.kh';
     const d = new Date();
@@ -1256,7 +1256,7 @@ async function callDynamicQrProviderApi(params: {
     if (!res.ok || (!qrString && !json?.qrImage && !json?.abapay_deeplink)) {
       throw new SellerGatewayConfigError(
         'ABA_PAYWAY_API_ERROR',
-        json?.status?.message || json?.message || `ABA PayWay trả mã HTTP ${res.status}`,
+        json?.status?.message || json?.message || `ABA PayWay returned HTTP ${res.status}`,
         502
       );
     }
@@ -1272,7 +1272,7 @@ async function callDynamicQrProviderApi(params: {
     const schemeId = String(creds.client_id || pubAcc?.scheme_id || '').trim();
     const secret = creds.api_key || creds.webhook_secret || '';
     if (!schemeId || !secret) {
-      throw new SellerGatewayConfigError('SETU_UPI_CREDS_INCOMPLETE', 'Setu UPI yêu cầu scheme_id (client_id) và secret (api_key).', 400);
+      throw new SellerGatewayConfigError('SETU_UPI_CREDS_INCOMPLETE', 'Setu UPI requires scheme_id (client_id) and secret (api_key).', 400);
     }
     const baseUrl = sandboxMode ? 'https://uat.setu.co' : 'https://prod.setu.co';
     const tokenKey = `setu:${gateway.id}:${sandboxMode ? 'sbx' : 'prod'}`;
@@ -1293,7 +1293,7 @@ async function callDynamicQrProviderApi(params: {
       const authJson: any = await authRes.json().catch(() => ({}));
       const tok = authJson?.data?.token || authJson?.token || '';
       if (!authRes.ok || !tok) {
-        throw new SellerGatewayConfigError('SETU_UPI_AUTH_ERROR', authJson?.error?.detail || authJson?.message || `Setu Auth trả mã HTTP ${authRes.status}`, 502);
+        throw new SellerGatewayConfigError('SETU_UPI_AUTH_ERROR', authJson?.error?.detail || authJson?.message || `Setu Auth returned HTTP ${authRes.status}`, 502);
       }
       bearerToken = String(tok);
       dynamicProviderTokenCache.set(tokenKey, {
@@ -1326,7 +1326,7 @@ async function callDynamicQrProviderApi(params: {
     const upiLink = d?.paymentLink?.upiLink || d?.upiLink || null;
     const shortUrl = d?.paymentLink?.shortURL || d?.shortURL || null;
     if (!res.ok || (!upiLink && !shortUrl && !d?.platformBillID)) {
-      throw new SellerGatewayConfigError('SETU_UPI_API_ERROR', json?.error?.detail || json?.message || `Setu UPI trả mã HTTP ${res.status}`, 502);
+      throw new SellerGatewayConfigError('SETU_UPI_API_ERROR', json?.error?.detail || json?.message || `Setu UPI returned HTTP ${res.status}`, 502);
     }
     return {
       externalIntentId: String(d.platformBillID || d.id || memoCode),
@@ -1336,7 +1336,7 @@ async function callDynamicQrProviderApi(params: {
     };
   }
 
-  throw new SellerGatewayConfigError('UNSUPPORTED_DYNAMIC_PROVIDER', `Không hỗ trợ API dynamic QR cho ${gateway.provider_code}.`, 400);
+  throw new SellerGatewayConfigError('UNSUPPORTED_DYNAMIC_PROVIDER', `Dynamic QR API is not supported for ${gateway.provider_code}.`, 400);
 }
 
 /** Create or reuse an active PENDING universal QR intent for a seller's child orders in a parent order */
@@ -1407,7 +1407,7 @@ export async function createOrReuseUniversalQrIntent(params: {
 }): Promise<{ intent: SellerQrPaymentIntentRow; reused: boolean }> {
   const { db, env, parentOrderId, payeeSellerId, orderIds, orderCode, amountCore, gateway, origin, fetchImpl } = params;
   if (gateway.admin_locked === 1 || gateway.is_enabled !== 1) {
-    throw new SellerGatewayConfigError('GATEWAY_DISABLED_OR_LOCKED', 'Cổng thanh toán QR này hiện đang tắt hoặc bị khóa.', 403);
+    throw new SellerGatewayConfigError('GATEWAY_DISABLED_OR_LOCKED', 'This QR payment gateway is currently disabled or locked.', 403);
   }
 
   const nowIso = new Date().toISOString();
@@ -1549,7 +1549,7 @@ export async function createOrReuseUniversalQrIntent(params: {
     }
   }
 
-  throw new SellerGatewayConfigError('INTENT_ALLOCATION_FAILED', 'Không thể khởi tạo phiên thanh toán QR duy nhất. Vui lòng thử lại.', 409);
+  throw new SellerGatewayConfigError('INTENT_ALLOCATION_FAILED', 'Unable to allocate a unique QR payment session. Please retry.', 409);
 }
 
 export interface ParsedUniversalQrWebhookEvent {
@@ -2330,7 +2330,7 @@ export async function verifyThaiSlipViaOcrProvider(params: {
   const { gateway, creds, slipPayloadText, imageBytes, imageContentType, fetchImpl } = params;
   const apiKey = creds.api_key || creds.access_token || '';
   if (!apiKey) {
-    throw new SellerGatewayConfigError('SLIP_OCR_KEY_MISSING', 'Thiếu API Key cho cổng xác minh biên lai Thái Lan.', 400);
+    throw new SellerGatewayConfigError('SLIP_OCR_KEY_MISSING', 'Missing API Key for Thai slip verification gateway.', 400);
   }
 
   if (gateway.provider_code === 'EASYSLIP') {
@@ -2350,12 +2350,12 @@ export async function verifyThaiSlipViaOcrProvider(params: {
         body: form,
       }, { fetchImpl });
     } else {
-      throw new SellerGatewayConfigError('SLIP_INPUT_REQUIRED', 'Vui lòng cung cấp chuỗi QR biên lai hoặc ảnh biên lai (<= 1 MiB).', 400);
+      throw new SellerGatewayConfigError('SLIP_INPUT_REQUIRED', 'Please provide a slip QR string or slip image (<= 1 MiB).', 400);
     }
     const json: any = await res.json().catch(() => ({}));
     const d = json?.data || {};
     if (!res.ok || !d?.transRef) {
-      throw new SellerGatewayConfigError('EASYSLIP_VERIFY_FAILED', json?.message || `EasySlip từ chối biên lai (HTTP ${res.status}).`, 400);
+      throw new SellerGatewayConfigError('EASYSLIP_VERIFY_FAILED', json?.message || `EasySlip rejected slip verification (HTTP ${res.status}).`, 400);
     }
     const rawCurrency = d?.amount?.currency ?? d?.currency ?? null;
     return {
@@ -2370,7 +2370,7 @@ export async function verifyThaiSlipViaOcrProvider(params: {
   if (gateway.provider_code === 'SLIPOK') {
     const branchId = String(creds.branch_id || '').trim();
     if (!branchId || !/^[A-Za-z0-9_-]{1,40}$/.test(branchId)) {
-      throw new SellerGatewayConfigError('SLIPOK_BRANCH_MISSING', 'SlipOK yêu cầu branch_id hợp lệ.', 400);
+      throw new SellerGatewayConfigError('SLIPOK_BRANCH_MISSING', 'SlipOK requires a valid branch_id.', 400);
     }
     const url = `https://api.slipok.com/api/line/apikey/${encodeURIComponent(branchId)}`;
     let res: Response;
@@ -2390,12 +2390,12 @@ export async function verifyThaiSlipViaOcrProvider(params: {
         body: form,
       }, { fetchImpl });
     } else {
-      throw new SellerGatewayConfigError('SLIP_INPUT_REQUIRED', 'Vui lòng cung cấp chuỗi QR biên lai hoặc ảnh biên lai (<= 1 MiB).', 400);
+      throw new SellerGatewayConfigError('SLIP_INPUT_REQUIRED', 'Please provide a slip QR string or slip image (<= 1 MiB).', 400);
     }
     const json: any = await res.json().catch(() => ({}));
     const d = json?.data || {};
     if (!res.ok || !d?.transRef) {
-      throw new SellerGatewayConfigError('SLIPOK_VERIFY_FAILED', json?.message || `SlipOK từ chối biên lai (HTTP ${res.status}).`, 400);
+      throw new SellerGatewayConfigError('SLIPOK_VERIFY_FAILED', json?.message || `SlipOK rejected slip verification (HTTP ${res.status}).`, 400);
     }
     const rawCurrency = d?.currency ?? d?.amount?.currency ?? null;
     return {
@@ -2407,7 +2407,7 @@ export async function verifyThaiSlipViaOcrProvider(params: {
     };
   }
 
-  throw new SellerGatewayConfigError('UNSUPPORTED_SLIP_PROVIDER', `Không hỗ trợ Slip OCR cho ${gateway.provider_code}.`, 400);
+  throw new SellerGatewayConfigError('UNSUPPORTED_SLIP_PROVIDER', `Slip OCR is not supported for ${gateway.provider_code}.`, 400);
 }
 
 /** Insert idempotent event record in seller_qr_webhook_events; returns { duplicate: true } on UNIQUE replay */
@@ -2619,8 +2619,8 @@ export async function settleUniversalQrIntentAtomic(params: {
 
   let targetOrders = await loadPendingTargets();
 
-  // Recovery chỉ chạy khi Seller duyệt tay LATE_PAID_REVIEW: khôi phục đơn con EXPIRED về PENDING_PAYMENT một cách nguyên tử
-  // (từ chối mở lại đơn Liên Shop đã hoàn vốn/công nợ và trừ lại tồn kho vật lý/dịch vụ nguyên tử chống bán lố +1)
+  // Recovery only runs when Seller manually approves LATE_PAID_REVIEW: atomically restores EXPIRED child orders to PENDING_PAYMENT
+  // (refuses to reopen refunded Inter-Shop orders and atomically re-decrements physical/service stock to prevent overselling)
   if (targetOrders.length === 0 && allowExpiredRecovery) {
     const expiredOrdersRes = await db
       .prepare(`
@@ -2694,7 +2694,7 @@ export async function settleUniversalQrIntentAtomic(params: {
     }
   }
 
-  // Tuyệt đối KHÔNG đánh dấu intent = PAID nếu không còn đơn con nào hợp lệ để bàn giao (HIGH-02)
+  // NEVER mark intent = PAID if no valid child orders remain to fulfill (HIGH-02)
   if (targetOrders.length === 0) {
     return {
       settled: false,
@@ -2703,7 +2703,7 @@ export async function settleUniversalQrIntentAtomic(params: {
     };
   }
 
-  // CAS transition: PENDING, UNDERPAID hoặc MANUAL_REVIEW có thể chuyển sang PAID
+  // CAS transition: PENDING, UNDERPAID, or MANUAL_REVIEW may transition to PAID
   const casRes: any = await db
     .prepare(`
       UPDATE seller_qr_payment_intents

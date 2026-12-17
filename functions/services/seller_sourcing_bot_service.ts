@@ -1,5 +1,5 @@
 /**
- * Chặng 10B — Bot Telegram API Sourcing -> /api/mcp/seller Bridge Service (Migration 0111)
+ * Phase 10B — Telegram API Sourcing Bot -> /api/mcp/seller Bridge Service (Migration 0111)
  * Supports dual configurable publish modes per seller:
  *  - `APPROVAL_REQUIRED` (default safe): scans external API, saves PENDING_APPROVAL candidates,
  *    sends Telegram Inline Keyboard (`src_ok:<id>` / `src_no:<id>`) to verified owner chat.
@@ -263,13 +263,13 @@ export async function upsertSellerSourcingConfig(
       ok: false,
       status: 403,
       code: 'SOURCING_CONFIG_ADMIN_LOCKED',
-      error: existing.admin_lock_reason || 'Cấu hình Bot săn nguồn hàng đang bị Quản trị viên tạm khóa.',
+      error: existing.admin_lock_reason || 'Sourcing Bot configuration has been temporarily locked by an administrator.',
     };
   }
 
   const rawUrl = String(payload.source_api_url ?? existing?.source_api_url ?? '').trim();
   if (!rawUrl) {
-    return { ok: false, status: 400, code: 'INVALID_SOURCE_URL', error: 'Thiếu URL nguồn hàng HTTPS.' };
+    return { ok: false, status: 400, code: 'INVALID_SOURCE_URL', error: 'Missing HTTPS sourcing endpoint URL.' };
   }
 
   const urlCheck = options?.skipDnsCheck
@@ -280,13 +280,13 @@ export async function upsertSellerSourcingConfig(
       ok: false,
       status: 400,
       code: 'SSRF_URL_BLOCKED',
-      error: `URL nguồn hàng không hợp lệ hoặc bị chặn SSRF: ${urlCheck.reason || 'INVALID_URL'}`,
+      error: `Invalid or SSRF-blocked sourcing URL: ${urlCheck.reason || 'INVALID_URL'}`,
     };
   }
 
   const authTypeRaw = String(payload.auth_type ?? existing?.auth_type ?? 'BEARER').trim().toUpperCase() as SupplierAuthType;
   if (!VALID_AUTH_TYPES.has(authTypeRaw)) {
-    return { ok: false, status: 400, code: 'INVALID_AUTH_TYPE', error: 'auth_type không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_AUTH_TYPE', error: 'Invalid auth_type.' };
   }
   const authHeaderName =
     String(payload.auth_header_name ?? existing?.auth_header_name ?? 'Authorization')
@@ -300,7 +300,7 @@ export async function upsertSellerSourcingConfig(
     .trim()
     .toUpperCase() as SourcingPublishMode;
   if (!VALID_PUBLISH_MODES.has(publishModeRaw)) {
-    return { ok: false, status: 400, code: 'INVALID_PUBLISH_MODE', error: 'publish_mode phải là APPROVAL_REQUIRED hoặc AUTO_PUBLISH.' };
+    return { ok: false, status: 400, code: 'INVALID_PUBLISH_MODE', error: 'publish_mode must be APPROVAL_REQUIRED or AUTO_PUBLISH.' };
   }
 
   const globalPolicy = await getSourcingBotGlobalPolicy(db);
@@ -309,7 +309,7 @@ export async function upsertSellerSourcingConfig(
       ok: false,
       status: 403,
       code: 'AUTO_PUBLISH_DISABLED_BY_ADMIN',
-      error: 'Quản trị viên đã tắt chế độ Tự động đăng (AUTO_PUBLISH) trên toàn hệ thống. Vui lòng dùng chế độ Duyệt tay.',
+      error: 'Administrators have disabled AUTO_PUBLISH globally. Please use manual approval mode (APPROVAL_REQUIRED).',
     };
   }
 
@@ -317,7 +317,7 @@ export async function upsertSellerSourcingConfig(
     .trim()
     .toUpperCase() as MarkupType;
   if (!VALID_MARKUP_TYPES.has(markupTypeRaw)) {
-    return { ok: false, status: 400, code: 'INVALID_MARKUP_TYPE', error: 'markup_type phải là PERCENT hoặc FIXED.' };
+    return { ok: false, status: 400, code: 'INVALID_MARKUP_TYPE', error: 'markup_type must be PERCENT or FIXED.' };
   }
 
   const markupValue = Number(payload.markup_value ?? existing?.markup_value ?? 15);
@@ -326,16 +326,16 @@ export async function upsertSellerSourcingConfig(
   const dailyPublishLimit = Math.floor(Number(payload.daily_publish_limit ?? existing?.daily_publish_limit ?? 20));
 
   if (!Number.isFinite(markupValue) || markupValue < 0 || markupValue > 100000000) {
-    return { ok: false, status: 400, code: 'INVALID_MARKUP_VALUE', error: 'markup_value phải >= 0.' };
+    return { ok: false, status: 400, code: 'INVALID_MARKUP_VALUE', error: 'markup_value must be >= 0.' };
   }
   if (!Number.isFinite(minMarginPct) || minMarginPct < 0 || minMarginPct > 100) {
-    return { ok: false, status: 400, code: 'INVALID_MIN_MARGIN', error: 'min_margin_pct phải trong khoảng 0..100.' };
+    return { ok: false, status: 400, code: 'INVALID_MIN_MARGIN', error: 'min_margin_pct must be between 0 and 100.' };
   }
   if (!Number.isFinite(maxUnitPriceCore) || maxUnitPriceCore < 1000) {
-    return { ok: false, status: 400, code: 'INVALID_MAX_PRICE', error: 'max_unit_price_core phải >= 1000.' };
+    return { ok: false, status: 400, code: 'INVALID_MAX_PRICE', error: 'max_unit_price_core must be >= 1000.' };
   }
   if (!Number.isFinite(dailyPublishLimit) || dailyPublishLimit < 1 || dailyPublishLimit > 200) {
-    return { ok: false, status: 400, code: 'INVALID_DAILY_LIMIT', error: 'daily_publish_limit phải trong khoảng 1..200.' };
+    return { ok: false, status: 400, code: 'INVALID_DAILY_LIMIT', error: 'daily_publish_limit must be between 1 and 200.' };
   }
 
   const defaultCategory =
@@ -349,7 +349,7 @@ export async function upsertSellerSourcingConfig(
     .trim()
     .toUpperCase() as SourcingDeliveryType;
   if (!VALID_DELIVERY_TYPES.has(defaultDeliveryRaw)) {
-    return { ok: false, status: 400, code: 'INVALID_DELIVERY_TYPE', error: 'default_delivery_type không hợp lệ.' };
+    return { ok: false, status: 400, code: 'INVALID_DELIVERY_TYPE', error: 'Invalid default_delivery_type.' };
   }
 
   const isEnabled =
@@ -430,7 +430,7 @@ export async function upsertSellerSourcingConfig(
 
   const saved = await getSellerSourcingConfig(db, sellerId);
   if (!saved) {
-    return { ok: false, status: 500, code: 'CONFIG_SAVE_FAILED', error: 'Không thể đọc lại cấu hình vừa lưu.' };
+    return { ok: false, status: 500, code: 'CONFIG_SAVE_FAILED', error: 'Failed to reload saved configuration.' };
   }
   return { ok: true, config: maskSourcingConfigPublic(saved), rawConfig: saved };
 }
@@ -620,7 +620,7 @@ export async function runSellerApiSourcingScan(
       ok: false,
       status: 403,
       code: 'SOURCING_BOT_GLOBALLY_DISABLED',
-      error: 'Bot săn nguồn hàng API đang tạm tắt trên toàn hệ thống bởi Quản trị viên.',
+      error: 'API Sourcing Bot is globally disabled by administrators.',
     };
   }
 
@@ -629,7 +629,7 @@ export async function runSellerApiSourcingScan(
     .bind(sellerId)
     .first<any>();
   if (!seller) {
-    return { ok: false, status: 404, code: 'SELLER_NOT_FOUND', error: 'Không tìm thấy gian hàng.' };
+    return { ok: false, status: 404, code: 'SELLER_NOT_FOUND', error: 'Store not found.' };
   }
   const sellerStatus = String(seller.status || '').toUpperCase();
   if (
@@ -638,23 +638,23 @@ export async function runSellerApiSourcingScan(
     sellerStatus === 'SUSPENDED' ||
     sellerStatus === 'REJECTED'
   ) {
-    return { ok: false, status: 403, code: 'SELLER_RESTRICTED', error: 'Gian hàng đang bị khóa hoặc hạn chế.' };
+    return { ok: false, status: 403, code: 'SELLER_RESTRICTED', error: 'Store is locked or restricted.' };
   }
 
   const config = await getSellerSourcingConfig(db, sellerId);
   if (!config) {
-    return { ok: false, status: 404, code: 'SOURCING_CONFIG_NOT_FOUND', error: 'Chưa cấu hình nguồn hàng API.' };
+    return { ok: false, status: 404, code: 'SOURCING_CONFIG_NOT_FOUND', error: 'API sourcing configuration not found.' };
   }
   if (Number(config.admin_locked || 0) === 1) {
     return {
       ok: false,
       status: 403,
       code: 'SOURCING_CONFIG_ADMIN_LOCKED',
-      error: config.admin_lock_reason || 'Bot săn nguồn hàng của shop đang bị Quản trị viên tạm khóa.',
+      error: config.admin_lock_reason || 'Store Sourcing Bot is temporarily locked by an administrator.',
     };
   }
   if (Number(config.is_enabled || 0) !== 1) {
-    return { ok: false, status: 400, code: 'SOURCING_CONFIG_DISABLED', error: 'Bot săn nguồn hàng đang tắt.' };
+    return { ok: false, status: 400, code: 'SOURCING_CONFIG_DISABLED', error: 'Sourcing Bot is currently disabled.' };
   }
 
   const urlCheck = options?.skipDnsCheck
@@ -665,7 +665,7 @@ export async function runSellerApiSourcingScan(
       ok: false,
       status: 400,
       code: 'SSRF_URL_BLOCKED',
-      error: `URL nguồn hàng bị chặn SSRF: ${urlCheck.reason || 'INVALID_URL'}`,
+      error: `Sourcing URL blocked by SSRF guard: ${urlCheck.reason || 'INVALID_URL'}`,
     };
   }
 
@@ -697,7 +697,7 @@ export async function runSellerApiSourcingScan(
         .prepare('UPDATE seller_sourcing_configs SET last_synced_at = ?, last_sync_status = ?, last_sync_error = ?, updated_at = ? WHERE id = ?')
         .bind(nowIso, 'ERROR', 'REDIRECT_BLOCKED_SSRF', nowIso, config.id)
         .run();
-      return { ok: false, status: 400, code: 'SSRF_REDIRECT_BLOCKED', error: 'Nguồn hàng trả về chuyển hướng (3xx) bị chặn vì lý do bảo mật SSRF.' };
+      return { ok: false, status: 400, code: 'SSRF_REDIRECT_BLOCKED', error: 'Upstream sourcing endpoint returned a 3xx redirect, blocked by SSRF policy.' };
     }
     if (!resp.ok) {
       const errTxt = `HTTP_${resp.status}`;
@@ -705,7 +705,7 @@ export async function runSellerApiSourcingScan(
         .prepare('UPDATE seller_sourcing_configs SET last_synced_at = ?, last_sync_status = ?, last_sync_error = ?, updated_at = ? WHERE id = ?')
         .bind(nowIso, 'ERROR', errTxt, nowIso, config.id)
         .run();
-      return { ok: false, status: 502, code: 'UPSTREAM_API_ERROR', error: `Nguồn hàng trả lỗi ${errTxt}.` };
+      return { ok: false, status: 502, code: 'UPSTREAM_API_ERROR', error: `Upstream sourcing API error: ${errTxt}.` };
     }
     // Bound upstream JSON body size (<= 1 MiB) to prevent memory exhaustion on Workers
     const MAX_SOURCING_BODY_BYTES = 1024 * 1024;
@@ -986,11 +986,11 @@ export async function runSellerApiSourcingScan(
 
     if (tgCardsSent < MAX_TELEGRAM_CARDS_PER_SCAN) {
       const cardHtml =
-        `🛰️ <b>Nguồn hàng mới chờ duyệt</b>\n` +
+        `🛰️ <b>New Sourcing Candidate Pending Approval</b>\n` +
         `📦 <b>${escapeHtml(title)}</b>\n` +
-        `💰 Giá vốn: <code>${costCore.toLocaleString('en-US')}</code> → Giá bán: <b>${sellPriceCore.toLocaleString('en-US')} CORE</b>\n` +
-        `🔑 Kho mã đi kèm: <b>${cleanCodes.length}</b>\n` +
-        `🏷️ Mã ngoài: <code>${escapeHtml(externalItemId)}</code>`;
+        `💰 Cost: <code>${costCore.toLocaleString('en-US')}</code> → Sell Price: <b>${sellPriceCore.toLocaleString('en-US')} CORE</b>\n` +
+        `🔑 Attached vault codes: <b>${cleanCodes.length}</b>\n` +
+        `🏷️ External ID: <code>${escapeHtml(externalItemId)}</code>`;
       const sent = await sendOwnerTelegramHtmlSafe(
         db,
         env,
@@ -999,8 +999,8 @@ export async function runSellerApiSourcingScan(
         {
           inline_keyboard: [
             [
-              { text: '✅ Duyệt & Đăng', callback_data: `src_ok:${candidateId}` },
-              { text: '❌ Bỏ qua', callback_data: `src_no:${candidateId}` },
+              { text: '✅ Approve & Publish', callback_data: `src_ok:${candidateId}` },
+              { text: '❌ Reject', callback_data: `src_no:${candidateId}` },
             ],
           ],
         },
@@ -1023,10 +1023,10 @@ export async function runSellerApiSourcingScan(
 
   if (autoPublished > 0) {
     const summaryHtml =
-      `⚡ <b>Bot săn nguồn hàng (AUTO_PUBLISH)</b>\n` +
-      `✅ Đã tự động đăng <b>${autoPublished}</b> sản phẩm qua cầu nối MCP.\n` +
-      (queuedApproval > 0 ? `⏳ Chờ duyệt tay (vượt trần ngày): <b>${queuedApproval}</b>\n` : '') +
-      (skippedGuard > 0 ? `🛡️ Lọc bỏ bởi Anti-Loss/Trần giá: <b>${skippedGuard}</b>` : '');
+      `⚡ <b>Sourcing Bot (AUTO_PUBLISH)</b>\n` +
+      `✅ Auto-published <b>${autoPublished}</b> product(s) via MCP bridge.\n` +
+      (queuedApproval > 0 ? `⏳ Queued for manual approval (daily limit reached): <b>${queuedApproval}</b>\n` : '') +
+      (skippedGuard > 0 ? `🛡️ Filtered by Anti-Loss / Price Cap guard: <b>${skippedGuard}</b>` : '');
     await sendOwnerTelegramHtmlSafe(db, env, sellerId, summaryHtml, undefined, tgFetchImpl).catch(() => {});
   }
 
@@ -1081,7 +1081,7 @@ export async function decideSellerSourcingCandidate(
     .bind(candidateId, sellerId)
     .first<SellerSourcingCandidateRow>();
   if (!existing) {
-    return { ok: false, status: 404, code: 'CANDIDATE_NOT_FOUND', error: 'Không tìm thấy sản phẩm ứng viên.' };
+    return { ok: false, status: 404, code: 'CANDIDATE_NOT_FOUND', error: 'Sourcing candidate not found.' };
   }
 
   if (decision === 'REJECT') {
@@ -1098,7 +1098,7 @@ export async function decideSellerSourcingCandidate(
         ok: false,
         status: 409,
         code: 'CANDIDATE_ALREADY_PROCESSED',
-        error: 'Ứng viên này đã được xử lý trước đó.',
+        error: 'This candidate has already been processed.',
         alreadyProcessed: true,
       };
     }
@@ -1111,7 +1111,7 @@ export async function decideSellerSourcingCandidate(
       ok: false,
       status: 403,
       code: 'SOURCING_BOT_GLOBALLY_DISABLED',
-      error: 'Bot săn nguồn hàng API đang tạm tắt trên toàn hệ thống.',
+      error: 'API Sourcing Bot is globally disabled.',
     };
   }
 
@@ -1121,7 +1121,7 @@ export async function decideSellerSourcingCandidate(
       ok: false,
       status: 403,
       code: 'SOURCING_CONFIG_ADMIN_LOCKED',
-      error: config.admin_lock_reason || 'Cấu hình nguồn hàng của shop đang bị Quản trị viên tạm khóa.',
+      error: config.admin_lock_reason || 'Store sourcing configuration is temporarily locked by an administrator.',
     };
   }
 
@@ -1130,7 +1130,7 @@ export async function decideSellerSourcingCandidate(
     .bind(sellerId)
     .first<any>();
   if (!seller || Number(seller.fraud_banned || 0) === 1 || ['BANNED', 'SUSPENDED', 'REJECTED'].includes(String(seller.status || '').toUpperCase())) {
-    return { ok: false, status: 403, code: 'SELLER_RESTRICTED', error: 'Gian hàng không hợp lệ để đăng sản phẩm.' };
+    return { ok: false, status: 403, code: 'SELLER_RESTRICTED', error: 'Store is not eligible to publish products.' };
   }
 
   // Atomic CAS claim prevents double-click duplicate publishing from Telegram or UI
@@ -1147,7 +1147,7 @@ export async function decideSellerSourcingCandidate(
       ok: false,
       status: 409,
       code: 'CANDIDATE_ALREADY_PROCESSED',
-      error: 'Ứng viên này đã được duyệt hoặc từ chối trước đó.',
+      error: 'This candidate has already been approved or rejected.',
       alreadyProcessed: true,
     };
   }

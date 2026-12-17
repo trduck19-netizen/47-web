@@ -38,7 +38,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// GET: Lấy cấu hình sàn TMĐT
+// GET: Fetch marketplace configuration
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -46,7 +46,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -60,8 +60,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           code: configRead.status === 'CORRUPT_DATA' ? 'CONFIG_CORRUPT_DATA' : 'CONFIG_READ_ERROR',
           error:
             configRead.status === 'CORRUPT_DATA'
-              ? 'Cấu hình sàn TMĐT hiện tại bị lỗi định dạng JSON trong D1.'
-              : 'Không thể đọc cấu hình sàn TMĐT từ D1 (Fail-Closed).',
+              ? 'Current marketplace configuration in D1 has malformed JSON.'
+              : 'Unable to read marketplace configuration from D1 (Fail-Closed).',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -87,13 +87,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
 };
 
-// PUT: Cập nhật cấu hình sàn TMĐT
+// PUT: Update marketplace configuration
 export const onRequestPut: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
   try {
@@ -101,7 +101,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: (auth as any).statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -117,7 +117,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SUPER_ADMIN_REQUIRED',
-          error: 'Chỉ SUPER_ADMIN mới có quyền xem hoặc thay đổi chế độ tự động duyệt gian hàng.',
+          error: 'Only SUPER_ADMIN may view or change seller auto-approval settings.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -129,7 +129,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SUPER_ADMIN_REQUIRED',
-          error: 'Chỉ SUPER_ADMIN hoặc OWNER_MASTER mới có quyền thay đổi trạng thái Ví Sàn.',
+          error: 'Only SUPER_ADMIN or OWNER_MASTER may change Platform Wallet status.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -142,7 +142,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_PLATFORM_WALLET_ENABLED',
-            error: 'Giá trị platform_wallet_enabled phải là boolean.',
+            error: 'platform_wallet_enabled must be a boolean.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -158,7 +158,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_AUTO_APPROVE_ENABLED',
-            error: 'Giá trị auto_approve_seller_enabled phải là boolean.',
+            error: 'auto_approve_seller_enabled must be a boolean.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -172,7 +172,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_AUTO_APPROVE_TARGET_STATUS',
-            error: 'Trạng thái đích tự duyệt gian hàng chỉ chấp nhận TRIAL hoặc ACTIVE.',
+            error: 'Auto-approval target seller status only accepts TRIAL or ACTIVE.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -188,7 +188,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_AFFILIATE_DIRECT_SETTLEMENT_ENABLED',
-            error: 'Giá trị affiliate_direct_settlement_enabled phải là boolean.',
+            error: 'affiliate_direct_settlement_enabled must be a boolean.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -204,8 +204,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           code: currentConfigRead.status === 'CORRUPT_DATA' ? 'CONFIG_CORRUPT_DATA' : 'CONFIG_READ_ERROR',
           error:
             currentConfigRead.status === 'CORRUPT_DATA'
-              ? 'Cấu hình sàn TMĐT hiện tại bị lỗi định dạng, từ chối ghi đè để bảo vệ cài đặt.'
-              : 'Không thể đọc cấu hình sàn TMĐT từ D1, từ chối ghi đè mặc định (Fail-Closed).',
+              ? 'Current marketplace configuration is malformed; overwrite rejected to protect settings.'
+              : 'Unable to read marketplace configuration from D1; default overwrite rejected (Fail-Closed).',
         }),
         { status: 503, headers: CORS_HEADERS }
       );
@@ -413,7 +413,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error_code: 'INVALID_HOLIDAY_SCHEDULE',
-            error: 'Khung thời gian mở giao diện lễ hội không hợp lệ (thời điểm bắt đầu phải nhỏ hơn hoặc bằng thời điểm tắt).',
+            error: 'Invalid seasonal theme schedule (start time must be earlier than or equal to end time).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -486,7 +486,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã cập nhật cấu hình sàn TMĐT thành công.',
+        message: 'Updated marketplace configuration successfully.',
         affiliate_direct_settlement_enabled: newConfig.affiliate_direct_settlement_enabled,
         config: sanitizeSellerConfigForActor(newConfig, isSuperAdminActor),
         holiday_gate: holidayGate,
@@ -497,7 +497,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

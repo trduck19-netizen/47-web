@@ -51,7 +51,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const targetId = String(productId || utilityId || '').trim();
     if (!targetId && !productTitle) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Thiếu thông tin mã sản phẩm.' }),
+        JSON.stringify({ success: false, message: 'Missing product ID.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -88,7 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Yêu cầu Idempotency-Key hợp lệ (UUID v4 hoặc chuỗi định danh 8-128 ký tự) để bảo vệ thanh toán chống trùng lặp.',
+          message: 'A valid Idempotency-Key (UUID v4 or 8-128 character identifier) is required to protect against duplicate payments.',
           code: 'INVALID_IDEMPOTENCY_KEY',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -107,7 +107,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Vui lòng đăng nhập tài khoản để thực hiện mua mã.',
+          message: 'Please sign in to purchase codes.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
@@ -131,18 +131,18 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.',
+          message: 'Session is invalid or expired. Please sign in again.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
 
-    // Chống mạo danh (IDOR): Nếu client truyền memberId nhưng không khớp với tài khoản đăng nhập -> Từ chối ngay
+    // Anti-IDOR guard: reject immediately if client passes memberId that does not match signed-in account
     if (body?.memberId && String(body.memberId).trim() !== member.id) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Lỗi xác thực: Không được phép mạo danh hoặc thao tác trên tài khoản khác.',
+          message: 'Authorization error: impersonating or acting on another account is prohibited.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -152,13 +152,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Tài khoản của bạn đã bị khóa.',
+          message: 'Your account has been suspended.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
 
-    const buyerDisplayName = member.display_name || member.username || member.email || buyerName || 'Khách hàng';
+    const buyerDisplayName = member.display_name || member.username || member.email || buyerName || 'Customer';
     const canExposeBalance =
       callerAuth.authType !== 'USER_AI_KEY' ||
       Boolean(
@@ -166,7 +166,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           parseUserAiWalletPermissions(callerAuth.apiKey?.wallet_permissions).wallet_view
       );
 
-    // 1.05 Personal User API Payment Pre-Flight Guard (chặn sớm TRƯỚC cả Idempotency Replay & kiểm tra số dư ví)
+    // 1.05 Personal User API Payment Pre-Flight Guard (blocks early BEFORE Idempotency Replay & balance check)
     const preflightPayGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
@@ -184,7 +184,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 1.1 Idempotency Pre-check: Nếu đơn hàng đã được tạo thành công với key này, trả lại ngay lập tức
+    // 1.1 Idempotency Pre-check: if an order was already completed with this key, return it immediately
     const existingOrder = await env.DB.prepare(
       'SELECT * FROM orders WHERE member_id = ? AND idempotency_key = ? LIMIT 1'
     ).bind(member.id, idempotencyKey).first<any>();
@@ -210,7 +210,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         product_id: existingOrder.product_id,
         productTitle: existingOrder.product_title,
         product_title: existingOrder.product_title,
-        game_name: existingOrder.product_id.startsWith('ut_') ? 'Tiện Ích' : 'Game',
+        game_name: existingOrder.product_id.startsWith('ut_') ? 'Utilities' : 'Game',
         amount: existingOrder.total_amount,
         quantity: existingOrder.quantity,
         unit_price: existingOrder.unit_price,
@@ -227,7 +227,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           isIdempotentReplay: true,
-          message: `Đơn hàng đã được thanh toán thành công trước đó (Idempotent replay).`,
+          message: `Order was already paid previously (Idempotent replay).`,
           order: returnedOrder,
           deliveredCodes,
           newBalance: canExposeBalance ? Number(member.balance) || 0 : null,
@@ -277,14 +277,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!product) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.' }),
+        JSON.stringify({ success: false, message: 'Product does not exist or has been discontinued.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (product.is_active === 0) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Sản phẩm hiện đang tạm ngừng bán.' }),
+        JSON.stringify({ success: false, message: 'Product is currently paused.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -292,7 +292,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const reqVariantId = body?.variantId || body?.variant_id || body?.variantInfo?.id || null;
     const reqVariantName = body?.variantName || body?.variant_name || body?.variantInfo?.name || '';
 
-    // 1.9. Xác thực biến thể product_variants (nếu sản phẩm có danh sách biến thể đang kích hoạt)
+    // 1.9. Validate product_variants (if product has active variants)
     const variantsRes = await env.DB
       .prepare('SELECT id, variant_name, price, stock_quantity FROM product_variants WHERE product_id = ? AND is_active = 1')
       .bind(product.id)
@@ -312,7 +312,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'INVALID_VARIANT',
-            message: 'Vui lòng chọn phân loại sản phẩm (biến thể) hợp lệ.',
+            message: 'Please select a valid product variant.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -322,7 +322,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'VARIANT_OUT_OF_STOCK',
-            message: `Phân loại "${matchedVariant.variant_name}" hiện không đủ số lượng tồn kho.`,
+            message: `Variant "${matchedVariant.variant_name}" does not have enough stock.`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -333,12 +333,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // 2. Server-Authoritative Price Calculation
     const isEscalating = String(product.sale_mode || '').toLowerCase() === 'escalating';
 
-    // Chống lạm dụng: Hình thức Nâng Giá giới hạn số lượng = 1
+    // Anti-abuse: Escalating pricing limits quantity to 1
     if (isEscalating && qty > 1) {
       return new Response(
         JSON.stringify({
           success: false,
-          message: 'Hình thức mua Nâng Giá chỉ áp dụng tối đa số lượng 1 gói mỗi đơn hàng.',
+          message: 'Escalating pricing allows at most 1 package per order.',
           code: 'ESCALATING_SINGLE_QTY_ONLY',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -355,11 +355,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let isFirstPurchaseEligible = false;
 
     if (isEscalating) {
-      // 2.A. Gói Nâng Giá: Tính giá bậc thang theo số đơn COMPLETED trong D1, KHÔNG cộng dồn ưu đãi lần đầu 2.000 Core
+      // 2.A. Escalating package: compute tiered price from COMPLETED orders in D1, never stack with 2,000 Core first-purchase promo
       const epInfo = await getEscalatingPriceD1(env.DB, product);
       const serverCalculatedPrice = epInfo.current_calculated_price;
 
-      // Chống tăng giá bất ngờ (Anti-Slippage Guard): Nếu giá máy chủ tính ra cao hơn giá trình duyệt gửi kèm
+      // Anti-Slippage Guard: if server-calculated price exceeds browser-submitted price
       const clientExpectedPrice = expected_price ?? client_displayed_price;
       if (
         typeof clientExpectedPrice === 'number' &&
@@ -373,7 +373,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             old_price: clientExpectedPrice,
             new_price: serverCalculatedPrice,
             completed_count: epInfo.completed_count,
-            message: `Giá gói vừa tăng lên ${serverCalculatedPrice.toLocaleString('vi-VN')} Core (đã có người mua trước bạn). Bạn có muốn mua với giá mới không?`,
+            message: `Package price just increased to ${serverCalculatedPrice.toLocaleString('en-US')} Core (another buyer purchased ahead of you). Do you want to proceed at the new price?`,
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -385,7 +385,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       effectiveUnitPrice = serverCalculatedPrice;
       priceRule = 'escalating';
     } else {
-      // 2.B. Gói Bình Thường: Kiểm tra chiến dịch Ưu đãi mua lần đầu (First Purchase Offer theo từng gói)
+      // 2.B. Standard package: check per-package First-Purchase Offer
       const baseUnitPrice = Math.max(0, Number(product.current_price) || 0);
       const fpConfig = await getFirstPurchaseConfigD1(env.DB);
       const perProductOffer = getProductFirstPurchaseOffer(product, fpConfig);
@@ -396,7 +396,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         (perProductOffer.max_original_price === null || baseUnitPrice <= perProductOffer.max_original_price) &&
         (!fpConfig.require_verified_email || isMemberEmailVerified(member))
       ) {
-        // Đếm số đơn đang giữ suất / đã thanh toán của tài khoản này cho đúng gói này (sau lần reset gần nhất)
+        // Count active reserved / paid orders by this member for this exact package (since last reset)
         const pastOrdersRow = await env.DB.prepare(`
           SELECT COUNT(*) as cnt FROM orders 
           WHERE (member_id = ? OR buyer_email = ?) 
@@ -427,7 +427,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       effectiveUnitPrice = isFirstPurchaseEligible ? offerUnitPrice : baseUnitPrice;
     }
 
-    // 2.6 Kiểm tra Mã Giảm Giá Sàn (nếu khách hàng truyền voucherCode) - ngưỡng tối thiểu tính trên GIÁ GỐC trước giảm
+    // 2.6 Validate Platform Voucher (if voucherCode provided) - minimum threshold evaluated on pre-discount subtotal
     const requestedVoucherCode = String(body?.voucherCode || body?.voucher_code || '').trim().toUpperCase();
     let appliedPlatformVoucher: any = null;
     let platformVoucherDiscount = 0;
@@ -437,7 +437,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'VOUCHER_STACKING_NOT_ALLOWED',
-            message: 'Không thể áp dụng đồng thời mã giảm giá sàn cho sản phẩm Nâng Giá hoặc Mua Lần Đầu.',
+            message: 'Platform vouchers cannot be combined with Escalating Pricing or First-Purchase offers.',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -453,7 +453,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            message: vCheck.error || `Mã giảm giá "${requestedVoucherCode}" không hợp lệ.`,
+            message: vCheck.error || `Voucher "${requestedVoucherCode}" is invalid.`,
             code: 'INVALID_VOUCHER',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -493,7 +493,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             code: 'MISSING_PHYSICAL_SHIPPING_INFO',
             message:
-              'Đơn hàng vật lý yêu cầu đầy đủ họ tên người nhận, số điện thoại di động VN hợp lệ và địa chỉ nhận hàng chi tiết (>= 6 ký tự).',
+              'Physical orders require full recipient name, a valid mobile phone number, and a detailed shipping address (>= 6 characters).',
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -521,7 +521,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       pricePaidTotal += resolvedShippingFee;
     }
 
-    // 2.95 Dry-run Quota Check TRƯỚC kiểm tra số dư ví (chống oracle 400 vs 403 dò số dư)
+    // 2.95 Dry-run Quota Check BEFORE wallet balance check (prevents 400 vs 403 balance probing oracle)
     const dryRunPayGuard = await enforceUserApiPaymentGuard(env.DB, callerAuth, {
       action: 'wallet_pay',
       requireAutoApprove: true,
@@ -540,7 +540,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // 3. Pre-flight Stock check (chạy TRƯỚC kiểm tra số dư ví để chống oracle dò số dư qua hàng hết kho)
+    // 3. Pre-flight Stock check (runs BEFORE wallet balance check to prevent out-of-stock balance probing oracle)
     const prodSku = String(product.sku || product.id || '').trim();
     let availableStock = 0;
 
@@ -552,8 +552,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             message:
               availableStock === 0
-                ? 'Sản phẩm vật lý tạm thời hết hàng trong kho.'
-                : `Số lượng hàng trong kho không đủ (chỉ còn ${availableStock} sản phẩm).`,
+                ? 'Physical product is temporarily out of stock.'
+                : `Insufficient stock available (only ${availableStock} item(s) left).`,
             code: 'OUT_OF_STOCK',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -572,8 +572,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             message: availableStock === 0
-              ? 'Sản phẩm tạm thời hết hàng trong kho. Vui lòng liên hệ Admin nạp thêm mã.'
-              : `Số lượng mã trong kho không đủ. Bạn chọn mua ${qty} mã nhưng kho chỉ còn ${availableStock} mã khả dụng.`,
+              ? 'Product is temporarily out of stock. Please contact Admin to restock codes.'
+              : `Insufficient code stock. You requested ${qty} code(s) but only ${availableStock} available.`,
             code: 'OUT_OF_STOCK',
           }),
           { status: 400, headers: CORS_HEADERS }
@@ -581,15 +581,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // 4. Pre-flight Balance check (ẩn số dư tuyệt đối nếu khóa API không có quyền wallet_view)
+    // 4. Pre-flight Balance check (hide exact balance if API key lacks wallet_view permission)
     const currentBalance = Number(member.balance) || 0;
     if (currentBalance < finalTotalAmount) {
       return new Response(
         JSON.stringify({
           success: false,
           message: canExposeBalance
-            ? `Số dư ví không đủ. Cần ${finalTotalAmount.toLocaleString('vi-VN')} Core nhưng số dư hiện tại là ${currentBalance.toLocaleString('vi-VN')} Core. Vui lòng nạp thêm tiền vào ví.`
-            : 'Số dư ví không đủ để thanh toán đơn hàng này. Vui lòng nạp thêm tiền vào ví.',
+            ? `Insufficient wallet balance. Need ${finalTotalAmount.toLocaleString('en-US')} Core but current balance is ${currentBalance.toLocaleString('en-US')} Core. Please top up your wallet.`
+            : 'Insufficient wallet balance to pay for this order. Please top up your wallet.',
           code: 'INSUFFICIENT_BALANCE',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -629,7 +629,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const newOrderId = (isPhysicalOrder ? 'ORD-PHY-' : isUtility ? 'UTL-' : 'ORD-') + Date.now() + '-' + randSuffix;
     const newTxId = 'tx_' + Date.now() + '_' + randSuffix;
     const effectiveTitleForOrder =
-      product.title || product.name || productTitle || 'Sản phẩm';
+      product.title || product.name || productTitle || 'Product';
 
     let claimedVoucherPreOrder = false;
     if (appliedPlatformVoucher && platformVoucherDiscount > 0) {
@@ -647,7 +647,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             code: 'VOUCHER_CLAIM_CONFLICT',
-            message: claimRes.error || 'Không thể giữ lượt sử dụng mã giảm giá sàn.',
+            message: claimRes.error || 'Unable to reserve platform voucher redemption slot.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
@@ -710,7 +710,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          message: d1Result.error || 'Giao dịch không thành công.',
+          message: d1Result.error || 'Transaction failed.',
           code: d1Result.code || 'DB_ERROR',
         }),
         { status: 400, headers: CORS_HEADERS }
@@ -736,7 +736,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         product_id: existingOrder.product_id,
         productTitle: existingOrder.product_title,
         product_title: existingOrder.product_title,
-        game_name: isUtility ? `Tiện Ích • ${product.category_label || product.category || 'Dịch Vụ'}` : (product.game_name || 'Game'),
+        game_name: isUtility ? `Utilities • ${product.category_label || product.category || 'Services'}` : (product.game_name || 'Game'),
         amount: existingOrder.total_amount,
         quantity: existingOrder.quantity,
         unit_price: existingOrder.unit_price,
@@ -757,7 +757,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           isIdempotentReplay: true,
-          message: `Đơn hàng đã được thanh toán trước đó (Idempotent replay).`,
+          message: `Order was already paid previously (Idempotent replay).`,
           order: returnedOrder,
           deliveredCodes: replayCodesList,
           newBalance: canExposeBalance ? currentBalance : null,
@@ -786,7 +786,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           platformDiscountCore: platformVoucherDiscount,
           grossAmountCore: originalPriceTotal,
           netAmountCore: finalTotalAmount,
-          note: `Trợ giá Mã Sàn ${appliedPlatformVoucher.code} (Ví Core) cho đơn ${newOrderId}`,
+          note: `Platform voucher subsidy ${appliedPlatformVoucher.code} (Core Wallet) for order ${newOrderId}`,
         });
       } catch (vErr: any) {
         console.warn('[OrdersCreate] Platform voucher ledger warning:', vErr?.message);
@@ -817,14 +817,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const buyEvt = {
           id: `evt_order_${newOrderId}_${Date.now()}`,
           type: 'BUY_PRODUCT',
-          title: isUtility ? 'Đơn hàng tiện ích' : 'Mua hàng thành công',
+          title: isUtility ? 'Utility order' : 'Purchase successful',
           productId: product.id,
           productName: product.title,
           productPrice: finalTotalAmount,
           itemType: isUtility ? 'utility' : 'store',
           userName: buyerDisplayName,
-          message: `${buyerDisplayName} vừa mua thành công ${qty > 1 ? `${qty}x ` : ''}${product.title}`,
-          timeAgo: 'vừa xong',
+          message: `${buyerDisplayName} just purchased ${qty > 1 ? `${qty}x ` : ''}${product.title}`,
+          timeAgo: 'just now',
           timestamp: Date.now(),
           scheduledFireTime: Date.now(),
           isRealUser: true,
@@ -879,9 +879,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       productTitle: effectiveTitleForOrder,
       product_title: effectiveTitleForOrder,
       game_name: isPhysicalOrder
-        ? (product.brand || product.industry || 'Hàng Vật Lý')
+        ? (product.brand || product.industry || 'Physical Goods')
         : isUtility
-          ? `Tiện Ích • ${product.category_label || product.category || 'Dịch Vụ'}`
+          ? `Utilities • ${product.category_label || product.category || 'Services'}`
           : (product.game_name || 'Game'),
       amount: finalTotalAmount,
       quantity: qty,
@@ -891,7 +891,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       discount_type: d1Result.order?.discount_type ?? discountType,
       discount_amount: d1Result.order?.discount_amount ?? discountAmount,
       price_rule: d1Result.order?.price_rule ?? priceRule,
-      code_content: isPhysicalOrder ? 'Hàng vật lý - Đang chờ tạo vận đơn' : deliveredContent,
+      code_content: isPhysicalOrder ? 'Physical goods - Awaiting shipment creation' : deliveredContent,
       code_items: deliveredCodesList,
       deliveredCodes: deliveredCodesList,
       status: isPhysicalOrder ? 'pending' : 'completed',
@@ -914,8 +914,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: isPhysicalOrder
-          ? 'Đặt hàng vật lý thành công! Đơn hàng đang chờ tạo vận đơn chính thức.'
-          : `Thanh toán thành công ${qty} mã! Đã xuất kho và bàn giao tức thì.`,
+          ? 'Physical order placed successfully! Awaiting official shipment creation.'
+          : `Paid successfully for ${qty} code(s)! Dispatched and delivered immediately.`,
         order: returnedOrder,
         deliveredCodes: deliveredCodesList,
         newBalance: canExposeBalance ? finalBalance : null,
@@ -935,7 +935,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: false,
-        message: err?.message || 'Lỗi xử lý đơn hàng trên máy chủ.',
+        message: err?.message || 'Server error processing order.',
       }),
       { status: 500, headers: CORS_HEADERS }
     );

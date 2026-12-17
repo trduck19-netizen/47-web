@@ -173,7 +173,7 @@ async function ensureHoldLedgersForParentOwned(
         type: 'HOLD',
         amountCore: Number(co.price_core || 0),
         actor: 'PAY_CORE_REAPER',
-        reason: `Reaper đối soát HOLD đơn hàng ${co.order_code || co.id}`,
+        reason: `Reaper reconciled HOLD for order ${co.order_code || co.id}`,
       });
     }
     const fin: any = await db
@@ -441,7 +441,7 @@ export async function reapOrphanPayCoreAndSoldCodes(
               amount: amountToRefund,
               balanceBefore: balBefore,
               balanceAfter: balAfter,
-              description: `Reaper hoàn tiền tự động do sự cố giao đơn đa gian hàng (${parentOrderId})`,
+              description: `Reaper automatic refund due to multi-store order fulfillment failure (${parentOrderId})`,
               createdAt: nowIso,
             });
             if (txStmt) stmts.push(txStmt);

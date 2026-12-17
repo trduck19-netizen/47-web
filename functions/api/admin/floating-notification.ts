@@ -18,7 +18,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 503, headers: NO_STORE_HEADERS }
       );
     }
@@ -28,7 +28,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         JSON.stringify({
           success: false,
           code: auth.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
-          message: auth.error || 'Yêu cầu quyền FLOATING_NOTIFICATIONS_MANAGE.',
+          message: auth.error || 'FLOATING_NOTIFICATIONS_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: NO_STORE_HEADERS }
       );
@@ -64,7 +64,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi đọc cấu hình thông báo nổi.' }),
+      JSON.stringify({ success: false, message: err?.message || 'Failed to read floating notification configuration.' }),
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }
@@ -78,7 +78,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 503, headers: NO_STORE_HEADERS }
       );
     }
@@ -88,7 +88,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
         JSON.stringify({
           success: false,
           code: auth.statusCode === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
-          message: auth.error || 'Yêu cầu quyền FLOATING_NOTIFICATIONS_MANAGE.',
+          message: auth.error || 'FLOATING_NOTIFICATIONS_MANAGE permission required.',
         }),
         { status: auth.statusCode || 401, headers: NO_STORE_HEADERS }
       );
@@ -98,7 +98,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
     const inputConfig = body?.config && typeof body.config === 'object' ? body.config : body;
     if (!inputConfig || typeof inputConfig !== 'object' || Array.isArray(inputConfig)) {
       return new Response(
-        JSON.stringify({ success: false, code: 'INVALID_PAYLOAD', message: 'Payload cấu hình thông báo nổi không hợp lệ.' }),
+        JSON.stringify({ success: false, code: 'INVALID_PAYLOAD', message: 'Invalid floating notification configuration payload.' }),
         { status: 400, headers: NO_STORE_HEADERS }
       );
     }
@@ -115,7 +115,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
         if (Array.isArray(parsed)) items = parsed;
       } catch {
         return new Response(
-          JSON.stringify({ success: false, code: 'CORRUPT_CONTENT_STORE', message: 'Dữ liệu wcg_admin_content_v4 không hợp lệ.' }),
+          JSON.stringify({ success: false, code: 'CORRUPT_CONTENT_STORE', message: 'Invalid wcg_admin_content_v4 data.' }),
           { status: 500, headers: NO_STORE_HEADERS }
         );
       }
@@ -163,7 +163,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi lưu cấu hình thông báo nổi.' }),
+      JSON.stringify({ success: false, message: err?.message || 'Failed to save floating notification configuration.' }),
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

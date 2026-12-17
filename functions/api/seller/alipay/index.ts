@@ -85,7 +85,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store authentication required.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -126,7 +126,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải cấu hình Alipay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store Alipay configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -145,7 +145,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           ...(storeAuth.code ? { code: storeAuth.code } : {}),
-          error: storeAuth.error || 'Chỉ chủ gian hàng mới được cấu hình cổng Alipay.',
+          error: storeAuth.error || 'Only the store owner can configure the Alipay gateway.',
         }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
@@ -156,7 +156,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'Thay đổi cấu hình cổng Alipay bắt buộc dùng phiên đăng nhập Web tương tác.',
+          error: 'Changing Alipay gateway settings requires an interactive web login session.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -167,7 +167,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'USER_API_KEY_FORBIDDEN',
-          error: 'Khóa API cá nhân không được phép thay đổi cấu hình cổng Alipay. Vui lòng thao tác trên Web.',
+          error: 'Personal API keys are not permitted to modify Alipay gateway settings. Please use the web portal.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -206,7 +206,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'SELLER_PAYOUT_RISK_BLOCKED',
-          error: 'Gian hàng đang bị chặn rủi ro hoặc khóa gian lận, không thể thay đổi cấu hình cổng Alipay.',
+          error: 'Store is risk-blocked or fraud-banned and cannot modify Alipay gateway settings.',
           error_en: 'Seller payout gateway changes are blocked due to fraud ban or BLOCKED risk tier.',
         }),
         { status: 403, headers: CORS_HEADERS }
@@ -218,7 +218,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: expCheck.code || 'SELLER_TRIAL_EXPIRED',
-          error: expCheck.error || 'Gian hàng đã hết hạn sử dụng. Vui lòng gia hạn để cấu hình Alipay.',
+          error: expCheck.error || 'Store subscription has expired. Please renew to configure Alipay.',
           error_en: expCheck.error_en,
         }),
         { status: expCheck.httpStatus || 403, headers: CORS_HEADERS }
@@ -226,7 +226,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     }
     if (storeAuth.seller.status === 'SUSPENDED' || storeAuth.seller.status === 'REJECTED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Gian hàng đang bị khóa hoặc bị từ chối.' }),
+        JSON.stringify({ success: false, error: 'Store is suspended or rejected.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -286,7 +286,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       if (providerMode === 'STRIPE_ALIPAY') {
         if (rawPrivateKey.length < 8) {
           return new Response(
-            JSON.stringify({ success: false, error: 'Stripe Secret Key quá ngắn (tối thiểu 8 ký tự).' }),
+            JSON.stringify({ success: false, error: 'Stripe Secret Key is too short (minimum 8 characters).' }),
             { status: 400, headers: CORS_HEADERS }
           );
         }
@@ -315,7 +315,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     if (rawWebhookSecret) {
       if (rawWebhookSecret.length < 8) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Webhook Signing Secret quá ngắn (tối thiểu 8 ký tự).' }),
+          JSON.stringify({ success: false, error: 'Webhook Signing Secret is too short (minimum 8 characters).' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -330,7 +330,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           return new Response(
             JSON.stringify({
               success: false,
-              error: 'Stripe Alipay yêu cầu đầy đủ Stripe Secret Key và Webhook Signing Secret trước khi bật.',
+              error: 'Stripe Alipay requires both Stripe Secret Key and Webhook Signing Secret before enabling.',
             }),
             { status: 400, headers: CORS_HEADERS }
           );
@@ -339,7 +339,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         return new Response(
           JSON.stringify({
             success: false,
-            error: `Chế độ ${providerMode} yêu cầu đầy đủ App ID / Client ID, Merchant Private Key (PKCS#8) và Alipay Public Key (SPKI).`,
+            error: `Mode ${providerMode} requires App ID / Client ID, Merchant Private Key (PKCS#8), and Alipay Public Key (SPKI).`,
           }),
           { status: 400, headers: CORS_HEADERS }
         );
@@ -429,7 +429,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Đã lưu cấu hình Cổng Alipay cho gian hàng.',
+        message: 'Alipay gateway configuration saved for the store.',
         config: serializeAlipayConfig(updatedCfg || null, sellerId, true),
         webhook_url: buildWebhookUrl(request, sellerId),
         eligibility: evaluateSellerAlipayEligibility({
@@ -448,7 +448,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi lưu cấu hình Alipay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to save Alipay configuration.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

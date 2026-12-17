@@ -14,7 +14,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -22,7 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const memberCheck = await verifyMemberAuth(request, env);
     if (!memberCheck.authorized || !memberCheck.member) {
       return new Response(
-        JSON.stringify({ success: false, message: memberCheck.error || 'Vui lòng đăng nhập.' }),
+        JSON.stringify({ success: false, message: memberCheck.error || 'Please sign in.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -57,7 +57,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi lấy danh sách hồ sơ.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading submissions list.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

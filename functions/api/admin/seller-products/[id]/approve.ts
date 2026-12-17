@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-// POST: Duyệt sản phẩm gian hàng -> APPROVED (§5.3)
+// POST: Approve seller product -> APPROVED (§5.3)
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -29,7 +29,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -42,7 +42,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!prod) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy sản phẩm.' }),
+        JSON.stringify({ success: false, error: 'Product not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -80,14 +80,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã duyệt sản phẩm "${prod.name}" thành công. Sản phẩm hiện đã sẵn sàng mở bán.`,
+        message: `Approved product "${prod.name}" successfully. Product is now live for sale.`,
         status: 'APPROVED',
       }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Internal server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

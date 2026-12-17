@@ -21,7 +21,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/admin/marketing/trigger
- * Kích hoạt phát tức thì một thông báo tiếp thị (Broadcast Marketing Event)
+ * Immediately trigger a broadcast marketing notification event
  * Body: { type: 'BUY_PRODUCT' | 'CLAIM_GIVEAWAY' | 'COPY_CODE' | 'RESTOCK_PRODUCT'; productId?: string; productName?: string; userName?: string; amount?: number }
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
@@ -38,7 +38,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETING_FULL');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: Yêu cầu quyền MARKETING_FULL, STORE_FULL hoặc ADMIN_FULL.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Unauthorized: MARKETING_FULL, STORE_FULL, or ADMIN_FULL permission required.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       body = await request.json();
     } catch {
       return new Response(
-        JSON.stringify({ success: false, error: 'Body JSON không hợp lệ' }),
+        JSON.stringify({ success: false, error: 'Invalid JSON body' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -60,11 +60,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const productId = body.productId ? String(body.productId).trim() : null;
     const now = new Date().toISOString();
 
-    // Ghi sự kiện vào wcg_virtual_events theo đúng schema D1 thật
-    const itemName = String(body.productName || 'Vật phẩm game').slice(0, 180);
+    // Write event into wcg_virtual_events matching production D1 schema
+    const itemName = String(body.productName || 'Game Item').slice(0, 180);
     const amount = Math.max(1, Math.round(Number(body.amount || 1)));
     const detailsJson = JSON.stringify({
-      userName: body.userName || 'Người chơi ẩn danh',
+      userName: body.userName || 'Anonymous Player',
       productName: itemName,
       amount,
       source: 'ADMIN_REMOTE_TRIGGER',
@@ -92,7 +92,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Đã kích hoạt sự kiện tiếp thị "${type}" thành công.`,
+        message: `Triggered marketing event "${type}" successfully.`,
         eventId,
         type,
         productId,
@@ -102,7 +102,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err.message || 'Lỗi kích hoạt sự kiện tiếp thị' }),
+      JSON.stringify({ success: false, error: err.message || 'Failed to trigger marketing event' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

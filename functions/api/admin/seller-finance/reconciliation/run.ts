@@ -26,7 +26,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, error: 'D1 Database chưa sẵn sàng.' }),
+        JSON.stringify({ success: false, error: 'D1 Database is not ready.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -35,7 +35,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyAdminAuth(request, env as any, 'MARKETPLACE_FINANCE_MANAGE');
     if (!auth.authorized) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Yêu cầu quyền Quản trị viên (MARKETPLACE_MANAGE).' }),
+        JSON.stringify({ success: false, error: auth.error || 'Administrator permission required (MARKETPLACE_MANAGE).' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -65,8 +65,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       JSON.stringify({
         success: true,
         message: result.status === 'COMPLETED'
-          ? `Đối soát ngày ${result.runDate} thành công: 100% dữ liệu 3 nguồn khớp chuẩn xác!`
-          : `Đối soát ngày ${result.runDate} hoàn tất với ${result.exceptionCount} ngoại lệ cần kiểm tra.`,
+          ? `Reconciliation for ${result.runDate} succeeded: 100% match across all 3 data sources!`
+          : `Reconciliation for ${result.runDate} completed with ${result.exceptionCount} exceptions to review.`,
         result,
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -74,7 +74,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   } catch (err: any) {
     console.error('[runReconciliationManual error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi hệ thống khi chạy đối soát.' }),
+      JSON.stringify({ success: false, error: err?.message || 'System error while running reconciliation.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

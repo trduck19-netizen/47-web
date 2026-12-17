@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * POST /api/admin/automation/test
- * Kích hoạt kiểm tra kết nối trực tiếp (Live Ping) hoặc kiểm tra cấu hình (Config Check) với timeout 6 giây
+ * Trigger a Live Ping connectivity check or Config Check with a 6-second timeout
  */
 async function readSystemSettingJson(db: D1Database, key: string): Promise<any> {
   try {
@@ -50,7 +50,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -67,7 +67,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
     if (!authCheck.authorized) {
       return new Response(
-        JSON.stringify({ success: false, message: authCheck.error || 'Yêu cầu quyền quản trị Automation Center.' }),
+        JSON.stringify({ success: false, message: authCheck.error || 'Automation Center administrator permission required.' }),
         { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
       );
     }
@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!serviceId) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Vui lòng chỉ định serviceId cần kiểm tra.' }),
+        JSON.stringify({ success: false, message: 'Please specify the serviceId to test.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -93,14 +93,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: true,
             latencyMs,
-            message: `Kết nối CSDL Cloudflare D1 phản hồi thực tế trong ${latencyMs}ms (${count?.count || 0} bảng).`,
+            message: `Cloudflare D1 database responded live in ${latencyMs}ms (${count?.count || 0} tables).`,
             details: { tables: count?.count || 0 },
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       } catch (err: any) {
         return new Response(
-          JSON.stringify({ success: false, latencyMs: Date.now() - t0, message: `Lỗi kết nối D1: ${err.message}` }),
+          JSON.stringify({ success: false, latencyMs: Date.now() - t0, message: `D1 connection error: ${err.message}` }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
@@ -118,7 +118,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               latencyMs: Date.now() - t0,
-              message: 'SePay API Key không hợp lệ hoặc là khóa mẫu (dummy/placeholder). Vui lòng nhập khóa thật từ my.sepay.vn.',
+              message: 'Invalid or placeholder SePay API Key. Please enter a real key from my.sepay.vn.',
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -135,7 +135,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               latencyMs: Date.now() - t0,
-              message: 'Chưa cấu hình SePay API Key hợp lệ trong hệ thống.',
+              message: 'No valid SePay API Key is configured in the system.',
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -143,7 +143,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         key = savedCandidate;
       }
 
-      // Ping SePay API với timeout 6 giây (chỉ kiểm tra, KHÔNG tự ý ghi đè system_settings['wcg_admin_sepay_v4'])
+      // Ping SePay API with 6s timeout (read-only check; DO NOT overwrite system_settings['wcg_admin_sepay_v4'])
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
@@ -159,7 +159,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: true,
               latencyMs,
-              message: `Kết nối SePay Gateway thành công (${latencyMs}ms). Khóa API hợp lệ!`,
+              message: `Connected to SePay Gateway successfully (${latencyMs}ms). API key is valid!`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -168,7 +168,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               latencyMs,
-              message: `SePay phản hồi mã lỗi HTTP ${pingRes.status}. Vui lòng kiểm tra lại API Key.`,
+              message: `SePay returned HTTP ${pingRes.status}. Please verify your API Key.`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -179,14 +179,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: `Không thể kết nối máy chủ SePay: ${err.name === 'AbortError' ? 'Hết thời gian chờ (Timeout 6s)' : err.message}`,
+            message: `Unable to connect to SePay server: ${err.name === 'AbortError' ? 'Request timed out (6s)' : err.message}`,
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
     }
 
-    // 3. Telegram Bot Test (ưu tiên wcg_telegram_config_v1 -> telegram_settings_v1 -> env.TELEGRAM_BOT_TOKEN)
+    // 3. Telegram Bot Test (priority: wcg_telegram_config_v1 -> telegram_settings_v1 -> env.TELEGRAM_BOT_TOKEN)
     if (serviceId === 'telegram') {
       const [ssotTele, legacyTele] = await Promise.all([
         readSystemSettingJson(env.DB, 'wcg_telegram_config_v1'),
@@ -206,7 +206,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: 'Chưa cấu hình Telegram Bot Token trong hệ thống.',
+            message: 'Telegram Bot Token is not configured in the system.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -227,7 +227,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: true,
               latencyMs,
-              message: `Kết nối Telegram Bot @${data.result?.username || 'Bot'} thành công (${latencyMs}ms)!`,
+              message: `Connected to Telegram Bot @${data.result?.username || 'Bot'} successfully (${latencyMs}ms)!`,
               details: data.result,
             }),
             { status: 200, headers: CORS_HEADERS }
@@ -237,7 +237,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               latencyMs,
-              message: `Telegram phản hồi: ${data?.description || 'Token không hợp lệ.'}`,
+              message: `Telegram responded: ${data?.description || 'Invalid token.'}`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -248,14 +248,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: `Không thể kết nối Telegram API: ${err.name === 'AbortError' ? 'Hết thời gian chờ (Timeout 6s)' : err.message}`,
+            message: `Unable to connect to Telegram API: ${err.name === 'AbortError' ? 'Request timed out (6s)' : err.message}`,
           }),
           { status: 200, headers: CORS_HEADERS }
         );
       }
     }
 
-    // 4. Resend Email Test (đọc D1 wcg_email_provider_config_v1 + env.RESEND_API_KEY & nhận diện sending-only key)
+    // 4. Resend Email Test (reads D1 wcg_email_provider_config_v1 + env.RESEND_API_KEY & detects sending-only key)
     if (serviceId === 'resend') {
       const emailCfg = await readSystemSettingJson(env.DB, 'wcg_email_provider_config_v1');
       const key = String(
@@ -270,7 +270,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: 'Chưa thiết lập Resend API Key trong cấu hình Email hoặc biến môi trường Cloudflare.',
+            message: 'Resend API Key is not set in Email config or Cloudflare environment variables.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -281,7 +281,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: 'RESEND_API_KEY không đúng định dạng chuẩn (bắt đầu bằng re_...).',
+            message: 'RESEND_API_KEY has an invalid format (must start with re_...).',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -308,8 +308,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               success: true,
               latencyMs,
               message: isSendingOnlyValid
-                ? `Xác thực Resend Email Service thành công (${latencyMs}ms — khóa Sending-Only hợp lệ)!`
-                : `Xác thực Resend Email Service thành công (${latencyMs}ms). Khóa API hợp lệ!`,
+                ? `Resend Email Service verified successfully (${latencyMs}ms — valid Sending-Only key)!`
+                : `Resend Email Service verified successfully (${latencyMs}ms). API key is valid!`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -318,7 +318,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             JSON.stringify({
               success: false,
               latencyMs,
-              message: `Resend báo lỗi HTTP ${pingRes.status}. Vui lòng kiểm tra lại API Key.`,
+              message: `Resend returned HTTP ${pingRes.status}. Please verify your API Key.`,
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -329,7 +329,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Date.now() - t0,
-            message: `Lỗi kết nối Resend API: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`,
+            message: `Resend API connection error: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`,
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -345,7 +345,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs: Math.max(1, Date.now() - t0),
-            message: 'Chưa thiết lập Token hãng vận chuyển (GHTK / GHN / Viettel Post) tại Quản Trị > Đơn Hàng hoặc Cloudflare Secrets.',
+            message: 'Shipping carrier token (GHTK / GHN / Viettel Post) is not configured in Admin > Orders or Cloudflare Secrets.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -381,7 +381,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs,
-            message: 'Kiểm tra cấu hình: Chưa thiết lập biến môi trường GOOGLE_CLIENT_ID.',
+            message: 'Config check: Environment variable GOOGLE_CLIENT_ID is not set.',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -392,7 +392,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             latencyMs,
-            message: 'Kiểm tra cấu hình: GOOGLE_CLIENT_ID không đúng định dạng (*.apps.googleusercontent.com).',
+            message: 'Config check: GOOGLE_CLIENT_ID has an invalid format (*.apps.googleusercontent.com).',
           }),
           { status: 200, headers: CORS_HEADERS }
         );
@@ -402,7 +402,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: true,
           latencyMs,
-          message: 'Kiểm tra cấu hình: Google OAuth Client ID đúng định dạng và sẵn sàng (Config Check).',
+          message: 'Config check: Google OAuth Client ID is properly formatted and ready.',
           details: { checkType: 'config_check', clientIdPrefix: clientId.slice(0, 12) + '...' },
         }),
         { status: 200, headers: CORS_HEADERS }
@@ -410,12 +410,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     return new Response(
-      JSON.stringify({ success: false, message: `Dịch vụ '${serviceId}' không hỗ trợ kiểm tra.` }),
+      JSON.stringify({ success: false, message: `Service '${serviceId}' does not support health checks.` }),
       { status: 400, headers: CORS_HEADERS }
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, message: err?.message || 'Lỗi kiểm tra dịch vụ.' }),
+      JSON.stringify({ success: false, message: err?.message || 'Failed to test service.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

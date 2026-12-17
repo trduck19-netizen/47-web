@@ -25,7 +25,7 @@ export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
 /**
- * Router Quản trị Cổng Crypto Gian Hàng (/api/admin/seller-crypto/*)
+ * Admin Seller Crypto Gateway Router (/api/admin/seller-crypto/*)
  */
 export async function handleAdminSellerCryptoRequest(
   context: { request: Request; env: Env },
@@ -42,7 +42,7 @@ export async function handleAdminSellerCryptoRequest(
       return new Response(
         JSON.stringify({
           success: false,
-          error: auth.error || 'Yêu cầu quyền Quản trị viên (SELLER_GATEWAYS_MANAGE).',
+          error: auth.error || 'Administrator permission required (SELLER_GATEWAYS_MANAGE).',
         }),
         { status: auth.statusCode || 401, headers: CORS_HEADERS }
       );
@@ -184,7 +184,7 @@ export async function handleAdminSellerCryptoRequest(
       return new Response(
         JSON.stringify({
           success: true,
-          message: 'Đã cập nhật chính sách Cổng Crypto & tỷ giá FX toàn sàn.',
+          message: 'Updated platform-wide Crypto Gateway policy & FX rates.',
           policy: {
             direct_crypto_global_enabled: nextConfig.direct_crypto_global_enabled,
             crypto_estimated_fee_pct: nextConfig.crypto_estimated_fee_pct,
@@ -211,7 +211,7 @@ export async function handleAdminSellerCryptoRequest(
 
       if (!existing) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Gian hàng này chưa khởi tạo cấu hình Crypto riêng.' }),
+          JSON.stringify({ success: false, error: 'This store has not initialized a direct Crypto configuration.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -228,7 +228,7 @@ export async function handleAdminSellerCryptoRequest(
               updated_at = ?
           WHERE seller_id = ? AND COALESCE(admin_locked, 0) = 0
         `)
-          .bind(reason || 'Khóa khẩn cấp cổng Crypto bởi Quản trị viên', nowIso, targetSellerId)
+          .bind(reason || 'Emergency Crypto gateway lock by administrator', nowIso, targetSellerId)
           .run();
 
         const transitioned = Number(lockRes?.meta?.changes ?? lockRes?.changes ?? 0) > 0;
@@ -258,7 +258,7 @@ export async function handleAdminSellerCryptoRequest(
             entityId: targetSellerId,
             delta: -15,
             reasonCode: 'CRYPTO_ADMIN_LOCKED',
-            reasonText: reason ? `Khóa khẩn cấp cổng Direct Crypto: ${reason}` : 'Quản trị viên khóa khẩn cấp cổng Direct Crypto',
+            reasonText: reason ? `Emergency Direct Crypto gateway lock: ${reason}` : 'Administrator emergency locked Direct Crypto gateway',
             counterpartyId: '',
             refType: 'SELLER_CRYPTO',
             refId: targetSellerId,
@@ -296,8 +296,8 @@ export async function handleAdminSellerCryptoRequest(
         JSON.stringify({
           success: true,
           message: locked
-            ? `Đã khóa khẩn cấp cổng Crypto của gian hàng ${targetSellerId}.`
-            : `Đã mở khóa cổng Crypto cho gian hàng ${targetSellerId}.`,
+            ? `Emergency locked Crypto gateway for store ${targetSellerId}.`
+            : `Unlocked Crypto gateway for store ${targetSellerId}.`,
           seller_id: targetSellerId,
           admin_locked: locked,
           already_locked: locked ? duplicateLockSkipped : false,
@@ -310,7 +310,7 @@ export async function handleAdminSellerCryptoRequest(
     if (method === 'POST' && segments.length === 3 && segments[0] === 'transactions' && segments[2] === 'resolve') {
       const txId = decodeURIComponent(segments[1]);
       const body = (await request.json().catch(() => ({}))) as any;
-      const note = String(body.note || 'Quản trị viên xác nhận đã xử lý giao dịch Crypto').trim();
+      const note = String(body.note || 'Administrator confirmed Crypto transaction has been handled').trim();
 
       const txRow = await env.DB.prepare(
         'SELECT id, shop_id, gateway_trans_id, status FROM seller_crypto_transactions WHERE id = ? LIMIT 1'
@@ -319,7 +319,7 @@ export async function handleAdminSellerCryptoRequest(
         .first<any>();
       if (!txRow) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch Crypto.' }),
+          JSON.stringify({ success: false, error: 'Crypto transaction not found.' }),
           { status: 404, headers: CORS_HEADERS }
         );
       }
@@ -342,13 +342,13 @@ export async function handleAdminSellerCryptoRequest(
       }).catch(() => {});
 
       return new Response(
-        JSON.stringify({ success: true, message: 'Đã cập nhật trạng thái xử lý giao dịch Crypto.' }),
+        JSON.stringify({ success: true, message: 'Updated Crypto transaction resolution status.' }),
         { status: 200, headers: CORS_HEADERS }
       );
     }
 
     return new Response(
-      JSON.stringify({ success: false, error: 'Tuyến quản trị Crypto gian hàng không tồn tại.' }),
+      JSON.stringify({ success: false, error: 'Admin seller Crypto route not found.' }),
       { status: 404, headers: CORS_HEADERS }
     );
   } catch (err: any) {
@@ -359,7 +359,7 @@ export async function handleAdminSellerCryptoRequest(
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi máy chủ quản trị Crypto gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Admin seller Crypto server error.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

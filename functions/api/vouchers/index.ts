@@ -8,7 +8,7 @@ export const onRequestOptions: PagesFunction = async () => {
 
 /**
  * GET /api/vouchers
- * Lấy danh sách Mã Giảm Giá Sàn (Digital-First) — loại bỏ hoàn toàn mã vận chuyển cũ.
+ * List Platform Vouchers (Digital-First) — legacy shipping vouchers fully removed.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -16,7 +16,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -43,7 +43,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           JSON.stringify({
             success: false,
             error_code: status === 403 ? 'FORBIDDEN_ADMIN_SCOPE' : 'ADMIN_UNAUTHORIZED',
-            message: adminCheck.error || 'Yêu cầu quyền Quản trị viên (VOUCHERS_MANAGE).',
+            message: adminCheck.error || 'Administrator permission (VOUCHERS_MANAGE) is required.',
           }),
           {
             status,
@@ -57,7 +57,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const voucherType = url.searchParams.get('type') || '';
-    // Chỉ admin đã xác thực mới được xem voucher đã tắt (active_only=false) hoặc voucher lưu trữ (include_archived=true)
+    // Only authenticated admins may view disabled vouchers (active_only=false) or archived vouchers (include_archived=true)
     const activeOnly = isAdminAuthorized ? !requestedInactive : true;
     const includeArchived = isAdminAuthorized ? requestedArchived : false;
     const includeShopVouchers =
@@ -150,7 +150,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tải danh sách mã giảm giá sàn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error loading platform vouchers.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -158,7 +158,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
 /**
  * POST /api/vouchers
- * Thêm mới Mã Giảm Giá Sàn (lưu thẳng Cloudflare D1).
+ * Create a new Platform Voucher (stored directly in Cloudflare D1).
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -166,7 +166,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   try {
     if (!env.DB) {
       return new Response(
-        JSON.stringify({ success: false, message: 'D1 Database chưa được cấu hình.' }),
+        JSON.stringify({ success: false, message: 'D1 Database is not configured.' }),
         { status: 500, headers: CORS_HEADERS }
       );
     }
@@ -182,7 +182,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!isAuthorized) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Quyền truy cập bị từ chối (yêu cầu quyền VOUCHERS_FULL).' }),
+        JSON.stringify({ success: false, message: 'Access denied (VOUCHERS_FULL permission required).' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -191,7 +191,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const rawType = String(body.voucher_type || 'platform').toLowerCase().trim();
     if (!['platform', 'discount'].includes(rawType)) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Hệ thống chỉ hỗ trợ Mã Giảm Giá Sàn (platform/discount).' }),
+        JSON.stringify({ success: false, message: 'Only Platform Vouchers (platform/discount) are supported.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -203,7 +203,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const discountValue = Math.round(Number(body.discount_value) || 0);
     if (cleanCode.length < 2 || cleanCode.length > 32 || discountValue <= 0) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mã giảm giá (2–32 ký tự) và giá trị giảm (> 0) là bắt buộc.' }),
+        JSON.stringify({ success: false, message: 'Voucher code (2–32 characters) and discount value (> 0) are required.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -211,7 +211,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const discountType = String(body.discount_type || 'fixed').toLowerCase() === 'percent' ? 'percent' : 'fixed';
     if (discountType === 'percent' && discountValue > 90) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mức giảm theo % tối đa là 90%.' }),
+        JSON.stringify({ success: false, message: 'Maximum percentage discount is 90%.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -222,7 +222,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .first<any>();
     if (dup) {
       return new Response(
-        JSON.stringify({ success: false, message: `Mã "${cleanCode}" đã tồn tại trên hệ thống.` }),
+        JSON.stringify({ success: false, message: `Voucher code "${cleanCode}" already exists.` }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -280,14 +280,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Tạo mã giảm giá sàn thành công!',
+        message: 'Platform voucher created successfully!',
         data: created || { id, code: cleanCode },
       }),
       { status: 201, headers: CORS_HEADERS }
     );
   } catch (error: any) {
     return new Response(
-      JSON.stringify({ success: false, message: error?.message || 'Lỗi khi tạo mã giảm giá sàn.' }),
+      JSON.stringify({ success: false, message: error?.message || 'Error creating platform voucher.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

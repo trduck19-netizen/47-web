@@ -1,5 +1,5 @@
 /**
- * D1 Billing Guard & Kill Switch Service (Nhóm 2)
+ * D1 Billing Guard & Kill Switch Service (Group 2)
  *
  * Monitors Cloudflare account-wide D1 rowsRead usage via GraphQL Analytics API,
  * persists switch state in dedicated KV (`D1_GUARD_KV`), logs state transitions to D1
@@ -450,18 +450,18 @@ export function formatD1GuardAlertHtml(params: {
   reason: string;
 }): string {
   const titleMap: Record<string, string> = {
-    TRIPPED: '🚨 <b>[D1 KILL SWITCH BẬT / TRIPPED — 503]</b>',
-    MANUAL_ON: '🛑 <b>[D1 KILL SWITCH BẬT TAY / FORCE_ON — 503]</b>',
-    RECOVERED: '✅ <b>[D1 KILL SWITCH TỰ TẮT / RECOVERED]</b>',
-    MANUAL_OFF: '🟢 <b>[D1 KILL SWITCH TẮT TAY / FORCE_OFF]</b>',
-    WARN: '⚠️ <b>[CẢNH BÁO NGƯỠNG D1 ROWS READ]</b>',
+    TRIPPED: '🚨 <b>[D1 KILL SWITCH ACTIVATED / TRIPPED — 503]</b>',
+    MANUAL_ON: '🛑 <b>[D1 KILL SWITCH MANUAL ON / FORCE_ON — 503]</b>',
+    RECOVERED: '✅ <b>[D1 KILL SWITCH AUTO-RECOVERED]</b>',
+    MANUAL_OFF: '🟢 <b>[D1 KILL SWITCH MANUAL OFF / FORCE_OFF]</b>',
+    WARN: '⚠️ <b>[D1 ROWS READ THRESHOLD WARNING]</b>',
   };
   return `${titleMap[params.event] || titleMap.WARN}
-📊 <b>Rows read kỳ này:</b> <code>${params.rowsRead.toLocaleString('en-US')}</code>
-🎯 <b>Ngưỡng cảnh báo / ngắt:</b> <code>${params.warnThreshold.toLocaleString('en-US')}</code> / <code>${params.tripThreshold.toLocaleString('en-US')}</code>
-📅 <b>Chu kỳ từ (UTC):</b> <code>${params.periodStart}</code>
-🧭 <b>Lý do:</b> <code>${params.reason}</code>
-⏰ <b>Thời điểm (UTC):</b> <code>${params.checkedAt}</code>`;
+📊 <b>Rows read this period:</b> <code>${params.rowsRead.toLocaleString('en-US')}</code>
+🎯 <b>Warn / Trip threshold:</b> <code>${params.warnThreshold.toLocaleString('en-US')}</code> / <code>${params.tripThreshold.toLocaleString('en-US')}</code>
+📅 <b>Period start (UTC):</b> <code>${params.periodStart}</code>
+🧭 <b>Reason:</b> <code>${params.reason}</code>
+⏰ <b>Timestamp (UTC):</b> <code>${params.checkedAt}</code>`;
 }
 
 export async function recordD1GuardAuditLog(
@@ -1283,7 +1283,7 @@ export async function evaluateHealthMonitorTick(
   if (!allHealthy && consecutive_failures >= failureThreshold && !prevState.alert_sent) {
     alerted = true;
     alert_sent = true;
-    const msg = `🚨 <b>[CẢNH BÁO /api/health LỖI LIÊN TIẾP]</b>\n📉 <b>Số lần lỗi liên tiếp:</b> <code>${consecutive_failures}</code>\n🌐 <b>Trạng thái:</b> <code>${summary}</code>\n⏰ <b>Thời điểm (UTC):</b> <code>${nowIso}</code>`;
+    const msg = `🚨 <b>[ALERT: /api/health CONSECUTIVE FAILURES]</b>\n📉 <b>Consecutive failures:</b> <code>${consecutive_failures}</code>\n🌐 <b>Status:</b> <code>${summary}</code>\n⏰ <b>Timestamp (UTC):</b> <code>${nowIso}</code>`;
     telegram = await sendD1GuardTelegramAlert(env, msg, fetchImpl);
     await logAdminAudit(env.DB as any, {
       actorName: 'd1-billing-guard',
@@ -1298,7 +1298,7 @@ export async function evaluateHealthMonitorTick(
     recovered = true;
     alert_sent = false;
     consecutive_failures = 0;
-    const msg = `✅ <b>[/api/health ĐÃ PHỤC HỒI BÌNH THƯỜNG]</b>\n🌐 <b>Trạng thái:</b> <code>${summary}</code>\n⏰ <b>Thời điểm (UTC):</b> <code>${nowIso}</code>`;
+    const msg = `✅ <b>[/api/health RECOVERED TO HEALTHY]</b>\n🌐 <b>Status:</b> <code>${summary}</code>\n⏰ <b>Timestamp (UTC):</b> <code>${nowIso}</code>`;
     telegram = await sendD1GuardTelegramAlert(env, msg, fetchImpl);
     await logAdminAudit(env.DB as any, {
       actorName: 'd1-billing-guard',

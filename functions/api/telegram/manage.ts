@@ -1,14 +1,14 @@
 /**
  * Telegram Management Endpoint: POST /api/telegram/manage
- * Cổng điều hành nhóm Telegram bảo mật dành cho AI Agent (Muse) và Quản trị viên.
+ * Secure Telegram group management gateway for AI Agent (Muse) and Administrators.
  * 
- * Bảo mật & Ràng buộc:
- * 1. Yêu cầu khóa API mang scope TELEGRAM_FULL hoặc ADMIN_FULL / Master Secret.
- * 2. Token bot và ID nhóm chat lấy từ Cloudflare Env và D1 system_settings (SSOT).
- *    Tuyệt đối không nhận group_id tùy ý từ body để cô lập an toàn nhóm chat.
- *    (Hỗ trợ target: 'admin' đối với gửi/ghim/xóa tin test để kiểm chứng live an toàn không làm phiền nhóm thật).
- * 3. Mọi hành động đều ghi log đầy đủ vào bảng telegram_admin_log trong Cloudflare D1.
- * 4. Tuyệt đối không mở các quyền nguy hiểm: promoteChatMember, xóa nhóm, đổi/đọc token bot.
+ * Security & Constraints:
+ * 1. Requires API key with TELEGRAM_FULL or ADMIN_FULL scope / Master Secret.
+ * 2. Bot token and group chat ID are loaded from Cloudflare Env and D1 system_settings (SSOT).
+ *    Never accept arbitrary group_id from request body to enforce strict chat isolation.
+ *    (Supports target: 'admin' for send/pin/delete test messages for safe live verification without disturbing the live group).
+ * 3. Every action is logged to telegram_admin_log in Cloudflare D1.
+ * 4. Strictly blocks dangerous operations: promoteChatMember, delete group, change/read bot token.
  */
 
 import {
@@ -50,13 +50,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     });
   }
 
-  // 1. Xác thực bắt buộc bằng phiên Admin JWT hoặc khóa API mang scope TELEGRAM_FULL / ADMIN_FULL
+  // 1. Require Admin JWT session or API key with TELEGRAM_FULL / ADMIN_FULL scope
   const authCheck = await verifyAdminAuth(request, env as any, 'TELEGRAM_FULL');
   if (!authCheck.authorized) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: authCheck.error || 'Unauthorized: Yêu cầu phiên Quản trị viên hoặc khóa API mang scope TELEGRAM_FULL.',
+        error: authCheck.error || 'Unauthorized: Administrator session or API key with TELEGRAM_FULL scope is required.',
       }),
       { status: authCheck.statusCode || 401, headers: CORS_HEADERS }
     );
@@ -69,10 +69,10 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     authCheck.adminId ||
     'admin';
 
-  // 2. Bảo đảm schema D1 sẵn sàng (telegram_messages & telegram_admin_log)
+  // 2. Ensure D1 schema is ready (telegram_messages & telegram_admin_log)
   await ensureTelegramSchema(env.DB);
 
-  // 3. Đọc cấu hình kết nối Telegram có hiệu lực
+  // 3. Load effective Telegram connection configuration
   const effectiveConfig = await getEffectiveTelegramConfig(env);
   const botToken = (effectiveConfig.bot_token || '').trim();
   const defaultGroupId = (effectiveConfig.group_id || '').trim();
@@ -82,13 +82,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Telegram Bot Token chưa được cấu hình trên website.',
+        error: 'Telegram Bot Token is not configured on the platform.',
       }),
       { status: 503, headers: CORS_HEADERS }
     );
   }
 
-  // 4. Phân tích request body
+  // 4. Parse request body
   let body: any = {};
   try {
     body = await request.json();
@@ -102,13 +102,13 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
   const action = String(body.action || '').trim().toLowerCase();
   if (!action) {
     return new Response(
-      JSON.stringify({ success: false, error: 'Thiếu trường action trong yêu cầu.' }),
+      JSON.stringify({ success: false, error: 'Missing action field in request.' }),
       { status: 400, headers: CORS_HEADERS }
     );
   }
 
-  // Cách ly an toàn chat_id: Mặc định luôn là defaultGroupId.
-  // Cho phép target === 'admin' đối với send_message / delete_message / pin_message / unpin_message để kiểm chứng an toàn.
+  // Strict chat_id isolation: always defaults to defaultGroupId.
+  // Allow target === 'admin' for send_message / delete_message / pin_message / unpin_message for safe testing.
   const isTargetAdmin = body.target === 'admin' && Boolean(adminChatId);
   const targetChatId = isTargetAdmin ? adminChatId : defaultGroupId;
 
@@ -116,19 +116,19 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     return new Response(
       JSON.stringify({
         success: false,
-        error: 'Chưa cấu hình Telegram Group ID trên website.',
+        error: 'Telegram Group ID is not configured on the platform.',
       }),
       { status: 503, headers: CORS_HEADERS }
     );
   }
 
   // -------------------------------------------------------------
-  // XỬ LÝ TỪNG ACTION VÀ GHI LOG AUDIT
+  // PROCESS EACH ACTION AND RECORD AUDIT LOG
   // -------------------------------------------------------------
 
   try {
     // -----------------------------------------------------------
-    // NHÓM 1: ĐỌC TRẠNG THÁI
+    // GROUP 1: READ STATE
     // -----------------------------------------------------------
 
     // Action 1: get_chat
@@ -149,7 +149,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         );
       }
 
-      // Lấy thêm số lượng thành viên
+      // Also fetch member count
       const countRes = await callTelegramBotApi(botToken, 'getChatMemberCount', { chat_id: targetChatId });
       const memberCount = countRes.ok ? countRes.result : null;
 
@@ -226,7 +226,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       );
     }
 
-    // Action 3: get_recent_messages (Đọc từ D1 telegram_messages)
+    // Action 3: get_recent_messages (Read from D1 telegram_messages)
     if (action === 'get_recent_messages') {
       const limit = Math.min(Math.max(Number(body.limit) || 30, 1), 100);
       const offset = Math.max(Number(body.offset) || 0, 0);
@@ -249,7 +249,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const rowsRes: any = await env.DB.prepare(query).bind(...params).all();
       const messages = rowsRes?.results || [];
 
-      // Tổng số tin nhắn đã lưu
+      // Total stored message count
       const countRes: any = await env.DB.prepare('SELECT COUNT(*) as total FROM telegram_messages').first();
       const totalMessages = countRes?.total || 0;
 
@@ -275,7 +275,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
 
     // -----------------------------------------------------------
-    // NHÓM 2: GỬI, XÓA & GHIM TIN NHẮN
+    // GROUP 2: SEND, DELETE & PIN MESSAGES
     // -----------------------------------------------------------
 
     // Action 4: send_message
@@ -283,7 +283,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const text = String(body.text || body.content || body.message || '').trim();
       if (!text) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Nội dung tin nhắn (text) không được để trống.' }),
+          JSON.stringify({ success: false, error: 'Message text must not be empty.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -342,12 +342,12 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const messageId = body.message_id || body.message_ids;
       if (!messageId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu trường message_id.' }),
+          JSON.stringify({ success: false, error: 'Missing message_id field.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
 
-      // Hỗ trợ xóa danh sách mảng message_ids hoặc 1 message_id
+      // Supports deleting an array of message_ids or a single message_id
       const idList = Array.isArray(messageId) ? messageId : [messageId];
       const deletedIds: number[] = [];
       const failedIds: { id: any; error: string }[] = [];
@@ -393,7 +393,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const messageId = Number(body.message_id);
       if (!messageId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu trường message_id hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Missing valid message_id field.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -482,7 +482,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
 
     // -----------------------------------------------------------
-    // NHÓM 3: QUẢN LÝ THÀNH VIÊN (CHỈ THAO TÁC TRÊN GROUP_ID)
+    // GROUP 3: MEMBER MODERATION (GROUP_ID ONLY)
     // -----------------------------------------------------------
 
     // Action 8: ban_member
@@ -490,7 +490,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const userId = Number(body.user_id);
       if (!userId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu trường user_id hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Missing valid user_id field.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -498,7 +498,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const revokeMessages = Boolean(body.revoke_messages);
       let untilDate = body.until_date ? Number(body.until_date) : undefined;
 
-      // Hỗ trợ duration_seconds hoặc duration_hours
+      // Supports duration_seconds or duration_hours
       if (!untilDate && body.duration_seconds) {
         untilDate = Math.floor(Date.now() / 1000) + Number(body.duration_seconds);
       } else if (!untilDate && body.duration_hours) {
@@ -554,7 +554,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const userId = Number(body.user_id);
       if (!userId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu trường user_id hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Missing valid user_id field.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -600,7 +600,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const userId = Number(body.user_id);
       if (!userId) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu trường user_id hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Missing valid user_id field.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -612,7 +612,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         untilDate = Math.floor(Date.now() / 1000) + Number(body.duration_hours) * 3600;
       }
 
-      // Quyền mặc định khi bị restrict: Tắt gửi tin nhắn nếu không chỉ định rõ
+      // Default restrict permissions: disable sending messages unless specified
       const permissions = body.permissions || {
         can_send_messages: false,
         can_send_audios: false,
@@ -675,7 +675,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
 
     // -----------------------------------------------------------
-    // NHÓM 4: QUYỀN & THÔNG TIN NHÓM
+    // GROUP 4: GROUP PERMISSIONS & METADATA
     // -----------------------------------------------------------
 
     // Action 11: set_chat_permissions
@@ -683,7 +683,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const permissions = body.permissions;
       if (!permissions || typeof permissions !== 'object') {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu đối tượng permissions hợp lệ.' }),
+          JSON.stringify({ success: false, error: 'Missing valid permissions object.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -708,7 +708,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
         );
       }
 
-      // Lưu ý: Telegram Bot API không hỗ trợ phương thức setChatSlowModeDelay (slow mode chỉ chỉnh được trong ứng dụng Telegram).
+      // Note: Telegram Bot API does not support setChatSlowModeDelay (slow mode must be adjusted inside the Telegram app).
 
       await recordTelegramAdminLog(env.DB, {
         action,
@@ -730,7 +730,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const title = String(body.title || '').trim();
       if (!title) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Tên nhóm (title) không được để trống.' }),
+          JSON.stringify({ success: false, error: 'Group title must not be empty.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -857,7 +857,7 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       const inviteLink = String(body.invite_link || '').trim();
       if (!inviteLink) {
         return new Response(
-          JSON.stringify({ success: false, error: 'Thiếu chuỗi invite_link cần thu hồi.' }),
+          JSON.stringify({ success: false, error: 'Missing invite_link string to revoke.' }),
           { status: 400, headers: CORS_HEADERS }
         );
       }
@@ -897,11 +897,11 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
       );
     }
 
-    // Action không hợp lệ
+    // Unsupported action
     return new Response(
       JSON.stringify({
         success: false,
-        error: `Action '${action}' không được hỗ trợ. Các action hợp lệ: get_chat, get_administrators, get_recent_messages, send_message, delete_message, pin_message, unpin_message, ban_member, unban_member, restrict_member, set_chat_permissions, set_chat_title, set_chat_description, create_invite_link, revoke_invite_link.`,
+        error: `Action '${action}' is not supported. Valid actions: get_chat, get_administrators, get_recent_messages, send_message, delete_message, pin_message, unpin_message, ban_member, unban_member, restrict_member, set_chat_permissions, set_chat_title, set_chat_description, create_invite_link, revoke_invite_link.`,
       }),
       { status: 400, headers: CORS_HEADERS }
     );

@@ -32,7 +32,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chưa xác thực gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Store authentication required.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -106,7 +106,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải giao dịch Alipay gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store Alipay transactions.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -126,7 +126,7 @@ export const handleResolveSellerAlipayTx = async (
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'OWNER' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Chỉ chủ gian hàng mới được xử lý ngoại lệ Alipay.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Only the store owner can resolve Alipay exceptions.' }),
         { status: storeAuth.status || 403, headers: CORS_HEADERS }
       );
     }
@@ -135,7 +135,7 @@ export const handleResolveSellerAlipayTx = async (
     const action = String(body.action || '').toUpperCase().trim();
     if (action !== 'DELIVER_ORDER' && action !== 'MARK_REFUNDED') {
       return new Response(
-        JSON.stringify({ success: false, error: 'Hành động không hợp lệ (DELIVER_ORDER hoặc MARK_REFUNDED).' }),
+        JSON.stringify({ success: false, error: 'Invalid action (must be DELIVER_ORDER or MARK_REFUNDED).' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -147,7 +147,7 @@ export const handleResolveSellerAlipayTx = async (
       .first<{ id: string; shop_id: string; status: string; amount_vnd?: number }>();
     if (!tx) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy giao dịch Alipay thuộc gian hàng của bạn.' }),
+        JSON.stringify({ success: false, error: 'No Alipay transaction found for your store.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
@@ -203,7 +203,7 @@ export const handleResolveSellerAlipayTx = async (
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi xử lý ngoại lệ Alipay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to process Alipay exception.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

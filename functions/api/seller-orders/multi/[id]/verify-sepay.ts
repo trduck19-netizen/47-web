@@ -29,8 +29,8 @@ export const onRequestOptions: PagesFunction = async () =>
 
 /**
  * POST /api/seller-orders/multi/:id/verify-sepay
- * Đối soát dự phòng qua SePay API Token của chủ shop (nếu chủ shop có lưu API Token)
- * khi người mua bấm "Tôi đã chuyển khoản — Kiểm tra ngay" mà Webhook bị trễ mạng.
+ * Fallback reconciliation via the store owner's SePay API Token (if configured)
+ * when the buyer clicks "I have transferred — Check now" and the webhook is delayed.
  */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { params, request, env } = context;
@@ -43,7 +43,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const auth = await verifyMemberAuth(request, env as any);
     if (!auth.authorized || !auth.member) {
       return new Response(
-        JSON.stringify({ success: false, error: auth.error || 'Vui lòng đăng nhập.' }),
+        JSON.stringify({ success: false, error: auth.error || 'Please sign in.' }),
         { status: 401, headers: CORS_HEADERS }
       );
     }
@@ -71,14 +71,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     if (!parentOrder) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Không tìm thấy đơn hàng.' }),
+        JSON.stringify({ success: false, error: 'Order not found.' }),
         { status: 404, headers: CORS_HEADERS }
       );
     }
 
     if (parentOrder.buyer_member_id !== auth.member.id) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Bạn không có quyền kiểm tra đơn hàng này.' }),
+        JSON.stringify({ success: false, error: 'You do not have permission to check this order.' }),
         { status: 403, headers: CORS_HEADERS }
       );
     }
@@ -88,7 +88,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'ORDER_PAYMENT_IN_PROGRESS',
-          error: 'Đơn hàng đang được xử lý thanh toán bằng Ví Core, vui lòng đợi hoàn tất trước khi kiểm tra kênh SePay.',
+          error: 'This order is currently being paid via Core Wallet; please wait for completion before checking SePay.',
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -99,7 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'PLATFORM_VOUCHER_CORE_ONLY',
-          error: 'Đơn hàng có áp dụng Mã Giảm Giá Sàn chỉ được thanh toán bằng Ví Core, không hỗ trợ đối soát SePay trực tiếp.',
+          error: 'Orders using a Platform Voucher can only be paid via Core Wallet and do not support direct SePay reconciliation.',
         }),
         { status: 400, headers: CORS_HEADERS }
       );
@@ -124,14 +124,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             success: false,
             matched: false,
             code: 'ORDER_EXPIRED',
-            error: 'Đơn hàng đã hết hạn hoặc bị hủy, không thể xác nhận thanh toán.',
+            error: 'This order has expired or been cancelled and cannot be confirmed.',
           }),
           { status: 409, headers: CORS_HEADERS }
         );
       }
       if (parentStatus === 'PAID' || parentStatus === 'COMPLETED') {
         return new Response(
-          JSON.stringify({ success: true, matched: true, message: 'Đơn hàng đã được xác nhận thanh toán.' }),
+          JSON.stringify({ success: true, matched: true, message: 'Payment has already been confirmed for this order.' }),
           { status: 200, headers: { ...CORS_HEADERS, 'X-Epoch-Skip': '1' } }
         );
       }
@@ -140,7 +140,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           success: false,
           matched: false,
           code: 'NO_PENDING_ORDERS',
-          error: `Đơn hàng đang ở trạng thái ${parentStatus || 'UNKNOWN'} và không còn mục chờ thanh toán.`,
+          error: `Order is in status ${parentStatus || 'UNKNOWN'} and has no remaining unpaid items.`,
         }),
         { status: 409, headers: CORS_HEADERS }
       );
@@ -217,12 +217,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         matched: settledAny,
         checked_sellers: checkedSellers,
         message: waitingForCode
-          ? 'Đã xác nhận chuyển khoản. Đơn hàng đang chờ giao mã.'
+          ? 'Bank transfer confirmed. Order is awaiting code delivery.'
           : settledAny
-          ? 'Đã tìm thấy giao dịch chuyển khoản và hoàn tất giao đơn!'
+          ? 'Bank transfer matched and order delivery completed!'
           : checkedSellers === 0
-            ? 'Hệ thống đang tự động lắng nghe Webhook từ SePay (chủ shop chưa bật API Token đối soát chủ động).'
-            : 'Chưa thấy giao dịch chuyển khoản mới khớp mã đơn trong lịch sử SePay. Vui lòng chờ thêm vài giây rồi thử lại.',
+            ? 'The system is automatically listening for SePay webhooks (store owner has not enabled active API Token polling).'
+            : 'No matching transfer transaction was found in SePay history yet. Please wait a few seconds and try again.',
         details,
       }),
       {
@@ -234,7 +234,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     );
   } catch (err: any) {
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi kiểm tra thanh toán SePay.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to verify SePay payment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

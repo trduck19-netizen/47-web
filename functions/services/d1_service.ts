@@ -122,8 +122,8 @@ let _marketplaceSchemaEnsured = false;
 let _marketplaceSchemaPromise: Promise<void> | null = null;
 
 /**
- * Safe runtime schema for Marketplace Phase 1 (Sàn TMĐT Số - Nền Gian Hàng MVP)
- * Tối ưu hóa 0s: Sử dụng in-memory cache + single-flight promise + db.batch 1 RTT thay cho các DDL tuần tự
+ * Safe runtime schema for Marketplace Phase 1 (Digital E-Commerce Platform - Seller MVP Foundation)
+ * 0s optimization: Uses in-memory cache + single-flight promise + 1-RTT db.batch instead of sequential DDLs
  */
 export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
   if (_marketplaceSchemaEnsured) return;
@@ -133,7 +133,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
 
   _marketplaceSchemaPromise = (async () => {
     try {
-      // ⚡ Fast-path 1 RTT: Kiểm tra đồng thời trong 1 batch nếu môi trường D1 hỗ trợ batch()
+      // ⚡ Fast-path 1 RTT: Check concurrently in a single batch when D1 supports batch()
       let quickCheck: any = null;
       let hasBannerPreset: any = null;
       let hasImagesJson: any = null;
@@ -290,7 +290,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       return;
     }
 
-    // 1. Bảng gian hàng người bán
+    // 1. Sellers table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS sellers (
         id TEXT PRIMARY KEY,
@@ -329,7 +329,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 2. Bảng sản phẩm của gian hàng
+    // 2. Seller products table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_products (
         id TEXT PRIMARY KEY,
@@ -357,7 +357,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 2.1 Bảng cấu hình sản phẩm số (§Động cơ tách đơn)
+    // 2.1 Digital product config table (Order Splitting Engine)
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_product_digital_configs (
         product_id TEXT PRIMARY KEY,
@@ -370,7 +370,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 2.2 Bảng cấu hình sản phẩm vật lý (§Động cơ tách đơn)
+    // 2.2 Physical product config table (Order Splitting Engine)
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_product_physical_configs (
         product_id TEXT PRIMARY KEY,
@@ -387,7 +387,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 3. Bảng kho mã của gian hàng
+    // 3. Seller code vault table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_codes (
         id TEXT PRIMARY KEY,
@@ -407,7 +407,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 4. Bảng đơn hàng sàn TMĐT
+    // 4. Marketplace seller orders table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_orders (
         id TEXT PRIMARY KEY,
@@ -438,7 +438,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 5. Bảng nhật ký kiểm toán xem mã trong kho
+    // 5. Code reveal audit logs table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_code_views (
         id TEXT PRIMARY KEY,
@@ -451,7 +451,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 6. Bảng tài khoản phụ gian hàng
+    // 6. Seller sub-accounts table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_subaccounts (
         id TEXT PRIMARY KEY,
@@ -465,8 +465,8 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // --- GIAI ĐOẠN 2: TIỀN THẬT QUA SÀN (CHẾ ĐỘ A) ---
-    // 7. Bảng đơn hàng cha đa gian hàng
+    // --- PHASE 2: REAL MONEY VIA PLATFORM (MODE A) ---
+    // 7. Multi-seller parent orders table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_parent_orders (
         id TEXT PRIMARY KEY,
@@ -483,7 +483,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 8. Bảng sổ cái gian hàng (APPEND-ONLY, cấm sửa/xóa trực tiếp)
+    // 8. Seller ledger table (APPEND-ONLY, direct update/delete forbidden)
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_ledger (
         id TEXT PRIMARY KEY,
@@ -500,7 +500,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 9. Bảng yêu cầu rút tiền của người bán
+    // 9. Seller withdrawal requests table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_withdrawals (
         id TEXT PRIMARY KEY,
@@ -519,7 +519,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 10. Bảng phiên đối soát 3 nguồn hằng ngày
+    // 10. Daily 3-way reconciliation runs table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS reconciliation_runs (
         id TEXT PRIMARY KEY,
@@ -534,7 +534,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 11. Bảng danh sách ngoại lệ đối soát
+    // 11. Reconciliation exceptions table
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS reconciliation_exceptions (
         id TEXT PRIMARY KEY,
@@ -552,7 +552,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 12. Bảng đánh giá gian hàng (§A)
+    // 12. Seller reviews table (§A)
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_ratings (
         id TEXT PRIMARY KEY,
@@ -569,7 +569,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // 13. Bảng khiếu nại tự động sàn TMĐT (§B)
+    // 13. Marketplace automated disputes table (§B)
     await db.prepare(`
       CREATE TABLE IF NOT EXISTS seller_disputes (
         id TEXT PRIMARY KEY,
@@ -590,11 +590,11 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
       );
     `).run().catch(() => {});
 
-    // Nâng cấp cột cho bảng sellers (3 ngăn số dư: pending_balance_core, available_balance_core, withdrawn_balance_core)
+    // Upgrade sellers columns (3 balance buckets: pending_balance_core, available_balance_core, withdrawn_balance_core)
     await db.prepare("ALTER TABLE sellers ADD COLUMN available_balance_core REAL NOT NULL DEFAULT 0;").run().catch(() => {});
     await db.prepare("ALTER TABLE sellers ADD COLUMN withdrawn_balance_core REAL NOT NULL DEFAULT 0;").run().catch(() => {});
 
-    // Nâng cấp cột cho bảng seller_orders (liên kết đơn cha, giữ tiền, phí sàn, sepay)
+    // Upgrade seller_orders columns (parent order link, escrow hold, platform fee, SePay)
     await db.prepare("ALTER TABLE seller_orders ADD COLUMN parent_order_id TEXT;").run().catch(() => {});
     await db.prepare("ALTER TABLE seller_orders ADD COLUMN payment_method TEXT DEFAULT 'CORE';").run().catch(() => {});
     await db.prepare("ALTER TABLE seller_orders ADD COLUMN sepay_transaction_id TEXT;").run().catch(() => {});
@@ -605,7 +605,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
     await db.prepare("ALTER TABLE seller_orders ADD COLUMN deleted_at TEXT;").run().catch(() => {});
     await db.prepare("ALTER TABLE seller_orders ADD COLUMN pending_manual_code INTEGER DEFAULT 0;").run().catch(() => {});
 
-    // Tạo các index
+    // Create indexes
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_sellers_owner ON sellers(owner_member_id);").run().catch(() => {});
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_sellers_slug ON sellers(slug);").run().catch(() => {});
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_sellers_status ON sellers(status, deleted_at);").run().catch(() => {});
@@ -645,7 +645,7 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_subaccounts_seller ON seller_subaccounts(seller_id);").run().catch(() => {});
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_subaccounts_member ON seller_subaccounts(member_id);").run().catch(() => {});
 
-    // Index cho đánh giá và khiếu nại sàn TMĐT
+    // Indexes for marketplace reviews and disputes
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_ratings_seller_status ON seller_ratings(seller_id, status);").run().catch(() => {});
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_ratings_order ON seller_ratings(order_id);").run().catch(() => {});
     await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_ratings_buyer ON seller_ratings(buyer_member_id);").run().catch(() => {});
@@ -668,9 +668,9 @@ export async function ensureMarketplaceSchema(db: D1Database): Promise<void> {
 }
 
 /**
- * Ghi nhật ký kiểm toán quản trị (Admin Audit Logging) an toàn vào CSDL D1.
- * Khi mức độ là 'INFO' và có ExecutionContext (`ctx.waitUntil`), đẩy sang nền để không
- * làm chậm phản hồi HTTP; mọi sự kiện 'WARN' / 'CRITICAL' luôn `await` đồng bộ 100%.
+ * Safely persists Admin Audit Logs into Cloudflare D1.
+ * For 'INFO' severity with an ExecutionContext (`ctx.waitUntil`), dispatches in the background to avoid
+ * slowing HTTP responses; all 'WARN' / 'CRITICAL' events are always awaited synchronously.
  */
 export async function logAdminAudit(
   db: D1Database,
@@ -789,7 +789,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   const runPromise: Promise<SchemaTiming> = (async () => {
     const _schemaFnStart = Date.now();
     let _migSelectMs = 0;
-    // 0. Nạp toàn bộ danh sách migration đã chạy chỉ với 1 câu SELECT duy nhất trước khi chạy các ensure*Schema
+    // 0. Load all applied migrations in a single SELECT before running ensure*Schema helpers
     let appliedMigSet = new Set<string>();
     try {
       const migRows = await db.prepare('SELECT id FROM schema_migrations').all<{ id: string }>().catch(() => null);
@@ -804,7 +804,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     _migSelectMs = Date.now() - _schemaFnStart;
     const _ddlStart = Date.now();
 
-    // Chỉ chạy 5 hàm ensure*Schema (109 lệnh DDL) 1 lần duy nhất nếu chưa ghi core_subschemas_v1
+    // Run the 5 ensure*Schema helpers (109 DDL statements) only once unless core_subschemas_v1 is recorded
     if (!appliedMigSet.has('core_subschemas_v1')) {
       await ensureGiveawaySchema(db);
       await ensureMissionSchema(db);
@@ -814,20 +814,20 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('core_subschemas_v1');").run().catch(() => {});
     }
 
-    // Migration 0013: Self-healing for Avatar Land metadata, Thức Thần Ký, and Giveaway offsets
+    // Migration 0013: Self-healing for Avatar Land metadata, Thuc Than Ky, and Giveaway offsets
     try {
       const fixCheck = appliedMigSet.has('fix_metadata_and_giveaways_v2');
       if (!fixCheck) {
-        // 1. Fix Thức Thần Ký
-        await db.prepare("UPDATE games SET name = 'Thức Thần Ký' WHERE slug = 'thuc-than-ky' OR name = 'Thực Thần Ký'").run().catch(() => {});
+        // 1. Fix Thuc Than Ky legacy typo
+        await db.prepare("UPDATE games SET name = 'Th\u1ee9c Th\u1ea7n K\u00fd' WHERE slug = 'thuc-than-ky' OR name = 'Th\u1ef1c Th\u1ea7n K\u00fd'").run().catch(() => {});
         // Removed obsolete UPDATE codes SET game_name (codes table only stores game_slug)
-        await db.prepare("UPDATE wcg_virtual_events SET item_name = 'Thức Thần Ký' WHERE item_name = 'Thực Thần Ký'").run().catch(() => {});
+        await db.prepare("UPDATE wcg_virtual_events SET item_name = 'Th\u1ee9c Th\u1ea7n K\u00fd' WHERE item_name = 'Th\u1ef1c Th\u1ea7n K\u00fd'").run().catch(() => {});
 
-        // 2. Fix Avatar Land metadata (TeaMobi, Nông Trại & Xã Hội, Android, iOS, PC, /game_icons/avatar-land.webp)
+        // 2. Fix Avatar Land metadata (TeaMobi, Farming & Social, Android, iOS, PC, /game_icons/avatar-land.webp)
         await db.prepare(`
           UPDATE games 
           SET publisher = CASE WHEN publisher IS NULL OR publisher = '' THEN 'TeaMobi' ELSE publisher END,
-              category = CASE WHEN category IS NULL OR category = '' THEN 'Nông Trại & Xã Hội' ELSE category END,
+              category = CASE WHEN category IS NULL OR category = '' THEN 'Farming & Social' ELSE category END,
               platform = CASE WHEN platform IS NULL OR platform = '' THEN 'Android, iOS, PC' ELSE platform END,
               icon_url = CASE WHEN icon_url IS NULL OR icon_url = '' THEN '/game_icons/avatar-land.webp' ELSE icon_url END
           WHERE slug = 'avatar-land'
@@ -857,16 +857,16 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     try {
       const fpCheck = appliedMigSet.has('first_purchase_campaign_v1');
       if (!fpCheck) {
-        // 1. Thêm cột đơn hàng: original_price, price_paid, discount_type, discount_amount
+        // 1. Add order columns: original_price, price_paid, discount_type, discount_amount
         await db.prepare('ALTER TABLE orders ADD COLUMN original_price INTEGER;').run().catch(() => {});
         await db.prepare('ALTER TABLE orders ADD COLUMN price_paid INTEGER;').run().catch(() => {});
         await db.prepare('ALTER TABLE orders ADD COLUMN discount_type TEXT;').run().catch(() => {});
         await db.prepare('ALTER TABLE orders ADD COLUMN discount_amount INTEGER DEFAULT 0;').run().catch(() => {});
 
-        // 2. Thêm cột xác minh email cho thành viên
+        // 2. Add email verification column for members
         await db.prepare('ALTER TABLE members ADD COLUMN email_verified INTEGER DEFAULT 0;').run().catch(() => {});
 
-        // 3. Tạo bảng đặt lại ưu đãi first_purchase_resets
+        // 3. Create first_purchase_resets table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS first_purchase_resets (
             id TEXT PRIMARY KEY,
@@ -879,20 +879,20 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
         `).run().catch(() => {});
 
-        // 4. Tạo chỉ mục tối ưu hóa tốc độ tra cứu
+        // 4. Create lookup performance indexes
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_fp_resets_member_prod ON first_purchase_resets(member_id, product_id);').run().catch(() => {});
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_orders_member_prod ON orders(member_id, product_id);').run().catch(() => {});
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_orders_buyer_email_prod ON orders(buyer_email, product_id);').run().catch(() => {});
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_orders_discount_type ON orders(discount_type);').run().catch(() => {});
 
-        // 5. Khởi tạo cấu hình mặc định trong system_settings nếu chưa có
+        // 5. Seed default config in system_settings if absent
         const existingCfg = await db.prepare("SELECT value FROM system_settings WHERE key = 'wcg_first_purchase_config_v1' LIMIT 1").first().catch(() => null);
         if (!existingCfg) {
           const defaultCfg = JSON.stringify({
-            enabled: false, // Mặc định TẮT khi giao (user bật tay sau khi kiểm xong)
+            enabled: false, // Default OFF on deploy (admin enables manually after review)
             offer_price: 2000,
             max_original_price: null,
-            excluded_products: ['sp_1793943215070_fxm', 'BỘ CODE'],
+            excluded_products: ['sp_1793943215070_fxm', 'BO CODE'],
             require_verified_email: true,
             updated_at: new Date().toISOString(),
           });
@@ -910,16 +910,16 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     try {
       const epCheck = appliedMigSet.has('escalating_price_v1');
       if (!epCheck) {
-        // 1. Thêm cột hình thức mua cho store_products
+        // 1. Add pricing mode column to store_products
         await db.prepare("ALTER TABLE store_products ADD COLUMN sale_mode TEXT DEFAULT 'normal';").run().catch(() => {});
         await db.prepare('ALTER TABLE store_products ADD COLUMN escalating_base_price INTEGER;').run().catch(() => {});
         await db.prepare('ALTER TABLE store_products ADD COLUMN escalating_step INTEGER;').run().catch(() => {});
         await db.prepare('ALTER TABLE store_products ADD COLUMN escalating_max_price INTEGER;').run().catch(() => {});
 
-        // 2. Thêm cột quy tắc giá cho orders
+        // 2. Add pricing rule column to orders
         await db.prepare('ALTER TABLE orders ADD COLUMN price_rule TEXT;').run().catch(() => {});
 
-        // 3. Tạo bảng đặt lại thang giá escalating_price_resets
+        // 3. Create escalating_price_resets table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS escalating_price_resets (
             id TEXT PRIMARY KEY,
@@ -932,7 +932,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
         `).run().catch(() => {});
 
-        // 4. Tạo chỉ mục tối ưu hóa tốc độ đếm số lượt mua và reset
+        // 4. Create indexes for order count & reset lookup
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_ep_resets_prod ON escalating_price_resets(product_id, reset_at);').run().catch(() => {});
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_orders_prod_status_created ON orders(product_id, status, created_at);').run().catch(() => {});
         await db.prepare('CREATE INDEX IF NOT EXISTS idx_orders_price_rule ON orders(price_rule);').run().catch(() => {});
@@ -947,32 +947,32 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     try {
       const fppCheck = appliedMigSet.has('first_purchase_per_package_v1');
       if (!fppCheck) {
-        // 1. Thêm 3 cột cài đặt ưu đãi mua lần đầu riêng cho từng gói
+        // 1. Add 3 per-package first-purchase promo columns
         await db.prepare('ALTER TABLE store_products ADD COLUMN first_purchase_enabled INTEGER DEFAULT 1;').run().catch(() => {});
         await db.prepare('ALTER TABLE store_products ADD COLUMN first_purchase_price INTEGER;').run().catch(() => {});
         await db.prepare('ALTER TABLE store_products ADD COLUMN first_purchase_max_price INTEGER;').run().catch(() => {});
 
-        // 2. Chuyển đổi danh sách loại trừ chung (excluded_product_ids) sang trường riêng từng gói:
-        // Đặt first_purchase_enabled = 0 cho 2 gói BỘ CODE và CODE HIẾM
+        // 2. Migrate global exclusion list (excluded_product_ids) to per-package flag:
+        // Set first_purchase_enabled = 0 for legacy excluded code bundles
         await db.prepare(`
           UPDATE store_products 
           SET first_purchase_enabled = 0 
           WHERE id IN ('sp_1793943215070_fxm', 'sp_1793943027022_n4c')
-             OR title LIKE '%BỘ CODE%' 
-             OR title LIKE '%CODE HIẾM%';
+             OR title LIKE '%B\u1ed8 CODE%' 
+             OR title LIKE '%CODE HI\u1ebeM%';
         `).run().catch(() => {});
 
-        // 8 gói Hiệp Khách Hành còn lại hưởng ưu đãi lần đầu mặc định:
+        // Remaining 8 Hiep Khach Hanh packages default to first-purchase eligible:
         await db.prepare(`
           UPDATE store_products 
           SET first_purchase_enabled = 1 
           WHERE id NOT IN ('sp_1793943215070_fxm', 'sp_1793943027022_n4c')
-            AND title NOT LIKE '%BỘ CODE%' 
-            AND title NOT LIKE '%CODE HIẾM%'
+            AND title NOT LIKE '%B\u1ed8 CODE%' 
+            AND title NOT LIKE '%CODE HI\u1ebeM%'
             AND (first_purchase_enabled IS NULL OR first_purchase_enabled = 1);
         `).run().catch(() => {});
 
-        // 3. Xóa dứt điểm gói test đã xóa 'sp_idle-cat-gunner_mw5yrnka' khỏi bảng store_products
+        // 3. Permanently remove obsolete test package 'sp_idle-cat-gunner_mw5yrnka' from store_products
         await db.prepare("DELETE FROM store_products WHERE id = 'sp_idle-cat-gunner_mw5yrnka' OR id LIKE '%idle-cat-gunner%';").run().catch(() => {});
 
         await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('first_purchase_per_package_v1')").run().catch(() => {});
@@ -981,7 +981,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration first_purchase_per_package_v1 error]', e);
     }
 
-    // Migration direct_qr_payment_v1: Hỗ trợ thanh toán QR trực tiếp theo giá sản phẩm, bảo lưu mã kho và xử lý ngoại lệ SePay
+    // Migration direct_qr_payment_v1: Support direct QR checkout, code reservation, and SePay exception tracking
     try {
       const qrMigDone = appliedMigSet.has('direct_qr_payment_v1');
       if (!qrMigDone) {
@@ -1001,7 +1001,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration direct_qr_payment_v1 error]', e);
     }
 
-    // Migration security_logs_target_user_v1: Thêm cột target_user cho bảng security_logs
+    // Migration security_logs_target_user_v1: Add target_user column to security_logs
     try {
       const secMigDone = appliedMigSet.has('security_logs_target_user_v1');
       if (!secMigDone) {
@@ -1012,7 +1012,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration security_logs_target_user_v1 error]', e);
     }
 
-    // Migration utilities_first_purchase_v1: Thêm 3 cột cờ ưu đãi mua lần đầu cho bảng utilities
+    // Migration utilities_first_purchase_v1: Add 3 first-purchase promo flag columns to utilities
     try {
       const utFpDone = appliedMigSet.has('utilities_first_purchase_v1');
       if (!utFpDone) {
@@ -1027,26 +1027,26 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration utilities_first_purchase_v1 error]', e);
     }
 
-    // Migration admin_scope_and_telegram_full_v1: Cấp MEMBERS_FULL cho khóa Store và tạo preset Telegram Full key
+    // Migration admin_scope_and_telegram_full_v1: Grant MEMBERS_FULL to Store keys and seed Telegram Full preset key
     try {
       const scopeMig = appliedMigSet.has('admin_scope_and_telegram_full_v1');
       if (!scopeMig) {
-        // Cấp scope MEMBERS_FULL cho các key store hiện có
+        // Grant MEMBERS_FULL scope to existing store keys
         await db.prepare(`
           UPDATE mission_ai_api_keys 
           SET scope = scope || ',MEMBERS_FULL' 
-          WHERE (scope LIKE '%STORE_FULL%' OR id LIKE '%store%' OR key_name LIKE '%cửa hàng%' OR key_name LIKE '%Store%') 
+          WHERE (scope LIKE '%STORE_FULL%' OR id LIKE '%store%' OR key_name LIKE '%c\u1eeda h\u00e0ng%' OR key_name LIKE '%Store%') 
             AND scope NOT LIKE '%MEMBERS_FULL%';
         `).run().catch(() => {});
 
-        // Tạo preset key TELEGRAM_FULL nếu chưa có
+        // Create TELEGRAM_FULL preset key if missing
         const hasTg = await db.prepare("SELECT 1 FROM mission_ai_api_keys WHERE id = 'ak_preset_telegram_full' LIMIT 1").first().catch(() => null);
         if (!hasTg) {
           const tgHash = '9f00a569215e630f12af6bf8f7df04299df099b861a6bbbd7109a64eca84d348';
           const tgPrefix = 'wcg_tg_1c7f6••••••••••••••••••••007d';
           await db.prepare(`
             INSERT INTO mission_ai_api_keys (id, key_name, api_key_hash, key_prefix, scope, description, expires_at, is_active, last_used_at, created_at)
-            VALUES ('ak_preset_telegram_full', 'Toàn Quyền Telegram (Telegram Full & Management)', ?, ?, 'TELEGRAM_FULL', 'Toàn quyền điều hành bot và nhóm Telegram qua POST /api/telegram/manage và đăng thông báo tự động.', '', 1, '', datetime('now'))
+            VALUES ('ak_preset_telegram_full', 'Telegram Full & Management', ?, ?, 'TELEGRAM_FULL', 'Full permission to manage Telegram bots and groups via POST /api/telegram/manage and automated notifications.', '', 1, '', datetime('now'))
           `).bind(tgHash, tgPrefix).run().catch(() => {});
         }
 
@@ -1056,15 +1056,15 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration admin_scope_and_telegram_full_v1 error]', e);
     }
 
-    // Migration store_key_grant_games_and_news_v1: Cấp GAMES_FULL và NEWS_FULL cho khóa Store hiện có
+    // Migration store_key_grant_games_and_news_v1: Grant GAMES_FULL and NEWS_FULL to existing Store keys
     try {
       const storeScopeMig = appliedMigSet.has('store_key_grant_games_and_news_v1');
       if (!storeScopeMig) {
-        // Cấp scope GAMES_FULL, NEWS_FULL, FREE_CODES_FULL, SUBMISSIONS_FULL, CONTENT_FULL cho các key store hiện có
+        // Grant GAMES_FULL, NEWS_FULL, FREE_CODES_FULL, SUBMISSIONS_FULL, CONTENT_FULL to existing store keys
         await db.prepare(`
           UPDATE mission_ai_api_keys 
           SET scope = scope || ',GAMES_FULL,NEWS_FULL,FREE_CODES_FULL,SUBMISSIONS_FULL,CONTENT_FULL' 
-          WHERE (scope LIKE '%STORE_FULL%' OR id LIKE '%store%' OR key_name LIKE '%cửa hàng%' OR key_name LIKE '%Store%') 
+          WHERE (scope LIKE '%STORE_FULL%' OR id LIKE '%store%' OR key_name LIKE '%c\u1eeda h\u00e0ng%' OR key_name LIKE '%Store%') 
             AND (scope NOT LIKE '%GAMES_FULL%' OR scope NOT LIKE '%NEWS_FULL%');
         `).run().catch(() => {});
 
@@ -1074,7 +1074,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration store_key_grant_games_and_news_v1 error]', e);
     }
 
-  // 14. Migration 0012: Sửa tận gốc hàng D1 ngày ra mắt KOF: Legend thành 2026-11-04 (0012_fix_kof_legend_release_date.sql)
+  // 14. Migration 0012: Fix KOF: Legend release date to 2026-11-04 in D1 (0012_fix_kof_legend_release_date.sql)
   try {
     const kofMig = appliedMigSet.has('0012_fix_kof_legend_release_date');
     if (!kofMig) {
@@ -1085,7 +1085,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0012_fix_kof_legend_release_date error]', err?.message);
   }
 
-  // 15. Migration 0013: Sửa NPH game Pirate Legends thành Neotrix (0013_fix_pirate_legends_publisher.sql)
+  // 15. Migration 0013: Fix Pirate Legends publisher to Neotrix (0013_fix_pirate_legends_publisher.sql)
   try {
     const plMig = appliedMigSet.has('0013_fix_pirate_legends_publisher');
     if (!plMig) {
@@ -1096,7 +1096,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0013_fix_pirate_legends_publisher error]', err?.message);
   }
 
-  // 16. Migration 0014: Sửa ảnh bìa bài tin Clone Drone sang WebP (0014_fix_clone_drone_news_cover.sql)
+  // 16. Migration 0014: Convert Clone Drone news cover image to WebP (0014_fix_clone_drone_news_cover.sql)
   try {
     const cdMig = appliedMigSet.has('0014_fix_clone_drone_news_cover');
     if (!cdMig) {
@@ -1107,7 +1107,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0014_fix_clone_drone_news_cover error]', err?.message);
   }
 
-  // 17. Migration 0015: Dọn sạch icon cũ của idle-cat-gunner trong uploaded_game_icons (0015_clean_idle_cat_gunner_icon.sql)
+  // 17. Migration 0015: Clean legacy idle-cat-gunner icon in uploaded_game_icons (0015_clean_idle_cat_gunner_icon.sql)
   try {
     const icgMig = appliedMigSet.has('0015_clean_idle_cat_gunner_icon');
     if (!icgMig) {
@@ -1118,7 +1118,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0015_clean_idle_cat_gunner_icon error]', err?.message);
   }
 
-  // 18. Migration 0016: Chuẩn hóa markdown bài tin Clone Drone (0016_clean_clone_drone_markdown.sql)
+  // 18. Migration 0016: Normalize Clone Drone news markdown headings (0016_clean_clone_drone_markdown.sql)
   try {
     const m16Mig = appliedMigSet.has('0016_clean_clone_drone_markdown');
     if (!m16Mig) {
@@ -1137,29 +1137,29 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
                             REPLACE(
                               REPLACE(
                                 value,
-                                '- **Nền tảng:**', '- **Nền tảng**:'
+                                '- **N\u1ec1n t\u1ea3ng:**', '- **N\u1ec1n t\u1ea3ng**:'
                               ),
-                              '- **Hình thức phát hành:**', '- **Hình thức phát hành**:'
+                              '- **H\u00ecnh th\u1ee9c ph\u00e1t h\u00e0nh:**', '- **H\u00ecnh th\u1ee9c ph\u00e1t h\u00e0nh**:'
                             ),
-                            '- **Nhiều người chơi:**', '- **Nhiều người chơi**:'
+                            '- **Nhi\u1ec1u ng\u01b0\u1eddi ch\u01a1i:**', '- **Nhi\u1ec1u ng\u01b0\u1eddi ch\u01a1i**:'
                           ),
-                          '- **Giá bán:**', '- **Giá bán**:'
+                          '- **Gi\u00e1 b\u00e1n:**', '- **Gi\u00e1 b\u00e1n**:'
                         ),
-                        '- **Thử thách Saw Dog:**', '- **Thử thách Saw Dog**:'
+                        '- **Th\u1eed th\u00e1ch Saw Dog:**', '- **Th\u1eed th\u00e1ch Saw Dog**:'
                       ),
-                      '- **Thử thách Kỷ niệm (Anniversary Challenge):**', '- **Thử thách Kỷ niệm (Anniversary Challenge)**:'
+                      '- **Th\u1eed th\u00e1ch K\u1ef7 ni\u1ec7m (Anniversary Challenge):**', '- **Th\u1eed th\u00e1ch K\u1ef7 ni\u1ec7m (Anniversary Challenge)**:'
                     ),
-                    '- **Thử thách giàu cốt truyện:**', '- **Thử thách giàu cốt truyện**:'
+                    '- **Th\u1eed th\u00e1ch gi\u00e0u c\u1ed1t truy\u1ec7n:**', '- **Th\u1eed th\u00e1ch gi\u00e0u c\u1ed1t truy\u1ec7n**:'
                   ),
-                  '- **Thời gian ra mắt mobile:**', '- **Thời gian ra mắt mobile**:'
+                  '- **Th\u1eddi gian ra m\u1eaft mobile:**', '- **Th\u1eddi gian ra m\u1eaft mobile**:'
                 ),
-                '- **Cách tải:**', '- **Cách tải**:'
+                '- **C\u00e1ch t\u1ea3i:**', '- **C\u00e1ch t\u1ea3i**:'
               ),
-              '- **Cập nhật kỷ niệm 10 năm:**', '- **Cập nhật kỷ niệm 10 năm**:'
+              '- **C\u1eadp nh\u1eadt k\u1ef7 ni\u1ec7m 10 n\u0103m:**', '- **C\u1eadp nh\u1eadt k\u1ef7 ni\u1ec7m 10 n\u0103m**:'
             ),
-            '- **Chế độ nhiều người chơi:**', '- **Chế độ nhiều người chơi**:'
+            '- **Ch\u1ebf \u0111\u1ed9 nhi\u1ec1u ng\u01b0\u1eddi ch\u01a1i:**', '- **Ch\u1ebf \u0111\u1ed9 nhi\u1ec1u ng\u01b0\u1eddi ch\u01a1i**:'
           ),
-          '- **Lưu ý cho người mới:**', '- **Lưu ý cho người mới**:'
+          '- **L\u01b0u \u00fd cho ng\u01b0\u1eddi m\u1edbi:**', '- **L\u01b0u \u00fd cho ng\u01b0\u1eddi m\u1edbi**:'
         ),
         updated_at = datetime('now')
         WHERE key = 'wcg_news_articles_v1' AND value LIKE '%clone-drone-in-the-danger-zone%'
@@ -1170,11 +1170,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0016_clean_clone_drone_markdown error]', err?.message);
   }
 
-  // 19. Migration 0017: Gộp 3 bản Where Winds Meet thành 1 bản chính duy nhất + Xóa 5 sản phẩm test khỏi CSDL D1
+  // 19. Migration 0017: Merge 3 Where Winds Meet entries into 1 canonical record + Remove 5 test products from D1
   try {
     const m17Mig = appliedMigSet.has('0017_merge_wwm_and_purge_test_products');
     if (!m17Mig) {
-      // 1. Xóa sạch 5 sản phẩm test và kho mã test liên quan
+      // 1. Remove 5 test products and their related test code pools
       await db.prepare(`
         DELETE FROM seller_codes WHERE product_id IN (
           'sprod_1794418979025_qaj30',
@@ -1195,27 +1195,27 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         );
       `).run().catch(() => {});
 
-      // 2. Chuyển toàn bộ 620 mã của where-winds-meet-mobile và yen-van-thap-luc-thanh sang where-winds-meet
+      // 2. Migrate all 620 codes from where-winds-meet-mobile and yen-van-thap-luc-thanh to where-winds-meet
       await db.prepare(`
         UPDATE OR IGNORE codes
         SET game_slug = 'where-winds-meet'
         WHERE game_slug = 'where-winds-meet-mobile' OR game_slug = 'yen-van-thap-luc-thanh';
       `).run().catch(() => {});
 
-      // Xóa các mã trùng hoặc còn sót của 2 slug cũ
+      // Delete duplicate or leftover codes from the 2 legacy slugs
       await db.prepare(`
         DELETE FROM codes WHERE game_slug = 'where-winds-meet-mobile' OR game_slug = 'yen-van-thap-luc-thanh';
       `).run().catch(() => {});
 
-      // 3. Đảm bảo game where-winds-meet tồn tại và cập nhật đầy đủ thông tin chuẩn hóa
+      // 3. Ensure where-winds-meet exists with normalized metadata
       await db.prepare(`
         INSERT OR IGNORE INTO games (id, name, slug, publisher, category, platform, status, is_active, icon_url, banner_url)
         VALUES (
           'where-winds-meet',
-          'Where Winds Meet (Yến Vân Thập Lục Thanh)',
+          'Where Winds Meet (Yen Van Thap Luc Thanh)',
           'where-winds-meet',
           'NetEase Games / VNG',
-          'Nhập Vai',
+          'RPG',
           'Mobile / PC',
           'ACTIVE',
           1,
@@ -1227,7 +1227,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare(`
         UPDATE games
         SET
-          name = 'Where Winds Meet (Yến Vân Thập Lục Thanh)',
+          name = 'Where Winds Meet (Yen Van Thap Luc Thanh)',
           publisher = 'NetEase Games / VNG',
           platform = 'Mobile / PC',
           icon_url = '/game_icons/where-winds-meet.webp',
@@ -1238,12 +1238,12 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         WHERE slug = 'where-winds-meet';
       `).run().catch(() => {});
 
-      // Xóa 2 bản ghi thừa khỏi bảng games
+      // Delete the 2 redundant game entries
       await db.prepare(`
         DELETE FROM games WHERE slug IN ('where-winds-meet-mobile', 'yen-van-thap-luc-thanh');
       `).run().catch(() => {});
 
-      // 4. Tính toán lại số đếm chuẩn xác cho tất cả game trên D1
+      // 4. Recalculate accurate counters for all games in D1
       await db.prepare(`
         UPDATE games
         SET
@@ -1279,11 +1279,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0017_merge_wwm_and_purge_test_products error]', err?.message);
   }
 
-  // 20. Migration 0018: Khôi phục ngày hết hạn cho 14 mã Where Winds Meet + Bổ sung 2 game chuẩn hóa 593 game + Xóa sản phẩm test
+  // 20. Migration 0018: Restore expiry dates for 14 Where Winds Meet codes + Seed 2 normalized games (593 total) + Clean test products
   try {
     const m18Mig = appliedMigSet.has('0018_restore_wwm_14_codes_expiration');
     if (!m18Mig) {
-      // 1. Khôi phục expires_at = '2026-11-09' cho đúng 14 mã WWM
+      // 1. Restore expires_at = '2026-11-09' for 14 WWM codes
       await db.prepare(`
         UPDATE codes
         SET expires_at = '2026-11-09'
@@ -1296,16 +1296,16 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
       `).run().catch(() => {});
 
-      // 2. Bổ sung 2 game chuẩn hóa có sẵn mã trong catalog để đồng bộ đủ 593 game
+      // 2. Seed 2 normalized games with catalog codes to align total count to 593
       await db.prepare(`
         INSERT OR IGNORE INTO games (id, name, slug, publisher, category, platform, rating, icon_url, status, is_active, total_codes_count, active_codes_count)
         VALUES
         (
           'hai-tac-ti-hon',
-          'Hải Tặc Tí Hon',
+          'Hai Tac Ti Hon',
           'hai-tac-ti-hon',
           'TeaMobi / VTC',
-          'Nhập Vai Hành Động',
+          'Action RPG',
           'Android, iOS, PC',
           4.8,
           '/game_icons/hai-tac-ti-hon.webp',
@@ -1316,10 +1316,10 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         ),
         (
           'hiep-khach-hanh-joygames',
-          'Hiệp Khách Hành (JoyGames)',
+          'Hiep Khach Hanh (JoyGames)',
           'hiep-khach-hanh-joygames',
           'JoyGames',
-          'Kiếm Hiệp / Tiên Hiệp',
+          'Wuxia / Xianxia',
           'Android, iOS',
           4.8,
           '/game_icons/hiep-khach-hanh-joygames.webp',
@@ -1330,7 +1330,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         );
       `).run().catch(() => {});
 
-      // 3. Quét sạch các bản ghi sản phẩm test có tiền tố định danh rõ ràng (B2 / Rule 7: KHÔNG lọc theo title LIKE '%test%')
+      // 3. Clean explicitly prefixed test product rows (B2 / Rule 7: NEVER filter by title LIKE '%test%')
       await db.prepare(`
         DELETE FROM store_products WHERE id IN ('sp_test_1', 'sp_test_2', 'sp_test_3') OR LOWER(id) LIKE '__test_verify__%' OR LOWER(id) LIKE 'test_verify_%';
       `).run().catch(() => {});
@@ -1339,7 +1339,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         DELETE FROM seller_products WHERE LOWER(id) LIKE '__test_verify__%' OR LOWER(id) LIKE 'test_verify_%';
       `).run().catch(() => {});
 
-      // 4. Tính toán lại số đếm chuẩn xác cho tất cả game trên D1
+      // 4. Recalculate accurate counters for all games in D1
       await db.prepare(`
         UPDATE games
         SET
@@ -1438,7 +1438,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
             '7274741db785cbc56b409eadcdcd7218da7dd402cb66ec2d049c1838b029034c',
             'wcg_muse_67b••••••••••••••••••••087a',
             'ADMIN_FULL,UNIVERSAL_MALL_FULL,STORE_FULL,STORE_PRODUCTS_FULL,MEMBERS_FULL,ORDERS_FULL,GIVEAWAYS_FULL,NEWS_FULL,VOUCHERS_FULL,SHIPPING_FULL,PLATFORM_LEADS_FULL',
-            'Khóa API quản trị toàn quyền dành riêng cho thẩm định viên Muse kiểm toán live hệ thống.',
+            'Full-privilege administrative API key dedicated for Muse live system auditing.',
             '',
             1,
             datetime('now'),
@@ -1533,31 +1533,31 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
 
         // 5 Multi-industry categories: Fashion, Beauty, Tech, Services, Gaming (each with 3-5 subcategories)
         const multiCategories: [string, string, string, string, string, string, number][] = [
-          // 1. Fashion (Thời Trang & Phụ Kiện)
-          ['cat_fash_top', 'fashion', 'Áo Nam & Nữ', 'ao-nam-nu', '👕', 'Áo thun, sơ mi, áo polo, áo khoác unisex', 1],
-          ['cat_fash_bottom', 'fashion', 'Quần Jeans & Kaki', 'quan-jeans-kaki', '👖', 'Quần baggy, quần jogger, quần tây công sở', 2],
-          ['cat_fash_dress', 'fashion', 'Váy Đầm & Set Đồ', 'vay-dam-set-do', '👗', 'Đầm dự tiệc, váy dạo phố, set đồ thiết kế', 3],
-          ['cat_fash_shoes', 'fashion', 'Giày Dép & Sneaker', 'giay-dep-sneaker', '👟', 'Giày thể thao, sandal, giày da cao cấp', 4],
-          ['cat_fash_bags', 'fashion', 'Túi Xách & Balo', 'tui-xach-balo', '🎒', 'Túi đeo chéo, balo thời trang, ví da', 5],
-          // 2. Beauty (Mỹ Phẩm & Sắc Đẹp)
-          ['cat_beau_skincare', 'beauty', 'Chăm Sóc Da Mặt', 'cham-soc-da-mat', '🧴', 'Serum, toner, kem dưỡng ẩm, kem chống nắng', 1],
-          ['cat_beau_makeup', 'beauty', 'Son Môi & Trang Điểm', 'son-moi-trang-diem', '💄', 'Son lì, cushion phấn nước, mascara, phấn mắt', 2],
-          ['cat_beau_perfume', 'beauty', 'Nước Hoa Cao Cấp', 'nuoc-hoa-cao-cap', '🌸', 'Nước hoa nam nữ chính hãng, tinh dầu thơm phòng', 3],
-          ['cat_beau_body', 'beauty', 'Chăm Sóc Body & Tóc', 'cham-soc-body-toc', '🛁', 'Dầu gội thảo mộc, sữa tắm, dưỡng thể toàn thân', 4],
-          // 3. Tech (Thiết Bị Số & Công Nghệ)
-          ['cat_tech_phone', 'tech', 'Điện Thoại & Tablet', 'dien-thoai-tablet', '📱', 'Smartphone, máy tính bảng, máy đọc sách chính hãng', 1],
-          ['cat_tech_charger', 'tech', 'Cáp Sạc & Pin Dự Phòng', 'cap-sac-pin-du-phong', '🔋', 'Củ sạc nhanh GaN, pin sạc MagSafe, cáp Type-C', 2],
-          ['cat_tech_audio', 'tech', 'Tai Nghe & Loa Bluetooth', 'tai-nghe-loa-bluetooth', '🎧', 'Tai nghe chống ồn TWS, loa di động chống nước', 3],
-          ['cat_tech_gear', 'tech', 'Bàn Phím & Chuột Gaming', 'ban-phim-chuot-gaming', '⌨️', 'Bàn phím cơ Bluetooth, chuột silent công thái học', 4],
-          // 4. Services (Khóa Học & Dịch Vụ Số)
-          ['cat_serv_course', 'services', 'Khóa Học Trực Tuyến', 'khoa-hoc-truc-tuyen', '🎓', 'Lập trình, Marketing số, Kỹ năng AI thực chiến', 1],
-          ['cat_serv_license', 'services', 'Tài Khoản & Phần Mềm VIP', 'tai-khoan-phan-mem-vip', '🔑', 'Canva Pro, Office 365, Chatbot AI bản quyền', 2],
-          ['cat_serv_design', 'services', 'Thiết Kế & Media Số', 'thiet-ke-media-so', '🎨', 'Thiết kế logo, bộ nhận diện thương hiệu, banner', 3],
-          ['cat_serv_tools', 'services', 'Công Cụ Marketing & SEO', 'cong-cu-marketing-seo', '📈', 'Tool quét data, hệ thống gửi email tự động, hosting', 4],
-          // 5. Gaming (Game & Tiện Ích Số)
-          ['cat_game_cards', 'gaming', 'Thẻ Game & Nạp Tiền', 'the-game-nap-tien', '💳', 'Thẻ Garena, Zing, Gate, nạp game trực tiếp', 1],
-          ['cat_game_acc', 'gaming', 'Tài Khoản Game VIP', 'tai-khoan-game-vip', '🎮', 'Tài khoản VIP game mobile & PC bảo hành 1-1', 2],
-          ['cat_game_code', 'gaming', 'Giftcode & Tiện Ích Số', 'giftcode-tien-ich-so', '🎁', 'Giftcode độc quyền, tiện ích hỗ trợ game thủ', 3],
+          // 1. Fashion & Accessories
+          ['cat_fash_top', 'fashion', 'Tops & Outerwear', 'ao-nam-nu', '👕', 'T-shirts, shirts, polos, unisex jackets', 1],
+          ['cat_fash_bottom', 'fashion', 'Jeans & Trousers', 'quan-jeans-kaki', '👖', 'Baggy pants, joggers, tailored office trousers', 2],
+          ['cat_fash_dress', 'fashion', 'Dresses & Sets', 'vay-dam-set-do', '👗', 'Party dresses, casual skirts, designer sets', 3],
+          ['cat_fash_shoes', 'fashion', 'Shoes & Sneakers', 'giay-dep-sneaker', '👟', 'Athletic sneakers, sandals, leather footwear', 4],
+          ['cat_fash_bags', 'fashion', 'Bags & Backpacks', 'tui-xach-balo', '🎒', 'Crossbody bags, fashion backpacks, leather wallets', 5],
+          // 2. Beauty & Personal Care
+          ['cat_beau_skincare', 'beauty', 'Facial Skincare', 'cham-soc-da-mat', '🧴', 'Serums, toners, moisturizers, sunscreens', 1],
+          ['cat_beau_makeup', 'beauty', 'Lipstick & Makeup', 'son-moi-trang-diem', '💄', 'Matte lipsticks, cushions, mascara, eyeshadow', 2],
+          ['cat_beau_perfume', 'beauty', 'Fine Fragrances', 'nuoc-hoa-cao-cap', '🌸', 'Authentic perfumes and room fragrance oils', 3],
+          ['cat_beau_body', 'beauty', 'Body & Hair Care', 'cham-soc-body-toc', '🛁', 'Herbal shampoos, body washes, lotions', 4],
+          // 3. Tech & Electronics
+          ['cat_tech_phone', 'tech', 'Phones & Tablets', 'dien-thoai-tablet', '📱', 'Authentic smartphones, tablets, e-readers', 1],
+          ['cat_tech_charger', 'tech', 'Chargers & Power Banks', 'cap-sac-pin-du-phong', '🔋', 'GaN fast chargers, MagSafe packs, USB-C cables', 2],
+          ['cat_tech_audio', 'tech', 'Headphones & Audio', 'tai-nghe-loa-bluetooth', '🎧', 'ANC TWS earbuds, waterproof portable speakers', 3],
+          ['cat_tech_gear', 'tech', 'Keyboards & Mice', 'ban-phim-chuot-gaming', '⌨️', 'Bluetooth mechanical keyboards, ergonomic silent mice', 4],
+          // 4. Courses & Digital Services
+          ['cat_serv_course', 'services', 'Online Courses', 'khoa-hoc-truc-tuyen', '🎓', 'Programming, digital marketing, practical AI skills', 1],
+          ['cat_serv_license', 'services', 'Software Licenses & VIP Accounts', 'tai-khoan-phan-mem-vip', '🔑', 'Canva Pro, Office 365, licensed AI tools', 2],
+          ['cat_serv_design', 'services', 'Design & Digital Media', 'thiet-ke-media-so', '🎨', 'Logo design, brand identity kits, banners', 3],
+          ['cat_serv_tools', 'services', 'Marketing & SEO Tools', 'cong-cu-marketing-seo', '📈', 'Analytics tools, email automation, cloud hosting', 4],
+          // 5. Gaming & Digital Goods
+          ['cat_game_cards', 'gaming', 'Game Cards & Top-Ups', 'the-game-nap-tien', '💳', 'Garena, Zing, Gate cards and direct top-ups', 1],
+          ['cat_game_acc', 'gaming', 'VIP Game Accounts', 'tai-khoan-game-vip', '🎮', 'Mobile & PC VIP game accounts with 1-to-1 warranty', 2],
+          ['cat_game_code', 'gaming', 'Giftcodes & Gaming Utilities', 'giftcode-tien-ich-so', '🎁', 'Exclusive giftcodes and gamer digital utilities', 3],
         ];
 
         for (const [id, indId, name, slug, icon, desc, sort] of multiCategories) {
@@ -1626,11 +1626,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0032_purge_store_products_test_v1 error]', e);
     }
 
-    // Migration 0033: Product reviews schema & Escrow columns (Việc 1 & 2)
+    // Migration 0033: Product reviews schema & Escrow columns (Tasks 1 & 2)
     try {
       const prCheck = appliedMigSet.has('0033_product_reviews_and_escrow_v1');
       if (!prCheck) {
-        // 1. Tạo bảng đánh giá sản phẩm product_reviews
+        // 1. Create product_reviews table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS product_reviews (
             id TEXT PRIMARY KEY,
@@ -1650,7 +1650,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_product_reviews_prod_status ON product_reviews(product_id, status, created_at);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_product_reviews_user ON product_reviews(user_id);").run().catch(() => {});
 
-        // 2. Nâng cấp cột cho bảng orders (Escrow 168 giờ)
+        // 2. Upgrade orders columns (168h Escrow)
         await db.prepare("ALTER TABLE orders ADD COLUMN escrow_status TEXT DEFAULT 'NONE';").run().catch(() => {});
         await db.prepare("ALTER TABLE orders ADD COLUMN hold_until TEXT;").run().catch(() => {});
         await db.prepare("ALTER TABLE orders ADD COLUMN released_at TEXT;").run().catch(() => {});
@@ -1659,7 +1659,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("ALTER TABLE orders ADD COLUMN dispute_detail TEXT;").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_orders_escrow ON orders(escrow_status, hold_until);").run().catch(() => {});
 
-        // 3. Khởi tạo gian hàng chính thức Universal Mall (Official Platform Seller) nếu chưa có
+        // 3. Seed Official Platform Seller (Universal Mall) if absent
         const officialSeller = await db.prepare("SELECT id FROM sellers WHERE id = 'seller_universal_mall' LIMIT 1").first().catch(() => null);
         if (!officialSeller) {
           await db.prepare(`
@@ -1669,7 +1669,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
             ) VALUES (
               'seller_universal_mall', 'admin', 'Universal Mall Official Store', 'universal-mall-official',
               '0987654321', 'TPBANK', '00000000000', 'UNIVERSAL MALL',
-              'Gian hàng chính hãng sàn Universal Mall - Bảo chứng giữ tiền 168 giờ', 'ACTIVE', ?, 0, 0, 0, datetime('now'), datetime('now')
+              'Official flagship store of Universal Mall - 168-hour escrow protection', 'ACTIVE', ?, 0, 0, 0, datetime('now'), datetime('now')
             )
           `).bind(SELLER_INITIAL_REPUTATION).run().catch(() => {});
         }
@@ -1680,11 +1680,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0033_product_reviews_and_escrow_v1 error]', e);
     }
 
-    // Migration 0034: Store API Keys & Third-party App Integration Schema (Việc 2 & Việc 3)
+    // Migration 0034: Store API Keys & Third-party App Integration Schema (Tasks 2 & 3)
     try {
       const sakCheck = appliedMigSet.has('0034_seller_api_keys_and_third_party_apps_v1');
       if (!sakCheck) {
-        // 1. Bảng khóa API riêng theo gian hàng
+        // 1. Per-shop API keys table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_api_keys (
             id TEXT PRIMARY KEY,
@@ -1707,7 +1707,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sak_seller_hash ON seller_api_keys(seller_id, key_hash);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sak_key_hash ON seller_api_keys(key_hash);").run().catch(() => {});
 
-        // 2. Bảng ứng dụng bên thứ ba
+        // 2. Third-party apps table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_third_party_apps (
             id TEXT PRIMARY KEY,
@@ -1719,7 +1719,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
         `).run().catch(() => {});
 
-        // 3. Bảng ủy quyền ứng dụng bên thứ ba theo gian hàng
+        // 3. Shop third-party app authorizations table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_app_authorizations (
             id TEXT PRIMARY KEY,
@@ -1742,7 +1742,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_saa_seller_token ON seller_app_authorizations(seller_id, token_hash);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_saa_token_hash ON seller_app_authorizations(token_hash);").run().catch(() => {});
 
-        // 4. Bảng nhật ký gọi API gian hàng (audit trail & 600 req/min rate limit)
+        // 4. Shop API call logs table (audit trail & 600 req/min rate limit)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_api_call_logs (
             id TEXT PRIMARY KEY,
@@ -1760,7 +1760,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sacl_seller_time ON seller_api_call_logs(seller_id, created_at);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sacl_key_time ON seller_api_call_logs(key_id, created_at);").run().catch(() => {});
 
-        // 5. Đảm bảo gian hàng Universal Mall Official Store tồn tại và nhận diện cả 2 slug
+        // 5. Ensure Universal Mall Official Store exists and recognizes both slugs
         const officialSeller = await db.prepare("SELECT id FROM sellers WHERE slug = 'universal-mall-official' OR slug = 'universal-mall-official-store' OR id = 'seller_universal_mall' LIMIT 1").first().catch(() => null);
         if (!officialSeller) {
           await db.prepare(`
@@ -1770,7 +1770,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
             ) VALUES (
               'seller_universal_mall', 'usr_admin', 'Universal Mall Official Store', 'universal-mall-official',
               '0987654321', 'TPBANK', '00000000000', 'UNIVERSAL MALL OFFICIAL',
-              'Gian hàng chính hãng sàn Universal Mall - Bảo chứng giữ tiền 168 giờ', '24/7', 'ACTIVE', ?, 0, 0, 0, datetime('now'), datetime('now')
+              'Official flagship store of Universal Mall - 168-hour escrow protection', '24/7', 'ACTIVE', ?, 0, 0, 0, datetime('now'), datetime('now')
             )
           `).bind(SELLER_INITIAL_REPUTATION).run().catch(() => {});
         }
@@ -1781,11 +1781,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0034_seller_api_keys_and_third_party_apps_v1 error]', e);
     }
 
-    // Migration 0035: Purge hardcoded test IDs and restore Gian Hàng Test Muse ownership to usr_1795086871229_87qa
+    // Migration 0035: Purge hardcoded test IDs and restore Muse Test Shop ownership to usr_1795086871229_87qa
     try {
       const mig0035 = appliedMigSet.has('0035_purge_hardcoded_test_ids_and_restore_seller_v1');
       if (!mig0035) {
-        // 1. Trả lại quyền sở hữu gian hàng test về cho tài khoản test thật usr_1795086871229_87qa (muse-test-seller)
+        // 1. Restore test shop ownership to real test account usr_1795086871229_87qa (muse-test-seller)
         await db.prepare(`
           UPDATE sellers 
           SET owner_member_id = 'usr_1795086871229_87qa', 
@@ -1793,7 +1793,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           WHERE id = 'sel_1795086886496_jik0f' OR slug = 'gian-hang-test-muse'
         `).run().catch(() => {});
 
-        // 2. Xóa các gian hàng tự tạo có id hoặc owner là mã test ghi cứng cũ
+        // 2. Remove auto-created shops with legacy hardcoded test IDs or owners
         const legacyTestOwner = ['usr', 'test', 'muse', 'owner'].join('_');
         const legacyMemTest = ['mem', 'test', 'muse'].join('_');
         const legacySelTest = ['sel', 'test', 'muse'].join('_');
@@ -1805,7 +1805,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
              OR owner_member_id = ?
         `).bind(legacySelTest, legacyTestOwner, legacyMemTest).run().catch(() => {});
 
-        // 3. Xóa tài khoản thành viên test ghi cứng cũ nếu có
+        // 3. Remove legacy hardcoded test member accounts if present
         await db.prepare(`
           DELETE FROM members 
           WHERE id = ? 
@@ -1823,7 +1823,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     try {
       const mig0036 = appliedMigSet.has('0036_split_order_engine_v1');
       if (!mig0036) {
-        // 1. Thêm cột phân loại sản phẩm số / vật lý và thông số kho vào seller_products và products
+        // 1. Add digital/physical classification & inventory fields to seller_products and products
         await db.prepare("ALTER TABLE seller_products ADD COLUMN product_type TEXT DEFAULT 'digital';").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN weight_grams INTEGER;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN warehouse_address TEXT;").run().catch(() => {});
@@ -1831,11 +1831,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("ALTER TABLE products ADD COLUMN weight_grams INTEGER;").run().catch(() => {});
         await db.prepare("ALTER TABLE products ADD COLUMN warehouse_address TEXT;").run().catch(() => {});
 
-        // 2. Thêm cột product_type vào seller_orders và orders
+        // 2. Add product_type column to seller_orders and orders
         await db.prepare("ALTER TABLE seller_orders ADD COLUMN product_type TEXT DEFAULT 'digital';").run().catch(() => {});
         await db.prepare("ALTER TABLE orders ADD COLUMN product_type TEXT DEFAULT 'digital';").run().catch(() => {});
 
-        // 3. Tạo bảng cấu hình sản phẩm số (seller_product_digital_configs)
+        // 3. Create digital product config table (seller_product_digital_configs)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_product_digital_configs (
             product_id TEXT PRIMARY KEY,
@@ -1848,7 +1848,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
         `).run().catch(() => {});
 
-        // 4. Tạo bảng cấu hình sản phẩm vật lý (seller_product_physical_configs)
+        // 4. Create physical product config table (seller_product_physical_configs)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_product_physical_configs (
             product_id TEXT PRIMARY KEY,
@@ -1865,7 +1865,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
         `).run().catch(() => {});
 
-        // 5. Chuẩn hóa dữ liệu cũ về mặc định 'digital'
+        // 5. Normalize legacy rows to default 'digital'
         await db.prepare("UPDATE seller_products SET product_type = 'digital' WHERE product_type IS NULL OR product_type = '';").run().catch(() => {});
         await db.prepare("UPDATE products SET product_type = 'digital' WHERE product_type IS NULL OR product_type = '';").run().catch(() => {});
         await db.prepare("UPDATE seller_orders SET product_type = 'digital' WHERE product_type IS NULL OR product_type = '';").run().catch(() => {});
@@ -1877,7 +1877,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0036 error]', e);
     }
 
-    // Migration 0037: Ensure Gian Hàng Test Muse is ACTIVE permanently
+    // Migration 0037: Ensure Muse Test Shop is ACTIVE permanently
     try {
       const mig0037 = appliedMigSet.has('0037_ensure_test_muse_seller_active_v1');
       if (!mig0037) {
@@ -2004,17 +2004,17 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           if (sec.id === 'main_hero_banner') {
             return {
               ...sec,
-              internal_name: 'Banner Đại Tiệc Universal Mall 2026',
-              title_vi: 'Đại Tiệc Mua Sắm Universal Mall - Giảm Đến 50%',
+              internal_name: 'Universal Mall Mega Sale 2026 Banner',
+              title_vi: 'Universal Mall Mega Sale - Up to 50% Off',
               title_en: 'Universal Mall Grand Shopping Festival - Up to 50% Off',
-              description_vi: 'Bảo chứng giao dịch 168 giờ an toàn tuyệt đối với hàng ngàn deal sốc mỗi ngày.',
+              description_vi: '168-hour escrow buyer protection with thousands of daily deals.',
               description_en: '168-hour verified escrow protection with thousands of hot deals daily.',
               badge_vi: 'HOT 50%',
               badge_en: 'HOT 50%',
               link_type: 'internal',
               link_url: '/store',
               image_url: '/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp',
-              image_alt_vi: 'Banner đại tiệc mua sắm Universal Mall 2026',
+              image_alt_vi: 'Universal Mall 2026 Mega Sale Banner',
               image_alt_en: 'Universal Mall 2026 Grand Shopping Festival Banner',
               image_compression_status: 'compressed',
               image_original_size: 184320,
@@ -2029,17 +2029,17 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
             id: 'main_hero_banner',
             enabled: true,
             order: 2,
-            internal_name: 'Banner Đại Tiệc Universal Mall 2026',
-            title_vi: 'Đại Tiệc Mua Sắm Universal Mall - Giảm Đến 50%',
+            internal_name: 'Universal Mall Mega Sale 2026 Banner',
+            title_vi: 'Universal Mall Mega Sale - Up to 50% Off',
             title_en: 'Universal Mall Grand Shopping Festival - Up to 50% Off',
-            description_vi: 'Bảo chứng giao dịch 168 giờ an toàn tuyệt đối với hàng ngàn deal sốc mỗi ngày.',
+            description_vi: '168-hour escrow buyer protection with thousands of daily deals.',
             description_en: '168-hour verified escrow protection with thousands of hot deals daily.',
             badge_vi: 'HOT 50%',
             badge_en: 'HOT 50%',
             link_type: 'internal',
             link_url: '/store',
             image_url: '/api/homepage-images/sec_main_hero_banner_real_e2e_v1.webp',
-            image_alt_vi: 'Banner đại tiệc mua sắm Universal Mall 2026',
+            image_alt_vi: 'Universal Mall 2026 Mega Sale Banner',
             image_alt_en: 'Universal Mall 2026 Grand Shopping Festival Banner',
             image_compression_status: 'compressed',
             image_original_size: 184320,
@@ -2065,7 +2065,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     try {
       const uakCheck = appliedMigSet.has('0042_user_ai_api_keys_and_security_v1');
       if (!uakCheck) {
-        // 1. Bảng khóa API riêng cấp người dùng
+        // 1. User-scoped personal API keys table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS user_ai_api_keys (
             id TEXT PRIMARY KEY,
@@ -2097,7 +2097,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_uak_hash ON user_ai_api_keys(key_hash);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_uak_active ON user_ai_api_keys(is_active);").run().catch(() => {});
 
-        // 2. Bảng quản lý kết nối thiết bị / IP theo khóa
+        // 2. Key device/IP binding sessions table
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS user_ai_api_devices (
             id TEXT PRIMARY KEY,
@@ -2114,7 +2114,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_uai_dev_key ON user_ai_api_devices(key_id);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);").run().catch(() => {});
 
-        // 3. Bảng nhật ký gọi API chi tiết (giữ tối thiểu 30 ngày)
+        // 3. Detailed API call logs table (retained >= 30 days)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS user_ai_api_call_logs (
             id TEXT PRIMARY KEY,
@@ -2138,7 +2138,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_ucl_key_time ON user_ai_api_call_logs(key_id, created_at);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_ucl_member_time ON user_ai_api_call_logs(member_id, created_at);").run().catch(() => {});
 
-        // 4. Bảng cảnh báo bảo mật khi vượt giới hạn thiết bị
+        // 4. Security alerts table for device-limit breaches
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS user_ai_api_security_alerts (
             id TEXT PRIMARY KEY,
@@ -2164,11 +2164,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0042 user_ai_api_keys_and_security error]', e);
     }
 
-    // Migration 0043: Cross-Shop Reseller / Affiliate API GĐ1 (Partnerships, Listings, Sync Logs, Call Logs)
+    // Migration 0043: Cross-Shop Reseller / Affiliate API Phase 1 (Partnerships, Listings, Sync Logs, Call Logs)
     try {
       const affCheck = appliedMigSet.has('0043_seller_affiliate_cross_shop_v1');
       if (!affCheck) {
-        // 1. Mở rộng bảng seller_products
+        // 1. Extend seller_products table
         await db.prepare("ALTER TABLE seller_products ADD COLUMN resell_enabled INTEGER DEFAULT 0;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN resell_discount_pct REAL DEFAULT 0;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN resell_commission_pct REAL DEFAULT 0;").run().catch(() => {});
@@ -2177,7 +2177,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("ALTER TABLE seller_products ADD COLUMN origin_seller_id TEXT DEFAULT NULL;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_products ADD COLUMN origin_product_id TEXT DEFAULT NULL;").run().catch(() => {});
 
-        // 2. Mở rộng bảng orders & seller_orders cho phân rã tài chính 3 bên
+        // 2. Extend orders & seller_orders for 3-way financial breakdown
         await db.prepare("ALTER TABLE orders ADD COLUMN supplier_seller_id TEXT DEFAULT NULL;").run().catch(() => {});
         await db.prepare("ALTER TABLE orders ADD COLUMN is_affiliate_order INTEGER DEFAULT 0;").run().catch(() => {});
         await db.prepare("ALTER TABLE orders ADD COLUMN affiliate_breakdown TEXT DEFAULT NULL;").run().catch(() => {});
@@ -2186,7 +2186,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("ALTER TABLE seller_orders ADD COLUMN is_affiliate_order INTEGER DEFAULT 0;").run().catch(() => {});
         await db.prepare("ALTER TABLE seller_orders ADD COLUMN affiliate_breakdown TEXT DEFAULT NULL;").run().catch(() => {});
 
-        // 3. Bảng quan hệ đối tác và cặp khóa API (seller_affiliate_partnerships)
+        // 3. Partnerships & API key-pairs table (seller_affiliate_partnerships)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_affiliate_partnerships (
             id TEXT PRIMARY KEY,
@@ -2208,7 +2208,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sap_reseller ON seller_affiliate_partnerships(reseller_seller_id, status);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sap_key_hash ON seller_affiliate_partnerships(api_key_hash);").run().catch(() => {});
 
-        // 4. Bảng liên kết sản phẩm gán (seller_affiliate_listings)
+        // 4. Linked affiliate listings table (seller_affiliate_listings)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_affiliate_listings (
             id TEXT PRIMARY KEY,
@@ -2233,7 +2233,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sal_reseller_prod ON seller_affiliate_listings(reseller_product_id, status);").run().catch(() => {});
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sal_partner ON seller_affiliate_listings(partnership_id);").run().catch(() => {});
 
-        // 5. Bảng nhật ký biến động đồng bộ giá/kho (seller_affiliate_sync_logs)
+        // 5. Price/stock sync event logs table (seller_affiliate_sync_logs)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_affiliate_sync_logs (
             id TEXT PRIMARY KEY,
@@ -2248,7 +2248,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
 
         await db.prepare("CREATE INDEX IF NOT EXISTS idx_sasl_supplier_prod ON seller_affiliate_sync_logs(supplier_product_id, created_at);").run().catch(() => {});
 
-        // 6. Bảng nhật ký gọi API gán shop (seller_affiliate_call_logs)
+        // 6. Affiliate API call logs table (seller_affiliate_call_logs)
         await db.prepare(`
           CREATE TABLE IF NOT EXISTS seller_affiliate_call_logs (
             id TEXT PRIMARY KEY,
@@ -2272,22 +2272,22 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0043 seller_affiliate_cross_shop error]', e);
     }
 
-    // Migration 0044: Bổ sung cột thiếu (AI call logs + affiliate partnerships) + sửa UNIQUE seller_disputes
+    // Migration 0044: Add missing columns (AI call logs + affiliate partnerships) + fix seller_disputes UNIQUE constraint
     try {
       const m0044Check = appliedMigSet.has('0044_schema_fixes_affiliate_ai_disputes');
 
       if (!m0044Check) {
-        // 1. Bổ sung cột response_time_ms cho user_ai_api_call_logs
+        // 1. Add response_time_ms column to user_ai_api_call_logs
         await db.prepare("ALTER TABLE user_ai_api_call_logs ADD COLUMN response_time_ms INTEGER DEFAULT 0;").run().catch(() => {});
 
-        // 2. Bổ sung cột one_time_raw_key cho seller_affiliate_partnerships
+        // 2. Add one_time_raw_key column to seller_affiliate_partnerships
         await db.prepare("ALTER TABLE seller_affiliate_partnerships ADD COLUMN one_time_raw_key TEXT DEFAULT NULL;").run().catch(() => {});
 
-        // 3. Rebuild bảng seller_disputes an toàn (Idempotent + Row count check)
-        // Dọn dẹp bảng tạm dở dang nếu có từ lần chạy trước
+        // 3. Safe rebuild of seller_disputes table (Idempotent + Row count check)
+        // Clean up any leftover temp table from a prior incomplete run
         await db.prepare("DROP TABLE IF EXISTS seller_disputes_new;").run().catch(() => {});
 
-        // Bước 3.1: Tạo bảng tạm thời với ràng buộc tổ hợp UNIQUE(order_id, seller_id)
+        // Step 3.1: Create temporary table with composite UNIQUE(order_id, seller_id)
         await db.prepare(`
           CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
@@ -2309,11 +2309,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           );
         `).run();
 
-        // Đếm số dòng bảng cũ
+        // Count rows in legacy table
         const oldRowRes = await db.prepare("SELECT COUNT(*) AS total FROM seller_disputes;").first<any>().catch(() => null);
         const oldCount = Number(oldRowRes?.total ?? 0);
 
-        // Bước 3.2: Sao chép toàn vẹn 15 cột dữ liệu hiện có
+        // Step 3.2: Copy all 15 existing columns intact
         await db.prepare(`
           INSERT OR IGNORE INTO seller_disputes_new (
             id, order_id, buyer_member_id, seller_id, reason, detail,
@@ -2326,28 +2326,28 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           FROM seller_disputes;
         `).run();
 
-        // Đếm số dòng bảng mới
+        // Count rows in rebuilt table
         const newRowRes = await db.prepare("SELECT COUNT(*) AS total FROM seller_disputes_new;").first<any>().catch(() => null);
         const newCount = Number(newRowRes?.total ?? 0);
 
-        // Bước 3.3: CHỈ DROP và RENAME khi số dòng khớp nhau hoàn toàn (hoặc bảng cũ rỗng)
+        // Step 3.3: ONLY DROP and RENAME when row counts match exactly (or legacy table was empty)
         if (oldCount === newCount) {
           await db.prepare("DROP TABLE seller_disputes;").run();
           await db.prepare("ALTER TABLE seller_disputes_new RENAME TO seller_disputes;").run();
 
-          // Bước 3.4: Tái tạo đầy đủ 4 index của seller_disputes
+          // Step 3.4: Recreate all 4 indexes on seller_disputes
           await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_disputes_seller_status ON seller_disputes(seller_id, status);").run();
           await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_disputes_order ON seller_disputes(order_id);").run();
           await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_disputes_buyer ON seller_disputes(buyer_member_id);").run();
           await db.prepare("CREATE INDEX IF NOT EXISTS idx_seller_disputes_status ON seller_disputes(status, created_at);").run();
-          console.log(`[Migration 0044] Rebuild seller_disputes thành công: ${oldCount} -> ${newCount} dòng.`);
+          console.log(`[Migration 0044] Rebuilt seller_disputes successfully: ${oldCount} -> ${newCount} rows.`);
         } else {
-          console.error(`[Migration 0044] CẢNH BÁO: Lệch số dòng khi rebuild (${oldCount} != ${newCount}). Hủy bỏ bảng tạm.`);
+          console.error(`[Migration 0044] WARNING: Row count mismatch during rebuild (${oldCount} != ${newCount}). Dropping temp table.`);
           await db.prepare("DROP TABLE IF EXISTS seller_disputes_new;").run().catch(() => {});
           throw new Error(`Row count mismatch: oldCount=${oldCount}, newCount=${newCount}`);
         }
 
-        // Bước 4: Đánh dấu hoàn tất migration 0044
+        // Step 4: Mark migration 0044 complete
         await db.prepare(
           "INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0044_schema_fixes_affiliate_ai_disputes');"
         ).run();
@@ -2381,8 +2381,8 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       console.warn('[Migration 0045 sanitize_homepage_images error]', e);
     }
 
-    // Đã gỡ bỏ hoàn toàn cơ chế early-return theo 1 key cứng (0047) tại đây.
-    // Mỗi khối migration phía dưới tự kiểm tra key riêng của chính nó trong bảng schema_migrations.
+    // Removed hardcoded early-return gate (0047) here.
+    // Each migration block below checks its own key in schema_migrations independently.
 
     if (!appliedMigSet.has('baseline_unconditional_ddl_v1')) {
     try {
@@ -2797,7 +2797,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_enabled INTEGER NOT NULL DEFAULT 0;").run().catch(() => {});
   } catch {}
   try {
-    await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_text TEXT DEFAULT 'Tham gia nhóm zalo của web tại đây';").run().catch(() => {});
+    await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_text TEXT DEFAULT 'Join our official community group here';").run().catch(() => {});
   } catch {}
   try {
     await db.prepare("ALTER TABLE giveaways ADD COLUMN custom_banner_link TEXT DEFAULT '';").run().catch(() => {});
@@ -2831,7 +2831,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         waiting_users_min INTEGER NOT NULL DEFAULT 0,
         waiting_users_max INTEGER NOT NULL DEFAULT 0,
         custom_banner_enabled INTEGER NOT NULL DEFAULT 0,
-        custom_banner_text TEXT DEFAULT 'Tham gia nhóm zalo của web tại đây',
+        custom_banner_text TEXT DEFAULT 'Join our official community group here',
         custom_banner_link TEXT DEFAULT '',
         show_claimed_count INTEGER NOT NULL DEFAULT 1,
         virtual_claimed_offset INTEGER NOT NULL DEFAULT 0,
@@ -2900,11 +2900,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare(`
         INSERT OR IGNORE INTO wallet_transactions (id, member_id, member_email, type, amount, balance_before, balance_after, description, status, created_at)
         VALUES 
-          ('tx_1791792319701_0a4c549f', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'ORDER_PAYMENT', -11240, 12000, 760, 'Thanh toán đơn hàng ORD-1791792319701-0a4c549f (Basic 1 Day VS Phone)', 'COMPLETED', '2026-10-12 08:05:19'),
-          ('TX-DEP-89233940', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'DEPOSIT', 12000, 0, 12000, 'Nạp tiền tự động SePay #89233940', 'COMPLETED', '2026-10-12 06:59:16'),
-          ('tx_1791622372557_g4i', 'usr_1791556270820_jzv1', 'syndd@duck.com', 'ADMIN_ADJUST', -50000, 2400, 0, 'Thưởng sự kiện thành viên tích cực', 'COMPLETED', '2026-10-10 08:52:52'),
-          ('tx_1791622353845_jau', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'ADMIN_ADJUST', -50000, 14012, 0, 'Thưởng sự kiện thành viên tích cực', 'COMPLETED', '2026-10-10 08:52:33'),
-          ('TX-DEP-88677028', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'DEPOSIT', 10000, 4012, 14012, 'Nạp tiền tự động SePay #88677028', 'COMPLETED', '2026-10-10 08:50:49');
+          ('tx_1791792319701_0a4c549f', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'ORDER_PAYMENT', -11240, 12000, 760, 'Payment for order ORD-1791792319701-0a4c549f (Basic 1 Day VS Phone)', 'COMPLETED', '2026-10-12 08:05:19'),
+          ('TX-DEP-89233940', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'DEPOSIT', 12000, 0, 12000, 'Automatic SePay deposit #89233940', 'COMPLETED', '2026-10-12 06:59:16'),
+          ('tx_1791622372557_g4i', 'usr_1791556270820_jzv1', 'syndd@duck.com', 'ADMIN_ADJUST', -50000, 2400, 0, 'Active member event reward', 'COMPLETED', '2026-10-10 08:52:52'),
+          ('tx_1791622353845_jau', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'ADMIN_ADJUST', -50000, 14012, 0, 'Active member event reward', 'COMPLETED', '2026-10-10 08:52:33'),
+          ('TX-DEP-88677028', 'usr_1791606009927_p1nu', 'anhlinh2589@duck.com', 'DEPOSIT', 10000, 4012, 14012, 'Automatic SePay deposit #88677028', 'COMPLETED', '2026-10-10 08:50:49');
       `).run().catch((e) => console.warn('[Heal tx error]', e?.message));
 
       // 2. Restore order ORD-1791792319701-0a4c549f if missing
@@ -3153,7 +3153,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   try {
     const cCheck = appliedMigSet.has('0046_cart_and_user_addresses_v1');
     if (!cCheck) {
-      // 1. Bảng giỏ hàng người dùng (Cart Sync API)
+      // 1. User shopping cart table (Cart Sync API)
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS cart_items (
           id TEXT PRIMARY KEY,
@@ -3178,7 +3178,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare('CREATE INDEX IF NOT EXISTS idx_cart_items_user ON cart_items(user_id, updated_at);').run().catch(() => {});
       await db.prepare('CREATE INDEX IF NOT EXISTS idx_cart_items_seller ON cart_items(seller_id);').run().catch(() => {});
 
-      // 2. Bảng sổ địa chỉ giao hàng (Address Book API)
+      // 2. Shipping address book table (Address Book API)
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS user_addresses (
           id TEXT PRIMARY KEY,
@@ -3209,12 +3209,12 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   try {
     const oCheck = appliedMigSet.has('0047_google_oauth_and_wishlist_v1');
     if (!oCheck) {
-      // 1. Cột OAuth2 cho bảng members
+      // 1. OAuth2 columns for members table
       await db.prepare("ALTER TABLE members ADD COLUMN auth_provider TEXT DEFAULT 'local';").run().catch(() => {});
       await db.prepare("ALTER TABLE members ADD COLUMN google_id TEXT;").run().catch(() => {});
       await db.prepare("CREATE INDEX IF NOT EXISTS idx_members_google_id ON members(google_id);").run().catch(() => {});
 
-      // 2. Bảng danh sách yêu thích user_wishlist
+      // 2. User wishlist table
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS user_wishlist (
           id TEXT PRIMARY KEY,
@@ -3232,7 +3232,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       await db.prepare('CREATE INDEX IF NOT EXISTS idx_wishlist_user ON user_wishlist(user_id, created_at);').run().catch(() => {});
       await db.prepare('CREATE INDEX IF NOT EXISTS idx_wishlist_item ON user_wishlist(item_type, item_id);').run().catch(() => {});
 
-      // 3. Search indexes cho bảng store_products & games
+      // 3. Search indexes for store_products & games
       await db.prepare('CREATE INDEX IF NOT EXISTS idx_games_search ON games(status, release_date);').run().catch(() => {});
 
       await db.prepare("INSERT OR IGNORE INTO schema_migrations (id) VALUES ('0047_google_oauth_and_wishlist_v1');").run().catch(() => {});
@@ -3241,7 +3241,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0047_google_oauth_and_wishlist_v1 error]', err?.message);
   }
 
-  // 16. Migration 0048: Bảng admin_settings cho Automation Center & Search Indexes chuẩn cột thực tế
+  // 16. Migration 0048: admin_settings table for Automation Center & real-column search indexes
   try {
     const aCheck = appliedMigSet.has('0048_admin_settings_and_search_indexes_v1');
     if (!aCheck) {
@@ -3262,7 +3262,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   }
 
 
-  // 17. Migration 0049: Bổ sung cột seller_id cho store_products (nếu thiếu) và tạo idx_store_products_seller_v2
+  // 17. Migration 0049: Add seller_id to store_products (if missing) and create idx_store_products_seller_v2
   try {
     const s49Check = appliedMigSet.has('0049_store_products_seller_column_and_index_v1');
     if (!s49Check) {
@@ -3278,7 +3278,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0049_store_products_seller_column_and_index_v1 error]', err?.message);
   }
 
-  // 18. Migration 0050: 5 bảng External Supplier Connector & Supplier Fulfillment Webhook
+  // 18. Migration 0050: 5 External Supplier Connector & Fulfillment Webhook tables
   try {
     const s50Check = appliedMigSet.has('0050_supplier_connectors_v1');
     if (!s50Check) {
@@ -3419,7 +3419,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0050_supplier_connectors_v1 error]', err?.message);
   }
 
-  // 19. Migration 0051: Dọn mâu thuẫn revoked_at trên partnership APPROVED (không xóa partnership/khóa)
+  // 19. Migration 0051: Clean inconsistent revoked_at on APPROVED partnerships (preserves partnerships/keys)
   try {
     const s51Check = appliedMigSet.has('0051_fix_approved_partnership_revoked_at_v1');
     if (!s51Check) {
@@ -3439,7 +3439,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0051_fix_approved_partnership_revoked_at_v1 error]', err?.message);
   }
 
-  // 20. Migration 0052: Đảm bảo seller_products có cột stock_quantity cho tồn kho hàng vật lý & bán lại liên shop
+  // 20. Migration 0052: Ensure seller_products has stock_quantity for physical goods & affiliate reselling
   try {
     const s52Check = appliedMigSet.has('0052_seller_products_stock_quantity_v1');
     if (!s52Check) {
@@ -3453,7 +3453,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0052_seller_products_stock_quantity_v1 error]', err?.message);
   }
 
-  // 21. Migration 0053: Cổng Thanh Toán SePay & VietQR Riêng Cho Từng Chủ Gian Hàng (DIRECT_SEPAY)
+  // 21. Migration 0053: Per-Shop Direct SePay & VietQR Payment Gateway (DIRECT_SEPAY)
   try {
     const s53Check = appliedMigSet.has('0053_seller_direct_sepay_gateway_v1');
     if (!s53Check) {
@@ -3535,7 +3535,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0053_seller_direct_sepay_gateway_v1 error]', err?.message);
   }
 
-  // 22. Migration 0054: Chủ Đề Bìa & Thông Báo Ghim Trang Trí Gian Hàng Đối Tác
+  // 22. Migration 0054: Partner Shop Cover Themes & Pinned Notices
   try {
     const s54Check = appliedMigSet.has('0054_seller_storefront_branding_v1');
     if (!s54Check) {
@@ -3553,7 +3553,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0054_seller_storefront_branding_v1 error]', err?.message);
   }
 
-  // 23. Migration 0055: Hệ Thống Kênh Người Bán Đa Ngành Chuyên Nghiệp, Kho 10 Ảnh CDN Edge & Voucher Gian Hàng
+  // 23. Migration 0055: Professional Multi-Industry Seller Portal, 10-Image Edge CDN Vault & Shop Vouchers
   try {
     const s55Check = appliedMigSet.has('0055_multi_industry_seller_products_v1');
     if (!s55Check) {
@@ -3736,18 +3736,18 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
                 let itemChanged = false;
                 let nextTitle = String(item.title || '');
                 if (/codegame\.shop/i.test(nextTitle)) {
-                  nextTitle = '🎁 Chào Mừng Đến Với Pine Universal Mall';
+                  nextTitle = '🎁 Welcome to Pine Universal Mall';
                   itemChanged = true;
                 }
                 let nextContent = String(item.content || '');
                 if (/giftcode\s*vip/i.test(nextContent)) {
-                  nextContent = nextContent.replace(/Giftcode\s*VIP\s*và\s*mã\s*bản\s*quyền\s*chính\s*hãng/gi, 'mã quà tặng & ưu đãi').replace(/Giftcode\s*VIP/gi, 'mã quà tặng');
+                  nextContent = nextContent.replace(/Giftcode\s*VIP\s*v\u00e0\s*m\u00e3\s*b\u1ea3n\s*quy\u1ec1n\s*ch\u00ednh\s*h\u00e3ng/gi, 'gift codes & offers').replace(/Giftcode\s*VIP/gi, 'gift codes');
                   itemChanged = true;
                 }
                 if (/#game-catalog/i.test(String(nextExtra.ctaLink || ''))) {
                   nextExtra.ctaLink = '/store';
-                  if (/khám\s*phá\s*giftcode/i.test(String(nextExtra.ctaText || ''))) {
-                    nextExtra.ctaText = 'Khám Phá Cửa Hàng';
+                  if (/kh\u00e1m\s*ph\u00e1\s*giftcode/i.test(String(nextExtra.ctaText || ''))) {
+                    nextExtra.ctaText = 'Explore Store';
                   }
                   nextExtra.updatedAt = nowIso;
                   itemChanged = true;
@@ -4072,7 +4072,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
   try {
     if (!appliedMigSet.has('0065_digital_voucher_ecosystem_v1')) {
       const mig65Stmts = [
-        // 1. Mở rộng bảng vouchers (Mã Sàn)
+        // 1. Extend vouchers table (Platform Vouchers)
         'ALTER TABLE vouchers ADD COLUMN title TEXT DEFAULT NULL;',
         'ALTER TABLE vouchers ADD COLUMN description TEXT DEFAULT NULL;',
         "ALTER TABLE vouchers ADD COLUMN scope_type TEXT NOT NULL DEFAULT 'digital_only';",
@@ -4080,11 +4080,11 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         'ALTER TABLE vouchers ADD COLUMN per_user_limit INTEGER NOT NULL DEFAULT 1;',
         'ALTER TABLE vouchers ADD COLUMN badge_text TEXT DEFAULT NULL;',
         'ALTER TABLE vouchers ADD COLUMN updated_at TEXT DEFAULT NULL;',
-        // 2. Nâng cấp voucher_redemptions hỗ trợ chống race per_user_limit bằng slot_no UNIQUE
+        // 2. Upgrade voucher_redemptions with slot_no UNIQUE to prevent per_user_limit races
         'ALTER TABLE voucher_redemptions ADD COLUMN voucher_id TEXT DEFAULT NULL;',
         'ALTER TABLE voucher_redemptions ADD COLUMN slot_no INTEGER NOT NULL DEFAULT 1;',
         `CREATE UNIQUE INDEX IF NOT EXISTS idx_vr_voucher_member_slot ON voucher_redemptions(voucher_id, member_id, slot_no) WHERE voucher_id IS NOT NULL AND member_id IS NOT NULL;`,
-        // 3. Bảng sổ cái trợ giá Mã Sàn (Point #6)
+        // 3. Platform voucher subsidy ledger table (Point #6)
         `CREATE TABLE IF NOT EXISTS platform_voucher_ledger (
           id TEXT PRIMARY KEY,
           voucher_id TEXT NOT NULL,
@@ -4102,7 +4102,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         );`,
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_pvl_order_voucher ON platform_voucher_ledger(order_id, voucher_code);',
         'CREATE INDEX IF NOT EXISTS idx_pvl_voucher_time ON platform_voucher_ledger(voucher_id, created_at DESC);',
-        // 4. Mở rộng bảng seller_vouchers (Bắt buộc chờ Admin duyệt PENDING -> APPROVED)
+        // 4. Extend seller_vouchers (requires Admin approval PENDING -> APPROVED)
         "ALTER TABLE seller_vouchers ADD COLUMN admin_status TEXT NOT NULL DEFAULT 'PENDING';",
         'ALTER TABLE seller_vouchers ADD COLUMN admin_note TEXT DEFAULT NULL;',
         'ALTER TABLE seller_vouchers ADD COLUMN reviewed_at TEXT DEFAULT NULL;',
@@ -4118,7 +4118,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         'ALTER TABLE seller_vouchers ADD COLUMN target_shop_category TEXT DEFAULT NULL;',
         'ALTER TABLE seller_vouchers ADD COLUMN is_public INTEGER NOT NULL DEFAULT 1;',
         'ALTER TABLE seller_vouchers ADD COLUMN updated_at TEXT DEFAULT NULL;',
-        // 5. Bảng seller_voucher_redemptions chống race condition per_user_limit
+        // 5. seller_voucher_redemptions table preventing per_user_limit race conditions
         `CREATE TABLE IF NOT EXISTS seller_voucher_redemptions (
           id TEXT PRIMARY KEY,
           voucher_id TEXT NOT NULL,
@@ -4134,7 +4134,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         );`,
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_svr_voucher_member_slot ON seller_voucher_redemptions(voucher_id, member_id, slot_no) WHERE status = 'ACTIVE';",
         'CREATE INDEX IF NOT EXISTS idx_svr_order ON seller_voucher_redemptions(order_id);',
-        // 6. Tách bạch cột Mã Sàn trên đơn hàng shop
+        // 6. Isolate platform voucher columns on shop orders
         'ALTER TABLE seller_orders ADD COLUMN platform_voucher_code TEXT DEFAULT NULL;',
         'ALTER TABLE seller_orders ADD COLUMN platform_discount_core INTEGER NOT NULL DEFAULT 0;',
         'ALTER TABLE seller_parent_orders ADD COLUMN platform_voucher_code TEXT DEFAULT NULL;',
@@ -4144,7 +4144,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         await db.prepare(sql).run().catch(() => {});
       }
 
-      // Point #1: Grandfather các mã Shop đã tạo & đang bật trước 0065 sang APPROVED để không tắt nhầm
+      // Point #1: Grandfather pre-0065 active shop vouchers to APPROVED so they are not disabled
       await db
         .prepare(
           "UPDATE seller_vouchers SET admin_status = 'APPROVED', reviewed_at = COALESCE(reviewed_at, datetime('now')), reviewed_by = COALESCE(reviewed_by, 'migration_0065_grandfather') WHERE is_active = 1 AND reviewed_by IS NULL;"
@@ -4152,7 +4152,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
         .run()
         .catch(() => {});
 
-      // Point #2: Khóa mềm 4 mã mẫu cũ + mọi mã không thuộc (platform/discount) (giữ nguyên dữ liệu đối soát đơn cũ)
+      // Point #2: Soft-lock 4 legacy sample codes + non-(platform/discount) codes (preserves historical order reconciliation)
       await db
         .prepare("UPDATE vouchers SET is_active = 0 WHERE id IN ('v_free_01', 'v_free_02', 'v_disc_01', 'v_disc_02') OR LOWER(COALESCE(voucher_type, 'platform')) NOT IN ('platform', 'discount');")
         .run()
@@ -4164,7 +4164,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0065_digital_voucher_ecosystem_v1 error]', err?.message);
   }
 
-  // Migration 0066: Cổng thanh toán trực tiếp MoMo riêng từng gian hàng (0066_seller_momo_v1)
+  // Migration 0066: Per-shop Direct MoMo payment gateway (0066_seller_momo_v1)
   try {
     if (!appliedMigSet.has('0066_seller_momo_v1')) {
       const mig66Stmts = [
@@ -4226,7 +4226,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0066_seller_momo_v1 error]', err?.message);
   }
 
-  // Migration 0067: Lưu phiên MoMo 15 phút lũy đẳng & hỗ trợ đối soát hoàn tiền (0067_seller_momo_sessions_and_refund_v1)
+  // Migration 0067: Idempotent 15-minute MoMo sessions & refund reconciliation (0067_seller_momo_sessions_and_refund_v1)
   try {
     if (!appliedMigSet.has('0067_seller_momo_sessions_and_refund_v1')) {
       const mig67Stmts = [
@@ -4254,7 +4254,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0067_seller_momo_sessions_and_refund_v1 error]', err?.message);
   }
 
-  // Migration 0068: Bảng nhật ký & cấu hình AI Tự Động Hóa (CSKH 24/7 + Tự Duyệt Sản Phẩm - 0068_ai_automation_v1)
+  // Migration 0068: AI Automation logs & configuration tables (24/7 Support + Auto Product Moderation - 0068_ai_automation_v1)
   try {
     if (!appliedMigSet.has('0068_ai_automation_v1')) {
       const mig68Stmts = [
@@ -4298,7 +4298,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0068_ai_automation_v1 error]', err?.message);
   }
 
-  // Migration 0069: Hệ thống cảnh báo lừa đảo & Risk Scoring Đợt 1 (0069_scam_risk_v1)
+  // Migration 0069: Scam Warning & Risk Scoring System Wave 1 (0069_scam_risk_v1)
   try {
     if (!appliedMigSet.has('0069_scam_risk_v1')) {
       const mig69Stmts = [
@@ -4463,7 +4463,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
     console.warn('[Migration 0069_scam_risk_v1 error]', err?.message);
   }
 
-  // Migration 0070: Chuẩn bị Đợt 2 (scam_identifier_reports, scam_sync_state, risk_admin_overrides composite PK)
+  // Migration 0070: Wave 2 preparation (scam_identifier_reports, scam_sync_state, risk_admin_overrides composite PK)
   try {
     if (!appliedMigSet.has('0070_scam_risk_dot2_prep')) {
       const [sirInfo, sssInfo, raoInfo] = await Promise.all([
@@ -4857,9 +4857,9 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
           zone_id, name_vi, name_en, enabled, sale_mode, max_slots, max_slots_per_advertiser,
           base_daily_core, auction_floor_core, min_bid_step_core, package_discounts_json
         ) VALUES
-          ('FLASH_SALE_TOP', 'Top Flash Sale Trang Chủ', 'Homepage Flash Sale Top', 1, 'HYBRID_BOTH', 4, 2, 60000, 50000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
-          ('CATEGORY_SEARCH_TOP', 'Top Kệ Ngành Hàng & Tìm Kiếm', 'Category Shelf & Search Top', 1, 'HYBRID_BOTH', 4, 2, 45000, 35000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
-          ('FEATURED_STORES_STRIP', 'Dải Gian Hàng & Đối Tác Nổi Bật', 'Featured Stores & Partners Strip', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}');
+          ('FLASH_SALE_TOP', 'Homepage Flash Sale Top', 'Homepage Flash Sale Top', 1, 'HYBRID_BOTH', 4, 2, 60000, 50000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
+          ('CATEGORY_SEARCH_TOP', 'Category Shelf & Search Top', 'Category Shelf & Search Top', 1, 'HYBRID_BOTH', 4, 2, 45000, 35000, 5000, '{"1":0,"3":5,"7":12,"30":25}'),
+          ('FEATURED_STORES_STRIP', 'Featured Stores & Partners Strip', 'Featured Stores & Partners Strip', 1, 'HYBRID_BOTH', 6, 2, 50000, 40000, 5000, '{"1":0,"3":5,"7":12,"30":25}');
       `).run();
       await db.prepare(`
         CREATE TABLE IF NOT EXISTS sponsored_campaigns (
@@ -5379,13 +5379,13 @@ export async function initializeD1(db: D1Database): Promise<{ success: boolean; 
 
     return {
       success: true,
-      message: 'Khởi tạo Schema và Dữ liệu ban đầu trên D1 thành công.',
+      message: 'Initialized D1 schema and seed data successfully.',
       tables,
     };
   } catch (err: any) {
     return {
       success: false,
-      message: 'Lỗi khởi tạo D1: ' + (err?.message || String(err)),
+      message: 'Error initializing D1: ' + (err?.message || String(err)),
       tables: [],
     };
   }
@@ -5457,7 +5457,7 @@ export async function loadAllStoreProductsD1(
         ORDER BY sp.id ASC
       `).all().catch(() => null);
 
-    // Bổ sung: Đồng bộ sản phẩm thật đang bán từ các gian hàng đã duyệt (seller_products)
+    // Additional: Sync live active products from approved shops (seller_products)
     const sellerPromise = db.prepare(`
         SELECT 
           sp.id,
@@ -5520,11 +5520,11 @@ export async function loadAllStoreProductsD1(
           COALESCE(sc_agg.sold_codes, 0) AS sold_count,
           1 AS is_active,
           CASE 
-            WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Hàng Vật Lý'
-            ELSE 'Hàng Số'
+            WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Physical Goods'
+            ELSE 'Digital Goods'
           END AS badge,
           COALESCE(NULLIF(sp.industry_id, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'physical' ELSE 'digital' END) AS category,
-          COALESCE(NULLIF(sp.category_name, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Hàng Vật Lý' ELSE 'Hàng Số' END) AS category_label,
+          COALESCE(NULLIF(sp.category_name, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Physical Goods' ELSE 'Digital Goods' END) AS category_label,
           sp.created_at
         FROM seller_products sp
         INNER JOIN sellers s ON sp.seller_id = s.id
@@ -5681,9 +5681,9 @@ export async function loadAllStoreProductsD1(
             END AS in_stock_count,
             COALESCE(sc_agg.sold_codes, 0) AS sold_count,
             1 AS is_active,
-            CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Hàng Vật Lý' ELSE 'Hàng Số' END AS badge,
+            CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Physical Goods' ELSE 'Digital Goods' END AS badge,
             COALESCE(NULLIF(sp.industry_id, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'physical' ELSE 'digital' END) AS category,
-            COALESCE(NULLIF(sp.category_name, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Hàng Vật Lý' ELSE 'Hàng Số' END) AS category_label,
+            COALESCE(NULLIF(sp.category_name, ''), CASE WHEN LOWER(COALESCE(sp.product_type, '')) = 'physical' THEN 'Physical Goods' ELSE 'Digital Goods' END) AS category_label,
             sp.created_at
           FROM seller_products sp
           INNER JOIN sellers s ON sp.seller_id = s.id
@@ -6041,7 +6041,7 @@ export async function loadAllStoreProductsD1(
       };
     });
 
-    // Khử trùng lặp theo id: ưu tiên giữ đầy đủ metadata từ mappedLegacy + dữ liệu live từ sellerProductsList
+    // Deduplicate by id: prefer full metadata from mappedLegacy merged with live data from sellerProductsList
     const dedupMap = new Map<string, any>();
     for (const item of mappedLegacy) {
       if (item && item.id) {
@@ -6283,7 +6283,7 @@ export async function loadAllGiveawaysD1(db: D1Database, includeCodes: boolean =
           : (gw.custom_banner_enabled !== undefined && gw.custom_banner_enabled !== 0
               ? Boolean(gw.custom_banner_enabled)
               : (meta.custom_banner_enabled === false ? false : true)),
-        custom_banner_text: meta.custom_banner_text || gw.custom_banner_text || 'Tham gia nhóm zalo của web tại đây',
+        custom_banner_text: meta.custom_banner_text || gw.custom_banner_text || 'Join our official community group here',
         custom_banner_link: meta.custom_banner_link || gw.custom_banner_link || 'https://zalo.me/g/qdtlmj2tebfa0baraedg',
         virtual_claimed_offset: meta.virtual_claimed_offset !== undefined ? Math.max(0, Number(meta.virtual_claimed_offset) || 0) : Math.max(0, Number(gw.virtual_claimed_offset) || 0),
         enable_auto_simulation: meta.enable_auto_simulation !== undefined ? Boolean(meta.enable_auto_simulation) : (gw.enable_auto_simulation !== undefined ? Boolean(gw.enable_auto_simulation) : true),

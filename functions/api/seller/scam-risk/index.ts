@@ -24,7 +24,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const storeAuth = await verifyStoreApiAccess(request, env as any, { requiredRole: 'ANY' });
     if (!storeAuth.authorized || !storeAuth.seller) {
       return new Response(
-        JSON.stringify({ success: false, error: storeAuth.error || 'Vui lòng đăng nhập tài khoản gian hàng.' }),
+        JSON.stringify({ success: false, error: storeAuth.error || 'Please sign in to your store account.' }),
         { status: storeAuth.status || 401, headers: CORS_HEADERS }
       );
     }
@@ -49,7 +49,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Lỗi tải trạng thái an toàn gian hàng.' }),
+      JSON.stringify({ success: false, error: err?.message || 'Failed to load store safety status.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
