@@ -37,7 +37,7 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-451 → ISSUE-433)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-451 → ISSUE-434)
 
 ### ISSUE-451: Đồng Bộ 9 Commit Cloud (`35c28bcf`) & Vá Lỗi `wrangler d1 execute --remote --file=` Mất Dòng `SELECT`/`PRAGMA` Chặn Deploy D1/Pages Trên CI & Local (`verify-and-apply-d1-migrations.mjs`, Mục 625) (17/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
@@ -129,11 +129,6 @@
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
   1. *Khớp tuyệt đối cột thật `seller_products` & `FxMinorConversionResult` (`seller_discord_bot_service.ts`, `schema/d1_prod_schema.sql`, `fx_rate_service.ts`)*: Trên D1 `47webdanganh`, bảng `seller_products` dùng `buyer_note_prompt`, `billing_mode`, `variants_json` (KHÔNG có `requires_buyer_note`, `billing_model` hay bảng phụ `product_variants`); và `convertVndToMinorUnits()` trả trường `amountMinor` (KHÔNG phải `minorUnits`). Mọi service mới bắt buộc chạy unit test trên `createProdSchemaD1Harness()` (chú ý harness trả `{ db, raw }`, dọn bằng `raw.close()`) và đạt `0` lỗi TS mới trên `tsc:ratchet`.
   2. *Kiến trúc bảo mật Discord HTTP Interactions & Ngân sách Bundle (`platform.ts`, `seller/[botPublicId].ts`, `SellerDiscordBotManager.tsx`, `src/locales/packs/*.json`)*: **TUYỆT ĐỐI KHÔNG** miễn trừ `/api/webhooks/discord/*` khỏi Cầu Dao D1 (`d1_billing_guard_service.ts`); chữ ký Ed25519 xác thực bằng native Web Crypto (`Uint8Array<ArrayBuffer>`) với `0` D1 writes khi spoof (dùng `checkEdgeRamAuthRateLimit` + Mode 2 RAM cache 5m / negative cache 60s), `PING (type: 1)` luôn trả `200 { type: 1 }` kể cả khi `PENDING_APPROVAL`/`is_enabled=0`, còn `type 2/3/5` luôn kiểm live `approval_status`/`admin_locked` từ D1 (`0s` khóa toàn cầu); và mọi khóa UI 6 ngôn ngữ mới PHẢI đặt trong `src/locales/packs/{seller,admin-ops,admin-growth}-{lang}.json` (giữ `th-*.js = 648.49 KiB < 650 KiB`, `AdminApp = 236.26 KiB`, `ALL_SELLER_TABS.length === 17`).
-
-### ISSUE-433: Hậu Kiểm Bảo Mật, 7 Lỗi UI Nhỏ & Mở Khóa CI Linux (`8d4a77be`, Mục 607) — Constant-Time Edge RAM Secret Cho SePay SaaS, `X402_DIRECT` `eth_chainId`/Payee Lock, Cấm Dingbat `✕`/`➔` Trong UI, Giữ Hợp Đồng `flex-1`/`right-16` & Minify `_worker.js <= 8.20 MiB` (16/12/2026)
-- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
-  1. *Miễn trừ Kill Switch phải đối chiếu constant-time secret tại Edge RAM (`d1_billing_guard_service.ts`, `_worker.ts`) & `X402_DIRECT` `eth_chainId` (`x402-verify.ts`, `seller_crypto_service.ts`)*: Tuyệt đối không mở cửa Cầu Dao D1 cho `POST /api/webhooks/sepay/platform-saas` chỉ dựa vào sự hiện diện của header khác rỗng — PHẢI so khớp `timingSafeEqualStr` với `env.SAAS_OPERATOR_SEPAY_WEBHOOK_SECRET` (`>= 16` ký tự) ngay tại tầng Edge RAM trước D1/KV (`0` D1/KV read → `503`/`401` + `X-Edge-Auth-Rejected: 1`). Trên `X402_DIRECT`, bắt buộc kiểm tra `network`/`chain_id` yêu cầu + `eth_chainId` RPC song song, `receipt.transactionHash === txHash` và ví nhận thuộc chính Seller sở hữu đơn (`403 X402_SELLER_PAYEE_MISMATCH`) cùng khóa replay nguyên tử `UNIQUE (pay_currency, tx_hash)`.
-  2. *Cấm Dingbat Unicode (`✕`, `➔`, `☐`) trên UI & Bảo toàn hợp đồng đa suite (`verify-visual-cdp.mjs`, `FloatingAnnouncement.tsx`, `ProductDetailModal.tsx`, `scripts/build.cjs`)*: Dùng biểu tượng SVG Lucide (`<Square>`, `<X>`, `<ArrowRight>`) thay Dingbat dễ vỡ thành `▯` trên Linux/thiết bị thiếu font; khi chỉnh nút CTA `ProductDetailModal` chống cắt chữ phải giữ `flex-1 sm:flex-[1.55]` (bảo toàn Suite `#70`), khi dịch `FloatingAnnouncement` tránh đè nút Chat phải giữ `left-2.5 right-16 max-w-[292px]` (bảo toàn Suite `#56`); bật `--minify --keep-names` trong `scripts/build.cjs` giữ `dist/_worker.js = 6.99 MiB <= 8.20 MiB`; và khi cần kích hoạt CI Linux (`ci-deploy-pages.yml` vốn có `paths-ignore: docs/**`), phải đẩy cùng lượt với commit code và **không** gắn `[skip ci]` trên commit HEAD.
 
 ---
 

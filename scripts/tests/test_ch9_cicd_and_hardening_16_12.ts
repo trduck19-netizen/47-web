@@ -233,12 +233,12 @@ async function run() {
 
     const changelog = readRepo('CHANGELOG.md');
     const changelogEntries = (changelog.match(/^###\s+/gm) || []).length;
-    assert.ok(changelogEntries <= 18, `CHANGELOG.md expected <= 18 active entries after rotation, got ${changelogEntries}`);
+    assert.ok(changelogEntries <= 20, `CHANGELOG.md expected <= 20 active entries (per AGENTS.md), got ${changelogEntries}`);
 
     const knownIssues = readRepo('KNOWN_ISSUES.md');
     const issueEntries = (knownIssues.match(/^###\s+ISSUE-/gm) || []).length;
     const issueLines = countLines(knownIssues);
-    assert.ok(issueEntries <= 18, `KNOWN_ISSUES.md expected <= 18 active issues after rotation, got ${issueEntries}`);
+    assert.ok(issueEntries <= 20, `KNOWN_ISSUES.md expected <= 20 active issues (per AGENTS.md), got ${issueEntries}`);
     assert.ok(issueLines <= 350, `KNOWN_ISSUES.md expected <= 350 lines, got ${issueLines}`);
   });
 
