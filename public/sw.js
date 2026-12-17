@@ -83,7 +83,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Legacy /game_icons/ Cache-First handler removed in Chặng 1 Đợt 1.1.
+  // Legacy /game_icons/ Cache-First handler removed in Phase 1 Wave 1.1.
 
   // Stale-while-revalidate for static assets (images, icons, fonts, css, js) — verify content-type is never SPA text/html
   if (url.pathname.match(/\.(png|jpg|jpeg|svg|webp|ico|woff2?|css|js)$/i) && !url.pathname.endsWith('/trust-badge.svg')) {
@@ -139,7 +139,7 @@ const sanitizeSwRelativeUrl = (raw) => {
   return trimmed.slice(0, 200);
 };
 
-// Đợt 7.4: Web Push PWA (RFC 8291) listener with offline fallback & safe notificationclick
+// Wave 7.4: Web Push PWA (RFC 8291) listener with offline fallback & safe notificationclick
 self.addEventListener('push', (event) => {
   event.waitUntil(
     (async () => {

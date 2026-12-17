@@ -1,67 +1,67 @@
 ---
 name: universal-mall-management
-description: Quản trị, mở rộng và vận hành Sàn Thương Mại Điện Tử Đa Ngành Universal Mall (universal-mall-shop.pages.dev) và Cổng Quản Trị (admin-universal-mall.pages.dev). Quản lý 54 bảng D1 47webdanganh, hệ thống Voucher Shopee đa tầng, API Vận chuyển GHTK/GHN/Viettel Post, 31 module Admin chuẩn Rule 9 Single-Screen First, và quy trình deploy tự động Cloudflare Pages.
+description: Manage, extend, and operate the Universal Mall Multi-Category E-Commerce Marketplace (universal-mall-shop.pages.dev) and Admin Portal (admin-universal-mall.pages.dev). Covers 54 D1 tables in 47webdanganh, multi-tier Shopee-style Voucher stacking, GHTK/GHN/Viettel Post shipping APIs, 31 Admin modules following Rule 9 Single-Screen First, and automated Cloudflare Pages deployment workflows.
 ---
 
 # Universal Mall Management Skill
 
-Tài liệu hướng dẫn nghiệp vụ và kỹ năng lập trình chuyên biệt cho Sàn Thương Mại Điện Tử Đa Ngành Universal Mall.
+Domain operations and engineering guide specialized for the Universal Mall Multi-Category E-Commerce Marketplace.
 
 ---
 
-## 1. THÔNG TIN HẠ TẦNG & ĐỊNH DANH HỆ THỐNG
-- **Thư mục làm việc**: `c:\4 Antigravity all\47 web da nganh`
+## 1. INFRASTRUCTURE & SYSTEM IDENTIFIERS
+- **Workspace Directory**: `c:\4 Antigravity all\47 web da nganh`
 - **Cloudflare Account ID**: `9e6387498b4b3426ea4bd7656ff5142d`
-- **Web Khách Live**: `https://universal-mall-shop.pages.dev/`
-- **Web Quản Trị Live**: `https://admin-universal-mall.pages.dev/admin`
-- **Database D1**: `47webdanganh` (UUID: `f1c32d22-9ad3-41a7-93a4-e9025240c6b2`), binding name `DB`.
-- **Tổng số bảng D1**: 54 bảng (kiểm tra trạng thái thời gian thực qua `GET /api/db-status`).
+- **Live Storefront**: `https://universal-mall-shop.pages.dev/`
+- **Live Admin Portal**: `https://admin-universal-mall.pages.dev/admin`
+- **D1 Database**: `47webdanganh` (UUID: `f1c32d22-9ad3-41a7-93a4-e9025240c6b2`), binding name `DB`.
+- **Total D1 Tables**: 54 tables (inspect live status via `GET /api/db-status`).
 
 ---
 
-## 2. KIẾN TRÚC ROUTING & GIAO DIỆN MẶC ĐỊNH
-1. **Trang Chủ (`/`)**: Mặc định hiển thị Sàn Thương Mại Đa Ngành Shopee Mall (`ShopeeTestView`).
-2. **Kho Game & Giftcodes**: Tích hợp độc lập qua đường dẫn `/game` hoặc `#catalog` (593 game, 14.739 mã).
-3. **Cổng Quản Trị Admin**: Tự động mở khi truy cập `admin-universal-mall.pages.dev` hoặc `/admin`, bảo vệ bằng Admin Console v4.0 Secure.
+## 2. ROUTING ARCHITECTURE & DEFAULT VIEWS
+1. **Homepage (`/`)**: Defaults to the Universal Mall Multi-Category Storefront (`ShopeeTestView`).
+2. **Games & Giftcodes Vault**: Independently integrated via `/game` or `#catalog` (593 games, 14,739 codes).
+3. **Admin Portal**: Automatically opens on `admin-universal-mall.pages.dev` or `/admin`, protected by Admin Console v4.0 Secure.
 
 ---
 
-## 3. CÁC QUY TẮC BẤT BIẾN (CORE RULES)
+## 3. INVARIANT CORE RULES
 1. **Rule 9 (Single-Screen First 100%)**:
-   - 100% bảng quản trị Admin (Đơn hàng, Kho mã, Thành viên, Voucher, Vận chuyển...) phải hiển thị trọn vẹn trong màn hình laptop tiêu chuẩn (1366x768, 1280x720).
-   - Tuyệt đối không để xảy ra tràn ngang (0% horizontal overflow) làm che mất cột Thao Tác ở mép phải.
-   - Thẻ `<table>` luôn áp dụng `table-fixed w-full` và phân chia chính xác % chiều rộng cột trong `<th>`.
-2. **Quy Tắc Kho Hàng Thật (Strict Real Inventory)**:
-   - Hàng thật trong kho = 0 $\rightarrow$ Hiển thị tồn kho = 0 ("HẾT HÀNG"). Tuyệt đối không cộng tồn kho ảo.
-3. **Hệ Thống Voucher Đa Tầng Shopee Style (Voucher Stacking)**:
-   - Áp dụng tối đa 1 Mã Freeship + 1 Mã Giảm Giá Đơn Hàng cho mỗi đơn.
-   - Tính toán an toàn độc lập:
+   - 100% of Admin management tables (Orders, Code Vault, Members, Vouchers, Shipping, etc.) must fit completely within standard laptop viewports (`1366x768`, `1280x720`).
+   - Strictly zero horizontal overflow (`0%`) that clips the Actions column on the right edge.
+   - Always apply `table-fixed w-full` on `<table>` and assign explicit `%` column widths on `<th>`.
+2. **Strict Real Inventory Rule**:
+   - Real stock in vault = `0` -> Display stock = `0` (`"OUT OF STOCK"`). Never fabricate or add virtual stock.
+3. **Shopee-Style Multi-Tier Voucher Stacking**:
+   - Allow at most 1 Freeship Voucher + 1 Order Discount Voucher per order.
+   - Independent safe calculation:
      - `finalShippingFee = Math.max(0, shippingFee - freeshipDiscount)`.
      - `finalProductTotal = Math.max(0, productTotal - productDiscount)`.
-4. **Vận Chuyển Tự Động (GHTK / GHN / Viettel Post)**:
-   - Đơn hàng vật lý tự động tính cước theo trọng lượng/địa chỉ nhận hàng và sinh mã vận đơn bưu chính.
-5. **Tự Động Đăng Ký Quyền API Mới (Rule 8)**:
-   - Khi phát triển endpoint mới, tự động cập nhật vào `ALL_API_SCOPES` trong `src/admin/modules/ApiKeysModule.tsx` và hàm `hasScope` trong `functions/services/mission_service.ts`.
+4. **Automated Shipping (GHTK / GHN / Viettel Post)**:
+   - Physical orders automatically calculate shipping fees based on weight/destination address and generate carrier tracking codes.
+5. **Auto-Register New API Scopes (Rule 8)**:
+   - When adding a new endpoint, automatically register its scope in `ALL_API_SCOPES` inside `src/admin/modules/ApiKeysModule.tsx` and in `hasScope` inside `functions/services/mission_service.ts`.
 6. **Zero Test Artifacts (Rule 7)**:
-   - Tự động xóa sạch toàn bộ mã/sản phẩm thử nghiệm sau khi kiểm thử.
+   - Automatically purge all test codes/products immediately after verification.
 
 ---
 
-## 4. QUY TRÌNH BUILD & DEPLOY CHUẨN
-- **Lệnh Build**:
+## 4. STANDARD BUILD & DEPLOY WORKFLOW
+- **Build Command**:
   ```bash
   node scripts/build.cjs
   ```
-  *(Biên dịch Vite Frontend + Compile Cloudflare Edge Worker `dist/_worker.js` + Copy `_routes.json`)*
-- **Lệnh Deploy Web Khách**:
+  *(Compiles Vite Frontend + Builds Cloudflare Edge Worker `dist/_worker.js` + Copies `_routes.json`)*
+- **Deploy Storefront**:
   ```bash
   npx wrangler pages deploy dist --project-name=universal-mall-shop --branch=main
   ```
-- **Lệnh Deploy Web Quản Trị**:
+- **Deploy Admin Portal**:
   ```bash
   npx wrangler pages deploy dist --project-name=admin-universal-mall --branch=main
   ```
-- **Lệnh Deploy Cả Hai**:
+- **Deploy Both**:
   ```bash
   npm run deploy:all
   ```

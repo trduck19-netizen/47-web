@@ -1,7 +1,7 @@
 -- Universal Commerce Platform Database Schema (Cloudflare D1 SQLite)
 -- Pure Multi-Industry Architecture (No legacy game codes clutter)
 
--- 1. Bảng thành viên & tài khoản
+-- 1. Members & accounts table
 CREATE TABLE IF NOT EXISTS members (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS members (
 );
 CREATE INDEX IF NOT EXISTS idx_members_email ON members(email);
 
--- 2. Bảng ngành hàng & danh mục sản phẩm
+-- 2. Industries & product categories table
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,
   industry_id TEXT NOT NULL, -- 'fashion' | 'beauty' | 'tech' | 'services' | 'lifestyle'
@@ -31,22 +31,22 @@ CREATE TABLE IF NOT EXISTS categories (
 );
 CREATE INDEX IF NOT EXISTS idx_categories_industry ON categories(industry_id);
 
--- 3. Bảng sản phẩm chuẩn Universal (Physical vs Digital)
+-- 3. Universal products table (Physical vs Digital)
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL,
   industry_id TEXT NOT NULL,
   category_id TEXT,
-  product_type TEXT NOT NULL DEFAULT 'physical', -- 'physical' (cần ship) | 'digital' (giao mã 0s)
+  product_type TEXT NOT NULL DEFAULT 'physical', -- 'physical' (requires shipping) | 'digital' (0s instant code delivery)
   original_price INTEGER NOT NULL DEFAULT 0,
   current_price INTEGER NOT NULL DEFAULT 0,
   discount_percent INTEGER NOT NULL DEFAULT 0,
   stock_quantity INTEGER NOT NULL DEFAULT 0,
   thumbnail_url TEXT,
-  images_json TEXT, -- Mảng URL ảnh JSON
+  images_json TEXT, -- JSON array of image URLs
   description TEXT,
-  specifications_json TEXT, -- Thông số kỹ thuật / chất liệu / bảo hành
+  specifications_json TEXT, -- Technical specs / material / warranty
   brand_name TEXT,
   rating_avg REAL NOT NULL DEFAULT 5.0,
   rating_count INTEGER NOT NULL DEFAULT 0,
@@ -58,13 +58,13 @@ CREATE TABLE IF NOT EXISTS products (
 CREATE INDEX IF NOT EXISTS idx_products_industry ON products(industry_id);
 CREATE INDEX IF NOT EXISTS idx_products_slug ON products(slug);
 
--- 4. Bảng biến thể sản phẩm (Size, Màu sắc, SKU tồn kho riêng)
+-- 4. Product variants table (Size, Color, per-SKU inventory)
 CREATE TABLE IF NOT EXISTS product_variants (
   id TEXT PRIMARY KEY,
   product_id TEXT NOT NULL,
   sku TEXT UNIQUE NOT NULL,
-  variant_name TEXT NOT NULL, -- vd: "Đen / Size L"
-  attributes_json TEXT, -- {"color": "Đen", "size": "L"}
+  variant_name TEXT NOT NULL, -- e.g. "Black / Size L"
+  attributes_json TEXT, -- {"color": "Black", "size": "L"}
   price INTEGER NOT NULL,
   original_price INTEGER,
   stock_quantity INTEGER NOT NULL DEFAULT 0,
@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS product_variants (
 );
 CREATE INDEX IF NOT EXISTS idx_variants_product ON product_variants(product_id);
 
--- 5. Bảng đơn hàng đa kênh (Vật lý & Số)
+-- 5. Multi-channel orders table (Physical & Digital)
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
   order_code TEXT UNIQUE NOT NULL,
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_ward TEXT,
   shipping_notes TEXT,
   delivered_codes TEXT NOT NULL DEFAULT '',
-  delivered_codes_json TEXT, -- Dành cho sản phẩm số
+  delivered_codes_json TEXT, -- For digital products
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -114,12 +114,12 @@ CREATE INDEX IF NOT EXISTS idx_orders_code ON orders(order_code);
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_tracking ON orders(tracking_code);
 
--- 6. Bảng Voucher / Mã Giảm Giá Sàn (Digital-First)
+-- 6. Platform vouchers / discount codes table (Digital-First)
 CREATE TABLE IF NOT EXISTS vouchers (
   id TEXT PRIMARY KEY,
   code TEXT UNIQUE NOT NULL,
   voucher_type TEXT NOT NULL DEFAULT 'platform', -- 'platform' | 'discount'
-  discount_type TEXT NOT NULL, -- 'fixed' (giảm thẳng Core) | 'percent' (giảm theo %)
+  discount_type TEXT NOT NULL, -- 'fixed' (flat Core discount) | 'percent' (% discount)
   discount_value INTEGER NOT NULL,
   min_order_amount INTEGER NOT NULL DEFAULT 0,
   max_discount_amount INTEGER,
@@ -139,7 +139,7 @@ CREATE TABLE IF NOT EXISTS vouchers (
 );
 CREATE INDEX IF NOT EXISTS idx_vouchers_code ON vouchers(code);
 
--- 7. Bảng quản lý vận đơn và timeline giao hàng 5 bước
+-- 7. Shipping orders & 5-step delivery timeline table
 CREATE TABLE IF NOT EXISTS shipping_orders (
   id TEXT PRIMARY KEY,
   order_id TEXT NOT NULL,
@@ -157,14 +157,14 @@ CREATE TABLE IF NOT EXISTS shipping_orders (
 );
 CREATE INDEX IF NOT EXISTS idx_shipping_tracking ON shipping_orders(tracking_code);
 
--- 8. Bảng khách hàng quan tâm mua / thuê sàn (Tenant Leads)
+-- 8. Platform tenant / franchise leads table
 CREATE TABLE IF NOT EXISTS platform_leads (
   id TEXT PRIMARY KEY,
   lead_code TEXT UNIQUE NOT NULL,
   full_name TEXT NOT NULL,
   phone TEXT NOT NULL,
   email TEXT NOT NULL,
-  package_type TEXT NOT NULL, -- 'startup' (390k/th) | 'pro' (790k/th) | 'buyout' (15tr)
+  package_type TEXT NOT NULL, -- 'startup' (390k/mo) | 'pro' (790k/mo) | 'buyout' (15M)
   domain_requested TEXT,
   industry_focus TEXT,
   note TEXT,
@@ -173,7 +173,7 @@ CREATE TABLE IF NOT EXISTS platform_leads (
 );
 CREATE INDEX IF NOT EXISTS idx_leads_code ON platform_leads(lead_code);
 
--- 9. Bảng đa ngôn ngữ động (Translations)
+-- 9. Dynamic multilingual translations table
 CREATE TABLE IF NOT EXISTS translations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   object_type TEXT NOT NULL, -- 'product' | 'category' | 'industry' | 'page'
@@ -188,17 +188,17 @@ CREATE TABLE IF NOT EXISTS translations (
 );
 CREATE INDEX IF NOT EXISTS idx_translations_lookup ON translations(object_type, object_id, language);
 
--- 10. Bảng cấu hình White-Label & Nhận diện thương hiệu
+-- 10. White-label & brand identity settings table
 CREATE TABLE IF NOT EXISTS system_settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- NẠP DỮ LIỆU BAN ĐẦU (SEED DATA - MẪU ĐA NGÀNH CHUẨN)
+-- INITIAL SEED DATA (STANDARD MULTI-INDUSTRY TEMPLATE)
 INSERT OR IGNORE INTO system_settings (key, value) VALUES
   ('shop_name', 'Universal Mall'),
-  ('slogan', 'Sàn Thương Mại Điện Tử Đa Ngành • Hàng Chính Hãng • Giao Toàn Quốc'),
+  ('slogan', 'Multi-Industry E-Commerce Marketplace - Authentic Products - Nationwide Delivery'),
   ('hotline', '1900.888.999'),
   ('primary_color', 'orange'),
   ('currency', 'VND');

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_or_ref:
-        description: 'Tag hoặc commit ref tùy chọn để đối chiếu và chạy kiểm thử (mặc định: HEAD)'
+        description: 'Optional tag or commit ref to compare and run a test notification (default: HEAD)'
         required: false
         default: 'HEAD'
         type: string
@@ -41,7 +41,7 @@ jobs:
             const { execFileSync } = require('node:child_process');
 
             const TRACKER_LABEL = 'gemini-release-tracker';
-            const TRACKER_TITLE = '[47-web] Nhật ký phiên bản mới & thông báo tự động';
+            const TRACKER_TITLE = '[47-web] Release Changelog & Automated Notifications';
             const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
             const MAX_COMMENT_CHARS = 58000;
             const MAX_RELEASE_CHARS = 110000;
@@ -123,7 +123,7 @@ jobs:
               compareUrl = parentSha
                 ? `${repoUrl}/compare/${parentSha.slice(0, 8)}...${encodeURIComponent(endRef)}`
                 : `${repoUrl}/commits/${encodeURIComponent(endRef)}`;
-              rangeLabel = `${lines.length} commit gần nhất (chưa có tag v* trước đó)`;
+              rangeLabel = `${lines.length} latest commits (no prior v* tag)`;
             }
 
             const commits = (rawLog ? rawLog.split(/\r?\n/).filter(Boolean) : []).map((line) => {
@@ -176,22 +176,22 @@ jobs:
               },
               {
                 key: 'payments',
-                label: 'Luồng thanh toán (SePay, Crypto, Alipay, MoMo, Ví/Escrow/Settlement)',
+                label: 'Payment Flows (SePay, Crypto, Alipay, MoMo, Wallet/Escrow/Settlement)',
                 re: /(?:sepay|crypto|alipay|momo|pay-core|wallet|escrow|settlement|billing|voucher|checkout|webhooks?)/i,
               },
               {
                 key: 'auth',
-                label: 'Xác thực & Phân quyền (Auth, RBAC, Turnstile, API Keys, Security)',
+                label: 'Authentication & Authorization (Auth, RBAC, Turnstile, API Keys, Security)',
                 re: /(?:auth|rbac|turnstile|api[-_]?key|security|session|admin\/|mission_service|ssrf|csrf|csp|headers)/i,
               },
               {
                 key: 'd1',
-                label: 'Migration Cloudflare D1 SQLite & Schema',
+                label: 'Cloudflare D1 SQLite Migrations & Schema',
                 re: /(?:migrations\/|schema\/|d1_prod_schema|\.sql$)/i,
               },
               {
                 key: 'i18n',
-                label: 'Từ điển đa ngôn ngữ i18n (`src/locales/`, `i18n` checks)',
+                label: 'Multilingual i18n Dictionaries (`src/locales/`, `i18n` checks)',
                 re: /(?:src\/locales\/|i18n|locale-parity)/i,
               },
             ];
@@ -209,7 +209,7 @@ jobs:
               tagObjType === 'tag' ? git(['for-each-ref', '--format=%(contents)', `refs/tags/${vNew}`], true).trim() : '';
 
             function formatCommitLines(list) {
-              if (list.length === 0) return '- *(Không có commit mới trong dải so sánh)*';
+              if (list.length === 0) return '- *(No new commits in comparison range)*';
               return list
                 .map((c) => `- [\`${c.shortSha}\`](${repoUrl}/commit/${c.sha}) ${c.subject} — *${c.author}* (${c.date})`)
                 .join('\n');
@@ -217,13 +217,13 @@ jobs:
 
             function formatSensitiveSection() {
               if (sensitiveHits.length === 0) {
-                return '- Không phát hiện thay đổi trong 5 vùng nhạy cảm (`functions/`, thanh toán, xác thực/phân quyền, migration D1, i18n).';
+                return '- No changes detected across the 5 sensitive areas (`functions/`, payments, auth/RBAC, D1 migrations, i18n).';
               }
               return sensitiveHits
                 .map((hit) => {
                   const preview = hit.files.slice(0, 12).map((f) => `\`${f}\``).join(', ');
-                  const extra = hit.files.length > 12 ? ` *(+${hit.files.length - 12} tệp khác)*` : '';
-                  return `- ⚠️ **${hit.label}** (${hit.files.length} tệp): ${preview}${extra}`;
+                  const extra = hit.files.length > 12 ? ` *(+${hit.files.length - 12} more files)*` : '';
+                  return `- ⚠️ **${hit.label}** (${hit.files.length} files): ${preview}${extra}`;
                 })
                 .join('\n');
             }
@@ -258,32 +258,32 @@ jobs:
               }
 
               if (blocks.length === 0 && allChangedPaths.length === 0) {
-                return '*(Không có tệp thay đổi trong dải so sánh)*';
+                return '*(No changed files in comparison range)*';
               }
               let out = blocks.join('\n');
               if (truncated > 0) {
-                out += `\n> *Còn ${truncated} tệp nữa đã rút gọn theo giới hạn độ dài — xem trọn vẹn tại [Compare Diff](${compareUrl}).*`;
+                out += `\n> *${truncated} additional files truncated due to length limit — see full diff at [Compare Diff](${compareUrl}).*`;
               }
               return out;
             }
 
             let releaseUrl = '';
-            const releaseNoteHeader = tagNote ? `### Ghi chú phát hành\n${tagNote}\n\n` : '';
+            const releaseNoteHeader = tagNote ? `### Release Notes\n${tagNote}\n\n` : '';
             const releaseBodyPrefix = [
-              `## ${repo} — Phiên bản \`${vNew}\``,
+              `## ${repo} — Release \`${vNew}\``,
               '',
-              `- **Phiên bản trước:** ${vPrev ? `\`${vPrev}\`` : '*(Tag đầu tiên)*'}`,
-              `- **Phạm vi đối chiếu:** ${rangeLabel}`,
+              `- **Previous Release:** ${vPrev ? `\`${vPrev}\`` : '*(First tag)*'}`,
+              `- **Comparison Range:** ${rangeLabel}`,
               `- **Compare Diff:** ${compareUrl}`,
-              `- **Commit đầu phát hành:** [\`${targetShortSha}\`](${repoUrl}/commit/${targetSha})`,
+              `- **Release Head Commit:** [\`${targetShortSha}\`](${repoUrl}/commit/${targetSha})`,
               '',
-              releaseNoteHeader + `### Cảnh báo vùng nhạy cảm (${sensitiveHits.length}/5 nhóm chạm tới)`,
+              releaseNoteHeader + `### Sensitive Area Alerts (${sensitiveHits.length}/5 groups touched)`,
               formatSensitiveSection(),
               '',
-              `### Danh sách Commit (${commits.length})`,
+              `### Commit List (${commits.length})`,
               formatCommitLines(commits),
               '',
-              `### Danh sách tệp thay đổi (Thêm: ${addedFiles.length} | Sửa/Đổi tên: ${modifiedFiles.length} | Xóa: ${deletedFiles.length})`,
+              `### Changed Files (Added: ${addedFiles.length} | Modified/Renamed: ${modifiedFiles.length} | Deleted: ${deletedFiles.length})`,
               '',
             ].join('\n');
 
@@ -363,10 +363,10 @@ jobs:
                 repo,
                 title: TRACKER_TITLE,
                 body: [
-                  `Issue tổng hợp duy nhất thông báo các đợt chốt phiên bản mới của \`${owner}/${repo}\` để kích hoạt bộ lọc Gmail tự động cho Gemini review.`,
+                  `Single tracker issue for new release notifications of \`${owner}/${repo}\` to trigger automated Gmail filters for Gemini review.`,
                   '',
                   `- Repository: ${repoUrl}`,
-                  '- Chỉ phát thông báo khi chốt tag phiên bản `v*` (hoặc chạy kiểm thử thủ công `workflow_dispatch`).',
+                  '- Only emits notifications when pushing a `v*` release tag (or running manual `workflow_dispatch` tests).',
                 ].join('\n'),
                 labels: [TRACKER_LABEL],
               });
@@ -392,29 +392,29 @@ jobs:
             }
 
             const modeText = isTagPush
-              ? 'Phát hành phiên bản chính thức (`push tag`)'
-              : `Kiểm thử thông báo phát hành (\`workflow_dispatch\` trên \`${targetRef}\`)`;
+              ? 'Official Release (`push tag`)'
+              : `Release Notification Test (\`workflow_dispatch\` on \`${targetRef}\`)`;
 
             const commentPrefix = [
               marker,
-              `@${owner} — Thông báo chốt phiên bản mới cho **${repo}** (\`${vNew}\`)`,
+              `@${owner} — New release notification for **${repo}** (\`${vNew}\`)`,
               '',
-              `- **Loại sự kiện:** ${modeText}`,
-              `- **Phiên bản mới:** \`${vNew}\``,
-              `- **Phiên bản liền trước:** ${vPrev ? `\`${vPrev}\`` : '*(Chưa có tag v* trước đó — lấy tối đa 15 commit gần nhất)*'}`,
-              `- **Phạm vi đối chiếu:** ${rangeLabel}`,
+              `- **Event Type:** ${modeText}`,
+              `- **New Version:** \`${vNew}\``,
+              `- **Previous Version:** ${vPrev ? `\`${vPrev}\`` : '*(No prior v* tag — showing up to 15 latest commits)*'}`,
+              `- **Comparison Range:** ${rangeLabel}`,
               `- **Compare Diff:** ${compareUrl}`,
-              `- **Commit đích:** ${repoUrl}/commit/${targetSha}`,
-              releaseUrl ? `- **GitHub Release:** ${releaseUrl}` : `- **GitHub Release:** *(Chỉ tạo tự động khi push tag \`v*\`)*`,
+              `- **Target Commit:** ${repoUrl}/commit/${targetSha}`,
+              releaseUrl ? `- **GitHub Release:** ${releaseUrl}` : `- **GitHub Release:** *(Automatically created only on \`v*\` tag push)*`,
               '',
-              tagNote ? `### Ghi chú chốt bản\n${tagNote}\n` : '',
-              `### Cảnh báo vùng nhạy cảm (${sensitiveHits.length}/5 nhóm)`,
+              tagNote ? `### Release Notes\n${tagNote}\n` : '',
+              `### Sensitive Area Alerts (${sensitiveHits.length}/5 groups)`,
               formatSensitiveSection(),
               '',
-              `### Tổng hợp Commit (${commits.length})`,
+              `### Commit Summary (${commits.length})`,
               formatCommitLines(commits),
               '',
-              `### Danh sách tệp thay đổi (Thêm: ${addedFiles.length} | Sửa/Đổi tên: ${modifiedFiles.length} | Xóa: ${deletedFiles.length})`,
+              `### Changed Files (Added: ${addedFiles.length} | Modified/Renamed: ${modifiedFiles.length} | Deleted: ${deletedFiles.length})`,
               '',
             ]
               .filter((v) => v !== null && v !== undefined)

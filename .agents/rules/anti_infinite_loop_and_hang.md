@@ -1,53 +1,53 @@
-# QUY TẮC CHỐNG TREO MÁY & CHỐNG TÁC VỤ LẶP LẠI VÔ HẠN
+# ANTI-HANG & ZERO INFINITE LOOPS RULE
 # (STRICT TIMEOUT, ANTI-HANG & ZERO INFINITE LOOPS)
 
-Quy chuẩn bắt buộc dành cho tất cả các Tác nhân (Agents & Subagents) nhằm ngăn chặn triệt để tình trạng treo máy, chờ đợi ngầm vô hạn, và các vòng lặp thao tác không hồi kết:
+Mandatory standard for all Agents and Subagents to strictly prevent system hangs, indefinite background waits, and infinite operation loops:
 
 ---
 
-### 1. Giới hạn thời gian nghiêm ngặt cho mọi lệnh Terminal & Mạng (Strict Timeout)
-- **Mọi lệnh kiểm tra mạng qua PowerShell (`Invoke-WebRequest`, `Invoke-RestMethod`):**
-  - **BẮT BUỘC** phải có cờ `-TimeoutSec 10` (tối đa 15 giây).
-  - **TUYỆT ĐỐI KHÔNG** dùng `Invoke-WebRequest -Method Head` mà không có `-TimeoutSec` vì HTTP HEAD có thể giữ kết nối mở ở tầng Edge khiến tiến trình bị đóng băng vĩnh viễn.
-  - Khuyến khích dùng `Invoke-RestMethod -Uri ... -TimeoutSec 10` hoặc `curl.exe -s -I --max-time 10 --connect-timeout 5`.
-- **Mọi lệnh `curl`:**
-  - Luôn kèm `--max-time 10 --connect-timeout 5`.
-- **Lệnh thực thi terminal (`run_command`):**
-  - Với các lệnh build, deploy hoặc kiểm thử nặng: Luôn đặt `WaitMsBeforeAsync: 10000` (10 giây).
+### 1. Strict Timeout for All Terminal & Network Commands
+- **All PowerShell network inspection commands (`Invoke-WebRequest`, `Invoke-RestMethod`):**
+  - **MUST** include `-TimeoutSec 10` (maximum 15 seconds).
+  - **NEVER** run `Invoke-WebRequest -Method Head` without `-TimeoutSec`, because HTTP HEAD can keep connections open at the Edge layer and freeze the process indefinitely.
+  - Prefer `Invoke-RestMethod -Uri ... -TimeoutSec 10` or `curl.exe -s -I --max-time 10 --connect-timeout 5`.
+- **All `curl` commands:**
+  - Always include `--max-time 10 --connect-timeout 5`.
+- **Terminal execution commands (`run_command`):**
+  - For heavy build, deploy, or test commands: always set `WaitMsBeforeAsync: 10000` (10 seconds).
 
 ---
 
-### 2. Giám sát tác vụ ngầm chủ động (Active Background Task Watchdog)
-- **Quy tắc 60 giây tối đa:** Bất cứ khi nào một tiến trình chạy ngầm (`task-xxxx`) được tạo ra:
-  - Nếu sau **45–60 giây** task chưa hoàn thành hoặc không sinh thêm output mới: Tác nhân **BẮT BUỘC** chủ động gọi `manage_task kill` để hủy task ngay lập tức.
-  - **Tuyệt đối không để task chạy ngầm vô hạn** khiến người dùng phải chờ đợi hoặc hỏi `"Sao lâu vậy bạn?"`.
-- **Sau khi hủy task:**
-  - Lập tức báo cáo nguyên nhân cho người dùng (ví dụ: mạng chậm, lệnh chờ input, hoặc kết nối bị treo).
-  - Chuyển ngay sang phương án kỹ thuật thay thế (ví dụ: dùng GET thay HEAD, tăng cờ timeout, hoặc kiểm tra mã nguồn trực tiếp).
+### 2. Active Background Task Watchdog
+- **60-Second Maximum Rule:** Whenever a background process (`task-xxxx`) is spawned:
+  - If after **45–60 seconds** the task has not completed or has produced no new output: the agent **MUST** proactively call `manage_task kill` to terminate it immediately.
+  - **Never leave a task running indefinitely in the background**, forcing the user to wait or ask `"Why is it taking so long?"`.
+- **After killing a hung task:**
+  - Immediately report the cause to the user (e.g., slow network, command waiting for stdin, or stalled connection).
+  - Immediately switch to an alternative technical approach (e.g., use GET instead of HEAD, adjust timeout flags, or inspect source code directly).
 
 ---
 
-### 3. Cơ chế dập tắt vòng lặp vô hạn (Loop Breaker & Max 2 Retries)
-- **Tối đa 2 lần thử (Max 2 Attempts Rule):**
-  - Khi một lệnh terminal, truy vấn API, hoặc thao tác sửa code gặp lỗi hoặc không đạt kết quả mong muốn: Tác nhân chỉ được phép thử lại **tối đa 1 lần duy nhất** với phương pháp khác.
-- **Cấm lặp lại cùng một lệnh với cùng tham số (Zero Exact Retry Spam):**
-  - Nếu lần 1 thất bại: Lần 2 bắt buộc phải thay đổi phương pháp (đổi cờ lệnh, đổi endpoint, điều tra nguyên nhân gốc rễ).
-  - **Tuyệt đối không chạy 3 lần liên tiếp cùng một thao tác** mà không có thay đổi kỹ thuật.
-- **Dừng lại khi chạm ngưỡng (Early Stop):**
-  - Nếu sau 2 lần thử vẫn không thành công: **BẮT BUỘC DỪNG LẠI NGAY LẬP TỨC**, báo cáo nguyên nhân gốc rễ và đề xuất phương án cho người dùng, không được tiếp tục đoán mò hoặc lặp lại.
+### 3. Infinite Loop Breaker & Max 2 Retries
+- **Max 2 Attempts Rule:**
+  - When a terminal command, API query, or code edit fails or does not produce the expected result, the agent may retry **at most once** using a different approach.
+- **Zero Exact Retry Spam:**
+  - If attempt 1 fails, attempt 2 MUST change the approach (different flags, different endpoint, or root-cause investigation).
+  - **Never execute the exact same operation 3 times in a row** without a technical change.
+- **Early Stop:**
+  - If still unsuccessful after 2 attempts: **STOP IMMEDIATELY**, report the root cause, and propose next steps to the user instead of guessing or looping further.
 
 ---
 
-### 4. Thực thi tự động hoàn toàn không tương tác (Non-Interactive Execution)
-- **Tránh lệnh chờ Stdin / Prompts:**
-  - `npx`, `npm`: Luôn thêm `-y`, `--yes`, `--no-fund`, `--no-audit`.
-  - Trên môi trường Windows: Luôn gọi `cmd /c npx ...` thay vì gọi trực tiếp `npx` trong PowerShell để tránh bị chặn bởi `ExecutionPolicy` của file `.ps1`.
-  - `git`: Luôn kèm commit message rõ ràng `git commit -m "..."`. Tuyệt đối không chạy `git commit` thiếu `-m`, không chạy `git rebase -i` hoặc các lệnh mở trình soạn thảo văn bản (Vim/Nano).
-- **Tuyệt đối không gọi lệnh kích hoạt UAC hoặc GUI:**
-  - Không chạy file cài đặt `.exe`, `.msi`, `winget`, `msiexec` gây prompt quyền Administrator trong môi trường non-interactive background.
+### 4. Non-Interactive Execution
+- **Avoid commands waiting for Stdin / Prompts:**
+  - `npx`, `npm`: always pass `-y`, `--yes`, `--no-fund`, `--no-audit`.
+  - On Windows: always invoke `cmd /c npx ...` instead of calling `npx` directly in PowerShell to avoid `.ps1` `ExecutionPolicy` blocks.
+  - `git`: always provide an explicit commit message via `git commit -m "..."`. Never run `git commit` without `-m`, never run `git rebase -i`, and never invoke interactive editors (Vim/Nano).
+- **Never invoke commands that trigger UAC or GUI prompts:**
+  - Do not run `.exe`, `.msi`, `winget`, or `msiexec` installers that trigger Administrator prompts in a non-interactive background environment.
 
 ---
 
-### 5. Nguyên tắc phản hồi nhanh & minh bạch (Fast Feedback & Transparency)
-- **Không bao giờ im lặng kết thúc lượt:** Khi một tác vụ có nguy cơ kéo dài, tác nhân phải cập nhật thông tin rõ ràng cho người dùng trước khi chờ tác vụ nền.
-- Khi người dùng hỏi thăm tiến độ: Lập tức kiểm tra danh sách tác vụ ngầm (`manage_task list`), hủy ngay các tác vụ đang treo, và báo cáo tình trạng trung thực, chính xác.
+### 5. Fast Feedback & Transparency
+- **Never end a turn silently:** When an operation risks taking a long time, clearly update the user before waiting on a background task.
+- When the user asks for progress: immediately inspect running background tasks (`manage_task list`), terminate any hung tasks, and report the status accurately and honestly.

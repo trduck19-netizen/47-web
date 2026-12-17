@@ -1,23 +1,23 @@
-# GEMINI.md — Phụ Lục Đặc Thù Cho Tác Nhân Antigravity
+# GEMINI.md — Antigravity-Specific Agent Addendum
 
-> Toàn bộ 19 Quy Tắc Cốt Lõi dùng chung đã được nạp trực tiếp từ [`AGENTS.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/AGENTS.md) (không sao chép lặp tại đây để bảo toàn ngân sách `20.000` tokens và tránh lệch phiên bản). Dưới đây chỉ ghi các ràng buộc công cụ riêng của môi trường Antigravity:
+> All 19 shared Core Rules are loaded directly from [`AGENTS.md`](AGENTS.md) (not duplicated here to preserve the `20,000`-token rules budget and avoid version drift). This file records only Antigravity-specific tooling and workflow constraints:
 
-### 1. Kiểm Thử Trực Quan Trình Duyệt & Lưu Bằng Chứng WebP (Rules 16 & 17)
-- Với mọi tính năng mới hoặc thay đổi giao diện/luồng người dùng, **BẮT BUỘC** ưu tiên dùng **Chrome DevTools MCP** (skill `chrome-devtools`) kiểm chứng trên cả khung nhìn Desktop `1366×768` và Mobile `390×844`, trên cả `/` (VI) và `/en/` (EN):
-  - `list_console_messages`: `0` lỗi console / `pageerror`.
-  - `list_network_requests`: `0` request `4xx`/`5xx` bất thường.
-  - `evaluate_script`: `overflowPx <= 0` (`scrollWidth <= clientWidth`) và `0` ảnh vỡ (`naturalWidth === 0`).
-  - `take_snapshot` + `click`/`fill` thao tác thật cho tính năng/UI vừa đổi, sau đó **tải lại trang (F5)** xác nhận trạng thái/dữ liệu được giữ nguyên.
-- **Chống bỏ qua ngầm:** Nếu phiên hiện tại chưa kết nối được MCP `chrome-devtools`, phải báo rõ nguyên nhân cho người dùng (cấm lờ đi hoặc đánh dấu đạt); chỉ dùng `browser` subagent hoặc script Chromium E2E làm phương án dự phòng có ghi chú minh bạch.
-- Nếu xuất ảnh chụp kiểm chứng từ trình duyệt để đưa vào báo cáo: nén chuẩn **WebP (`<= 350 KB`/ảnh)** và lưu kèm log vào `docs/visual_evidence/<slug_ngay>/` (cấm đặt trong `public/` hoặc `src/`, kiểm tra sạch secret theo Rule 10).
+### 1. Visual Browser Verification & WebP Evidence Archive (Rules 16 & 17)
+- For every new feature or UI/user-flow change, **ALWAYS** prioritize **Chrome DevTools MCP** (skill `chrome-devtools`) to verify both Desktop `1366x768` and Mobile `390x844` viewports on both `/` (or `/vi/`) and `/en/`:
+  - `list_console_messages`: `0` console errors / `pageerror` exceptions.
+  - `list_network_requests`: `0` unexpected `4xx`/`5xx` responses.
+  - `evaluate_script`: `overflowPx <= 0` (`scrollWidth <= clientWidth`) and `0` broken images (`naturalWidth === 0`).
+  - `take_snapshot` + real `click`/`fill` interactions for the modified feature/UI, followed by a **page reload (F5)** confirming state/data persistence.
+- **No Silent Skips:** If the current session cannot connect to `chrome-devtools` MCP, explicitly report the reason to the user (never ignore or mark as passed); use the `browser` subagent or a Headless Chromium E2E script only as a transparently documented fallback.
+- When saving browser verification screenshots for release reports: compress to **WebP (`<= 350 KB`/image)** and store alongside logs under `docs/visual_evidence/<slug_date>/` (never inside `public/` or `src/`, and ensure zero secrets per Rule 10).
 
-### 2. Quy Chuẩn Chuyên Đề Theo Ngữ Cảnh (`.agents/rules/`)
-Khi can thiệp vào các mảng dưới đây, chủ động đọc thêm quy chuẩn chuyên sâu tương ứng:
-- **CSDL D1, Giao dịch `db.batch()`, Tên cột thật & Concurrency**: [`.agents/rules/d1-schema-and-concurrency.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/.agents/rules/d1-schema-and-concurrency.md)
-- **Giao diện `<dialog>` Top Layer, Focus, Light/Dark Admin & i18n**: [`.agents/rules/ui-top-layer-and-i18n.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/.agents/rules/ui-top-layer-and-i18n.md)
-- **8 Cổng Phát Hành, Clean Worktree, Wrangler & Cloudflare Tokens**: [`.agents/rules/release-gates-and-cloudflare.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/.agents/rules/release-gates-and-cloudflare.md)
+### 2. Scoped Domain Rules (`.agents/rules/`)
+When working in any of the domains below, actively read the corresponding scoped standard:
+- **Cloudflare D1 Schema, `db.batch()` Atomicity, Real Column Names & Concurrency**: [`.agents/rules/d1-schema-and-concurrency.md`](.agents/rules/d1-schema-and-concurrency.md)
+- **Top Layer `<dialog>`, Focus Restoration, Light/Dark Admin & i18n**: [`.agents/rules/ui-top-layer-and-i18n.md`](.agents/rules/ui-top-layer-and-i18n.md)
+- **Release Verification Gates, Clean Worktree, Wrangler & Cloudflare Tokens**: [`.agents/rules/release-gates-and-cloudflare.md`](.agents/rules/release-gates-and-cloudflare.md)
 
-### 3. Lộ Trình Đã Chốt & Quy Ước Xuất File Sau Thảo Luận
-- **Kế hoạch tổng thể đã lưu (nhắc người dùng theo tiến độ khi cần):** Master Plan Chặng `0 → 8` (`Migration 0106..0110`), **Lộ trình hợp nhất 3 Wave `$0`** (`Chặng 9/10A/10B`, `Migration 0111`, `Suite #115–#117`), và **Kế hoạch Rà soát & Sửa 106 Lỗi Toàn Sàn 5 Đợt `$0`** (`Migration 0112`, `Suite #118–#122`, `0` native browser dialogs, `tsc:ratchet = 686 < 700`, báo cáo `docs/bao_cao_sua_106_loi_5_dot_16_12.md`) đã hoàn tất 100% trên `main`; riêng **Chặng 10C** (`Workers Paid`, `R2`, `Vectorize`, `AI`, `Queues`) giữ nguyên chờ xác nhận Billing (**Rule 15**).
-- **Sổ kế hoạch dùng chung xuyên thiết bị (Cloud ↔ PC):** Toàn bộ kế hoạch đang chờ triển khai (`PLAN-01` Xóa dấu vết tiếng Việt, `PLAN-02` Cổng đăng nhập điện ảnh `ECHOID`, `PLAN-03` Chặng 10C) lưu tập trung tại [`docs/SHARED_PLANS.md`](docs/SHARED_PLANS.md) để mọi nền tảng tự đọc và triển khai khi người dùng yêu cầu; trên PC chỉ cập nhật tệp này khi người dùng yêu cầu trực tiếp.
-- **Quy ước sau thảo luận:** Sau mỗi phiên thảo luận/đánh giá kỹ thuật trên dự án `47-web`, luôn xuất sẵn 1 tệp `.md` tổng hợp kết quả vào `docs/`.
+### 3. Locked Roadmap & Post-Discussion Summary Convention
+- **Completed Saved Plans (reference progress as needed):** Master Plan Phases `0 -> 8` (`Migration 0106..0110`), the **Consolidated 3-Wave `$0` Roadmap** (`Phases 9/10A/10B`, `Migration 0111`, `Suite #115-#117`), and the **5-Wave 106-Bug Sitewide Remediation Plan (`$0`)** (`Migration 0112`, `Suite #118-#122`, `0` native browser dialogs, `tsc:ratchet = 686 < 700`, report `docs/bao_cao_sua_106_loi_5_dot_16_12.md`) are 100% completed on `main`; **Phase 10C** (`Workers Paid`, `R2`, `Vectorize`, `AI`, `Queues`) remains paused pending explicit Billing approval (**Rule 15**).
+- **Cross-Device Shared Plan Ledger (Cloud <-> PC):** All pending implementation plans (`PLAN-01` English-First Repository Cleanup, `PLAN-02` `ECHOID` Cinematic Auth Portal, `PLAN-03` Phase 10C) are tracked centrally in [`docs/SHARED_PLANS.md`](docs/SHARED_PLANS.md) so every environment can read and execute them on request; on PC, update this file only when explicitly instructed by the user.
+- **Post-Discussion Documentation Convention:** After every technical review or architectural discussion on `47-web`, automatically export a concise `.md` summary into `docs/`.

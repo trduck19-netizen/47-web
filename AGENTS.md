@@ -1,68 +1,69 @@
-# AGENTS.md — Quy Tắc Cốt Lõi Bắt Buộc Cho Mọi Tác Nhân (SSOT)
+# AGENTS.md — Mandatory Core Rules for All Agents (SSOT)
 
-> **Kiến trúc Bộ Nhớ 3 Tầng**: File này là **Tầng 1 (Luật Lõi Luôn Nạp, `< 12 KB`)** dùng chung cho mọi AI Agent (Antigravity, Koda, Codex). Khi làm việc sâu với CSDL D1, Giao diện/i18n hoặc Phát hành Cloudflare, đọc thêm quy chuẩn chuyên đề ở **Tầng 2 (`.agents/rules/*.md`)**.
+> **3-Tier Memory Architecture**: This file is **Tier 1 (Always-Loaded Core Rules, `< 12 KB`)** shared across all AI agents (Antigravity, Koda, Codex). When working deeply on Cloudflare D1 schemas, UI/i18n, or Cloudflare releases, also read the scoped standards in **Tier 2 (`.agents/rules/*.md`)**.
 
-### 1. Đọc Hệ Thống Ghi Nhớ Trước Khi Sửa Code
-Trước khi sửa bất kỳ file nào trong dự án `c:\4 Antigravity all\47 web da nganh`, **BẮT BUỘC** đọc:
-1. [`PROJECT_MEMORY.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/PROJECT_MEMORY.md): Kiến trúc Sàn Đa Ngành Universal Mall (`universal-mall-shop.pages.dev` & `admin-universal-mall.pages.dev`), D1 `47webdanganh`, vùng cấm dự án cũ (`13 web code game`, `3 Codegame store`).
-2. [`KNOWN_ISSUES.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/KNOWN_ISSUES.md): Bảng Quy Chuẩn Bất Biến Theo Chuyên Đề (đầu file) + 20 ISSUE gần nhất.
-3. [`CHANGELOG.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/CHANGELOG.md): Tối đa 20 đợt thay đổi gần nhất (cũ hơn lưu tại `docs/archive/`).
-4. [`GIT_WORKFLOW.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/GIT_WORKFLOW.md): Quy trình Git 6 bước an toàn.
+### 1. Read the Memory System Before Editing Code
+Before modifying any file in the `47-web` (`Universal Mall`) workspace, you **MUST** read:
+1. [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md): Universal Mall multi-industry platform architecture (`universal-mall-shop.pages.dev` & `admin-universal-mall.pages.dev`), D1 database `47webdanganh`, and restricted legacy project directories (`13 web code game`, `3 Codegame store`).
+2. [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md): Topic-structured Invariant Taxonomy (top of file) + the 20 most recent active `ISSUE-*` entries.
+3. [`CHANGELOG.md`](CHANGELOG.md): Up to 20 most recent release entries (older history archived under `docs/archive/`).
+4. [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md): 6-step safe Git workflow.
 
-### 2. Quản Lý Git, Tự Động Đồng Bộ Bản Mới Hơn & Báo Cáo Chuẩn 6 Mục
-- **Tự động đồng bộ đầu phiên (`Newer-Wins Auto-Sync`)**: Ngay đầu mỗi đợt làm việc (trước khi khảo sát/sửa code), luôn chạy `git fetch origin --prune` và so sánh `HEAD` với `origin/main`:
-  - Nếu `origin/main` mới hơn (`behind > 0, ahead == 0`) và working tree sạch: tự động kéo bản mới về máy ngay (`git pull --ff-only origin main`); nếu `X-Build-Id` trên web thật còn cũ hơn bản vừa kéo thì đồng bộ deploy luôn.
-  - Nếu máy local có commit mới hơn chưa đẩy (`ahead > 0, behind == 0`): tự động đẩy lên `origin/main` (`git push origin main`).
-  - Nếu cả 2 phía cùng có thay đổi mới: hợp nhất an toàn (`git pull --rebase origin main` hoặc `git stash` → `pull` → áp lại), ưu tiên giữ bản/thay đổi có thời gian mới hơn (không làm mất code mới).
-- **Trước/Trong khi sửa**: Chạy `git status`, `git log -n 5 --oneline`; sửa nguyên tử từng lỗi trong phạm vi hẹp; không tự ý viết lại module không liên quan.
-- **Zero Destructive Git**: Ưu tiên `git revert` hoặc `git restore <file>` có kiểm soát; **TUYỆT ĐỐI CẤM** `git reset --hard`, `git clean -fd`, `git push --force` khi chưa được người dùng cho phép rõ ràng.
-- **Báo cáo chuẩn 6 mục**: (1) Nguyên nhân gốc rễ, (2) File đã sửa, (3) Kiểm thử đã chạy, (4) Kết quả thực tế, (5) Commit ID, (6) Lệnh khôi phục (`Rollback`).
+### 2. Git Management, Newer-Wins Auto-Sync & 6-Item Report Standard
+- **Session-Start Newer-Wins Auto-Sync**: At the start of every session (before surveying or editing code), run `git fetch origin --prune` and compare `HEAD` against `origin/main`:
+  - If `origin/main` is newer (`behind > 0, ahead == 0`) and the working tree is clean: fast-forward pull immediately (`git pull --ff-only origin main`); if the live site `X-Build-Id` is older than the pulled commit, sync-deploy as well.
+  - If local has unpushed newer commits (`ahead > 0, behind == 0`): push to `origin/main` (`git push origin main`).
+  - If both sides have diverged with new commits: reconcile safely (`git pull --rebase origin main` or `git stash` -> `pull` -> reapply), preserving the newer changes without losing work.
+- **Before / During Edits**: Run `git status` and `git log -n 5 --oneline`; keep edits atomic within a narrow scope; never rewrite unrelated modules unprompted.
+- **Zero Destructive Git**: Prefer controlled `git revert` or `git restore <file>`; **STRICTLY FORBIDDEN** to run `git reset --hard`, `git clean -fd`, or `git push --force` without explicit user approval.
+- **Standard 6-Item Report**: (1) Root Cause, (2) Modified Files, (3) Tests Executed, (4) Observed Results, (5) Commit ID, (6) Rollback Command.
 
-### 3–5. Phân Tích Gốc Rễ, Cấm Lặp Lại Thất Bại & Kiểm Thử Hồi Quy
-- Không lặp lại giải pháp đã ghi nhận thất bại trong `KNOWN_ISSUES.md`. Luôn xác định rõ **Root Cause** và **Impact Scope** trước khi sửa (cấm đoán mò).
-- Mọi bài unit/integration test trên `node:sqlite` **BẮT BUỘC** đối chiếu hoặc nạp cấu trúc bảng thật từ [`schema/d1_prod_schema.sql`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/schema/d1_prod_schema.sql) (trích xuất từ `sqlite_master` của D1 `47webdanganh`) — tuyệt đối cấm tự đoán tên cột SQLite giả định.
-- Sau khi sửa xong: chạy kiểm thử hồi quy và cập nhật `CHANGELOG.md` (`<= 20` mục) + `KNOWN_ISSUES.md` (`<= 350` dòng).
+### 3–5. Root Cause Analysis, Zero Repeat Failures & Regression Testing
+- Never repeat a failed approach already documented in `KNOWN_ISSUES.md`. Always establish exact **Root Cause** and **Impact Scope** before editing (no guesswork).
+- Every unit/integration test using `node:sqlite` **MUST** load or verify against the real production DDL in [`schema/d1_prod_schema.sql`](schema/d1_prod_schema.sql) (extracted from `sqlite_master` on D1 `47webdanganh`) — never invent assumed SQLite column names.
+- After completing changes: run regression tests and update `CHANGELOG.md` (`<= 20` active entries) + `KNOWN_ISSUES.md` (`<= 350` lines, `<= 20` active issues).
 
-### 6 & 18. Tự Động Triển Khai & Push Báo Cáo Khi Kiểm Thử Đạt Chuẩn
-- Khi kiểm thử & build code sản xuất đạt chuẩn: tự động triển khai đồng thời `universal-mall-shop` và `admin-universal-mall` qua gói đã xác minh (`scripts/deploy-all.mjs`), tạo/cập nhật báo cáo `docs/bao_cao_<slug>_<dd_mm>.md` và `git push origin main` mà không dừng hỏi lại.
-- **Chốt phiên bản mới**: Mỗi khi người dùng yêu cầu **"chốt bản mới"**, bắt buộc dùng lệnh `npm run release -- [patch|minor|major] "Mô tả bản cập nhật"` trên working tree sạch để tăng `version`, tạo commit `chore(release): 47-web vX.Y.Z`, gắn annotated tag `vX.Y.Z` và đẩy lên GitHub kích hoạt thông báo phát hành.
+### 6 & 18. Auto-Deploy & Push Reports When Verification Passes
+- Once tests and production builds pass all gates: automatically deploy both `universal-mall-shop` and `admin-universal-mall` from the verified artifact bundle (`scripts/deploy-all.mjs`), create/update the report at `docs/bao_cao_<slug>_<dd_mm>.md`, and run `git push origin main` without pausing to ask.
+- **Release Versioning**: Whenever the user asks to cut a new release, run `npm run release -- [patch|minor|major] "Release summary"` on a clean working tree to bump `version`, create commit `chore(release): 47-web vX.Y.Z`, attach annotated tag `vX.Y.Z`, and push to GitHub.
 
-### 7. Dữ Liệu Thử Tạm Thời & Xóa Sạch Tức Thì (`finally` Cleanup)
-- Được phép tạo dữ liệu thử gắn tiền tố `__TEST_VERIFY__` / `test_verify_`, nhưng **BẮT BUỘC** xóa sạch ngay trong khối `finally` (kể cả khi PASS hay FAIL) và xác nhận **0 bản ghi thử tồn dư** trước khi báo cáo.
+### 7. Temporary Test Data & Immediate `finally` Cleanup
+- Creating temporary verification records prefixed with `__TEST_VERIFY__` or `test_verify_` is allowed, but you **MUST** delete all of them inside a `finally` block (whether tests PASS or FAIL) and confirm **0 remaining test artifacts** before reporting.
 
-### 8. Tự Động Đăng Ký Quyền API Mới (`Auto-Register Scopes`)
-- Khi mở thêm endpoint/quyền quản trị mới: tự động bổ sung vào `ALL_API_SCOPES` (`src/admin/modules/ApiKeysModule.tsx`), `hasScope()` (`functions/services/mission_service.ts`), Modal Tạo/Set Quyền và tài liệu mẫu.
+### 8. Auto-Register New API Scopes
+- Whenever adding a new admin API endpoint or permission scope: automatically register it in `ALL_API_SCOPES` (`src/admin/modules/ApiKeysModule.tsx`), `hasScope()` (`functions/services/mission_service.ts`), the Create/Edit Scope modal, and sample docs.
 
-### 9. Giao Diện Nằm Trọn 1 Màn Hình (`1366×768` Zero Horizontal Overflow)
-- Mọi bảng quản trị bắt buộc dùng `table-fixed w-full` với tổng `%` cột `<th>` = `100%`, gom cột phụ hợp lý, dùng `truncate` + `title`, hiển thị trọn vẹn cột Thao Tác ở `1366×768` / `1280×720` kể cả khi mở sidebar (`overflowPx <= 0`).
-- Component Admin mới phải dùng lớp màu sáng/tối tường minh (`bg-white dark:bg-slate-900`, `text-slate-900 dark:text-white`), không dùng trần `bg-card` vốn mặc định tối của storefront.
+### 9. Single-Screen First Admin UI (`1366x768` Zero Horizontal Overflow)
+- All admin tables must use `table-fixed w-full` with `<th>` column percentages summing to `100%`, consolidate secondary columns cleanly, use `truncate` + `title`, and keep the Actions column fully visible at `1366x768` / `1280x720` even with the sidebar expanded (`overflowPx <= 0`).
+- New admin components must use explicit Light/Dark Tailwind classes (`bg-white dark:bg-slate-900`, `text-slate-900 dark:text-white`), never bare `bg-card` which defaults to storefront dark styling.
 
-### 10. Bảo Mật Tuyệt Đối Cho Cloudflare Edge & Public Repo
-1. **Zero Hardcoded Secrets**: Khóa bí mật chỉ lưu tại Cloudflare Secrets hoặc bảng D1 `mission_ai_api_keys` (dạng SHA-256 `api_key_hash`, `raw_key = ''`). UI/log chỉ hiện `key_prefix` che dấu; khóa mẫu chỉ dùng `CHANGE_ME` hoặc `wcg_sample_00000000000000000000000000000000`.
-2. **Fail-Closed Crypto**: Cấm fallback khóa mặc định tĩnh; thiếu `JWT_SECRET` / `MARKETPLACE_CODE_KEY` / `PEPPER_SALT` (`< 16` ký tự) phải trả lỗi cấu hình máy chủ ngay lập tức.
-3. **Role-Based Auth**: Phân quyền dựa trên chữ ký phiên/JWT & vai trò D1 (`ADMIN` / `SUPER_ADMIN`), cấm so khớp chuỗi định danh cứng.
-4. **`.gitignore` & Zero Client Pepper**: Chặn `.env*`, `.dev.vars*`, `*.sqlite*`, `*.db`; cấm đưa `PASSWORD_PEPPER` vào biến `VITE_*`.
-5. **Turnstile Fail-Closed Theo Scope**: Khi bật `TURNSTILE_SECRET_KEY`, bắt buộc xác thực token thật qua `siteverify` (đã bỏ `'cf_turnstile_verified'`), điều khiển theo `ADMIN_TURNSTILE_ENABLED` / `GUEST_TURNSTILE_ENABLED` / đăng ký.
-6. **Quét trước khi push (`npm run check:rule10`)**: Đảm bảo `0` kết quả lộ khóa trên toàn repo.
+### 10. Strict Security for Cloudflare Edge & Public Repository
+1. **Zero Hardcoded Secrets**: Store secrets only in Cloudflare Secrets or D1 `mission_ai_api_keys` (as SHA-256 `api_key_hash`, `raw_key = ''`). UI and logs may display only masked `key_prefix`; sample keys must use `CHANGE_ME` or `wcg_sample_00000000000000000000000000000000`.
+2. **Fail-Closed Crypto**: Never fall back to static default keys; missing or weak (`< 16` chars) `JWT_SECRET` / `MARKETPLACE_CODE_KEY` / `PEPPER_SALT` must immediately return a server misconfiguration error.
+3. **Role-Based Auth**: Authorize strictly via verified session/JWT signatures and D1 roles (`ADMIN` / `SUPER_ADMIN`); never match hardcoded identity strings.
+4. **`.gitignore` & Zero Client Pepper**: Block `.env*`, `.dev.vars*`, `*.sqlite*`, `*.db`; never expose `PASSWORD_PEPPER` in any `VITE_*` variable.
+5. **Scoped Fail-Closed Turnstile**: When `TURNSTILE_SECRET_KEY` is configured, validate real tokens via `siteverify` (no `'cf_turnstile_verified'` bypass), gated by `ADMIN_TURNSTILE_ENABLED` / `GUEST_TURNSTILE_ENABLED` / registration scope.
+6. **Pre-Push Secret Scan (`npm run check:rule10`)**: Ensure `0` secret matches across the entire repository.
 
-### 11. Chống Treo Máy, Timeout Mạng & Giới Hạn Thử Lại
-- Luôn dùng `curl.exe --max-time 10 --connect-timeout 5` (cấm `curl` trần và cấm `Invoke-WebRequest` thiếu `-UseBasicParsing` trong PowerShell); cấm dùng `>` của PowerShell ghi file `.log` UTF-16LE (luôn ghi UTF-8 qua Node `fs` hoặc `cmd /c`).
-- Giám sát tác vụ ngầm với watchdog `<= 60s` (`<= 15s` cho lệnh kiểm tra nhanh, cấm end-turn chờ thụ động).
-- **Loop Breaker**: Tối đa 2 lần thử cho cùng 1 thao tác (lần 2 bắt buộc đổi phương pháp; chạm ngưỡng dừng lại báo nguyên nhân).
+### 11. Anti-Hang, Network Timeouts & Loop Breaker
+- Always use `curl.exe --max-time 10 --connect-timeout 5` on Windows (never bare `curl` or PowerShell `Invoke-WebRequest` without `-UseBasicParsing`); never use PowerShell `>` redirection to write `.log` files in UTF-16LE (always write UTF-8 via Node `fs` or `cmd /c`).
+- Monitor background jobs with a watchdog `<= 60s` (`<= 15s` for fast checks; never end a turn waiting passively).
+- **Loop Breaker**: At most 2 attempts for the same failing action (attempt 2 must change method; if still failing, stop and report the root cause).
 
-### 12. Song Ngữ Việt – Anh Toàn Diện (`100% Bilingual VI/EN First`)
-- Mọi tính năng/UI mới trên cả Web Khách (`/`, `/en/`) và Web Quản Trị phải khai báo đối xứng trong `src/locales/vi.json` & `src/locales/en.json` qua `useLanguage()`, đạt `0` vi phạm trên `npm run check:i18n` (tránh toán tử `isEn ?` trần trong các file thuộc danh sách quét).
+### 12. Full Bilingual/Multilingual UI & English-First Codebase (`check:i18n` & `check:no-vietnamese`)
+- Every new UI feature across both Storefront (`/`, `/en/`, `/vi/`, ...) and Admin Portal must declare symmetric keys in `src/locales/vi.json` & `src/locales/en.json` (and relevant lazy locale packs under `src/locales/packs/`) via `useLanguage()`, achieving `0` violations on `npm run check:i18n` (avoid bare `isEn ?` ternaries in scanned files).
+- **English-First Codebase Standard (`npm run check:no-vietnamese`)**: All code, comments, tests, scripts, workflows, and engineering documentation must be written in clear English with **zero Vietnamese diacritics** outside the 7 allowlisted user-facing Vietnamese locale pack files (`src/locales/vi.json` and `src/locales/packs/*-vi.json`).
 
-### 13. Bám Sát Yêu Cầu Hiện Tại & Chống Nhiễu Ngữ Cảnh
-- Tập trung 100% vào `<USER_REQUEST>` hiện tại; bỏ qua tệp đính kèm cũ mang theo sau nén ngữ cảnh nếu không thuộc yêu cầu mới.
+### 13. Stay Focused on Current Request & Prevent Context Drift
+- Focus 100% on the current `<USER_REQUEST>`; ignore stale attachments carried over after context compaction if unrelated to the active request.
 
-### 14. Kiểm Soát Kỹ Thuật 5 Chốt Chặn & Cổng TSC Bánh Cóc (`Auto-Ratchet`)
-1. **Exhaustive Pre/Post Grep**: Quét `git grep -nE` toàn diện trước và sau khi đổi bất kỳ nhãn UI nào.
-2. **Zero-Manual-Copy Numbers**: Mọi số liệu báo cáo phải trích xuất tự động từ log/JSON thực tế của đợt hiện tại (`scripts/extract-release-metrics.mjs`).
-3. **In-Repo UTF-8 Evidence**: Mọi file log bằng chứng (`docs/*.log`, `docs/release_verification_summary.json`) phải ghi chuẩn UTF-8 không BOM và commit vào Git (cấm trích dẫn file trong `scratch/` hoặc `/tmp`).
-4. **Per-File TSC Diff-Zero & Auto-Ratchet**: File tạo mới bắt buộc `0` lỗi TS; file sửa đổi cấm tăng thêm lỗi TS so với `scripts/tsc-baseline.json` (`errorsAfter <= baselineByFile`); tổng lỗi toàn repo tự động siết giảm một chiều (`<= TSC_PASS2_BASELINE_CURRENT`).
-5. **Scoped Precision & Live Ground Truth**: Nêu rõ phạm vi kiểm tra (cấm phóng đại tuyệt đối hóa khi chỉ đo tập con) và đo trên JSON/HTTP thực tế của môi trường live.
+### 14. 5-Gate Engineering Controls & TypeScript Auto-Ratchet
+1. **Exhaustive Pre/Post Grep**: Run full `git grep -nE` before and after renaming any UI label.
+2. **Zero-Manual-Copy Numbers**: Extract all release report metrics automatically from current-run logs/JSON (`scripts/extract-release-metrics.mjs`).
+3. **In-Repo UTF-8 Evidence**: Every evidence log (`docs/*.log`, `docs/release_verification_summary.json`) must be UTF-8 without BOM and committed to Git (never cite files in `scratch/` or `/tmp`).
+4. **Per-File TSC Diff-Zero & Auto-Ratchet**: New TS files must have `0` TS errors; modified files must not exceed their baseline error count in `scripts/tsc-baseline.json` (`errorsAfter <= baselineByFile`); repo-wide error count ratchets strictly downward (`<= TSC_PASS2_BASELINE_CURRENT`).
+5. **Scoped Precision & Live Ground Truth**: State exact verification scope (never extrapolate a subset check into a universal claim) and measure live HTTP/JSON ground truth.
 
-### 15 & 19. Khảo Sát Trước Kế Hoạch & Tự Động Hóa Cloudflare
-- **Rule 15**: Tự động thực hiện các thao tác cấu hình Cloudflare không phát sinh phí; **ngoại lệ duy nhất** là gói/dịch vụ tính phí (Billing) phải hỏi người dùng trước.
-- **Rule 19**: Trước khi lập kế hoạch chi tiết cho tính năng mới trên Mall, bắt buộc khảo sát chỉ đọc hiện trạng Cloudflare & live endpoints liên quan (không đọc/ghi giá trị secret) để đối chiếu chính xác với code hiện tại.
+### 15 & 19. Pre-Plan Reconnaissance & Cloudflare Automation
+- **Rule 15**: Automatically execute non-billable Cloudflare configuration tasks; the **sole exception** is paid plans/billable services (Billing), which always require explicit user confirmation first.
+- **Rule 19**: Before writing a detailed implementation plan for a new Mall feature, perform read-only reconnaissance of current Cloudflare configuration and live endpoints (never reading or writing secret values) to cross-check against the codebase.

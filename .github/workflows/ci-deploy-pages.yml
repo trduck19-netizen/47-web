@@ -384,7 +384,7 @@ jobs:
                 }
               }
               if (rolledBack.length > 0) {
-                console.log(`::warning::Pages đã lùi về bản cũ (${rolledBack.join(", ")}); lưu ý D1 migrations và Cloudflare Workers (scam-risk-queue-consumer / d1-billing-guard-worker) vẫn giữ bản mới!`);
+                console.log(`::warning::Pages rolled back to previous deployment (${rolledBack.join(", ")}); note that D1 migrations and Cloudflare Workers (scam-risk-queue-consumer / d1-billing-guard-worker) remain on the new version!`);
               }
               if (hasFailure) process.exit(1);
             })();

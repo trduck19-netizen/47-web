@@ -1,22 +1,22 @@
 ---
 trigger: model_decision
-description: Quy chuẩn bắt buộc khi sửa giao diện React/Tailwind (Web Khách, Seller Portal, Admin Portal), hộp thoại <dialog> Top Layer, khôi phục focus, và đa ngôn ngữ VI/EN (check:i18n).
+description: Mandatory standard when editing React/Tailwind UI (Storefront, Seller Portal, Admin Portal), native <dialog> Top Layer modals, focus restoration, and VI/EN internationalization (check:i18n).
 ---
 
-# Quy Chuẩn Chuyên Đề 2: Giao Diện Top Layer, Focus, Light/Dark Admin & Đa Ngôn Ngữ
+# Domain Rule 2: Top Layer UI, Focus Restoration, Light/Dark Admin & i18n
 
-### 1. Native `<dialog>` Top Layer, Popover & Phím `Escape`
-- Không đặt `display: flex` trần lên thẻ `<dialog>` (chỉ áp dụng khi `[open]`); không khóa cuộn bằng `position: fixed` trên `body` (dùng `overscroll-behavior: contain`).
-- `ToastContainer` dùng `popover="manual"` và tái gọi `showPopover()` khi có sự kiện mở modal Top Layer để thông báo không bị chìm dưới backdrop.
-- Mọi overlay quản trị `fixed inset-0` và dropdown trên `AdminTopbar` bắt buộc gắn `useModalEscape`.
-- **Khôi phục Focus bất đồng bộ (`ProductDetailModal` / `ProductReviewsSection`)**: Đặt toàn bộ React Hooks (`useEffect`, `useMemo`) phía trên mọi nhánh `return null` sớm (tránh React Error #310). Giữ chờ khôi phục focus cho tới khi vùng bất đồng bộ rời trạng thái `'loading'`, nhưng hủy can thiệp ngay nếu người dùng đã chủ động nhấn `Tab` hoặc click chuột.
+### 1. Native `<dialog>` Top Layer, Popover & `Escape` Key
+- Never apply bare `display: flex` directly to `<dialog>` (apply only on `[open]`); never lock scroll with `position: fixed` on `body` (use `overscroll-behavior: contain`).
+- `ToastContainer` uses `popover="manual"` and re-invokes `showPopover()` whenever a Top Layer modal opens so toasts are never buried beneath the backdrop.
+- Every `fixed inset-0` admin overlay and dropdown in `AdminTopbar` must bind `useModalEscape`.
+- **Async Focus Restoration (`ProductDetailModal` / `ProductReviewsSection`)**: Place all React Hooks (`useEffect`, `useMemo`) above any early `return null` branch (preventing React Error #310). Defer focus restoration until the async region leaves `'loading'`, but cancel intervention immediately if the user has already pressed `Tab` or clicked the mouse.
 
-### 2. Tương Phản Sáng/Tối Trong Admin & Ngân Sách Chunk (`AdminApp < 600 KB`)
-- Biến CSS `--card` / `--background` gốc phục vụ giao diện tối của storefront; do đó mọi component trong `src/admin/` **BẮT BUỘC** dùng cặp lớp tường minh: `bg-white dark:bg-slate-900`, `bg-slate-50 dark:bg-slate-950`, `border-slate-200 dark:border-slate-800`, `text-slate-900 dark:text-white`.
-- 100% module Admin tách chunk qua `React.lazy()`, tái sử dụng icon sẵn có ở Sidebar để giữ `AdminApp.js < 600 KB`.
-- Trên các bảng dữ liệu: bắt buộc `table-fixed w-full`, tổng độ rộng cột `100%`, không dùng `window.confirm` / `window.prompt` (luôn dùng Modal xác nhận trong ứng dụng).
+### 2. Light/Dark Contrast in Admin & Chunk Budget (`AdminApp < 600 KB`)
+- Base `--card` / `--background` CSS variables target the dark storefront theme; therefore every component under `src/admin/` **MUST** use explicit light/dark utility pairs: `bg-white dark:bg-slate-900`, `bg-slate-50 dark:bg-slate-950`, `border-slate-200 dark:border-slate-800`, `text-slate-900 dark:text-white`.
+- Lazy-load 100% of Admin modules via `React.lazy()` and reuse existing Sidebar icons to keep `AdminApp.js < 600 KB`.
+- On data tables: enforce `table-fixed w-full`, column widths summing to `100%`, and never use `window.confirm` / `window.prompt` (always use an in-app confirmation modal).
 
-### 3. Quy Chuẩn Bộ Quét `check-hardcoded-i18n.cjs` & Đồng Bộ Tuyến
-- Trong các file thuộc phạm vi quét của `scripts/check-hardcoded-i18n.cjs`, không viết toán tử `isEn ? ... : ...` trực tiếp trong JSX/thuộc tính (dùng `t('...')` hoặc `pickLocaleText(en, vi)` / `language === 'en'`).
-- Khi chuyển SPA trong `App.tsx` tới liên kết có `#hash` (như `/dieu-khoan#san-pham-cam-ban`), phải truyền `{ hash }` và phát `HashChangeEvent`.
-- Khi kiểm thử chuyển ngôn ngữ từ `/en/...` về tiếng Việt trong cùng phiên trình duyệt có `localStorage`, điều hướng tường minh sang `/vi/...`.
+### 3. `check-hardcoded-i18n.cjs` Scanner Standard & Route Sync
+- In files scanned by `scripts/check-hardcoded-i18n.cjs`, never write bare `isEn ? ... : ...` ternary expressions inside JSX/attributes (use `t('...')` or `pickLocaleText(en, vi)` / `language === 'en'`).
+- When navigating via SPA in `App.tsx` to a link containing `#hash` (such as `/dieu-khoan#san-pham-cam-ban`), pass `{ hash }` and dispatch `HashChangeEvent`.
+- When testing switching language from `/en/...` back to Vietnamese within the same browser session that persists `localStorage`, navigate explicitly to `/vi/...`.

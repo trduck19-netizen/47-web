@@ -366,7 +366,7 @@ test("accepts legitimate Unicode source paths and prose", () => {
   finding.trace[0].file = "src/日本語/cafe\u0301-\ud83d\ude00.ts";
   finding.evidence[0].file = "src/mañana/файл.ts";
   finding.remediation.code_changes = [{
-    file_name: "src/修正/éxito.ts",
+    file_name: "src/修正/\u00e9xito.ts",
     fixed_code: "replacement",
   }];
   assert.deepEqual(errorsFor([finding]), []);

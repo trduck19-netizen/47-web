@@ -1,31 +1,31 @@
 /**
- * PINE UNIVERSAL MALL — FILE MẪU REMOTE MCP SERVER CHO CHỦ SHOP (v2.0.2)
- * 0 thư viện ngoài — Chạy trên Cloudflare Workers (kèm D1 chống bán trùng) hoặc Node.js 18+/24+ (VPS).
+ * PINE UNIVERSAL MALL — REMOTE MCP SERVER STARTER FOR SELLERS (v2.0.2)
+ * Zero external dependencies — Runs on Cloudflare Workers (with D1 duplicate-sale protection) or Node.js 18+/24+ (VPS).
  *
- * CÁCH A — DEPLOY LÊN CLOUDFLARE WORKERS (BỀN VỮNG VỚI D1 SQLITE MIỄN PHÍ):
- *   1. Tạo D1 database: `npx wrangler d1 create my-shop-mcp-db` và chạy SQL tạo 4 bảng:
+ * OPTION A — DEPLOY TO CLOUDFLARE WORKERS (DURABLE WITH FREE D1 SQLITE):
+ *   1. Create a D1 database: `npx wrangler d1 create my-shop-mcp-db` and run SQL to create 4 tables:
  *      CREATE TABLE IF NOT EXISTS shop_products (sku TEXT PRIMARY KEY, mode TEXT NOT NULL DEFAULT 'STATIC_CODES', max_concurrent_leases INTEGER NOT NULL DEFAULT 50, instructions TEXT);
  *      CREATE TABLE IF NOT EXISTS shop_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, sku TEXT NOT NULL, code TEXT NOT NULL, instructions TEXT, status TEXT NOT NULL DEFAULT 'IN_STOCK', order_id TEXT);
  *      CREATE TABLE IF NOT EXISTS shop_leases (lease_key TEXT PRIMARY KEY, order_id TEXT NOT NULL, sku TEXT NOT NULL, token TEXT NOT NULL, instructions TEXT, expires_at INTEGER, remaining_calls INTEGER DEFAULT NULL);
  *      CREATE TABLE IF NOT EXISTS shop_idempotency (idem_key TEXT PRIMARY KEY, response_json TEXT NOT NULL, created_at INTEGER NOT NULL);
- *   2. Khai báo binding `SHOP_D1` trong `wrangler.toml`, đặt `MALL_SIGNING_SECRET` và `MALL_SELLER_ID`.
+ *   2. Declare the `SHOP_D1` binding in `wrangler.toml`, and configure `MALL_SIGNING_SECRET` and `MALL_SELLER_ID`.
  *   3. Deploy: `npx wrangler deploy seller-mcp-starter.mjs`
  *
- * CÁCH B — CHẠY TRÊN VPS NODE.JS 18+/24+ (1 TIẾN TRÌNH, TỰ LƯU FILE TRẠNG THÁI RA ĐĨA):
- *   `MALL_SIGNING_SECRET="khoa_tu_kenh_nguoi_ban" MALL_SELLER_ID="seller_xxx" node seller-mcp-starter.mjs`
+ * OPTION B — RUN ON A NODE.JS 18+/24+ VPS (SINGLE PROCESS, AUTO-PERSISTS STATE FILE TO DISK):
+ *   `MALL_SIGNING_SECRET="your_seller_portal_secret" MALL_SELLER_ID="seller_xxx" node seller-mcp-starter.mjs`
  */
 
 const DEMO_INVENTORY = {
   sf4_vip: {
     type: "STATIC_CODES",
-    instructions: "Nhập mã tại mục Sự Kiện -> Đổi Giftcode.",
+    instructions: "Redeem this code under Events -> Redeem Giftcode.",
     codes: ["SF4-VIP-2026-AAAA", "SF4-VIP-2026-BBBB", "SF4-VIP-2026-CCCC"],
   },
   ai_tool_1h: {
     type: "DYNAMIC_LEASE",
     maxConcurrentLeases: 50,
     activeLeases: new Map(),
-    instructions: "Gắn token vào Header Authorization: Bearer <token> khi gọi API.",
+    instructions: "Attach this token in the Authorization: Bearer <token> header when calling the API.",
   },
 };
 
@@ -36,7 +36,7 @@ const textEncoder = new TextEncoder();
 const MCP_TOOLS = [
   {
     name: "mall_verify_endpoint",
-    description: "Xác minh chủ quyền kết nối Remote MCP giữa sàn và máy chủ của chủ shop.",
+    description: "Verify Remote MCP endpoint ownership between the marketplace and the seller server.",
     inputSchema: {
       type: "object",
       properties: { challenge: { type: "string", minLength: 16, maxLength: 256 } },
@@ -45,7 +45,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_pull_inventory",
-    description: "Đồng bộ số lượng tồn kho thực tế theo danh sách mã SKU của shop.",
+    description: "Synchronize real-time inventory counts for the seller's SKU list.",
     inputSchema: {
       type: "object",
       properties: { skus: { type: "array", items: { type: "string" } } },
@@ -53,7 +53,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_check_liveness",
-    description: "Kiểm tra mã hàng số còn hiệu lực trước khi giao mà không truyền mã thô qua mạng.",
+    description: "Check whether a digital code is still valid before delivery without transmitting the raw code over the network.",
     inputSchema: {
       type: "object",
       properties: {
@@ -66,7 +66,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_provision_item",
-    description: "Xuất mã hàng hoặc khởi tạo token thuê theo giờ ngay sau khi đơn đã thanh toán.",
+    description: "Issue a digital code or generate a time-limited lease token immediately after order payment.",
     inputSchema: {
       type: "object",
       properties: {
@@ -80,7 +80,7 @@ const MCP_TOOLS = [
   },
   {
     name: "mall_revoke_item",
-    description: "Thu hồi quyền truy cập/token khi hết thời hạn thuê hoặc đơn hàng bị hoàn trả.",
+    description: "Revoke access or lease tokens when a lease expires or an order is refunded.",
     inputSchema: {
       type: "object",
       properties: {
@@ -171,12 +171,12 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
     });
   }
   if (request.method !== "POST") {
-    return jsonRpcError(null, -32600, "Chỉ chấp nhận phương thức POST cho giao thức MCP.", 405);
+    return jsonRpcError(null, -32600, "Only POST method is accepted for the MCP protocol.", 405);
   }
 
   const signingSecret = env.MALL_SIGNING_SECRET || "";
   if (!signingSecret || signingSecret.length < 16) {
-    return jsonRpcError(null, -32000, "Chưa cấu hình MALL_SIGNING_SECRET (>= 16 ký tự).", 500);
+    return jsonRpcError(null, -32000, "MALL_SIGNING_SECRET is not configured (>= 16 characters).", 500);
   }
 
   const rawBody = await request.text();
@@ -186,22 +186,22 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   const signatureHeader = request.headers.get("X-Mall-Signature") || "";
 
   if (!sellerIdHeader || !idempotencyKey) {
-    return jsonRpcError(null, -32001, "Thiếu X-Mall-Seller-Id hoặc X-Mall-Idempotency-Key.", 401);
+    return jsonRpcError(null, -32001, "Missing X-Mall-Seller-Id or X-Mall-Idempotency-Key.", 401);
   }
   if (env.MALL_SELLER_ID && sellerIdHeader !== env.MALL_SELLER_ID) {
-    return jsonRpcError(null, -32001, "X-Mall-Seller-Id không khớp cấu hình máy chủ shop.", 401);
+    return jsonRpcError(null, -32001, "X-Mall-Seller-Id does not match the seller server configuration.", 401);
   }
 
   const reqTimestamp = Number(timestampHeader);
   const nowSeconds = Math.floor(Date.now() / 1000);
   if (!Number.isFinite(reqTimestamp) || Math.abs(nowSeconds - reqTimestamp) > MAX_CLOCK_SKEW_SECONDS) {
-    return jsonRpcError(null, -32001, "X-Mall-Timestamp bị thiếu hoặc lệch quá ±300 giây.", 401);
+    return jsonRpcError(null, -32001, "X-Mall-Timestamp is missing or skewed by more than +-300 seconds.", 401);
   }
 
   const canonicalPayload = `${timestampHeader}.${sellerIdHeader}.${idempotencyKey}.${rawBody}`;
   const expectedSig = "sha256=" + (await hmacSha256Hex(signingSecret, canonicalPayload));
   if (!timingSafeEqualString(signatureHeader, expectedSig)) {
-    return jsonRpcError(null, -32002, "Chữ ký X-Mall-Signature không hợp lệ.", 401);
+    return jsonRpcError(null, -32002, "Invalid X-Mall-Signature.", 401);
   }
 
   if (env.SHOP_D1) {
@@ -225,7 +225,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   try {
     rpc = JSON.parse(rawBody);
   } catch {
-    return jsonRpcError(null, -32700, "Body không phải JSON hợp lệ.", 400);
+    return jsonRpcError(null, -32700, "Request body is not valid JSON.", 400);
   }
 
   const { id, method, params } = rpc || {};
@@ -245,7 +245,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
     return Response.json({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } });
   }
   if (method !== "tools/call") {
-    return jsonRpcError(id, -32601, `Không hỗ trợ method: ${method}`, 404);
+    return jsonRpcError(id, -32601, `Unsupported method: ${method}`, 404);
   }
 
   const toolName = params?.name;
@@ -257,7 +257,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
   if (toolName === "mall_verify_endpoint") {
     const challenge = typeof args.challenge === "string" ? args.challenge : "";
     if (challenge.length < 16 || challenge.length > 256) {
-      return jsonRpcError(id, -32602, "Tham số challenge phải dài từ 16 đến 256 ký tự.", 400);
+      return jsonRpcError(id, -32602, "Challenge parameter must be between 16 and 256 characters.", 400);
     }
     const challengeEcho = await hmacSha256Hex(signingSecret, `${sellerIdHeader}.${challenge}`);
     responsePayload = {
@@ -354,7 +354,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       return jsonRpcError(
         id,
         -32010,
-        "PERSISTENT_STORAGE_REQUIRED: Trên Cloudflare Workers bắt buộc gắn binding SHOP_D1 để chống bán trùng mã giữa các isolate (hoặc đặt ALLOW_IN_MEMORY_DEMO=true nếu chỉ test sandbox).",
+        "PERSISTENT_STORAGE_REQUIRED: On Cloudflare Workers you must attach the SHOP_D1 binding to prevent duplicate code sales across isolates (or set ALLOW_IN_MEMORY_DEMO=true for sandbox testing only).",
         503
       );
     }
@@ -383,7 +383,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
         const maxCap = Math.max(0, Number(prodMeta?.max_concurrent_leases ?? 50));
         const available = Math.max(0, maxCap - Number(activeRow?.cnt || 0));
         if (available < quantity) {
-          return jsonRpcError(id, -32005, `SKU ${sku} không đủ hạn mức thuê đồng thời trên SHOP_D1.`, 409);
+          return jsonRpcError(id, -32005, `SKU ${sku} has insufficient concurrent lease capacity on SHOP_D1.`, 409);
         }
         const deliverables = [];
         const leaseInstructions = String(prodMeta?.instructions || "");
@@ -417,14 +417,14 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
             "UPDATE shop_codes SET status = 'SOLD', order_id = ? WHERE id = (SELECT id FROM shop_codes WHERE sku = ? AND status = 'IN_STOCK' ORDER BY id ASC LIMIT 1) RETURNING id, code, instructions"
           ).bind(orderId, sku).first();
           if (!claimed) {
-            // Rollback nguyên tử toàn bộ các mã đã bốc dở khi quantity >= 2 mà kho hụt giữa chừng
+            // Atomically roll back all partially claimed codes if quantity >= 2 and stock runs out mid-loop
             if (claimedIds.length > 0) {
               const placeholders = claimedIds.map(() => "?").join(",");
               await env.SHOP_D1.prepare(
                 `UPDATE shop_codes SET status = 'IN_STOCK', order_id = NULL WHERE id IN (${placeholders}) AND order_id = ?`
               ).bind(...claimedIds, orderId).run();
             }
-            return jsonRpcError(id, -32005, `SKU ${sku} không đủ tồn kho trên SHOP_D1.`, 409);
+            return jsonRpcError(id, -32005, `SKU ${sku} has insufficient stock on SHOP_D1.`, 409);
           }
           claimedIds.push(claimed.id);
           deliverables.push({
@@ -447,9 +447,9 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       }
     } else {
       const entry = DEMO_INVENTORY[sku];
-      if (!entry) return jsonRpcError(id, -32004, `Không tìm thấy SKU: ${sku}`, 404);
+      if (!entry) return jsonRpcError(id, -32004, `SKU not found: ${sku}`, 404);
       if (getDemoStockCount(entry) < quantity) {
-        return jsonRpcError(id, -32005, `SKU ${sku} không đủ tồn kho (cần ${quantity}).`, 409);
+        return jsonRpcError(id, -32005, `SKU ${sku} has insufficient stock (required ${quantity}).`, 409);
       }
       const deliverables = [];
       if (entry.type === "STATIC_CODES") {
@@ -498,7 +498,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       };
     } else {
       const entry = DEMO_INVENTORY[sku];
-      if (!entry) return jsonRpcError(id, -32004, `Không tìm thấy SKU: ${sku}`, 404);
+      if (!entry) return jsonRpcError(id, -32004, `SKU not found: ${sku}`, 404);
       if (entry.type === "STATIC_CODES") {
         responsePayload = { status: "NOT_APPLICABLE", reason: "CANNOT_REVOKE_STATIC_CODE", order_id: orderId, revoked_count: 0 };
       } else {
@@ -514,7 +514,7 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
       }
     }
   } else {
-    return jsonRpcError(id, -32601, `Tool không tồn tại: ${toolName}`, 404);
+    return jsonRpcError(id, -32601, `Unknown tool: ${toolName}`, 404);
   }
 
   const res = jsonRpcSuccess(id, responsePayload);
@@ -532,8 +532,8 @@ async function handleMcpRequest(request, env = {}, persistNodeState = null) {
 }
 
 /**
- * v2.0.2 Helper cho API riêng của chủ shop: kiểm tra & trừ 1 lượt gọi trên lease/trial token.
- * Hỗ trợ đồng thời Cloudflare D1 (`env.SHOP_D1`) và chế độ DEMO_INVENTORY trong bộ nhớ.
+ * v2.0.2 Helper for seller private APIs: verify and consume 1 call from a lease/trial token.
+ * Supports both Cloudflare D1 (`env.SHOP_D1`) and in-memory DEMO_INVENTORY mode.
  */
 export async function verifyAndConsumeLeaseToken(env, token) {
   const cleanToken = String(token || "").trim();
@@ -636,7 +636,7 @@ if (isRunningOnNode()) {
       res.writeHead(webRes.status, Object.fromEntries(webRes.headers.entries()));
       res.end(Buffer.from(await webRes.arrayBuffer()));
     }).listen(port, () => {
-      console.log(`[Pine Mall Seller MCP v2.0.2] Node 18+/24+ đang chạy tại http://0.0.0.0:${port}/mcp (State: ${stateFile})`);
+      console.log(`[Pine Mall Seller MCP v2.0.2] Node 18+/24+ running at http://0.0.0.0:${port}/mcp (State: ${stateFile})`);
     });
   });
 }

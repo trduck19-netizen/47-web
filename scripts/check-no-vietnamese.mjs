@@ -185,4 +185,4 @@ if (asJson) {
   }
 }
 
-process.exit(violations.length === 0 ? 0 : 1);
+process.exitCode = violations.length === 0 ? 0 : 1;

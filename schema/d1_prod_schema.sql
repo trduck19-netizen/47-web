@@ -612,7 +612,7 @@ CREATE TABLE giveaways (
         waiting_users_min INTEGER NOT NULL DEFAULT 0,
         waiting_users_max INTEGER NOT NULL DEFAULT 0,
         custom_banner_enabled INTEGER NOT NULL DEFAULT 0,
-        custom_banner_text TEXT DEFAULT 'Tham gia nhóm zalo của web tại đây',
+        custom_banner_text TEXT DEFAULT 'Join our community group here',
         custom_banner_link TEXT DEFAULT '',
         show_claimed_count INTEGER NOT NULL DEFAULT 1,
         virtual_claimed_offset INTEGER NOT NULL DEFAULT 0,

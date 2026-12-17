@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       issue_number:
-        description: 'Số Issue theo dõi báo cáo Gemini (mặc định: 2)'
+        description: 'Issue number tracking Gemini audit reports (default: 2)'
         required: false
         default: '2'
         type: string
       comment_id:
-        description: 'ID bình luận cụ thể cần đồng bộ (để trống = lấy bản mới nhất)'
+        description: 'Specific comment ID to sync (leave empty for latest)'
         required: false
         default: ''
         type: string
@@ -106,18 +106,18 @@ jobs:
                 const line = lines[k].trim();
                 if (!line) continue;
                 if (
-                  /^(?:On\s+.+?(?:wrote:|<notifications@github\.com>)|Vào\s+.+?(?:đã\s+viết:|<notifications@github\.com>)|From:\s*notifications@github\.com|---+\s*Original Message\s*---+)/i.test(
+                  /^(?:On\s+.+?(?:wrote:|<notifications@github\.com>)|V\u00e0o\s+.+?(?:\u0111\u00e3\s+vi\u1ebft:|<notifications@github\.com>)|From:\s*notifications@github\.com|---+\s*Original Message\s*---+)/i.test(
                     line
                   )
                 ) {
                   cutIndex = k;
                   break;
                 }
-                if (/^(?:wrote:|đã\s+viết:)$/i.test(line) && k > 0) {
+                if (/^(?:wrote:|\u0111\u00e3\s+vi\u1ebft:)$/i.test(line) && k > 0) {
                   const prevJoined = lines.slice(Math.max(0, k - 2), k).join(' ');
-                  if (/(?:On\s+|Vào\s+|notifications@github\.com)/i.test(prevJoined)) {
+                  if (/(?:On\s+|V\u00e0o\s+|notifications@github\.com)/i.test(prevJoined)) {
                     cutIndex = Math.max(0, k - 1);
-                    while (cutIndex > 0 && /^(?:On\s+|Vào\s+)/i.test(lines[cutIndex - 1].trim())) {
+                    while (cutIndex > 0 && /^(?:On\s+|V\u00e0o\s+)/i.test(lines[cutIndex - 1].trim())) {
                       cutIndex -= 1;
                     }
                     break;
@@ -230,7 +230,7 @@ jobs:
               `AUTHOR: ${ALLOWED_OWNER}`,
               `SYNCED_AT_UTC: ${syncedAtUtc}`,
               '',
-              '# Báo Cáo Kiểm Tra Từ Gemini (47-web)',
+              '# Gemini Audit Report (47-web)',
               '',
               cleanedBody,
               '',

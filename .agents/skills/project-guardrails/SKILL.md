@@ -1,41 +1,41 @@
 ---
 name: project-guardrails
-description: Khởi tạo, kiểm toán hoặc nâng cấp Hệ Thống 5 Lớp Chống Lặp Lại Lỗi (Swiss-Cheese Engineering Guardrails) cho bất kỳ dự án mới hoặc hiện có nào: (1) Bộ nhớ 3 tầng AGENTS.md/GEMINI.md không bị tràn token, (2) KNOWN_ISSUES.md phân nhóm theo chuyên đề + lưu trữ tự động <= 20 mục, (3) Bản chụp Schema CSDL thật (D1/SQLite SSOT) cho unit test, (4) Chốt chặn sớm PreToolUse + Git pre-commit hook (chống UTF-16LE .log, curl trần, lộ secret), và (5) Cổng TypeScript Bánh cóc một chiều (Per-File Diff-Zero + Auto-Ratchet). Kích hoạt khi người dùng muốn áp dụng bộ quy chuẩn chống lặp lỗi cho dự án mới.
+description: Initialize, audit, or upgrade the 5-Layer Anti-Regression System (Swiss-Cheese Engineering Guardrails) for any new or existing project — (1) 3-tier AGENTS.md/GEMINI.md memory avoiding token overflow, (2) topic-grouped KNOWN_ISSUES.md with automatic archiving <= 20 entries, (3) real database schema snapshot (D1/SQLite SSOT) for unit tests, (4) early PreToolUse guard + Git pre-commit hook (blocking UTF-16LE .log files, bare curl, secret leaks), and (5) one-way TypeScript Ratchet gate (Per-File Diff-Zero + Auto-Ratchet). Trigger when the user wants to apply the anti-regression guardrails suite to a new project.
 ---
 
 # Project Guardrails Starter Kit (5-Layer Swiss-Cheese Defense)
 
-Skill toàn cục này giúp nhân bản nhanh kiến trúc **5 Lớp Chống Lặp Lại Lỗi** sang bất kỳ dự án nào trên máy chỉ bằng 1 lệnh khởi tạo không phá hủy dữ liệu cũ.
+This global skill rapidly replicates the **5-Layer Anti-Regression Architecture** into any local project with a single non-destructive initialization command.
 
-## Lớp bảo vệ đã tự động kích hoạt Toàn Cục (Mọi dự án trên máy đều hưởng sẵn)
+## Globally Active Protection Layers (Enabled by Default Across All Local Projects)
 
-Ngay cả khi chưa chạy script khởi tạo cho repo mới, mọi phiên làm việc trên máy đã tự động có sẵn:
-1. **Luật toàn cục đã khử trùng lặp**: `C:\Users\farm2\.gemini\config\GEMINI.md` (chỉ nạp 1 lần, không còn nạp đúp với `AGENTS.md`).
-2. **Chốt chặn `PreToolUse` toàn cục**: `C:\Users\farm2\.gemini\config\hooks.json` + `C:\Users\farm2\.gemini\config\pre_tool_guard.cjs` tự động chặn trước khi lệnh chạy:
-   - Dùng `>` / `>>` / `Out-File` thiếu `-Encoding utf8` của PowerShell ghi file `.log` gây lỗi UTF-16LE BOM.
-   - Gõ `curl` trần hoặc `Invoke-WebRequest` thiếu `-UseBasicParsing` gây treo máy nền.
-   - Chạy trình cài đặt UAC tương tác (`winget install`, `msiexec`).
-   - Lệnh Git xóa lịch sử (`git reset --hard`, `git clean -fd`, `git push --force`) — bắt buộc hỏi xác nhận người dùng.
+Even before running the starter script on a new repository, every local session automatically benefits from:
+1. **Deduplicated global rules**: `C:\Users\farm2\.gemini\config\GEMINI.md` (loaded once without duplicating `AGENTS.md`).
+2. **Global `PreToolUse` guard**: `C:\Users\farm2\.gemini\config\hooks.json` + `C:\Users\farm2\.gemini\config\pre_tool_guard.cjs` proactively blocks dangerous commands before execution:
+   - Using PowerShell `>` / `>>` / `Out-File` without `-Encoding utf8` to write `.log` files (prevents UTF-16LE BOM corruption).
+   - Running bare `curl` or `Invoke-WebRequest` without `-UseBasicParsing` (prevents background hangs).
+   - Running interactive UAC installers (`winget install`, `msiexec`).
+   - Destructive Git history commands (`git reset --hard`, `git clean -fd`, `git push --force`) — requires explicit user confirmation.
 
 ---
 
-## Cách khởi tạo 5 Lớp Bảo Vệ vào một Dự án Mới (1 lệnh)
+## How to Bootstrap the 5 Defense Layers in a New Project (1 Command)
 
-Chạy script khởi tạo đi kèm skill tại thư mục gốc của dự án đích:
+Run the bundled initialization script from the root directory of the target project:
 
 ```powershell
 node "C:/Users/farm2/.gemini/config/skills/project-guardrails/scripts/init-guardrails.mjs" --target="."
 ```
 
-Nếu dự án sử dụng **Cloudflare D1**, truyền thêm tên database để tạo sẵn công cụ xuất Schema thật (`schema/d1_prod_schema.sql`) và bộ nạp unit test `node:sqlite`:
+If the project uses **Cloudflare D1**, pass the database name to scaffold the live schema exporter (`schema/d1_prod_schema.sql`) and `node:sqlite` unit test loader:
 
 ```powershell
-node "C:/Users/farm2/.gemini/config/skills/project-guardrails/scripts/init-guardrails.mjs" --target="." --d1="<ten_database_d1>"
+node "C:/Users/farm2/.gemini/config/skills/project-guardrails/scripts/init-guardrails.mjs" --target="." --d1="<d1_database_name>"
 ```
 
-### Những gì script sẽ tạo ra (chế độ an toàn — không ghi đè file đã có nếu không truyền `--force`):
-1. **`AGENTS.md` + `GEMINI.md` + `.agents/rules/`**: Khung bộ nhớ 3 tầng gọn nhẹ (`< 12 KB` tổng cộng, không bao giờ bị cắt cụt ở trần `24 KB` của Antigravity).
-2. **`KNOWN_ISSUES.md` + `CHANGELOG.md` + `docs/archive/`**: Tách **Bảng Quy Chuẩn Bất Biến Theo Chuyên Đề (A–D)** ở đầu file khỏi danh sách tối đa `20` sự cố gần nhất.
-3. **`.githooks/pre-commit` + `scripts/pre-commit-guard.mjs`**: Tự động kích hoạt `git config core.hooksPath .githooks` để kiểm tra giới hạn 20 mục, mã hóa UTF-8 log và quét rò rỉ khóa bí mật trước mỗi lần `git commit`.
-4. **`scripts/update-tsc-baseline.mjs`** *(nếu có `tsconfig.json`)*: Cổng bánh cóc một chiều cho TypeScript (`scripts/tsc-baseline.json`) — cấm tuyệt đối phát sinh lỗi TS mới trên file sửa đổi/tạo mới.
-5. **`scripts/export-d1-schema.mjs` + `scripts/lib/d1-schema-test-helper.mjs`** *(nếu truyền `--d1`)*: Trích xuất DDL thật từ `sqlite_master` của D1 về `schema/d1_prod_schema.sql` để mọi unit test bắt lỗi sai tên cột ngay tức thì.
+### What the Script Creates (Safe Mode — Does Not Overwrite Existing Files Unless `--force` Is Passed):
+1. **`AGENTS.md` + `GEMINI.md` + `.agents/rules/`**: Lean 3-tier memory scaffold (`< 12 KB` combined, never truncated at Antigravity's `24 KB` ceiling).
+2. **`KNOWN_ISSUES.md` + `CHANGELOG.md` + `docs/archive/`**: Separates the **Topic-Grouped Invariant Rules Table (A–D)** at the top from a rolling list of at most `20` recent incidents.
+3. **`.githooks/pre-commit` + `scripts/pre-commit-guard.mjs`**: Automatically sets `git config core.hooksPath .githooks` to enforce the 20-entry limit, UTF-8 log encoding, and secret-leak scanning before every `git commit`.
+4. **`scripts/update-tsc-baseline.mjs`** *(when `tsconfig.json` exists)*: One-way TypeScript Ratchet gate (`scripts/tsc-baseline.json`) — strictly blocks introducing new TS errors in modified or newly created files.
+5. **`scripts/export-d1-schema.mjs` + `scripts/lib/d1-schema-test-helper.mjs`** *(when `--d1` is passed)*: Exports real DDL from D1's `sqlite_master` into `schema/d1_prod_schema.sql` so unit tests catch column-name mismatches immediately.

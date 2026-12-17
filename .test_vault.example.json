@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Universal Mall Test Vault Template",
-  "description": "Bản mẫu cấu hình kho tài khoản và khóa API kiểm thử cho sàn Universal Mall. Sao chép thành .test_vault.local.json để sử dụng thực tế (file local được gitignore chặn 100%).",
+  "description": "Configuration template for Universal Mall test accounts and API keys. Copy to .test_vault.local.json for local use (the local file is 100% gitignored).",
   "version": "1.0.0",
   "environments": {
     "live_client": "https://universal-mall-shop.pages.dev",
@@ -11,38 +11,38 @@
   "roles_and_test_accounts": {
     "buyer": {
       "role": "BUYER",
-      "display_name": "Khách Mua Hàng Test 01",
+      "display_name": "Test Buyer 01",
       "email": "test.buyer01@universal-mall.local",
       "password": "CHANGE_ME_PASSWORD_123",
       "test_phone": "0900000001",
-      "purpose": "Kiểm thử giỏ hàng, đặt đơn, dùng voucher Shopee, đánh giá sản phẩm đã mua, tạo khiếu nại, tạo khóa AI người dùng (Personal AI API)"
+      "purpose": "Test shopping cart, checkout, multi-tier vouchers, verified product reviews, dispute creation, and personal AI API keys"
     },
     "supplier_shop": {
       "role": "SUPPLIER_SELLER",
-      "display_name": "Nhà Cung Cấp Gaming Hub",
+      "display_name": "Gaming Hub Supplier",
       "store_slug": "ncc-gaming-hub",
       "store_name": "NCC Gaming Hub Official",
       "email": "test.ncc@universal-mall.local",
       "password": "CHANGE_ME_PASSWORD_123",
       "test_phone": "0900000002",
-      "purpose": "Kiểm thử đăng bán hàng số/vật lý, cấu hình Mở Bán Lại (chiết khấu %, hoa hồng %, MAP), duyệt yêu cầu shop gán, cấp khóa cặp wcg_shop_, quản lý kho mã"
+      "purpose": "Test digital/physical listings, Reseller Program settings (% discount, % commission, MAP), reseller link approvals, wcg_shop_ pair key issuance, and code inventory management"
     },
     "reseller_shop": {
       "role": "RESELLER_SELLER",
-      "display_name": "Shop Bán Lại Liên Shop B",
+      "display_name": "Partner Reseller Shop B",
       "store_slug": "reseller-mall-store",
       "store_name": "Reseller Mall Store",
       "email": "test.reseller@universal-mall.local",
       "password": "CHANGE_ME_PASSWORD_123",
       "test_phone": "0900000003",
-      "purpose": "Kiểm thử gửi yêu cầu liên kết tới NCC, xem catalog mở, gán sản phẩm với mức tăng (+% / +Core), kiểm tra chế độ FORMULA/LOCKED, tuân thủ MAP"
+      "purpose": "Test sending supplier link requests, browsing the open catalog, mapping products with markup (+% / +Core), verifying FORMULA/LOCKED pricing modes, and MAP compliance"
     },
     "admin": {
       "role": "SUPER_ADMIN",
-      "display_name": "Quản Trị Viên Sàn",
+      "display_name": "Platform Administrator",
       "email": "admin@universal-mall.local",
       "password": "CHANGE_ME_ADMIN_PASSWORD",
-      "purpose": "Kiểm thử 31 module admin, đối soát giao dịch, duyệt tranh chấp, quản trị khóa API toàn sàn"
+      "purpose": "Test 31 admin modules, transaction reconciliation, dispute resolution, and platform-wide API key management"
     }
   },
   "test_api_keys": {
@@ -56,13 +56,13 @@
     "store_api_key": {
       "prefix": "pine_sk_sample••••••••",
       "scope": "FULL",
-      "usage": "Header: X-Store-Key: pine_sk_<32_hex> hoặc Authorization: Bearer pine_sk_<32_hex>"
+      "usage": "Header: X-Store-Key: pine_sk_<32_hex> or Authorization: Bearer pine_sk_<32_hex>"
     },
     "reseller_pair_key": {
       "prefix": "wcg_shop_sample••••••••",
       "supplier_seller_id": "seller_ncc_id",
       "reseller_seller_id": "seller_reseller_id",
-      "usage": "Header: Authorization: Bearer wcg_shop_<32_hex> (Gọi catalog mở /api/seller/affiliate/catalog)"
+      "usage": "Header: Authorization: Bearer wcg_shop_<32_hex> (Call open catalog /api/seller/affiliate/catalog)"
     }
   },
   "quick_cli_test_commands": {

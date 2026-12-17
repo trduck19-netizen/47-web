@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Pine Universal Mall - Siêu Thị Trực Tuyến & Cổng Tiện Ích Đa Ngành",
+  "name": "Pine Universal Mall - Multi-Industry Online Marketplace & Digital Hub",
   "short_name": "Pine Mall",
-  "description": "Sàn thương mại điện tử đa ngành Pine Universal Mall - mua sắm trực tuyến, tiện ích số, voucher khuyến mãi và quà tặng 24/7.",
+  "description": "Pine Universal Mall multi-industry e-commerce marketplace - online shopping, digital utilities, promotional vouchers, and 24/7 rewards.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -38,23 +38,23 @@
   ],
   "shortcuts": [
     {
-      "name": "Tra Cứu Giftcode",
+      "name": "Browse Giftcodes",
       "short_name": "Giftcode",
-      "description": "Kho giftcode 486+ tựa game mới nhất",
+      "description": "Latest giftcode catalog across 486+ titles",
       "url": "/",
       "icons": [{ "src": "/logo.webp", "sizes": "192x192" }]
     },
     {
-      "name": "Săn Giveaway Free",
+      "name": "Free Giveaways",
       "short_name": "Giveaway",
-      "description": "Nhận giftcode giới hạn miễn phí",
+      "description": "Claim limited-time free giftcodes",
       "url": "/giveaways",
       "icons": [{ "src": "/logo.webp", "sizes": "192x192" }]
     },
     {
-      "name": "Cửa Hàng Code",
-      "short_name": "Cửa Hàng",
-      "description": "Gói quà VIP & Thẻ game chiết khấu cao",
+      "name": "Digital Store",
+      "short_name": "Store",
+      "description": "VIP bundles & discounted digital cards",
       "url": "/store",
       "icons": [{ "src": "/logo.webp", "sizes": "192x192" }]
     }

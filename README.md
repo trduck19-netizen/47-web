@@ -1,6 +1,6 @@
 # Universal Mall Platform (`universal-commerce-platform`)
 
-Sàn Thương Mại Điện Tử Đa Ngành & Nền Tảng Tiện Ích Số trên **Cloudflare Edge** + **Capacitor Mobile** — hợp nhất Storefront đa ngôn ngữ, Cổng Người Bán (`/seller`) và Admin Console (`/admin`) theo mô hình vận hành **Zero Platform Custody**.
+Multi-industry e-commerce marketplace and digital utility platform built on **Cloudflare Edge** + **Capacitor Mobile** — unifying a 6-language Storefront, a dedicated Seller Portal (`/seller`), and an Admin Console (`/admin`) under a **Zero Platform Custody** operating model.
 
 - **Storefront**: `https://universal-mall-shop.pages.dev/` (`/en/`, `/vi/`, `/zh/`, `/th/`, `/lo/`, `/ru/`)
 - **Seller Portal**: `https://universal-mall-shop.pages.dev/seller` (`/en/seller`)
@@ -8,96 +8,97 @@ Sàn Thương Mại Điện Tử Đa Ngành & Nền Tảng Tiện Ích Số trê
 
 ---
 
-## Kiến Trúc Hệ Thống (5 Tầng)
+## System Architecture (5 Tiers)
 
 1. **Frontend (`src/`)**
    - Stack: **React `18.3`**, **TypeScript `5.6`**, **Vite `5`**, **Tailwind CSS `3`**.
-   - Hỗ trợ **6 ngôn ngữ** (`en`, `vi`, `zh`, `lo`, `th`, `ru`) với `en` mặc định toàn cầu, bộ từ điển nền tại `src/locales/*.json` và **6 gói phân khu nạp lười** tại `src/locales/packs/` (`storefront`, `seller`, `admin-core`, `admin-growth`, `admin-ops`, `admin-ops-b`).
-   - Gồm **Storefront** (`src/App.tsx`, `src/utils/appRoutingHelpers.ts`, `src/hooks/*`, `src/components/app/AppSecondaryModals.tsx`, `src/components/mall/*`), **Seller Portal** (`/seller`, `17` tab, `src/components/seller/*`) và **Admin Console** (`/admin`, lazy-loaded dưới `src/admin/modules/`).
+   - Supports **6 languages** (`en`, `vi`, `zh`, `lo`, `th`, `ru`) with `en` as the global default, base locale dictionaries under `src/locales/*.json`, and **6 lazy-loaded domain packs** under `src/locales/packs/` (`storefront`, `seller`, `admin-core`, `admin-growth`, `admin-ops`, `admin-ops-b`).
+   - Comprises the **Storefront** (`src/App.tsx`, `src/utils/appRoutingHelpers.ts`, `src/hooks/*`, `src/components/app/AppSecondaryModals.tsx`, `src/components/mall/*`), **Seller Portal** (`/seller`, `17` tabs, `src/components/seller/*`), and **Admin Console** (`/admin`, lazy-loaded under `src/admin/modules/`).
 
 2. **Mobile**
-   - Đóng gói ứng dụng di động qua **Capacitor `8`** (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`).
+   - Mobile app packaging powered by **Capacitor `8`** (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`).
 
 3. **Edge API & SSR (`functions/_worker.ts`, `functions/routes/*`, `functions/api/*`, `functions/services/*`)**
-   - **Cloudflare Pages Functions** & **Edge Worker** biên dịch bằng `esbuild` thành `dist/_worker.js`.
-   - Đảm nhiệm SSR SEO (`hreflang`, JSON-LD, sitemap động), định tuyến Geo-IP (`CF-IPCountry`), Rate Limiting 2 trục, xác thực PBKDF2/JWT/Passkeys, giao thức AI Agent (UCP, `/api/mcp/buyer`, `/api/mcp/seller`, `/api/mcp/stores/:slug`) và điều phối API nghiệp vụ.
+   - **Cloudflare Pages Functions** & **Edge Worker** bundled with `esbuild` into `dist/_worker.js`.
+   - Handles SSR SEO (`hreflang`, JSON-LD, dynamic sitemaps), Geo-IP routing (`CF-IPCountry`), Dual-Axis Rate Limiting, PBKDF2/JWT/Passkeys authentication, AI Agent protocols (UCP, `/api/mcp/buyer`, `/api/mcp/seller`, `/api/mcp/stores/:slug`), and commerce API orchestration.
 
 4. **Storage & Queues (`schema/`, `wrangler.toml`, `wrangler.queue.toml`, `wrangler.d1-guard.toml`)**
-   - **Cloudflare D1 SQLite (`47webdanganh`)**: **`112` migrations** tổng cộng (`functions/migrations/0069..0112` + phần nền `d1_service.ts`) cùng bản chụp DDL chuẩn tại `schema/d1_prod_schema.sql` (SSOT khai báo binding IDs chỉ nằm tại `wrangler.toml`, không lặp lại trong tài liệu Markdown).
-   - **Cloudflare KV (`D1_GUARD_KV`)**: Cầu dao D1 Billing Guard bảo vệ hạn mức và chặn flood tại Edge.
-   - **Cloudflare Queues (`scam-risk-sync-queue`)**: Hàng đợi đồng bộ điểm rủi ro gian hàng bất đồng bộ qua `workers/scam-sync-worker.ts` (kèm DLQ `scam-risk-sync-dlq`).
+   - **Cloudflare D1 SQLite (`47webdanganh`)**: **`112` migrations** total (`functions/migrations/0069..0112` plus core schema upgrades in `d1_service.ts`) backed by the canonical DDL snapshot at `schema/d1_prod_schema.sql` (binding IDs are stored solely in `wrangler.toml`, never duplicated in Markdown docs).
+   - **Cloudflare KV (`D1_GUARD_KV`)**: Edge D1 Billing Guard circuit breaker protecting quotas and absorbing floods at the edge.
+   - **Cloudflare Queues (`scam-risk-sync-queue`)**: Asynchronous shop risk score synchronization via `workers/scam-sync-worker.ts` (with DLQ `scam-risk-sync-dlq`).
 
 5. **Testing & Engineering Guardrails (`scripts/`)**
-   - **`122` automated test suites** (`node --import tsx`) thực thi trên C-engine `node:sqlite` đối chiếu trực tiếp `schema/d1_prod_schema.sql`.
-   - **10-Gate Clean-Worktree Release Verification** (`scripts/run-release-verification.mjs`) & CI/CD Auto-Rollback (`.github/workflows/ci-deploy-pages.yml`) tích hợp `check:i18n`, `check:hooks`, `check:locale-parity`, `check:lean`, `check:rule10`, `tsc:ratchet`, `check:log-hygiene`, `check:report-integrity` và `check:guardrails`.
+   - **`123+` automated test suites** (`node --import tsx`) running against real C-engine `node:sqlite` initialized from `schema/d1_prod_schema.sql`.
+   - **10-Gate Clean-Worktree Release Verification** (`scripts/run-release-verification.mjs`) & CI/CD Auto-Rollback (`.github/workflows/ci-deploy-pages.yml`) integrating `check:i18n`, `check:no-vietnamese`, `check:hooks`, `check:locale-parity`, `check:lean`, `check:rule10`, `tsc:ratchet`, `check:log-hygiene`, `check:report-integrity`, and `check:guardrails`.
 
 ---
 
-## Tính Năng Nổi Bật
+## Key Features
 
-- **Thanh Toán Trực Tiếp & Universal QR Đa Quốc Gia (Zero Platform Custody)**: Hỗ trợ **VietQR SePay**, **MoMo**, **Crypto** (`NOWPayments` / `Binance Pay` / `OxaPay` / `X402_DIRECT`), **Alipay** và **Universal 4-Engine A2A QR Core** (`LOCAL_EMVCO`, `API_DYNAMIC_QR`, `BALANCE_WEBHOOK`, `SLIP_OCR`) cùng hiển thị cờ quốc gia thanh toán SVG và 10 danh mục sản phẩm số SSOT.
-- **Bán Lại Liên Shop Tiền Về Trực Tiếp (`SUPPLIER_DIRECT` / `RESELLER_DIRECT`)**: Đại lý bán lại sản phẩm của nhà cung cấp không cần ký quỹ ví sàn; định tuyến người nhận `gateway_payee_seller_id`, cấp hạn mức tín dụng nguyên tử và đối soát công nợ 2 chiều (`seller_affiliate_settlements`).
-- **AI Agent Commerce & Sàn Giá Đa Nền Tảng (MCP / UCP / Deal Hunter)**: Hỗ trợ giao thức MCP cho Buyer/Seller/Shop với giới hạn thiết bị mặc định `1` (tùy chỉnh `1..50`), Agent HITL, Bounty Board và Deal Hunter chống gian lận.
-- **Bot Telegram & Discord Từng Gian Hàng**: Kết nối bot & webhook riêng cho từng shop để bán hàng tự động `AUTO_VAULT`, săn nguồn hàng API HTTPS qua `/api/mcp/seller` (2 chế độ tùy chỉnh `APPROVAL_REQUIRED` / `AUTO_PUBLISH`), cảnh báo đơn hàng/tồn kho và vận hành tức thời.
-- **Bảo Mật Edge & Song Ngữ Toàn Diện**: PBKDF2-SHA256 (`100.000` vòng + `PASSWORD_PEPPER`), AES-GCM (`MARKETPLACE_CODE_KEY`), Cloudflare Turnstile fail-closed, SSRF 2 lớp và i18n đồng bộ trên 6 ngôn ngữ.
+- **Direct Payments & Multi-Country Universal QR (Zero Platform Custody)**: Supports **VietQR SePay**, **MoMo**, **Crypto** (`NOWPayments` / `Binance Pay` / `OxaPay` / `X402_DIRECT`), **Alipay**, and the **Universal 4-Engine A2A QR Core** (`LOCAL_EMVCO`, `API_DYNAMIC_QR`, `BALANCE_WEBHOOK`, `SLIP_OCR`) with crisp SVG payment country flags and 10 SSOT digital product categories.
+- **Cross-Shop Direct-Settlement Reselling (`SUPPLIER_DIRECT` / `RESELLER_DIRECT`)**: Resellers list supplier products without platform escrow custody; supports `gateway_payee_seller_id` direct routing, atomic wholesale credit limits, and two-way settlement reconciliation (`seller_affiliate_settlements`).
+- **AI Agent Commerce & Multi-Platform Deal Discovery (MCP / UCP / Deal Hunter)**: Full MCP protocol support for Buyers, Sellers, and Per-Shop endpoints with default `1`-device limit (configurable `1..50`), Agent HITL approvals, Bounty Board, and anti-abuse Deal Hunter.
+- **Per-Shop Telegram & Discord Sales Bots**: Shop-owned bot and webhook integrations for instant `AUTO_VAULT` fulfillment, HTTPS API inventory sourcing via `/api/mcp/seller` (`APPROVAL_REQUIRED` / `AUTO_PUBLISH` modes), order/stock alerts, and instant shop operations.
+- **Edge Security & 6-Language Localization**: PBKDF2-SHA256 (`100,000` iterations + `PASSWORD_PEPPER`), AES-GCM (`MARKETPLACE_CODE_KEY`), fail-closed Cloudflare Turnstile, two-layer SSRF protection, and synchronized 6-language i18n.
 
 ---
 
-## Cài Đặt & Lệnh Phát Triển
+## Setup & Development Commands
 
-### Yêu cầu & Biến môi trường
-- **Node.js `>= 20`** và **`npm`**.
-- Sao chép [`.env.example`](.env.example) thành `.dev.vars` (Wrangler/Functions) hoặc `.env` (Vite local), sau đó cấu hình bí mật riêng tại máy cá nhân hoặc Cloudflare Dashboard (**tuyệt đối không commit** `.env*`, `.dev.vars*`, ID tài nguyên hay secret lên Git):
+### Prerequisites & Environment Variables
+- **Node.js `>= 20`** and **`npm`**.
+- Copy [`.env.example`](.env.example) to `.dev.vars` (Wrangler/Functions) or `.env` (local Vite), then configure real secrets locally or in the Cloudflare Dashboard (**never commit** `.env*`, `.dev.vars*`, resource IDs, or real secrets to Git):
 
 ```ini
-# .dev.vars (placeholder mẫu — KHÔNG ghi secret, API key hoặc resource ID thật vào repository)
+# .dev.vars (sample placeholders — NEVER put real secrets, API keys, or resource IDs in the repository)
 JWT_SECRET=<YOUR_SECRET>
 PASSWORD_PEPPER=<YOUR_SECRET>
 ADMIN_API_KEY=<YOUR_SECRET>
 MARKETPLACE_CODE_KEY=<YOUR_SECRET>
 ```
 
-### Lệnh cài đặt, phát triển & phát hành
+### Install, Develop, Test & Deploy
 
 ```bash
-# 1. Cài đặt dependencies
+# 1. Install dependencies
 npm install
 
-# 2. Chạy Vite dev server (cổng 3000, proxy /api)
+# 2. Start Vite dev server (port 3000 with /api proxy)
 npm run dev
 
-# 3. Chạy toàn bộ 122 automated test suites
+# 3. Run all automated test suites
 npm test
 
-# 4. Build production (i18n + tsc homepage + check:hooks + lean pre/post + Vite + dist/_worker.js)
+# 4. Production build (i18n + homepage tsc + check:hooks + lean pre/post + Vite + dist/_worker.js)
 npm run build
 
-# 5. Triển khai đồng thời cả Storefront và Admin Console qua gói dist đã xác minh
+# 5. Deploy both Storefront and Admin Console simultaneously from the verified dist bundle
 npm run deploy:all
 ```
 
-### Nhóm lệnh kiểm tra nhanh (Engineering Guardrails)
+### Engineering Guardrails Commands
 
-| Lệnh | Chức năng kiểm tra |
+| Command | Verification Scope |
 | :--- | :--- |
-| `npm run check:i18n` | Phát hiện chuỗi tiếng Việt ghi cứng trong mã nguồn UI (`src/`) |
-| `npm run check:hooks` | Quét AST bảo đảm React Hook luôn đứng trước các lệnh `return` sớm |
-| `npm run check:locale-parity` | Đối chiếu 100% khóa dịch & `{placeholder}` trên 6 tệp `src/locales/*.json` |
-| `npm run check:lean` | Kiểm soát ngân sách media, JS chunks (`AdminApp`) và `_worker.js` |
-| `npm run check:rule10` | Quét toàn repo bảo đảm `0` rò rỉ khóa bí mật, token bot và private key |
-| `npm run tsc:ratchet` | Cổng TypeScript bánh cóc một chiều & Per-File Diff-Zero (`scripts/tsc-baseline.json`) |
-| `npm run check:log-hygiene` | Xác thực `docs/*.log` chuẩn UTF-8 không BOM, không ANSI/đường dẫn nội bộ |
-| `npm run check:report-integrity` | Đối soát tính nhất quán số liệu báo cáo phát hành và log kiểm chứng |
-| `npm run check:guardrails` | Chạy tổng hợp bộ rào kiểm tra trước commit (`pre-commit-guard.mjs`) |
+| `npm run check:i18n` | Detects hardcoded Vietnamese strings in UI source files (`src/`) |
+| `npm run check:no-vietnamese` | Enforces English-first codebase outside the 7 allowlisted VI locale packs |
+| `npm run check:hooks` | AST scan ensuring React Hooks are never called after early `return` statements |
+| `npm run check:locale-parity` | Verifies 100% key and `{placeholder}` parity across all 6 `src/locales/*.json` files & packs |
+| `npm run check:lean` | Enforces media, JS chunk (`AdminApp`), and `_worker.js` size budgets |
+| `npm run check:rule10` | Scans the entire repository to ensure `0` leaked secrets, bot tokens, or private keys |
+| `npm run tsc:ratchet` | One-way TypeScript error ratchet & Per-File Diff-Zero gate (`scripts/tsc-baseline.json`) |
+| `npm run check:log-hygiene` | Validates `docs/*.log` files are clean UTF-8 without BOM, ANSI codes, or local paths |
+| `npm run check:report-integrity` | Verifies release report totals, cold-review math, and committed live probe logs |
+| `npm run check:guardrails` | Runs the full pre-commit engineering guardrail suite (`pre-commit-guard.mjs`) |
 
 ---
 
-## Hệ Thống Tài Liệu Nội Bộ (SSOT)
+## Internal Documentation (SSOT)
 
-Mọi đóng góp mã nguồn, kiểm thử và phát hành cần tuân thủ bộ tài liệu chuẩn hóa tại gốc repository:
+All code contributions, testing, and releases must follow the canonical root documentation:
 
-- [`AGENTS.md`](AGENTS.md) — Luật lõi bắt buộc cho mọi AI Agent & Developer (Tầng 1 SSOT).
-- [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md) — Kiến trúc Sàn Đa Ngành, domain SSOT, D1 schema & nguyên tắc bảo mật.
-- [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) — Bảng quy chuẩn bất biến (chuyên đề A–D) và nhật ký 20 ISSUE gần nhất.
-- [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) — Quy trình Git an toàn, chuẩn commit và hướng dẫn khôi phục (`Rollback`).
-- [`CHANGELOG.md`](CHANGELOG.md) — 20 đợt thay đổi gần nhất (lịch sử cũ hơn lưu tại [`docs/archive/`](docs/archive/)).
+- [`AGENTS.md`](AGENTS.md) — Mandatory Core Rules for all AI agents and developers (Tier 1 SSOT).
+- [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md) — Universal Mall architecture, SSOT domains, D1 schema, and mandatory security principles.
+- [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) — Topic-structured invariant taxonomy (Sections A–D) and the 20 most recent active issues.
+- [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md) — Safe 6-step Git workflow, commit conventions, and rollback instructions.
+- [`CHANGELOG.md`](CHANGELOG.md) — 20 most recent release entries (older history archived under [`docs/archive/`](docs/archive/)).

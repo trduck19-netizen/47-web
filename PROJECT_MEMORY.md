@@ -1,269 +1,269 @@
-# PROJECT_MEMORY.md — Hệ Thống Kiến Trúc & Tri Thức Dự Án Sàn Đa Ngành (Universal Mall)
+# PROJECT_MEMORY.md — Universal Mall Platform Architecture & Knowledge Base
 
-> **QUY TẮC BẮT BUỘC DÀNH CHO AI AGENT & DEVELOPER**:
-> Trước khi thực hiện bất kỳ chỉnh sửa nào trong codebase, **BẮT BUỘC** phải đọc file này cùng với `CHANGELOG.md` và `KNOWN_ISSUES.md`.
-> Tuân thủ tuyệt đối 14 quy tắc vàng trong `AGENTS.md` / `GEMINI.md`, đặc biệt là **Rule 9 (Single-Screen First 100%)**, **Rule 10 (Zero Secrets & Edge Security Integrity)**, **Rule 12 (100% Bilingual VI/EN First)**, và **Rule 14 (5-Gate Anti-Error Protocol)**.
+> **MANDATORY RULE FOR ALL AI AGENTS & DEVELOPERS**:
+> Before making any edits to the codebase, you **MUST** read this file together with `CHANGELOG.md` and `KNOWN_ISSUES.md`.
+> Strictly follow all Core Rules in `AGENTS.md` / `GEMINI.md`, especially **Rule 9 (Single-Screen First 100%)**, **Rule 10 (Zero Secrets & Edge Security Integrity)**, **Rule 12 (100% Bilingual VI/EN First & English-First Codebase)**, and **Rule 14 (5-Gate Anti-Error Protocol)**.
 
 ---
 
-## 1. TỔNG QUAN DỰ ÁN & VẬN HÀNH
+## 1. PROJECT OVERVIEW & OPERATIONS
 
-- **Tên dự án**: Sàn Thương Mại Điện Tử Đa Ngành & Nền Tảng Tiện Ích Số (Universal Mall Platform)
-- **Hệ Thống Tên Miền Chuẩn Mực Duy Nhất (SSOT Domains)**:
-  - **Trang Quản Trị (Admin Portal)**:
+- **Project Name**: Universal Multi-Industry E-Commerce Marketplace & Digital Utility Platform (Universal Mall Platform)
+- **Single Source of Truth Domains (SSOT Domains)**:
+  - **Admin Portal**:
     - `https://admin-universal-mall.pages.dev/admin` (Cloudflare Pages Project: `admin-universal-mall`)
-  - **Trang Khách Hàng (Client Portal)**:
+  - **Client Storefront Portal**:
     - `https://universal-mall-shop.pages.dev/` (Cloudflare Pages Project: `universal-mall-shop`)
-  - **Cổng Quản Trị Gian Hàng (Dedicated Seller Portal — Lazy-Loaded Same-Domain)**:
-    - `https://universal-mall-shop.pages.dev/seller` & `/en/seller` (Hỗ trợ deep-link `#/dashboard`..`#/settings`, chuyển hướng `301` từ `/ban-hang*` & `/seller-center*`, mở tab mới từ Sàn Mua Sắm, dùng chung phiên đăng nhập & Ví Core qua `crossTabSync`).
-- **Cơ Sở Dữ Liệu D1**:
-  - Tên Database: `47webdanganh`
+  - **Dedicated Seller Portal (Lazy-Loaded Same-Domain)**:
+    - `https://universal-mall-shop.pages.dev/seller` & `/en/seller` (supports deep links `#/dashboard`..`#/settings`, `301` redirects from `/ban-hang*` & `/seller-center*`, opens in a new tab from the Storefront, shares login session and Core Wallet state via `crossTabSync`).
+- **Cloudflare D1 Database**:
+  - Database Name: `47webdanganh`
   - UUID: `f1c32d22-9ad3-41a7-93a4-e9025240c6b2`
-  - Binding Name trong Cloudflare Pages: `DB`
-  - Tổng số bảng: **91 bảng tại `8130471` → 94 bảng hiện tại sau `0055`–`0056`** (quy ước đếm: `94` gồm `sqlite_sequence`, `93` không gồm bảng nội bộ `sqlite_%`): 54 bảng lõi + 15 bảng ngoài nhóm cũ (`6` `telegram_*`, `2` `email_*`, `_cf_KV`, `sqlite_sequence`, `products`, `product_variants`, `platform_leads`, `shipping_orders`, `vouchers`) + 7 bảng migration trung gian + 4 bảng Khóa AI Người Dùng `user_ai_api_*` + 4 bảng Liên Shop Bán Lại `seller_affiliate_*` + 5 bảng Nguồn Hàng API Ngoài & Webhook `external_supplier*` / `supplier_fulfillment_*` + 2 bảng Cổng SePay Riêng `seller_sepay_configs`, `seller_sepay_transactions` (`= 91`) + 2 bảng Migration `0055` (`seller_media_assets`, `seller_vouchers`) + 1 bảng Migration `0056` (`uploaded_game_icons`) = **94 bảng** (đo trực tiếp `sqlite_master` trên D1 `47webdanganh`).
-- **🛑 VÙNG CẤM TUYỆT ĐỐI (RESTRICTED ZONES)**:
-  - **TUYỆT ĐỐI KHÔNG SỬA ĐỔI** mã nguồn dự án cũ `C:\4 Antigravity all\13 web code game`.
-  - **TUYỆT ĐỐI CẤM ĐỘNG VÀO** thư mục `C:\4 Antigravity all\3 Codegame store` (`codegame.store`).
-  - Mọi thao tác phát triển, kiểm thử và deploy chỉ thực hiện trong thư mục `C:\4 Antigravity all\47 web da nganh`.
+  - Cloudflare Pages Binding Name: `DB`
+  - Schema Evolution: **91 tables at `8130471` -> 94 tables after `0055`–`0056`** (expanding to **140+ production tables** across Migrations `0057`–`0112`, authoritatively captured in `schema/d1_prod_schema.sql`). Counting convention at `0056`: `94` including `sqlite_sequence`, `93` excluding internal `sqlite_%` tables (54 core tables + 15 auxiliary tables [`6` `telegram_*`, `2` `email_*`, `_cf_KV`, `sqlite_sequence`, `products`, `product_variants`, `platform_leads`, `shipping_orders`, `vouchers`] + 7 intermediate migration tables + 4 User AI API Key tables `user_ai_api_*` + 4 Cross-Shop Reseller tables `seller_affiliate_*` + 5 External Supplier & Webhook tables `external_supplier*` / `supplier_fulfillment_*` + 2 Seller SePay Gateway tables `seller_sepay_configs`, `seller_sepay_transactions` + 2 Migration `0055` tables `seller_media_assets`, `seller_vouchers` + 1 Migration `0056` table `uploaded_game_icons`).
+- **RESTRICTED ZONES (STRICTLY FORBIDDEN)**:
+  - **NEVER MODIFY** the legacy project directory `13 web code game`.
+  - **NEVER TOUCH** the legacy directory `3 Codegame store` (`codegame.store`).
+  - All development, testing, and deployment work must stay strictly inside the `47-web` (`47 web da nganh`) workspace.
 
 ---
 
-## 2. ĐỊNH VỊ KIẾN TRÚC & ROUTING (PHƯƠNG ÁN 2 - HYBRID MALL FIRST)
+## 2. ARCHITECTURE & ROUTING (OPTION 2 — HYBRID MALL FIRST)
 
-1. **Trang Chủ Mặc Định (`/`)**:
-   - Hiển thị trực tiếp Sàn Thương Mại Đa Ngành Shopee Mall (`ShopeeTestView`).
-   - Tích hợp Banner Carousel "Bảo Chứng Sàn 168 Giờ", Flash Sale giờ vàng đếm ngược tự động, Lưới danh mục đa ngành (thời trang, mỹ phẩm, công nghệ, tiện ích), và bộ đổi giao diện Cam / Trắng / Dark.
-2. **Kho Game & Giftcodes**:
-   - Tích hợp độc lập qua route `/game` hoặc hash `#catalog` (với 593 game và 14.739 mã có bản quyền).
-3. **Trang Quản Trị Hệ Thống**:
-   - Tự động mở khi truy cập `admin-universal-mall.pages.dev` hoặc `/admin`, bảo vệ bởi Admin Console v4.0 Secure.
-   - Chứa trọn vẹn **31 Module Quản Trị Chuyên Sâu**: Đơn hàng, Kho mã, Thành viên, Doanh thu, Cổng thanh toán VietQR / SePay, Voucher đa tầng, Vận chuyển, Khóa API, Phân quyền...
+1. **Default Homepage (`/`)**:
+   - Directly renders the multi-industry Universal Mall storefront (`UniversalMallView` / `ShopeeTestView`).
+   - Features the 168-Hour Platform Protection carousel banner, countdown Flash Sale slots, 10 SSOT digital category grid, payment country filter bar, and Orange / Light / Dark theme switcher.
+2. **Legacy Game & Giftcode Routes**:
+   - Legacy game news, game events, crawlers, and game giftcode routes have been permanently retired (`410 Gone` + `X-Robots-Tag: noindex, nofollow`), retaining only commercial store assets (`Pine Game Store`, Lucky Wheel, and commercial giveaway framework).
+3. **Admin Portal**:
+   - Opens automatically on `admin-universal-mall.pages.dev` or `/admin`, protected by Admin Console v4.0 Secure.
+   - Contains **31 lazy-loaded Admin Modules**: Orders, Code Vault, Members, Revenue, VietQR / SePay / Universal QR Gateways, Multi-Tier Vouchers, Shipping, API Keys, RBAC Permissions, Scam Risk, Bots, etc.
 
 ---
 
-## 3. TECH STACK & QUY TRÌNH BUILD / DEPLOY
+## 3. TECH STACK & BUILD / DEPLOY WORKFLOW
 
 - **Frontend**: React 18.3.1, TypeScript 5.6.3, Vite 5.4.10, Tailwind CSS 3.4.14, Lucide Icons.
 - **Backend & Serverless Edge**: Cloudflare Pages Functions & Edge Worker (`dist/_worker.js`).
 - **Database**: Cloudflare D1 SQL (`47webdanganh`).
-- **Quy trình Build hoàn chỉnh**:
-  - Lệnh build: `node scripts/build.cjs`
-  - Bước 0: Quét chuỗi tiếng Việt ghi cứng (`check-hardcoded-i18n.cjs`)
-  - Bước 0.5: TypeScript type check (`tsc -p tsconfig.homepage.json --noEmit`)
-  - Bước 0.6: Pre-build Lean Guard Scanner (`check-lean-budgets.cjs --stage=pre`)
-  - Bước 1: Dọn sạch `dist/assets` và `dist/game_icons`, build Vite Frontend vào `dist/`
-  - Bước 2: Compile Edge Worker bundle từ `functions/_worker.ts` vào `dist/_worker.js`
-  - Bước 3: Copy `public/_routes.json` vào `dist/_routes.json`
-  - Bước 4: Post-build Lean Guard Scanner (`check-lean-budgets.cjs --stage=post` kiểm tra chunks, worker bundle <= 10 MB [thực tế 6.17 MB], dist <= 85 MB [thực tế 67.99 MB])
-- **Quy trình Deploy**:
-  - `npm run deploy:all` (Deploy đồng thời cả `universal-mall-shop` và `admin-universal-mall`).
-- **Khung Tinh Gọn Hệ Thống (Lean Framework)**:
-  - Cẩm nang quy chuẩn: [`docs/HUONG_DAN_VAN_HANH_TINH_GON.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/docs/HUONG_DAN_VAN_HANH_TINH_GON.md).
-  - Lệnh kiểm tra ngân sách độc lập: `npm run check:lean`.
+- **Full Production Build Pipeline**:
+  - Command: `node scripts/build.cjs` (or `npm run build`)
+  - Step 0: Hardcoded Vietnamese UI string scan (`check-hardcoded-i18n.cjs`)
+  - Step 0.5: TypeScript check (`tsc -p tsconfig.homepage.json --noEmit`) & React Hooks AST order check (`check-react-hooks-order.mjs`)
+  - Step 0.6: Pre-build Lean Guard Scanner (`check-lean-budgets.cjs --stage=pre`)
+  - Step 1: Clean `dist/assets` and `dist/game_icons`, build Vite frontend into `dist/`
+  - Step 2: Bundle Edge Worker from `functions/_worker.ts` into `dist/_worker.js`
+  - Step 3: Copy `public/_routes.json` into `dist/_routes.json`
+  - Step 4: Post-build Lean Guard Scanner (`check-lean-budgets.cjs --stage=post`, verifying JS chunks, `AdminApp <= 600 KB`, `_worker.js <= 10 MB`, `dist <= 85 MB`)
+- **Deploy Pipeline**:
+  - `npm run deploy:all` (Build-once verified deployment to both `universal-mall-shop` and `admin-universal-mall`).
+- **Lean System Framework**:
+  - Operations manual: [`docs/HUONG_DAN_VAN_HANH_TINH_GON.md`](docs/HUONG_DAN_VAN_HANH_TINH_GON.md).
+  - Standalone budget check: `npm run check:lean`.
 
 ---
 
-## 4. QUY TẮC CỐT LÕI (CORE RULES)
+## 4. CORE PRODUCT & ENGINEERING RULES
 
 1. **Rule 9 (Single-Screen First 100%)**:
-   - 100% các bảng quản trị Admin (Đơn hàng, Kho mã, Thành viên, Voucher, Vận chuyển...) phải hiển thị trọn vẹn trong màn hình laptop tiêu chuẩn (1366x768, 1280x720).
-   - Tuyệt đối không để xảy ra tràn ngang (0% horizontal overflow). Thẻ `<table>` luôn có `table-fixed w-full` và phân chia % cột chính xác.
-2. **Quy Tắc Kho Hàng Thật (Strict Real Inventory)**:
-   - Hàng thật trong kho = 0 $\rightarrow$ Hiển thị tồn kho = 0 ("HẾT HÀNG"). Tuyệt đối không cộng tồn kho ảo.
+   - 100% of Admin tables (Orders, Code Vault, Members, Vouchers, Shipping, etc.) must fit completely within standard laptop viewports (`1366x768`, `1280x720`).
+   - Zero horizontal overflow (`0px`). Every `<table>` must use `table-fixed w-full` with exact column `%` widths summing to `100%`.
+2. **Strict Real Inventory Rule**:
+   - Real stock = `0` -> display stock = `0` (`OUT OF STOCK`). Never inflate or fabricate virtual stock.
 3. **Shopee-Style Voucher Stacking**:
-   - Mỗi đơn hàng áp dụng tối đa 1 Mã Freeship + 1 Mã Giảm Giá Đơn Hàng. Tính toán độc lập và an toàn, không dồn gây âm tiền đơn hàng.
-4. **Vận Chuyển Tự Động**:
-   - Đơn hàng vật lý tự động tính cước và sinh mã vận đơn bưu chính (GHTK / GHN / Viettel Post).
-5. **Rule 8 (Auto-register New API Scopes)**:
-   - Tự động map quyền mới vào `ALL_API_SCOPES` trong `src/admin/modules/ApiKeysModule.tsx` và `hasScope` trong `functions/services/mission_service.ts`.
+   - Each order may apply at most 1 Free-Shipping voucher + 1 Order Discount voucher. Computed independently and safely, never producing negative totals.
+4. **Automated Shipping**:
+   - Physical orders automatically calculate carrier fees and generate shipping waybills (GHTK / GHN / Viettel Post).
+5. **Rule 8 (Auto-Register New API Scopes)**:
+   - Automatically map every new admin scope into `ALL_API_SCOPES` in `src/admin/modules/ApiKeysModule.tsx` and `hasScope` in `functions/services/mission_service.ts`.
 6. **Rule 7 (Zero Test Artifacts)**:
-   - Tự động dọn dẹp sạch sẽ toàn bộ dữ liệu test sau khi kiểm thử.
-7. **Rule 12 (100% Bilingual VI/EN First)**:
-   - Mọi tính năng, module, giao diện mới (cả Web Khách và Web Quản trị) bắt buộc phải hỗ trợ song ngữ Tiếng Việt và Tiếng Anh ngay từ đầu.
-   - Không ghi cứng văn bản trong JSX/TSX; mọi chuỗi hiển thị phải lưu trong `src/locales/vi.json` và `src/locales/en.json`, gọi qua hook `useLanguage()`. URL chuẩn hóa `/en/` và `/` (hoặc `/vi/`).
+   - Clean up 100% of temporary verification records inside `finally` blocks after testing.
+7. **Rule 12 (100% Multilingual UI & English-First Codebase)**:
+   - Every new feature, module, and UI surface (Storefront, Seller Portal, Admin Console) must support localized dictionaries from day one via `useLanguage()` (`src/locales/*.json` & `src/locales/packs/`), with URL prefixes `/en/`, `/vi/`, `/zh/`, `/th/`, `/lo/`, `/ru/`.
+   - All source code, comments, scripts, and engineering docs remain strictly English-first (`npm run check:no-vietnamese`).
 
 ---
 
-## 5. CÁC NGUYÊN TẮC BẢO MẬT & KIẾN TRÚC AN TOÀN BẮT BUỘC (MANDATORY SECURITY ARCHITECTURE)
+## 5. MANDATORY SECURITY ARCHITECTURE (ZERO TOLERANCE)
 
-> **CẢNH BÁO BẢO MẬT BẮT BUỘC (ZERO TOLERANCE SECURITY RULES)**:
-> Mọi thay đổi trong backend (`functions/`), dịch vụ xác thực, tài chính, rate limiting và crawler/proxy bắt buộc phải tuân thủ nghiêm ngặt 8 nguyên tắc kiến trúc dưới đây. Tuyệt đối không được vi phạm hoặc tạo lại các cạm bẫy đã thất bại.
+> **MANDATORY SECURITY WARNING**:
+> Every change across backend (`functions/`), authentication, finance, rate limiting, and crawlers/proxies must strictly uphold the 9 architectural security principles below. Never reintroduce previously defeated vulnerabilities.
 
-### Nguyên Tắc 1: Phân Tách Secret Theo Đúng Mục Đích & Tuyệt Đối Không Fallback Chuỗi Ghi Cứng (Purpose-Separated Secrets & Zero Hardcoded Fallback)
-- **Tách biệt độc lập theo đặc quyền**:
-  - `ADMIN_API_KEY`: Dành riêng cho quyền xác thực quản trị cao nhất trên trang Admin.
-  - `SYNC_SECRET`: Dành riêng cho endpoint đồng bộ dữ liệu (`/api/admin/history.ts`).
-  - `CRON_SECRET`: Dành riêng cho các tác vụ nền định kỳ và scheduled workers.
-  - `JWT_SECRET`: Dành riêng cho chữ ký HMAC-SHA256 của phiên đăng nhập (`session_token`).
-  - `PASSWORD_PEPPER`: Dành riêng cho hàm băm mật khẩu PBKDF2.
-- **Cấm Master Key đa năng**: Tuyệt đối không sử dụng một biến duy nhất (như `ADMIN_SYNC_SECRET`) để đại diện cho nhiều vai trò. Lộ một secret không được phép làm sụp đổ các phân hệ khác.
-- **Cấm Fallback chuỗi tĩnh**: Tuyệt đối không đặt chuỗi mặc định ghi cứng trong code (ví dụ: `'wcg_master_key_configured_in_env'`).
-- **Xử lý Fail-Closed**: Khi biến môi trường chưa được thiết lập hoặc có độ dài không đủ an toàn (< 16 ký tự), API bắt buộc phải từ chối phục vụ, ném lỗi cấu hình `SERVER_MISCONFIGURED` (HTTP 503) và hướng dẫn cấu hình qua Cloudflare Dashboard, tuyệt đối không âm thầm chạy tiếp với khóa mặc định.
+### Principle 1: Purpose-Separated Secrets & Zero Hardcoded Fallback
+- **Strict Privilege Separation**:
+  - `ADMIN_API_KEY`: Reserved exclusively for top-level Admin authentication.
+  - `SYNC_SECRET`: Reserved exclusively for data sync endpoints (`/api/admin/history.ts`).
+  - `CRON_SECRET`: Reserved exclusively for scheduled background jobs and cron workers.
+  - `JWT_SECRET`: Reserved exclusively for HMAC-SHA256 signing of login sessions (`session_token`).
+  - `PASSWORD_PEPPER`: Reserved exclusively for PBKDF2 password hashing.
+- **No Shared Multi-Purpose Master Key**: Never reuse one variable (such as `ADMIN_SYNC_SECRET`) across unrelated subsystems. Compromising one secret must never compromise others.
+- **No Static Fallback Strings**: Never hardcode fallback keys in code (e.g., `'wcg_master_key_configured_in_env'`).
+- **Fail-Closed Handling**: When a required secret is unset or shorter than 16 characters, the API must reject requests immediately with HTTP 503 `SERVER_MISCONFIGURED` and Cloudflare Dashboard setup instructions — never silently fall back.
 
-### Nguyên Tắc 2: Xác Thực Single-Domain & Triệt Tiêu Bypass Phía Trình Duyệt (Zero Cross-Domain / Zero Static Bypass)
-- **Single-Domain Only**: Client chỉ được phép giao tiếp với endpoint xác thực cùng domain nội bộ (`/api/auth/login`, `/api/auth/register`, `/api/auth/me`). Tuyệt đối không được fallback lặp qua danh sách domain khác (`codegame.shop`, `web-code-game.pages.dev`, `admin-code-game-shop.pages.dev`). Khi API domain hiện tại lỗi, dừng lại và thông báo lỗi rõ ràng.
-- **Xóa bỏ 100% logic bypass trên Frontend**:
-  - Không chấp nhận tiền tố token chuỗi tĩnh (`wcg_tok_usr_admin_`, `admin290200`).
-  - Không cho phép cờ `cachedAdmin` trong `localStorage` tự động mở trang quản trị mà không có xác nhận phiên từ máy chủ D1.
-- **Xác thực phiên tập trung qua Server**: Mọi phiên làm việc bắt buộc phải được máy chủ D1 xác thực qua `GET /api/auth/me`. Khi máy chủ từ chối (401, 403, 503), client phải xóa sạch cờ bộ nhớ tạm và token trong trình duyệt, đưa người dùng về giao diện đăng nhập.
+### Principle 2: Single-Domain Auth & Zero Frontend Bypass
+- **Single-Domain Only**: Clients must communicate strictly with same-origin auth endpoints (`/api/auth/login`, `/api/auth/register`, `/api/auth/me`). Never fall back across legacy domains (`codegame.shop`, `web-code-game.pages.dev`, `admin-code-game-shop.pages.dev`). Stop and surface clear errors if same-origin auth fails.
+- **Eliminate 100% of Frontend Bypass Logic**:
+  - Never accept hardcoded static token prefixes (`wcg_tok_usr_admin_`, `admin290200`).
+  - Never allow a `localStorage` `cachedAdmin` flag to unlock the Admin Console without live D1 server verification.
+- **Server-Authoritative Session Validation**: Every session must be validated against D1 via `GET /api/auth/me`. On `401`, `403`, or `503`, the client must purge local session flags/tokens and redirect to login.
 
-### Nguyên Tắc 3: Băm Mật Khẩu Chậm PBKDF2 (100.000 Vòng) & Không Nhận Hash Từ Client
-- **Thuật toán băm chuẩn mực**: Mật khẩu người dùng bắt buộc được băm bằng PBKDF2 với 100.000 vòng lặp, thuật toán SHA-256, muối ngẫu nhiên 16 bytes sinh từ `crypto.getRandomValues`, kết hợp với `PASSWORD_PEPPER` bí mật của hệ thống.
-- **Xử lý phía Server duy nhất**: Client chỉ gửi mật khẩu thô qua kết nối an toàn HTTPS. Máy chủ tự sinh muối và thực hiện băm. Tuyệt đối không nhận `newPasswordHash` hay `salt` do client tự tính toán gửi lên.
-- **Thu hồi phiên khi đổi mật khẩu**: Ngay khi cập nhật mật khẩu thành công, bắt buộc thực thi `UPDATE members SET session_token = NULL WHERE id = ?` để vô hiệu hóa tức thì toàn bộ phiên đăng nhập cũ trên mọi thiết bị.
-- **Cấm hạ cấp thuật toán**: Không bao giờ hạ cấp mật khẩu từ PBKDF2/Bcrypt về SHA-256 một vòng.
+### Principle 3: Slow PBKDF2 Password Hashing (100,000 Iterations) & Server-Side Hashing Only
+- **Standard Algorithm**: Hash passwords using PBKDF2-SHA256 with 100,000 iterations, a 16-byte random salt from `crypto.getRandomValues`, combined with server-side `PASSWORD_PEPPER`.
+- **Server-Side Only**: Clients send plaintext passwords exclusively over HTTPS. The server generates the salt and computes the hash. Never accept client-computed `newPasswordHash` or `salt`.
+- **Session Revocation on Password Change**: Immediately upon password update, execute `UPDATE members SET session_token = NULL WHERE id = ?` (and revoke active user AI keys & passkeys) to invalidate all sessions across devices.
+- **No Algorithm Downgrade**: Never downgrade PBKDF2/Bcrypt hashes to single-round SHA-256.
 
-### Nguyên Tắc 4: Giới Hạn Tần Suất Hai Trục (Dual-Axis Rate Limiting) & Fail-Closed
-- **Hai trục bảo vệ**: Mọi endpoint nhạy cảm (gửi OTP, đặt lại mật khẩu, đăng nhập, nạp thẻ) phải được kiểm soát giới hạn tần suất theo 2 trục song song:
-  1. Trục địa chỉ IP: `ip:ENDPOINT` (chống flood và DoS từ một nguồn).
-  2. Trục tài khoản / email: `acc:EMAIL:ENDPOINT` (chống tấn công brute-force phân tán qua mạng botnet / IP xoay vòng).
-- **Phòng vệ Fail-Closed**: Khi truy vấn bảng rate limit trong CSDL D1 gặp lỗi, bắt buộc trả về HTTP 503 `RATE_LIMIT_ERROR`. Tuyệt đối không nuốt lỗi bằng `.catch(() => null)` để chuyển thành fail-open.
-- **Reset bộ đếm sau khi hết hạn khóa**: Khi `nowMs >= locked_until` hoặc cửa sổ thời gian hết hạn, bộ đếm số lần thử (`attempts`) phải được đặt lại về 1, không được giữ nguyên giá trị đã vượt ngưỡng khiến người dùng bị khóa vĩnh viễn sau lần thử đầu tiên.
+### Principle 4: Dual-Axis Rate Limiting & Fail-Closed Protection
+- **Two Parallel Protection Axes**: Every sensitive endpoint (OTP send, password reset, login, top-up) must enforce rate limits on both axes simultaneously:
+  1. IP axis: `ip:ENDPOINT` (blocks single-source flood / DoS).
+  2. Account / email axis: `acc:EMAIL:ENDPOINT` (blocks distributed botnet / rotating-IP brute force).
+- **Fail-Closed Enforcement**: If querying the D1 rate-limit table fails, return HTTP 503 `RATE_LIMIT_ERROR`. Never swallow errors with `.catch(() => null)` into fail-open behavior.
+- **Counter Reset After Lockout Expiry**: Once `nowMs >= locked_until` or the window expires, reset `attempts` to `1` so users are not permanently locked on their first post-expiry retry.
 
-### Nguyên Tắc 5: Rào Trạng Thái Trước Khi Ghi Sổ Cái / Cộng Tiền (State-Guard-First Concurrency)
-- **Nguyên tắc rào trạng thái nguyên tử**: Trong mọi thao tác tài chính (giải ngân cọc escrow, duyệt thưởng nhiệm vụ, trả tiền hoàn, áp mã giảm giá, nhận giftcode), bắt buộc phải thực thi câu lệnh nguyên tử cập nhật trạng thái trước:
+### Principle 5: State-Guard-First Concurrency Before Ledger Writes / Credits
+- **Atomic State Guard**: In every financial operation (escrow release, mission reward approval, refund, voucher apply, digital code delivery), execute an atomic conditional status update first:
   ```sql
   UPDATE table_name SET status = 'NEW_STATUS' WHERE id = ? AND status = 'EXPECTED_STATUS'
   ```
-- **Kiểm tra số dòng thay đổi**: Luôn kiểm tra `res.meta?.changes > 0`. Nếu `changes === 0`, từ chối ngay lập tức (dấu hiệu của race condition, click kép hoặc đã được xử lý bởi phiên làm việc khác).
-- **Cơ chế bồi hoàn (Compensatory Rollback)**: Chỉ sau khi rào trạng thái thành công mới tiến hành ghi nhận vào sổ cái `ledger_transactions` hoặc cộng số dư ví. Nếu bước ghi sổ cái tiếp theo gặp lỗi ngoại lệ, khối `catch` bắt buộc phải khôi phục lại trạng thái ban đầu của bản ghi và ghi log kiểm toán.
+- **Check Affected Rows**: Always verify `res.meta?.changes > 0` (or `db.batch()` invariant guards). If `changes === 0`, abort immediately (indicating race condition, double-click, or prior completion).
+- **Compensatory Rollback**: Write to `ledger_transactions` / credit wallets only after the state guard succeeds. If a subsequent step throws, roll back the initial status in `catch` and write an audit log.
 
-### Nguyên Tắc 6: Thu Thập Dữ Liệu Gốc Từ Máy Chủ Cho Xóa Mềm (Server-Side Data Capture for Soft Delete)
-- **Truy vấn D1 thực tế**: Khi quản trị viên yêu cầu xóa mềm (`soft_delete`), máy chủ D1 bắt buộc phải tự truy vấn dữ liệu gốc thực tế từ bảng tương ứng cho tất cả 8 loại đối tượng (`game`, `code`, `giveaway`, `mission`, `news`, `pending_game`, `upcoming_game`, `utility`).
-- **Từ chối dữ liệu từ Client**: Tuyệt đối không tin tưởng và không lưu `originalData` do client gửi lên. Nếu bản ghi không tồn tại trong D1, trả về HTTP 404 và hủy thao tác, ngăn chặn triệt để hành vi tiêm nhiễm payload giả mạo vào bảng lịch sử để phục hồi trái phép.
+### Principle 6: Server-Side Original Data Capture for Soft Deletes
+- **Authoritative D1 Query**: When an admin invokes `soft_delete`, the server must query the real record directly from D1 for all supported entity types (`game`, `code`, `giveaway`, `mission`, `news`, `pending_game`, `upcoming_game`, `utility`).
+- **Reject Client-Supplied Snapshots**: Never trust or persist client-submitted `originalData`. If the record does not exist in D1, return HTTP 404 and abort to prevent forged restore-payload injection.
 
-### Nguyên Tắc 7: Tuyệt Đối Không Dùng Math.random() Cho Dữ Liệu Mật Mã & Định Danh Nhạy Cảm (Zero Math.random in Crypto)
-- **Sử dụng Web Crypto API**: Mọi thao tác sinh muối (salt), session token, mã định danh giao dịch (`txn_`), mã xóa mềm (`del_`), mã khiếu nại (`disp_`), và mã đổi thưởng (`redId`) bắt buộc phải dùng `crypto.getRandomValues(new Uint8Array(n))`.
-- **Cấm PRNG giả định**: Tuyệt đối không dùng `Math.random().toString(36)` trong bất kỳ hàm nào liên quan đến bảo mật, phiên làm việc hoặc xác thực.
+### Principle 7: Zero `Math.random()` in Cryptographic & Sensitive Identifiers
+- **Use Web Crypto API**: All salts, session tokens, transaction IDs (`txn_`), soft-delete IDs (`del_`), dispute IDs (`disp_`), and redemption IDs (`redId`) must use `crypto.getRandomValues(new Uint8Array(n))`.
+- **Ban Weak PRNG**: Never use `Math.random().toString(36)` in any security, session, or authentication path.
 
-### Nguyên Tắc 8: Phòng Thủ SSRF Toàn Diện & Giới Hạn Tải Dữ Liệu Ngoại Vi (Full SSRF Defense & Payload Streaming Limits)
-- **Pre-Auth Fail-Closed**: Bắt buộc xác thực người gọi trước khi thực hiện bất kỳ lệnh proxy fetch nào ra ngoài mạng Internet, kể cả khi CSDL chưa sẵn sàng.
-- **Lọc dải IP an toàn (`isSafeCrawlUrl`)**: Kiểm tra và chặn triệt để các địa chỉ IP nội bộ, loopback (`127.0.0.1`, `localhost`), dải private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), link-local (`169.254.0.0/16`), metadata của Cloud Provider (`169.254.169.254`), và IPv6 loopback (`::1`).
-- **Kiểm soát chuyển hướng thủ công (Manual Redirect Handling)**: Thiết lập `redirect: 'manual'`. Lặp tối đa 3 hops, ở mỗi hop trích xuất header `Location`, phân giải URL đích tuyệt đối và tái kiểm tra qua `isSafeCrawlUrl` trước khi gửi request tiếp theo.
-- **Giới hạn Streaming 1MB với `reader.cancel()`**: Truyền phát dữ liệu phản hồi qua Web Streams API (`res.body.getReader()`), đếm số bytes tích lũy. Ngay khi vượt quá 1MB (1.048.576 bytes), lập tức gọi `reader.cancel()`, đóng socket và trả về HTTP 413 `PAYLOAD_TOO_LARGE` nhằm triệt tiêu nguy cơ cạn kiệt bộ nhớ Worker (DoS).
-- **Whitelist MIME Type & Header An Toàn Cho Proxy Ảnh**:
-  - Whitelist nghiêm ngặt: `image/png`, `image/jpeg`, `image/webp`, `image/gif`, `image/svg+xml`, `image/x-icon`. Từ chối mọi Content-Type khác.
-  - Luôn đính kèm các header bảo vệ: `X-Content-Type-Options: nosniff` và `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`.
+### Principle 8: Full SSRF Defense & Streaming Payload Caps
+- **Pre-Auth Fail-Closed**: Authenticate callers before issuing any outbound proxy fetch, even when D1 is unavailable.
+- **Safe IP/Host Filtering (`isSafeCrawlUrl`)**: Block internal IPs, loopback (`127.0.0.1`, `localhost`), private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), link-local (`169.254.0.0/16`), cloud metadata (`169.254.169.254`), and IPv6 private/loopback/NAT64/6to4/Teredo addresses (`::1`, etc.).
+- **Manual Redirect Handling**: Always pass `redirect: 'manual'`. Follow at most 3 hops, resolving each `Location` header into an absolute URL and re-validating via `isSafeCrawlUrl` before the next hop.
+- **1 MB Streaming Limit with `reader.cancel()`**: Read response bodies via Web Streams (`res.body.getReader()`), tracking cumulative bytes. Once exceeding 1 MB (1,048,576 bytes), call `reader.cancel()`, close the stream, and return HTTP 413 `PAYLOAD_TOO_LARGE` to prevent Worker memory exhaustion.
+- **Strict Image Proxy MIME Whitelist & Security Headers**:
+  - Whitelist only: `image/png`, `image/jpeg`, `image/webp`, `image/gif`, `image/svg+xml`, `image/x-icon`. Reject all other Content-Types.
+  - Always attach `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`.
 
-### Nguyên Tắc 9: Quy Trình Khôi Phục & Xoay Secret Chuẩn Mực 3 Bước (Zero-Leak Recovery Procedure)
-- **Trình tự khôi phục chuẩn xác khi xoay `PASSWORD_PEPPER`**:
-  1. *Bước 1 - Thiết lập biến bí mật mới*: Cấu hình biến môi trường `PASSWORD_PEPPER` mới có độ phức tạp cao (>= 32 ký tự ngẫu nhiên) đồng bộ trên cả 2 Cloudflare Pages Projects (`universal-mall-shop` và `admin-universal-mall`).
-  2. *Bước 2 - Đặt lại mật khẩu qua OTP*: Quản trị viên/người dùng sử dụng tính năng quên mật khẩu qua OTP `/api/auth/reset-password` để thiết lập mật khẩu mới. Máy chủ sẽ tự sinh muối WebCrypto mới và băm PBKDF2 100.000 vòng lặp trực tiếp với pepper mới.
-  3. *Bước 3 - Đăng nhập bằng mật khẩu mới*: Đăng nhập chính thức để xác thực và nhận JWT Token phiên làm việc mới.
-- **Cơ chế Pepper-Binding & Cảnh báo băm lại**:
-  - *Lý do Pepper-Binding*: Mã băm PBKDF2 gắn liền với pepper tại thời điểm tính toán. Nếu tạm thời đặt pepper cũ đã lộ lên Cloudflare Pages rồi sau đó mới xoay sang pepper mới, mã băm PBKDF2 vừa tạo vẫn gắn với pepper cũ. Khi đó, lần đăng nhập tiếp theo với pepper mới sẽ thất bại 100% (tài khoản bị khóa vĩnh viễn). **Tuyệt đối không đặt tạm pepper cũ đã lộ rồi mới xoay**.
-  - *Cảnh báo nâng cấp tự động*: Việc tự động nâng cấp hash khi đăng nhập chỉ băm lại mật khẩu cũ hiện tại bằng PBKDF2 — nó KHÔNG sửa việc chuỗi hash SHA-256 cũ của chính mật khẩu đó đã bị lộ công khai trong lịch sử repo và vẫn có thể bị bẻ khóa offline. **BẮT BUỘC Quản trị viên phải thực hiện ĐỔI MẬT KHẨU MỚI** (trong form quản trị hoặc qua OTP) để loại bỏ hoàn toàn rủi ro mật khẩu cũ bị bẻ khóa.
-- **Cấm lặp lại sai lầm**: Tuyệt đối không đặt tạm pepper cũ đã lộ lên Cloudflare Pages rồi mới xoay, không lưu chuỗi bí mật trong code/commit history, và tuân thủ nguyên tắc di chuyển một chiều (One-way Legacy Migration Bridge).
+### Principle 9: 3-Step Zero-Leak Secret Rotation & Recovery Procedure
+- **Standard Sequence for Rotating `PASSWORD_PEPPER`**:
+  1. *Step 1 — Configure New Secret*: Set a strong new `PASSWORD_PEPPER` (>= 32 random chars) identically on both Cloudflare Pages Projects (`universal-mall-shop` and `admin-universal-mall`).
+  2. *Step 2 — Reset Password via OTP*: Admins/users reset passwords via OTP `/api/auth/reset-password`, letting the server generate a fresh Web Crypto salt and 100,000-iteration PBKDF2 hash directly under the new pepper.
+  3. *Step 3 — Sign In with New Password*: Authenticate with the new password to receive a freshly signed session JWT.
+- **Pepper-Binding & Mandatory Password Change Warning**:
+  - *Pepper-Binding*: PBKDF2 digests are bound to the pepper active at hash time. Temporarily deploying a leaked legacy pepper and rotating afterward binds newly upgraded PBKDF2 hashes to the leaked pepper, causing 100% login failure after rotation. **Never temporarily deploy a leaked pepper before rotating.**
+  - *Auto-Upgrade Caveat*: Transparently re-hashing an old password on login does NOT undo offline cracking exposure of a leaked legacy SHA-256 hash. **Admins MUST set a brand-new password** (via Admin UI or OTP reset) to eliminate offline crack risk.
+- **Never Repeat Mistakes**: Never deploy leaked peppers, never commit secrets to Git history, and strictly enforce one-way legacy migration.
 
 ---
 
-## 6. KHO LƯU TRỮ VÀ TỐI ƯU HÓA ẢNH TRANG CHỦ & KIỂM SOÁT CONCURRENCY (HOMEPAGE IMAGE PIPELINE & CONCURRENCY GUARD)
+## 6. HOMEPAGE IMAGE PIPELINE & CONCURRENCY GUARD
 
-1. **Lưu Trữ Ảnh Tách Biệt & Không Gây Ballooning D1**:
-   - Ảnh tải lên được lưu trong bảng chuyên biệt `homepage_section_images` (chứa dữ liệu binary WebP nén) và phục vụ trực tiếp qua Edge streaming endpoint `/api/homepage-images/:id`.
-   - Bảng cấu hình `system_settings` chỉ lưu URL nội bộ `/api/homepage-images/:id`, không bao giờ lưu base64.
-2. **Loại Bỏ Migration Ngầm Khỏi Các Endpoint Đọc (Zero Migrations on Probe/Read)**:
-   - Các endpoint kiểm tra trạng thái (`/api/homepage-images/probe`) hoặc tải dữ liệu (`/api/homepage-sections`) **TUYỆT ĐỐI KHÔNG** gọi `ensureSchemaUpgrades`.
-   - Migration D1 chỉ chạy qua file migration chuyên dụng hoặc lệnh CLI quản trị định kỳ, đưa độ trễ của probe về dưới 50ms và không làm nghẽn giao diện Admin.
-3. **Cơ Chế Phân Định Thứ Tự Top 10 Chống Race Condition (Atomic Top-10 Concurrency Guard)**:
-   - Khi có 2 request upload chạy song song khi CSDL đang có 9 ảnh (tổng tăng lên 11), hệ thống áp dụng truy vấn:
+1. **Dedicated Binary Storage (Zero D1 Settings Ballooning)**:
+   - Uploaded homepage images are stored as compressed WebP binaries in `homepage_section_images` and streamed via `/api/homepage-images/:id`.
+   - `system_settings` stores only internal URLs (`/api/homepage-images/:id`), never base64 payloads.
+2. **Zero Migrations on Probe / Read Endpoints**:
+   - Read/status endpoints (`/api/homepage-images/probe`, `/api/homepage-sections`) must **NEVER** invoke `ensureSchemaUpgrades`.
+   - Schema migrations run only via dedicated migration files / CLI commands, keeping probe latency `< 50 ms` without blocking Admin UI.
+3. **Atomic Top-10 Concurrency Guard**:
+   - When 2 concurrent uploads arrive while a section already holds 9 images (raising the total to 11), the server queries:
      `SELECT id FROM homepage_section_images WHERE section_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 10`.
-   - Bản ghi đến trước (thứ 10) nằm trong Top 10 được giữ lại an toàn (HTTP 200).
-   - Bản ghi đến sau (thứ 11) bị tự động rollback xóa khỏi DB và trả về HTTP 400 kèm thông báo rõ ràng.
-   - Luôn kiểm chứng cơ chế này bằng SQLite D1 C-Engine thật (`node:sqlite`).
-4. **Điều Hướng Liên Kết Cửa Hàng Thật (Real Store Navigation)**:
-   - Khi người dùng hoặc quản trị viên click vào liên kết `/store`, hệ thống chuyển thẳng `subView: 'store'` (mở `StoreView` chuyên biệt) và cuộn lên đầu trang, tuyệt đối không giữ ở trang chủ và chỉ cuộn xuống sản phẩm.
+   - The earlier record (10th) stays in Top 10 and succeeds (HTTP 200).
+   - The later record (11th) is immediately rolled back/deleted from D1 and returns HTTP 400 with a clear error message.
+   - Always verify this guard against real C-engine SQLite (`node:sqlite`).
+4. **Real Store Navigation**:
+   - Clicking `/store` transitions cleanly to `subView: 'store'` (`StoreView`) and scrolls to top, rather than remaining on the homepage and merely scrolling down.
 
 ---
 
-## 7. KIẾN TRÚC KHÓA API CHO AI CỦA TỪNG NGƯỜI DÙNG (USER AI API KEYS)
+## 7. PER-USER AI API KEYS ARCHITECTURE (USER AI API KEYS)
 
-1. **Nguyên Tắc Lưu Trữ & Hiển Thị (Zero Raw Secret Retention)**:
-   - Khóa có tiền tố `wcg_ai_usr_<32_hex_chars>`.
-   - Khóa thô (raw key) CHỈ hiển thị DUY NHẤT 1 lần ngay sau khi tạo trên giao diện web.
-   - Trong D1 `user_ai_api_keys`, chỉ lưu mã băm SHA-256 (`key_hash`), tiền tố rút gọn (`key_prefix`), và 4 ký tự cuối. Tuyệt đối không lưu khóa gốc, không in ra log/báo cáo.
-2. **Quyền Hạn Phạm Vi (Scopes) & Phân Tách Đặc Quyền**:
-   - Chỉ gồm các quyền thành viên hợp pháp: `profile`, `shopping`, `reviews` (chỉ đánh giá hàng đã mua), `disputes`, `seller` (nếu có gian hàng), `rewards`, `notifications`.
-   - **CẤM TUYỆT ĐỐI**: Các endpoint admin, đổi mật khẩu, đổi email, quản lý/tạo/thu hồi khóa API.
-   - Khóa API chỉ dùng qua HTTP Header `Authorization: Bearer <key>`, không dùng để đăng nhập phiên web.
-3. **Bảo Vệ Ví Core & Hạn Mức Chi Tiêu Ngày**:
-   - Mặc định toàn bộ quyền ví bị TẮT. Chỉ được bật trong phiên web đã đăng nhập, riêng từng khóa (`vi_xem`, `vi_nap`, `vi_chi`, `seller_withdraw`).
-   - Bắt buộc đặt hạn mức chi ngày (`daily_spend_limit`), kiểm tra atomic và từ chối khi vượt hạn mức mà không trừ tiền.
-4. **Kiểm Soát Thiết Bị & Cảnh Báo An Toàn**:
-   - Đếm thiết bị qua `X-Device-Id` + `cf-connecting-ip` so với `max_devices` (mặc định 3).
-   - Vượt hạn mức: Trả HTTP 403 `DEVICE_LIMIT_EXCEEDED`, chặn gọi tiếp và gửi cảnh báo lặp lại 1 giờ/lần (tối đa 24h) cho tới khi user xác nhận "Đã biết" trên web.
-5. **Giới Hạn Tốc Độ & Nhật Ký Kiểm Toán (Audit Logs)**:
-   - Rate limit: 600 yêu cầu / phút / khóa.
-   - Ghi log 100% cuộc gọi vào `user_ai_api_call_logs`, lưu giữ ít nhất 30 ngày.
-
----
-
-## 8. KIẾN TRÚC API GÁN SHOP / BÁN LẠI LIÊN SHOP (CROSS-SHOP RESELLER ARCHITECTURE - GĐ1)
-
-1. **Khóa Cặp API NCC - Shop Gán (`wcg_shop_<32_hex>`)**:
-   - Sinh tự động khi NCC duyệt yêu cầu liên kết của Shop gán. Chỉ hiển thị thô DUY NHẤT 1 lần.
-   - Lưu D1 `seller_affiliate_partnerships` chỉ dạng băm SHA-256 (`api_key_hash`), tiền tố `wcg_shop_xxxx••••xxxx`.
-   - Khóa có thẩm quyền đọc catalog mở của đúng NCC đó, cấm đọc đơn/khách/ví của NCC.
-   - Khi NCC thu hồi: toàn bộ listing của shop gán lập tức ẩn, nhưng đơn hàng đang giao vẫn tiếp tục hoàn tất.
-2. **Quy Tắc Chặn Gán Lại Tầng 2 (Single-Tier Guard & Anti-loop)**:
-   - Sản phẩm đã được gán lại (`is_affiliate === 1` hoặc `origin_product_id != null`) TUYỆT ĐỐI CẤM mở bán lại tiếp cho shop thứ 3 (chặn $A \to B \to C$).
-   - Chặn vòng lặp và tự gán ($A \to B \to A$ hoặc $A \to A$) qua kiểm tra `supplier_seller_id !== reseller_seller_id`.
-3. **Chế Độ Giá & Tuân Thủ Giá Sàn MAP**:
-   - Giá bán bên gán: $P = \text{base\_price} + \text{markup}$ (với $\text{markup} \ge 0$).
-   - Chế độ `FORMULA`: Tự động cập nhật giá bán khi giá gốc của NCC thay đổi.
-   - Chế độ `LOCKED`: Khóa giá bán cố định; nếu giá gốc vượt giá bán, hệ thống phát cảnh báo tức thì.
-   - Giá sàn MAP: Nếu công thức ra thấp hơn MAP do NCC quy định, giá bán tự động nâng lên đúng MAP.
-4. **Thuật Toán Chia Tiền 3 Bên & Điều Hòa Làm Tròn (3-Way Escrow Split & Rounding Reconciliation)**:
-   - Khách trả: $P = \text{base\_price} + \text{markup}$
-   - Phí sàn: $F = (5\% \text{ digital} / 2\% \text{ physical}) \times \text{base\_price}$ (tính trên giá gốc NCC)
-   - Chiết khấu: $D = \text{discount\_pct} \times \text{base\_price}$
-   - Hoa hồng: $H = \text{commission\_pct} \times \text{base\_price}$
-   - NCC nhận: $\text{base\_price} - D - F - H$
-   - Shop gán nhận: $\text{markup} + H + D$
-   - Sàn nhận: $F$
-   - Thuật toán điều hòa: $\text{NCC} + \text{Shop gán} + \text{Sàn} == P$ (chênh lệch số lẻ làm tròn bù vào Shop gán). Đảo ngược hoàn tiền theo cùng tỷ lệ.
-5. **Đồng Bộ Kho Mã Số & Dropship Hàng Vật Lý**:
-   - Hàng số: Tự động bốc mã từ kho của NCC (`sourceProductId = product.origin_product_id`), giao ngay cho khách sau thanh toán.
-   - Hàng vật lý: NCC dropship giao thẳng cho người mua, phí vận chuyển 100% về NCC.
-6. **Kiểm Toán & Giới Hạn Tốc Độ**:
-   - Rate limit: 600 yêu cầu / phút / khóa.
-   - Nhật ký đồng bộ `seller_affiliate_sync_logs` và nhật ký gọi `seller_affiliate_call_logs` lưu trữ $\ge 30$ ngày.
+1. **Zero Raw Secret Retention**:
+   - Key format: `wcg_ai_usr_<32_hex_chars>`.
+   - The raw key is displayed **EXACTLY ONCE** in the UI immediately after creation.
+   - D1 `user_ai_api_keys` stores only the SHA-256 hash (`key_hash`), masked prefix (`key_prefix`), and last 4 characters — never raw keys, never in logs or reports.
+2. **Scoped Permissions & Privilege Isolation**:
+   - Permitted member scopes only: `profile`, `shopping`, `reviews` (verified buyers only), `disputes`, `seller` (if owning a shop), `rewards`, `notifications`.
+   - **STRICTLY FORBIDDEN**: Admin endpoints, password change, email change, or creating/managing/revoking API keys.
+   - Keys are accepted strictly via HTTP header `Authorization: Bearer <key>` (or `X-User-AI-Key`), never for interactive web login.
+3. **Core Wallet Protection & Daily Spend Caps**:
+   - All wallet scopes default to OFF and may only be enabled inside an authenticated web session per key (`vi_xem`, `vi_nap`, `vi_chi`, `seller_withdraw`).
+   - Enforces mandatory `daily_spend_limit` with atomic verification, rejecting over-limit requests without debiting funds.
+4. **Device Tracking & Security Alerts**:
+   - Tracks active devices via `X-Device-Id` + `cf-connecting-ip` against `max_devices` (default `1`, configurable `1..50`).
+   - Over-limit requests return HTTP 403 `DEVICE_LIMIT_EXCEEDED`, block further calls, and emit hourly alerts (up to 24h) until the user clicks "Acknowledged" on the web UI.
+5. **Rate Limits & Audit Logs**:
+   - Rate limit: 600 requests / minute / key.
+   - 100% of calls logged to `user_ai_api_call_logs` with `>= 30`-day retention.
 
 ---
 
-## 9. KHO BẢO MẬT TEST VAULT & KIỂM THỬ TỰ ĐỘNG (.test_vault.local.json)
+## 8. CROSS-SHOP RESELLER / AFFILIATE ARCHITECTURE (PHASE 1)
 
-1. **Cấu Trúc Lưu Trữ Cục Bộ An Toàn (Rule 10 Compliant)**:
-   - `.test_vault.local.json`: File dữ liệu thực tế lưu trên máy cục bộ, bị `.gitignore` chặn 100% để không bao giờ lọt vào Git history.
-   - `.test_vault.example.json`: File schema mẫu an toàn cho repo, chứa cấu trúc 4 vai trò kiểm thử:
-     * `buyer`: Tài khoản người mua hàng (test giỏ hàng, voucher Shopee, ví Core, mở khóa Personal AI API).
-     * `supplier_seller`: Nhà Cung Cấp (test mở bán lại, chiết khấu %, hoa hồng %, MAP, duyệt và cấp khóa cặp).
-     * `reseller_seller`: Shop Gán (test gửi yêu cầu, xem catalog mở, gán sản phẩm, chế độ FORMULA/LOCKED).
-     * `super_admin`: Quản Trị Viên (test 31 module admin, split-order, duyệt tranh chấp khiếu nại).
-2. **3 Nhóm Khóa API Mẫu Cho Kiểm Thử**:
-   - `USER_AI_KEY`: Dùng header `Authorization: Bearer wcg_ai_usr_...` cho API người dùng AI.
-   - `STORE_API_KEY`: Dùng header `X-Store-Key: wcg_gw_...` cho API quản lý kho/sản phẩm gian hàng.
-   - `RESELLER_PAIR_KEY`: Dùng header `Authorization: Bearer wcg_shop_...` cho API gán shop liên kết.
-3. **Lệnh Kiểm Tra Tự Động Toàn Hệ Thống**:
-   - Chạy: `node scripts/mall-test-vault.cjs`
-   - Kiểm tra đồng thời tình trạng kết nối, HTTP status, Build ID và CF-Ray của Client Portal, Admin Portal, Public Products API và Affiliate API.
+1. **Supplier-Reseller Pair Keys (`wcg_shop_<32_hex>`)**:
+   - Generated automatically when a supplier approves a reseller partnership request; raw key shown **ONCE**.
+   - Stored in D1 `seller_affiliate_partnerships` solely as SHA-256 hash (`api_key_hash`) and masked prefix `wcg_shop_xxxx••••xxxx`.
+   - Grants read access strictly to that supplier's open reseller catalog — never to supplier orders, buyers, or wallets.
+   - Revoking partnership immediately hides reseller listings while allowing in-flight orders to complete.
+2. **Single-Tier Reselling Guard & Anti-Loop**:
+   - Resold products (`is_affiliate === 1` or `origin_product_id != null`) are **STRICTLY FORBIDDEN** from being re-syndicated to a 3rd shop (blocks $A \to B \to C$).
+   - Prevents self-reselling and cycles ($A \to B \to A$ or $A \to A$) via `supplier_seller_id !== reseller_seller_id`.
+3. **Pricing Modes & MAP Floor Compliance**:
+   - Reseller price: $P = \text{base\_price} + \text{markup}$ (with $\text{markup} \ge 0$).
+   - `FORMULA` mode: Automatically adjusts reseller price whenever supplier `base_price` changes.
+   - `LOCKED` mode: Keeps reseller price fixed; triggers an immediate alert if supplier `base_price` rises above reseller price.
+   - MAP Floor: If the calculated price falls below the supplier's Minimum Advertised Price (MAP), it is automatically clamped up to MAP.
+4. **3-Way Escrow Split & Rounding Reconciliation**:
+   - Buyer pays: $P = \text{base\_price} + \text{markup}$
+   - Platform fee: $F = (5\% \text{ digital} / 2\% \text{ physical}) \times \text{base\_price}$ (calculated on supplier base price)
+   - Discount: $D = \text{discount\_pct} \times \text{base\_price}$
+   - Commission: $H = \text{commission\_pct} \times \text{base\_price}$
+   - Supplier receives: $\text{base\_price} - D - F - H$
+   - Reseller receives: $\text{markup} + H + D$
+   - Platform receives: $F$
+   - Reconciliation invariant: $\text{Supplier} + \text{Reseller} + \text{Platform} == P$ (any rounding remainder absorbs into Reseller). Refunds reverse along the exact same proportions.
+5. **Digital Vault Sync & Physical Dropship**:
+   - Digital goods: Pulls codes atomically from supplier stock (`sourceProductId = product.origin_product_id`) and delivers immediately upon payment.
+   - Physical goods: Supplier dropships directly to the buyer; 100% of shipping fee goes to the supplier.
+6. **Auditability & Rate Limiting**:
+   - Rate limit: 600 requests / minute / key.
+   - Sync logs (`seller_affiliate_sync_logs`) and API call logs (`seller_affiliate_call_logs`) retained for `>= 30` days.
 
 ---
 
-## 10. HỆ THỐNG ĐỘC LẬP TỔNG HỢP & TRA CỨU LỪA ĐẢO SCAMER (`apps/scamer/`)
+## 9. LOCAL TEST VAULT & AUTOMATED VERIFICATION (`.test_vault.local.json`)
 
-- **Kiến trúc tách biệt hoàn toàn**: Đặt trong thư mục `apps/scamer/` (không ghép vào bundle `universal-mall-shop` / `admin-universal-mall` và tách riêng 100% CSDL).
-- **Hạ tầng Cloudflare Live**:
-  - **Trang Công Khai**: `https://scamer.pages.dev/` (Cloudflare Pages Project: `scamer`)
-  - **Cổng Quản Trị**: `https://admin-scamer.pages.dev/` (Cloudflare Pages Project: `admin-scamer`, 10 module lazy-loaded chuẩn Rule 9 & Rule 12)
-  - **Cron Sync Worker**: `https://scamer-sync-worker.synqpe.workers.dev/health` (`wrangler.sync.toml`, lịch `0 */4 * * *`)
-  - **CSDL Cloudflare D1 Riêng**: `scamer-db` (UUID: `2342ca5b-80ba-4135-aa8e-7381def909fa`, 19 bảng qua 3 migrations + 329 alias NAPAS/VietQR, binding `DB`)
-- **Đồng bộ bảo mật, Chính sách PII & Động cơ Nguồn Quét Động (6 Adapter)**:
-  - 5 secret tách biệt mục đích (`PEPPER_SALT`, `PASSWORD_PEPPER`, `JWT_SECRET`, `ADMIN_API_KEY`, `CRON_SECRET`) đồng bộ fingerprint (`e2558c30`) giữa `scamer`, `admin-scamer`, và `scamer-sync-worker`.
-  - Chế độ PII mặc định `MASKED_LIST_EXACT_MATCH` (che một phần ngoài danh sách, đối chiếu chính xác qua `SHA-256(normalized + PEPPER_SALT)`, có công tắc `FULL_PUBLIC` trong Admin); `reporter_contact` luôn bí mật tuyệt đối.
-  - **4 nguồn tích hợp sẵn + Nguồn Quét Động không cần sửa code** (phân quyền API `SOURCES_MANAGE` + `ADMIN_SYNC`):
-    - `ADMIN_VN` (`BUILTIN_ADMIN_VN`): Dual-Track quét Trang 1 + lùi `last_cursor` qua 97 trang lịch sử + Backfill lô + đồng bộ GDV `/trusted` & bài nháp.
-    - `ADMINVIETNAM_VN` (`BUILTIN_ADMINVIETNAM`): Đọc JSON API `/api/content.php?action=bootstrap` + đồng bộ GDV `/api/gdv.php?action=list` gắn `origin_type = 'EXTERNAL_SOURCE'` (tách biệt Quỹ nội bộ).
-    - `CHECKSCAM_COM_VN` (`BUILTIN_CHECKSCAM_COM_VN`): Quét `/ho-so/SC-*`, tách rạch ròi `SOURCE_VERIFIED` (`APPROVED` + gợi ý khớp đầu–cuối `scamer_masked_hints`) với `SOURCE_UNVERIFIED` (`PENDING` vào Hàng đợi duyệt nguồn ngoài) + đồng bộ Cẩm nang sang `DRAFT`.
-    - `CHECKSCAM_VN` (`IMPORT_ONLY`): Không vượt Cloudflare WAF 403; hỗ trợ nạp nhanh qua **Smart Paste Extractor**, CSV/TSV/JSON và nút **Probe (`Dò mở`)**.
-    - Nguồn tùy chỉnh Admin tự tạo: Hỗ trợ `WP_REST_API`, `RSS_ATOM`, `SITEMAP_HTML`, `HTML_LIST_DETAIL`, `JSON_API`, `IMPORT_ONLY` kèm Tự nhận diện cấu trúc, Quét thử 3 bài (0 ghi DB) và Xóa 2 chế độ.
+1. **Rule 10 Compliant Local Vault Structure**:
+   - `.test_vault.local.json`: Local-only credentials/data file, 100% blocked by `.gitignore` so it never enters Git history.
+   - `.test_vault.example.json`: Safe repository schema template defining 4 test roles:
+     * `buyer`: Buyer account (tests cart, Shopee vouchers, Core wallet, Personal AI API keys).
+     * `supplier_seller`: Supplier shop (tests reseller opt-in, discount %, commission %, MAP, partnership approval & pair key issuance).
+     * `reseller_seller`: Reseller shop (tests partnership request, open catalog browsing, product import, `FORMULA`/`LOCKED` pricing).
+     * `super_admin`: Platform Admin (tests all 31 admin modules, split orders, dispute resolution).
+2. **3 Sample API Key Groups for Automated Tests**:
+   - `USER_AI_KEY`: Sent via `Authorization: Bearer wcg_ai_usr_...` for Personal AI API endpoints.
+   - `STORE_API_KEY`: Sent via `X-Store-Key: wcg_gw_...` for shop inventory/product management APIs.
+   - `RESELLER_PAIR_KEY`: Sent via `Authorization: Bearer wcg_shop_...` for cross-shop reseller APIs.
+3. **Full-Stack Smoke Command**:
+   - Run: `node scripts/mall-test-vault.cjs`
+   - Verifies connectivity, HTTP status, Build ID, and CF-Ray across Client Portal, Admin Portal, Public Products API, and Affiliate API.
+
+---
+
+## 10. STANDALONE SCAM REGISTRY & LOOKUP SYSTEM (`apps/scamer/`)
+
+- **Full Isolation Architecture**: Lives exclusively under `apps/scamer/` (never bundled into `universal-mall-shop` / `admin-universal-mall`, with a 100% isolated database).
+- **Live Cloudflare Infrastructure**:
+  - **Public Site**: `https://scamer.pages.dev/` (Cloudflare Pages Project: `scamer`)
+  - **Admin Portal**: `https://admin-scamer.pages.dev/` (Cloudflare Pages Project: `admin-scamer`, 10 lazy-loaded modules compliant with Rule 9 & Rule 12)
+  - **Cron Sync Worker**: `https://scamer-sync-worker.synqpe.workers.dev/health` (`wrangler.sync.toml`, schedule `0 */4 * * *`)
+  - **Dedicated Cloudflare D1 Database**: `scamer-db` (UUID: `2342ca5b-80ba-4135-aa8e-7381def909fa`, 19 tables across 3 migrations + 329 NAPAS/VietQR aliases, binding `DB`)
+- **Security Sync, PII Policy & Dynamic Source Engine (6 Adapters)**:
+  - 5 purpose-separated secrets (`PEPPER_SALT`, `PASSWORD_PEPPER`, `JWT_SECRET`, `ADMIN_API_KEY`, `CRON_SECRET`) synchronized by fingerprint (`e2558c30`) across `scamer`, `admin-scamer`, and `scamer-sync-worker`.
+  - Default PII policy `MASKED_LIST_EXACT_MATCH` (masked listings with exact hash lookup via `SHA-256(normalized + PEPPER_SALT)`, plus Admin `FULL_PUBLIC` toggle); `reporter_contact` always stays strictly confidential.
+  - **4 Built-In Sources + Code-Free Custom Dynamic Sources** (scoped under `SOURCES_MANAGE` + `ADMIN_SYNC`):
+    - `ADMIN_VN` (`BUILTIN_ADMIN_VN`): Dual-track crawling of Page 1 + backward `last_cursor` sweep across 97 historical pages + batch backfill + trusted escrow sync `/trusted` & draft guides.
+    - `ADMINVIETNAM_VN` (`BUILTIN_ADMINVIETNAM`): Consumes JSON API `/api/content.php?action=bootstrap` + escrow list `/api/gdv.php?action=list` tagged `origin_type = 'EXTERNAL_SOURCE'` (isolated from internal funds).
+    - `CHECKSCAM_COM_VN` (`BUILTIN_CHECKSCAM_COM_VN`): Crawls `/ho-so/SC-*`, cleanly separating `SOURCE_VERIFIED` (`APPROVED` + head/tail masked hints `scamer_masked_hints`) from `SOURCE_UNVERIFIED` (`PENDING` external moderation queue) + guide sync to `DRAFT`.
+    - `CHECKSCAM_VN` (`IMPORT_ONLY`): Never bypasses Cloudflare WAF 403; supports manual ingestion via **Smart Paste Extractor**, CSV/TSV/JSON import, and **Probe** button.
+    - Admin-created custom sources: Supports `WP_REST_API`, `RSS_ATOM`, `SITEMAP_HTML`, `HTML_LIST_DETAIL`, `JSON_API`, and `IMPORT_ONLY` with structure auto-detection, 3-item dry-run preview (0 DB writes), and 2-mode deletion.
