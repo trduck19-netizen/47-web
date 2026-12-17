@@ -1523,5 +1523,26 @@
     "memberGateChip": "[ 会员登录入口 ]",
     "footerPrivacy": "隐私政策",
     "footerTerms": "服务条款"
+  },
+  "buyerMcpExt": {
+    "cardTitle": "一键连接 Buyer MCP",
+    "cardDesc": "连接 Claude、Cursor 或 ChatGPT 安全搜索商品、查看订单与下载 R2 文件（钱包权限默认关闭）。",
+    "quickCreateCopyBtn": "立即创建密钥并复制 Buyer MCP",
+    "quickCreatingBusy": "正在创建 Buyer MCP 密钥...",
+    "copyReadyMcpBtn": "复制 Buyer MCP JSON",
+    "mcpCopied": "已复制 Buyer MCP!",
+    "deviceIdLabel": "唯一设备 ID (X-Device-Id)",
+    "deviceIdRefreshTitle": "生成新的设备 ID",
+    "endpointLabel": "Buyer MCP 端点",
+    "sessionKeyReady": "会话密钥已在内存就绪（刷新即清除）",
+    "clearSessionKey": "清除",
+    "testPingBtn": "测试 Ping",
+    "testPingBusy": "测试中...",
+    "testPingOk": "MCP 正常 ({ms}ms)",
+    "testPingFailed": "Ping 失败: {reason}",
+    "quickCreateToastTitle": "Buyer MCP 已就绪",
+    "quickCreateToastDesc": "已创建 shopping/digital/reviews 密钥（钱包关闭，限 1 台设备）并复制 MCP JSON。",
+    "copyMcpJsonBtn": "复制 Buyer MCP JSON",
+    "safePresetBadge": "钱包关闭 · 1 台设备 · shopping / digital / reviews"
   }
 }

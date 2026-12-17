@@ -1523,5 +1523,26 @@
     "memberGateChip": "[ MEMBER ACCESS GATE ]",
     "footerPrivacy": "Privacy Policy",
     "footerTerms": "Terms of Service"
+  },
+  "buyerMcpExt": {
+    "cardTitle": "1-Tap Buyer MCP Connect",
+    "cardDesc": "Connect Claude, Cursor, or ChatGPT to search verified shops, track orders, and download R2 files safely (wallet permissions stay OFF).",
+    "quickCreateCopyBtn": "Create Key & Copy Buyer MCP Now",
+    "quickCreatingBusy": "Creating Buyer MCP key...",
+    "copyReadyMcpBtn": "Copy Buyer MCP JSON",
+    "mcpCopied": "Buyer MCP Copied!",
+    "deviceIdLabel": "Unique Device ID (X-Device-Id)",
+    "deviceIdRefreshTitle": "Generate new unique Device ID",
+    "endpointLabel": "Buyer MCP Endpoint",
+    "sessionKeyReady": "Session key ready in RAM (cleared on reload)",
+    "clearSessionKey": "Clear",
+    "testPingBtn": "Test Ping",
+    "testPingBusy": "Pinging...",
+    "testPingOk": "MCP OK ({ms}ms)",
+    "testPingFailed": "Ping failed: {reason}",
+    "quickCreateToastTitle": "Buyer MCP Ready",
+    "quickCreateToastDesc": "Key created with shopping, digital, and reviews scopes (wallet OFF, max 1 device) and MCP JSON copied.",
+    "copyMcpJsonBtn": "Copy Buyer MCP JSON",
+    "safePresetBadge": "Wallet OFF · 1 Device · shopping / digital / reviews"
   }
 }

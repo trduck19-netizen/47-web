@@ -318,6 +318,31 @@ export async function handleEscrowAndReviewRoutes(routeCtx: WorkerRouteContext):
       const reason = body?.reason || 'Defective item or item not received';
       const detail = body?.detail || '';
       const result = await fileOrderDispute(env.DB, { orderId, userId, reason, detail });
+      if (result.success) {
+        try {
+          const dispOrd = await env.DB
+            .prepare('SELECT id, order_code, seller_id FROM seller_orders WHERE id = ? LIMIT 1')
+            .bind(orderId)
+            .first<{ id: string; order_code?: string; seller_id?: string }>()
+            .catch(() => null);
+          if (dispOrd?.seller_id) {
+            const { enqueueSellerEventWebhook } = await import('../services/seller_event_webhook_service');
+            enqueueSellerEventWebhook({
+              db: env.DB,
+              env: env as any,
+              ctx: routeCtx.ctx,
+              sellerId: String(dispOrd.seller_id),
+              eventType: 'order.disputed',
+              data: {
+                dispute_id: (result as any).disputeId || null,
+                order_id: orderId,
+                order_code: dispOrd.order_code || null,
+                reason,
+              },
+            });
+          }
+        } catch {}
+      }
       return new Response(JSON.stringify(result), {
         status: result.success ? 200 : 400,
         headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },

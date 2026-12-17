@@ -300,6 +300,29 @@ export async function handlePortalMessagingRequest(
           waitUntil(aiTask);
         }
       }
+      if (
+        actor.role === 'BUYER' &&
+        mode === 'SELLER' &&
+        (outcome.data as any)?.conversation?.seller_id &&
+        (outcome.data as any)?.message?.id
+      ) {
+        try {
+          const { enqueueSellerEventWebhook } = await import('../../services/seller_event_webhook_service');
+          enqueueSellerEventWebhook({
+            db: env.DB,
+            env: env as any,
+            ctx: typeof waitUntil === 'function' ? { waitUntil } : null,
+            sellerId: String((outcome.data as any).conversation.seller_id),
+            eventType: 'message.received',
+            data: {
+              conversation_id: String((outcome.data as any).conversation.id || ''),
+              message_id: (outcome.data as any).message.id,
+              sender_role: 'BUYER',
+              preview: String(body.initial_message || body.initialMessage || '').slice(0, 140),
+            },
+          });
+        } catch {}
+      }
       return jsonNoStore({ success: true, ...outcome.data }, outcome.status);
     }
 
@@ -376,6 +399,24 @@ export async function handlePortalMessagingRequest(
               } else {
                 void pushTask;
               }
+            }
+            if (actor.role === 'BUYER' && convRow.seller_id && !(outcome.data as any)?.deduplicated) {
+              try {
+                const { enqueueSellerEventWebhook } = await import('../../services/seller_event_webhook_service');
+                enqueueSellerEventWebhook({
+                  db: env.DB,
+                  env: env as any,
+                  ctx: typeof waitUntil === 'function' ? { waitUntil } : null,
+                  sellerId: String(convRow.seller_id),
+                  eventType: 'message.received',
+                  data: {
+                    conversation_id: conversationId,
+                    message_id: (outcome.data as any)?.message?.id ?? null,
+                    sender_role: 'BUYER',
+                    preview: String(body.body || body.message || '').slice(0, 140),
+                  },
+                });
+              } catch {}
             }
           }
           return jsonNoStore({ success: true, ...outcome.data }, outcome.status);

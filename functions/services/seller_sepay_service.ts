@@ -1492,6 +1492,17 @@ export async function settleDirectSepayTransfer(
       paymentChannel: 'DIRECT_SEPAY',
     });
   } catch {}
+  try {
+    const { enqueueSellerOrderPaidAndLowStockWebhooks } = await import('./seller_event_webhook_service');
+    enqueueSellerOrderPaidAndLowStockWebhooks({
+      db,
+      env: env as any,
+      ctx: input.ctx,
+      sellerId,
+      orders: pendingOrders,
+      paymentChannel: 'DIRECT_SEPAY',
+    });
+  } catch {}
 
   const settledProductIds = Array.from(
     new Set(pendingOrders.map((o) => String(o.product_id || '').trim()).filter(Boolean))

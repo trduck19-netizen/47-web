@@ -1523,5 +1523,26 @@
     "memberGateChip": "[ ປະຕູເຂົ້າສູ່ລະບົບສະມາຊິກ ]",
     "footerPrivacy": "ນະໂຍບາຍຄວາມເປັນສ່ວນຕົວ",
     "footerTerms": "ເງື່ອນໄຂການໃຊ້ງານ"
+  },
+  "buyerMcpExt": {
+    "cardTitle": "ເຊື່ອມຕໍ່ Buyer MCP 1 ຄລິກ",
+    "cardDesc": "ເຊື່ອມຕໍ່ Claude, Cursor ຫຼື ChatGPT ເພື່ອຄົ້ນຫາສິນຄ້າ, ຕິດຕາມຄໍາສັ່ງຊື້ ແລະດາວໂຫຼດໄຟລ໌ R2 ຢ່າງປອດໄພ (ປິດສິດກະເປົາ).",
+    "quickCreateCopyBtn": "ສ້າງຄີ & ສໍາເນົາ Buyer MCP ທັນທີ",
+    "quickCreatingBusy": "ກໍາລັງສ້າງຄີ Buyer MCP...",
+    "copyReadyMcpBtn": "ສໍາເນົາ Buyer MCP JSON",
+    "mcpCopied": "ສໍາເນົາ Buyer MCP ແລ້ວ!",
+    "deviceIdLabel": "ລະຫັດອຸປະກອນສະເພາະ (X-Device-Id)",
+    "deviceIdRefreshTitle": "ສ້າງລະຫັດອຸປະກອນໃໝ່",
+    "endpointLabel": "ປາຍທາງ Buyer MCP",
+    "sessionKeyReady": "ຄີພ້ອມໃຊ້ໃນ RAM (ລ້າງເມື່ອໂຫຼດໃໝ່)",
+    "clearSessionKey": "ລ້າງ",
+    "testPingBtn": "ທົດສອບ Ping",
+    "testPingBusy": "ກໍາລັງ Ping...",
+    "testPingOk": "MCP ປົກກະຕິ ({ms}ms)",
+    "testPingFailed": "Ping ລົ້ມເຫລວ: {reason}",
+    "quickCreateToastTitle": "Buyer MCP ພ້ອມໃຊ້ງານ",
+    "quickCreateToastDesc": "ສ້າງຄີສິດ shopping, digital, reviews (ປິດກະເປົາ, 1 ອຸປະກອນ) ແລະສໍາເນົາ MCP JSON ແລ້ວ.",
+    "copyMcpJsonBtn": "ສໍາເນົາ Buyer MCP JSON",
+    "safePresetBadge": "ປິດກະເປົາ · 1 ອຸປະກອນ · shopping / digital / reviews"
   }
 }

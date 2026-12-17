@@ -652,7 +652,11 @@
     "modalReadyMcpHint": "下方 MCP 配置已填入真实密钥与唯一设备 ID，粘贴 (Ctrl+V) 到 AI 客户端即可立即运行！",
     "modalShowJsonPreview": "预览真实 MCP JSON",
     "modalHideJsonPreview": "隐藏 JSON 预览",
-    "quickCreateDoneToast": "已生成密钥并复制完整 MCP 配置！"
+    "quickCreateDoneToast": "已生成密钥并复制完整 MCP 配置！",
+    "testPingBtn": "测试 Ping",
+    "testPingBusy": "测试中...",
+    "testPingOk": "MCP 正常 ({ms}ms)",
+    "testPingFailed": "Ping 失败: {reason}"
   },
   "sellerUniversalQr": {
     "tabLabel": "全球通用二维码",
@@ -1339,5 +1343,37 @@
     "toastApproved": "已审核并通过 MCP 桥接上架。",
     "toastRejected": "已跳过该候选商品。",
     "toastDecisionFailed": "处理候选商品失败。"
+  },
+  "sellerEventWebhook": {
+    "title": "出站事件 Webhook",
+    "subtitle": "向您的 HTTPS (443 端口) 服务器或 n8n 工作流推送 HMAC-SHA256 签名的实时事件。",
+    "urlLabel": "目标 HTTPS URL（仅限 443 端口）",
+    "urlPlaceholder": "https://hooks.yourdomain.com/mall-events",
+    "eventsLabel": "订阅事件",
+    "eventOrderPaid": "订单已支付 (order.paid)",
+    "eventOrderDisputed": "订单争议 (order.disputed)",
+    "eventStockLow": "库存不足 <= 3 (stock.low)",
+    "eventMessageReceived": "买家新消息 (message.received)",
+    "activeLabel": "启用 Webhook",
+    "saveBtn": "保存 Webhook",
+    "savingBtn": "保存中...",
+    "testBtn": "发送测试事件",
+    "testingBtn": "发送中...",
+    "rotateBtn": "轮换签名密钥",
+    "deleteBtn": "移除",
+    "deleteConfirm": "确定要移除出站事件 Webhook 配置吗？",
+    "secretOnceTitle": "签名密钥（仅显示一次）",
+    "secretOnceDesc": "请立即复制以验证 X-Mall-Signature (sha256=...) 请求头。",
+    "copySecretBtn": "复制密钥",
+    "copiedBtn": "已复制!",
+    "secretPrefixLabel": "当前密钥前缀",
+    "circuitOpenBadge": "熔断中（连续 5 次失败后暂停 15 分钟）",
+    "logsTitle": "最近 10 条推送日志",
+    "noLogs": "暂无 Webhook 推送记录。",
+    "savedMsg": "出站事件 Webhook 已保存。",
+    "deletedMsg": "出站事件 Webhook 已移除。",
+    "testSuccessMsg": "测试事件已送达（HTTP {status}，{ms}ms）。",
+    "testFailMsg": "测试事件失败（{error}）。",
+    "selectEventErr": "请至少选择一个事件。"
   }
 }

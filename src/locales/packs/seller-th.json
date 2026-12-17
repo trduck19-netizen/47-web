@@ -652,7 +652,11 @@
     "modalReadyMcpHint": "ค่า MCP ด้านล่างใส่คีย์จริงและรหัสอุปกรณ์เฉพาะเรียบร้อยแล้ว — กดวาง (Ctrl+V) ใน AI เพื่อใช้งานทันที!",
     "modalShowJsonPreview": "ดูตัวอย่าง MCP JSON จริง",
     "modalHideJsonPreview": "ซ่อนตัวอย่าง JSON",
-    "quickCreateDoneToast": "สร้างคีย์และคัดลอกค่า MCP พร้อมใช้งานเรียบร้อยแล้ว!"
+    "quickCreateDoneToast": "สร้างคีย์และคัดลอกค่า MCP พร้อมใช้งานเรียบร้อยแล้ว!",
+    "testPingBtn": "ทดสอบ Ping",
+    "testPingBusy": "กำลัง Ping...",
+    "testPingOk": "MCP ปกติ ({ms}ms)",
+    "testPingFailed": "Ping ล้มเหลว: {reason}"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR สากล",
@@ -1339,5 +1343,37 @@
     "toastApproved": "อนุมัติและลงขายสินค้าผ่าน MCP แล้ว",
     "toastRejected": "ข้ามรายการสินค้าแล้ว",
     "toastDecisionFailed": "ไม่สามารถดำเนินการกับรายการสินค้าได้"
+  },
+  "sellerEventWebhook": {
+    "title": "เว็บฮุกเหตุการณ์ขาออก (Outbound Webhooks)",
+    "subtitle": "ส่งเหตุการณ์แบบเรียลไทม์พร้อมลายเซ็น HMAC-SHA256 ไปยัง HTTPS (พอร์ต 443) หรือ n8n ของคุณ",
+    "urlLabel": "URL HTTPS ปลายทาง (พอร์ต 443 เท่านั้น)",
+    "urlPlaceholder": "https://hooks.yourdomain.com/mall-events",
+    "eventsLabel": "เหตุการณ์ที่ติดตาม",
+    "eventOrderPaid": "ชำระเงินแล้ว (order.paid)",
+    "eventOrderDisputed": "มีข้อพิพาท (order.disputed)",
+    "eventStockLow": "สต็อกใกล้หมด <= 3 (stock.low)",
+    "eventMessageReceived": "ข้อความใหม่จากผู้ซื้อ (message.received)",
+    "activeLabel": "เปิดใช้งาน Webhook",
+    "saveBtn": "บันทึก Webhook",
+    "savingBtn": "กำลังบันทึก...",
+    "testBtn": "ส่งทดสอบ",
+    "testingBtn": "กำลังส่ง...",
+    "rotateBtn": "หมุนเวียน Secret",
+    "deleteBtn": "ลบ",
+    "deleteConfirm": "ยืนยันการลบการตั้งค่า Webhook เหตุการณ์หรือไม่?",
+    "secretOnceTitle": "Signing Secret (แสดงครั้งเดียว)",
+    "secretOnceDesc": "คัดลอกทันทีเพื่อตรวจสอบเฮดเดอร์ X-Mall-Signature (sha256=...)",
+    "copySecretBtn": "คัดลอก Secret",
+    "copiedBtn": "คัดลอกแล้ว!",
+    "secretPrefixLabel": "คำนำหน้า Secret ปัจจุบัน",
+    "circuitOpenBadge": "ตัดวงจรชั่วคราว (พัก 15 นาทีหลังผิดพลาด 5 ครั้ง)",
+    "logsTitle": "บันทึกการส่ง 10 รายการล่าสุด",
+    "noLogs": "ยังไม่มีประวัติการส่ง Webhook",
+    "savedMsg": "บันทึก Webhook แล้ว",
+    "deletedMsg": "ลบ Webhook แล้ว",
+    "testSuccessMsg": "ส่งทดสอบสำเร็จ (HTTP {status} ใน {ms}ms)",
+    "testFailMsg": "ส่งทดสอบล้มเหลว ({error})",
+    "selectEventErr": "เลือกอย่างน้อย 1 เหตุการณ์"
   }
 }

@@ -652,7 +652,11 @@
     "modalReadyMcpHint": "Конфигурация MCP ниже уже содержит рабочий ключ и уникальный ID устройства — вставьте (Ctrl+V) в AI-клиент и запускайте!",
     "modalShowJsonPreview": "Показать рабочий MCP JSON",
     "modalHideJsonPreview": "Скрыть предпросмотр JSON",
-    "quickCreateDoneToast": "Ключ создан, готовая конфигурация MCP скопирована!"
+    "quickCreateDoneToast": "Ключ создан, готовая конфигурация MCP скопирована!",
+    "testPingBtn": "Тест Ping",
+    "testPingBusy": "Проверка...",
+    "testPingOk": "MCP OK ({ms}ms)",
+    "testPingFailed": "Ошибка Ping: {reason}"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR (Мир)",
@@ -1339,5 +1343,37 @@
     "toastApproved": "Товар одобрен и опубликован через MCP.",
     "toastRejected": "Кандидат пропущен.",
     "toastDecisionFailed": "Не удалось обработать кандидата."
+  },
+  "sellerEventWebhook": {
+    "title": "Исходящие Webhooks событий",
+    "subtitle": "Отправка подписанных HMAC-SHA256 событий на ваш HTTPS (порт 443) сервер или n8n.",
+    "urlLabel": "Целевой HTTPS URL (только порт 443)",
+    "urlPlaceholder": "https://hooks.yourdomain.com/mall-events",
+    "eventsLabel": "Подписка на события",
+    "eventOrderPaid": "Заказ оплачен (order.paid)",
+    "eventOrderDisputed": "Спор по заказу (order.disputed)",
+    "eventStockLow": "Низкий остаток <= 3 (stock.low)",
+    "eventMessageReceived": "Сообщение покупателя (message.received)",
+    "activeLabel": "Webhook активен",
+    "saveBtn": "Сохранить Webhook",
+    "savingBtn": "Сохранение...",
+    "testBtn": "Отправить тест",
+    "testingBtn": "Отправка...",
+    "rotateBtn": "Обновить секрет",
+    "deleteBtn": "Удалить",
+    "deleteConfirm": "Удалить настройки исходящего Webhook?",
+    "secretOnceTitle": "Секрет подписи (показан один раз)",
+    "secretOnceDesc": "Скопируйте сейчас для проверки заголовка X-Mall-Signature (sha256=...).",
+    "copySecretBtn": "Копировать",
+    "copiedBtn": "Скопировано!",
+    "secretPrefixLabel": "Префикс активного секрета",
+    "circuitOpenBadge": "Пауза 15 мин (после 5 ошибок)",
+    "logsTitle": "Последние 10 логов доставки",
+    "noLogs": "Доставок Webhook пока нет.",
+    "savedMsg": "Webhook событий сохранен.",
+    "deletedMsg": "Webhook событий удален.",
+    "testSuccessMsg": "Тест доставлен (HTTP {status} за {ms}ms).",
+    "testFailMsg": "Ошибка теста ({error}).",
+    "selectEventErr": "Выберите хотя бы одно событие."
   }
 }

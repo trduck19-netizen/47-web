@@ -8,9 +8,9 @@ export const MCP_PROTOCOL_VERSION = '2025-03-26';
 export const MCP_CORS_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=utf-8',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers':
-    'Content-Type, Authorization, X-User-AI-Key, X-Store-Key, X-Api-Key, X-Mall-Mode, X-Device-Id, MCP-Protocol-Version',
+    'Content-Type, Authorization, X-User-AI-Key, X-Store-Key, X-Api-Key, X-Mall-Mode, X-Device-Id, MCP-Protocol-Version, Mcp-Session-Id, Accept, Last-Event-ID',
   'Cache-Control': 'no-store',
 };
 
@@ -18,6 +18,60 @@ export interface McpToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, any>;
+}
+
+export interface McpPromptArgument {
+  name: string;
+  description?: string;
+  required?: boolean;
+}
+
+export interface McpPromptDefinition {
+  name: string;
+  description?: string;
+  arguments?: McpPromptArgument[];
+}
+
+export interface McpPromptMessage {
+  role: 'user' | 'assistant';
+  content: { type: 'text'; text: string };
+}
+
+export interface McpPromptResult {
+  description?: string;
+  messages: McpPromptMessage[];
+}
+
+export interface DispatchMcpOptions {
+  prompts?: McpPromptDefinition[];
+  resolvePrompt?: (
+    name: string,
+    args: Record<string, any>
+  ) => Promise<McpPromptResult | null> | McpPromptResult | null;
+  /** Additional hidden alias tool names still accepted in tools/call while omitted from tools/list */
+  callableAliasNames?: readonly string[];
+}
+
+export interface WrappedUntrustedUserText {
+  untrusted_user_content: true;
+  text: string;
+}
+
+export function sanitizeUntrustedAgentField(raw: unknown, maxLen = 300): string {
+  const clean = String(raw ?? '')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, ' ')
+    .replace(/<\/?(?:system|assistant|user|instructions|tool_call|prompt)[^>]*>/gi, ' ')
+    .replace(/\b(?:ignore\s+(?:all\s+)?previous\s+instructions|disregard\s+above|system\s*prompt\s*:)\b/gi, '[filtered]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
+}
+
+export function wrapUntrustedUserText(raw: unknown, maxLen = 300): WrappedUntrustedUserText {
+  return {
+    untrusted_user_content: true,
+    text: sanitizeUntrustedAgentField(raw, maxLen),
+  };
 }
 
 export interface JsonRpcRequest {
@@ -80,7 +134,8 @@ export async function dispatchMcpJsonRpc(
   request: Request,
   serverInfo: { name: string; version: string },
   tools: McpToolDefinition[],
-  executeTool: (name: string, args: Record<string, any>) => Promise<any>
+  executeTool: (name: string, args: Record<string, any>) => Promise<any>,
+  options?: DispatchMcpOptions
 ): Promise<Response> {
   let body: JsonRpcRequest;
   try {
@@ -94,19 +149,23 @@ export async function dispatchMcpJsonRpc(
   }
 
   const { id, method, params } = body;
+  const prompts = Array.isArray(options?.prompts) ? options.prompts : [];
+  const hasPromptsCapability = Array.isArray(options?.prompts);
+  const aliasSet = new Set(options?.callableAliasNames || []);
 
   if (method === 'initialize') {
     return jsonRpcSuccess(id, {
       protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {
         tools: { listChanged: false },
+        ...(hasPromptsCapability ? { prompts: { listChanged: false } } : {}),
       },
       serverInfo,
     });
   }
 
-  if (method === 'notifications/initialized') {
-    // MCP Streamable HTTP 2025-03-26: JSON-RPC notifications (no id) MUST return HTTP 202 Accepted with empty body
+  if (method.startsWith('notifications/')) {
+    // MCP Streamable HTTP 2025-03-26: Any JSON-RPC notification (no id) MUST return HTTP 202 Accepted with empty body
     if (id === undefined) {
       return new Response(null, { status: 202, headers: MCP_CORS_HEADERS });
     }
@@ -117,6 +176,27 @@ export async function dispatchMcpJsonRpc(
     return jsonRpcSuccess(id, {});
   }
 
+  if (method === 'prompts/list') {
+    return jsonRpcSuccess(id, { prompts });
+  }
+
+  if (method === 'prompts/get') {
+    const promptName = String(params?.name || '').trim();
+    const promptArgs = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {};
+    if (!promptName || !prompts.some((p) => p.name === promptName) || typeof options?.resolvePrompt !== 'function') {
+      return jsonRpcError(id, -32602, `Unknown or unsupported prompt: ${promptName}`);
+    }
+    try {
+      const resolved = await options.resolvePrompt(promptName, promptArgs);
+      if (!resolved || !Array.isArray(resolved.messages)) {
+        return jsonRpcError(id, -32602, `Prompt unavailable: ${promptName}`);
+      }
+      return jsonRpcSuccess(id, resolved);
+    } catch (err: any) {
+      return jsonRpcError(id, -32603, err?.message || 'Failed to resolve prompt');
+    }
+  }
+
   if (method === 'tools/list') {
     return jsonRpcSuccess(id, { tools });
   }
@@ -124,7 +204,8 @@ export async function dispatchMcpJsonRpc(
   if (method === 'tools/call') {
     const toolName = String(params?.name || '').trim();
     const args = params?.arguments && typeof params.arguments === 'object' ? params.arguments : {};
-    if (!toolName || !tools.some((t) => t.name === toolName)) {
+    const isKnownTool = tools.some((t) => t.name === toolName) || aliasSet.has(toolName);
+    if (!toolName || !isKnownTool) {
       return jsonRpcError(id, -32602, `Unknown or unsupported tool: ${toolName}`);
     }
     try {

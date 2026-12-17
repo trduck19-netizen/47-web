@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Sparkles,
   KeyRound,
@@ -17,6 +17,7 @@ import {
   Ban,
   Activity,
   Lock,
+  Zap,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBrand } from '../context/BrandContext';
@@ -133,6 +134,28 @@ interface ConnectedDevice {
   is_blocked: number;
 }
 
+const BUYER_MCP_QUICK_SCOPES = ['shopping', 'digital', 'reviews'] as const;
+
+function generateUniqueBuyerDeviceId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(4);
+      crypto.getRandomValues(bytes);
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      return `buyer-ai-${hex}`;
+    }
+  } catch {}
+  return `buyer-ai-${Date.now().toString(16).slice(-8)}`;
+}
+
+function sanitizeBuyerDeviceId(raw: string): string {
+  const clean = String(raw || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '-')
+    .slice(0, 64);
+  return clean || generateUniqueBuyerDeviceId();
+}
+
 interface UserAiKeysManagerProps {
   currentUser: UserProfile | null;
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -161,7 +184,13 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   const [showEditModal, setShowEditModal] = useState(false);
   const [editingKey, setEditingKey] = useState<UserAiKey | null>(null);
   const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
+  const [sessionRawBuyerKey, setSessionRawBuyerKey] = useState<string | null>(null);
+  const [buyerMcpDeviceId, setBuyerMcpDeviceId] = useState<string>(() => generateUniqueBuyerDeviceId());
+  const [isQuickCreatingBuyerMcp, setIsQuickCreatingBuyerMcp] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedBuyerMcpJson, setCopiedBuyerMcpJson] = useState(false);
+  const [isPingingBuyerMcp, setIsPingingBuyerMcp] = useState(false);
+  const [buyerPingStatus, setBuyerPingStatus] = useState<{ ok: boolean; latencyMs?: number; error?: string } | null>(null);
 
   // In-app confirm modal (Top-Layer dialog)
   const [confirmState, setConfirmState] = useState<{
@@ -254,6 +283,156 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
     fetchKeys();
     fetchAlerts();
   }, [currentUser?.id]);
+
+  useEffect(() => {
+    return () => {
+      setSessionRawBuyerKey(null);
+      setCreatedRawKey(null);
+    };
+  }, []);
+
+  const buyerOriginUrl = useMemo(() => {
+    return typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://universal-mall-shop.pages.dev';
+  }, []);
+
+  const buyerMcpEndpointUrl = useMemo(() => `${buyerOriginUrl}/api/mcp/buyer`, [buyerOriginUrl]);
+  const safeBuyerDeviceId = useMemo(() => sanitizeBuyerDeviceId(buyerMcpDeviceId), [buyerMcpDeviceId]);
+
+  const buildBuyerMcpJson = (userAiKeyValue: string, deviceId = safeBuyerDeviceId) =>
+    JSON.stringify(
+      {
+        mcpServers: {
+          'universal-mall-buyer': {
+            url: buyerMcpEndpointUrl,
+            headers: {
+              'X-User-AI-Key': userAiKeyValue,
+              'X-Device-Id': sanitizeBuyerDeviceId(deviceId),
+            },
+          },
+        },
+      },
+      null,
+      2
+    );
+
+  const copyStringSafely = async (text: string): Promise<boolean> => {
+    const clean = String(text || '');
+    if (!clean) return false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(clean);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = clean;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleQuickCreateAndCopyBuyerMcp = async () => {
+    if (isQuickCreatingBuyerMcp) return;
+    if (sessionRawBuyerKey) {
+      const ok = await copyStringSafely(buildBuyerMcpJson(sessionRawBuyerKey, safeBuyerDeviceId));
+      if (ok) {
+        setCopiedBuyerMcpJson(true);
+        setTimeout(() => setCopiedBuyerMcpJson(false), 2500);
+      }
+      return;
+    }
+    setIsQuickCreatingBuyerMcp(true);
+    try {
+      const token = getAuthToken();
+      const res = await fetch('/api/user/ai-keys', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: `Buyer MCP (${safeBuyerDeviceId})`.slice(0, 60),
+          scopes: [...BUYER_MCP_QUICK_SCOPES],
+          max_devices: 1,
+          expires_at: null,
+        }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      const rawKey = String(data?.key?.rawKey || '').trim();
+      if (data.success && rawKey) {
+        setSessionRawBuyerKey(rawKey);
+        setCreatedRawKey(rawKey);
+        const copied = await copyStringSafely(buildBuyerMcpJson(rawKey, safeBuyerDeviceId));
+        if (copied) {
+          setCopiedBuyerMcpJson(true);
+          setTimeout(() => setCopiedBuyerMcpJson(false), 2500);
+        }
+        onShowToast(
+          t('buyerMcpExt.quickCreateToastTitle'),
+          t('buyerMcpExt.quickCreateToastDesc'),
+          'success'
+        );
+        fetchKeys();
+      } else {
+        onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.createFailed'), 'error');
+      }
+    } catch (e: any) {
+      onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
+    } finally {
+      setIsQuickCreatingBuyerMcp(false);
+    }
+  };
+
+  const handleTestPingBuyerMcp = async () => {
+    if (isPingingBuyerMcp) return;
+    setIsPingingBuyerMcp(true);
+    setBuyerPingStatus(null);
+    const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'MCP-Protocol-Version': '2025-03-26',
+      };
+      if (sessionRawBuyerKey) {
+        headers['X-User-AI-Key'] = sessionRawBuyerKey;
+        headers['X-Device-Id'] = safeBuyerDeviceId;
+      } else {
+        const token = getAuthToken();
+        if (token) headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch('/api/mcp/buyer', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 'buyer-ping', method: 'ping' }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      const endMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const latencyMs = Math.max(1, Math.round(endMs - startMs));
+      if (res.ok && data?.jsonrpc === '2.0' && !data?.error) {
+        setBuyerPingStatus({ ok: true, latencyMs });
+      } else {
+        setBuyerPingStatus({
+          ok: false,
+          latencyMs,
+          error: data?.error?.message || `HTTP ${res.status}`,
+        });
+      }
+    } catch (e: any) {
+      setBuyerPingStatus({ ok: false, error: String(e?.message || e) });
+    } finally {
+      setIsPingingBuyerMcp(false);
+    }
+  };
 
   const resetStepUpInputs = () => {
     setStepUpPassword('');
@@ -700,6 +879,132 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
             </button>
           )}
         </div>
+      </div>
+
+      {/* 2b. 1-Tap Buyer MCP Quick Connect & Test Ping */}
+      <div
+        data-testid="buyer-mcp-quick-connect-card"
+        className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-500/30 space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Zap className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                {t('buyerMcpExt.cardTitle')}
+              </h4>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                {t('buyerMcpExt.safePresetBadge')}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              {t('buyerMcpExt.cardDesc')}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="buyer-quick-create-copy-mcp-btn"
+              disabled={isQuickCreatingBuyerMcp}
+              onClick={handleQuickCreateAndCopyBuyerMcp}
+              className="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {isQuickCreatingBuyerMcp ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : copiedBuyerMcpJson ? (
+                <Check className="w-3.5 h-3.5" />
+              ) : (
+                <Zap className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {isQuickCreatingBuyerMcp
+                  ? t('buyerMcpExt.quickCreatingBusy')
+                  : copiedBuyerMcpJson
+                    ? t('buyerMcpExt.mcpCopied')
+                    : sessionRawBuyerKey
+                      ? t('buyerMcpExt.copyReadyMcpBtn')
+                      : t('buyerMcpExt.quickCreateCopyBtn')}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="buyer-mcp-test-ping-btn"
+              disabled={isPingingBuyerMcp}
+              onClick={handleTestPingBuyerMcp}
+              className="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Activity className={`w-3.5 h-3.5 ${isPingingBuyerMcp ? 'animate-spin text-indigo-500' : 'text-emerald-600 dark:text-emerald-400'}`} />
+              <span>{isPingingBuyerMcp ? t('buyerMcpExt.testPingBusy') : t('buyerMcpExt.testPingBtn')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div className="space-y-1 min-w-0">
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              {t('buyerMcpExt.deviceIdLabel')}
+            </label>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={buyerMcpDeviceId}
+                onChange={(e) => setBuyerMcpDeviceId(e.target.value)}
+                onBlur={() => setBuyerMcpDeviceId((prev) => sanitizeBuyerDeviceId(prev))}
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setBuyerMcpDeviceId(generateUniqueBuyerDeviceId())}
+                title={t('buyerMcpExt.deviceIdRefreshTitle')}
+                aria-label={t('buyerMcpExt.deviceIdRefreshTitle')}
+                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-1 min-w-0">
+            <span className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              {t('buyerMcpExt.endpointLabel')}
+            </span>
+            <div className="flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <code className="font-mono text-[11px] text-indigo-700 dark:text-indigo-400 break-all">
+                {buyerMcpEndpointUrl}
+              </code>
+              {buyerPingStatus && (
+                <span
+                  data-testid="buyer-mcp-ping-status"
+                  className={`ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    buyerPingStatus.ok
+                      ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                  }`}
+                >
+                  {buyerPingStatus.ok
+                    ? t('buyerMcpExt.testPingOk', { ms: buyerPingStatus.latencyMs ?? 1 })
+                    : t('buyerMcpExt.testPingFailed', { reason: buyerPingStatus.error || 'ERR' })}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {sessionRawBuyerKey && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-[11px]">
+            <span className="font-semibold text-emerald-800 dark:text-emerald-300">
+              {t('buyerMcpExt.sessionKeyReady')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSessionRawBuyerKey(null)}
+              className="font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+            >
+              {t('buyerMcpExt.clearSessionKey')}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Hard-blocked security notice */}
@@ -1375,20 +1680,42 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
           <span className="text-xs text-slate-600 dark:text-slate-400 font-bold block">
             {t('aiApiKeys.secretTokenLabel')}
           </span>
-          <div className="flex items-center gap-2 p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-            <code className="flex-1 font-mono text-xs text-emerald-700 dark:text-emerald-400 break-all select-all font-bold">
-              {createdRawKey || ''}
-            </code>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+            <input
+              type="text"
+              readOnly
+              value={createdRawKey || ''}
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs text-emerald-700 dark:text-emerald-400 select-all font-bold"
+            />
             <button
               type="button"
               onClick={() => createdRawKey && handleCopyText(createdRawKey)}
-              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
             >
               {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copiedKey ? t('aiApiKeys.copied') : t('aiApiKeys.copyKey')}</span>
             </button>
           </div>
         </div>
+
+        {createdRawKey && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await copyStringSafely(buildBuyerMcpJson(createdRawKey, safeBuyerDeviceId));
+                if (ok) {
+                  setCopiedBuyerMcpJson(true);
+                  setTimeout(() => setCopiedBuyerMcpJson(false), 2500);
+                }
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {copiedBuyerMcpJson ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedBuyerMcpJson ? t('buyerMcpExt.mcpCopied') : t('buyerMcpExt.copyMcpJsonBtn')}</span>
+            </button>
+          </div>
+        )}
 
         <div className="pt-2">
           <button

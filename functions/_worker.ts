@@ -215,6 +215,7 @@ import type { Env, SitemapEntry, WorkerRouteContext } from './routes/route_types
 import { handleDynamicSitemap } from './routes/sitemap_routes';
 import { handleGameIconRequest, type GameIconStaticAssetOpts } from './routes/game_icon_routes';
 import { handleSellerPortalRoutes } from './routes/seller_portal_routes';
+import * as sellerEventWebhookApi from './api/seller/event-webhook';
 import { handleSellerGatewaysRoutes } from './routes/seller_gateways_routes';
 import {
   handleCommunityAndEngagementRoutes,
@@ -667,7 +668,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Seller-Id, x-seller-id, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, MCP-Protocol-Version, mcp-protocol-version, Mcp-Session-Id, mcp-session-id, X-File-Name, x-file-name, X-Release-Version, x-release-version, X-Release-Changelog, x-release-changelog, X-PAYMENT, x-payment, X-Payment-Protocol, x-payment-protocol, PAYMENT-SIGNATURE, payment-signature, X-Mall-Mode, x-mall-mode, X-Lang, x-lang, X-Member-Id, x-member-id, X-Member-Email, x-member-email, X-SePay-Key, x-sepay-key, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Seller-Id, x-seller-id, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, MCP-Protocol-Version, mcp-protocol-version, Mcp-Session-Id, mcp-session-id, Accept, accept, Last-Event-ID, last-event-id, X-File-Name, x-file-name, X-Release-Version, x-release-version, X-Release-Changelog, x-release-changelog, X-PAYMENT, x-payment, X-Payment-Protocol, x-payment-protocol, PAYMENT-SIGNATURE, payment-signature, X-Mall-Mode, x-mall-mode, X-Lang, x-lang, X-Member-Id, x-member-id, X-Member-Email, x-member-email, X-SePay-Key, x-sepay-key, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });
@@ -1885,6 +1886,16 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       // 9, 12–19. Notifications, Track Download, Missions, News, Events, API Keys, Telegram, Code Reports, Comments, Today Codes
       const communityRes = await handleCommunityAndEngagementRoutes(routeCtx);
       if (communityRes) return communityRes;
+
+      // PLAN-06: Seller Outbound Event Webhooks (GET / PUT / POST test / DELETE)
+      if (pathname === '/api/seller/event-webhook') {
+        if (method === 'OPTIONS') return await sellerEventWebhookApi.onRequestOptions(context);
+        if (method === 'GET') return await sellerEventWebhookApi.onRequestGet(context);
+        if (method === 'PUT') return await sellerEventWebhookApi.onRequestPut(context);
+        if (method === 'POST') return await sellerEventWebhookApi.onRequestPost(context);
+        if (method === 'DELETE') return await sellerEventWebhookApi.onRequestDelete(context);
+        return new Response('Method Not Allowed', { status: 405 });
+      }
 
       // 20.1–20.8. Marketplace Seller Center, Products, Codes, Orders, Keys, Affiliate, Stores, Buyer Vault
       const sellerPortalRes = await handleSellerPortalRoutes(routeCtx);

@@ -248,11 +248,16 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
           'dev.ucp.shopping': {
             version: '2026-01-11',
             spec: 'https://ucp.dev/specification/overview',
+            openapi: {
+              buyer_spec: `${origin}/openapi/buyer.json`,
+              seller_spec: `${origin}/openapi/seller.json`,
+            },
             mcp: {
               buyer_endpoint: `${origin}/api/mcp/buyer`,
               seller_endpoint: `${origin}/api/mcp/seller`,
               per_shop_mcp_template: `${origin}/api/mcp/stores/{slug}`,
               transport: 'json-rpc-2.0-http',
+              protocol_version: '2025-03-26',
               sandbox_header: 'X-Mall-Mode: sandbox',
             },
           },
@@ -381,6 +386,8 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       `- [Universal Commerce Protocol Manifest](${origin}/.well-known/ucp): Machine-readable UCP capabilities, payment handlers, and MCP endpoints.`,
       `- [Buyer MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/buyer): Search verified products, inspect stores, and create non-custodial direct orders (\`X-User-AI-Key\`).`,
       `- [Seller MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/seller): Manage store catalog, push encrypted AUTO_VAULT stock, and fulfill orders (\`X-Store-Key\` \`wcg_sk_*\`).`,
+      `- [Buyer OpenAPI 3.1 Spec](${origin}/openapi/buyer.json): Machine-readable OpenAPI 3.1.0 specification for Buyer MCP and REST endpoints.`,
+      `- [Seller OpenAPI 3.1 Spec](${origin}/openapi/seller.json): Machine-readable OpenAPI 3.1.0 specification for Seller MCP, Outbound Event Webhooks, and REST endpoints.`,
       `- **Per-Shop MCP Gateway:** \`${origin}/api/mcp/stores/{slug}\` exposes shop-scoped catalog & fulfillment tools directly per store.`,
       `- **Markdown Negotiation:** Send \`Accept: text/markdown\` to \`${origin}/gian-hang/:slug\` for compact AI-readable store catalogs.`,
       '',

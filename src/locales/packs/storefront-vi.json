@@ -1523,5 +1523,26 @@
     "memberGateChip": "[ CỔNG ĐĂNG NHẬP THÀNH VIÊN ]",
     "footerPrivacy": "Chính sách bảo mật",
     "footerTerms": "Điều khoản sử dụng"
+  },
+  "buyerMcpExt": {
+    "cardTitle": "Kết nối Buyer MCP 1 chạm",
+    "cardDesc": "Kết nối Claude, Cursor hoặc ChatGPT để tìm sản phẩm uy tín, xem đơn hàng và tải file R2 an toàn (quyền ví luôn TẮT).",
+    "quickCreateCopyBtn": "Tạo Khóa & Chép Buyer MCP Ngay",
+    "quickCreatingBusy": "Đang tạo khóa Buyer MCP...",
+    "copyReadyMcpBtn": "Chép Buyer MCP JSON",
+    "mcpCopied": "Đã chép Buyer MCP!",
+    "deviceIdLabel": "Mã thiết bị riêng (X-Device-Id)",
+    "deviceIdRefreshTitle": "Tạo mã thiết bị mới",
+    "endpointLabel": "Địa chỉ Buyer MCP",
+    "sessionKeyReady": "Khóa phiên đang sẵn trong RAM (tự xóa khi tải lại)",
+    "clearSessionKey": "Xóa",
+    "testPingBtn": "Thử Ping",
+    "testPingBusy": "Đang ping...",
+    "testPingOk": "MCP OK ({ms}ms)",
+    "testPingFailed": "Ping lỗi: {reason}",
+    "quickCreateToastTitle": "Buyer MCP đã sẵn sàng",
+    "quickCreateToastDesc": "Đã tạo khóa quyền shopping, digital, reviews (TẮT ví, tối đa 1 thiết bị) và sao chép JSON MCP.",
+    "copyMcpJsonBtn": "Chép Buyer MCP JSON",
+    "safePresetBadge": "Ví TẮT · 1 Thiết bị · shopping / digital / reviews"
   }
 }

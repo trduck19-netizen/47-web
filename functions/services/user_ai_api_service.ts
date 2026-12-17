@@ -175,6 +175,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/auth\/verify-email(\/|$)/, reason: 'Email verification must be performed directly in an interactive web session.' },
     { re: /^\/api\/auth\/passkey(\/|$)/, reason: 'WebAuthn Passkey management and login must be performed directly in an interactive web session.' },
     { re: /^\/api\/seller\/api-keys(\/|$)/, reason: 'Managing store API keys (wcg_sk_*) requires an interactive web session.' },
+    { re: /^\/api\/seller\/event-webhook(\/|$)/, reason: 'Managing outbound event webhooks requires an interactive web session.' },
     { re: /^\/api\/seller\/apps(\/|$)/, reason: 'Managing third-party store apps requires an interactive web session.' },
     { re: /^\/api\/seller\/subaccounts(\/|$)/, reason: 'Managing store sub-accounts requires an interactive web session.' },
     { re: /^\/api\/seller\/saas(\/|$)/, reason: 'Managing Seller Pro SaaS subscriptions (/api/seller/saas/*) requires an interactive web session.' },

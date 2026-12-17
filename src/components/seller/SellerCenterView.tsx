@@ -87,6 +87,7 @@ const SellerDealHunterManager = lazyWithRetry(() =>
 );
 const SellerPromoExtensionPanel = lazyWithRetry(() => import('./SellerPromoExtensionPanel'));
 const SellerRemoteMcpCard = lazyWithRetry(() => import('./SellerRemoteMcpCard'));
+const SellerEventWebhookCard = lazyWithRetry(() => import('./SellerEventWebhookCard'));
 const ZeroResultDemandCard = lazyWithRetry(() => import('../shared/ZeroResultDemandCard'));
 const SellerSaasProCard = lazyWithRetry(() => import('./SellerSaasProCard'));
 
@@ -291,6 +292,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [copiedKey, setCopiedKey] = useState<boolean>(false);
   const [copiedMcpConfig, setCopiedMcpConfig] = useState<boolean>(false);
   const [copiedModalMcp, setCopiedModalMcp] = useState<boolean>(false);
+  const [isPingingSellerMcp, setIsPingingSellerMcp] = useState<boolean>(false);
+  const [sellerPingStatus, setSellerPingStatus] = useState<{ ok: boolean; latencyMs?: number; error?: string } | null>(null);
   const [devicesModalKey, setDevicesModalKey] = useState<any | null>(null);
   const [keyDevices, setKeyDevices] = useState<any[]>([]);
   const [loadingKeyDevices, setLoadingKeyDevices] = useState<boolean>(false);
@@ -1328,6 +1331,47 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       `Required headers: X-Store-Key (starts with wcg_sk_...) and X-Device-Id: ${safeMcpDeviceId}.`,
       `Walk me through listing products, syncing stock, and managing orders safely without exposing my secret key.`,
     ].join('\n');
+
+  const handleTestPingSellerMcp = async () => {
+    if (isPingingSellerMcp) return;
+    setIsPingingSellerMcp(true);
+    setSellerPingStatus(null);
+    const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    try {
+      const headers: Record<string, string> = hasLiveSessionKey
+        ? {
+            'Content-Type': 'application/json',
+            'X-Store-Key': effectiveSessionKey,
+            'X-Device-Id': safeMcpDeviceId,
+            'MCP-Protocol-Version': '2025-03-26',
+          }
+        : {
+            ...getHeaders(),
+            'MCP-Protocol-Version': '2025-03-26',
+          };
+      const res = await fetch('/api/mcp/seller', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ jsonrpc: '2.0', id: 'seller-ping', method: 'ping' }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      const endMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const latencyMs = Math.max(1, Math.round(endMs - startMs));
+      if (res.ok && data?.jsonrpc === '2.0' && !data?.error) {
+        setSellerPingStatus({ ok: true, latencyMs });
+      } else {
+        setSellerPingStatus({
+          ok: false,
+          latencyMs,
+          error: data?.error?.message || `HTTP ${res.status}`,
+        });
+      }
+    } catch (err: any) {
+      setSellerPingStatus({ ok: false, error: String(err?.message || err) });
+    } finally {
+      setIsPingingSellerMcp(false);
+    }
+  };
 
   const handleQuickCreateAndCopyMcp = async () => {
     if (isQuickCreatingMcp) return;
@@ -4077,7 +4121,31 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       {sellerMcpEndpointUrl}
                     </code>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      data-testid="seller-mcp-test-ping-btn"
+                      disabled={isPingingSellerMcp}
+                      onClick={handleTestPingSellerMcp}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Zap className={`w-3.5 h-3.5 ${isPingingSellerMcp ? 'animate-spin text-primary' : 'text-emerald-600 dark:text-emerald-400'}`} />
+                      <span>{isPingingSellerMcp ? t('sellerApiKeysExt.testPingBusy') : t('sellerApiKeysExt.testPingBtn')}</span>
+                    </button>
+                    {sellerPingStatus && (
+                      <span
+                        data-testid="seller-mcp-ping-status"
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold ${
+                          sellerPingStatus.ok
+                            ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                        }`}
+                      >
+                        {sellerPingStatus.ok
+                          ? t('sellerApiKeysExt.testPingOk', { ms: sellerPingStatus.latencyMs ?? 1 })
+                          : t('sellerApiKeysExt.testPingFailed', { reason: sellerPingStatus.error || 'ERR' })}
+                      </span>
+                    )}
                     {hasLiveSessionKey ? (
                       <button
                         type="button"
@@ -4400,6 +4468,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               <div className="p-5 pt-2 space-y-5 border-t border-slate-200 dark:border-slate-800">
                 <Suspense fallback={null}>
                   <SellerRemoteMcpCard getHeaders={getHeaders} collapsible defaultExpanded={false} />
+                </Suspense>
+
+                <Suspense fallback={null}>
+                  <SellerEventWebhookCard getHeaders={getHeaders} />
                 </Suspense>
 
                 {/* Authorized Third-Party Applications */}

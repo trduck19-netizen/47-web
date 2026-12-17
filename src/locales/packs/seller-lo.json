@@ -652,7 +652,11 @@
     "modalReadyMcpHint": "ຄ່າ MCP ລຸ່ມນີ້ໃສ່ລະຫັດຈິງ ແລະ ລະຫັດອຸປະກອນສະເພາະແລ້ວ — ວາງ (Ctrl+V) ໃສ່ AI ແລ້ວໃຊ້ໄດ້ທັນທີ!",
     "modalShowJsonPreview": "ເບິ່ງຕົວຢ່າງ MCP JSON ຈິງ",
     "modalHideJsonPreview": "ເຊື່ອງຕົວຢ່າງ JSON",
-    "quickCreateDoneToast": "ສ້າງລະຫັດ ແລະ ຄັດລອກຄ່າ MCP ພ້ອມໃຊ້ສຳເລັດແລ້ວ!"
+    "quickCreateDoneToast": "ສ້າງລະຫັດ ແລະ ຄັດລອກຄ່າ MCP ພ້ອມໃຊ້ສຳເລັດແລ້ວ!",
+    "testPingBtn": "ທົດສອບ Ping",
+    "testPingBusy": "ກໍາລັງ Ping...",
+    "testPingOk": "MCP ປົກກະຕິ ({ms}ms)",
+    "testPingFailed": "Ping ລົ້ມເຫລວ: {reason}"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR ສາກົນ",
@@ -1339,5 +1343,37 @@
     "toastApproved": "ອະນຸມັດ ແລະ ລົງຂາຍຜ່ານ MCP ແລ້ວ.",
     "toastRejected": "ຂ້າມລາຍການສິນຄ້າແລ້ວ.",
     "toastDecisionFailed": "ບໍ່ສາມາດດຳເນີນການກັບລາຍການສິນຄ້າໄດ້."
+  },
+  "sellerEventWebhook": {
+    "title": "Webhook ເຫດການຂາອອກ (Outbound Webhooks)",
+    "subtitle": "ສົ່ງເຫດການແບບເຣີຍໄທມ໌ພ້ອມລາຍເຊັນ HMAC-SHA256 ໄປຫາ HTTPS (ພອດ 443) ຫຼື n8n.",
+    "urlLabel": "URL HTTPS ປາຍທາງ (ພອດ 443 ເທົ່ານັ້ນ)",
+    "urlPlaceholder": "https://hooks.yourdomain.com/mall-events",
+    "eventsLabel": "ເຫດການທີ່ຕິດຕາມ",
+    "eventOrderPaid": "ຊໍາລະເງິນແລ້ວ (order.paid)",
+    "eventOrderDisputed": "ມີຂໍ້ພິພາດ (order.disputed)",
+    "eventStockLow": "ສິນຄ້າໃກ້ໝົດ <= 3 (stock.low)",
+    "eventMessageReceived": "ຂໍ້ຄວາມໃໝ່ຈາກຜູ້ຊື້ (message.received)",
+    "activeLabel": "ເປີດໃຊ້ງານ Webhook",
+    "saveBtn": "ບັນທຶກ Webhook",
+    "savingBtn": "ກໍາລັງບັນທຶກ...",
+    "testBtn": "ສົ່ງທົດສອບ",
+    "testingBtn": "ກໍາລັງສົ່ງ...",
+    "rotateBtn": "ປ່ຽນ Secret",
+    "deleteBtn": "ລຶບ",
+    "deleteConfirm": "ຢືນຢັນລຶບການຕັ້ງຄ່າ Webhook ເຫດການ?",
+    "secretOnceTitle": "Signing Secret (ສະແດງຄັ້ງດຽວ)",
+    "secretOnceDesc": "ສໍາເນົາທັນທີເພື່ອກວດສອບ X-Mall-Signature (sha256=...).",
+    "copySecretBtn": "ສໍາເນົາ Secret",
+    "copiedBtn": "ສໍາເນົາແລ້ວ!",
+    "secretPrefixLabel": "ຄໍານໍາໜ້າ Secret ປັດຈຸບັນ",
+    "circuitOpenBadge": "ຕັດວົງຈອນ (ພັກ 15 ນາທີຫຼັງຜິດພາດ 5 ຄັ້ງ)",
+    "logsTitle": "ບັນທຶກການສົ່ງ 10 ລາຍການລ່າສຸດ",
+    "noLogs": "ຍັງບໍ່ມີປະຫວັດການສົ່ງ Webhook.",
+    "savedMsg": "ບັນທຶກ Webhook ແລ້ວ.",
+    "deletedMsg": "ລຶບ Webhook ແລ້ວ.",
+    "testSuccessMsg": "ສົ່ງທົດສອບສໍາເລັດ (HTTP {status} ໃນ {ms}ms).",
+    "testFailMsg": "ສົ່ງທົດສອບລົ້ມເຫລວ ({error}).",
+    "selectEventErr": "ກະລຸນາເລືອກຢ່າງໜ້ອຍ 1 ເຫດການ."
   }
 }

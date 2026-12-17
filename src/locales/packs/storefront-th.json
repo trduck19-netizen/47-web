@@ -1523,5 +1523,26 @@
     "memberGateChip": "[ ประตูเข้าสู่ระบบสมาชิก ]",
     "footerPrivacy": "นโยบายความเป็นส่วนตัว",
     "footerTerms": "เงื่อนไขการใช้งาน"
+  },
+  "buyerMcpExt": {
+    "cardTitle": "เชื่อมต่อ Buyer MCP ในคลิกเดียว",
+    "cardDesc": "เชื่อมต่อ Claude, Cursor หรือ ChatGPT เพื่อค้นหาสินค้า ติดตามคำสั่งซื้อ และดาวน์โหลดไฟล์ R2 อย่างปลอดภัย (ปิดสิทธิ์กระเป๋าไว้)",
+    "quickCreateCopyBtn": "สร้างคีย์ & คัดลอก Buyer MCP ทันที",
+    "quickCreatingBusy": "กำลังสร้างคีย์ Buyer MCP...",
+    "copyReadyMcpBtn": "คัดลอก Buyer MCP JSON",
+    "mcpCopied": "คัดลอก Buyer MCP แล้ว!",
+    "deviceIdLabel": "รหัสอุปกรณ์เฉพาะ (X-Device-Id)",
+    "deviceIdRefreshTitle": "สร้างรหัสอุปกรณ์ใหม่",
+    "endpointLabel": "ปลายทาง Buyer MCP",
+    "sessionKeyReady": "คีย์พร้อมใช้ใน RAM (ล้างเมื่อรีโหลด)",
+    "clearSessionKey": "ล้าง",
+    "testPingBtn": "ทดสอบ Ping",
+    "testPingBusy": "กำลัง Ping...",
+    "testPingOk": "MCP ปกติ ({ms}ms)",
+    "testPingFailed": "Ping ล้มเหลว: {reason}",
+    "quickCreateToastTitle": "Buyer MCP พร้อมใช้งาน",
+    "quickCreateToastDesc": "สร้างคีย์สิทธิ์ shopping, digital, reviews (ปิดกระเป๋า, 1 อุปกรณ์) และคัดลอก MCP JSON แล้ว",
+    "copyMcpJsonBtn": "คัดลอก Buyer MCP JSON",
+    "safePresetBadge": "ปิดกระเป๋า · 1 อุปกรณ์ · shopping / digital / reviews"
   }
 }

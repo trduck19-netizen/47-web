@@ -1513,6 +1513,17 @@ export async function settleDirectGatewayOrders(
       });
     } catch {}
     try {
+      const { enqueueSellerOrderPaidAndLowStockWebhooks } = await import('./seller_event_webhook_service');
+      enqueueSellerOrderPaidAndLowStockWebhooks({
+        db,
+        env: env as any,
+        ctx,
+        sellerId,
+        orders: pendingOrders,
+        paymentChannel,
+      });
+    } catch {}
+    try {
       const { isWebPushConfigured, sendWebPushToMember } = await import('./web_push_vapid_service');
       if (isWebPushConfigured(env)) {
         const buyerIds = Array.from(

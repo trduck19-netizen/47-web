@@ -6,6 +6,7 @@
   "exclude": [
     "/assets/*",
     "/templates/*",
+    "/openapi/*",
     "/favicon.ico",
     "/favicon.png",
     "/logo.webp"

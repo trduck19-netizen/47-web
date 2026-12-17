@@ -1523,5 +1523,26 @@
     "memberGateChip": "[ ВХОД В АККАУНТ ]",
     "footerPrivacy": "Политика конфиденциальности",
     "footerTerms": "Условия использования"
+  },
+  "buyerMcpExt": {
+    "cardTitle": "Быстрое подключение Buyer MCP",
+    "cardDesc": "Подключите Claude, Cursor или ChatGPT для поиска товаров, отслеживания заказов и скачивания R2-файлов (кошелек выключен).",
+    "quickCreateCopyBtn": "Создать ключ и скопировать Buyer MCP",
+    "quickCreatingBusy": "Создание ключа Buyer MCP...",
+    "copyReadyMcpBtn": "Скопировать Buyer MCP JSON",
+    "mcpCopied": "Buyer MCP скопирован!",
+    "deviceIdLabel": "Уникальный ID устройства (X-Device-Id)",
+    "deviceIdRefreshTitle": "Сгенерировать новый ID устройства",
+    "endpointLabel": "Эндпоинт Buyer MCP",
+    "sessionKeyReady": "Ключ сессии в RAM (очищается при обновлении)",
+    "clearSessionKey": "Очистить",
+    "testPingBtn": "Тест Ping",
+    "testPingBusy": "Проверка...",
+    "testPingOk": "MCP OK ({ms}ms)",
+    "testPingFailed": "Ошибка Ping: {reason}",
+    "quickCreateToastTitle": "Buyer MCP готов",
+    "quickCreateToastDesc": "Ключ создан с правами shopping, digital, reviews (кошелек выкл, 1 устр-во), MCP JSON скопирован.",
+    "copyMcpJsonBtn": "Скопировать Buyer MCP JSON",
+    "safePresetBadge": "Кошелек выкл · 1 устр-во · shopping / digital / reviews"
   }
 }

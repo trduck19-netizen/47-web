@@ -684,6 +684,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           if (bySeller.size > 0) {
             const { notifySellerTelegramBotOrderSettled } = await import('../../../../services/seller_telegram_bot_service');
             const { notifySellerDiscordBotOrderSettled } = await import('../../../../services/seller_discord_bot_service');
+            const { enqueueSellerOrderPaidAndLowStockWebhooks } = await import('../../../../services/seller_event_webhook_service');
             for (const [sid, sOrders] of bySeller.entries()) {
               await notifySellerTelegramBotOrderSettled(env.DB, env as any, {
                 sellerId: sid,
@@ -695,6 +696,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
                 orders: sOrders,
                 paymentChannel: 'CORE',
               }).catch(() => {});
+              enqueueSellerOrderPaidAndLowStockWebhooks({
+                db: env.DB,
+                env: env as any,
+                ctx: context as any,
+                sellerId: sid,
+                orders: sOrders,
+                paymentChannel: 'CORE',
+              });
             }
           }
           const { isWebPushConfigured, sendWebPushToMember } = await import('../../../../services/web_push_vapid_service');

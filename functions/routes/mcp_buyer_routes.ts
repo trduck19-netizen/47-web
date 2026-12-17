@@ -7,11 +7,14 @@
 import type { WorkerRouteContext } from './route_types';
 import {
   MCP_CORS_HEADERS,
+  type McpPromptDefinition,
+  type McpPromptResult,
   type McpToolDefinition,
   dispatchMcpJsonRpc,
   evaluateAndSyncSellerMcpTrust,
   isSandboxRequest,
   jsonRpcError,
+  sanitizeUntrustedAgentField,
 } from '../services/mcp_rpc_service';
 import {
   extractUserAiKeyFromRequest,
@@ -19,6 +22,8 @@ import {
 } from '../services/user_ai_api_service';
 import { verifyMemberAuth } from '../services/mission_service';
 import { generateVietQrPayload } from '../services/marketplace_service';
+import { confirmReceivedAndRelease } from '../services/escrow_service';
+import { signDownloadGrantUrl } from '../services/r2_digital_delivery_service';
 import { getTrustTierInfo } from '../services/trust_service';
 import {
   normalizeCompatibilityTags,
@@ -40,7 +45,13 @@ import {
 } from '../services/seller_crypto_service';
 import { matchStandingAutoRfq, verifyAutoRfqQuoteToken } from '../services/auto_rfq_service';
 
-export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
+export const BUYER_MCP_HIDDEN_ALIAS_NAMES = [
+  'search_digital_goods',
+  'get_product_details',
+  'check_seller_trust',
+] as const;
+
+export const BUYER_MCP_VISIBLE_TOOLS: McpToolDefinition[] = [
   {
     name: 'search_products',
     description: 'Search approved digital and physical products from active marketplace stores.',
@@ -56,33 +67,8 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
     },
   },
   {
-    name: 'search_digital_goods',
-    description: 'Search approved digital and physical products from active marketplace stores (alias of search_products).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string' },
-        category: { type: 'string' },
-        seller_slug: { type: 'string' },
-        mcp_only: { type: 'boolean' },
-        limit: { type: 'integer', minimum: 1, maximum: 50 },
-      },
-    },
-  },
-  {
     name: 'get_product_detail',
-    description: 'Retrieve full details, stock count, warranty, and seller trust info for a product.',
-    inputSchema: {
-      type: 'object',
-      required: ['product_id'],
-      properties: {
-        product_id: { type: 'string' },
-      },
-    },
-  },
-  {
-    name: 'get_product_details',
-    description: 'Retrieve full details, live AUTO_VAULT stock count, warranty, and seller trust info for a product.',
+    description: 'Retrieve full details, live stock count, warranty, and seller trust info for a product.',
     inputSchema: {
       type: 'object',
       required: ['product_id'],
@@ -94,17 +80,6 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_store_info',
     description: 'Retrieve store profile, reputation score, trust tier, and MCP eligibility status.',
-    inputSchema: {
-      type: 'object',
-      required: ['seller_slug'],
-      properties: {
-        seller_slug: { type: 'string' },
-      },
-    },
-  },
-  {
-    name: 'check_seller_trust',
-    description: 'Check store profile, reputation score, trust tier, and MCP eligibility status (alias of get_store_info).',
     inputSchema: {
       type: 'object',
       required: ['seller_slug'],
@@ -222,7 +197,150 @@ export const BUYER_MCP_TOOLS: McpToolDefinition[] = [
       },
     },
   },
+  {
+    name: 'list_my_orders',
+    description: 'List recent orders for the authenticated buyer with pagination, R2 download indicator, and refunded code masking.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        status: { type: 'string' },
+        limit: { type: 'integer', minimum: 1, maximum: 25 },
+        offset: { type: 'integer', minimum: 0 },
+      },
+    },
+  },
+  {
+    name: 'get_order_download_link',
+    description: 'Generate a fresh 15-minute signed R2 download link for an eligible paid digital order (download_count is atomically incremented when downloading).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order_id: { type: 'string' },
+        order_code: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'confirm_order_received',
+    description: 'Confirm receipt of a delivered order and trigger atomic 168h escrow/direct settlement release to the seller.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        order_id: { type: 'string' },
+        order_code: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'rate_order',
+    description: 'Submit a 1..5 star store review for a paid or delivered order (requires reviews scope on User AI Keys).',
+    inputSchema: {
+      type: 'object',
+      required: ['order_id', 'stars'],
+      properties: {
+        order_id: { type: 'string' },
+        stars: { type: 'integer', minimum: 1, maximum: 5 },
+        comment: { type: 'string', maxLength: 500 },
+      },
+    },
+  },
+  {
+    name: 'list_available_vouchers',
+    description: 'List active approved public shop vouchers and platform vouchers available for checkout.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        seller_slug: { type: 'string' },
+        limit: { type: 'integer', minimum: 1, maximum: 20 },
+      },
+    },
+  },
 ];
+
+export const BUYER_MCP_TOOLS: McpToolDefinition[] = BUYER_MCP_VISIBLE_TOOLS;
+
+export const BUYER_MCP_PROMPTS: McpPromptDefinition[] = [
+  {
+    name: 'check_my_recent_orders',
+    description: 'Inspect recent buyer orders, delivered codes, R2 download eligibility, and shipment tracking.',
+    arguments: [],
+  },
+  {
+    name: 'find_verified_digital_deal',
+    description: 'Search MCP-verified digital products, compare active vouchers, and check bundle savings.',
+    arguments: [
+      {
+        name: 'query',
+        description: 'Optional product keyword or category to search',
+        required: false,
+      },
+    ],
+  },
+  {
+    name: 'check_best_vouchers',
+    description: 'Find the best stackable shop and platform vouchers available for checkout.',
+    arguments: [
+      {
+        name: 'seller_slug',
+        description: 'Optional store slug to filter shop vouchers',
+        required: false,
+      },
+    ],
+  },
+];
+
+export function resolveBuyerMcpPrompt(
+  name: string,
+  args: Record<string, any>
+): McpPromptResult | null {
+  if (name === 'check_my_recent_orders') {
+    return {
+      description: 'Review buyer recent orders and delivery status.',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: 'Call list_my_orders(limit=10) and summarize each order status, tracking info, and whether has_r2_download is true. Ask for explicit confirmation before calling confirm_order_received.',
+          },
+        },
+      ],
+    };
+  }
+  if (name === 'find_verified_digital_deal') {
+    const q = sanitizeUntrustedAgentField(args?.query || '', 80);
+    return {
+      description: 'Find verified digital deals and stackable savings.',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: `Call search_products(${q ? `query="${q}", ` : ''}mcp_only=true, limit=10), list_available_vouchers(limit=10), and list_digital_bundles. Compare prices, seller trust tiers, warranty terms, and applicable vouchers.`,
+          },
+        },
+      ],
+    };
+  }
+  if (name === 'check_best_vouchers') {
+    const slug = sanitizeUntrustedAgentField(args?.seller_slug || '', 80);
+    return {
+      description: 'Compare active shop and platform vouchers.',
+      messages: [
+        {
+          role: 'user',
+          content: {
+            type: 'text',
+            text: `Call list_available_vouchers(${slug ? `seller_slug="${slug}", ` : ''}limit=20). Highlight the best shop voucher and platform voucher combination and their minimum order requirements.`,
+          },
+        },
+      ],
+    };
+  }
+  return null;
+}
+
+export { sanitizeUntrustedAgentField };
 
 function toolErr(code: string, message: string, extra?: Record<string, any>) {
   return { __mcpToolError: true, code, message, ...(extra || {}) };
@@ -234,16 +352,6 @@ function generateId(prefix: string): string {
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
       : Math.random().toString(36).slice(2, 12);
   return `${prefix}_${Date.now()}_${rand}`;
-}
-
-export function sanitizeUntrustedAgentField(raw: unknown, maxLen = 300): string {
-  const clean = String(raw ?? '')
-    .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, ' ')
-    .replace(/<\/?(?:system|assistant|user|instructions|tool_call|prompt)[^>]*>/gi, ' ')
-    .replace(/\b(?:ignore\s+(?:all\s+)?previous\s+instructions|disregard\s+above|system\s*prompt\s*:)\b/gi, '[filtered]')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return clean.length > maxLen ? `${clean.slice(0, maxLen - 1)}…` : clean;
 }
 
 interface ScopedStoreProfile {
@@ -345,6 +453,9 @@ export async function handleBuyerMcpRequest(
   if (method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
   }
+  if (method === 'DELETE') {
+    return new Response(null, { status: 204, headers: MCP_CORS_HEADERS });
+  }
   if (method !== 'POST') {
     return jsonRpcError(null, -32600, 'Method Not Allowed: Use POST JSON-RPC 2.0', undefined, 405);
   }
@@ -407,6 +518,22 @@ export async function handleBuyerMcpRequest(
 
   const member = auth.member;
   const keyRecord = 'apiKey' in auth ? auth.apiKey : undefined;
+  const grantedScopes: string[] | null = hasUserAiKey
+    ? Array.isArray((auth as any).scopes)
+      ? (auth as any).scopes.map((s: any) => String(s || '').trim().toLowerCase())
+      : (() => {
+          try {
+            const parsed = JSON.parse(String(keyRecord?.scopes || '[]'));
+            return Array.isArray(parsed) ? parsed.map((s: any) => String(s || '').trim().toLowerCase()) : [];
+          } catch {
+            return [];
+          }
+        })()
+    : null;
+  const hasBuyerScope = (required: string): boolean => {
+    if (!grantedScopes) return true;
+    return grantedScopes.includes('*') || grantedScopes.includes(required.toLowerCase());
+  };
   const sandbox = isSandboxRequest(request);
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || null;
 
@@ -414,9 +541,9 @@ export async function handleBuyerMcpRequest(
     request,
     {
       name: scopedSeller ? `universal-mall-store-mcp:${scopedSeller.slug}` : 'universal-mall-buyer-mcp',
-      version: '1.1.0',
+      version: '1.2.0',
     },
-    BUYER_MCP_TOOLS,
+    BUYER_MCP_VISIBLE_TOOLS,
     async (toolName, args) => {
       // 1. search_products / search_digital_goods
       if (toolName === 'search_products' || toolName === 'search_digital_goods') {
@@ -1061,7 +1188,16 @@ export async function handleBuyerMcpRequest(
           .bind(...(scopedSeller ? [member.id, scopedSeller.id, orderId || orderCode] : [member.id, orderId || orderCode]))
           .first<any>();
         if (!row) return toolErr('ORDER_NOT_FOUND', 'Order not found for this buyer');
-        return { sandbox, order: row };
+        const stUpper = String(row.status || '').toUpperCase();
+        const isRefunded =
+          stUpper === 'REFUNDED' || stUpper === 'RESOLVED_REFUNDED' || stUpper === 'REFUNDED_SUPPLIER_ERROR';
+        return {
+          sandbox,
+          order: {
+            ...row,
+            delivered_code: isRefunded ? null : row.delivered_code || null,
+          },
+        };
       }
 
       // 5b. get_vault_item (Delivered vault items/codes for authenticated buyer's PAID/COMPLETED order)
@@ -1497,7 +1633,433 @@ export async function handleBuyerMcpRequest(
         };
       }
 
+      // 10. list_my_orders (scope: shopping, limit <= 25, masks delivered_code on REFUNDED)
+      if (toolName === 'list_my_orders') {
+        if (!hasBuyerScope('shopping')) {
+          return toolErr('MISSING_SCOPE', 'Requires shopping scope on User AI Key', {
+            required_scope: 'shopping',
+            http_status: 403,
+          });
+        }
+        const limit = Math.min(25, Math.max(1, Math.floor(Number(args.limit) || 15)));
+        const offset = Math.max(0, Math.floor(Number(args.offset) || 0));
+        const statusFilter = String(args.status || '').trim().toUpperCase();
+
+        const whereParts = ['so.buyer_member_id = ?', 'so.deleted_at IS NULL'];
+        const whereBinds: any[] = [member.id];
+        if (scopedSeller) {
+          whereParts.push('so.seller_id = ?');
+          whereBinds.push(scopedSeller.id);
+        }
+        if (statusFilter) {
+          whereParts.push('UPPER(so.status) = ?');
+          whereBinds.push(statusFilter);
+        }
+        const whereSql = whereParts.join(' AND ');
+
+        const totalRow = await db
+          .prepare(`SELECT COUNT(*) AS total FROM seller_orders so WHERE ${whereSql}`)
+          .bind(...whereBinds)
+          .first<{ total?: number }>()
+          .catch(() => ({ total: 0 }));
+        const total = Number(totalRow?.total || 0);
+
+        const rows = await db
+          .prepare(
+            `SELECT so.id, so.order_code, so.seller_id, so.product_id, so.product_name,
+                    so.price_core, so.status, so.payment_method, so.payment_channel,
+                    so.delivered_code, so.tracking_code, so.shipping_carrier,
+                    so.reported_at, so.released_at, so.expires_at, so.created_at, so.updated_at,
+                    EXISTS(
+                      SELECT 1 FROM digital_file_grants dfg
+                      WHERE dfg.order_id = so.id AND dfg.buyer_member_id = so.buyer_member_id AND dfg.status = 'ACTIVE'
+                    ) AS has_r2_download
+             FROM seller_orders so
+             WHERE ${whereSql}
+             ORDER BY so.created_at DESC
+             LIMIT ? OFFSET ?`
+          )
+          .bind(...whereBinds, limit, offset)
+          .all<any>();
+
+        const orders = (rows.results || []).map((r: any) => {
+          const stUpper = String(r.status || '').toUpperCase();
+          const isRefunded = stUpper === 'REFUNDED' || stUpper === 'RESOLVED_REFUNDED' || stUpper === 'REFUNDED_SUPPLIER_ERROR';
+          return {
+            id: r.id,
+            order_code: r.order_code,
+            seller_id: r.seller_id,
+            product_id: r.product_id,
+            product_name: r.product_name,
+            price_core: Number(r.price_core || 0),
+            status: r.status,
+            payment_method: r.payment_method,
+            payment_channel: r.payment_channel,
+            delivered_code: isRefunded ? null : r.delivered_code || null,
+            has_r2_download: Number(r.has_r2_download || 0) === 1,
+            tracking_code: r.tracking_code || null,
+            shipping_carrier: r.shipping_carrier || null,
+            reported_at: r.reported_at || null,
+            released_at: r.released_at || null,
+            expires_at: r.expires_at || null,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+          };
+        });
+
+        return {
+          sandbox,
+          orders,
+          pagination: {
+            limit,
+            offset,
+            total,
+            has_more: offset + orders.length < total,
+          },
+        };
+      }
+
+      // 11. get_order_download_link (scope: shopping or digital, real R2 signed URL + atomic CAS increment)
+      if (toolName === 'get_order_download_link') {
+        if (!hasBuyerScope('shopping') && !hasBuyerScope('digital')) {
+          return toolErr('MISSING_SCOPE', 'Requires shopping or digital scope on User AI Key', {
+            required_scope: 'digital',
+            http_status: 403,
+          });
+        }
+        const orderId = String(args.order_id || '').trim();
+        const orderCode = String(args.order_code || '').trim();
+        if (!orderId && !orderCode) {
+          return toolErr('MISSING_ORDER_REF', 'order_id or order_code is required');
+        }
+        if (sandbox) {
+          return {
+            sandbox: true,
+            order_id: orderId || null,
+            grant_id: `sbx_dfg_${Date.now()}`,
+            download_url: `/api/downloads/sbx_grant?exp=${Math.floor(Date.now() / 1000) + 900}&sig=sandbox`,
+            expires_at: new Date(Date.now() + 900_000).toISOString(),
+            remaining_downloads: 4,
+          };
+        }
+
+        const ord = await db
+          .prepare(
+            `SELECT id, order_code, buyer_member_id, seller_id, status
+             FROM seller_orders
+             WHERE deleted_at IS NULL
+               ${scopedSeller ? 'AND seller_id = ?' : ''}
+               AND (${orderId ? 'id = ?' : 'order_code = ?'})
+             LIMIT 1`
+          )
+          .bind(...(scopedSeller ? [scopedSeller.id, orderId || orderCode] : [orderId || orderCode]))
+          .first<any>();
+        if (!ord) {
+          return toolErr('ORDER_NOT_FOUND', 'Order not found', { http_status: 404 });
+        }
+        if (String(ord.buyer_member_id || '') !== String(member.id)) {
+          return toolErr('FORBIDDEN_ORDER_ACCESS', 'Forbidden: You do not own this order', { http_status: 403 });
+        }
+        const stUpper = String(ord.status || '').toUpperCase();
+        if (stUpper === 'REFUNDED' || stUpper === 'RESOLVED_REFUNDED' || stUpper === 'REFUNDED_SUPPLIER_ERROR') {
+          return toolErr('ORDER_REFUNDED', 'Download access is revoked for refunded orders', { http_status: 403 });
+        }
+        if (!['PAID', 'DELIVERED', 'COMPLETED'].includes(stUpper)) {
+          return toolErr('ORDER_NOT_PAID', `Download unavailable while order status is ${ord.status}`, { http_status: 403 });
+        }
+
+        const grant = await db
+          .prepare(
+            `SELECT id, order_id, product_id, seller_id, buyer_member_id, release_id,
+                    updates_policy, max_downloads, download_count, status
+             FROM digital_file_grants
+             WHERE order_id = ? AND buyer_member_id = ? AND status = 'ACTIVE'
+             ORDER BY created_at DESC LIMIT 1`
+          )
+          .bind(ord.id, member.id)
+          .first<any>();
+        if (!grant) {
+          return toolErr('DOWNLOAD_GRANT_NOT_FOUND', 'No active digital file grant found for this order', { http_status: 404 });
+        }
+        const currentCount = Number(grant.download_count || 0);
+        const maxDownloads = Math.max(1, Number(grant.max_downloads || 5));
+        if (currentCount >= maxDownloads) {
+          return toolErr('DOWNLOAD_LIMIT_EXCEEDED', 'Maximum download limit reached for this grant', { http_status: 403 });
+        }
+
+        const signed = await signDownloadGrantUrl({ grantId: String(grant.id), env });
+        if (!signed.ok) {
+          return toolErr(signed.code, 'Download signing key is not configured on the server', { http_status: 503 });
+        }
+
+        // Match POST /api/downloads/:grantId/sign: do not pre-increment here; GET /api/downloads/:grantId performs the single atomic CAS increment.
+        return {
+          sandbox: false,
+          order_id: ord.id,
+          order_code: ord.order_code,
+          grant_id: grant.id,
+          download_url: signed.url,
+          expires_at: new Date(signed.exp * 1000).toISOString(),
+          download_count: currentCount,
+          max_downloads: maxDownloads,
+          remaining_downloads: Math.max(0, maxDownloads - currentCount),
+        };
+      }
+
+      // 12. confirm_order_received (scope: shopping, P0 Audit Fix #2 — reuses atomic escrow/direct release)
+      if (toolName === 'confirm_order_received') {
+        if (!hasBuyerScope('shopping')) {
+          return toolErr('MISSING_SCOPE', 'Requires shopping scope on User AI Key', {
+            required_scope: 'shopping',
+            http_status: 403,
+          });
+        }
+        const orderId = String(args.order_id || '').trim();
+        const orderCode = String(args.order_code || '').trim();
+        const orderRef = orderId || orderCode;
+        if (!orderRef) {
+          return toolErr('MISSING_ORDER_REF', 'order_id or order_code is required');
+        }
+        if (sandbox) {
+          return {
+            sandbox: true,
+            order_id: orderRef,
+            status: 'COMPLETED',
+            released_amount: 0,
+            message: 'Sandbox simulation — no escrow release executed.',
+          };
+        }
+
+        if (scopedSeller) {
+          const scopedOrd = await db
+            .prepare(
+              `SELECT id, seller_id FROM seller_orders
+               WHERE (id = ? OR order_code = ?) AND deleted_at IS NULL LIMIT 1`
+            )
+            .bind(orderRef, orderRef)
+            .first<{ id: string; seller_id: string }>()
+            .catch(() => null);
+          if (!scopedOrd || String(scopedOrd.seller_id || '') !== String(scopedSeller.id)) {
+            return toolErr('ORDER_NOT_FOUND', 'Order not found in this store', { http_status: 404 });
+          }
+        }
+
+        const releaseRes = await confirmReceivedAndRelease(
+          db,
+          orderRef,
+          String(member.id),
+          `user_${member.id}`,
+          false
+        );
+        if (!releaseRes.success) {
+          return toolErr('CONFIRM_RECEIVED_FAILED', releaseRes.message, { http_status: 400 });
+        }
+        return {
+          sandbox: false,
+          order_id: orderRef,
+          status: 'COMPLETED',
+          released_amount: releaseRes.releasedAmount ?? 0,
+          message: releaseRes.message,
+        };
+      }
+
+      // 13. rate_order (scope: reviews, verifies ownership, paid/delivered, UNIQUE(order_id))
+      if (toolName === 'rate_order') {
+        if (!hasBuyerScope('reviews')) {
+          return toolErr('MISSING_SCOPE', 'Requires reviews scope on User AI Key', {
+            required_scope: 'reviews',
+            http_status: 403,
+          });
+        }
+        const orderId = String(args.order_id || '').trim();
+        const stars = Number(args.stars);
+        const comment = typeof args.comment === 'string' ? args.comment.trim() : '';
+        if (!orderId) return toolErr('MISSING_ORDER_ID', 'order_id is required');
+        if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+          return toolErr('INVALID_STARS', 'stars must be an integer between 1 and 5');
+        }
+        if (comment.length > 500) {
+          return toolErr('COMMENT_TOO_LONG', 'comment must not exceed 500 characters');
+        }
+        if (sandbox) {
+          return {
+            sandbox: true,
+            rating: {
+              id: generateId('sbx_srat'),
+              order_id: orderId,
+              stars,
+              comment: comment || null,
+              status: 'PENDING',
+            },
+          };
+        }
+
+        const order = await db
+          .prepare(
+            `SELECT id, order_code, seller_id, buyer_member_id, status
+             FROM seller_orders
+             WHERE id = ? AND buyer_member_id = ? AND deleted_at IS NULL
+               ${scopedSeller ? 'AND seller_id = ?' : ''}
+             LIMIT 1`
+          )
+          .bind(...(scopedSeller ? [orderId, member.id, scopedSeller.id] : [orderId, member.id]))
+          .first<any>();
+        if (!order) {
+          return toolErr('ORDER_NOT_FOUND', 'Order not found or does not belong to you', { http_status: 404 });
+        }
+        const stUpper = String(order.status || '').toUpperCase();
+        if (!['PAID', 'DELIVERED', 'COMPLETED'].includes(stUpper)) {
+          return toolErr('ORDER_NOT_RATEABLE', `Only PAID, DELIVERED, or COMPLETED orders can be rated (status: ${order.status})`);
+        }
+        const existingRating = await db
+          .prepare('SELECT id FROM seller_ratings WHERE order_id = ? LIMIT 1')
+          .bind(orderId)
+          .first<{ id: string }>();
+        if (existingRating) {
+          return toolErr('ALREADY_RATED', 'This order has already been rated', { http_status: 409 });
+        }
+
+        const ratingId = generateId('srat');
+        const nowIso = new Date().toISOString();
+        try {
+          await db
+            .prepare(
+              `INSERT INTO seller_ratings (
+                 id, seller_id, order_id, buyer_member_id, stars, comment, status, created_at
+               ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?)`
+            )
+            .bind(ratingId, order.seller_id, orderId, member.id, stars, comment || null, nowIso)
+            .run();
+        } catch (err: any) {
+          if (String(err?.message || '').includes('UNIQUE constraint failed')) {
+            return toolErr('ALREADY_RATED', 'This order has already been rated', { http_status: 409 });
+          }
+          throw err;
+        }
+
+        return {
+          sandbox: false,
+          rating: {
+            id: ratingId,
+            seller_id: order.seller_id,
+            order_id: orderId,
+            stars,
+            comment: comment || null,
+            status: 'PENDING',
+            created_at: nowIso,
+          },
+        };
+      }
+
+      // 14. list_available_vouchers (scope: shopping, limit <= 20)
+      if (toolName === 'list_available_vouchers') {
+        if (!hasBuyerScope('shopping')) {
+          return toolErr('MISSING_SCOPE', 'Requires shopping scope on User AI Key', {
+            required_scope: 'shopping',
+            http_status: 403,
+          });
+        }
+        const limit = Math.min(20, Math.max(1, Math.floor(Number(args.limit) || 20)));
+        const slugFilter = scopedSeller ? scopedSeller.slug : String(args.seller_slug || '').trim().toLowerCase();
+
+        const shopConds = [
+          'sv.is_active = 1',
+          'sv.is_public = 1',
+          "UPPER(sv.admin_status) = 'APPROVED'",
+          's.deleted_at IS NULL',
+          "s.status IN ('ACTIVE', 'TRIAL')",
+          'COALESCE(sv.used_count, 0) < COALESCE(sv.usage_limit, 100)',
+          "(sv.starts_at IS NULL OR sv.starts_at = '' OR datetime(sv.starts_at) <= datetime('now'))",
+          "(sv.expires_at IS NULL OR sv.expires_at = '' OR datetime(sv.expires_at) > datetime('now'))",
+        ];
+        const shopBinds: any[] = [];
+        if (scopedSeller) {
+          shopConds.push('sv.seller_id = ?');
+          shopBinds.push(scopedSeller.id);
+        } else if (slugFilter) {
+          shopConds.push('LOWER(s.slug) = LOWER(?)');
+          shopBinds.push(slugFilter);
+        }
+
+        const shopRes = await db
+          .prepare(
+            `SELECT sv.id, sv.seller_id, s.slug AS seller_slug, s.name AS seller_name,
+                    sv.code, sv.title, sv.discount_type, sv.discount_value,
+                    sv.max_discount_core, sv.min_order_core, sv.usage_limit, sv.used_count,
+                    sv.scope_mode, sv.starts_at, sv.expires_at
+             FROM seller_vouchers sv
+             INNER JOIN sellers s ON s.id = sv.seller_id
+             WHERE ${shopConds.join(' AND ')}
+             ORDER BY sv.is_featured_on_mall DESC, sv.discount_value DESC, sv.created_at DESC
+             LIMIT ?`
+          )
+          .bind(...shopBinds, limit)
+          .all<any>()
+          .catch(() => ({ results: [] as any[] }));
+
+        const platRes = await db
+          .prepare(
+            `SELECT id, code, title, voucher_type, discount_type, discount_value,
+                    min_order_amount, max_discount_amount, usage_limit, usage_count,
+                    scope_type, target_category, start_date, end_date, badge_text
+             FROM vouchers
+             WHERE is_active = 1
+               AND COALESCE(usage_count, 0) < COALESCE(usage_limit, 1000)
+               AND (start_date IS NULL OR start_date = '' OR datetime(start_date) <= datetime('now'))
+               AND (end_date IS NULL OR end_date = '' OR datetime(end_date) > datetime('now'))
+             ORDER BY discount_value DESC, created_at DESC
+             LIMIT ?`
+          )
+          .bind(limit)
+          .all<any>()
+          .catch(() => ({ results: [] as any[] }));
+
+        const shopVouchers = (shopRes.results || []).map((v: any) => ({
+          id: v.id,
+          seller_id: v.seller_id,
+          seller_slug: v.seller_slug,
+          seller_name: scopedSeller ? sanitizeUntrustedAgentField(v.seller_name, 100) : v.seller_name,
+          code: v.code,
+          title: scopedSeller ? sanitizeUntrustedAgentField(v.title, 120) : v.title,
+          discount_type: v.discount_type,
+          discount_value: Number(v.discount_value || 0),
+          max_discount_core: v.max_discount_core !== null && v.max_discount_core !== undefined ? Number(v.max_discount_core) : null,
+          min_order_core: Number(v.min_order_core || 0),
+          remaining_uses: Math.max(0, Number(v.usage_limit || 0) - Number(v.used_count || 0)),
+          scope_mode: v.scope_mode || 'ALL_SHOP',
+          expires_at: v.expires_at || null,
+        }));
+
+        const platformVouchers = (platRes.results || []).map((v: any) => ({
+          id: v.id,
+          code: v.code,
+          title: v.title || v.code,
+          voucher_type: v.voucher_type,
+          discount_type: v.discount_type,
+          discount_value: Number(v.discount_value || 0),
+          min_order_amount: Number(v.min_order_amount || 0),
+          max_discount_amount:
+            v.max_discount_amount !== null && v.max_discount_amount !== undefined ? Number(v.max_discount_amount) : null,
+          remaining_uses: Math.max(0, Number(v.usage_limit || 0) - Number(v.usage_count || 0)),
+          scope_type: v.scope_type || 'digital_only',
+          end_date: v.end_date || null,
+          badge_text: v.badge_text || null,
+        }));
+
+        return {
+          sandbox,
+          shop_vouchers: shopVouchers,
+          platform_vouchers: platformVouchers,
+          total_count: shopVouchers.length + platformVouchers.length,
+        };
+      }
+
       return toolErr('UNKNOWN_TOOL', `Unsupported tool: ${toolName}`);
+    },
+    {
+      prompts: BUYER_MCP_PROMPTS,
+      resolvePrompt: resolveBuyerMcpPrompt,
+      callableAliasNames: BUYER_MCP_HIDDEN_ALIAS_NAMES,
     }
   );
 }

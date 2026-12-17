@@ -652,7 +652,11 @@
     "modalReadyMcpHint": "The MCP config below already includes your live key and unique device ID — paste (Ctrl+V) into your AI client to run immediately!",
     "modalShowJsonPreview": "Preview live MCP JSON",
     "modalHideJsonPreview": "Hide JSON preview",
-    "quickCreateDoneToast": "Created key & copied ready-to-paste MCP config!"
+    "quickCreateDoneToast": "Created key & copied ready-to-paste MCP config!",
+    "testPingBtn": "Test Ping",
+    "testPingBusy": "Pinging...",
+    "testPingOk": "MCP OK ({ms}ms)",
+    "testPingFailed": "Ping failed: {reason}"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR Global",
@@ -1339,5 +1343,37 @@
     "toastApproved": "Candidate approved and published via MCP bridge.",
     "toastRejected": "Candidate skipped.",
     "toastDecisionFailed": "Failed to process candidate decision."
+  },
+  "sellerEventWebhook": {
+    "title": "Outbound Event Webhooks",
+    "subtitle": "Push signed HMAC-SHA256 real-time events to your HTTPS (port 443) automation server or n8n workflow.",
+    "urlLabel": "Target HTTPS URL (port 443 only)",
+    "urlPlaceholder": "https://hooks.yourdomain.com/mall-events",
+    "eventsLabel": "Subscribed Events",
+    "eventOrderPaid": "Order Paid (order.paid)",
+    "eventOrderDisputed": "Order Disputed (order.disputed)",
+    "eventStockLow": "Low Stock <= 3 (stock.low)",
+    "eventMessageReceived": "Buyer Message (message.received)",
+    "activeLabel": "Webhook active",
+    "saveBtn": "Save Webhook",
+    "savingBtn": "Saving...",
+    "testBtn": "Send Test Event",
+    "testingBtn": "Sending...",
+    "rotateBtn": "Rotate Signing Secret",
+    "deleteBtn": "Remove",
+    "deleteConfirm": "Remove your outbound event webhook configuration?",
+    "secretOnceTitle": "Signing Secret (Shown Once)",
+    "secretOnceDesc": "Copy this secret now to verify the X-Mall-Signature (sha256=...) header on incoming webhooks.",
+    "copySecretBtn": "Copy Secret",
+    "copiedBtn": "Copied!",
+    "secretPrefixLabel": "Active Secret Prefix",
+    "circuitOpenBadge": "Circuit Open (Paused 15m after 5 failures)",
+    "logsTitle": "Last 10 Delivery Logs",
+    "noLogs": "No webhook deliveries recorded yet.",
+    "savedMsg": "Outbound event webhook saved.",
+    "deletedMsg": "Outbound event webhook removed.",
+    "testSuccessMsg": "Test event delivered (HTTP {status} in {ms}ms).",
+    "testFailMsg": "Test event failed ({error}).",
+    "selectEventErr": "Select at least one event to subscribe."
   }
 }

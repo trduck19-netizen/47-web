@@ -261,6 +261,40 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       throw batchErr;
     }
 
+    try {
+      const { enqueueSellerEventWebhook } = await import('../../../services/seller_event_webhook_service');
+      enqueueSellerEventWebhook({
+        db: env.DB,
+        env: env as any,
+        ctx: context as any,
+        sellerId: String(order.seller_id),
+        eventType: 'order.disputed',
+        data: {
+          dispute_id: disputeId,
+          order_id: orderId,
+          order_code: order.order_code || null,
+          reason,
+          sla_deadline_at: slaDeadlineIso,
+        },
+      });
+      if (supplierDisputeId && order.supplier_seller_id) {
+        enqueueSellerEventWebhook({
+          db: env.DB,
+          env: env as any,
+          ctx: context as any,
+          sellerId: String(order.supplier_seller_id),
+          eventType: 'order.disputed',
+          data: {
+            dispute_id: supplierDisputeId,
+            order_id: orderId,
+            order_code: order.order_code || null,
+            reason,
+            sla_deadline_at: slaDeadlineIso,
+          },
+        });
+      }
+    } catch {}
+
     return new Response(
       JSON.stringify({
         success: true,

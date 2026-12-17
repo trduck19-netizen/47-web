@@ -652,7 +652,11 @@
     "modalReadyMcpHint": "Cấu hình MCP bên dưới đã lắp sẵn khóa thật & mã thiết bị duy nhất — dán (Ctrl+V) vào AI là chạy ngay!",
     "modalShowJsonPreview": "Xem trước MCP JSON thật",
     "modalHideJsonPreview": "Ẩn xem trước JSON",
-    "quickCreateDoneToast": "Đã tạo khóa & sao chép sẵn cấu hình MCP hoàn chỉnh!"
+    "quickCreateDoneToast": "Đã tạo khóa & sao chép sẵn cấu hình MCP hoàn chỉnh!",
+    "testPingBtn": "Thử Ping",
+    "testPingBusy": "Đang ping...",
+    "testPingOk": "MCP OK ({ms}ms)",
+    "testPingFailed": "Ping lỗi: {reason}"
   },
   "sellerUniversalQr": {
     "tabLabel": "Universal QR Quốc Tế",
@@ -1339,5 +1343,37 @@
     "toastApproved": "Đã duyệt và đăng sản phẩm lên gian hàng qua MCP.",
     "toastRejected": "Đã bỏ qua ứng viên nguồn hàng.",
     "toastDecisionFailed": "Không thể xử lý ứng viên nguồn hàng."
+  },
+  "sellerEventWebhook": {
+    "title": "Webhook Sự Kiện Đẩy Ra (Outbound Events)",
+    "subtitle": "Đẩy sự kiện thời gian thực ký HMAC-SHA256 tới máy chủ HTTPS (cổng 443) hoặc n8n của shop.",
+    "urlLabel": "URL HTTPS đích (chỉ cổng 443)",
+    "urlPlaceholder": "https://hooks.yourdomain.com/mall-events",
+    "eventsLabel": "Sự kiện đăng ký",
+    "eventOrderPaid": "Đơn đã thanh toán (order.paid)",
+    "eventOrderDisputed": "Đơn bị khiếu nại (order.disputed)",
+    "eventStockLow": "Tồn kho thấp <= 3 (stock.low)",
+    "eventMessageReceived": "Tin nhắn khách mới (message.received)",
+    "activeLabel": "Bật gửi Webhook",
+    "saveBtn": "Lưu Webhook",
+    "savingBtn": "Đang lưu...",
+    "testBtn": "Gửi Thử",
+    "testingBtn": "Đang gửi...",
+    "rotateBtn": "Đổi Khóa Ký",
+    "deleteBtn": "Gỡ Webhook",
+    "deleteConfirm": "Xác nhận gỡ bỏ cấu hình webhook sự kiện?",
+    "secretOnceTitle": "Khóa Ký HMAC (Hiển Thị 1 Lần)",
+    "secretOnceDesc": "Hãy sao chép ngay để xác thực header X-Mall-Signature (sha256=...) phía máy chủ nhận.",
+    "copySecretBtn": "Chép Khóa",
+    "copiedBtn": "Đã chép!",
+    "secretPrefixLabel": "Tiền tố khóa đang dùng",
+    "circuitOpenBadge": "Đã ngắt mạch (Tạm dừng 15p sau 5 lần lỗi)",
+    "logsTitle": "10 Lần Gửi Gần Nhất",
+    "noLogs": "Chưa có lịch sử gửi webhook nào.",
+    "savedMsg": "Đã lưu cấu hình webhook sự kiện.",
+    "deletedMsg": "Đã gỡ webhook sự kiện.",
+    "testSuccessMsg": "Gửi thử thành công (HTTP {status} trong {ms}ms).",
+    "testFailMsg": "Gửi thử thất bại ({error}).",
+    "selectEventErr": "Vui lòng chọn ít nhất 1 sự kiện."
   }
 }
