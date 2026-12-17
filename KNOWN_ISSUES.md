@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-451 → ISSUE-434)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-452 → ISSUE-434)
+
+### ISSUE-452: Xóa 4 Đợt Tin Tức Game & Giftcode Cũ (`4a5faa09`, Mục 626, Suite `#123`) — Thứ Tự Chốt D1 `wcg_admin_giveaways_v4='[]'` Sau Khi Triển Khai Worker Mới, Miễn Trừ Icon Thương Mại `EXEMPT_COMMERCIAL_ICON_SLUGS` & Bảo Toàn `/api/events/schedule` (17/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Chống Worker cũ ghi hồi `wcg_admin_giveaways_v4` khi dọn D1 trước lúc deploy*: Khi làm rỗng `src/data/giveaways.json = []` ở code mới nhưng chạy `UPDATE system_settings SET value = '[]' WHERE key = 'wcg_admin_giveaways_v4'` trên D1 live **trước** khi deploy bản mới lên Cloudflare Pages, bản Worker cũ đang chạy vẫn mang `fallbackGiveawaysData` (`32` chiến dịch cũ) sẽ tự động ghi hồi lại `25.8 KB` vào `wcg_admin_giveaways_v4` (`updated_at` ngay trước giờ deploy). **Quy chuẩn bắt buộc**: Luôn chạy chốt niêm phong D1 (`UPDATE system_settings SET value = '[]'`) + tăng `wcg_catalog_epoch_v1` **SAU** khi bản Worker mới đã lên live (`X-Build-Id` khớp), rồi xác minh `/api/sync-lite` trả `giveaways.length === 0`.
+  2. *Danh sách miễn trừ icon thương mại & bảo toàn bộ lịch giao diện lễ hội (`legacy_gate_service.ts`)*: Các sản phẩm thương mại thật trên sàn có thể tham chiếu tới tệp biểu tượng cũ (`hiep-khach-hanh`, `shadow-fight-4-arena-vtc-game`, `physical-default`) nên phải giữ chúng trong `EXEMPT_COMMERCIAL_ICON_SLUGS` (`200 OK`) trong khi mọi `/game_icons/*` chết khác trả `410 Gone`; đồng thời mọi bộ lọc chặn `/api/events*` PHẢI đặt ngoại lệ rõ cho `/api/events/schedule` (`EventSchedulerModule`, trả `403` unauth / `200` admin, tuyệt đối không `410`), và mọi nhánh ghi/crawler đã ngưng PHẢI giữ thứ tự Auth-First (`401` trước `410`).
 
 ### ISSUE-451: Đồng Bộ 9 Commit Cloud (`35c28bcf`) & Vá Lỗi `wrangler d1 execute --remote --file=` Mất Dòng `SELECT`/`PRAGMA` Chặn Deploy D1/Pages Trên CI & Local (`verify-and-apply-d1-migrations.mjs`, Mục 625) (17/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

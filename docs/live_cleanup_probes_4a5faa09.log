@@ -1,0 +1,38 @@
+=== LIVE CLEANUP PROBES (4a5faa09) — 2026-12-17T06:23:30.539Z ===
+[PASS] Shop /api/health + X-Build-Id — status=200 X-Build-Id=4a5faa09 attempt=1
+[PASS] Admin /api/health + X-Build-Id — status=200 X-Build-Id=4a5faa09 attempt=1
+[PASS] 410 Gone /api/news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /api/news/test-article — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /api/events — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /api/events/ev_123 — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /api/games — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /api/codes/today — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /tin-tuc — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /vi/tin-tuc — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /en/news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /zh/news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /th/news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /lo/news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /ru/news — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /events — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /su-kien — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /vi/su-kien — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /en/events — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /upcoming — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /sap-ra-mat — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /a-z — status=410 x-robots-tag=noindex, nofollow
+[PASS] 410 Gone /game_icons/genshin-impact.webp — status=410 x-robots-tag=noindex, nofollow
+[PASS] Auth-First 401/403 POST /api/news — status=401
+[PASS] Auth-First 401/403 POST /api/crawl-article — status=401
+[PASS] Auth-First 401/403 POST /api/crawler/ingest-codes — status=401
+[PASS] Auth-First 401/403 POST /api/code-reports — status=401
+[PASS] Preserved /api/events/schedule (!= 410) — status=403
+[PASS] Preserved icon 200 /game_icons/physical-default.webp — status=200 content-type=image/webp
+[PASS] Preserved icon 200 /game_icons/hiep-khach-hanh.webp — status=200 content-type=image/webp
+[PASS] Preserved icon 200 /game_icons/shadow-fight-4-arena-vtc-game.webp — status=200 content-type=image/webp
+[PASS] Commerce-only /sitemap.xml — status=200 urls=77 hasForbidden=false
+[PASS] /api/sync-lite zero legacy + Option A giveaways=0 + commercial products > 0 — status=200 payloadKiB=19.37 games=0 upcoming=0 events=0 news=0 giveaways=0 storeProducts=3
+[PASS] Pine Game Store /gian-hang/pine-game-store 200 OK — status=200 bytes=16321
+[PASS] Preserved /giveaways (Lucky Wheel + commercial framework) 200 OK — status=200
+=== SUMMARY: passed=36 failed=0 total=36 ===

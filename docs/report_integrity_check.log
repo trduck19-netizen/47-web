@@ -2,8 +2,8 @@
 > universal-commerce-platform@1.0.0 check:report-integrity
 > node scripts/check-release-report-integrity.mjs
 
-[Report Integrity Gate] PASS {"coldReviewsChecked":16,"reportFilesChecked":108,"liveProbeClaimsChecked":28}
+[Report Integrity Gate] PASS {"coldReviewsChecked":16,"reportFilesChecked":113,"liveProbeClaimsChecked":25}
 
 ---
-VERIFIED_SHA=2b967c6c DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-16T17:23:26.678Z FINISHED_AT=2026-12-16T17:23:27.327Z
+VERIFIED_SHA=4a5faa09 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T06:11:51.921Z FINISHED_AT=2026-12-17T06:11:53.473Z
 REPORT_INTEGRITY_EXIT=0

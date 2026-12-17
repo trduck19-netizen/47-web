@@ -1,0 +1,22 @@
+=== HEADLESS CHROME CDP VISUAL QA (4a5faa09) — 2026-12-17T06:27:52.897Z ===
+Method: Headless Chrome DevTools Protocol (fallback per GEMINI.md §1 because Chrome DevTools MCP server is not connected in this session)
+[PASS] Desktop 1366x768 Storefront /vi/ [WebP <= 350 KB] — shot=home_vi_desktop.webp (74.4 KB)
+[PASS] Desktop 1366x768 Storefront /vi/ — lang=vi path=/vi/ bodyLen=3506 overflowPx=0 imgs=6 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=home_vi_desktop.webp (74.4 KB)
+[PASS] Desktop 1366x768 Storefront /vi/ [F5 Reload Persistence] — pathname=/vi/ lang=vi bodyLen=3296 overflowPx=0 brokenImgs=0 consoleErr=0 badReq=0
+[PASS] Desktop 1366x768 Storefront /en/ [WebP <= 350 KB] — shot=home_en_desktop.webp (72.7 KB)
+[PASS] Desktop 1366x768 Storefront /en/ — lang=en path=/ bodyLen=3476 overflowPx=0 imgs=6 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=home_en_desktop.webp (72.7 KB)
+[PASS] Desktop 1366x768 Storefront /en/ [LanguageSelector Click + F5 Reload Persistence] — switched={"ok":true,"lang":"en","path":"/"} afterF5_path=/ lang=en bodyLen=3266 overflowPx=0 brokenImgs=0 consoleErr=0 badReq=0
+[PASS] Desktop 1366x768 /vi/giveaways (Lucky Wheel & Option A 0 old game campaigns) [WebP <= 350 KB] — shot=giveaways_desktop.webp (45.7 KB)
+[PASS] Desktop 1366x768 /vi/giveaways (Lucky Wheel & Option A 0 old game campaigns) — lang=vi path=/vi/giveaways bodyLen=2124 overflowPx=0 imgs=2 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=true consoleErr=0 pageErr=0 badReq=0 shot=giveaways_desktop.webp (45.7 KB)
+[PASS] Desktop 1366x768 /vi/gian-hang/pine-game-store [WebP <= 350 KB] — shot=pine_store_desktop.webp (51.7 KB)
+[PASS] Desktop 1366x768 /vi/gian-hang/pine-game-store — lang=vi path=/vi/gian-hang/pine-game-store bodyLen=2205 overflowPx=0 imgs=2 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=pine_store_desktop.webp (51.7 KB)
+[PASS] Desktop 1366x768 Admin Console [WebP <= 350 KB] — shot=admin_desktop.webp (19.2 KB)
+[PASS] Desktop 1366x768 Admin Console — lang=en path=/admin bodyLen=284 overflowPx=0 imgs=0 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=admin_desktop.webp (19.2 KB)
+[PASS] Desktop 1366x768 Admin Console [F5 Reload Persistence] — pathname=/admin lang=en bodyLen=284 overflowPx=0 brokenImgs=0 consoleErr=0 badReq=0
+[PASS] Mobile 390x844 Storefront /vi/ [WebP <= 350 KB] — shot=home_vi_mobile.webp (42.7 KB)
+[PASS] Mobile 390x844 Storefront /vi/ — lang=vi path=/vi/ bodyLen=3159 overflowPx=0 imgs=6 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=home_vi_mobile.webp (42.7 KB)
+[PASS] Mobile 390x844 Storefront /en/ [WebP <= 350 KB] — shot=home_en_mobile.webp (39.7 KB)
+[PASS] Mobile 390x844 Storefront /en/ — lang=en path=/ bodyLen=3108 overflowPx=0 imgs=6 brokenImgs=0 glyphs=0 legacyNav=0 luckyWheel=false consoleErr=0 pageErr=0 badReq=0 shot=home_en_mobile.webp (39.7 KB)
+[PASS] Interactive Store Category Filter (/vi/store) — clicked="Tất Cả (3 gói)" overflowPx=0 pageErr=0 badReq=0
+SCREENSHOTS_JSON=[{"name":"home_vi_desktop.webp","bytes":76174,"kb":74.4},{"name":"home_en_desktop.webp","bytes":74490,"kb":72.7},{"name":"giveaways_desktop.webp","bytes":46776,"kb":45.7},{"name":"pine_store_desktop.webp","bytes":52890,"kb":51.7},{"name":"admin_desktop.webp","bytes":19628,"kb":19.2},{"name":"home_vi_mobile.webp","bytes":43708,"kb":42.7},{"name":"home_en_mobile.webp","bytes":40618,"kb":39.7}]
+=== SUMMARY: passed=18 failed=0 total=18 ===
