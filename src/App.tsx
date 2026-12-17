@@ -93,11 +93,6 @@ const ADMIN_HASH_PREFIXES = [
   '#/admin',
   '#/dashboard',
   '#/brand-identity',
-  '#/games',
-  '#/news',
-  '#/free-codes',
-  '#/giftcodes',
-  '#/crawler',
   '#/marketing',
   '#/floating-notification',
   '#/growth',
@@ -138,17 +133,12 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   if (path === '/messages' || path.startsWith('/messages/') || hash === '#messages' || hash.startsWith('#/messages')) return 'messages';
   if (path === '/peer-market' || path.startsWith('/peer-market/') || hash === '#peer-market' || hash.startsWith('#/peer-market')) return 'peer-market';
   if (hash.includes('gian-hang') || path.startsWith('/gian-hang/')) return 'store-detail';
-  if (hash.includes('ma-hom-nay') || hash.includes('today') || path === '/ma-hom-nay' || path.startsWith('/ma-hom-nay/')) return 'today-codes';
-  if (hash.includes('su-kien') || hash.includes('events') || path === '/su-kien' || path.startsWith('/su-kien/') || path === '/events' || path.startsWith('/events/')) return 'events';
-  if (hash.includes('news') || hash.includes('tintuc') || hash.includes('tin-tuc') || path === '/news' || path.startsWith('/news/') || path === '/tin-tuc' || path.startsWith('/tin-tuc/')) return 'news';
   if (hash.includes('giveaways') || hash.includes('gw=') || hash.includes('giveaway=') || path === '/giveaways' || path.startsWith('/giveaways/') || path === '/giveaway' || path.startsWith('/giveaway/')) return 'giveaways';
   if (hash.includes('store') || hash.includes('product=') || hash.includes('prod=') || path === '/store' || path.startsWith('/store/')) return 'store';
   if (hash.includes('utilities') || hash.includes('tien-ich') || hash.includes('utility=') || hash.includes('ut=') || path === '/utilities' || path.startsWith('/utilities/') || path === '/tien-ich' || path.startsWith('/tien-ich/')) return 'utilities';
   if (hash.includes('missions') || hash.includes('nhiem-vu') || path === '/missions' || path.startsWith('/missions/') || path === '/nhiem-vu' || path.startsWith('/nhiem-vu/')) return 'missions';
   if (hash.includes('telegram') || path === '/telegram' || path.startsWith('/telegram/')) return 'telegram';
   if (path === '/tai-khoan' || path.startsWith('/tai-khoan/') || path === '/account' || path.startsWith('/account/')) return 'account';
-  if (path === '/a-z' || path.startsWith('/a-z/') || path === '/muc-luc-a-z' || path.startsWith('/muc-luc-a-z/')) return 'a-z';
-  if (path === '/sap-ra-mat' || path.startsWith('/sap-ra-mat/') || path === '/upcoming' || path.startsWith('/upcoming/')) return 'upcoming';
   if (
     path === '/dieu-khoan' || path.startsWith('/dieu-khoan/') ||
     path === '/terms' || path.startsWith('/terms/') ||
@@ -245,7 +235,7 @@ export const App: React.FC = () => {
   const [currentStoreSlug, setCurrentStoreSlug] = useState<string>(() =>
     typeof window !== 'undefined' ? extractStoreSlugFromUrl(window.location.pathname) : ''
   );
-  const [initialNewsSlug, setInitialNewsSlug] = useState<string | null>(() =>
+  const [_initialNewsSlug, setInitialNewsSlug] = useState<string | null>(() =>
     typeof window !== 'undefined' ? extractNewsSlugFromUrl(window.location.pathname, window.location.hash) : null
   );
   const [initialGiveawayId, setInitialGiveawayId] = useState<string | null>(() =>
@@ -268,9 +258,7 @@ export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => dataService.getCurrentUser());
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [bookmarkedGamesList, setBookmarkedGamesList] = useState<GameItem[]>([]);
-  const [upcomingGames, setUpcomingGames] = useState<UpcomingGame[]>(() => dataService.getUpcomingGamesSync());
-  const [isAllUpcomingModalOpen, setIsAllUpcomingModalOpen] = useState(false);
-  const [selectedUpcomingSlug, setSelectedUpcomingSlug] = useState<string | null>(null);
+  const [upcomingGames, setUpcomingGames] = useState<UpcomingGame[]>([]);
 
   // Modals & Drawers
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
@@ -286,7 +274,6 @@ export const App: React.FC = () => {
 
   const [isBookmarkDrawerOpen, setIsBookmarkDrawerOpen] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
-  const [isPlaygroundModalOpen, setIsPlaygroundModalOpen] = useState(false);
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
   const [isInitialLoadDone, setIsInitialLoadDone] = useState(false);
   const [isGrowthCenterOpen, setIsGrowthCenterOpen] = useState(false);
@@ -367,7 +354,6 @@ export const App: React.FC = () => {
   }, [language]);
 
   // Centralized LIFO Escape fallbacks ONLY for modals/drawers that do NOT self-register Escape handling.
-  useModalEscape(isPlaygroundModalOpen, () => setIsPlaygroundModalOpen(false));
   useModalEscape(isWalletModalOpen && platformWalletEnabled, () => setIsWalletModalOpen(false));
   useModalEscape(isQuickChatOpen, () => setIsQuickChatOpen(false));
 
@@ -382,9 +368,6 @@ export const App: React.FC = () => {
     const handleCloseStorefrontModals = () => {
       setIsEmailModalOpen(false);
       setIsDownloadModalOpen(false);
-      setIsAllUpcomingModalOpen(false);
-      setSelectedUpcomingSlug(null);
-      setIsPlaygroundModalOpen(false);
       setIsGrowthCenterOpen(false);
       setIsBookmarkDrawerOpen(false);
       setIsSubmitModalOpen(false);
@@ -1026,9 +1009,7 @@ export const App: React.FC = () => {
           path={
             mallSubView === 'store-detail' && currentStoreSlug
               ? `/gian-hang/${currentStoreSlug}`
-              : mallSubView === 'news' && initialNewsSlug
-                ? `/news/${encodeURIComponent(initialNewsSlug)}`
-                : getPathForMallSubView(mallSubView)
+              : getPathForMallSubView(mallSubView)
           }
         />
 
@@ -1038,32 +1019,14 @@ export const App: React.FC = () => {
               key={`mall-locale-${localeRenderNonce}`}
               allGames={dataService.getGames().length > 0 ? dataService.getGames() : allGamesList}
               storeProducts={dataService.getStoreProducts()}
-              upcomingGames={dataService.getAllUpcomingGamesRawSync ? dataService.getAllUpcomingGamesRawSync() : upcomingGames}
+              upcomingGames={upcomingGames}
               controlledSubView={mallSubView}
               controlledStoreCategory={storeCategoryFilter}
               currentStoreSlug={currentStoreSlug}
-              initialNewsSlug={initialNewsSlug}
               initialGiveawayId={initialGiveawayId}
               selectedUtilityId={selectedUtilityId}
               initialMissionId={initialMissionId}
               onSubViewChange={handleSelectMallView}
-              onSelectNewsSlug={(slug: string) => {
-                popStateSeqRef.current += 1;
-                const cleanSlug = String(slug || '').trim();
-                if (!cleanSlug) {
-                  handleSelectMallView('news', { newsSlug: null });
-                  return;
-                }
-                setSelectedProduct(null);
-                setSimilarSourceProduct(null);
-                setInitialNewsSlug(cleanSlug);
-                setCurrentTab('mall');
-                setMallSubView('news');
-                const targetPath = withLangPrefix(`/news/${encodeURIComponent(cleanSlug)}`, language);
-                if (window.location.pathname !== targetPath || window.location.hash) {
-                  window.history.pushState(null, '', targetPath);
-                }
-              }}
               onStoreCategoryChange={(cat: string) => setStoreCategoryFilter(cat || 'all')}
               onClearInitialGiveawayId={() => setInitialGiveawayId(null)}
               onClearSelectedUtility={() => setSelectedUtilityId(null)}
@@ -1134,7 +1097,6 @@ export const App: React.FC = () => {
                 setGrowthInitialTab('wheel');
                 setIsGrowthCenterOpen(true);
               }}
-              onOpenUpcoming={() => setIsAllUpcomingModalOpen(true)}
               onOpenDownloadApp={() => setIsDownloadModalOpen(true)}
               onOpenEmailModal={() => setIsEmailModalOpen(true)}
               onOpenReceivedCodes={(initialTab = 'marketplace') => handleOpenReceivedCodes(initialTab as ReceivedCodesTab)}
@@ -1270,14 +1232,6 @@ export const App: React.FC = () => {
         onCloseSubmitModal={() => setIsSubmitModalOpen(false)}
         isBookmarkDrawerOpen={isBookmarkDrawerOpen}
         onCloseBookmarkDrawer={() => setIsBookmarkDrawerOpen(false)}
-        isAllUpcomingModalOpen={isAllUpcomingModalOpen}
-        onCloseAllUpcomingModal={() => {
-          setIsAllUpcomingModalOpen(false);
-          setSelectedUpcomingSlug(null);
-        }}
-        selectedUpcomingSlug={selectedUpcomingSlug}
-        isPlaygroundModalOpen={isPlaygroundModalOpen}
-        onClosePlaygroundModal={() => setIsPlaygroundModalOpen(false)}
         isGrowthCenterOpen={isGrowthCenterOpen}
         onCloseGrowthCenter={() => setIsGrowthCenterOpen(false)}
         growthInitialTab={growthInitialTab}

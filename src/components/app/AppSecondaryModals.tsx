@@ -20,12 +20,6 @@ const SubmitCodeModal = lazyWithRetry(() =>
 const BookmarkDrawer = lazyWithRetry(() =>
   import('../BookmarkDrawer').then((m) => ({ default: m.BookmarkDrawer }))
 );
-const AllUpcomingGamesModal = lazyWithRetry(() =>
-  import('../AllUpcomingGamesModal').then((m) => ({ default: m.AllUpcomingGamesModal }))
-);
-const CodePlaygroundModal = lazyWithRetry(() =>
-  import('../CodePlaygroundModal').then((m) => ({ default: m.CodePlaygroundModal }))
-);
 const GrowthCenterModal = lazyWithRetry(() =>
   import('../GrowthCenterModal').then((m) => ({ default: m.GrowthCenterModal }))
 );
@@ -125,13 +119,6 @@ export interface AppSecondaryModalsProps {
   isBookmarkDrawerOpen: boolean;
   onCloseBookmarkDrawer: () => void;
 
-  isAllUpcomingModalOpen: boolean;
-  onCloseAllUpcomingModal: () => void;
-  selectedUpcomingSlug: string | null;
-
-  isPlaygroundModalOpen: boolean;
-  onClosePlaygroundModal: () => void;
-
   isGrowthCenterOpen: boolean;
   onCloseGrowthCenter: () => void;
   growthInitialTab: 'wheel' | 'welcome' | 'referral' | 'checkin' | 'leaderboard';
@@ -222,11 +209,6 @@ export const AppSecondaryModals: React.FC<AppSecondaryModalsProps> = ({
   onCloseSubmitModal,
   isBookmarkDrawerOpen,
   onCloseBookmarkDrawer,
-  isAllUpcomingModalOpen,
-  onCloseAllUpcomingModal,
-  selectedUpcomingSlug,
-  isPlaygroundModalOpen,
-  onClosePlaygroundModal,
   isGrowthCenterOpen,
   onCloseGrowthCenter,
   growthInitialTab,
@@ -314,31 +296,6 @@ export const AppSecondaryModals: React.FC<AppSecondaryModalsProps> = ({
             onFilterStoreByGame(game.slug || game.id);
           }}
           onClearAll={onClearAllBookmarks}
-        />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <AllUpcomingGamesModal
-          isOpen={isAllUpcomingModalOpen}
-          onClose={onCloseAllUpcomingModal}
-          upcomingGames={upcomingGames}
-          bookmarkedSlugs={bookmarks}
-          onToggleBookmark={onToggleBookmark}
-          onShowToast={onShowToast}
-          initialSelectedSlug={selectedUpcomingSlug}
-        />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <CodePlaygroundModal
-          isOpen={isPlaygroundModalOpen}
-          onClose={onClosePlaygroundModal}
-          games={allGamesList}
-          onSelectGame={(game: GameItem) => {
-            onClosePlaygroundModal();
-            onFilterStoreByGame(game.slug || game.id);
-          }}
-          onShowToast={onShowToast}
         />
       </Suspense>
 

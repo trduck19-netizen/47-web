@@ -20,19 +20,14 @@ import { setActiveBrandIdentity, getActiveBrandIdentity } from '../utils/brandRu
 import { isSellerPortalPathname } from '../components/seller/sellerPortalTheme';
 import { syncLitePollerGate, balancePollerGate } from '../utils/pollerBackoff';
 import { broadcastCrossTabEvent } from '../utils/crossTabSync';
-import { DEFAULT_UPCOMING_GAMES } from '../types/game';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../data/industryPresets';
 import { getIndustryPresetProducts, INDUSTRY_PRESET_PRODUCTS } from '../data/industryPresetProducts';
-import { getUpcomingGameIconUrl } from '../utils/upcomingGameIconUtils';
-import { calculateEffectiveOrder } from '../utils/upcomingGameGrowthUtils';
 import { smartVietnameseMatch, calculateGameSearchScore, matchGameSearch } from '../utils/textUtils';
 import { isCodeExpired, parseExpirationDate } from '../utils/codeUtils';
 import { resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../utils/safeImageUrl';
 
 import { DEFAULT_STORE_PRODUCTS, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../data/seedData';
 import { marketingService } from './marketingService';
-import { newsService } from './newsService';
-import { gameEventService } from './gameEventService';
 import {
   FloatingNotificationConfig,
   DEFAULT_FLOATING_NOTIFICATION,
@@ -73,26 +68,6 @@ interface RawGame {
   is_active?: number | boolean;
 }
 
-interface RawCodeItem {
-  id?: string;
-  gameId?: string;
-  gameSlug?: string;
-  game_slug?: string;
-  slug?: string;
-  code?: string;
-  codeValue?: string;
-  code_value?: string;
-  gift_code?: string;
-  rewards?: string;
-  description?: string;
-  status?: string;
-  expiresAt?: string;
-  expires_at?: string;
-  expiry?: string;
-  createdAt?: string;
-  created_at?: string;
-}
-
 export function normalizeCategory(rawCategory?: string | null): string {
   if (!rawCategory) return '';
   const trimmed = String(rawCategory).trim();
@@ -131,8 +106,6 @@ class DataService {
   private cachedServerGames: Map<string, GameItem> = new Map();
   private cachedGameFetchTime: Map<string, number> = new Map();
   private listeners: Set<() => void> = new Set();
-  private codesFallbackLoadingPromise: Promise<void> | null = null;
-  private codesFallbackLoaded: boolean = false;
   private logoutEpoch: number = 0;
   private sessionGeneration: number = 0;
 
@@ -671,29 +644,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                   }
                 }
 
-                // Apply Upcoming Games
-                if (json.upcomingGames && Array.isArray(json.upcomingGames) && json.upcomingGames.length > 0) {
-                  try {
-                    localStorage.setItem('pine_cached_upcoming_games_v1', JSON.stringify(json.upcomingGames));
-                    localStorage.setItem('pine_admin_upcoming_games_v1', JSON.stringify(json.upcomingGames));
-                  } catch {}
-                  window.dispatchEvent(new CustomEvent('pine_upcoming_games_updated', { detail: json.upcomingGames }));
-                }
-
-                // Apply Game Events
-                if (json.gameEvents && Array.isArray(json.gameEvents) && json.gameEvents.length > 0) {
-                  try {
-                    gameEventService.syncFromCloudflare(json.gameEvents);
-                  } catch {}
-                }
-
-                // Apply News Articles
-                if (json.newsArticles && Array.isArray(json.newsArticles) && json.newsArticles.length > 0) {
-                  try {
-                    newsService.applyServerSnapshot(json.newsArticles);
-                  } catch {}
-                }
-
                 // Apply Store Products & Categories
                 if (json.storeProducts && Array.isArray(json.storeProducts)) {
                   try {
@@ -745,7 +695,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           await Promise.allSettled([
             this.syncBrandingAndContentOnly(),
             this.syncGiveaways(),
-            newsService.syncFromServer(),
           ]);
           return;
         }
@@ -1202,7 +1151,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                 const newNews = JSON.stringify(finalArticles);
                 if (currentNews !== newNews || json.newsAutoSources || json.newsScheduleConfig) {
                   localStorage.setItem('pine_news_articles_v1', newNews);
-                  newsService.applyServerSnapshot(finalArticles, json.newsAutoSources, json.newsScheduleConfig);
                   window.dispatchEvent(new CustomEvent('pine_news_updated', { detail: finalArticles }));
                 }
               }
@@ -1284,15 +1232,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         } catch {}
       }
 
-      // Dynamically load fallback raw games only if offline/fallback is needed and not cached in localStorage
-      let rawGamesData: any[] = [];
-      const savedGamesCheck = localStorage.getItem('pine_admin_games_v5');
-      if (savedGamesCheck === null) {
-        try {
-          const gamesMod = await import('../data/games188.json');
-          rawGamesData = gamesMod.default || [];
-        } catch {}
-      }
+      // Legacy games188.json fallback retired
+      const rawGamesData: any[] = [];
 
       // Merge custom codes at the top (highest priority) and filter out deleted codes
       const customKeyMap = new Map<string, any>();
@@ -1485,82 +1426,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
   }
 
   public async ensureFallbackCodesLoaded(): Promise<void> {
-    if (this.codesFallbackLoaded) return;
-    if (this.codesFallbackLoadingPromise) return this.codesFallbackLoadingPromise;
-
-    this.codesFallbackLoadingPromise = (async () => {
-      try {
-        let rawCodes: RawCodeItem[] = [];
-        if (typeof window !== 'undefined') {
-          try {
-            const res = await fetch('/data/crawled_codes_188.json');
-            if (res.ok) {
-              const data = await res.json();
-              if (Array.isArray(data)) rawCodes = data as RawCodeItem[];
-            }
-          } catch {}
-        }
-        for (const c of rawCodes) {
-          const slug = c.gameSlug || (c as any).gameId || (c as any).game_slug || (c as any).slug;
-          const codeValue = c.codeValue || (c as any).code_value || (c as any).code || (c as any).gift_code;
-          if (!slug || !codeValue) continue;
-
-          const normalizedCode = codeValue.trim().toUpperCase();
-          const isExp =
-            isCodeExpired(c) ||
-            c.status === 'EXPIRED' ||
-            c.status === 'expired' ||
-            normalizedCode === 'ATNGAY1' ||
-            normalizedCode === 'ATNGAY2';
-
-          const codeItem: GiftCode = {
-            code: codeValue.trim(),
-            rewards: c.rewards || c.description || 'Quà tân thủ & vật phẩm ingame',
-            status: (isExp ? 'expired' : 'active') as 'expired' | 'active',
-            expiry: c.expiresAt || (c as any).expires_at || (c as any).expiry || '',
-            expiresAt: c.expiresAt || (c as any).expires_at || (c as any).expiry || '',
-            expires_at: c.expiresAt || (c as any).expires_at || (c as any).expiry || '',
-            added_at: c.createdAt || (c as any).created_at || new Date().toISOString(),
-          };
-
-          const normSlug = slug.toLowerCase();
-          const list = this.codesMap.get(normSlug) || [];
-          if (!list.some((existing) => existing.code.toUpperCase() === codeItem.code.toUpperCase())) {
-            list.push(codeItem);
-            this.codesMap.set(normSlug, list);
-            if (slug !== normSlug) {
-              this.codesMap.set(slug, list);
-            }
-          }
-
-          if (slug === 'pirate-legends' || slug === 'huyen-thoai-hai-tac' || normSlug === 'pirate-legends' || normSlug === 'huyen-thoai-hai-tac') {
-            const altSlug = normSlug === 'pirate-legends' ? 'huyen-thoai-hai-tac' : 'pirate-legends';
-            const altList = this.codesMap.get(altSlug) || [];
-            if (!altList.some((x) => x.code.toUpperCase() === codeItem.code.toUpperCase())) {
-              altList.push(codeItem);
-              this.codesMap.set(altSlug, altList);
-            }
-          }
-        }
-
-        // Đồng bộ hóa tức thì toàn bộ mảng this.games với mã code vừa nạp
-        for (const game of this.games) {
-          const gameCodes = this.getCodesForGame(game);
-          if (gameCodes && gameCodes.length > 0) {
-            game.codes = gameCodes;
-            game.codes_count = Math.max(gameCodes.length, Number(game.codes_count) || 0);
-          }
-        }
-
-        this.codesFallbackLoaded = true;
-      } catch (err) {
-        console.warn('[dataService] Fallback codes load error:', err);
-      } finally {
-        this.codesFallbackLoadingPromise = null;
-      }
-    })();
-
-    return this.codesFallbackLoadingPromise;
+    return;
   }
 
   async init(): Promise<void> {
@@ -2092,189 +1958,21 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     };
   }
 
-  // --- UPCOMING GAMES SYSTEM ---
-  /**
-   * Retrieves upcoming games from Serverless API / LocalStorage / Fallback
-   * Only returns approved games (excludes pending moderation queue) and sorts by admin display order.
-   * Games released > 24 hours ago are automatically rolled over into the catalog below.
-   */
+  // --- UPCOMING GAMES SYSTEM (RETIRED) ---
   async getUpcomingGames(): Promise<UpcomingGame[]> {
-    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-
-    const sortAndFilter = (list: any[]): UpcomingGame[] => {
-      // 1. Tự động chuyển các game đã mở server > 24h xuống catalog bên dưới
-      list.forEach((g) => {
-        if (!g || !g.slug || !g.releaseDate) return;
-        const target = new Date(g.releaseDate).getTime();
-        if (!isNaN(target) && target <= now && (now - target) > ONE_DAY_MS) {
-          const slugLower = g.slug.toLowerCase();
-          const exists = this.games.some((gm) => (gm.slug || '').toLowerCase() === slugLower || (gm.id || '').toLowerCase() === slugLower);
-          if (!exists) {
-            const mappedCodes = this.getCodesForGame({ slug: g.slug, name: g.name });
-            const expected = (g.expectedCodes || []).map((c: any) => ({
-              code: typeof c === 'string' ? c.toUpperCase() : (c?.code || '').toUpperCase(),
-              rewards: (typeof c === 'object' && c?.rewards) || 'Thưởng của NPH',
-              status: 'active' as const,
-              expiry: (typeof c === 'object' && (c?.expiresAt || c?.expires_at || c?.expiry)) || '',
-            })).filter((c: any) => Boolean(c.code));
-            const finalCodes = mappedCodes.length > 0 ? mappedCodes : expected;
-            if (finalCodes.length > 0) {
-              this.games.unshift({
-                id: g.slug,
-                slug: g.slug,
-                name: g.name,
-                publisher: g.publisher || '',
-                category: g.category || '',
-                platform: g.platform || '',
-                icon_url: getUpcomingGameIconUrl(g),
-                banner_url: g.bannerUrl,
-                description: g.description,
-                is_new: true,
-                is_hot: true,
-                release_date: g.releaseDate?.split('T')[0] || new Date().toISOString().split('T')[0],
-                codes_count: finalCodes.filter((c: any) => !isCodeExpired(c)).length,
-                codes: finalCodes,
-              });
-            }
-          }
-        }
-      });
-
-      // 2. Chỉ giữ lại trên banner các game đang đếm ngược hoặc ra mắt trong ngày (<= 24h)
-      return list
-        .filter((g) => {
-          if (g.status === 'CANCELLED' || g.status === 'PENDING') return false;
-          const isApproved = g.status === 'UPCOMING' || g.status === 'APPROVED';
-          if (!isApproved) return false;
-          if (!g.releaseDate) return true;
-          const target = new Date(g.releaseDate).getTime();
-          if (isNaN(target)) return true;
-          const elapsed = now - target;
-          return elapsed <= ONE_DAY_MS;
-        })
-        .sort((a, b) => {
-          const timeA = a.releaseDate ? new Date(a.releaseDate).getTime() : NaN;
-          const timeB = b.releaseDate ? new Date(b.releaseDate).getTime() : NaN;
-          const hasDateA = !isNaN(timeA);
-          const hasDateB = !isNaN(timeB);
-
-          if (hasDateA && !hasDateB) return -1;
-          if (!hasDateA && hasDateB) return 1;
-
-          const orderA = calculateEffectiveOrder(a, now);
-          const orderB = calculateEffectiveOrder(b, now);
-
-          if (hasDateA && hasDateB) {
-            if (timeA !== timeB) return timeA - timeB;
-            return orderA - orderB;
-          }
-
-          if (orderA !== orderB) return orderA - orderB;
-          return String(a.name || '').localeCompare(String(b.name || ''), 'vi');
-        });
-    };
-
-    // Legacy /api/crawler/ingest-upcoming-games retired (Chặng 1 Đợt 1.1) — skip network call.
-
-    // 2. Try reading from cached or admin storage in LocalStorage
-    try {
-      const cached = localStorage.getItem('pine_cached_upcoming_games_v1') || localStorage.getItem('pine_admin_upcoming_games_v1');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return sortAndFilter(parsed);
-        }
-      }
-    } catch {}
-
-    // 3. Fallback to DEFAULT_UPCOMING_GAMES
-    return sortAndFilter(DEFAULT_UPCOMING_GAMES);
+    return [];
   }
 
-  /**
-   * Get cached upcoming games synchronously for 0ms initial render
-   */
   getUpcomingGamesSync(): UpcomingGame[] {
-    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-    const now = Date.now();
-
-    const sortAndFilter = (list: any[]): UpcomingGame[] => {
-      return list
-        .filter((g) => {
-          if (g.status === 'CANCELLED' || g.status === 'PENDING') return false;
-          const isApproved = g.status === 'UPCOMING' || g.status === 'APPROVED';
-          if (!isApproved) return false;
-          if (!g.releaseDate) return true;
-          const target = new Date(g.releaseDate).getTime();
-          if (isNaN(target)) return true;
-          const elapsed = now - target;
-          return elapsed <= ONE_DAY_MS;
-        })
-        .sort((a, b) => {
-          const timeA = a.releaseDate ? new Date(a.releaseDate).getTime() : NaN;
-          const timeB = b.releaseDate ? new Date(b.releaseDate).getTime() : NaN;
-          const hasDateA = !isNaN(timeA);
-          const hasDateB = !isNaN(timeB);
-
-          if (hasDateA && !hasDateB) return -1;
-          if (!hasDateA && hasDateB) return 1;
-
-          const orderA = calculateEffectiveOrder(a, now);
-          const orderB = calculateEffectiveOrder(b, now);
-
-          if (hasDateA && hasDateB) {
-            if (timeA !== timeB) return timeA - timeB;
-            return orderA - orderB;
-          }
-
-          if (orderA !== orderB) return orderA - orderB;
-          return String(a.name || '').localeCompare(String(b.name || ''), 'vi');
-        });
-    };
-
-    try {
-      const cached = localStorage.getItem('pine_cached_upcoming_games_v1') || localStorage.getItem('pine_admin_upcoming_games_v1');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return sortAndFilter(parsed);
-        }
-      }
-    } catch {}
-    return sortAndFilter(DEFAULT_UPCOMING_GAMES);
+    return [];
   }
 
-  /**
-   * Lấy toàn bộ danh sách game sắp ra mắt nguyên bản (kể cả PENDING, APPROVED, RELEASED - 90 bản ghi)
-   */
   async getAllUpcomingGamesRaw(): Promise<UpcomingGame[]> {
-    // Legacy /api/crawler/ingest-upcoming-games retired (Chặng 1 Đợt 1.1) — skip network call.
-
-    try {
-      const cached = localStorage.getItem('pine_admin_upcoming_games_v1');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {}
-
-    return DEFAULT_UPCOMING_GAMES;
+    return [];
   }
 
   getAllUpcomingGamesRawSync(): UpcomingGame[] {
-    try {
-      const cached = localStorage.getItem('pine_admin_upcoming_games_v1');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {}
-    return DEFAULT_UPCOMING_GAMES;
+    return [];
   }
 
   // --- GIVEAWAYS SYSTEM ---
@@ -4903,7 +4601,6 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
           (a: any) => !deletedSet.has(a.id) && !deletedSet.has(a.slug)
         );
         localStorage.setItem('pine_news_articles_v1', JSON.stringify(cleanArticles));
-        newsService.applyServerSnapshot(cleanArticles, snapshot.newsAutoSources, snapshot.newsScheduleConfig);
         window.dispatchEvent(new CustomEvent('pine_news_updated', { detail: cleanArticles }));
       }
 

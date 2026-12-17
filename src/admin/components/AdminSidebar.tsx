@@ -22,7 +22,6 @@ import {
   X,
   Search,
   Bot,
-  Newspaper,
   Clock,
   Mail,
   Send,
@@ -45,11 +44,6 @@ import { useBrand } from '../../context/BrandContext';
 export type AdminModuleTab =
   | 'dashboard'
   | 'brand-identity'
-  | 'games'
-  | 'news'
-  | 'free-codes'
-  | 'giftcodes'
-  | 'crawler'
   | 'marketing'
   | 'floating-notification'
   | 'homepage-sections'
@@ -141,7 +135,6 @@ interface NavSection {
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   currentTab,
   onSelectTab,
-  pendingGiftcodesCount = 0,
   pendingOrdersCount = 0,
   collapsed,
   onToggleCollapse,
@@ -209,18 +202,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           icon: Sparkles,
           badge: t('brandIdentity.menuBadge') as any,
           badgeColor: 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-bold',
-        },
-        {
-          id: 'news',
-          label: t('adminSidebarStrict.k5'),
-          icon: Newspaper,
-        },
-        {
-          id: 'giftcodes',
-          label: t('adminSidebarStrict.k7'),
-          icon: CheckSquare,
-          badge: pendingGiftcodesCount,
-          badgeColor: 'bg-amber-500 text-white',
         },
         {
           id: 'content',
@@ -600,7 +581,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 <span className="flex items-center gap-1 shrink-0">
                   {isGroupCollapsed && (
                     <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-[9px] text-slate-500 font-semibold">
-                      {section.items.length + (section.items.some((it) => it.id === 'news') ? 2 : 0)}
+                      {section.items.length}
                     </span>
                   )}
                   <ChevronDown
@@ -625,10 +606,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => {
                         onSelectTab(item.id);
-                        if (item.id === 'news' && currentTab !== 'news') {
-                          window.location.hash = '#/news';
-                          window.dispatchEvent(new CustomEvent('pine_admin_news_subtab', { detail: 'news' }));
-                        }
                       }}
                       title={collapsed ? item.label : undefined}
                       className={`group relative flex w-full items-center rounded-xl px-3 py-2.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
@@ -660,45 +637,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         )
                       ) : null}
                     </button>
-
-                    {item.id === 'news' && !collapsed && (
-                      <div className="ml-5 pl-2 border-l-2 border-indigo-200 dark:border-indigo-900/60 space-y-1 my-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectTab('news');
-                            window.location.hash = '#/news?tab=events';
-                            window.dispatchEvent(new CustomEvent('pine_admin_news_subtab', { detail: 'events' }));
-                          }}
-                          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                            currentTab === 'news' && (typeof window !== 'undefined' && window.location.hash.includes('tab=events'))
-                              ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 font-bold'
-                              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                          }`}
-                        >
-                          <Zap className="w-3 h-3 text-amber-500 shrink-0" />
-                          <span>{t('adminSidebarStrict.k46')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectTab('news');
-                            window.location.hash = '#/news?tab=pending';
-                            window.dispatchEvent(new CustomEvent('pine_admin_news_subtab', { detail: 'pending' }));
-                          }}
-                          className={`w-full flex items-center gap-2 text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors ${
-                            currentTab === 'news' && (typeof window !== 'undefined' && window.location.hash.includes('tab=pending'))
-                              ? 'bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-400 font-bold'
-                              : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                          }`}
-                        >
-                          <Clock className="w-3 h-3 text-purple-500 shrink-0" />
-                          <span>{t('adminSidebarStrict.k47')}</span>
-                        </button>
-                      </div>
-                    )}
                   </React.Fragment>
                 );
               })}

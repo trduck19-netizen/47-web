@@ -9,13 +9,9 @@ import { AdminUser } from './types/adminTypes';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AdminModuleSkeleton } from './components/AdminModuleSkeleton';
 
-// Lazy load all 30 admin modules for optimal performance & code-splitting
+// Lazy load admin modules for optimal performance & code-splitting
 const DashboardModule = React.lazy(() => import('./modules/DashboardModule').then((m) => ({ default: m.DashboardModule })));
 const BrandIdentityModule = React.lazy(() => import('./modules/BrandIdentityModule').then((m) => ({ default: m.BrandIdentityModule })));
-const GamesModule = React.lazy(() => import('./modules/GamesModule').then((m) => ({ default: m.GamesModule })));
-const NewsModule = React.lazy(() => import('./modules/NewsModule').then((m) => ({ default: m.NewsModule })));
-const FreeCodesModule = React.lazy(() => import('./modules/FreeCodesModule').then((m) => ({ default: m.FreeCodesModule })));
-const GiftcodesModerationModule = React.lazy(() => import('./modules/GiftcodesModerationModule').then((m) => ({ default: m.GiftcodesModerationModule })));
 const MembersModule = React.lazy(() => import('./modules/MembersModule').then((m) => ({ default: m.MembersModule })));
 const WalletModule = React.lazy(() => import('./modules/WalletModule').then((m) => ({ default: m.WalletModule })));
 const PrivateCodesModule = React.lazy(() => import('./modules/PrivateCodesModule').then((m) => ({ default: m.PrivateCodesModule })));
@@ -31,7 +27,6 @@ const MarketingModule = React.lazy(() => import('./modules/MarketingModule').the
 const FloatingNotificationModule = React.lazy(() => import('./modules/FloatingNotificationModule').then((m) => ({ default: m.FloatingNotificationModule })));
 const GrowthModule = React.lazy(() => import('./modules/GrowthModule').then((m) => ({ default: m.GrowthModule })));
 const MissionsModule = React.lazy(() => import('./modules/MissionsModule').then((m) => ({ default: m.MissionsModule })));
-const CrawlerModule = React.lazy(() => import('./modules/CrawlerModule').then((m) => ({ default: m.CrawlerModule })));
 const EventSchedulerModule = React.lazy(() => import('./modules/EventSchedulerModule').then((m) => ({ default: m.EventSchedulerModule })));
 const EmailNotificationModule = React.lazy(() => import('./modules/EmailNotificationModule').then((m) => ({ default: m.EmailNotificationModule })));
 const ApiKeysModule = React.lazy(() => import('./modules/ApiKeysModule').then((m) => ({ default: m.ApiKeysModule })));
@@ -88,16 +83,10 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const [currentTab, setCurrentTab] = useState<AdminModuleTab>(() => {
     const raw = window.location.hash.replace(/^#\/?/, '');
     const hash = raw.split('?')[0].split('/')[0].toLowerCase();
-      if (hash === 'events' || hash === 'su-kien') return 'news';
-      if (hash === 'ai-center' || hash === 'ai-rag' || hash === 'ai') return 'ai-control-center';
+    if (hash === 'ai-center' || hash === 'ai-rag' || hash === 'ai') return 'ai-control-center';
     const validTabs: AdminModuleTab[] = [
       'dashboard',
       'brand-identity',
-      'games',
-      'news',
-      'free-codes',
-      'giftcodes',
-      'crawler',
       'marketing',
       'floating-notification',
       'homepage-sections',
@@ -137,9 +126,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     ];
     return validTabs.includes(hash as AdminModuleTab) ? (hash as AdminModuleTab) : 'dashboard';
   });
-
-  // Selected game for code deep-linking
-  const [filteredGameSlug, setFilteredGameSlug] = useState<string | undefined>(undefined);
 
   // Authentication Guard State
   // SECURITY: never trust the client-side 'pine_admin_authenticated' flag.
@@ -190,7 +176,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Pending counts
-  const [pendingGiftcodesCount, setPendingGiftcodesCount] = useState(0);
   const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
   const [sessionExpiredNotice, setSessionExpiredNotice] = useState<string>('');
 
@@ -427,15 +412,9 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     const handleHashChange = () => {
       const raw = window.location.hash.replace(/^#\/?/, '');
     const hash = raw.split('?')[0].split('/')[0].toLowerCase();
-    if (hash === 'events' || hash === 'su-kien') { setCurrentTab('news'); return; }
       const validTabs: AdminModuleTab[] = [
         'dashboard',
         'brand-identity',
-        'games',
-        'news',
-        'free-codes',
-        'giftcodes',
-        'crawler',
         'marketing',
         'floating-notification',
         'homepage-sections',
@@ -496,9 +475,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
   }, [isAuthenticated]);
 
   const refreshPendingCounts = () => {
-    const subs = adminDataService.getSubmissions({ status: 'PENDING' });
-    setPendingGiftcodesCount(subs.length);
-
     const orders = adminDataService.getOrders({ status: 'PROCESSING' });
     setPendingOrdersCount(orders.length);
   };
@@ -548,12 +524,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
 
   const handleQuickAction = (action: string) => {
     switch (action) {
-      case 'add-game':
-        setCurrentTab('games');
-        break;
-      case 'add-free-code':
-        setCurrentTab('free-codes');
-        break;
       case 'issue-private-code':
         setCurrentTab('private-codes');
         break;
@@ -654,7 +624,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
     <AdminLayout
       currentTab={currentTab}
       onSelectTab={(tab) => {
-        setFilteredGameSlug(undefined);
         setCurrentTab(tab);
       }}
       currentUser={currentUser}
@@ -662,7 +631,7 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
       onToggleTheme={handleToggleTheme}
       onLogout={handleLogout}
       onGoToClientSite={handleGoToClientSite}
-      pendingGiftcodesCount={pendingGiftcodesCount}
+      pendingGiftcodesCount={0}
       pendingOrdersCount={pendingOrdersCount}
       onQuickAction={handleQuickAction}
     >
@@ -671,32 +640,6 @@ const AdminAppInner: React.FC<AdminAppProps> = ({ onBackToClient }) => {
         <Suspense fallback={<AdminModuleSkeleton />}>
           {currentTab === 'dashboard' && (
           <DashboardModule onNavigate={(tab) => setCurrentTab(tab)} onShowToast={showToast} />
-        )}
-
-        {currentTab === 'games' && (
-          <GamesModule
-            onShowToast={showToast}
-            onOpenGameCodes={(slug) => {
-              setFilteredGameSlug(slug);
-              setCurrentTab('free-codes');
-            }}
-          />
-        )}
-
-        {currentTab === 'news' && (
-          <NewsModule onShowToast={showToast} />
-        )}
-
-        {currentTab === 'free-codes' && (
-          <FreeCodesModule initialGameSlug={filteredGameSlug} onShowToast={showToast} />
-        )}
-
-        {currentTab === 'giftcodes' && (
-          <GiftcodesModerationModule onShowToast={showToast} />
-        )}
-
-        {currentTab === 'crawler' && (
-          <CrawlerModule onShowToast={showToast} />
         )}
 
         {currentTab === 'members' && (

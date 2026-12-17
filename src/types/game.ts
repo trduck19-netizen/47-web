@@ -476,8 +476,7 @@ export interface UserProfile {
   email_verified_at?: string;
 }
 
-// News Article Model (Tin Tức Cập Nhật Game)
-export * from './gameEvent';
+// News Article Model (retired legacy interface kept for type compatibility)
 export interface NewsArticle {
   id: string;
   slug: string;
@@ -604,7 +603,7 @@ export interface UpcomingGame {
   updatedAt?: string;
 }
 
-export { DEFAULT_UPCOMING_GAMES } from '../data/defaultUpcomingGames';
+export const DEFAULT_UPCOMING_GAMES: UpcomingGame[] = [];
 
 // 24-Hour Post-Launch Grace Period & Rollover Utilities
 export const UPCOMING_ROLLOVER_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 Giờ

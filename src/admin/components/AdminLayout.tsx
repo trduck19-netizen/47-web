@@ -107,7 +107,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           onLogout={onLogout}
           onGoToClientSite={onGoToClientSite}
           onQuickAction={onQuickAction}
-          pendingCount={pendingGiftcodesCount}
+          pendingCount={pendingOrdersCount}
         />
 
         {/* Module Content */}

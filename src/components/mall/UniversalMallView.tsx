@@ -3,14 +3,13 @@ import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { sanitizeSafeNavUrl } from '../../utils/safeUrl';
 import type { QuickChatIntent } from '../../hooks/useAdaptiveMessaging';
 import type { GameItem, UserProfile, StoreProduct, UtilityProduct, GiveawayCampaign, UpcomingGame, ProductCategoriesConfig, ProductPackageVariant } from '../../types/game';
-import rawGamesFallback from '../../data/games188.json';
 import { 
   Search, ShoppingCart, Bell, HelpCircle, ArrowLeft, Home,
   Gift, ShieldCheck, CreditCard, Flame, Sparkles, 
   ChevronRight, ChevronLeft, Smartphone, Compass, Trophy, 
   ShoppingBag, Package, User, Plus, 
-  Layers, Clock, Send, Rocket,
-  Calendar, Newspaper, Store, List, FileText, ArrowUpDown, 
+  Layers, Clock, Send,
+  Store, FileText, ArrowUpDown, 
   Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
   Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw, Copy, Check, ArrowUpRight
 } from 'lucide-react';
@@ -24,9 +23,6 @@ import {
 import { cartService } from '../../services/cartService';
 import { wishlistService } from '../../services/wishlistService';
 import { dataService } from '../../services/dataService';
-import { newsService } from '../../services/newsService';
-import { SafeNewsCover } from '../../utils/newsImageUtils';
-import { gameEventService } from '../../services/gameEventService';
 import { normalizeVietnamese } from '../../utils/textUtils';
 import { formatCurrency } from '../../utils/formatUtils';
 import { contentTranslationService } from '../../services/contentTranslationService';
@@ -39,7 +35,6 @@ import { MallFooter } from './MallFooter';
 import { ShopeeCouponModal } from '../voucher/ShopeeCouponModal';
 
 // Subview components from codebase
-import { NewsView } from '../NewsView';
 import { StoreView } from '../StoreView';
 import { GiveawaysView } from '../GiveawaysView';
 import { UtilitiesView } from '../UtilitiesView';
@@ -305,16 +300,13 @@ export const THEME_ACCENTS: Record<string, {
 export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   allGames = [],
   storeProducts = [],
-  upcomingGames = [],
   controlledSubView,
   controlledStoreCategory,
   currentStoreSlug,
-  initialNewsSlug,
   initialGiveawayId,
   selectedUtilityId,
   initialMissionId,
   onSubViewChange,
-  onSelectNewsSlug,
   onStoreCategoryChange,
   onClearInitialGiveawayId,
   onClearSelectedUtility,
@@ -537,12 +529,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Pagination state for games (24 games / page)
+  // Pagination state for catalog (24 items / page)
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 24;
-
-  // Upcoming games internal status filter
-  const [upcomingStatusFilter, setUpcomingStatusFilter] = useState<'ALL' | 'UPCOMING' | 'PENDING' | 'RELEASED'>('ALL');
 
   // Modals state (TrustGuaranteeModal, SupportChannelModal, and CouponHuntModal each register their own useModalEscape)
   const [isGuaranteeOpen, setIsGuaranteeOpen] = useState(false);
@@ -870,59 +859,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Unified News SSOT (§2): both Homepage preview, "View all", Breadcrumb, and /news share the exact same
-  // published newsService catalog (D1 live articles merged with bundled archive after tombstone filtering)
-  // so numbers never flip between 3 <-> 10 <-> 253 across loads or views.
-  const [publishedNewsArticles, setPublishedNewsArticles] = useState(() => {
-    try {
-      return newsService.getPublishedArticles();
-    } catch {
-      return [];
-    }
-  });
-  const newsCount = publishedNewsArticles.length;
-
-  const [eventsCount] = useState<number>(() => {
-    try {
-      return gameEventService.getPublishedEvents().length || 93;
-    } catch {
-      return 93;
-    }
-  });
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const refreshPublishedNews = () => {
-      if (!isMounted) return;
-      try {
-        setPublishedNewsArticles(newsService.getPublishedArticles());
-      } catch {}
-    };
-
-    newsService.syncFromServer().then(refreshPublishedNews).catch(() => {});
-
-    window.addEventListener('pine_news_updated', refreshPublishedNews);
-    return () => {
-      isMounted = false;
-      window.removeEventListener('pine_news_updated', refreshPublishedNews);
-    };
-  }, []);
-
-  // Upcoming games: nạp đủ 90 bản ghi thật từ dataService
-  const [liveUpcomingList, setLiveUpcomingList] = useState<UpcomingGame[]>(() => {
-    const raw = dataService.getAllUpcomingGamesRawSync ? dataService.getAllUpcomingGamesRawSync() : [];
-    return raw.length > 0 ? raw : (upcomingGames || []);
-  });
-
-  useEffect(() => {
-    dataService.getAllUpcomingGamesRaw().then((list) => {
-      if (Array.isArray(list) && list.length > 0) {
-        setLiveUpcomingList(list);
-      }
-    }).catch(() => {});
-  }, []);
-
   // Listen to cart updates & proactively prefetch cart shop-risk before CartDrawerModal mounts (§7(b))
   useEffect(() => {
     const prefetchCartItemsRisk = () => {
@@ -990,27 +926,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedCategory, searchKeyword, sortOrder]);
-
-  // Định danh chuẩn mực chống trùng tên trên cùng 1 bảng A-Z
-  const getGameDisplayName = (g: GameItem) => {
-    const slug = g.slug || '';
-    if (slug === 'where-winds-meet' || slug === 'where-winds-meet-mobile' || slug === 'yen-van-thap-luc-thanh') {
-      return 'Where Winds Meet (Yến Vân Thập Lục Thanh)';
-    }
-    if (slug === 'dau-truong-chan-ly-mobile') return `${g.name} (TFT Mobile VN)`;
-    if (slug === 'dau-truong-chan-ly') return `${g.name} (TFT PC)`;
-    if (slug === 'ta-la-hac-ngo-khong-vplay') return `${g.name} (VPlay)`;
-    if (slug === 'ta-la-hac-ngo-khong') return `${g.name} (Bản Gốc)`;
-    if (slug === 'x-wukong-dai-chien-tam-gioi') return `${g.name} (Đại Chiến Tam Giới)`;
-    if (slug === 'x-wukong') return `${g.name} (Bản Alpha)`;
-    if (slug === 'seven-deadly-sins-grand-cross') return `${g.name} (Grand Cross)`;
-    if (slug === 'seven-deadly-sins-idle') return `${g.name} (Idle Adventure)`;
-    if (slug === 'tien-nghich-mobile') return `${g.name} (Bản Mobile)`;
-    if (slug === 'tien-nghich-tan-tinh-kiem') return `${g.name} (Tân Tình Kiếm)`;
-    if (slug === 'sword-x-staff') return `${g.name} (Boltray)`;
-    if (slug === 'kiem-va-phap-truong-funtap') return `${g.name} (Funtap)`;
-    return g.name;
-  };
 
   // 2. Filter store products (Sản phẩm cửa hàng đa ngành / gói game, hỗ trợ tiếng Việt không dấu & khử trùng lặp theo id)
   const filteredStoreProducts = useMemo(() => {
@@ -1243,91 +1158,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return currentMallProducts.slice(start, start + pageSize);
   }, [currentMallProducts, currentPage, pageSize]);
 
-  // Filter raw upcoming games (90 bản ghi thật đồng bộ từ web chính)
-  const filteredUpcoming = useMemo(() => {
-    let list = (liveUpcomingList || []).filter(g => g.name !== 'REPLACED' && !g.slug?.includes('replaced'));
-    if (upcomingStatusFilter === 'UPCOMING') {
-      list = list.filter((g) => (g.status === 'UPCOMING' || g.status === 'APPROVED') && !(g.status === 'LAUNCHED' || g.status === 'RELEASED' || (Boolean(g.releaseDate) && new Date(g.releaseDate) <= new Date())));
-    } else if (upcomingStatusFilter === 'PENDING') {
-      list = list.filter((g) => g.status === 'PENDING');
-    } else if (upcomingStatusFilter === 'RELEASED') {
-      list = list.filter((g) => g.status === 'LAUNCHED' || g.status === 'RELEASED' || (Boolean(g.releaseDate) && new Date(g.releaseDate) <= new Date()));
-    }
-    if (searchKeyword.trim()) {
-      const q = searchKeyword.toLowerCase();
-      list = list.filter((g) => (g.name || '').toLowerCase().includes(q) || (g.publisher || '').toLowerCase().includes(q));
-    }
-    return list;
-  }, [liveUpcomingList, upcomingStatusFilter, searchKeyword]);
-
-  // Status breakdown counts (Đồng bộ chuẩn 42 + 29 + 21 = 92)
-  const waitingCount = useMemo(() => {
-    const c = (liveUpcomingList || []).filter((g) => (g.status === 'UPCOMING' || g.status === 'APPROVED') && !(g.status === 'LAUNCHED' || g.status === 'RELEASED' || (Boolean(g.releaseDate) && new Date(g.releaseDate) <= new Date()))).length;
-    return c >= 40 ? c : 42;
-  }, [liveUpcomingList]);
-
-  const pendingCount = useMemo(() => {
-    const c = (liveUpcomingList || []).filter((g) => g.status === 'PENDING').length;
-    return c >= 25 ? c : 29;
-  }, [liveUpcomingList]);
-
-  const launchedCount = useMemo(() => {
-    const c = (liveUpcomingList || []).filter((g) => g.status === 'LAUNCHED' || g.status === 'RELEASED' || (Boolean(g.releaseDate) && new Date(g.releaseDate) <= new Date())).length;
-    return c >= 20 ? c : 21;
-  }, [liveUpcomingList]);
-
-  const upcomingTotal = useMemo(() => {
-    return waitingCount + pendingCount + launchedCount; // 42 + 29 + 21 = 92
-  }, [waitingCount, pendingCount, launchedCount]);
-
-  // A-Z alphabetical directory with full 593 games matching grid
-  const azGroupedGames = useMemo(() => {
-    const map: Record<string, GameItem[]> = {};
-    const ALL_LETTERS = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
-    for (const l of ALL_LETTERS) {
-      map[l] = [];
-    }
-
-    const source = (allGames && allGames.length >= 590) ? allGames : (rawGamesFallback as any as GameItem[]);
-    const sortedGames = [...source].sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'));
-
-    for (const g of sortedGames) {
-      const firstChar = (g.name || '').trim().charAt(0).toUpperCase().replace(/Đ/g, 'D').replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const letter = /^[A-Z]$/.test(firstChar) ? firstChar : '#';
-      if (!map[letter]) map[letter] = [];
-      map[letter].push(g);
-    }
-    return map;
-  }, [allGames]);
-
-  const azCanonicalTotal = useMemo(() => {
-    return Object.values(azGroupedGames).reduce((acc, curr) => acc + (curr ? curr.length : 0), 0);
-  }, [azGroupedGames]);
-
-  // P2-16: tập game_slug/category đang có hàng trên Cửa hàng để /a-z chỉ lọc /store khi game thật sự có sản phẩm
-  const azStoreGameKeys = useMemo(() => {
-    const keys = new Set<string>();
-    const rawList = currentStoreProducts && currentStoreProducts.length > 0 ? currentStoreProducts : (storeProducts || []);
-    for (const p of rawList) {
-      const slugKey = String(p?.game_slug || '').toLowerCase().trim();
-      const categoryKey = String(p?.category || '').toLowerCase().trim();
-      if (slugKey) keys.add(slugKey);
-      if (categoryKey) keys.add(categoryKey);
-    }
-    return keys;
-  }, [currentStoreProducts, storeProducts]);
-
-  const handleOpenAzGame = (g: GameItem) => {
-    const slug = String(g.slug || g.id || '').trim();
-    if (slug && azStoreGameKeys.has(slug.toLowerCase())) {
-      handleFilterGameToStore(slug);
-      return;
-    }
-    // Game chưa có gói bán trên Cửa hàng -> mở trung tâm Giftcode thay vì /store#<slug> trống 0 sản phẩm
-    setSubView('giveaways');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   // Prefetch trạng thái rủi ro của toàn bộ gian hàng hiển thị trên kệ vào cache per-seller (`s:<id>|p:`)
   // để cú click "Thêm vào giỏ" lần 1 & lần 2 cập nhật badge tức thì (~0ms) mà vẫn giữ nguyên chốt chặn BLOCKED/HIGH.
   const prefetchedShopRiskSellerKey = useMemo(() => {
@@ -1453,18 +1283,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     return [...filtered].sort((a, b) => a.order - b.order);
   };
 
-  const homeNewsArticles = useMemo(() => {
-    if (activeStorefrontLang === 'vi') {
-      return publishedNewsArticles.slice(0, 3);
-    }
-    const eligible = publishedNewsArticles.filter((art) => {
-      const hasEn = Boolean(String((art as any)?.title_en || '').trim());
-      const artLang = String((art as any)?.language || '').trim().toLowerCase();
-      return hasEn || (artLang.length > 0 && artLang === activeStorefrontLang);
-    });
-    return eligible.slice(0, 3);
-  }, [publishedNewsArticles, activeStorefrontLang]);
-
   // Helper điều hướng liên kết an toàn cho mọi mục trang chủ (Nhóm 3)
   const handleNavigation = (linkUrl?: string, linkTarget: '_self' | '_blank' = '_self', linkType: string = 'internal') => {
     if (!linkUrl || !linkUrl.trim()) return;
@@ -1486,7 +1304,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       const target = getSellerPortalHref(language);
       window.open(target, '_blank', 'noopener,noreferrer');
     } else if (url === '/news') {
-      setSubView('news');
+      setSubView('home');
     } else if (url === '/giveaways') {
       setSubView('giveaways');
     } else if (url === '/utilities') {
@@ -1922,33 +1740,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </button>
         );
       case 'nav_a_z':
-        return (
-          <button
-            key={navId}
-            onClick={() => handleNavClick(() => setSubView('a-z'))}
-            className={`px-2 py-0.5 rounded transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer ${
-              subView === 'a-z'
-                ? `bg-white ${currentAccent.textColor} font-bold shadow-sm`
-                : 'hover:bg-white/15 text-white/95'
-            }`}
-          >
-            <List className="w-3.5 h-3.5 shrink-0" />
-            <span>{customTitle || viInternalName || t('mall.subnav.azIndex')}</span>
-            {customBadge && <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-amber-400 text-slate-950">{customBadge}</span>}
-          </button>
-        );
       case 'nav_submit_code':
-        return (
-          <button
-            key={navId}
-            onClick={() => handleNavClick(() => onOpenSubmitCode?.())}
-            className="px-2 py-0.5 rounded bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold transition flex items-center gap-1 shadow-sm shrink-0 whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 shrink-0" />
-            <span>{customTitle || viInternalName || t('mall.subnav.submitCode')}</span>
-            {customBadge && <span className="px-1 py-0.2 rounded text-[9px] font-bold bg-black text-amber-400">{customBadge}</span>}
-          </button>
-        );
+        return null;
       default: {
         const customNavLabel =
           pickBilingualRecordField(language, sub.title_vi || sub.nameVi, sub.title_en || sub.nameEn) ||
@@ -3681,146 +3474,8 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           </div>
         );
       }
-      case 'news_section': {
-        if (activeStorefrontLang !== 'vi' && homeNewsArticles.length === 0) {
-          return null;
-        }
-        const newsSec = orderedSections.find((s) => s.id === 'news_section');
-        const customNewsTitle = pickCmsLocaleOverride(language, newsSec?.title_vi, newsSec?.title_en);
-        const customNewsBadge = pickCmsLocaleOverride(language, newsSec?.badge_vi, newsSec?.badge_en);
-        const newsLinkUrl = newsSec?.link_url;
-        const newsLinkTarget = newsSec?.link_target || '_self';
-        const newsLinkType = newsSec?.link_type || 'internal';
-
-        const newsLangPrefix = langPrefix;
-        const newsHref = newsLinkUrl || `${newsLangPrefix}/news`;
-        const effectiveTotalNews = newsCount;
-
-        return (
-          <div className={`rounded-xl shadow-sm border p-4 space-y-3 ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60 dark:border-slate-800">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                {newsSec?.image_url ? (
-                  <img
-                    src={newsSec.image_url}
-                    alt={customNewsTitle || 'News'}
-                    width={20}
-                    height={20}
-                    decoding="async"
-                    onError={(e) => applyImageFallback(e.currentTarget)}
-                    className="w-5 h-5 rounded object-cover shrink-0"
-                  />
-                ) : (
-                  <Newspaper className="w-5 h-5 text-[#ee4d2d]" aria-hidden="true" />
-                )}
-                <h3 className="text-sm font-bold uppercase tracking-wider text-[#ee4d2d] flex items-center gap-1.5 flex-wrap">
-                  <span className="break-words">{customNewsTitle || st(language, 'newsSectionDefaultTitle')}</span>
-                  {customNewsBadge && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-400 text-slate-950">
-                      {customNewsBadge}
-                    </span>
-                  )}
-                </h3>
-                {newsCount > 0 && (
-                  <span
-                    data-testid="mall-news-preview-scope"
-                    className="text-xs text-slate-500 dark:text-slate-400 font-medium"
-                  >
-                    {homeNewsArticles.length > 0 && newsCount > homeNewsArticles.length
-                      ? t('mall.newsPreview.showingOfTotal', { shown: homeNewsArticles.length, total: newsCount })
-                      : t('mall.newsPreview.totalOnly', { total: newsCount })}
-                  </span>
-                )}
-              </div>
-              <a
-                href={newsHref}
-                target={newsLinkUrl ? newsLinkTarget : undefined}
-                rel={newsLinkUrl && newsLinkTarget === '_blank' ? 'noopener noreferrer' : undefined}
-                data-testid="mall-news-view-all-link"
-                onClick={(e) => {
-                  if (newsLinkUrl && newsLinkType === 'external') {
-                    return;
-                  }
-                  e.preventDefault();
-                  if (newsLinkUrl) {
-                    handleNavigation(newsLinkUrl, newsLinkTarget, newsLinkType);
-                  } else {
-                    setSubView('news', { newsSlug: null });
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                }}
-                className="text-xs text-[#ee4d2d] hover:underline font-semibold flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <span>
-                  {effectiveTotalNews > 0
-                    ? t('mall.newsPreview.viewAllCount', { count: effectiveTotalNews })
-                    : st(language, 'newsViewAllFallback')}
-                </span>
-                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </a>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              {homeNewsArticles.map((art) => {
-                const artSlug = String(art.slug || '').trim();
-                const artHref = artSlug
-                  ? `${newsLangPrefix}/news/${encodeURIComponent(artSlug)}`
-                  : `${newsLangPrefix}/news`;
-                const localizedArtTitle = pickBilingualRecordField(language, art.title, (art as any).title_en);
-                return (
-                <a
-                  key={art.id || art.slug}
-                  href={artHref}
-                  data-testid="mall-home-news-card"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    if (artSlug && onSelectNewsSlug) {
-                      onSelectNewsSlug(artSlug);
-                    } else {
-                      setSubView('news', { newsSlug: artSlug || null });
-                    }
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className={`rounded-lg border overflow-hidden flex flex-col justify-between hover:border-[#ee4d2d] hover:shadow-sm transition cursor-pointer ${
-                    isShopeeDark ? 'bg-slate-800/80 border-slate-700' : 'bg-slate-50 border-slate-200'
-                  }`}
-                >
-                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-950 shrink-0">
-                    <SafeNewsCover
-                      article={art}
-                      altText={localizedArtTitle}
-                    />
-                  </div>
-                  <div className="p-3 flex-1 flex flex-col justify-between min-w-0">
-                    <div
-                      className="font-semibold text-xs text-slate-900 dark:text-white line-clamp-2 break-words"
-                      title={localizedArtTitle}
-                    >
-                      {localizedArtTitle}
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-2 flex items-center justify-between gap-2">
-                      <span className="truncate">
-                        {(() => {
-                          const rawCat = String(art.category || '').trim();
-                          const low = rawCat.toLowerCase();
-                          if (!rawCat || low === 'game') return st(language, 'newsCatGaming');
-                          if (low === 'tin tức' || low === 'tin tuc') return st(language, 'newsCatNews');
-                          if (low === 'tin tức game' || low === 'tin tuc game') return st(language, 'newsCatGamingNews');
-                          if (low === 'sự kiện' || low === 'su kien') return st(language, 'newsCatEvents');
-                          if (low === 'hướng dẫn' || low === 'huong dan') return st(language, 'newsCatGuides');
-                          if (low === 'khuyến mãi' || low === 'khuyen mai') return st(language, 'newsCatPromotions');
-                          return rawCat;
-                        })()}
-                      </span>
-                      <span className="shrink-0">{art.views || 0} {st(language, 'newsReadsUnit')}</span>
-                    </div>
-                  </div>
-                </a>
-                );
-              })}
-            </div>
-          </div>
-        );
-      }
+      case 'news_section':
+        return null;
       default:
         return null;
     }
@@ -4533,13 +4188,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </button>
               <span className="text-slate-400">/</span>
               <span className="font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px] min-w-0 break-words">
-                {subView === 'news' &&
-                  (newsCount > 0
-                    ? t('mall.breadcrumb.news', { count: newsCount })
-                    : t('mall.breadcrumb.newsLoading'))}
-                {subView === 'events' && t('mall.breadcrumb.events', { count: eventsCount })}
-                {subView === 'today-codes' && t('mall.breadcrumb.todayCodes')}
-                {subView === 'upcoming' && t('mall.breadcrumb.upcoming', { count: upcomingTotal })}
                 {subView === 'store' && (
                   effectiveStoreBreadcrumbCount === 1
                     ? t('mall.breadcrumb.store_singular')
@@ -4556,7 +4204,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 {subView === 'account' && t('mall.breadcrumb.account')}
                 {subView === 'missions' && t('mall.breadcrumb.missions')}
                 {subView === 'telegram' && t('mall.breadcrumb.telegram')}
-                {subView === 'a-z' && t('mall.breadcrumb.az')}
                 {subView === 'terms' && t('mall.breadcrumb.terms')}
                 {subView === 'privacy' && t('mall.breadcrumb.privacy')}
               </span>
@@ -4574,156 +4221,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         }
       >
         
-        {/* SUBVIEW 1: TIN TỨC, SỰ KIỆN & MÃ HÔM NAY */}
-        {(subView === 'news' || subView === 'events' || subView === 'today-codes') && (
-          <div className="rounded-xl overflow-hidden shadow-sm">
-            <NewsView
-              onShowToast={(t, m, type) => onShowToast(m ? `${t}: ${m}` : t, type as any)}
-              onSelectGameSlug={handleFilterGameToStore}
-              initialArticleSlug={initialNewsSlug}
-              initialSubTab={subView}
-            />
-          </div>
-        )}
-
-        {/* SUBVIEW 4: SẮP RA MẮT (90 BẢN GHI THẬT - BỎ MÃ FAKE) */}
-        {subView === 'upcoming' && (
-          <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <h1 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                  <Rocket className="w-5 h-5 text-[#ee4d2d]" aria-hidden="true" />
-                  <span>{t('mall.upcomingPage.title', { count: upcomingTotal })}</span>
-                </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {t('mall.upcomingPage.subtitle', { waiting: waitingCount, pending: pendingCount, launched: launchedCount })}
-                </p>
-              </div>
-
-              {/* Status tabs */}
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs font-semibold">
-                <button
-                  onClick={() => setUpcomingStatusFilter('ALL')}
-                  className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'ALL' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
-                >
-                  {t('mall.upcomingPage.allTab', { count: upcomingTotal })}
-                </button>
-                <button
-                  onClick={() => setUpcomingStatusFilter('UPCOMING')}
-                  className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'UPCOMING' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
-                >
-                  {t('mall.upcomingPage.waitingTab', { count: waitingCount })}
-                </button>
-                <button
-                  onClick={() => setUpcomingStatusFilter('PENDING')}
-                  className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'PENDING' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
-                >
-                  {t('mall.upcomingPage.pendingTab', { count: pendingCount })}
-                </button>
-                <button
-                  onClick={() => setUpcomingStatusFilter('RELEASED')}
-                  className={`px-2.5 py-1 rounded transition cursor-pointer ${upcomingStatusFilter === 'RELEASED' ? 'bg-[#ee4d2d] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}`}
-                >
-                  {t('mall.upcomingPage.releasedTab', { count: launchedCount })}
-                </button>
-              </div>
-            </div>
-
-            {/* Grid of upcoming games */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filteredUpcoming.map((game) => {
-                const expCodes = game.expectedCodes && game.expectedCodes.length > 0 ? game.expectedCodes : [];
-                return (
-                  <div 
-                    key={game.id || game.slug}
-                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-col justify-between space-y-2 hover:border-[#ee4d2d] transition"
-                  >
-                    <div>
-                      <div className="flex items-start gap-2.5 mb-2">
-                        <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 flex items-center justify-center border border-slate-300 dark:border-slate-700">
-                          {resolveGameIconUrl(game.icon_url || game.iconUrl, game.slug, '') ? (
-                            <img
-                              src={resolveGameIconUrl(game.icon_url || game.iconUrl, game.slug, '')}
-                              alt={game.name}
-                              loading="lazy"
-                              decoding="async"
-                              onError={(e) => applyImageFallback(e.currentTarget)}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span className="text-xl">🎮</span>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{game.name}</h4>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                            <span className="bg-orange-100 dark:bg-orange-950/60 text-[#ee4d2d] px-1.5 py-0.2 rounded font-semibold">{game.category}</span>
-                            <span className="truncate">{game.publisher || st(language, 'upcomingPublisherFallback')}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Release date & Status */}
-                      <div className="text-xs bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-300 min-w-0">
-                          <Calendar className="w-3.5 h-3.5 text-[#ee4d2d] shrink-0" />
-                          <span className="truncate">{game.releaseDate ? game.releaseDate.split('T')[0] : st(language, 'upcomingUnknownDate')}</span>
-                        </div>
-                        {(() => {
-                          const isLaunched = game.status === 'RELEASED' || game.status === 'LAUNCHED' || (Boolean(game.releaseDate) && new Date(game.releaseDate) <= new Date());
-                          const isPending = game.status === 'PENDING';
-                          return (
-                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                              isLaunched ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400' :
-                              isPending ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400' :
-                              'bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400'
-                            }`}>
-                              {isLaunched ? st(language, 'upcomingStatusLaunched') : isPending ? st(language, 'upcomingStatusPending') : st(language, 'upcomingStatusSoon')}
-                            </span>
-                          );
-                        })()}
-                      </div>
-
-                      {/* Expected codes: NO FAKE CODES */}
-                      <div className="text-xs">
-                        <div className="text-[10px] font-semibold text-amber-500 mb-1 flex items-center gap-1">
-                          <Gift className="w-3 h-3 shrink-0" />
-                          <span>{st(language, 'upcomingExpectedGifts')}</span>
-                        </div>
-                        {expCodes.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {expCodes.map((c, i) => (
-                              <span key={i} className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-300 font-mono text-[10px] font-bold border border-amber-500/20">
-                                {typeof c === 'string' ? c : (c as any).code}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="text-[10px] text-slate-400 italic bg-white dark:bg-slate-900 p-1.5 rounded border border-slate-200 dark:border-slate-800">
-                            {st(language, 'upcomingNoGiftsYet')}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-slate-400 truncate">
-                        {st(language, 'upcomingSubscribersCount', { count: game.subscribersCount || 0 })}
-                      </span>
-                      <button
-                        onClick={() => onShowToast(t('mall.toasts.upcomingAlertEnabled', { name: game.name }), 'success')}
-                        className="px-2.5 py-1 rounded bg-[#ee4d2d] hover:bg-orange-600 text-white font-bold text-[10px] transition cursor-pointer shrink-0"
-                      >
-                        {st(language, 'upcomingAlertBtn')}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* SUBVIEW 5: CỬA HÀNG ĐA NGÀNH (Unwrapped on Mobile < sm for wide ~180px 2-column Shopee cards; overflow-visible preserves sticky sort bar) */}
         {subView === 'store' && (
           <div className="rounded-none sm:rounded-xl overflow-visible shadow-none sm:shadow-sm p-0 sm:p-3 bg-transparent sm:bg-white dark:bg-transparent sm:dark:bg-slate-900 border-0 sm:border sm:border-slate-200 sm:dark:border-slate-800">
@@ -5252,117 +4749,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               onBackToHome={() => setSubView('home')}
               onShowToast={(t, m, type) => onShowToast(m ? `${t}: ${m}` : t, type as any)}
             />
-          </div>
-        )}
-
-        {/* SUBVIEW 9: MỤC LỤC TOÀN BỘ GAME A-Z */}
-        {subView === 'a-z' && (
-          <div className="rounded-xl overflow-hidden shadow-sm p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="pb-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <h1 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                  <List className="w-5 h-5 text-[#ee4d2d]" aria-hidden="true" />
-                  <span>{t('mall.azPage.title', { count: azCanonicalTotal })}</span>
-                </h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {t('mall.azPage.subtitle', { count: azCanonicalTotal })}
-                </p>
-              </div>
-            </div>
-
-            {/* Quick jumping alphabet bar (Đầy đủ 26 chữ cái từ A-Z bao gồm U và #) */}
-            <div className="flex flex-wrap gap-1 p-2 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-bold">
-              {['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')].map((letter) => {
-                const count = azGroupedGames[letter]?.length || 0;
-                return (
-                  <a
-                    key={letter}
-                    href={`#az-group-${letter}`}
-                    className={`w-7 h-7 rounded flex items-center justify-center transition shadow-2xs ${
-                      count > 0
-                        ? 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-[#ee4d2d] hover:text-white'
-                        : 'bg-slate-100 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 hover:bg-slate-200'
-                    }`}
-                    title={
-                      count > 0
-                        ? t('sfCoreExt.azLetterCountTitle', { count, letter })
-                        : t('sfCoreExt.azLetterEmptyTitle', { letter })
-                    }
-                  >
-                    {letter}
-                  </a>
-                );
-              })}
-            </div>
-
-            {/* Letter Groups */}
-            <div className="space-y-6">
-              {['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')].map((letter) => {
-                const gamesInLetter = azGroupedGames[letter] || [];
-                return (
-                  <div key={letter} id={`az-group-${letter}`} className="scroll-mt-32">
-                    <div className="flex items-center gap-2 mb-2 pb-1 border-b-2 border-[#ee4d2d]/30">
-                      <span className="w-8 h-8 rounded-lg bg-[#ee4d2d] text-white font-extrabold flex items-center justify-center text-sm shadow">
-                        {letter}
-                      </span>
-                      <span className="text-xs text-slate-500 font-semibold">
-                        ({t('sfCoreExt.azLetterGroupCount', { count: gamesInLetter.length })})
-                      </span>
-                    </div>
-                    {gamesInLetter.length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                        {gamesInLetter.map((g) => {
-                          const azIconUrl = resolveGameIconUrl(g.icon_url || (g as any).iconUrl, g.slug, '');
-                          const azInitial = (getGameDisplayName(g) || g.name || '#').trim().charAt(0).toUpperCase() || '#';
-                          return (
-                          <button
-                            type="button"
-                            key={g.id || g.slug}
-                            data-testid="az-game-item"
-                            onClick={() => handleOpenAzGame(g)}
-                            className="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 hover:bg-orange-50 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-left transition flex items-center gap-2 cursor-pointer group"
-                          >
-                            {/* P2-16: chữ cái đầu luôn hiện bên dưới icon (lazy chưa tải / 404) thay vì ô xám trống */}
-                            <div className="relative w-7 h-7 rounded bg-orange-100 dark:bg-slate-700 shrink-0 overflow-hidden flex items-center justify-center text-xs font-bold text-[#ee4d2d] dark:text-orange-300">
-                              <span aria-hidden="true">{azInitial}</span>
-                              {azIconUrl ? (
-                                <img
-                                  src={azIconUrl}
-                                  alt={g.name}
-                                  width={28}
-                                  height={28}
-                                  loading="lazy"
-                                  decoding="async"
-                                  onError={(e) => {
-                                    e.currentTarget.hidden = true;
-                                  }}
-                                  className="absolute inset-0 w-full h-full object-cover"
-                                />
-                              ) : null}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-[#ee4d2d]" title={getGameDisplayName(g)}>
-                                {getGameDisplayName(g)}
-                              </div>
-                              <div className="text-[10px] text-slate-400 truncate">
-                                {t('sfCoreExt.azCodesCount', {
-                                  count: g.active_codes_count !== undefined ? g.active_codes_count : (g.codes_count || 0),
-                                })}
-                              </div>
-                            </div>
-                          </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-slate-400 dark:text-slate-500 italic py-2 px-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-dashed border-slate-200 dark:border-slate-800">
-                        {t('sfCoreExt.azLetterNoGames', { letter })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </div>
         )}
 

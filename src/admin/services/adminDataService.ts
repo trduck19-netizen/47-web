@@ -28,13 +28,11 @@ import type { GiveawayCampaign, StoreProduct, UtilityProduct, UtilityCategory, S
 import { dataService, DEMO_TENANT_LEAD_IDS } from '../../services/dataService';
 import { reconcileStoreProductsStock } from '../../utils/inventoryStockReconcile';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../../data/industryPresets';
-import rawGamesData from '../../data/games188.json';
 import { DEFAULT_STORE_PRODUCTS, DEFAULT_INVENTORY, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../../data/seedData';
 import { crossOriginSync } from '../../services/crossOriginSync';
 import { marketingService, DEFAULT_PRODUCT_MARKETING_CONFIG } from '../../services/marketingService';
 import { FloatingNotificationConfig, DEFAULT_FLOATING_NOTIFICATION } from '../../types/floatingNotification';
 import { templateService } from '../../services/templateService';
-import { newsService } from '../../services/newsService';
 
 class AdminDataService {
   private games: GameAdminRecord[] = [];
@@ -56,7 +54,6 @@ class AdminDataService {
   private deletedFreeCodeIds: Set<string> = new Set();
   private pendingGames: PendingCrawlerGame[] = [];
   private crawlerSources: CrawlerSource[] = [];
-  private defaultCrawlerSourcesPromise: Promise<CrawlerSource[]> | null = null;
   private crawlerAutoPublishGamesConfig: CrawlerAutoPublishConfig = {
     enabled: true,
     autoPublishWhenHasCodes: true,
@@ -512,146 +509,14 @@ class AdminDataService {
         }
       }
 
-      // 2. Load Games
-      const savedGames = localStorage.getItem(this.KEYS.GAMES);
-      if (savedGames !== null) {
-        try {
-          const parsed = JSON.parse(savedGames);
-          this.games = Array.isArray(parsed)
-            ? parsed.map((g: any) => {
-                const slug = g.slug || g.id || '';
-                let icon = g.icon_url || g.iconUrl || '';
-                if (!icon || icon.includes('codemoi.net') || icon.includes('googleusercontent.com') || icon.startsWith('/game-icons')) {
-                  icon = `/game_icons/${slug}.webp`;
-                }
-                return { ...g, icon_url: icon, iconUrl: icon };
-              })
-            : [];
-        } catch {
-          this.games = [];
-        }
-      } else {
-        const rawGames: any[] = Array.isArray(rawGamesData) ? rawGamesData : [];
-        this.games = rawGames.map((g, idx) => {
-          const slug = g.slug || g.id || `game-${idx + 1}`;
-          let icon = g.icon_url || g.iconUrl || `/game_icons/${slug}.webp`;
-          if (!icon || icon.startsWith('/game-icons') || icon.startsWith('game-icons')) {
-            icon = `/game_icons/${slug}.webp`;
-          }
+      // 2. Legacy Games catalog retired (kept empty for backward compatibility)
+      this.games = [];
 
-          let status: 'ACTIVE' | 'HOT' | 'INACTIVE' = 'ACTIVE';
-          if (g.is_hot || g.isHot || idx < 10) status = 'HOT';
-          else if (g.status === 'INACTIVE' || g.is_active === false) status = 'INACTIVE';
+      // 3. Legacy Free Codes retired
+      this.freeCodes = [];
 
-          return {
-            id: g.id || slug,
-            name: g.name || 'Game Tựa',
-            slug: slug,
-            publisher: g.publisher || 'Nhà phát hành',
-            category: g.category || 'Nhập Vai',
-            rating: typeof g.rating === 'number' ? g.rating : 4.8,
-            icon_url: icon,
-            banner_url: g.banner_url || g.bannerUrl,
-            description: g.description || `Mô tả game ${g.name}.`,
-            short_description: g.short_description || `Tổng hợp giftcode ${g.name} độc quyền.`,
-            instructions: g.instructions || 'Mở game > Cài đặt > Nhập Giftcode > Nhận thưởng.',
-            platform: g.platform || 'Android, iOS, PC',
-            so_giay_phep: g.so_giay_phep,
-            ngay_cap_phep: g.ngay_cap_phep,
-            release_date: g.gp_release_date || g.release_date || '2026-09-01',
-            status: status,
-            google_play_url: g.google_play_url || g.download_android || g.downloadLinks?.android || '',
-            app_store_url: g.app_store_url || g.download_ios || g.downloadLinks?.ios || '',
-            android_package_name: g.android_package_name || (
-              (g.google_play_url || g.download_android || '').match(/[?&]id=([a-zA-Z0-9._]+)/)?.[1] || ''
-            ),
-            download_android: g.download_android || g.google_play_url || g.downloadLinks?.android || '',
-            download_ios: g.download_ios || g.app_store_url || g.downloadLinks?.ios || '',
-            download_pc: g.download_pc || g.downloadLinks?.pc || '',
-            created_at: g.created_at || '2026-08-01T00:00:00Z',
-            updated_at: g.updated_at || '2026-09-27T00:00:00Z',
-          };
-        });
-        this.safeSetItem(this.KEYS.GAMES, JSON.stringify(this.games));
-      }
-
-      // 3. Load Free Codes
-      const savedCodes = localStorage.getItem(this.KEYS.FREE_CODES);
-      if (savedCodes !== null) {
-        try {
-          const parsed = JSON.parse(savedCodes);
-          if (Array.isArray(parsed)) this.freeCodes = parsed;
-        } catch {
-          this.freeCodes = [];
-        }
-      }
-
-      // Ensure customFreeCodes are prepended to this.freeCodes and deleted ones are removed
-      const customCodeMap = new Map<string, FreeCodeRecord>();
-      this.customFreeCodes.forEach((c: any) => {
-        if (c && c.id && !this.deletedFreeCodeIds.has(c.id)) {
-          const codeVal = c.codeValue || c.code || '';
-          const norm: FreeCodeRecord = {
-            ...c,
-            codeValue: codeVal,
-            code: codeVal,
-            gameSlug: c.gameSlug || c.gameId || '',
-          };
-          customCodeMap.set(c.id, norm);
-        }
-      });
-      this.freeCodes = [
-        ...Array.from(customCodeMap.values()),
-        ...this.freeCodes.filter((c) => c && c.id && !this.deletedFreeCodeIds.has(c.id) && !customCodeMap.has(c.id)),
-      ];
-      this.safeSetItem(this.KEYS.FREE_CODES, JSON.stringify(this.freeCodes));
-
-      // 4. Load Submissions
-      const savedSubs = localStorage.getItem(this.KEYS.SUBMISSIONS);
-      if (savedSubs !== null) {
-        try {
-          this.giftcodeSubmissions = JSON.parse(savedSubs);
-        } catch {
-          this.giftcodeSubmissions = [];
-        }
-      } else {
-        this.giftcodeSubmissions = [
-          {
-            id: 'sub_1',
-            codeValue: 'GENSHIN500K',
-            gameSlug: 'genshin-impact',
-            submitterName: 'Lê Hoàng Nam',
-            submitterEmail: 'nam.le@gmail.com',
-            rewards: '300 Nguyên Thạch, 5 Kinh Nghiệm Anh Hùng',
-            status: 'PENDING',
-            notes: 'Mã phát sóng livestream bản 5.0',
-            submittedAt: '2026-09-28T09:30:00Z',
-          },
-          {
-            id: 'sub_2',
-            codeValue: 'HSRSEPTEMBER2026',
-            gameSlug: 'honkai-star-rail',
-            submitterName: 'Phạm Minh Trí',
-            submitterEmail: 'tri.pham@outlook.com',
-            rewards: '100 Ngọc Ánh Sao, 50.000 Điểm Tín Dụng',
-            status: 'PENDING',
-            notes: 'Code fanpage sự kiện tháng 9',
-            submittedAt: '2026-09-28T10:12:00Z',
-          },
-          {
-            id: 'sub_3',
-            codeValue: 'ROBLOXROBUX999',
-            gameSlug: 'roblox',
-            submitterName: 'Nguyễn Văn Đạt',
-            submitterEmail: 'dat.nguyen@yahoo.com',
-            rewards: '100 Robux Miễn Phí',
-            status: 'REJECTED',
-            rejectionReason: 'Mã code không chính xác hoặc đã hết hạn.',
-            submittedAt: '2026-09-27T14:20:00Z',
-          },
-        ];
-        this.safeSetItem(this.KEYS.SUBMISSIONS, JSON.stringify(this.giftcodeSubmissions));
-      }
+      // 4. Legacy Giftcode Submissions retired
+      this.giftcodeSubmissions = [];
 
       // 5. Load Members
       const savedMembers = localStorage.getItem(this.KEYS.MEMBERS);
@@ -1714,7 +1579,6 @@ class AdminDataService {
                 const newNewsStr = JSON.stringify(mergedArticles);
                 if (currentNewsRaw !== newNewsStr || json.newsAutoSources || json.newsScheduleConfig) {
                   this.safeSetItem('pine_news_articles_v1', newNewsStr);
-                  newsService.applyServerSnapshot(mergedArticles, json.newsAutoSources, json.newsScheduleConfig);
                   window.dispatchEvent(new CustomEvent('pine_news_updated', { detail: mergedArticles }));
                   hasUpdates = true;
                 }
@@ -5816,26 +5680,7 @@ class AdminDataService {
   }
 
   public async loadDefaultCrawlerSourcesAsync(): Promise<CrawlerSource[]> {
-    if (this.crawlerSources.length > 0) {
-      return [...this.crawlerSources];
-    }
-    if (!this.defaultCrawlerSourcesPromise) {
-      this.defaultCrawlerSourcesPromise = (async () => {
-        try {
-          const mod = await import('../../data/crawler_sources.json');
-          const defaults = Array.isArray(mod?.default) ? (mod.default as CrawlerSource[]) : [];
-          if (this.crawlerSources.length === 0 && defaults.length > 0) {
-            this.crawlerSources = defaults.filter(
-              (s) => !s?.url?.includes('codemoi.net') && !s?.name?.toLowerCase().includes('codemoi')
-            );
-          }
-        } catch {}
-        return [...this.crawlerSources];
-      })().finally(() => {
-        this.defaultCrawlerSourcesPromise = null;
-      });
-    }
-    return this.defaultCrawlerSourcesPromise;
+    return [...this.crawlerSources];
   }
 
   public getGameCrawlerSources(gameSlug: string): CrawlerSource[] {

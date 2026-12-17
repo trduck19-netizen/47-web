@@ -178,7 +178,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                     type="button"
                     onClick={() => {
                       setIsNotificationOpen(false);
-                      onSelectTab('giftcodes');
+                      onSelectTab('orders');
                     }}
                     className="w-full text-left flex cursor-pointer items-start gap-3 p-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
                   >
@@ -240,30 +240,6 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
               <div className="px-3.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 {t('admShellExt.quickCreateHeading')}
               </div>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsQuickActionOpen(false);
-                  onQuickAction?.('add-game');
-                }}
-                className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5 text-violet-500 shrink-0" aria-hidden="true" />
-                <span>{t('admShellExt.quickAddGame')}</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setIsQuickActionOpen(false);
-                  onQuickAction?.('add-free-code');
-                }}
-                className="flex w-full items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5 text-violet-500 shrink-0" aria-hidden="true" />
-                <span>{t('admShellExt.quickAddFreeCode')}</span>
-              </button>
               <button
                 type="button"
                 role="menuitem"

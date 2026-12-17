@@ -1394,7 +1394,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
   // Active sub-tab
   const [activeTab, setActiveTab] = useState<'keys' | 'permissions' | 'docs'>('keys');
   const [scopeCatalogQuery, setScopeCatalogQuery] = useState<string>('');
-  const [docCategory, setDocCategory] = useState<'universal' | 'remote' | 'store' | 'telegram' | 'news' | 'icons' | 'missions' | 'giveaways' | 'events' | 'games' | 'sync' | 'history'>('universal');
+  const [docCategory, setDocCategory] = useState<'universal' | 'remote' | 'store' | 'telegram' | 'missions' | 'giveaways' | 'events' | 'sync' | 'history'>('universal');
 
   const showToast = (msg: string, type: 'success' | 'error' | 'info' | 'warning' = 'success') => {
     if (onShowToast) {
@@ -2970,28 +2970,6 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               {t('admApiExt.akDocTabTelegram')}
             </button>
             <button
-              onClick={() => setDocCategory('news')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                docCategory === 'news'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-card border border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Newspaper className="w-3.5 h-3.5" />
-              {t('admApiExt.akDocTabNews')}
-            </button>
-            <button
-              onClick={() => setDocCategory('icons')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                docCategory === 'icons'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'bg-card border border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {t('admApiExt.akDocTabIcons')}
-            </button>
-            <button
               onClick={() => setDocCategory('missions')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                 docCategory === 'missions'
@@ -3023,17 +3001,6 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
             >
               <Clock className="w-3.5 h-3.5" />
               {t('admApiExt.akDocTabEvents')}
-            </button>
-            <button
-              onClick={() => setDocCategory('games')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                docCategory === 'games'
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'bg-card border border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Gamepad2 className="w-3.5 h-3.5" />
-              {t('admApiExt.akDocTabGames')}
             </button>
             <button
               onClick={() => setDocCategory('sync')}
@@ -3937,189 +3904,6 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
 });
 const data = await res.json();
 console.log('Update result:', data);`}
-                </pre>
-              </div>
-            </div>
-          )}
-
-          {docCategory === 'news' && (
-            <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-emerald-500" />
-                  {t('admApiExt.akDocNewsEx1')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/news \\
-  -H "Content-Type: application/json" \\
-  -H "X-API-Key: YOUR_API_KEY_HERE" \\
-  -d '{
-    "title": "New Game Giftcode Roundup Nov 2026",
-    "content": "Detailed article body here...",
-    "tags": ["News", "Giftcode"],
-    "status": "SCHEDULED",
-    "scheduled_publish_at": "2026-11-01T08:00:00.000Z"
-  }'`}
-                </pre>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Code2 className="w-4 h-4 text-emerald-500" />
-                  {t('admApiExt.akDocNewsEx2')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`const res = await fetch('https://universal-mall-shop.pages.dev/api/news/news_123', {
-  method: 'PUT',
-  headers: {
-    'Content-Type': 'application/json',
-    'X-API-Key': 'YOUR_API_KEY_HERE',
-  },
-  body: JSON.stringify({
-    title: 'Updated Article Title',
-    content: 'Updated body content...',
-    status: 'PUBLISHED'
-  })
-});
-const data = await res.json();
-console.log(data);`}
-                </pre>
-              </div>
-            </div>
-          )}
-
-          {docCategory === 'icons' && (
-            <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-sky-400" />
-                  {t('admApiExt.akDocIconsEx1')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/games/upload-icon \\
-  -H "Content-Type: application/json" \\
-  -H "X-API-Key: YOUR_API_KEY_HERE" \\
-  -d '{
-    "slug": "kof-legend",
-    "image_url": "https://play-lh.googleusercontent.com/F3o9a5E96MFcfrjlp526Goj6EMQtnCsp1t9Bwp_Kzg1kUsIKttc3VRVqxxP-NrbyZwKwx7fv8cE4n-Pk99A86g=s0-br30",
-    "store_url": "https://play.google.com/store/apps/details?id=com.huanle.kof.sea",
-    "verify": true
-  }'`}
-                </pre>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-sky-400" />
-                  {t('admApiExt.akDocIconsEx2')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/games/upload-icon \\
-  -H "X-API-Key: YOUR_API_KEY_HERE" \\
-  -F "slug=kof-legend" \\
-  -F "file=@icon_kyo_512.webp;type=image/webp" \\
-  -F "store_url=https://play.google.com/store/apps/details?id=com.huanle.kof.sea"`}
-                </pre>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Code2 className="w-4 h-4 text-sky-400" />
-                  {t('admApiExt.akDocIconsEx3')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`const res = await fetch('https://universal-mall-shop.pages.dev/api/games/upload-icon', {
-  method: 'POST',
-  headers: {
-    'Content-Type': 'application/json',
-    'X-API-Key': 'YOUR_API_KEY_HERE',
-  },
-  body: JSON.stringify({
-    slug: 'kof-legend',
-    image_url: 'https://play-lh.googleusercontent.com/...',
-    store_url: 'https://play.google.com/store/apps/details?id=com.huanle.kof.sea',
-    verify: true,
-  }),
-});
-const data = await res.json();
-console.log(data); // { success: true, iconUrl: '/game_icons/kof-legend.webp?v=...', verified: true }`}
-                </pre>
-              </div>
-            </div>
-          )}
-
-          {/* Docs: Games & Codes API (GAMES_MANAGE & GAMES_FULL) */}
-          {docCategory === 'games' && (
-            <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-3.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-300 text-xs leading-relaxed">
-                <span className="font-bold text-teal-400">{t('admApiExt.akDocGamesBannerTitle')}</span> {t('admApiExt.akDocGamesBannerDesc')}
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-teal-400" />
-                  {t('admApiExt.akDocGamesEx1')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -d '{
-    "action": "update_game",
-    "slug": "sword-x-staff",
-    "publisher": "Boltray Games"
-  }'`}
-                </pre>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-rose-400" />
-                  {t('admApiExt.akDocGamesEx2')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -d '{
-    "action": "delete_codes",
-    "slug": "sword-x-staff",
-    "codes": ["LEVELUPNOW", "SXSWITHYOU", "LUCKYGACHA", "SXSFACEBOOK"]
-  }'`}
-                </pre>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-sky-400" />
-                  {t('admApiExt.akDocGamesEx3')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -d '{
-    "action": "update_icon_live",
-    "slug": "sword-x-staff-funtap",
-    "iconUrl": "/game_icons/sword-x-staff.webp"
-  }'`}
-                </pre>
-              </div>
-
-              <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-emerald-400" />
-                  {t('admApiExt.akDocGamesEx4')}
-                </h4>
-                <pre className="mt-2 p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-{`curl -X POST https://universal-mall-shop.pages.dev/api/crawler/ingest-codes \\
-  -H "Content-Type: application/json" \\
-  -H "Authorization: Bearer YOUR_API_KEY" \\
-  -d '{
-    "action": "update_icon_from_url",
-    "slug": "idle-cat-gunner",
-    "image_url": "https://play-lh.googleusercontent.com/DP5-B3_N_pnc3SvmC2jXR61qDewhniXTQrIzhLKdVLkmLDcx8FtIi7Eh16KM59HhAHA3bTb0tDk0YP7WMFpUTWc=s0-br30"
-  }'`}
                 </pre>
               </div>
             </div>

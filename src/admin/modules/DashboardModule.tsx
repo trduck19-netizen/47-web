@@ -1,26 +1,20 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   DollarSign,
-  Gamepad2,
-  Gift,
-  CheckSquare,
   Users,
   AlertTriangle,
   RefreshCw,
   ShoppingBag,
   Wallet,
-  Archive,
-  ChevronDown,
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { MultiLineAnalyticsChart } from '../components/MultiLineAnalyticsChart';
 import { RecentBalanceChangesWidget } from '../components/RecentBalanceChangesWidget';
 
 const LazyZeroResultDemandCard = React.lazy(() => import('../../components/shared/ZeroResultDemandCard'));
 const LazyAiMarketplaceKpiCard = React.lazy(() => import('../components/AiMarketplaceKpiCard'));
 import { adminDataService } from '../services/adminDataService';
-import { DashboardMetrics, GameAdminRecord, WalletTransaction, GiftcodeSubmission } from '../types/adminTypes';
+import { DashboardMetrics, WalletTransaction } from '../types/adminTypes';
 import { AdminModuleTab } from '../components/AdminSidebar';
 import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
@@ -37,19 +31,12 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const tRef = useRef(t);
   tRef.current = t;
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [topGames, setTopGames] = useState<GameAdminRecord[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<WalletTransaction[]>([]);
   // §4(d)(q) post-55979bb: real D1 ledger row count (API `total`) instead of the fetched page length.
   const [d1WalletTotalCount, setD1WalletTotalCount] = useState<number | null>(null);
-  const [pendingSubmissions, setPendingSubmissions] = useState<GiftcodeSubmission[]>([]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [catalogState, setCatalogState] = useState<'loading' | 'server_fresh' | 'server_stale' | 'error_local_fallback'>(() => {
-    const cached = adminDataService.getCachedServerDashboardStats();
-    if (!cached?.stats?.catalog) return 'loading';
-    return cached.stats.catalog.stale || cached.stats.catalog.degraded ? 'server_stale' : 'server_fresh';
-  });
   const lastServerStatsRef = useRef<any>(adminDataService.getCachedServerDashboardStats());
   const [d1WalletState, setD1WalletState] = useState<{
     status: 'loading' | 'ready' | 'error';
@@ -119,7 +106,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     }
   }, []);
 
-  const loadDashboardData = useCallback((serverStatsOverride?: any, hadSyncError: boolean = false) => {
+  const loadDashboardData = useCallback((serverStatsOverride?: any, _hadSyncError: boolean = false) => {
     if (serverStatsOverride?.stats) {
       lastServerStatsRef.current = serverStatsOverride;
     } else if (!lastServerStatsRef.current?.stats) {
@@ -129,18 +116,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
     const effectiveServerStats = serverStatsOverride?.stats ? serverStatsOverride : lastServerStatsRef.current;
     const baseMetrics = adminDataService.getDashboardMetrics();
     const serverCatalog = effectiveServerStats?.stats?.catalog;
-    const hasAuthoritativeCatalog = Boolean(
-      serverCatalog &&
-        (Number.isFinite(Number(serverCatalog.totalCodes)) || Number.isFinite(Number(serverCatalog.totalGames)))
-    );
-
-    if (hasAuthoritativeCatalog) {
-      setCatalogState(serverCatalog.stale || serverCatalog.degraded ? 'server_stale' : 'server_fresh');
-    } else if (hadSyncError) {
-      setCatalogState('error_local_fallback');
-    } else {
-      setCatalogState('loading');
-    }
 
     const merged: DashboardMetrics = effectiveServerStats?.stats
       ? {
@@ -186,13 +161,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
 
     setMetrics(merged);
     if (merged.lastSyncedAt) setLastSyncedAt(merged.lastSyncedAt);
-
-    const games = adminDataService.getGames();
-    setTopGames(games.slice(0, 5));
-
-    // Recent balance changes come strictly from GET /api/admin/wallets/transactions (zero local cache fallback)
-    const subs = adminDataService.getSubmissions({ status: 'PENDING' });
-    setPendingSubmissions(subs.slice(0, 5));
   }, []);
 
   const refreshFromServer = useCallback(async () => {
@@ -319,58 +287,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
   const revenueSubtext = !revenueChangeBadge
     ? t('admShellExt.dashCompletedOrdersVnd', { count: formatNumber(metrics.completedOrders) })
     : undefined;
-
-  const isCatalogLoading = catalogState === 'loading' && isSyncing;
-  const isCatalogStale = catalogState === 'server_stale';
-  const isCatalogLocalFallback = catalogState === 'error_local_fallback';
-
-  const gamesDisplayValue: string | number = isCatalogLoading ? '...' : metrics.totalGames;
-  const giftcodesDisplayValue: string | number = isCatalogLoading ? '...' : metrics.totalGiftcodes;
-
-  const gamesSubtext = isCatalogLoading
-    ? t('admShellExt.dashCatalogSyncing')
-    : isCatalogLocalFallback
-      ? t('admShellExt.dashGamesLocalFallback', { count: formatNumber(metrics.activeGames) })
-      : isCatalogStale
-        ? t('admShellExt.dashGamesStale', { count: formatNumber(metrics.activeGames) })
-        : metrics.gamesSource === 'SETTINGS_CATALOG' &&
-            typeof metrics.sqlGamesCount === 'number' &&
-            metrics.sqlGamesCount !== metrics.totalGames
-          ? t('admShellExt.dashGamesCatalogSql', {
-              active: formatNumber(metrics.activeGames),
-              sqlCount: formatNumber(metrics.sqlGamesCount),
-            })
-          : t('admShellExt.dashGamesActive', { count: formatNumber(metrics.activeGames) });
-
-  const activeCodesFormatted = formatNumber(metrics.activeFreeCodes ?? 0);
-  const gamesCountFormatted = formatNumber(metrics.totalGames ?? 0);
-  const giftcodeScopeNote =
-    metrics.codesSource === 'SETTINGS_GAMES_AGGREGATED'
-      ? t('admShellExt.dashCodeScopeAggregated', { games: gamesCountFormatted })
-      : metrics.codesSource === 'SETTINGS_FREE_CODES'
-        ? t('admShellExt.dashCodeScopeSynced')
-        : metrics.codesSource === 'SQL_CODES'
-          ? t('admShellExt.dashCodeScopeSql')
-          : t('admShellExt.dashCodeScopeDefault');
-
-  const giftcodeScopeTooltip = t('admShellExt.dashCodeScopeTooltip', {
-    total: formatNumber(metrics.totalGiftcodes ?? 0),
-    games: gamesCountFormatted,
-    source: metrics.codesSource || t('admShellExt.dashCodeSourceCatalog'),
-  });
-
-  const giftcodeSubtext = isCatalogLoading
-    ? t('admShellExt.dashCountsSyncing')
-    : isCatalogLocalFallback
-      ? t('admShellExt.dashGamesLocalFallback', { count: activeCodesFormatted })
-      : isCatalogStale
-        ? t('admShellExt.dashGamesStale', { count: activeCodesFormatted })
-        : metrics.activeFreeCodes !== undefined
-          ? t('admShellExt.dashCodesActiveScope', {
-              count: activeCodesFormatted,
-              scope: giftcodeScopeNote,
-            })
-          : giftcodeScopeNote;
 
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
@@ -514,166 +430,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
           onViewAll={() => onNavigate('wallet')}
         />
       </div>
-
-      {/* Retired Stage 1 Legacy Blocks (Games & Free Giftcodes) collapsed by default */}
-      <details
-        data-testid="dashboard-legacy-archive-drawer"
-        className="group rounded-2xl border border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60"
-      >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white select-none">
-          <div className="flex items-center gap-2 min-w-0">
-            <Archive className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
-            <span className="truncate">{t('admShellExt.dashLegacyArchiveSummary')}</span>
-          </div>
-          <ChevronDown
-            className="h-4 w-4 text-slate-400 transition-transform duration-200 group-open:rotate-180 shrink-0"
-            aria-hidden="true"
-          />
-        </summary>
-
-        <div className="space-y-4 border-t border-slate-200/80 p-4 dark:border-slate-800">
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            {t('admShellExt.dashLegacyArchiveHint')}
-          </p>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <StatCard
-              title={t('admShellExt.dashStatGamesTitle')}
-              value={gamesDisplayValue}
-              icon={Gamepad2}
-              color="indigo"
-              subtext={gamesSubtext}
-              onClick={() => onNavigate('games')}
-            />
-            <StatCard
-              testId="dashboard-giftcodes-stat-card"
-              subtextTestId="dashboard-giftcodes-scope-note"
-              subtextTitle={giftcodeScopeTooltip}
-              title={t('admShellExt.dashStatGiftcodesTitle')}
-              value={giftcodesDisplayValue}
-              icon={Gift}
-              color="sky"
-              subtext={giftcodeSubtext}
-              onClick={() => onNavigate('free-codes')}
-            />
-            <StatCard
-              title={t('admShellExt.dashStatPendingTitle')}
-              value={metrics.pendingSubmissions}
-              icon={CheckSquare}
-              color={metrics.pendingSubmissions > 0 ? 'amber' : 'purple'}
-              subtext={
-                metrics.pendingSubmissions > 0
-                  ? t('admShellExt.dashStatPendingNeedReview')
-                  : t('admShellExt.dashStatPendingAllReviewed')
-              }
-              onClick={() => onNavigate('giftcodes')}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Legacy Managed Games Overview */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {t('admShellExt.dashManagedGamesTitle')}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('games')}
-                  className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
-                >
-                  {t('admShellExt.viewAll')}
-                </button>
-              </div>
-
-              <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
-                {topGames.map((game) => (
-                  <div key={game.id} className="flex items-center gap-3 py-2.5">
-                    <div className="relative h-9 w-9 flex-shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-900/10">
-                      <div className="absolute inset-0 w-full h-full bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 flex items-center justify-center text-white text-xs font-bold select-none">
-                        {(game.name || 'G').replace(/[^\p{L}\p{N}\s]/gu, '').trim().slice(0, 2).toUpperCase() || 'GM'}
-                      </div>
-                      {game.icon_url && !game.icon_url.startsWith('/game_icons/') && (
-                        <img
-                          src={game.icon_url}
-                          alt={game.name}
-                          referrerPolicy="no-referrer"
-                          className="absolute inset-0 w-full h-full object-cover transition-opacity duration-200"
-                          onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            target.onerror = null;
-                            target.style.opacity = '0';
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                        {game.name}
-                      </p>
-                      <p className="text-[11px] text-slate-400">{game.publisher}</p>
-                    </div>
-                    <StatusBadge status={game.status} size="sm" />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Legacy Pending Giftcode Submissions */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                <div className="flex items-center gap-2">
-                  <CheckSquare className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {t('admShellExt.dashPendingSubsTitle')}
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('giftcodes')}
-                  className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
-                >
-                  {t('admShellExt.dashReviewCount', { count: pendingSubmissions.length })}
-                </button>
-              </div>
-
-              <div className="mt-3 space-y-2.5">
-                {pendingSubmissions.length === 0 ? (
-                  <p className="py-5 text-center text-xs text-slate-400">
-                    {t('admShellExt.dashNoPendingSubs')}
-                  </p>
-                ) : (
-                  pendingSubmissions.map((sub) => (
-                    <div
-                      key={sub.id}
-                      className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                            {sub.codeValue}
-                          </span>
-                          <span className="text-[11px] text-slate-400">({sub.gameSlug})</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          {t('admShellExt.dashSubmittedBy')} <strong className="text-slate-700 dark:text-slate-300">{sub.submitterName}</strong>
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('giftcodes')}
-                        className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer"
-                      >
-                        {t('admShellExt.dashReviewBtn')}
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </details>
     </div>
   );
 };
