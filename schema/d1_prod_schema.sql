@@ -1916,7 +1916,7 @@ CREATE TABLE seller_products (
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now')),
         deleted_at TEXT
-      , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60, external_url TEXT, external_platform TEXT, external_domain TEXT, outbound_click_count INTEGER NOT NULL DEFAULT 0, rfq_enabled INTEGER NOT NULL DEFAULT 0, rfq_floor_price_core INTEGER DEFAULT NULL, rfq_min_qty INTEGER NOT NULL DEFAULT 1, license_type TEXT NOT NULL DEFAULT 'PERSONAL', artifact_format TEXT DEFAULT NULL, refund_policy_code TEXT NOT NULL DEFAULT 'REPLACE_ON_DEFECT', compatibility_tags_json TEXT NOT NULL DEFAULT '[]');
+      , product_type TEXT DEFAULT 'digital', weight_grams INTEGER, warehouse_address TEXT, resell_enabled INTEGER DEFAULT 0, resell_discount_pct REAL DEFAULT 0, resell_commission_pct REAL DEFAULT 0, resell_map_price INTEGER DEFAULT 0, is_affiliate INTEGER DEFAULT 0, origin_seller_id TEXT DEFAULT NULL, origin_product_id TEXT DEFAULT NULL, stock_quantity INTEGER NOT NULL DEFAULT 0, industry_id TEXT DEFAULT 'other', category_name TEXT DEFAULT NULL, shop_category TEXT DEFAULT NULL, sku TEXT DEFAULT NULL, images_json TEXT DEFAULT NULL, specs_json TEXT DEFAULT NULL, variants_json TEXT DEFAULT NULL, fulfillment_mode TEXT DEFAULT 'AUTO_VAULT', buyer_note_prompt TEXT DEFAULT NULL, is_paused INTEGER NOT NULL DEFAULT 0, is_featured INTEGER NOT NULL DEFAULT 0, billing_mode TEXT NOT NULL DEFAULT 'ONE_TIME', billing_interval_hours INTEGER NOT NULL DEFAULT 24, billing_unit_price_core INTEGER, billing_deposit_core INTEGER NOT NULL DEFAULT 0, billing_grace_minutes INTEGER NOT NULL DEFAULT 60, external_url TEXT, external_platform TEXT, external_domain TEXT, outbound_click_count INTEGER NOT NULL DEFAULT 0, rfq_enabled INTEGER NOT NULL DEFAULT 0, rfq_floor_price_core INTEGER DEFAULT NULL, rfq_min_qty INTEGER NOT NULL DEFAULT 1, license_type TEXT NOT NULL DEFAULT 'PERSONAL', artifact_format TEXT DEFAULT NULL, refund_policy_code TEXT NOT NULL DEFAULT 'REPLACE_ON_DEFECT', compatibility_tags_json TEXT NOT NULL DEFAULT '[]', warranty_policy_text TEXT DEFAULT NULL, usage_guide_text TEXT DEFAULT NULL);
 CREATE TABLE seller_promo_codes (
       id TEXT PRIMARY KEY,
       seller_id TEXT NOT NULL,
@@ -2078,7 +2078,26 @@ CREATE TABLE seller_telegram_bots (
       total_bot_orders INTEGER NOT NULL DEFAULT 0,
       total_bot_revenue_vnd REAL NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      lang_code TEXT DEFAULT NULL CHECK (lang_code IS NULL OR lang_code IN ('vi','en','zh','th','lo','ru')),
+      checkout_mode TEXT NOT NULL DEFAULT 'HYBRID_CHAT_FIRST'
+    );
+CREATE TABLE seller_telegram_checkout_sessions (
+      seller_id TEXT NOT NULL,
+      telegram_chat_id TEXT NOT NULL,
+      telegram_user_id TEXT NOT NULL,
+      step TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      variant_index INTEGER DEFAULT NULL,
+      variant_label TEXT DEFAULT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      buyer_note TEXT DEFAULT NULL,
+      shipping_address_json TEXT DEFAULT NULL,
+      voucher_code TEXT DEFAULT NULL,
+      pending_order_id TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (seller_id, telegram_chat_id)
     );
 CREATE TABLE seller_telegram_customers (
       id TEXT PRIMARY KEY,
@@ -2091,7 +2110,7 @@ CREATE TABLE seller_telegram_customers (
       linked_member_id TEXT DEFAULT NULL,
       linked_at TEXT DEFAULT NULL,
       last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now')), rate_window_started_at TEXT DEFAULT NULL, rate_window_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')), rate_window_started_at TEXT DEFAULT NULL, rate_window_count INTEGER NOT NULL DEFAULT 0, lang_code TEXT DEFAULT NULL CHECK (lang_code IS NULL OR lang_code IN ('vi','en','zh','th','lo','ru')), saved_shipping_address_json TEXT DEFAULT NULL,
       UNIQUE(seller_id, telegram_user_id)
     );
 CREATE TABLE seller_telegram_link_tokens (
@@ -2129,7 +2148,7 @@ CREATE TABLE seller_telegram_stock_watches (
       status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'NOTIFIED', 'CANCELLED')),
       notified_at TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')), lang_code TEXT DEFAULT NULL CHECK (lang_code IS NULL OR lang_code IN ('vi','en','zh','th','lo','ru')),
       UNIQUE(seller_id, product_id, telegram_user_id)
     );
 CREATE TABLE seller_telegram_webhook_dedup (
@@ -2874,6 +2893,33 @@ CREATE TABLE wcg_virtual_events (
         is_simulated INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+CREATE TABLE seller_event_webhooks (
+  id TEXT PRIMARY KEY,
+  seller_id TEXT NOT NULL UNIQUE,
+  target_url TEXT NOT NULL,
+  events_json TEXT NOT NULL DEFAULT '["order.paid"]',
+  signing_secret_enc TEXT NOT NULL,
+  signing_secret_prefix TEXT NOT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  consecutive_failures INTEGER NOT NULL DEFAULT 0,
+  circuit_open_until TEXT DEFAULT NULL,
+  last_status_code INTEGER DEFAULT NULL,
+  last_error TEXT DEFAULT NULL,
+  last_delivered_at TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE seller_event_webhook_logs (
+  id TEXT PRIMARY KEY,
+  seller_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  http_status INTEGER DEFAULT NULL,
+  duration_ms INTEGER DEFAULT NULL,
+  outcome TEXT NOT NULL,
+  error_summary TEXT DEFAULT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 
 -- [2] INDEXES (317)
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
@@ -3323,6 +3369,8 @@ CREATE INDEX idx_sponsored_campaigns_status_ends ON sponsored_campaigns(status, 
 CREATE INDEX idx_sellers_saas_tier_expires ON sellers(saas_plan_tier, saas_plan_expires_at);
 CREATE INDEX idx_sdbs_delivery_expires ON seller_discord_bot_sessions(delivery_status, token_expires_at);
 CREATE INDEX idx_voucher_redemptions_member_code ON voucher_redemptions(member_id, code);
+CREATE INDEX idx_sewl_seller_created ON seller_event_webhook_logs (seller_id, created_at DESC);
+CREATE INDEX idx_stcs_expires ON seller_telegram_checkout_sessions (expires_at);
 
 -- [3] TRIGGERS & VIEWS (1)
 CREATE TRIGGER trg_sellers_clear_suspension_prior_status
