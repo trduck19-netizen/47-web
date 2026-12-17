@@ -384,13 +384,28 @@ export function splitTelegramHtmlMessage(params: {
   let currentLen = 0;
 
   for (const rawLine of safeLines) {
-    // Guard against a single extremely long line exceeding maxContentPerChunk
+    // Guard against a single extremely long line exceeding maxContentPerChunk without slicing mid-HTML tag
     const lineParts: string[] = [];
     if (rawLine.length <= maxContentPerChunk) {
       lineParts.push(rawLine);
     } else {
-      for (let i = 0; i < rawLine.length; i += maxContentPerChunk) {
-        lineParts.push(rawLine.slice(i, i + maxContentPerChunk));
+      const codeWrapMatch = rawLine.match(/^([^<]*)<code>([\s\S]*)<\/code>([^<]*)$/);
+      if (codeWrapMatch) {
+        const prefix = codeWrapMatch[1] || '';
+        const inner = codeWrapMatch[2] || '';
+        const suffix = codeWrapMatch[3] || '';
+        const tagOverhead = '<code></code>'.length + Math.max(prefix.length, suffix.length);
+        const innerStep = Math.max(64, maxContentPerChunk - tagOverhead);
+        for (let i = 0; i < inner.length; i += innerStep) {
+          const piece = inner.slice(i, i + innerStep);
+          const p = i === 0 ? prefix : '';
+          const s = i + innerStep >= inner.length ? suffix : '';
+          lineParts.push(`${p}<code>${piece}</code>${s}`);
+        }
+      } else {
+        for (let i = 0; i < rawLine.length; i += maxContentPerChunk) {
+          lineParts.push(rawLine.slice(i, i + maxContentPerChunk));
+        }
       }
     }
 
@@ -426,6 +441,9 @@ export function splitTelegramHtmlMessage(params: {
     const pieces = [partHeading, chunkLines.join('\n')];
     if (isLast && footer) pieces.push(footer);
     const assembled = pieces.filter(Boolean).join('\n\n');
-    return assembled.length <= maxChars ? assembled : assembled.slice(0, maxChars - 3) + '...';
+    if (assembled.length <= maxChars) return assembled;
+    // Strip HTML tags only as last-resort truncation guard so Telegram HTML parser never receives an unclosed tag
+    const stripped = assembled.replace(/<\/?[a-z][^>]*>/gi, '');
+    return stripped.slice(0, maxChars - 3) + '...';
   });
 }

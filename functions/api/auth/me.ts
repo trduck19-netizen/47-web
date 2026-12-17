@@ -188,21 +188,32 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ]);
 
     const rawOrderRows = d1OrdersRes?.results || [];
-    const missingCodeOrderIds = rawOrderRows.filter((r: any) => {
-      try {
-        const parsed = JSON.parse(r.delivered_codes || '[]');
-        return !parsed || parsed.length === 0;
-      } catch {
-        return !r.delivered_codes;
-      }
-    }).map((r: any) => r.id);
+    const HIDDEN_CODE_ORDER_STATUSES = new Set([
+      'REFUNDED',
+      'RESOLVED_REFUNDED',
+      'REFUNDED_SUPPLIER_ERROR',
+      'CANCELLED',
+      'EXPIRED',
+    ]);
+    const missingCodeOrderIds = rawOrderRows
+      .filter((r: any) => {
+        const stUpper = String(r.status || '').toUpperCase().trim();
+        if (HIDDEN_CODE_ORDER_STATUSES.has(stUpper)) return false;
+        try {
+          const parsed = JSON.parse(r.delivered_codes || '[]');
+          return !parsed || parsed.length === 0;
+        } catch {
+          return !r.delivered_codes;
+        }
+      })
+      .map((r: any) => r.id);
 
     const fallbackCodeMap = new Map<string, string[]>();
     if (missingCodeOrderIds.length > 0) {
       try {
         const placeholders = missingCodeOrderIds.map(() => '?').join(',');
         const fallbackRes = await env.DB.prepare(
-          `SELECT order_id, code_content FROM inventory_codes WHERE order_id IN (${placeholders}) ORDER BY id ASC`
+          `SELECT order_id, code_content FROM inventory_codes WHERE order_id IN (${placeholders}) AND status = 'SOLD' ORDER BY id ASC`
         ).bind(...missingCodeOrderIds).all<any>();
 
         if (fallbackRes?.results) {
@@ -218,14 +229,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
 
     const userOrders = rawOrderRows.map((r: any) => {
+      const stUpper = String(r.status || '').toUpperCase().trim();
+      const hideCodes = HIDDEN_CODE_ORDER_STATUSES.has(stUpper);
       let delCodes: string[] = [];
-      try {
-        delCodes = JSON.parse(r.delivered_codes);
-      } catch {
-        delCodes = r.delivered_codes ? [r.delivered_codes] : [];
-      }
-      if (!delCodes || delCodes.length === 0) {
-        delCodes = fallbackCodeMap.get(r.id) || [];
+      if (!hideCodes) {
+        try {
+          delCodes = JSON.parse(r.delivered_codes);
+        } catch {
+          delCodes = r.delivered_codes ? [r.delivered_codes] : [];
+        }
+        if (!delCodes || delCodes.length === 0) {
+          delCodes = fallbackCodeMap.get(r.id) || [];
+        }
       }
       return {
         id: r.id,

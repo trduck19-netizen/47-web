@@ -1728,10 +1728,23 @@ async function main() {
       );
       assert.equal(lockRes.status, 200);
 
+      const lockedCryptoBody = JSON.stringify({ payment_id: 'x' });
+      const lockedWebhookUnauth = await sellerCryptoWebhookApi.onRequestPost(
+        makeCtx(
+          makeJsonReq(`${origin}/api/webhooks/crypto/seller/seller_79_main`, 'POST', lockedCryptoBody, undefined, {
+            'x-nowpayments-sig': 'sig',
+          }),
+          env,
+          { sellerId: 'seller_79_main' }
+        )
+      );
+      assert.equal(lockedWebhookUnauth.status, 401, 'Locked Crypto gateway must reject unsigned webhook with 401');
+
+      const lockedCryptoSig = await hmacSha512Hex(lockedCryptoBody, 'synthetic_s1_np_ipn_secret_0002');
       const lockedWebhook = await sellerCryptoWebhookApi.onRequestPost(
         makeCtx(
-          makeJsonReq(`${origin}/api/webhooks/crypto/seller/seller_79_main`, 'POST', JSON.stringify({ payment_id: 'x' }), undefined, {
-            'x-nowpayments-sig': 'sig',
+          makeJsonReq(`${origin}/api/webhooks/crypto/seller/seller_79_main`, 'POST', lockedCryptoBody, undefined, {
+            'x-nowpayments-sig': lockedCryptoSig,
           }),
           env,
           { sellerId: 'seller_79_main' }

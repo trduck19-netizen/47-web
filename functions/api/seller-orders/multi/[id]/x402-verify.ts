@@ -292,8 +292,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: err.httpStatus || 500, headers: CORS_HEADERS }
       );
     }
+    console.error('[X402 Verify error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Failed to verify X402_DIRECT payment.' }),
+      JSON.stringify({ success: false, error: 'Failed to verify X402_DIRECT payment.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -622,11 +622,18 @@ export async function handleSellerProductReleasesRoute(
       return jsonRes({ success: false, code: 'RELEASE_NOT_FOUND', error: 'Release not found.' }, 404);
     }
 
-    const activeGrantRow = await db
-      .prepare(`SELECT COUNT(*) AS cnt FROM digital_file_grants WHERE release_id = ? AND status = 'ACTIVE'`)
-      .bind(releaseId)
-      .first<{ cnt: number }>()
-      .catch(() => ({ cnt: 0 }));
+    let activeGrantRow: { cnt?: number } | null;
+    try {
+      activeGrantRow = await db
+        .prepare(`SELECT COUNT(*) AS cnt FROM digital_file_grants WHERE release_id = ? AND status = 'ACTIVE'`)
+        .bind(releaseId)
+        .first<{ cnt: number }>();
+    } catch {
+      return jsonRes(
+        { success: false, code: 'GRANT_CHECK_UNAVAILABLE', error: 'Unable to verify active buyer download grants. Please retry.' },
+        503
+      );
+    }
     const hasActiveGrants = Number(activeGrantRow?.cnt || 0) > 0;
     const nowIso = new Date().toISOString();
 
@@ -896,8 +903,12 @@ export async function handleSignedDownloadRoute(
     }
     const grant = await db
       .prepare(
-        `SELECT id, buyer_member_id, product_id, release_id, updates_policy, max_downloads, download_count, status
-         FROM digital_file_grants WHERE id = ? LIMIT 1`
+        `SELECT dfg.id, dfg.order_id, dfg.buyer_member_id, dfg.product_id, dfg.release_id,
+                dfg.updates_policy, dfg.max_downloads, dfg.download_count, dfg.status,
+                so.status AS order_status, so.deleted_at AS order_deleted_at
+         FROM digital_file_grants dfg
+         LEFT JOIN seller_orders so ON so.id = dfg.order_id
+         WHERE dfg.id = ? LIMIT 1`
       )
       .bind(grantId)
       .first<any>()
@@ -905,7 +916,11 @@ export async function handleSignedDownloadRoute(
     if (!grant || String(grant.buyer_member_id) !== String(auth.member.id)) {
       return jsonRes({ success: false, code: 'GRANT_NOT_FOUND', error: 'Download grant not found.' }, 404);
     }
-    if (grant.status !== 'ACTIVE') {
+    const signOrderStatus = String(grant.order_status || '').toUpperCase().trim();
+    const isOrderEligibleForSign =
+      !grant.order_deleted_at &&
+      (signOrderStatus === 'PAID' || signOrderStatus === 'DELIVERED' || signOrderStatus === 'COMPLETED');
+    if (grant.status !== 'ACTIVE' || !isOrderEligibleForSign) {
       return jsonRes({ success: false, code: 'GRANT_REVOKED', error: 'Download grant is no longer active.' }, 403);
     }
     if (Number(grant.download_count || 0) >= Number(grant.max_downloads || DEFAULT_MAX_DOWNLOADS)) {
@@ -953,9 +968,12 @@ export async function handleSignedDownloadRoute(
 
   const grant = await db
     .prepare(
-      `SELECT id, order_id, product_id, seller_id, buyer_member_id, release_id,
-              updates_policy, max_downloads, download_count, status
-       FROM digital_file_grants WHERE id = ? LIMIT 1`
+      `SELECT dfg.id, dfg.order_id, dfg.product_id, dfg.seller_id, dfg.buyer_member_id, dfg.release_id,
+              dfg.updates_policy, dfg.max_downloads, dfg.download_count, dfg.status,
+              so.status AS order_status, so.deleted_at AS order_deleted_at
+       FROM digital_file_grants dfg
+       LEFT JOIN seller_orders so ON so.id = dfg.order_id
+       WHERE dfg.id = ? LIMIT 1`
     )
     .bind(grantId)
     .first<any>()
@@ -963,7 +981,11 @@ export async function handleSignedDownloadRoute(
   if (!grant) {
     return jsonRes({ success: false, code: 'GRANT_NOT_FOUND', error: 'Download grant not found.' }, 404);
   }
-  if (grant.status !== 'ACTIVE') {
+  const streamOrderStatus = String(grant.order_status || '').toUpperCase().trim();
+  const isOrderEligibleForStream =
+    !grant.order_deleted_at &&
+    (streamOrderStatus === 'PAID' || streamOrderStatus === 'DELIVERED' || streamOrderStatus === 'COMPLETED');
+  if (grant.status !== 'ACTIVE' || !isOrderEligibleForStream) {
     return jsonRes({ success: false, code: 'GRANT_REVOKED', error: 'Download grant revoked.' }, 403);
   }
 

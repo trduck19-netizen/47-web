@@ -516,7 +516,7 @@ async function main() {
       assert.equal(clearedExt.external_domain, null);
 
       // 6.6 F3 & F4 Regression: AUTO_VAULT live seller_codes count, get_vault_item, SPEC aliases, seller_dynamic_pricing, seller_affiliate_auto_resell, update OTHER_EXTERNAL -> PENDING_REVIEW & TRIAL max-5 limit
-      // Deliberately set stale stock_quantity = 999 on AUTO_VAULT product; get_product_details must return real seller_codes count (7)
+      // Deliberately set stale stock_quantity = 999 on AUTO_VAULT product; get_product_details must return real IN_STOCK seller_codes count (5: 7 seeded minus 2 RESERVED by live orders above)
       sqlite.prepare("UPDATE seller_products SET stock_quantity = 999 WHERE id = '__TEST_VERIFY__prod2'").run();
       const detailsLiveStockRes = await callMcp(
         'https://universal-mall-shop.pages.dev/api/mcp/buyer',
@@ -530,7 +530,7 @@ async function main() {
         }
       );
       const detailsLiveStockJson: any = await detailsLiveStockRes.json();
-      assert.equal(detailsLiveStockJson.result.structuredContent.product.stock_quantity, 7, 'get_product_details must report real seller_codes count');
+      assert.equal(detailsLiveStockJson.result.structuredContent.product.stock_quantity, 5, 'get_product_details must report real IN_STOCK seller_codes count');
 
       const searchAliasRes = await callMcp(
         'https://universal-mall-shop.pages.dev/api/mcp/buyer',

@@ -2157,7 +2157,10 @@ MANDATORY HARD RULES:
     external_platform: prod.external_platform || null,
     external_domain: prod.external_domain || null,
     price_core: Number(prod.price_core || 0),
-    warranty_hours: Number(prod.warranty_hours || 24),
+    warranty_hours:
+      prod.warranty_hours !== null && prod.warranty_hours !== undefined && Number.isFinite(Number(prod.warranty_hours))
+        ? Math.max(0, Math.min(8760, Math.floor(Number(prod.warranty_hours))))
+        : 24,
     description: String(prod.description || '').slice(0, 600),
     seller_status: prod.seller_status,
     seller_reputation_score: Number(prod.seller_reputation_score ?? 75),

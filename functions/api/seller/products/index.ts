@@ -464,7 +464,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const cleanSpecs = sanitizeProductSpecs(body.specs ?? body.specs_json);
     const cleanVariants = sanitizeProductVariants(body.variants ?? body.variants_json, priceCore);
-    if (cleanVariants.length > 0 && (body.stock_quantity === undefined || body.stock_quantity === null || body.stock_quantity === '')) {
+    if (
+      cleanVariants.length > 0 &&
+      fulfillmentMode !== 'EXTERNAL_LINK' &&
+      fulfillmentMode !== 'AUTO_VAULT' &&
+      (body.stock_quantity === undefined || body.stock_quantity === null || body.stock_quantity === '')
+    ) {
       const sumVarStock = cleanVariants.reduce((acc, v) => acc + Number(v.stock_quantity || 0), 0);
       if (sumVarStock > 0) stockQuantityParsed = sumVarStock;
     }

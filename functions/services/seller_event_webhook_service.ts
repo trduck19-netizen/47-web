@@ -374,6 +374,8 @@ export async function upsertSellerEventWebhook(params: {
   } else {
     // Updating URL or re-enabling clears open circuit so seller can recover cleanly
     const urlChanged = existing.target_url !== urlCheck.normalizedUrl;
+    const reEnabled = Number(existing.is_active || 0) === 0 && nextActive === 1;
+    const shouldResetCircuit = urlChanged || reEnabled;
     await params.db
       .prepare(
         `UPDATE seller_event_webhooks
@@ -393,8 +395,8 @@ export async function upsertSellerEventWebhook(params: {
         secretEnc,
         secretPrefix,
         nextActive,
-        urlChanged ? 1 : 0,
-        urlChanged ? 1 : 0,
+        shouldResetCircuit ? 1 : 0,
+        shouldResetCircuit ? 1 : 0,
         nowIso,
         params.sellerId
       )
@@ -679,26 +681,34 @@ export async function dispatchSellerEventWebhook(params: {
     };
   }
 
-  const nextFailures = Number(row.consecutive_failures || 0) + 1;
-  const openCircuit = nextFailures >= SELLER_WEBHOOK_CIRCUIT_THRESHOLD;
-  const nextCircuitUntil = openCircuit
-    ? new Date(nowMs + SELLER_WEBHOOK_CIRCUIT_OPEN_MS).toISOString()
-    : row.circuit_open_until || null;
-  const outcome = openCircuit ? 'CIRCUIT_OPENED' : timedOut ? 'TIMEOUT' : 'FAILED';
-
-  await params.db
+  const candidateCircuitUntil = new Date(nowMs + SELLER_WEBHOOK_CIRCUIT_OPEN_MS).toISOString();
+  const updatedFailRow = await params.db
     .prepare(
       `UPDATE seller_event_webhooks
-       SET consecutive_failures = ?,
-           circuit_open_until = ?,
+       SET consecutive_failures = COALESCE(consecutive_failures, 0) + 1,
+           circuit_open_until = CASE
+             WHEN COALESCE(consecutive_failures, 0) + 1 >= ? THEN ?
+             ELSE circuit_open_until
+           END,
            last_status_code = ?,
            last_error = ?,
            updated_at = ?
-       WHERE seller_id = ?`
+       WHERE seller_id = ?
+       RETURNING consecutive_failures`
     )
-    .bind(nextFailures, nextCircuitUntil, httpStatus, errorSummary, nowIso, params.sellerId)
-    .run()
-    .catch(() => {});
+    .bind(
+      SELLER_WEBHOOK_CIRCUIT_THRESHOLD,
+      candidateCircuitUntil,
+      httpStatus,
+      errorSummary,
+      nowIso,
+      params.sellerId
+    )
+    .first<{ consecutive_failures?: number }>()
+    .catch(() => null);
+  const nextFailures = Number(updatedFailRow?.consecutive_failures ?? (Number(row.consecutive_failures || 0) + 1));
+  const openCircuit = nextFailures >= SELLER_WEBHOOK_CIRCUIT_THRESHOLD;
+  const outcome = openCircuit ? 'CIRCUIT_OPENED' : timedOut ? 'TIMEOUT' : 'FAILED';
 
   await recordWebhookDeliveryLogAndRotate(params.db, {
     sellerId: params.sellerId,

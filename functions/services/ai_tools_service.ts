@@ -466,7 +466,10 @@ async function execCheckProductAvailability(
       fulfillment_mode: String(r.fulfillment_mode || 'AUTO_VAULT'),
       in_stock: effectiveStock > 0,
       effective_stock: effectiveStock,
-      warranty_hours: Number(r.warranty_hours || 24),
+      warranty_hours:
+        r.warranty_hours !== null && r.warranty_hours !== undefined && Number.isFinite(Number(r.warranty_hours))
+          ? Math.max(0, Math.min(8760, Math.floor(Number(r.warranty_hours))))
+          : 24,
       shop_name: cleanShop.text,
       store_url: safeShopSlug ? `${STOREFRONT_PUBLIC_ORIGIN}/gian-hang/${safeShopSlug}` : `${STOREFRONT_PUBLIC_ORIGIN}/store`,
     };

@@ -18,6 +18,7 @@ import {
   isPrivateIpv6,
   resolveAndValidateHostDns,
 } from './ssrf_service';
+import { hasSqliteTableStrict } from './voucher_helper';
 
 export type SupplierMode = 'POSTPAID_CREDIT' | 'AFFILIATE_POSTBACK' | 'PREPAID_GUARD';
 export type SupplierAuthType = 'BEARER' | 'API_KEY_HEADER' | 'BASIC' | 'NONE';
@@ -1538,7 +1539,7 @@ export async function refundSupplierOrder(
     );
   }
 
-  // Final batch step: transition order status to REFUNDED_SUPPLIER_ERROR (matches at most once)
+  // Final batch step: transition order status to REFUNDED_SUPPLIER_ERROR (matches at most once) & wipe codes/grants
   const orderUpdateIdx = statements.length;
   if (tableName === 'orders') {
     statements.push(
@@ -1546,6 +1547,7 @@ export async function refundSupplierOrder(
         .prepare(`
           UPDATE orders SET status = 'REFUNDED_SUPPLIER_ERROR',
               escrow_status = 'REFUNDED',
+              delivered_codes = '[]',
               updated_at = ?
           WHERE id = ?
             AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude}
@@ -1558,12 +1560,27 @@ export async function refundSupplierOrder(
         .prepare(`
           UPDATE seller_orders
           SET status = 'REFUNDED_SUPPLIER_ERROR',
+              delivered_code = NULL,
+              replacement_code = NULL,
               updated_at = ?
           WHERE id = ?
             AND UPPER(COALESCE(status, '')) NOT IN ${terminalExclude}
         `)
         .bind(nowIso, params.orderId)
     );
+    const hasGrantsTable = await hasSqliteTableStrict(db, 'digital_file_grants');
+    if (hasGrantsTable) {
+      statements.push(
+        db
+          .prepare(`
+            UPDATE digital_file_grants
+            SET status = 'REVOKED', updated_at = ?
+            WHERE order_id = ? AND status != 'REVOKED'
+              AND EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'REFUNDED_SUPPLIER_ERROR')
+          `)
+          .bind(nowIso, params.orderId, params.orderId)
+      );
+    }
   }
 
   const batchRes = await db.batch(statements);

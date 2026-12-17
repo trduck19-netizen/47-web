@@ -2,6 +2,7 @@ import { getMarketplaceConfig, readPlatformWalletEnabledStrict, recordLedgerTran
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure, SELLER_INITIAL_REPUTATION } from './trust_service';
 import { reverseOrderSponsoredAttribution } from './sponsored_slots_service';
+import { hasSqliteTableStrict } from './voucher_helper';
 
 async function getEscrowTableColsSafe(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -119,7 +120,11 @@ export async function recordEscrowHold(
     const isPhys = String(params.productType || '').toLowerCase() === 'physical';
     const mConfig = await getMarketplaceConfig(db);
     const holdFeePct = isPhys ? mConfig.affiliate_physical_fee_pct : mConfig.affiliate_digital_fee_pct;
-    const holdHours = isPhys ? 168 : (params.warrantyHours || 48);
+    const rawWarranty =
+      params.warrantyHours !== undefined && params.warrantyHours !== null && Number.isFinite(Number(params.warrantyHours))
+        ? Math.max(0, Math.min(8760, Math.floor(Number(params.warrantyHours))))
+        : 48;
+    const holdHours = isPhys ? 168 : rawWarranty;
     const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
     const feeRateDesc = `${holdFeePct}% commission fee`;
 
@@ -825,6 +830,7 @@ export async function resolveAdminDispute(
           guardBinds.push(supplierIdDirect, directSupplierClawback);
         }
 
+        const hasGrantsTableDirect = await hasSqliteTableStrict(db, 'digital_file_grants');
         const directBatch: D1PreparedStatement[] = [
           db
             .prepare(
@@ -836,9 +842,16 @@ export async function resolveAdminDispute(
             )
             .bind(...guardBinds),
           db
-            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
+            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, replacement_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
             .bind(note || `Buyer refund per dispute resolution (${disputePayChannel} order)`, nowIso, nowIso, order.id),
         ];
+        if (hasGrantsTableDirect) {
+          directBatch.push(
+            db
+              .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
+              .bind(nowIso, order.id)
+          );
+        }
 
         if (directSellerDebit > 0 && sellerOwnerId) {
           const sellerDebitTxId = `tx_sref_${Date.now()}_${generateSecureIdSuffix(4)}`;
@@ -931,6 +944,7 @@ export async function resolveAdminDispute(
             .prepare(`
               UPDATE seller_disputes
               SET status = ?,
+                  seller_replacement_code = NULL,
                   resolved_by = ?,
                   resolution_note = ?,
                   updated_at = ?
@@ -955,12 +969,7 @@ export async function resolveAdminDispute(
           };
         }
 
-        // Revoke R2 digital file grants & reverse sponsored ROAS attribution after atomic refund commit
-        await db
-          .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
-          .bind(nowIso, order.id)
-          .run()
-          .catch(() => {});
+        // Reverse sponsored ROAS attribution after atomic refund + R2 grant revocation commit
         await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
         return {
@@ -1001,6 +1010,7 @@ export async function resolveAdminDispute(
         escrowGuardBinds.push(supplierIdEscrow, supplierClawback);
       }
 
+      const hasGrantsTableEscrow = isSellerOrder ? await hasSqliteTableStrict(db, 'digital_file_grants') : false;
       const escrowBatch: D1PreparedStatement[] = [
         db
           .prepare(`
@@ -1017,6 +1027,7 @@ export async function resolveAdminDispute(
                 UPDATE seller_orders
                 SET status = 'REFUNDED',
                     delivered_code = NULL,
+                    replacement_code = NULL,
                     resolution_type = 'REFUND',
                     resolution_note = ?,
                     resolved_at = ?,
@@ -1038,6 +1049,13 @@ export async function resolveAdminDispute(
               `)
               .bind(nowIso, order.id),
       ];
+      if (hasGrantsTableEscrow) {
+        escrowBatch.push(
+          db
+            .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
+            .bind(nowIso, order.id)
+        );
+      }
 
       if (resellerClawback > 0) {
         const ledId = `led_admdisp_${Date.now()}_${generateSecureIdSuffix(4)}`;
@@ -1114,6 +1132,7 @@ export async function resolveAdminDispute(
           .prepare(`
             UPDATE seller_disputes
             SET status = ?,
+                seller_replacement_code = NULL,
                 resolved_by = ?,
                 resolution_note = ?,
                 updated_at = ?
@@ -1133,12 +1152,7 @@ export async function resolveAdminDispute(
         };
       }
 
-      // Revoke R2 digital file grants & reverse sponsored ROAS attribution after atomic refund commit
-      await db
-        .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
-        .bind(nowIso, order.id)
-        .run()
-        .catch(() => {});
+      // Reverse sponsored ROAS attribution after atomic refund + R2 grant revocation commit
       await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
       return {

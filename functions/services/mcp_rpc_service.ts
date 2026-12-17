@@ -281,39 +281,52 @@ export async function evaluateAndSyncSellerMcpTrust(
   );
 
   // Count distinct trusted-buyer reports in last 24h (`trust_score >= 70`) on genuine paid/reported orders
-  const reportStats = await db
-    .prepare(
-      `SELECT COUNT(*) AS total_reports,
-              COUNT(DISTINCT so.buyer_member_id) AS distinct_trusted_buyers
-       FROM seller_orders so
-       INNER JOIN members m ON m.id = so.buyer_member_id
-       WHERE so.seller_id = ?
-         AND so.deleted_at IS NULL
-         AND so.reported_at IS NOT NULL
-         AND UPPER(COALESCE(so.status, '')) IN ('REPORTED', 'DISPUTED')
-         AND COALESCE(so.price_core, 0) > 0
-         AND datetime(so.reported_at) >= datetime('now', '-24 hours')
-         AND COALESCE(m.trust_score, 0) >= 70`
-    )
-    .bind(sellerId)
-    .first<{ total_reports?: number; distinct_trusted_buyers?: number }>()
-    .catch(() => ({ total_reports: 0, distinct_trusted_buyers: 0 }));
+  let reportStats: { total_reports?: number; distinct_trusted_buyers?: number } | null = null;
+  let dupLogRow: { cnt?: number } | null = null;
+  try {
+    reportStats = await db
+      .prepare(
+        `SELECT COUNT(*) AS total_reports,
+                COUNT(DISTINCT so.buyer_member_id) AS distinct_trusted_buyers
+         FROM seller_orders so
+         INNER JOIN members m ON m.id = so.buyer_member_id
+         WHERE so.seller_id = ?
+           AND so.deleted_at IS NULL
+           AND so.reported_at IS NOT NULL
+           AND UPPER(COALESCE(so.status, '')) IN ('REPORTED', 'DISPUTED')
+           AND COALESCE(so.price_core, 0) > 0
+           AND datetime(so.reported_at) >= datetime('now', '-24 hours')
+           AND COALESCE(m.trust_score, 0) >= 70`
+      )
+      .bind(sellerId)
+      .first<{ total_reports?: number; distinct_trusted_buyers?: number }>();
+
+    // Also check repeated empty/duplicate code incidents in security_logs in 24h
+    dupLogRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM security_logs
+         WHERE target_id = ?
+           AND action IN ('SELLER_MCP_DUPLICATE_EMPTY_CODE', 'SELLER_DUPLICATE_EMPTY_CODE_INCIDENT')
+           AND datetime(created_at) >= datetime('now', '-24 hours')`
+      )
+      .bind(sellerId)
+      .first<{ cnt?: number }>();
+  } catch (trustErr) {
+    console.error('[MCP Trust Gate] D1 read failed — failing closed:', trustErr);
+    return {
+      eligible: false,
+      quarantined: quarantineActive,
+      quarantinedUntil: quarantineActive ? String(seller.mcp_quarantined_until) : null,
+      reasonCode: 'TRUST_EVALUATION_UNAVAILABLE',
+      reputationScore: Number(seller.reputation_score ?? 0),
+      distinctQualifyingBuyers: 0,
+      recentTrustedReports24h: 0,
+    };
+  }
 
   const recentTrustedReports = Number(reportStats?.total_reports || 0);
   const distinctTrustedBuyers = Number(reportStats?.distinct_trusted_buyers || 0);
-
-  // Also check repeated empty/duplicate code incidents in security_logs in 24h
-  const dupLogRow = await db
-    .prepare(
-      `SELECT COUNT(*) AS cnt
-       FROM security_logs
-       WHERE target_id = ?
-         AND action IN ('SELLER_MCP_DUPLICATE_EMPTY_CODE', 'SELLER_DUPLICATE_EMPTY_CODE_INCIDENT')
-         AND datetime(created_at) >= datetime('now', '-24 hours')`
-    )
-    .bind(sellerId)
-    .first<{ cnt?: number }>()
-    .catch(() => ({ cnt: 0 }));
   const dupIncidents24h = Number(dupLogRow?.cnt || 0) + (opts?.forceDuplicateOrEmptyTrigger ? 1 : 0);
 
   const shouldQuarantine =

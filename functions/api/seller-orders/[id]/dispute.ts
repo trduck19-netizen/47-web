@@ -335,7 +335,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     const dispute = await env.DB
       .prepare(`
-        SELECT sd.*, s.name as seller_name, so.order_code, so.product_name, so.price_core, so.delivered_code
+        SELECT sd.*, s.name as seller_name, so.order_code, so.product_name, so.price_core,
+               so.status as order_status, so.delivered_code, so.replacement_code as order_replacement_code
         FROM seller_disputes sd
         JOIN sellers s ON sd.seller_id = s.id
         JOIN seller_orders so ON sd.order_id = so.id
@@ -353,8 +354,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const orderStatusUpper = String(dispute.order_status || '').toUpperCase().trim();
+    const isRefunded =
+      orderStatusUpper === 'REFUNDED' ||
+      orderStatusUpper === 'RESOLVED_REFUNDED' ||
+      orderStatusUpper === 'REFUNDED_SUPPLIER_ERROR' ||
+      orderStatusUpper === 'CANCELLED';
+    const safeDispute = isRefunded
+      ? {
+          ...dispute,
+          delivered_code: null,
+          order_replacement_code: null,
+          seller_replacement_code: null,
+          code_masked: true,
+        }
+      : dispute;
+
     return new Response(
-      JSON.stringify({ success: true, dispute }),
+      JSON.stringify({ success: true, dispute: safeDispute }),
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {

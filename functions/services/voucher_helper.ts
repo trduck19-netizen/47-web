@@ -965,19 +965,29 @@ export async function validateSellerVoucherForItems(
       };
     }
 
-    // Check first-time store buyer restriction (`first_shop_order_only = 1`)
+    // Check first-time store buyer restriction (`first_shop_order_only = 1`, fail-closed on D1 errors)
     if (Number(vRow.first_shop_order_only || 0) === 1) {
-      const prevOrder = await db
-        .prepare(`
-          SELECT id FROM seller_orders
-          WHERE seller_id = ? AND buyer_member_id = ?
-            AND status IN ('PAID', 'PROCESSING', 'DELIVERED', 'COMPLETED')
-            AND deleted_at IS NULL
-          LIMIT 1
-        `)
-        .bind(input.sellerId, String(input.memberId))
-        .first<any>()
-        .catch(() => null);
+      let prevOrder: any = null;
+      try {
+        prevOrder = await db
+          .prepare(`
+            SELECT id FROM seller_orders
+            WHERE seller_id = ? AND buyer_member_id = ?
+              AND status IN ('PAID', 'PROCESSING', 'DELIVERED', 'COMPLETED')
+              AND deleted_at IS NULL
+            LIMIT 1
+          `)
+          .bind(input.sellerId, String(input.memberId))
+          .first<any>();
+      } catch {
+        return {
+          valid: false,
+          error: 'Unable to verify first-time store buyer eligibility right now. Please try again.',
+          discountCore: 0,
+          grossMatchingCore: 0,
+          matchedProductIds: [],
+        };
+      }
       if (prevOrder) {
         return {
           valid: false,
@@ -1198,16 +1208,18 @@ export async function releaseSellerVoucherRedemptionsByOrder(db: D1Database, ord
       .all<{ id: string; voucher_id: string }>();
 
     for (const r of activeRows?.results || []) {
-      const upd: any = await db
-        .prepare("UPDATE seller_voucher_redemptions SET status = 'RELEASED' WHERE id = ? AND status = 'ACTIVE'")
-        .bind(r.id)
-        .run();
-      if (Number(upd?.meta?.changes || 0) === 1) {
-        await db
-          .prepare('UPDATE seller_vouchers SET used_count = MAX(0, used_count - 1) WHERE id = ?')
-          .bind(r.voucher_id)
-          .run()
-          .catch(() => {});
+      try {
+        await db.batch([
+          db
+            .prepare("UPDATE seller_voucher_redemptions SET status = 'RELEASED' WHERE id = ? AND status = 'ACTIVE'")
+            .bind(r.id),
+          db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_voucher_release') END`),
+          db
+            .prepare('UPDATE seller_vouchers SET used_count = MAX(0, used_count - 1) WHERE id = ?')
+            .bind(r.voucher_id),
+        ]);
+      } catch {
+        // Already released concurrently — atomic batch safely rolled back without double decrement
       }
     }
   } catch {}

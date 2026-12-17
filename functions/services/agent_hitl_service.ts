@@ -822,52 +822,112 @@ export async function handleUserAiApprovalsRoute(
       });
     }
 
-    const upd = await db
-      .prepare(
-        `UPDATE agent_action_approvals
-         SET status = ?, decided_by_member_id = ?, decided_at = ?, updated_at = ?
-         WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND expires_at > ?`
-      )
-      .bind(nextStatus, memberId, nowIso, nowIso, approvalId, memberId, nowIso)
-      .run();
-    if (Number(upd?.meta?.changes || 0) !== 1) {
-      return jsonRes({ success: false, code: 'APPROVAL_CONFLICT', error: 'Approval state changed concurrently.' }, 409);
-    }
-
-    // If approving a Seller MCP draft mutation, apply the draft price/fields to seller_products now
-    let appliedDraft = false;
-    if (
+    const isSellerProductDraftApprove =
       nextStatus === 'APPROVED' &&
       row.actor_type === 'SELLER_MCP_KEY' &&
-      row.seller_id &&
-      (row.action_type === 'SELLER_DEEP_DISCOUNT' || row.action_type === 'SELLER_BULK_EDIT')
-    ) {
+      Boolean(row.seller_id) &&
+      (row.action_type === 'SELLER_DEEP_DISCOUNT' || row.action_type === 'SELLER_BULK_EDIT');
+
+    let appliedDraft = false;
+    if (isSellerProductDraftApprove) {
+      let draft: Record<string, any> = {};
       try {
-        const draft = JSON.parse(row.payload_json || '{}');
-        if (draft.product_id && typeof draft.price_core === 'number' && draft.price_core >= 1000) {
-          await db
-            .prepare(
-              `UPDATE seller_products
-               SET price_core = ?,
-                   name = COALESCE(?, name),
-                   description = COALESCE(?, description),
-                   updated_at = ?
-               WHERE id = ? AND seller_id = ?`
-            )
-            .bind(
-              Math.round(draft.price_core),
-              draft.name ?? null,
-              draft.description ?? null,
-              nowIso,
-              String(draft.product_id),
-              String(row.seller_id)
-            )
-            .run();
+        draft = JSON.parse(row.payload_json || '{}');
+      } catch {
+        return jsonRes({ success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Approval payload is corrupt.' }, 400);
+      }
+      const draftProductId = String(draft.product_id || '').trim();
+      const hasPrice = typeof draft.price_core === 'number' && Number.isFinite(draft.price_core) && draft.price_core >= 1000;
+      const hasOrigPrice =
+        draft.original_price_core !== undefined &&
+        draft.original_price_core !== null &&
+        typeof draft.original_price_core === 'number' &&
+        Number.isFinite(draft.original_price_core) &&
+        draft.original_price_core >= 0;
+      const hasPaused = draft.is_paused !== undefined && draft.is_paused !== null;
+      const hasAnyMutation =
+        Boolean(draftProductId) &&
+        (hasPrice || hasOrigPrice || hasPaused || draft.name != null || draft.description != null);
+
+      if (hasAnyMutation) {
+        try {
+          await db.batch([
+            db
+              .prepare(
+                `UPDATE agent_action_approvals
+                 SET status = ?, decided_by_member_id = ?, decided_at = ?, updated_at = ?
+                 WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND expires_at > ?`
+              )
+              .bind(nextStatus, memberId, nowIso, nowIso, approvalId, memberId, nowIso),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_approval_conflict') END`),
+            db
+              .prepare(
+                `UPDATE seller_products
+                 SET price_core = COALESCE(?, price_core),
+                     original_price_core = CASE WHEN ? = 1 THEN ? ELSE original_price_core END,
+                     name = COALESCE(?, name),
+                     description = COALESCE(?, description),
+                     is_paused = COALESCE(?, is_paused),
+                     updated_at = ?
+                 WHERE id = ? AND seller_id = ? AND deleted_at IS NULL`
+              )
+              .bind(
+                hasPrice ? Math.round(draft.price_core) : null,
+                hasOrigPrice ? 1 : 0,
+                hasOrigPrice ? Math.round(draft.original_price_core) : null,
+                draft.name ?? null,
+                draft.description ?? null,
+                hasPaused ? (draft.is_paused ? 1 : 0) : null,
+                nowIso,
+                draftProductId,
+                String(row.seller_id)
+              ),
+            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_product_update') END`),
+          ]);
           await bumpCatalogEpoch(db, 'hitl_seller_draft_approved').catch(() => {});
           appliedDraft = true;
+        } catch (batchErr: any) {
+          const msg = String(batchErr?.message || '');
+          if (msg.includes('bad_approval_conflict') || msg.includes('malformed JSON')) {
+            const currentRow = await db
+              .prepare('SELECT status FROM agent_action_approvals WHERE id = ? LIMIT 1')
+              .bind(approvalId)
+              .first<{ status?: string }>()
+              .catch(() => null);
+            if (currentRow && currentRow.status !== 'PENDING') {
+              return jsonRes({ success: false, code: 'APPROVAL_CONFLICT', error: 'Approval state changed concurrently.' }, 409);
+            }
+            return jsonRes(
+              { success: false, code: 'PRODUCT_DRAFT_APPLY_FAILED', error: 'Target product could not be updated atomically; approval was not committed.' },
+              409
+            );
+          }
+          throw batchErr;
         }
-      } catch {
-        // leave approval recorded cleanly
+      } else {
+        const upd = await db
+          .prepare(
+            `UPDATE agent_action_approvals
+             SET status = ?, decided_by_member_id = ?, decided_at = ?, updated_at = ?
+             WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND expires_at > ?`
+          )
+          .bind(nextStatus, memberId, nowIso, nowIso, approvalId, memberId, nowIso)
+          .run();
+        if (Number(upd?.meta?.changes || 0) !== 1) {
+          return jsonRes({ success: false, code: 'APPROVAL_CONFLICT', error: 'Approval state changed concurrently.' }, 409);
+        }
+      }
+    } else {
+      const upd = await db
+        .prepare(
+          `UPDATE agent_action_approvals
+           SET status = ?, decided_by_member_id = ?, decided_at = ?, updated_at = ?
+           WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND expires_at > ?`
+        )
+        .bind(nextStatus, memberId, nowIso, nowIso, approvalId, memberId, nowIso)
+        .run();
+      if (Number(upd?.meta?.changes || 0) !== 1) {
+        return jsonRes({ success: false, code: 'APPROVAL_CONFLICT', error: 'Approval state changed concurrently.' }, 409);
       }
     }
 

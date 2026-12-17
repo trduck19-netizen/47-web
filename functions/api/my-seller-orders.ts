@@ -110,7 +110,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
     }
     const enrichedOrders = rawOrders.map((o: any) => {
-      const isRefunded = String(o.status || '').toUpperCase() === 'REFUNDED';
+      const stUpper = String(o.status || '').toUpperCase().trim();
+      const isRefunded =
+        stUpper === 'REFUNDED' ||
+        stUpper === 'RESOLVED_REFUNDED' ||
+        stUpper === 'REFUNDED_SUPPLIER_ERROR';
       return {
         ...o,
         delivered_code: isRefunded ? null : o.delivered_code,

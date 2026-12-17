@@ -62,8 +62,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    console.error('[Seller MoMo Webhook GET error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error verifying MoMo webhook.' }),
+      JSON.stringify({ success: false, error: 'Internal server error verifying MoMo webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -97,17 +98,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: 'Store has not configured a MoMo payment gateway.' }),
         { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    if (Number(cfg.admin_locked || 0) === 1) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'GATEWAY_ADMIN_LOCKED',
-          error: cfg.admin_lock_reason || 'Store MoMo gateway is temporarily locked by an administrator.',
-        }),
-        { status: 403, headers: CORS_HEADERS }
       );
     }
 
@@ -197,6 +187,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
+    if (Number(cfg.admin_locked || 0) === 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'GATEWAY_ADMIN_LOCKED',
+          error: 'Store MoMo gateway is temporarily locked by an administrator.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
     if (Number(cfg.is_active || 0) !== 1) {
       return new Response(
         JSON.stringify({
@@ -243,8 +244,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: err.httpStatus || 500, headers: CORS_HEADERS }
       );
     }
+    console.error('[Seller MoMo Webhook POST error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error processing MoMo IPN.' }),
+      JSON.stringify({ success: false, error: 'Internal server error processing MoMo IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

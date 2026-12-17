@@ -2174,7 +2174,7 @@ export async function checkAndExpireSellerOrdersD1(
                 UPPER(COALESCE(status, '')) IN ('PAID', 'PROCESSING', 'SHIPPING', 'DELIVERED', 'COMPLETED', 'REPORTED', 'DISPUTED')
                 OR ${directPendingBareExpr}
               )
-          `).bind(parentId).first<{ paid_count?: number }>().catch(() => ({ paid_count: 0 }));
+          `).bind(parentId).first<{ paid_count?: number }>();
 
           if (Number(paidSiblings?.paid_count || 0) > 0) {
             await db.prepare(`
@@ -2183,12 +2183,14 @@ export async function checkAndExpireSellerOrdersD1(
               WHERE id = ? AND status IN ('PENDING_PAYMENT', 'PARTIALLY_PAID')
             `).bind(parentId).run().catch(() => {});
           } else {
-            await db.prepare(`
+            const expRes = await db.prepare(`
               UPDATE seller_parent_orders
               SET status = 'EXPIRED', updated_at = datetime('now')
               WHERE id = ? AND status = 'PENDING_PAYMENT'
-            `).bind(parentId).run().catch(() => {});
-            await restoreExpiredBundleQuoteIfAny(db, parentId);
+            `).bind(parentId).run();
+            if (Number((expRes as any)?.meta?.changes || 0) === 1) {
+              await restoreExpiredBundleQuoteIfAny(db, parentId);
+            }
           }
         }
       }

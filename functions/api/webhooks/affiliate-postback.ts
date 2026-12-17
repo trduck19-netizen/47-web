@@ -1,4 +1,4 @@
-import { ensureSchemaUpgrades } from '../../services/d1_service';
+import { readRawTextBodyWithLimit } from '../../services/seller_gateway_shared';
 import {
   SupplierConfigError,
   processAffiliatePostback,
@@ -29,6 +29,34 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
 
   try {
+    const signatureHeader = (
+      request.headers.get('X-WCG-Signature') ||
+      request.headers.get('X-Signature') ||
+      ''
+    ).trim();
+
+    const timestampHeader = (
+      request.headers.get('X-WCG-Timestamp') ||
+      request.headers.get('X-Timestamp') ||
+      ''
+    ).trim();
+
+    if (!signatureHeader) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'MISSING_SIGNATURE', error: 'Missing webhook signature header.' }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
+    const bodyRead = await readRawTextBodyWithLimit(request, 65536);
+    if (!bodyRead.ok) {
+      return new Response(
+        JSON.stringify({ success: false, code: bodyRead.code, error: bodyRead.error }),
+        { status: bodyRead.status, headers: CORS_HEADERS }
+      );
+    }
+    const rawBody = bodyRead.rawText;
+
     if (!env.DB) {
       return new Response(JSON.stringify({ success: false, error: 'Database is not ready.' }), {
         status: 500,
@@ -36,10 +64,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
     }
 
-    await ensureSchemaUpgrades(env.DB);
-
     const url = new URL(request.url);
-    const rawBody = await request.text();
     let bodySupplierCode = '';
     try {
       const parsed = JSON.parse(rawBody || '{}');
@@ -50,18 +75,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       request.headers.get('X-WCG-Supplier-Code') ||
       url.searchParams.get('supplier_code') ||
       bodySupplierCode ||
-      ''
-    ).trim();
-
-    const signatureHeader = (
-      request.headers.get('X-WCG-Signature') ||
-      request.headers.get('X-Signature') ||
-      ''
-    ).trim();
-
-    const timestampHeader = (
-      request.headers.get('X-WCG-Timestamp') ||
-      request.headers.get('X-Timestamp') ||
       ''
     ).trim();
 
@@ -88,8 +101,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: err.status, headers: CORS_HEADERS }
       );
     }
+    console.error('[Affiliate Postback Webhook error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error processing affiliate postback.' }),
+      JSON.stringify({ success: false, error: 'Internal server error processing affiliate postback.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

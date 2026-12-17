@@ -484,6 +484,7 @@ export async function handleSellerDisputeQuickResolveRoute(
         `UPDATE seller_disputes
          SET status = 'RESOLVED_DIRECT_REFUND',
              resolution_action = 'CONFIRM_DIRECT_REFUND',
+             seller_replacement_code = NULL,
              evidence_json = ?,
              resolved_by = ?,
              resolution_note = ?,
@@ -496,6 +497,8 @@ export async function handleSellerDisputeQuickResolveRoute(
       .prepare(
         `UPDATE seller_orders
          SET status = 'REFUNDED',
+             delivered_code = NULL,
+             replacement_code = NULL,
              resolution_type = 'DIRECT_REFUND_CONFIRMED',
              resolution_note = ?,
              resolved_at = ?,
@@ -503,6 +506,13 @@ export async function handleSellerDisputeQuickResolveRoute(
          WHERE id = ?`
       )
       .bind(note || `Direct refund ref: ${txReference}`, nowIso, nowIso, dispute.order_id),
+    db
+      .prepare(
+        `UPDATE digital_file_grants
+         SET status = 'REVOKED', updated_at = ?
+         WHERE order_id = ? AND status != 'REVOKED'`
+      )
+      .bind(nowIso, dispute.order_id),
   ]);
 
   return jsonRes({

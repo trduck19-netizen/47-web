@@ -120,7 +120,15 @@ function classifyOrderStatusBucket(statusRaw: unknown): Exclude<StatusFilterKey,
   const st = String(statusRaw || '').toUpperCase().trim();
   if (st === 'PENDING_PAYMENT') return 'PENDING_PAYMENT';
   if (st === 'COMPLETED') return 'COMPLETED';
-  if (st === 'DISPUTED' || st === 'REPORTED' || st === 'REFUNDED' || st === 'CANCELLED') return 'ISSUES';
+  if (
+    st === 'DISPUTED' ||
+    st === 'REPORTED' ||
+    st === 'REFUNDED' ||
+    st === 'RESOLVED_REFUNDED' ||
+    st === 'REFUNDED_SUPPLIER_ERROR' ||
+    st === 'CANCELLED'
+  )
+    return 'ISSUES';
   return 'IN_PROGRESS';
 }
 
@@ -633,6 +641,14 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
         label: t('sfViewsExt.orderHistory_statusRefunded'),
         cls: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
       },
+      RESOLVED_REFUNDED: {
+        label: t('sfViewsExt.orderHistory_statusRefunded'),
+        cls: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+      },
+      REFUNDED_SUPPLIER_ERROR: {
+        label: t('sfViewsExt.orderHistory_statusRefunded'),
+        cls: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30',
+      },
       CANCELLED: {
         label: t('sfViewsExt.orderHistory_statusCancelled'),
         cls: 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
@@ -930,7 +946,10 @@ export const MyReceivedCodesModal: React.FC<MyReceivedCodesModalProps> = ({
                   <div className="space-y-3">
                     {filteredMarketplaceOrders.map((mOrder) => {
                       const statusUpper = String(mOrder.status || '').toUpperCase();
-                      const isRefunded = statusUpper === 'REFUNDED';
+                      const isRefunded =
+                        statusUpper === 'REFUNDED' ||
+                        statusUpper === 'RESOLVED_REFUNDED' ||
+                        statusUpper === 'REFUNDED_SUPPLIER_ERROR';
                       const isPhysical =
                         String(mOrder.product_type || '').toLowerCase() === 'physical' ||
                         Boolean(mOrder.tracking_code) ||

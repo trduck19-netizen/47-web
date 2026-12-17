@@ -64,8 +64,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       { status: 200, headers: CORS_HEADERS }
     );
   } catch (err: any) {
+    console.error('[Seller Alipay Webhook GET error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error verifying Alipay webhook.' }),
+      JSON.stringify({ success: false, error: 'Internal server error verifying Alipay webhook.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -97,17 +98,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({ success: false, error: 'Store has not configured an Alipay payment gateway.' }),
         { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    if (Number(cfg.admin_locked || 0) === 1) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'GATEWAY_ADMIN_LOCKED',
-          error: cfg.admin_lock_reason || 'Store Alipay gateway is temporarily locked by an administrator.',
-        }),
-        { status: 403, headers: CORS_HEADERS }
       );
     }
 
@@ -170,6 +160,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           status,
           headers: status === 429 ? { ...CORS_HEADERS, 'Retry-After': '3600' } : CORS_HEADERS,
         }
+      );
+    }
+
+    if (Number(cfg.admin_locked || 0) === 1) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'GATEWAY_ADMIN_LOCKED',
+          error: 'Store Alipay gateway is temporarily locked by an administrator.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 
@@ -260,8 +261,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: err.httpStatus || 500, headers: CORS_HEADERS }
       );
     }
+    console.error('[Seller Alipay Webhook POST error]', err);
     return new Response(
-      JSON.stringify({ success: false, error: err?.message || 'Error processing Alipay IPN.' }),
+      JSON.stringify({ success: false, error: 'Internal server error processing Alipay IPN.' }),
       { status: 500, headers: CORS_HEADERS }
     );
   }

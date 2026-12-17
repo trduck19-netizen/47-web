@@ -460,7 +460,7 @@ async function loadLiveProductForWizard(
     buyer_note_prompt: prod.buyer_note_prompt ? String(prod.buyer_note_prompt).trim() : null,
     stock_quantity: Math.max(0, Math.floor(Number(prod.stock_quantity || 0))),
     low_stock_threshold: Math.max(0, Number(prod.low_stock_threshold ?? 2)),
-    warranty_hours: Math.max(1, Number(prod.warranty_hours ?? 24)),
+    warranty_hours: Math.max(0, Math.min(8760, Math.floor(Number.isFinite(Number(prod.warranty_hours)) && prod.warranty_hours !== null && prod.warranty_hours !== '' ? Number(prod.warranty_hours) : 24))),
     is_affiliate: Number(prod.is_affiliate || 0),
     game_slug: prod.game_slug ? String(prod.game_slug) : null,
     shop_category: prod.shop_category ? String(prod.shop_category) : null,
@@ -1044,7 +1044,7 @@ async function finalizeWizardOrderAndPay(params: {
 
   const tracksFiniteStockQuantity =
     prod.category_mode === 'PHYSICAL' ||
-    ((prod.category_mode === 'MANUAL_SERVICE' || prod.category_mode === 'REMOTE_MCP') && prod.stock_quantity > 0);
+    (prod.category_mode === 'MANUAL_SERVICE' && prod.stock_quantity > 0);
 
   // Determine voucher slot if shop voucher applied
   let voucherNextSlot = 0;
@@ -2585,27 +2585,34 @@ export async function handleTelegramSlipPhotoUpload(params: {
     return { handled: true, action: 'photo_slip_gateway_unavailable' };
   }
 
-  // Enforce max 5 OCR verification attempts per intent (matching verify-qr-slip.ts)
+  // Enforce max 5 OCR verification attempts per intent (atomic, fail-closed, matching verify-qr-slip.ts)
   const MAX_SLIP_OCR_ATTEMPTS_PER_INTENT = 5;
   const ocrKey = `qr_ocr:${intent.id}`;
-  const nowSec = Math.floor(Date.now() / 1000);
-  await db
-    .prepare(
-      `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
-       VALUES (?, 'SLIP_OCR_INTENT', 1, 0, ?)
-       ON CONFLICT(ip_address, action_type) DO UPDATE SET
-         attempts = ip_rate_limits.attempts + 1,
-         last_attempt = excluded.last_attempt`
-    )
-    .bind(ocrKey, nowSec)
-    .run()
-    .catch(() => {});
-  const attemptRow = await db
-    .prepare("SELECT attempts FROM ip_rate_limits WHERE ip_address = ? AND action_type = 'SLIP_OCR_INTENT' LIMIT 1")
-    .bind(ocrKey)
-    .first<{ attempts?: number }>()
-    .catch(() => null);
-  if (Number(attemptRow?.attempts || 0) > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
+  const nowMs = Date.now();
+  let attemptCount = 0;
+  try {
+    const attemptRow = await db
+      .prepare(
+        `INSERT INTO ip_rate_limits (ip_address, action_type, attempts, locked_until, last_attempt)
+         VALUES (?, 'SLIP_OCR_INTENT', 1, 0, ?)
+         ON CONFLICT(ip_address, action_type) DO UPDATE SET
+           attempts = ip_rate_limits.attempts + 1,
+           last_attempt = excluded.last_attempt
+         RETURNING attempts`
+      )
+      .bind(ocrKey, nowMs)
+      .first<{ attempts?: number }>();
+    if (!attemptRow || typeof attemptRow.attempts !== 'number') {
+      await senders.sendMessage(chatId, tBot(lang, 'slipInvalidOrRejected', { reason: 'Verification service temporarily unavailable' }));
+      return { handled: true, action: 'photo_slip_rate_limit_unavailable' };
+    }
+    attemptCount = Number(attemptRow.attempts);
+  } catch (rlErr) {
+    console.error('[Telegram Wizard Slip OCR] Rate limit D1 error (fail-closed):', rlErr);
+    await senders.sendMessage(chatId, tBot(lang, 'slipInvalidOrRejected', { reason: 'Verification service temporarily unavailable' }));
+    return { handled: true, action: 'photo_slip_rate_limit_unavailable' };
+  }
+  if (attemptCount > MAX_SLIP_OCR_ATTEMPTS_PER_INTENT) {
     await senders.sendMessage(chatId, tBot(lang, 'slipInvalidOrRejected', { reason: 'Too many attempts (max 5)' }));
     return { handled: true, action: 'photo_slip_rate_limited' };
   }
@@ -2728,6 +2735,7 @@ export async function handleTelegramSlipPhotoUpload(params: {
       .bind(ocrResult.amountMinorThb, ocrResult.transRef, nowIso, intent.id)
       .run()
       .catch(() => {});
+    await clearCheckoutWizardSession(db, seller.id, chatId);
     await senders.sendMessage(chatId, tBot(lang, 'slipUnderpaid'));
     return { handled: true, action: 'photo_slip_underpaid' };
   }

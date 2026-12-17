@@ -116,7 +116,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               expiresAt: parentOrder.expires_at,
               childOrders: childOrders.map((co: any) => {
                 const coStatusUpper = String(co.status || '').toUpperCase();
-                const hideCode = coStatusUpper === 'REFUNDED' || coStatusUpper === 'CANCELLED' || coStatusUpper === 'EXPIRED';
+                const hideCode =
+                  coStatusUpper === 'REFUNDED' ||
+                  coStatusUpper === 'RESOLVED_REFUNDED' ||
+                  coStatusUpper === 'REFUNDED_SUPPLIER_ERROR' ||
+                  coStatusUpper === 'CANCELLED' ||
+                  coStatusUpper === 'EXPIRED';
                 return {
                   id: co.id,
                   orderCode: co.order_code,
@@ -156,7 +161,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
         const expiresAtMs = sellerOrder.expires_at ? new Date(sellerOrder.expires_at).getTime() : Date.now() + 15 * 60 * 1000;
         const secondsLeft = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
-        const isCompleted = sellerOrder.status === 'PAID' || sellerOrder.status === 'COMPLETED' || sellerOrder.status === 'DELIVERED';
+        const sellerOrderStatusUpper = String(sellerOrder.status || '').toUpperCase();
+        const isCompleted =
+          sellerOrderStatusUpper === 'PAID' ||
+          sellerOrderStatusUpper === 'COMPLETED' ||
+          sellerOrderStatusUpper === 'DELIVERED';
+        const hideSellerCode = [
+          'REFUNDED',
+          'RESOLVED_REFUNDED',
+          'REFUNDED_SUPPLIER_ERROR',
+          'CANCELLED',
+          'EXPIRED',
+        ].includes(sellerOrderStatusUpper);
 
         return new Response(
           JSON.stringify({
@@ -175,16 +191,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
               priceCore: sellerOrder.price_core,
               totalAmount: sellerOrder.price_core,
               status: sellerOrder.status,
-              deliveredCodes:
-                ['REFUNDED', 'CANCELLED', 'EXPIRED'].includes(String(sellerOrder.status || '').toUpperCase())
-                  ? []
-                  : sellerOrder.delivered_code
-                    ? [sellerOrder.delivered_code]
-                    : [],
-              deliveredCode:
-                ['REFUNDED', 'CANCELLED', 'EXPIRED'].includes(String(sellerOrder.status || '').toUpperCase())
-                  ? null
-                  : sellerOrder.delivered_code,
+              deliveredCodes: hideSellerCode
+                ? []
+                : sellerOrder.delivered_code
+                  ? [sellerOrder.delivered_code]
+                  : [],
+              deliveredCode: hideSellerCode ? null : sellerOrder.delivered_code,
               holdUntil: sellerOrder.hold_until,
               expiresAt: sellerOrder.expires_at,
             },
@@ -213,8 +225,42 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       );
     }
 
+    const directStatusUpper = String(order.status || '').toUpperCase().trim();
+    const directEscrowUpper = String(order.escrow_status || '').toUpperCase().trim();
+    if (
+      directStatusUpper === 'REFUNDED' ||
+      directStatusUpper === 'RESOLVED_REFUNDED' ||
+      directStatusUpper === 'REFUNDED_SUPPLIER_ERROR' ||
+      directEscrowUpper === 'REFUNDED'
+    ) {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          status: directStatusUpper || 'REFUNDED',
+          message: 'Order has been refunded.',
+          order: {
+            id: order.id,
+            orderId: order.id,
+            status: directStatusUpper || 'REFUNDED',
+            paymentStatus: order.payment_status,
+            deliveredCodes: [],
+            totalAmount: order.total_amount,
+            paidAt: order.paid_at,
+            sepayTransactionId: order.sepay_transaction_id,
+          },
+        }),
+        {
+          status: 200,
+          headers: {
+            ...CORS_HEADERS,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+          },
+        }
+      );
+    }
+
     // 1. Payment completed
-    if (order.status === 'COMPLETED' || order.payment_status === 'PAID') {
+    if (directStatusUpper === 'COMPLETED' || order.payment_status === 'PAID') {
       let deliveredCodes: string[] = [];
       try {
         deliveredCodes = typeof order.delivered_codes === 'string'

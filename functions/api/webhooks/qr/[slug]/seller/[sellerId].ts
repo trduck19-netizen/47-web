@@ -101,14 +101,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (Number(gateway.admin_locked || 0) === 1 || Number(gateway.is_enabled || 0) !== 1) {
-      return new Response(
-        JSON.stringify({ ok: false, code: 'GATEWAY_DISABLED_OR_LOCKED', error: 'Gateway is disabled or admin-locked' }),
-        { status: 403, headers: CORS_HEADERS }
-      );
-    }
-
-    // 3. Decrypt secrets & verify signature in constant time (0 D1 writes on failure)
+    // 3. Decrypt secrets & verify signature in constant time BEFORE checking enabled/lock state (0 D1 writes on failure)
     const creds = await decryptGatewayCredentialsJson(gateway.credentials_encrypted, env.MARKETPLACE_CODE_KEY);
     const verified = await verifyAndParseUniversalQrWebhook({
       request,
@@ -125,6 +118,13 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           status: trip.locked ? 429 : 401,
           headers: trip.locked ? { ...CORS_HEADERS, 'Retry-After': String(trip.retryAfterSec) } : CORS_HEADERS,
         }
+      );
+    }
+
+    if (Number(gateway.admin_locked || 0) === 1 || Number(gateway.is_enabled || 0) !== 1) {
+      return new Response(
+        JSON.stringify({ ok: false, code: 'GATEWAY_DISABLED_OR_LOCKED', error: 'Gateway is disabled or admin-locked' }),
+        { status: 403, headers: CORS_HEADERS }
       );
     }
 

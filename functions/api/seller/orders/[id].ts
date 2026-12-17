@@ -58,7 +58,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       Number(order.is_affiliate_order || 0) === 1 &&
       Boolean(order.supplier_seller_id) &&
       String(order.supplier_seller_id) !== String(sellerId);
-    const isRefundedOrder = String(order.status || '').toUpperCase() === 'REFUNDED';
+    const orderStatusUpper = String(order.status || '').toUpperCase().trim();
+    const isRefundedOrder =
+      orderStatusUpper === 'REFUNDED' ||
+      orderStatusUpper === 'RESOLVED_REFUNDED' ||
+      orderStatusUpper === 'REFUNDED_SUPPLIER_ERROR';
     const safeOrder =
       isReadOnlyCaller || isAffiliateReseller || isRefundedOrder
         ? {

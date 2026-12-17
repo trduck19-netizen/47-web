@@ -639,7 +639,10 @@ export async function listPublicActiveBundles(
       price_core: Math.round(Number(item.price_core || 0)),
       image_url: item.image_url || '',
       max_qty_per_bundle: Number(item.max_qty_per_bundle || 1),
-      warranty_hours: Number(item.warranty_hours || 24),
+      warranty_hours:
+        item.warranty_hours !== null && item.warranty_hours !== undefined && Number.isFinite(Number(item.warranty_hours))
+          ? Math.max(0, Math.min(8760, Math.floor(Number(item.warranty_hours))))
+          : 24,
       available_stock: Math.max(0, Number(item.available_stock || 0)),
     });
   }

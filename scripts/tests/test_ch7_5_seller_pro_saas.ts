@@ -519,7 +519,16 @@ async function runTests() {
     assert.equal(paidUploadRes.status, 201);
     const paidRelId = ((await paidUploadRes.json()) as any).release.id;
 
-    // Issue paid digital_file_grants for Buyer
+    // Seed backing PAID seller_orders row and issue paid digital_file_grants for Buyer
+    await db
+      .prepare(
+        `INSERT INTO seller_orders (
+           id, order_code, buyer_member_id, seller_id, product_id, product_name, game_slug,
+           price_core, status, payment_method, payment_channel, product_type, created_at, updated_at
+         ) VALUES ('ord_saas_75', 'ORD-SAAS-75', 'mem_saas_buyer', 'sel_saas_a', 'prod_saas_a1', 'Pro Asset v2', 'universal-digital', 50000, 'PAID', 'QR_SEPAY', 'DIRECT_SEPAY', 'digital', ?, ?)`
+      )
+      .bind(nowIso, nowIso)
+      .run();
     await db
       .prepare(
         `INSERT INTO digital_file_grants (

@@ -752,11 +752,24 @@ async function run() {
       );
       assert.equal(lockRes.status, 200);
 
-      const lockedWh = await workerEntry.fetch(
+      const lockedBody = JSON.stringify({ mutation_id: 'm1', amount: 10000 });
+      const lockedWhUnauth = await workerEntry.fetch(
         new Request(`${ORIGIN}/api/webhooks/qr/moota/seller/${sellerAId}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', signature: 'anything' },
-          body: JSON.stringify({ mutation_id: 'm1', amount: 10000 }),
+          body: lockedBody,
+        }),
+        env,
+        ctx
+      );
+      assert.equal(lockedWhUnauth.status, 401, 'Locked gateway must still reject unsigned probes with 401 before revealing lock status');
+
+      const lockedSig = await hmacHex('SHA-256', MOOTA_SECRET, lockedBody);
+      const lockedWh = await workerEntry.fetch(
+        new Request(`${ORIGIN}/api/webhooks/qr/moota/seller/${sellerAId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', signature: lockedSig },
+          body: lockedBody,
         }),
         env,
         ctx

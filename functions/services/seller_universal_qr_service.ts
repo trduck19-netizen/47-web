@@ -876,22 +876,47 @@ export function verifyThaiSlipReceiver(
   const configuredBankCode = normalizeThaiBankCode(publicAccount.receiving_bank_code || publicAccount.bank_code || '');
 
   const receiver = slipData?.receiver || slipData?.data?.receiver || {};
-  const slipProxy = String(receiver?.account?.proxy?.account || receiver?.proxy?.value || '').replace(/\D+/g, '');
+  const slipProxyRaw = String(receiver?.account?.proxy?.account || receiver?.proxy?.value || '');
+  const slipProxy = slipProxyRaw.replace(/\D+/g, '');
   const slipBankRaw = String(receiver?.account?.bank?.account || receiver?.account?.value || '');
   const slipBankDigits = slipBankRaw.replace(/\D+/g, '');
   const slipBankId = normalizeThaiBankCode(receiver?.bank?.id || receiver?.bank?.short || slipData?.receivingBank || '');
 
-  // 1. Proxy match (PromptPay mobile / national ID — exact or trailing >= 4 digits)
+  const normalizeThaiProxyDigits = (d: string): string =>
+    d.length === 11 && d.startsWith('66') ? `0${d.slice(2)}` : d;
+
+  // 1. Proxy match (PromptPay mobile / national ID — full exact match when unmasked, or full revealed/position-aligned mask match >= 4 digits)
   if (configuredProxyDigits && slipProxy) {
-    if (slipProxy === configuredProxyDigits) {
+    const normCfgProxy = normalizeThaiProxyDigits(configuredProxyDigits);
+    const normSlipProxy = normalizeThaiProxyDigits(slipProxy);
+    if (normSlipProxy === normCfgProxy) {
       return { status: 'VERIFIED', reason: 'EXACT_PROXY_MATCH' };
     }
-    if (slipProxy.length >= 4 && configuredProxyDigits.length >= 4) {
-      const tailLen = Math.min(4, slipProxy.length, configuredProxyDigits.length);
-      if (slipProxy.slice(-tailLen) === configuredProxyDigits.slice(-tailLen)) {
-        return { status: 'VERIFIED', reason: 'MASKED_PROXY_TAIL_MATCH' };
+    const compactProxyMask = slipProxyRaw.replace(/[^0-9xX*]/g, '');
+    const proxyHasMaskChars = /[xX*]/.test(compactProxyMask);
+    if (!proxyHasMaskChars) {
+      return { status: 'MISMATCH', reason: 'PROXY_FULL_MISMATCH' };
+    }
+    if (slipProxy.length >= 4 && normCfgProxy.length >= 4) {
+      if (compactProxyMask.length > normCfgProxy.length) {
+        return { status: 'MISMATCH', reason: 'PROXY_LENGTH_MISMATCH' };
       }
-      return { status: 'MISMATCH', reason: 'PROXY_TAIL_MISMATCH' };
+      const alignedCfg = normCfgProxy.slice(-compactProxyMask.length);
+      let allPositionsOk = true;
+      let literalMatches = 0;
+      for (let i = 0; i < compactProxyMask.length; i++) {
+        const ch = compactProxyMask[i];
+        if (ch === 'x' || ch === 'X' || ch === '*') continue;
+        if (alignedCfg[i] !== ch) {
+          allPositionsOk = false;
+          break;
+        }
+        literalMatches++;
+      }
+      if (allPositionsOk && literalMatches >= 4) {
+        return { status: 'VERIFIED', reason: 'MASKED_PROXY_ALIGNED_MATCH' };
+      }
+      return { status: 'MISMATCH', reason: 'PROXY_MASK_MISMATCH' };
     }
     return { status: 'MANUAL_REVIEW', reason: 'PROXY_TOO_MASKED' };
   }
@@ -1878,8 +1903,8 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     if (!providedHmac || (!timingSafeEqualStr(providedHmac, expectedConcat) && !timingSafeEqualStr(providedHmac, expectedRaw))) {
       return { verified: false, reason: 'HITPAY_HMAC_MISMATCH', events: [] };
     }
-    const status = String(fields.status || '').toLowerCase();
-    if (status && status !== 'completed' && status !== 'succeeded') {
+    const status = String(fields.status || '').trim().toLowerCase();
+    if (status !== 'completed' && status !== 'succeeded') {
       return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: providerNativeCurrency, memoText: '', externalIntentId: null, isTestPing: true }] };
     }
     if (!fields.amount) {
@@ -2206,12 +2231,14 @@ export async function verifyAndParseUniversalQrWebhook(params: {
       }
     }
     // Tpay form md5sum support alongside x-jws-signature HMAC/RS256
+    let tpayMd5Verified = false;
     if (!customVerified && preset.code === 'TPAY' && formFields && formFields.md5sum) {
       const expMd5 = md5Hex(
         `${formFields.id || ''}${formFields.tr_id || ''}${formFields.tr_amount || ''}${formFields.tr_crc || ''}${secret}`
       ).toLowerCase();
       if (timingSafeEqualStr(String(formFields.md5sum).trim().toLowerCase(), expMd5)) {
         customVerified = true;
+        tpayMd5Verified = true;
       }
     }
     // Tochka SBP RS256 JWT (rawBody = header.payload.sig) or x-jws-signature RS256 detached
@@ -2282,6 +2309,13 @@ export async function verifyAndParseUniversalQrWebhook(params: {
       if (preset.code === 'CEKMUTASI' && item?.type && String(item.type).toLowerCase() !== 'credit') {
         continue;
       }
+      // Fail-closed terminal success checks for ECPay VA (RtnCode === '1') and Tpay (tr_status === 'TRUE')
+      if (preset.code === 'ECPAY_VA' && String(item?.RtnCode ?? '').trim() !== '1') {
+        continue;
+      }
+      if (preset.code === 'TPAY' && String(item?.tr_status ?? '').trim().toUpperCase() !== 'TRUE') {
+        continue;
+      }
       const txId = String(safeGetByPath(item, txPath) ?? '').trim();
       const rawCurrency = safeGetByPath(item, effectiveCurrencyPath);
       const evCurr = resolveWebhookEventCurrencyAndExponent({
@@ -2290,6 +2324,12 @@ export async function verifyAndParseUniversalQrWebhook(params: {
         fallbackNativeCurrency: preset.default_currency,
       });
       const amtMinor = parseAmountToMinor(safeGetByPath(item, amtPath), evCurr.exponent, preset.amount_in_major !== false);
+      if (preset.code === 'TPAY' && tpayMd5Verified) {
+        const signedTrAmountMinor = parseAmountToMinor(item?.tr_amount, evCurr.exponent, preset.amount_in_major !== false);
+        if (signedTrAmountMinor <= 0 || amtMinor !== signedTrAmountMinor) {
+          continue;
+        }
+      }
       const memoText = String(safeGetByPath(item, memoPath) ?? '').trim();
       if (!txId || amtMinor <= 0) {
         if (items.length === 1) {
@@ -2586,8 +2626,7 @@ export async function settleUniversalQrIntentAtomic(params: {
   const parentMeta = await db
     .prepare('SELECT status, platform_voucher_code, platform_discount_core FROM seller_parent_orders WHERE id = ? LIMIT 1')
     .bind(intent.parent_order_id)
-    .first<{ status?: string; platform_voucher_code?: string | null; platform_discount_core?: number }>()
-    .catch(() => null);
+    .first<{ status?: string; platform_voucher_code?: string | null; platform_discount_core?: number }>();
   if (parentMeta?.status === 'PAYING_CORE') {
     return { settled: false, conflictPayingCore: true };
   }

@@ -1379,12 +1379,12 @@ export async function createDiscordDirectOrder(params: {
 
   const releaseDiscordReservedOrder = async (reasonText: string) => {
     const cancelIso = new Date().toISOString();
-    await db
-      .batch([
+    try {
+      await db.batch([
         db
           .prepare(
             `UPDATE seller_codes
-             SET status = 'IN_STOCK', order_id = NULL, reserved_at = NULL, updated_at = ?
+             SET status = 'IN_STOCK', order_id = NULL, updated_at = ?
              WHERE id = ? AND order_id = ? AND status = 'RESERVED'`
           )
           .bind(cancelIso, codeRow.id, orderId),
@@ -1405,8 +1405,10 @@ export async function createDiscordDirectOrder(params: {
         db
           .prepare(`UPDATE seller_discord_bot_sessions SET delivery_status = 'CANCELLED' WHERE id = ?`)
           .bind(sessionId),
-      ])
-      .catch(() => {});
+      ]);
+    } catch (releaseErr) {
+      console.error('[Discord Bot] Failed to release reserved order batch:', releaseErr);
+    }
     return {
       ok: false as const,
       payload: {
@@ -1549,14 +1551,7 @@ export async function createDiscordDirectOrder(params: {
     };
   }
 
-  return {
-    ok: false,
-    payload: {
-      flags: DISCORD_EPHEMERAL_FLAG,
-      content: copy.noDirectGateway,
-      components: [{ type: 1, components: [{ type: 2, style: 5, label: copy.openWebStoreBtn, url: webStoreUrl }] }],
-    },
-  };
+  return releaseDiscordReservedOrder(copy.noDirectGateway);
 }
 
 // ── X402 Modal Submit & 202 Recheck ──

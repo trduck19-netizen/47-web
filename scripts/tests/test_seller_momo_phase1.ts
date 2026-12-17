@@ -1120,6 +1120,20 @@ async function run() {
   );
   check('Admin emergency lock blocks webhook with HTTP 403', lockRes.status === 200, true);
 
+  db.state.momoConfigs[0].unauth_fail_count_1h = 0;
+  db.state.momoConfigs[0].unauth_fail_window_started_at = null;
+
+  const lockedUnauthRes = await sellerMomoWebhookApi.onRequestPost({
+    params: { sellerId },
+    request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...validPayload, signature: 'bad_sig_on_locked_gw' }),
+    }),
+    env,
+  } as any);
+  check('Locked MoMo gateway still rejects unsigned webhook with 401', lockedUnauthRes.status === 401, true);
+
   const lockedWebhookRes = await sellerMomoWebhookApi.onRequestPost({
     params: { sellerId },
     request: new Request(`https://example.com/api/webhooks/momo/seller/${sellerId}`, {

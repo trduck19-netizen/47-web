@@ -24,6 +24,7 @@ import {
   prepareIssueDigitalFileGrantStatement,
 } from '../../../../services/r2_digital_delivery_service';
 import { provisionSellerRemoteMcpItem } from '../../../../services/seller_remote_mcp_service';
+import { readWarrantyHoursFromOrderSnapshot } from '../../../../services/contract_sla_service';
 
 interface Env {
   DB: D1Database;
@@ -265,8 +266,7 @@ async function compensateDebitedAttempt(params: {
       const existingRef = await db
         .prepare('SELECT id FROM wallet_transactions WHERE id = ? LIMIT 1')
         .bind(refundTxId)
-        .first<any>()
-        .catch(() => null);
+        .first<any>();
       if (existingRef?.id) alreadyRefunded = true;
     }
 
@@ -274,8 +274,10 @@ async function compensateDebitedAttempt(params: {
       const preRefundMember = await db
         .prepare('SELECT balance, email FROM members WHERE id = ? LIMIT 1')
         .bind(buyerId)
-        .first<{ balance?: number; email?: string }>()
-        .catch(() => null);
+        .first<{ balance?: number; email?: string }>();
+      if (!preRefundMember) {
+        throw new Error(`COMPENSATION_MEMBER_NOT_FOUND: ${buyerId}`);
+      }
       const balBefore = Number(preRefundMember?.balance ?? 0);
       const balAfter = balBefore + amountToRefund;
       compStmts.push(
@@ -589,9 +591,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           continue;
         }
         const isPhys = co.product_type === 'physical';
+        const digitalHoldHoursNote = readWarrantyHoursFromOrderSnapshot(co, 48);
         const holdNote = isPhys
           ? `Multi-store Core Wallet checkout: Physical child order ${co.order_code} (168h escrow, 2% platform fee)`
-          : `Multi-store Core Wallet checkout: Digital child order ${co.order_code} (${Number(co.warranty_hours) || 48}h escrow, 5% platform fee)`;
+          : `Multi-store Core Wallet checkout: Digital child order ${co.order_code} (${digitalHoldHoursNote}h escrow, 5% platform fee)`;
 
         const ledgerRes = await recordLedgerTransaction(env.DB, {
           sellerId: co.seller_id,
@@ -895,7 +898,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
               env.DB.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_phase3_child_invariant') END`)
             );
           } else {
-            const digitalHoldHours = Number(co.warranty_hours) || 48;
+            const digitalHoldHours = readWarrantyHoursFromOrderSnapshot(co, 48);
             const digitalHoldUntil = new Date(Date.now() + digitalHoldHours * 3600 * 1000).toISOString();
 
             let reservedCode = null;
@@ -1161,15 +1164,27 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
         await env.DB.batch(batchStatements);
       } catch (fulfillErr: any) {
-        // Anti P1 #1 + Muse P1: Before refunding, ALWAYS re-read actual status & lease_owner_token from D1!
-        const recheckParent = await env.DB.prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
-          .bind(parentOrder.id)
-          .first<{ status?: string }>()
-          .catch(() => null);
-        const recheckAttempt = await env.DB.prepare('SELECT * FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
-          .bind(attemptRow.id)
-          .first<any>()
-          .catch(() => null);
+        // Anti P1 #1 + Muse P1: Before refunding, ALWAYS re-read actual status & lease_owner_token from D1 (fail-closed!)
+        let recheckParent: { status?: string } | null = null;
+        let recheckAttempt: any = null;
+        try {
+          recheckParent = await env.DB.prepare('SELECT status FROM seller_parent_orders WHERE id = ? LIMIT 1')
+            .bind(parentOrder.id)
+            .first<{ status?: string }>();
+          recheckAttempt = await env.DB.prepare('SELECT * FROM seller_core_payment_attempts WHERE id = ? LIMIT 1')
+            .bind(attemptRow.id)
+            .first<any>();
+        } catch {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'PAYMENT_STATE_RECHECK_UNAVAILABLE',
+              recoverable: true,
+              error: 'Temporary database error while confirming order state. Please retry shortly without extra debit.',
+            }),
+            { status: 503, headers: CORS_HEADERS }
+          );
+        }
 
         if (
           recheckParent?.status === 'PAID' ||
@@ -1591,8 +1606,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         if (!origId && co.product_id) {
           const spRow = await env.DB.prepare('SELECT origin_product_id FROM seller_products WHERE id = ? LIMIT 1')
             .bind(co.product_id)
-            .first<{ origin_product_id?: string }>()
-            .catch(() => null);
+            .first<{ origin_product_id?: string }>();
           origId = String(spRow?.origin_product_id || '').trim();
         }
         const origProd = origId
@@ -1601,7 +1615,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             )
               .bind(origId)
               .first<any>()
-              .catch(() => null)
           : null;
         if (
           origId &&
@@ -1625,8 +1638,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             `SELECT ${sellerCols.has('status') ? 'status' : "'ACTIVE' AS status"}, ${sellerCols.has('deleted_at') ? 'deleted_at' : 'NULL AS deleted_at'}, ${sellerCols.has('is_vacation') ? 'COALESCE(is_vacation, 0) AS is_vacation' : '0 AS is_vacation'} FROM sellers WHERE id = ? LIMIT 1`
           )
             .bind(origProd.seller_id)
-            .first<any>()
-            .catch(() => null);
+            .first<any>();
           const supStatus = String(supSeller?.status || 'ACTIVE').toUpperCase();
           if (
             !supSeller ||
@@ -1649,8 +1661,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             'SELECT id, partnership_id, status, price_warning FROM seller_affiliate_listings WHERE reseller_product_id = ? LIMIT 1'
           )
             .bind(co.product_id)
-            .first<any>()
-            .catch(() => null);
+            .first<any>();
           if (affListing) {
             if (affListing.status !== 'ACTIVE' || affListing.price_warning === 'ANTI_LOSS_PAUSED') {
               return new Response(
@@ -1665,8 +1676,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             if (affListing.partnership_id && extraTblSet.has('seller_affiliate_partnerships')) {
               const affPart = await env.DB.prepare('SELECT status FROM seller_affiliate_partnerships WHERE id = ? LIMIT 1')
                 .bind(affListing.partnership_id)
-                .first<{ status?: string }>()
-                .catch(() => null);
+                .first<{ status?: string }>();
               if (affPart && affPart.status !== 'APPROVED') {
                 return new Response(
                   JSON.stringify({

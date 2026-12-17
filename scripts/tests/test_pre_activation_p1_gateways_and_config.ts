@@ -613,7 +613,7 @@ async function main() {
 
     // Tpay form md5sum
     const tpMd5 = md5Hex(`12345TR-11399.50P47TP1${secret}`);
-    const tpForm = new URLSearchParams({ id: '12345', tr_id: 'TR-113', tr_amount: '99.50', tr_paid: '99.50', tr_crc: 'P47TP1', md5sum: tpMd5 }).toString();
+    const tpForm = new URLSearchParams({ id: '12345', tr_id: 'TR-113', tr_status: 'TRUE', tr_amount: '99.50', tr_paid: '99.50', tr_crc: 'P47TP1', md5sum: tpMd5 }).toString();
     const tpRes = await verifyAndParseUniversalQrWebhook({
       request: new Request(`${ORIGIN}/api/webhooks/qr/tpay/seller/s1`, {
         method: 'POST',
