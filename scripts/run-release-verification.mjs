@@ -634,7 +634,7 @@ function main() {
         envExtra: {
           TRUST_E2E_LOG_PATH: path.join(OUT_DOCS_DIR, 'trust_visual_check.log'),
         },
-        timeoutMs: 600000,
+        timeoutMs: 900000, // 15 min ceiling for 127+ suites (including Wrangler D1 E2E on Windows)
       });
       const passCount = (tests.rawOutput.match(/✅/g) || []).length;
       const subCheckCount = (tests.rawOutput.match(/✓/g) || []).length;
