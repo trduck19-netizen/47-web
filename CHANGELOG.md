@@ -5,6 +5,17 @@ Mỗi mục sửa lỗi đều ghi nhận **Nguyên nhân gốc rễ (Root Cause
 
 ---
 
+## [2026-12-17]
+
+### 625. Đồng Bộ 9 Commit Cloud (`67825610` → `35c28bcf`), Áp Dụng Migration `0111`–`0112` Lên D1 `47webdanganh` & Vá Lỗi `wrangler d1 execute --remote --file=` Mất Mảng `results` Chặn CI/Local Deploy (`ISSUE-451`) (17/12/2026)
+- **Nguyên nhân gốc rễ**:
+  - Phiên làm việc trên đám mây đã đẩy `9` commit (`95e7fe9c` → `35c28bcf`, gồm Chặng 9, Chặng 10A/10B, 5 đợt vá lỗi `Suite #115` → `Suite #122` và Migrations `0111`, `0112`) lên `origin/main`, nhưng cả GitHub Actions CI (`run #49944877083` Step 6) lẫn `node scripts/deploy-all.mjs` cục bộ đều dừng ở bước `verify-and-apply-d1-migrations.mjs --remote` với lỗi giả `Core table members does not exist yet in target D1.`, khiến 2 trang live vẫn ở `X-Build-Id: 2b967c6c`.
+  - Gốc rễ nằm ở `executeD1Batch()` trong `scripts/verify-and-apply-d1-migrations.mjs`: khi chuỗi `sql` vượt `3.500` ký tự, hàm tự spill sang `--file=batch.sql`. Trên `--local`, SQLite trả đủ `results` theo từng câu lệnh nên pass unit test; nhưng trên `--remote`, `wrangler d1 execute --remote --file=` gọi D1 `/import` API không trả kết quả `SELECT`/`PRAGMA` theo vị trí.
+- **Giải pháp áp dụng**:
+  - Giữ `--file=` cho `filePath` ghi DDL/DML và nhánh đọc `isLocal`; trên `--remote`, bổ sung `splitSqlStatementsPreservingOrder()` + `packSqlStatementChunks(..., 6000)` chạy tuần tự qua `--command=` (`D1 /query` API) và ghép mảng kết quả đúng thứ tự 1:1, vừa không chạm giới hạn độ dài lệnh Windows vừa giữ nguyên chỉ số `inspectRes[0..N]` / `verifyRes[0..88]`.
+- **Kiểm chứng & Triển khai**:
+  - `npm run test:pr2-d1-ci` (`23/23` PASS), `npm run test:audit-wave3` (`Suite #120` `7/7` PASS), 8 bộ test mới `Suite #115` → `Suite #122` PASS, `node scripts/verify-and-apply-d1-migrations.mjs --remote` (`schema_migrations total=112`, `has_0111=true`, `has_0112=true`, `perf_0112_idx=11/11`, `D1_MIGRATE_VERIFY_EXIT=0`), triển khai đồng bộ `universal-mall-shop`, `admin-universal-mall` & `d1-billing-guard-worker`. Báo cáo: [`docs/bao_cao_dong_bo_git_cloud_va_va_d1_remote_17_12.md`](docs/bao_cao_dong_bo_git_cloud_va_va_d1_remote_17_12.md).
+
 ## [2026-12-16]
 
 ### 624. Đợt 5/5 (Hoàn Tất Kế Hoạch 106 Lỗi Toàn Sàn) — Xóa 100% Hộp Thoại Trình Duyệt Native (`81/81` → `0`) Qua `AppDialogHost` Top Layer `<dialog>`, Gói CSS `@layer base`, Cứng Hóa Bảo Mật & Thanh Toán P3, Xóa `orderService.ts` Chết, Kéo Nợ TypeScript Xuống `686` (`< 700`) & Suite `#122` (16/12/2026)

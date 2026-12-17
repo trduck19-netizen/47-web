@@ -43,64 +43,140 @@ function extractWranglerErrorSummary(raw) {
   return `${codeTag} | ${concise.slice(0, 600)}`;
 }
 
-function executeD1Batch({ sql, filePath }) {
-  const wranglerBin = path.join(ROOT_DIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-  const wranglerArgs = ['d1', 'execute', '47webdanganh'];
-  if (isLocal) {
-    wranglerArgs.push('--local');
-    if (persistArg) wranglerArgs.push(persistArg);
-  } else {
-    wranglerArgs.push('--remote');
-  }
-  wranglerArgs.push('-y', '--json');
-
-  let tempSpillDir = '';
-  const singleLine = filePath ? '' : String(sql || '').replace(/\s+/g, ' ').trim();
-  const useTempSpill = !filePath && singleLine.length > 3500;
-  try {
-    if (filePath) {
-      wranglerArgs.push(`--file=${filePath}`);
-    } else if (useTempSpill) {
-      tempSpillDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-d1-cmd-'));
-      const spillFile = path.join(tempSpillDir, 'batch.sql');
-      fs.writeFileSync(spillFile, `${String(sql || '').trim()}\n`, 'utf8');
-      wranglerArgs.push(`--file=${spillFile}`);
-    } else {
-      wranglerArgs.push(`--command=${singleLine}`);
+function splitSqlStatementsPreservingOrder(rawSql) {
+  const src = String(rawSql || '');
+  const statements = [];
+  let buf = '';
+  let inSingle = false;
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    const next = src[i + 1];
+    if (!inSingle && ch === '-' && next === '-') {
+      while (i < src.length && src[i] !== '\n') i += 1;
+      buf += ' ';
+      continue;
     }
+    if (ch === "'") {
+      buf += ch;
+      if (inSingle && next === "'") {
+        buf += next;
+        i += 1;
+      } else {
+        inSingle = !inSingle;
+      }
+      continue;
+    }
+    if (!inSingle && ch === ';') {
+      const cleaned = buf.replace(/\s+/g, ' ').trim();
+      if (cleaned) statements.push(`${cleaned};`);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+  const tail = buf.replace(/\s+/g, ' ').trim();
+  if (tail) statements.push(`${tail};`);
+  return statements;
+}
 
-    // Invoke node directly on wrangler.js (bypassing Windows cmd.exe 8,191-char command limit & npx shim).
-    const res = fs.existsSync(wranglerBin)
-      ? spawnSync(process.execPath, [wranglerBin, ...wranglerArgs], {
+function packSqlStatementChunks(statements, maxChars = 6000) {
+  const chunks = [];
+  let current = '';
+  for (const stmt of statements) {
+    if (!current) {
+      current = stmt;
+    } else if (current.length + 1 + stmt.length <= maxChars) {
+      current = `${current} ${stmt}`;
+    } else {
+      chunks.push(current);
+      current = stmt;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+function runWranglerD1(wranglerBin, wranglerArgs) {
+  // Invoke node directly on wrangler.js (bypassing Windows cmd.exe 8,191-char command limit & npx shim).
+  const res = fs.existsSync(wranglerBin)
+    ? spawnSync(process.execPath, [wranglerBin, ...wranglerArgs], {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+        timeout: 60000,
+      })
+    : process.platform === 'win32'
+      ? spawnSync('cmd', ['/c', 'npx', '-y', 'wrangler', ...wranglerArgs], {
           cwd: ROOT_DIR,
           encoding: 'utf8',
           timeout: 60000,
         })
-      : process.platform === 'win32'
-        ? spawnSync('cmd', ['/c', 'npx', '-y', 'wrangler', ...wranglerArgs], {
-            cwd: ROOT_DIR,
-            encoding: 'utf8',
-            timeout: 60000,
-          })
-        : spawnSync('npx', ['-y', 'wrangler', ...wranglerArgs], {
-            cwd: ROOT_DIR,
-            encoding: 'utf8',
-            timeout: 60000,
-          });
+      : spawnSync('npx', ['-y', 'wrangler', ...wranglerArgs], {
+          cwd: ROOT_DIR,
+          encoding: 'utf8',
+          timeout: 60000,
+        });
 
-    if (res.status !== 0) {
-      const summary = extractWranglerErrorSummary(`${res.stderr || ''}\n${res.stdout || ''}`);
-      throw new Error(`D1 execute failed (exit=${res.status ?? 1}): ${summary}`);
+  if (res.status !== 0) {
+    const summary = extractWranglerErrorSummary(`${res.stderr || ''}\n${res.stdout || ''}`);
+    throw new Error(`D1 execute failed (exit=${res.status ?? 1}): ${summary}`);
+  }
+  return res;
+}
+
+function parseWranglerJsonOutput(stdoutRaw) {
+  const stdout = String(stdoutRaw || '').trim();
+  const idx = stdout.indexOf('[');
+  const lastIdx = stdout.lastIndexOf(']');
+  const jsonSlice = idx >= 0 && lastIdx > idx ? stdout.slice(idx, lastIdx + 1) : stdout;
+  const parsed = JSON.parse(jsonSlice);
+  return Array.isArray(parsed) ? parsed : [parsed];
+}
+
+function executeD1Batch({ sql, filePath }) {
+  const wranglerBin = path.join(ROOT_DIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  const baseArgs = ['d1', 'execute', '47webdanganh'];
+  if (isLocal) {
+    baseArgs.push('--local');
+    if (persistArg) baseArgs.push(persistArg);
+  } else {
+    baseArgs.push('--remote');
+  }
+  baseArgs.push('-y', '--json');
+
+  let tempSpillDir = '';
+  const singleLine = filePath ? '' : String(sql || '').replace(/\s+/g, ' ').trim();
+  // Note: Cloudflare D1 `--remote --file` uses the `/import` endpoint which omits per-statement SELECT/PRAGMA
+  // result rows. Only spill read batches to `--file=` in `--local` mode; in `--remote` mode, split large
+  // read batches into ordered `--command=` chunks (<= 6000 chars) so positional results match 1:1.
+  const useLocalTempSpill = isLocal && !filePath && singleLine.length > 3500;
+  try {
+    if (filePath) {
+      runWranglerD1(wranglerBin, [...baseArgs, `--file=${filePath}`]);
+      // Explicit write file imports can emit progress lines even with --json. The caller verifies the schema separately.
+      return;
     }
-    // Explicit write file imports can emit progress lines even with --json. The caller verifies the schema separately.
-    if (filePath) return;
 
-    const stdout = String(res.stdout || '').trim();
-    const idx = stdout.indexOf('[');
-    const lastIdx = stdout.lastIndexOf(']');
-    const jsonSlice = idx >= 0 && lastIdx > idx ? stdout.slice(idx, lastIdx + 1) : stdout;
-    const parsed = JSON.parse(jsonSlice);
-    return Array.isArray(parsed) ? parsed : [parsed];
+    if (useLocalTempSpill) {
+      tempSpillDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wcg-d1-cmd-'));
+      const spillFile = path.join(tempSpillDir, 'batch.sql');
+      fs.writeFileSync(spillFile, `${String(sql || '').trim()}\n`, 'utf8');
+      const res = runWranglerD1(wranglerBin, [...baseArgs, `--file=${spillFile}`]);
+      return parseWranglerJsonOutput(res.stdout);
+    }
+
+    if (!isLocal && singleLine.length > 6000) {
+      const statements = splitSqlStatementsPreservingOrder(sql);
+      const chunks = packSqlStatementChunks(statements, 6000);
+      const combined = [];
+      for (const chunk of chunks) {
+        const res = runWranglerD1(wranglerBin, [...baseArgs, `--command=${chunk}`]);
+        combined.push(...parseWranglerJsonOutput(res.stdout));
+      }
+      return combined;
+    }
+
+    const res = runWranglerD1(wranglerBin, [...baseArgs, `--command=${singleLine}`]);
+    return parseWranglerJsonOutput(res.stdout);
   } finally {
     if (tempSpillDir) {
       try {

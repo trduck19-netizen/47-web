@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-450 → ISSUE-433)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-451 → ISSUE-433)
+
+### ISSUE-451: Đồng Bộ 9 Commit Cloud (`35c28bcf`) & Vá Lỗi `wrangler d1 execute --remote --file=` Mất Dòng `SELECT`/`PRAGMA` Chặn Deploy D1/Pages Trên CI & Local (`verify-and-apply-d1-migrations.mjs`, Mục 625) (17/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Khác biệt API `/import` vs `/query` của Cloudflare D1 trên `--remote` (`scripts/verify-and-apply-d1-migrations.mjs`)*: Khi gộp nhiều câu lệnh `SELECT`/`PRAGMA` vượt `3.500` ký tự và chuyển sang `wrangler d1 execute 47webdanganh --remote --json --file=<spill.sql>`, Wrangler gọi endpoint D1 SQL Import (`/import`) vốn chỉ trả metadata upload mà **không trả mảng `results` theo từng câu lệnh** (khác với `--local` SQLite trả đủ `results`), khiến `inspectRes[1]` rỗng và ném lỗi giả `Core table members does not exist yet in target D1.` chặn cả Step 6 GitHub Actions CI lẫn `deploy-all.mjs` cục bộ.
+  2. **Quy chuẩn bắt buộc**: Chỉ dùng `--file=` cho tập lệnh ghi DDL/DML tường minh (`filePath`) hoặc nhánh đọc `--local` (`isLocal`); với mọi truy vấn đọc cần `results` theo thứ tự vị trí trên `--remote`, BẮT BUỘC tách câu lệnh theo dấu `;` (bỏ qua `;` trong nháy đơn `'...'` và chú thích `--`) thành các lô `--command=` `<= 6.000` ký tự rồi nối mảng JSON kết quả 1:1.
 
 ### ISSUE-450: Đợt 5/5 — Xóa `81/81` Hộp Thoại Native, Cứng Hóa P3 & Kéo Nợ TS `795 → 686` (Mục 624, Suite `#122`) — Chữ Ký `logSponsoredRoasSyncError`, Chồng Host `AppDialogHost`, Nạp Lười `storefront-en.json` & Dọn `NewsArticle.excerpt` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
