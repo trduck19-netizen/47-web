@@ -4121,7 +4121,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                       {sellerMcpEndpointUrl}
                     </code>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0 max-w-full">
                     <button
                       type="button"
                       data-testid="seller-mcp-test-ping-btn"

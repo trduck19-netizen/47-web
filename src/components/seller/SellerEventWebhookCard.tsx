@@ -245,7 +245,7 @@ export const SellerEventWebhookCard: React.FC<SellerEventWebhookCardProps> = ({ 
             {t('sellerEventWebhook.subtitle')}
           </p>
         </div>
-        {config?.circuit_open && (
+        {Boolean(config?.circuit_open) && (
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-[11px] font-bold">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>{t('sellerEventWebhook.circuitOpenBadge')}</span>
@@ -440,12 +440,12 @@ export const SellerEventWebhookCard: React.FC<SellerEventWebhookCardProps> = ({ 
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                           {lg.event_type}
                         </span>
-                        {lg.http_status !== null && (
+                        {lg.http_status != null && (
                           <span className="font-mono text-slate-500 dark:text-slate-400">
                             HTTP {lg.http_status}
                           </span>
                         )}
-                        {lg.duration_ms !== null && (
+                        {lg.duration_ms != null && (
                           <span className="font-mono text-slate-500 dark:text-slate-400">
                             {lg.duration_ms}ms
                           </span>

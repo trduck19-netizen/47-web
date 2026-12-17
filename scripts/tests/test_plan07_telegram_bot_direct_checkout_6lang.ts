@@ -1041,6 +1041,10 @@ async function run() {
       assert.ok(uiSrc.includes(`<option value="${l}">`), `SellerTelegramBotManager missing language option ${l}`);
     }
     assert.ok(uiSrc.includes('HYBRID_CHAT_FIRST') && uiSrc.includes('CHAT_ONLY') && uiSrc.includes('MINI_APP_ONLY'));
+    assert.ok(
+      uiSrc.includes('{Boolean(bot?.admin_locked) && (') && !uiSrc.includes('{bot?.admin_locked && ('),
+      'SellerTelegramBotManager must guard SQLite integer admin_locked with Boolean() to prevent JSX falsy-zero leak'
+    );
   });
 
   harness.raw?.close?.();

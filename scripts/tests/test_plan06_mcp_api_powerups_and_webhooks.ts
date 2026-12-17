@@ -1208,10 +1208,24 @@ async function main() {
     const sellerUi = readRepo('src/components/seller/SellerCenterView.tsx');
     assert.ok(sellerUi.includes('data-testid="seller-mcp-test-ping-btn"'));
     assert.ok(sellerUi.includes('<SellerEventWebhookCard getHeaders={getHeaders} />'));
+    const pingBtnIdx = sellerUi.indexOf('data-testid="seller-mcp-test-ping-btn"');
+    const pingRowSlice = sellerUi.slice(Math.max(0, pingBtnIdx - 220), pingBtnIdx);
+    assert.ok(
+      pingRowSlice.includes('w-full sm:w-auto min-w-0 max-w-full') && !pingRowSlice.includes('shrink-0'),
+      'Seller #/api-keys Test Ping/Copy action row must wrap cleanly on 390px mobile without shrink-0 clipping'
+    );
     const webhookUi = readRepo('src/components/seller/SellerEventWebhookCard.tsx');
     assert.ok(webhookUi.includes('data-testid="seller-event-webhook-card"'));
     assert.ok(webhookUi.includes('/api/seller/event-webhook'));
     assert.ok(webhookUi.includes('flex flex-col sm:flex-row sm:items-center gap-2 pt-1'));
+    assert.ok(
+      webhookUi.includes('{Boolean(config?.circuit_open) && (') && !webhookUi.includes('{config?.circuit_open && ('),
+      'SellerEventWebhookCard must guard SQLite integer circuit_open with Boolean() to prevent JSX falsy-zero leak'
+    );
+    assert.ok(
+      webhookUi.includes('lg.http_status != null') && webhookUi.includes('lg.duration_ms != null'),
+      'SellerEventWebhookCard must check http_status and duration_ms with != null'
+    );
 
     // 6-language pack parity
     const langs = ['en', 'vi', 'zh', 'th', 'lo', 'ru'];

@@ -743,6 +743,12 @@ async function run() {
     assert.ok(pdm.includes('ProductRelatedGrid'), 'ProductDetailModal uses extracted ProductRelatedGrid');
     assert.ok(pdm.includes('line-clamp-2'), 'Heading uses line-clamp-2 to prevent mobile wrap overflow');
     assert.ok(pdm.includes('lg:col-span-5') && pdm.includes('lg:col-span-7') && pdm.includes('lg:col-span-12'), '12-col desktop Buy Box layout');
+    const infoBlockIdx = pdm.indexOf('data-testid="product-detail-info-block"');
+    const infoPrefix = pdm.slice(Math.max(0, infoBlockIdx - 280), infoBlockIdx);
+    assert.ok(
+      infoPrefix.includes('</div>') && infoPrefix.includes('<div className="mt-5 sm:mt-6 grid grid-cols-1 lg:grid-cols-12">'),
+      'Top 2-column sticky Buy Box grid must close before rendering product-detail-info-block sibling container'
+    );
     assert.ok(pdm.includes('<ProductReviewsSection'), 'ProductReviewsSection stays mounted');
     assert.ok(!pdm.includes('productDetailModal.trustAuthentic'), 'Fabricated trustAuthentic removed');
     assert.ok(!pdm.includes('productDetailModal.warrantyDefault'), 'Fabricated warrantyDefault removed');

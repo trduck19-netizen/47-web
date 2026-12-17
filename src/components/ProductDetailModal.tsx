@@ -2593,7 +2593,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 )}
               </div>
             </div>
+          </div>
 
+          <div className="mt-5 sm:mt-6 grid grid-cols-1 lg:grid-cols-12">
             {/* BLOCK 3: Full-Width Below — Seller Trust Card, Structured Content Tabs, Always-Mounted Reviews & Related Products */}
             <div data-testid="product-detail-info-block" className="order-3 lg:col-span-12 space-y-4 sm:space-y-5">
               <ProductSellerTrustCard

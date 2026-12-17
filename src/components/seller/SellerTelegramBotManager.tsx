@@ -703,7 +703,7 @@ export const SellerTelegramBotManager: React.FC<SellerTelegramBotManagerProps> =
           </div>
         )}
 
-        {bot?.admin_locked && (
+        {Boolean(bot?.admin_locked) && (
           <div className="mt-3 p-3 rounded-xl text-xs bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-300">
             <strong>{t('sellerTelegramBot.adminLockedAlertTitle')}:</strong> {bot.admin_lock_reason || t('sellerTelegramBot.adminLockedDefaultReason')}
           </div>
