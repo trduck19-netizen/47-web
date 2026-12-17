@@ -675,9 +675,53 @@ async function main() {
       origin: 'https://universal-mall-shop.pages.dev',
       update: { callback_query: { id: 'cb_1', from: { id: 90001 }, message: { chat: { id: 90001 } }, data: 'i:prod_tg_dig' } },
     });
-    const detailMsg = sentPayloads.find((p) => JSON.stringify(p?.reply_markup || {}).includes('b:sepay:prod_tg_dig'));
-    assert.ok(detailMsg, 'sendProductDetail should include VietQR button b:sepay:prod_tg_dig');
+    const detailMsg = sentPayloads.find((p) => JSON.stringify(p?.reply_markup || {}).includes('bw:start:'));
+    assert.ok(detailMsg, 'sendProductDetail should include in-chat checkout wizard button bw:start:*');
     assert.ok(!JSON.stringify(detailMsg.reply_markup || {}).includes('b:core:prod_tg_dig'));
+
+    const startBtnMatch = JSON.stringify(detailMsg.reply_markup || {}).match(/bw:start:\d+/);
+    assert.ok(startBtnMatch, 'sendProductDetail should expose indexed bw:start:<idx> callback');
+    const beforeWizCount = sentPayloads.length;
+    await processSellerTelegramUpdate({
+      db,
+      env: botEnv,
+      bot: botRow,
+      seller: sellerRow,
+      botToken: '123456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_wiz_start', from: { id: 90001 }, message: { chat: { id: 90001 } }, data: startBtnMatch![0] } },
+    });
+    await processSellerTelegramUpdate({
+      db,
+      env: botEnv,
+      bot: botRow,
+      seller: sellerRow,
+      botToken: '123456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_wiz_q1', from: { id: 90001 }, message: { chat: { id: 90001 } }, data: 'bw:q:1' } },
+    });
+    await processSellerTelegramUpdate({
+      db,
+      env: botEnv,
+      bot: botRow,
+      seller: sellerRow,
+      botToken: '123456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_wiz_vch_skip', from: { id: 90001 }, message: { chat: { id: 90001 } }, data: 'bw:vch:skip' } },
+    });
+    const wizPayloads = sentPayloads.slice(beforeWizCount);
+    const wizSePayMsg = wizPayloads.find((p) => JSON.stringify(p?.reply_markup || {}).includes('bw:pm:sepay'));
+    assert.ok(wizSePayMsg, 'In-chat wizard payment step should expose bw:pm:sepay when Wallet OFF');
+    assert.ok(!JSON.stringify(wizSePayMsg.reply_markup || {}).includes('bw:pm:core'), 'In-chat wizard must hide bw:pm:core when Wallet OFF');
+    await processSellerTelegramUpdate({
+      db,
+      env: botEnv,
+      bot: botRow,
+      seller: sellerRow,
+      botToken: '123456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_wiz_cancel', from: { id: 90001 }, message: { chat: { id: 90001 } }, data: 'bw:cancel' } },
+    });
 
     const bSepayRes = await processSellerTelegramUpdate({
       db,
@@ -729,23 +773,56 @@ async function main() {
     const momoPayloads: any[] = [];
     const momoBotRow = sqlite.prepare("SELECT * FROM seller_telegram_bots WHERE seller_id = 'sel_momo'").get() as any;
     const momoSellerRow = sqlite.prepare("SELECT id, name, slug, owner_member_id FROM sellers WHERE id = 'sel_momo'").get() as any;
+    const momoBotEnv = {
+      ...env,
+      fetchImpl: async (_u: string, init: any) => {
+        try { momoPayloads.push(JSON.parse(String(init?.body || '{}'))); } catch {}
+        return new Response(JSON.stringify({ ok: true, result: { message_id: 2 } }), { status: 200 });
+      },
+    };
     await processSellerTelegramUpdate({
       db,
-      env: {
-        ...env,
-        fetchImpl: async (_u: string, init: any) => {
-          try { momoPayloads.push(JSON.parse(String(init?.body || '{}'))); } catch {}
-          return new Response(JSON.stringify({ ok: true, result: { message_id: 2 } }), { status: 200 });
-        },
-      },
+      env: momoBotEnv,
       bot: momoBotRow,
       seller: momoSellerRow,
       botToken: '223456:TESTTOKEN_SYNTHETIC',
       origin: 'https://universal-mall-shop.pages.dev',
       update: { callback_query: { id: 'cb_momo_detail', from: { id: 90002 }, message: { chat: { id: 90002 } }, data: 'i:prod_momo_dig' } },
     });
-    const momoDetailMsg = momoPayloads.find((p) => JSON.stringify(p?.reply_markup || {}).includes('b:momo:prod_momo_dig'));
-    assert.ok(momoDetailMsg, 'MoMo seller detail must expose b:momo: button when Wallet OFF');
+    const momoDetailMsg = momoPayloads.find((p) => JSON.stringify(p?.reply_markup || {}).includes('bw:start:'));
+    assert.ok(momoDetailMsg, 'MoMo seller detail must expose in-chat checkout wizard trigger bw:start:* when Wallet OFF');
+    const momoStartMatch = JSON.stringify(momoDetailMsg.reply_markup || {}).match(/bw:start:\d+/);
+    assert.ok(momoStartMatch, 'MoMo seller detail must expose indexed bw:start:<idx> callback');
+    await processSellerTelegramUpdate({
+      db,
+      env: momoBotEnv,
+      bot: momoBotRow,
+      seller: momoSellerRow,
+      botToken: '223456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_momo_start', from: { id: 90002 }, message: { chat: { id: 90002 } }, data: momoStartMatch![0] } },
+    });
+    await processSellerTelegramUpdate({
+      db,
+      env: momoBotEnv,
+      bot: momoBotRow,
+      seller: momoSellerRow,
+      botToken: '223456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_momo_q1', from: { id: 90002 }, message: { chat: { id: 90002 } }, data: 'bw:q:1' } },
+    });
+    await processSellerTelegramUpdate({
+      db,
+      env: momoBotEnv,
+      bot: momoBotRow,
+      seller: momoSellerRow,
+      botToken: '223456:TESTTOKEN_SYNTHETIC',
+      origin: 'https://universal-mall-shop.pages.dev',
+      update: { callback_query: { id: 'cb_momo_vch_skip', from: { id: 90002 }, message: { chat: { id: 90002 } }, data: 'bw:vch:skip' } },
+    });
+    const momoPmMsg = momoPayloads.find((p) => JSON.stringify(p?.reply_markup || {}).includes('bw:pm:momo'));
+    assert.ok(momoPmMsg, 'MoMo seller wizard payment step must expose bw:pm:momo when Wallet OFF');
+    assert.ok(!JSON.stringify(momoPmMsg.reply_markup || {}).includes('bw:pm:core'), 'MoMo seller wizard must hide bw:pm:core when Wallet OFF');
   });
 
   // ── T4: Affiliate Direct Default-ON vs Dual Kill-Switch (403), 0% SePay Fee (No Debt Lockout), REFUND_CORE & pay-debt Blocked ──

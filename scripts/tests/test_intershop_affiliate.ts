@@ -325,6 +325,28 @@ function createMockDb(seed?: Partial<MockState>) {
       return { rows: [], changes: 1 };
     }
     if (sql.startsWith('INSERT INTO seller_products (')) {
+      const colMatch = sql.match(/INSERT INTO seller_products\s*\(([\s\S]*?)\)\s*VALUES\s*\(([\s\S]*?)\)/i);
+      if (colMatch) {
+        const cols = colMatch[1].split(',').map((c) => c.trim()).filter(Boolean);
+        const vals = colMatch[2].split(',').map((v) => v.trim()).filter(Boolean);
+        if (cols.length > 0 && cols.length === vals.length && vals.every((v) => v === '?')) {
+          const row: any = {
+            resell_enabled: 0,
+            resell_discount_pct: 0,
+            resell_commission_pct: 0,
+            resell_map_price: 0,
+            is_affiliate: 0,
+            origin_seller_id: null,
+            origin_product_id: null,
+            deleted_at: null,
+          };
+          cols.forEach((col, idx) => {
+            row[col] = args[idx];
+          });
+          state.products.set(row.id, row);
+          return { rows: [], changes: 1 };
+        }
+      }
       if (sql.includes('billing_mode')) {
         const [
           id, seller_id, game_slug, game_name, industry_id, category_name, shop_category, sku,
@@ -389,22 +411,48 @@ function createMockDb(seed?: Partial<MockState>) {
     }
     if (sql.startsWith('UPDATE seller_products SET name = COALESCE(?, name)')) {
       if (sql.includes('billing_mode = ?')) {
-        const [
-          name, nextIndustryId, nextCategoryName, nextGameName, nextShopCategory, nextSku,
-          nextCoverUrl, nextImagesJson, nextSpecsJson, nextVariantsJson,
-          resolvedFulfillmentMode, nextBuyerPrompt, nextPaused, nextFeatured,
-          description, newPrice, original_price_core, warranty_type, warranty_hours,
-          delivery_type, low_stock_threshold, resolvedProductType, parsedStockQty,
-          parsedWeight, cleanWarehouse,
-          billing_mode, billing_interval_hours, billing_unit_price_core, billing_deposit_core, billing_grace_minutes,
-          newStatus,
-        ] = args;
+        const hasPolicyCols = sql.includes('warranty_policy_text = ?');
+        let cursor = 0;
+        const nextArg = () => args[cursor++];
+        const name = nextArg();
+        const nextIndustryId = nextArg();
+        const nextCategoryName = nextArg();
+        const nextGameName = nextArg();
+        const nextShopCategory = nextArg();
+        const nextSku = nextArg();
+        const nextCoverUrl = nextArg();
+        const nextImagesJson = nextArg();
+        const nextSpecsJson = nextArg();
+        const nextVariantsJson = nextArg();
+        const resolvedFulfillmentMode = nextArg();
+        const nextBuyerPrompt = nextArg();
+        const nextPaused = nextArg();
+        const nextFeatured = nextArg();
+        const description = nextArg();
+        const newPrice = nextArg();
+        const original_price_core = nextArg();
+        const warranty_type = nextArg();
+        const warranty_hours = nextArg();
+        const warranty_policy_text = hasPolicyCols ? nextArg() : undefined;
+        const usage_guide_text = hasPolicyCols ? nextArg() : undefined;
+        const delivery_type = nextArg();
+        const low_stock_threshold = nextArg();
+        const resolvedProductType = nextArg();
+        const parsedStockQty = nextArg();
+        const parsedWeight = nextArg();
+        const cleanWarehouse = nextArg();
+        const billing_mode = nextArg();
+        const billing_interval_hours = nextArg();
+        const billing_unit_price_core = nextArg();
+        const billing_deposit_core = nextArg();
+        const billing_grace_minutes = nextArg();
+        const newStatus = sql.includes('reject_reason = ?') ? args[args.length - 4] : args[args.length - 3];
         const nowIso = args[args.length - 2];
         const productId = args[args.length - 1];
         const p = state.products.get(productId);
         if (!p) return { rows: [], changes: 0 };
         if (sql.includes('reject_reason = ?')) {
-          p.reject_reason = args[31];
+          p.reject_reason = args[args.length - 3];
         }
         if (name !== null) p.name = name;
         p.industry_id = nextIndustryId;
@@ -425,6 +473,10 @@ function createMockDb(seed?: Partial<MockState>) {
         if (original_price_core !== null) p.original_price_core = original_price_core;
         if (warranty_type !== null) p.warranty_type = warranty_type;
         if (warranty_hours !== null) p.warranty_hours = warranty_hours;
+        if (hasPolicyCols) {
+          p.warranty_policy_text = warranty_policy_text;
+          p.usage_guide_text = usage_guide_text;
+        }
         if (delivery_type !== null) p.delivery_type = delivery_type;
         if (low_stock_threshold !== null) p.low_stock_threshold = low_stock_threshold;
         if (resolvedProductType !== null) p.product_type = resolvedProductType;

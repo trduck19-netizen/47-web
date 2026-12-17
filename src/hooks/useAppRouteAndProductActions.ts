@@ -4,6 +4,7 @@ import { dataService } from '../services/dataService';
 import { fetchShopRiskBatches, getCachedShopRisk, prefetchShopRisk } from '../hooks/useShopRiskCheck';
 import type { StoreProduct, UserProfile } from '../types/game';
 import {
+  buildProductSalesPagePath,
   extractGameFromUrl,
   extractGiveawayFromUrl,
   extractMissionIdFromUrl,
@@ -464,4 +465,80 @@ export function useAppProductSelector({
       t,
     ]
   );
+}
+
+export interface UseAppProductPageNavigationParams {
+  language: string;
+  popStateSeqRef: MutableRefObject<number>;
+  setCurrentTab: Dispatch<SetStateAction<string>>;
+  setMallSubView: Dispatch<SetStateAction<MallSubView>>;
+  setSelectedProduct: Dispatch<SetStateAction<StoreProduct | null>>;
+  setSimilarSourceProduct: Dispatch<SetStateAction<StoreProduct | null>>;
+  setPageProduct: Dispatch<SetStateAction<StoreProduct | null>>;
+  setPageProductLoading: Dispatch<SetStateAction<boolean>>;
+}
+
+export function useAppProductPageNavigation({
+  language,
+  popStateSeqRef,
+  setCurrentTab,
+  setMallSubView,
+  setSelectedProduct,
+  setSimilarSourceProduct,
+  setPageProduct,
+  setPageProductLoading,
+}: UseAppProductPageNavigationParams) {
+  const loadProductForPage = useCallback(
+    async (prodId: string) => {
+      const cleanId = String(prodId || '').trim();
+      if (!cleanId) return;
+      setCurrentTab('mall');
+      setMallSubView('product-detail');
+      setSelectedProduct(null);
+      setPageProductLoading(true);
+      const localMatch = findStoreProductByQuery(dataService.getStoreProducts(), cleanId);
+      if (localMatch) {
+        const sid = String((localMatch as any).seller_id || (localMatch as any).sellerId || '').trim();
+        if (sid && sid !== 'admin_store' && !getCachedShopRisk(sid)) prefetchShopRisk(sid);
+        setPageProduct(localMatch);
+        setPageProductLoading(false);
+        return;
+      }
+      prefetchShopRisk('', cleanId);
+      const remoteProd = await fetchPublicProductById(cleanId);
+      if (remoteProd) {
+        const sid = String((remoteProd as any).seller_id || (remoteProd as any).sellerId || '').trim();
+        if (sid && sid !== 'admin_store' && !getCachedShopRisk(sid)) prefetchShopRisk(sid);
+        setPageProduct(remoteProd);
+      } else {
+        setPageProduct(null);
+      }
+      setPageProductLoading(false);
+    },
+    [setCurrentTab, setMallSubView, setPageProduct, setPageProductLoading, setSelectedProduct]
+  );
+
+  const handleNavigateToProductPage = useCallback(
+    (prod: StoreProduct) => {
+      popStateSeqRef.current += 1;
+      const targetUrl = buildProductSalesPagePath(prod.id, language);
+      const sid = String((prod as any).seller_id || (prod as any).sellerId || '').trim();
+      if (sid && sid !== 'admin_store' && !getCachedShopRisk(sid)) prefetchShopRisk(sid);
+      setSelectedProduct(null);
+      setSimilarSourceProduct(null);
+      setPageProduct(prod);
+      setPageProductLoading(false);
+      setCurrentTab('mall');
+      setMallSubView('product-detail');
+      if (typeof window !== 'undefined') {
+        if (window.location.pathname !== targetUrl) {
+          window.history.pushState(null, '', targetUrl);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [language, popStateSeqRef, setCurrentTab, setMallSubView, setPageProduct, setPageProductLoading, setSelectedProduct, setSimilarSourceProduct]
+  );
+
+  return { loadProductForPage, handleNavigateToProductPage };
 }
