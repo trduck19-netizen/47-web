@@ -256,47 +256,47 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
   const getIndustryBadge = (ind: string) => {
     switch (ind) {
       case 'gaming':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">{t('admGrowthExt.plIndGaming')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/20">{t('admGrowthExt.plIndGaming')}</span>;
       case 'fashion':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">{t('admGrowthExt.plIndFashion')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">{t('admGrowthExt.plIndFashion')}</span>;
       case 'beauty':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">{t('admGrowthExt.plIndBeauty')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">{t('admGrowthExt.plIndBeauty')}</span>;
       case 'tech':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">{t('admGrowthExt.plIndTech')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">{t('admGrowthExt.plIndTech')}</span>;
       case 'services':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{t('admGrowthExt.plIndServices')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">{t('admGrowthExt.plIndServices')}</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-300">{t('admGrowthExt.plIndOther')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">{t('admGrowthExt.plIndOther')}</span>;
     }
   };
 
   const getPlanBadge = (plan: string) => {
     switch (plan) {
       case 'rental_starter':
-        return <span className="text-[11px] font-semibold text-neutral-300">{t('admGrowthExt.plPlanStarter')}</span>;
+        return <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{t('admGrowthExt.plPlanStarter')}</span>;
       case 'rental_business':
-        return <span className="text-[11px] font-bold text-amber-400">{t('admGrowthExt.plPlanBusiness')}</span>;
+        return <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400">{t('admGrowthExt.plPlanBusiness')}</span>;
       case 'buyout_full':
-        return <span className="text-[11px] font-black text-cyan-400">{t('admGrowthExt.plPlanBuyout')}</span>;
+        return <span className="text-[11px] font-black text-cyan-700 dark:text-cyan-400">{t('admGrowthExt.plPlanBuyout')}</span>;
       default:
-        return <span className="text-[11px] text-neutral-400">{plan}</span>;
+        return <span className="text-[11px] text-slate-600 dark:text-slate-400">{plan}</span>;
     }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'NEW':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/30">{t('admGrowthExt.plStNew')}</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/30">{t('admGrowthExt.plStNew')}</span>;
       case 'CONTACTED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">{t('admGrowthExt.plStContacted')}</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">{t('admGrowthExt.plStContacted')}</span>;
       case 'QUALIFIED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/30">{t('admGrowthExt.plStQualified')}</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/30">{t('admGrowthExt.plStQualified')}</span>;
       case 'CLOSED_WON':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">{t('admGrowthExt.plStWon')}</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">{t('admGrowthExt.plStWon')}</span>;
       case 'CANCELLED':
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/30">{t('admGrowthExt.plStCancelled')}</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">{t('admGrowthExt.plStCancelled')}</span>;
       default:
-        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-800 text-neutral-400">{status}</span>;
+        return <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">{status}</span>;
     }
   };
 
@@ -425,65 +425,65 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
 
       {/* KPI Cards Header */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">{t('admGrowthExt.plKpiTotal')}</div>
-            <div className="text-xl font-black text-white mt-0.5">{stats.total}</div>
+            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">{t('admGrowthExt.plKpiTotal')}</div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{stats.total}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-neutral-800 text-neutral-300 flex items-center justify-center">
-            <Rocket className="w-4 h-4 text-amber-400" />
+          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center">
+            <Rocket className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-sky-400 uppercase tracking-wider">{t('admGrowthExt.plKpiNew')}</div>
-            <div className="text-xl font-black text-sky-400 mt-0.5">{stats.newCount}</div>
+            <div className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 uppercase tracking-wider">{t('admGrowthExt.plKpiNew')}</div>
+            <div className="text-xl font-black text-sky-600 dark:text-sky-400 mt-0.5">{stats.newCount}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 flex items-center justify-center">
             <Clock className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">{t('admGrowthExt.plKpiQualified')}</div>
-            <div className="text-xl font-black text-purple-400 mt-0.5">{stats.qualifiedCount}</div>
+            <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">{t('admGrowthExt.plKpiQualified')}</div>
+            <div className="text-xl font-black text-purple-600 dark:text-purple-400 mt-0.5">{stats.qualifiedCount}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
             <UserCheck className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('admGrowthExt.plKpiWon')}</div>
-            <div className="text-xl font-black text-emerald-400 mt-0.5">{stats.wonCount}</div>
+            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('admGrowthExt.plKpiWon')}</div>
+            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{stats.wonCount}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-4 h-4" />
           </div>
         </div>
       </div>
 
       {/* Filter and Actions Bar */}
-      <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
           <div className="relative flex-1 min-w-[180px]">
-            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('admGrowthExt.plSearchPlaceholder')}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-amber-500"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-amber-500"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-amber-500"
           >
             <option value="all">{t('admGrowthExt.plFilterAllStatus')}</option>
             <option value="NEW">{t('admGrowthExt.plStNew')}</option>
@@ -496,7 +496,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
           <select
             value={planFilter}
             onChange={(e) => setPlanFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-amber-500"
           >
             <option value="all">{t('admGrowthExt.plFilterAllPlans')}</option>
             <option value="rental_starter">{t('admGrowthExt.plPlanStarter')}</option>
@@ -517,10 +517,10 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       </div>
 
       {/* Main Table - 100% SINGLE-SCREEN FIRST (Rule 9 Compliant) */}
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900 overflow-hidden">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
         <table className="table-fixed w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-neutral-950/70 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
               <th className="w-[25%] px-3 py-3">{t('admGrowthExt.plColCustomer')}</th>
               <th className="w-[23%] px-3 py-3">{t('admGrowthExt.plColIndustryPlan')}</th>
               <th className="w-[20%] px-3 py-3">{t('admGrowthExt.plColContactDomain')}</th>
@@ -528,7 +528,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               <th className="w-[15%] px-3 py-3 text-right">{t('admGrowthExt.plColActions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-800/60 text-xs">
+          <tbody className="divide-y divide-slate-200 dark:divide-neutral-800/60 text-xs">
             {leadsState === 'loading' && leads.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500" data-testid="platform-leads-loading">
@@ -537,7 +537,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               </tr>
             ) : leadsState === 'error' ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-amber-400" data-testid="platform-leads-error">
+                <td colSpan={5} className="px-3 py-8 text-center text-amber-600 dark:text-amber-400" data-testid="platform-leads-error">
                   <div>{t('admGrowthExt.plLoadD1Err', { error: leadsError })}</div>
                   <button
                     type="button"
@@ -566,13 +566,13 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 <tr key={item.id} className="hover:bg-neutral-800/30 transition-colors">
                   {/* Column 1: Khách & Shop (25%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="font-bold text-white truncate" title={item.full_name}>
+                    <div className="font-bold text-slate-900 dark:text-white truncate" title={item.full_name}>
                       {item.full_name}
                     </div>
-                    <div className="text-[11px] text-amber-400 font-medium truncate" title={item.shop_name || ''}>
+                    <div className="text-[11px] text-amber-600 dark:text-amber-400 font-medium truncate" title={item.shop_name || ''}>
                       {t('admGrowthExt.plShopPrefix', { name: item.shop_name || '—' })}
                     </div>
-                    <div className="text-[10px] text-neutral-400 font-mono truncate" title={item.id}>
+                    <div className="text-[10px] text-slate-600 dark:text-slate-400 font-mono truncate" title={item.id}>
                       {item.id}
                     </div>
                   </td>
@@ -584,7 +584,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                       {getPlanBadge(item.plan_type)}
                     </div>
                     {item.budget_range && (
-                      <div className="text-[10px] text-neutral-400 truncate" title={t('admGrowthExt.plBudgetTitle', { range: item.budget_range })}>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate" title={t('admGrowthExt.plBudgetTitle', { range: item.budget_range })}>
                         {t('admGrowthExt.plBudgetShort', { range: item.budget_range })}
                       </div>
                     )}
@@ -593,30 +593,30 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   {/* Column 3: Liên Hệ & Miền (20%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-white font-semibold truncate" title={item.phone}>
+                      <span className="font-mono text-slate-900 dark:text-white font-semibold truncate" title={item.phone}>
                         {item.phone}
                       </span>
                       <button
                         onClick={() => handleCopyPhone(item.phone, item.id)}
-                        className="p-1 rounded text-neutral-400 hover:text-white hover:bg-neutral-800"
+                        className="p-1 rounded text-slate-600 dark:text-slate-400 hover:text-white hover:bg-neutral-800"
                         title={t('admGrowthExt.plCopyPhoneTitle')}
                       >
                         {copiedId === item.id ? (
-                          <Check className="w-3 h-3 text-emerald-400" />
+                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                         ) : (
                           <Copy className="w-3 h-3" />
                         )}
                       </button>
                     </div>
                     {(item.expected_domain || (item as any).expectedDomain) ? (
-                      <div className="text-[11px] text-cyan-400 font-mono truncate" title={item.expected_domain || (item as any).expectedDomain}>
+                      <div className="text-[11px] text-cyan-700 dark:text-cyan-400 font-mono truncate" title={item.expected_domain || (item as any).expectedDomain}>
                         🌐 {item.expected_domain || (item as any).expectedDomain}
                       </div>
                     ) : (
-                      <div className="text-[10px] text-neutral-400 italic">{t('admGrowthExt.plNoDomain')}</div>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 italic">{t('admGrowthExt.plNoDomain')}</div>
                     )}
                     {item.email && (
-                      <div className="text-[10px] text-neutral-400 truncate" title={item.email}>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate" title={item.email}>
                         ✉️ {item.email}
                       </div>
                     )}
@@ -625,7 +625,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   {/* Column 4: Trạng Thái & Thời Gian (17%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="mb-1">{getStatusBadge(item.status)}</div>
-                    <div className="text-[10px] text-neutral-400" title={item.created_at}>
+                    <div className="text-[10px] text-slate-600 dark:text-slate-400" title={item.created_at}>
                       {new Date(item.created_at).toLocaleDateString(localeTag, {
                         day: '2-digit',
                         month: '2-digit',
@@ -648,7 +648,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                         href={`https://zalo.me/${item.phone.replace(/[^0-9]/g, '')}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 transition-colors"
+                        className="p-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 transition-colors"
                         title={t('admGrowthExt.plOpenZaloTitle')}
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
@@ -660,7 +660,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                           setEditingLead(item);
                           setModalStatus(item.status);
                         }}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors"
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 hover:text-white transition-colors"
                         title={t('admGrowthExt.plEditStatusTitle')}
                       >
                         <Edit className="w-3.5 h-3.5" />
@@ -669,7 +669,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                       {/* Delete button (in-app confirmation dialog) */}
                       <button
                         onClick={() => setPendingDelete(item)}
-                        className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
+                        className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition-colors"
                         title={t('admGrowthExt.plDeleteLeadTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -686,59 +686,59 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       {/* Edit / Status Update Modal */}
       {editingLead && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative">
             <button
               onClick={() => setEditingLead(null)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-600 dark:text-slate-400 hover:text-white"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white mb-1 flex items-center gap-2">
-              <FileText className="w-4 h-4 text-amber-400" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>{t('admGrowthExt.plEditModalTitle')}</span>
             </h3>
-            <p className="text-xs text-neutral-400 mb-4 font-mono">{editingLead.id}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 font-mono">{editingLead.id}</p>
 
             <div className="space-y-3.5 text-xs">
-              <div className="p-3 rounded-xl bg-neutral-950 border border-neutral-800 grid grid-cols-2 gap-2">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldCustomer')}</span>
-                  <span className="font-bold text-white">{editingLead.full_name}</span>
+                  <span className="text-slate-600 dark:text-slate-400 block text-[10px]">{t('admGrowthExt.plFieldCustomer')}</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{editingLead.full_name}</span>
                 </div>
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldPhone')}</span>
+                  <span className="text-slate-600 dark:text-slate-400 block text-[10px]">{t('admGrowthExt.plFieldPhone')}</span>
                   <a
                     href={`tel:${editingLead.phone}`}
-                    className="font-bold text-amber-400 hover:underline"
+                    className="font-bold text-amber-600 dark:text-amber-400 hover:underline"
                   >
                     {editingLead.phone}
                   </a>
                 </div>
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldShop')}</span>
-                  <span className="font-semibold text-neutral-200">{editingLead.shop_name}</span>
+                  <span className="text-slate-600 dark:text-slate-400 block text-[10px]">{t('admGrowthExt.plFieldShop')}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">{editingLead.shop_name}</span>
                 </div>
                 <div>
-                  <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldPlan')}</span>
-                  <span className="font-semibold text-cyan-400">{editingLead.plan_type}</span>
+                  <span className="text-slate-600 dark:text-slate-400 block text-[10px]">{t('admGrowthExt.plFieldPlan')}</span>
+                  <span className="font-semibold text-cyan-700 dark:text-cyan-400">{editingLead.plan_type}</span>
                 </div>
                 {editingLead.note && (
-                  <div className="col-span-2 pt-1 border-t border-neutral-800/80">
-                    <span className="text-neutral-400 block text-[10px]">{t('admGrowthExt.plFieldNote')}</span>
-                    <span className="text-neutral-300 italic">{editingLead.note}</span>
+                  <div className="col-span-2 pt-1 border-t border-slate-200 dark:border-neutral-800/80">
+                    <span className="text-slate-600 dark:text-slate-400 block text-[10px]">{t('admGrowthExt.plFieldNote')}</span>
+                    <span className="text-slate-700 dark:text-slate-300 italic">{editingLead.note}</span>
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-neutral-300 mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   {t('admGrowthExt.plStatusSelectLabel')}
                 </label>
                 <select
                   value={modalStatus}
                   onChange={(e) => setModalStatus(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                  className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                 >
                   <option value="NEW">{t('admGrowthExt.plOptNewDesc')}</option>
                   <option value="CONTACTED">{t('admGrowthExt.plOptContactedDesc')}</option>
@@ -748,7 +748,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 </select>
               </div>
 
-              <p className="text-[11px] text-neutral-400">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
                 {t('admGrowthExt.plD1NoteHint')}
               </p>
 
@@ -756,7 +756,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 <button
                   type="button"
                   onClick={() => setEditingLead(null)}
-                  className="px-3.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold"
+                  className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
                 >
                   {t('admGrowthExt.plCancelBtn')}
                 </button>
@@ -818,23 +818,23 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
       {/* Manual Add Lead Modal */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative">
             <button
               onClick={() => setIsAddModalOpen(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-600 dark:text-slate-400 hover:text-white"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white mb-3 flex items-center gap-2">
-              <Plus className="w-4 h-4 text-amber-400" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+              <Plus className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>{t('admGrowthExt.plAddModalTitle')}</span>
             </h3>
 
             <form onSubmit={handleCreateLead} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.plAddFullNameLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -843,11 +843,11 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     value={newFullName}
                     onChange={(e) => setNewFullName(e.target.value)}
                     placeholder={t('admGrowthExt.plAddFullNamePlaceholder')}
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.plAddPhoneLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -856,14 +856,14 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="0988xxxxxx"
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.plAddShopLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -872,11 +872,11 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     value={newShopName}
                     onChange={(e) => setNewShopName(e.target.value)}
                     placeholder={t('admGrowthExt.plAddShopPlaceholder')}
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.plAddDomainLabel')}
                   </label>
                   <input
@@ -884,20 +884,20 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                     value={newDomain}
                     onChange={(e) => setNewDomain(e.target.value)}
                     placeholder="shopabc.com"
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.plAddIndustryLabel')}
                   </label>
                   <select
                     value={newIndustry}
                     onChange={(e) => setNewIndustry(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   >
                     <option value="gaming">{t('admGrowthExt.plAddIndGaming')}</option>
                     <option value="fashion">{t('admGrowthExt.plAddIndFashion')}</option>
@@ -907,13 +907,13 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.plAddPlanLabel')}
                   </label>
                   <select
                     value={newPlanType}
                     onChange={(e) => setNewPlanType(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   >
                     <option value="rental_starter">{t('admGrowthExt.plAddPlanStarter')}</option>
                     <option value="rental_business">{t('admGrowthExt.plAddPlanBusiness')}</option>
@@ -923,7 +923,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                   {t('admGrowthExt.plAddNoteLabel')}
                 </label>
                 <textarea
@@ -931,7 +931,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                   value={newNote}
                   onChange={(e) => setNewNote(e.target.value)}
                   placeholder={t('admGrowthExt.plAddNotePlaceholder')}
-                  className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500 resize-none"
+                  className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500 resize-none"
                 />
               </div>
 
@@ -939,7 +939,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-3.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold"
+                  className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
                 >
                   {t('admGrowthExt.plCloseBtn')}
                 </button>

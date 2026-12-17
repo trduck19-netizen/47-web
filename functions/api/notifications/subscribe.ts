@@ -24,8 +24,22 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
   const { request, env } = context;
 
   try {
+    // Require authenticated member session or admin key so unauthenticated callers cannot overwrite another user's preferences or leak user_id
+    const memberAuth = await verifyMemberAuth(request, env as any);
+    const adminAuth = memberAuth.authorized
+      ? { authorized: false }
+      : await verifyAdminAuth(request, env as any, 'NOTIFICATIONS_FULL');
+    if (!memberAuth.authorized && !adminAuth.authorized) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', message: 'Vui lòng đăng nhập để đăng ký hoặc cập nhật cài đặt thông báo email.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
     const body: any = await request.json().catch(() => ({}));
-    const email = String(body.email || '').trim().toLowerCase();
+    const requestedEmail = String(body.email || '').trim().toLowerCase();
+    const callerEmail = String(memberAuth.member?.email || '').trim().toLowerCase();
+    const email = requestedEmail || callerEmail;
 
     // Kiểm tra định dạng email cơ bản
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -36,7 +50,17 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       );
     }
 
-    const userId = body.userId ? String(body.userId).trim() : null;
+    // Non-admin callers may only manage their own verified member email
+    if (!adminAuth.authorized && callerEmail && email !== callerEmail) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Bạn chỉ có thể cập nhật thông báo cho địa chỉ email thuộc tài khoản của mình.' }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+
+    const userId = adminAuth.authorized
+      ? (body.userId ? String(body.userId).trim() : null)
+      : (memberAuth.member?.id ? String(memberAuth.member.id).trim() : null);
     const notifyFollowedCodes = body.notifyFollowedCodes !== false ? 1 : 0;
     const notifyGiveaways = body.notifyGiveaways !== false ? 1 : 0;
     const notifySales = body.notifySales !== false ? 1 : 0;
@@ -57,6 +81,12 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       ).bind(email).first().catch(() => null);
 
       if (existing) {
+        if (!adminAuth.authorized && existing.user_id && userId && String(existing.user_id) !== userId) {
+          return new Response(
+            JSON.stringify({ success: false, code: 'FORBIDDEN', message: 'Địa chỉ email này đã thuộc về một tài khoản khác.' }),
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
         // Cập nhật subscription hiện có
         let mergedGames = subscribedGames;
         if (body.mergeGames === true) {
@@ -95,7 +125,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
             subscriber: {
               id: existing.id,
               email,
-              userId: userId || existing.user_id,
+              userId: adminAuth.authorized ? (userId || existing.user_id) : userId,
               notifyFollowedCodes: Boolean(notifyFollowedCodes),
               notifyGiveaways: Boolean(notifyGiveaways),
               notifySales: Boolean(notifySales),

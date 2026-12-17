@@ -128,15 +128,15 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
   const getTypeBadge = (type: string) => {
     switch (type) {
       case 'industry':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">{t('admGrowthExt.trmTypeIndustry')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">{t('admGrowthExt.trmTypeIndustry')}</span>;
       case 'product':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">{t('admGrowthExt.trmTypeProduct')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/20">{t('admGrowthExt.trmTypeProduct')}</span>;
       case 'instruction':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">{t('admGrowthExt.trmTypeInstruction')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">{t('admGrowthExt.trmTypeInstruction')}</span>;
       case 'category':
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">{t('admGrowthExt.trmTypeCategory')}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">{t('admGrowthExt.trmTypeCategory')}</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-800 text-neutral-300">{type}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">{type}</span>;
     }
   };
 
@@ -144,65 +144,65 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
     <div className="space-y-4">
       {/* KPI Cards Header */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiTotal')}</div>
-            <div className="text-xl font-black text-white mt-0.5">{stats.total}</div>
+            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiTotal')}</div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{stats.total}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-neutral-800 text-neutral-300 flex items-center justify-center">
-            <Globe className="w-4 h-4 text-cyan-400" />
+          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center">
+            <Globe className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiApproved')}</div>
-            <div className="text-xl font-black text-emerald-400 mt-0.5">{stats.approved}</div>
+            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiApproved')}</div>
+            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{stats.approved}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiPending')}</div>
-            <div className="text-xl font-black text-amber-400 mt-0.5">{stats.pending}</div>
+            <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiPending')}</div>
+            <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">{stats.pending}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
             <AlertCircle className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiInstructions')}</div>
-            <div className="text-xl font-black text-purple-400 mt-0.5">{stats.instructionCount}</div>
+            <div className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">{t('admGrowthExt.trmKpiInstructions')}</div>
+            <div className="text-xl font-black text-purple-600 dark:text-purple-400 mt-0.5">{stats.instructionCount}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
             <ShieldCheck className="w-4 h-4" />
           </div>
         </div>
       </div>
 
       {/* Filter and Actions Bar */}
-      <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
           <div className="relative flex-1 min-w-[180px]">
-            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('admGrowthExt.trmSearchPlaceholder')}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-amber-500"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-amber-500"
             />
           </div>
 
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-amber-500"
           >
             <option value="all">{t('admGrowthExt.trmFilterAllTypes')}</option>
             <option value="industry">{t('admGrowthExt.trmFilterIndustry')}</option>
@@ -214,7 +214,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-amber-500"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-amber-500"
           >
             <option value="all">{t('admGrowthExt.trmFilterAllStatuses')}</option>
             <option value="approved">{t('admGrowthExt.trmFilterApproved')}</option>
@@ -224,17 +224,17 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-neutral-400 italic">
+          <span className="text-[11px] text-slate-600 dark:text-slate-400 italic">
             {t('admGrowthExt.trmArchitectureHint')}
           </span>
         </div>
       </div>
 
       {/* Main Table - 100% SINGLE-SCREEN FIRST (Rule 9 Compliant) */}
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900 overflow-hidden">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
         <table className="table-fixed w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-neutral-950/70 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
               <th className="w-[22%] px-3 py-3">{t('admGrowthExt.trmColObject')}</th>
               <th className="w-[28%] px-3 py-3">{t('admGrowthExt.trmColTranslation')}</th>
               <th className="w-[28%] px-3 py-3">{t('admGrowthExt.trmColReviewer')}</th>
@@ -242,7 +242,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
               <th className="w-[12%] px-3 py-3 text-right">{t('admGrowthExt.trmColActions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-800/60 text-xs">
+          <tbody className="divide-y divide-slate-200 dark:divide-neutral-800/60 text-xs">
             {filteredList.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-3 py-8 text-center text-neutral-500">
@@ -257,27 +257,27 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     <div className="flex items-center gap-1.5 mb-1">
                       {getTypeBadge(item.object_type)}
                     </div>
-                    <div className="font-bold text-white truncate font-mono text-[11px]" title={item.object_id}>
+                    <div className="font-bold text-slate-900 dark:text-white truncate font-mono text-[11px]" title={item.object_id}>
                       {item.object_id}
                     </div>
-                    <div className="text-[10px] text-amber-400 font-mono truncate" title={t('admGrowthExt.trmFieldLabel', { field: item.field })}>
+                    <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono truncate" title={t('admGrowthExt.trmFieldLabel', { field: item.field })}>
                       {t('admGrowthExt.trmFieldLabel', { field: item.field })}
                     </div>
                   </td>
 
                   {/* Column 2: Bản Dịch Tiếng Anh (28%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="text-white text-xs truncate max-w-[280px]" title={item.content}>
+                    <div className="text-slate-900 dark:text-white text-xs truncate max-w-[280px]" title={item.content}>
                       {item.content}
                     </div>
                     <div className="text-[10px] text-neutral-500 font-mono mt-0.5">
-                      {t('admGrowthExt.trmLangLabel')} <span className="uppercase text-cyan-400 font-bold">{item.language}</span>
+                      {t('admGrowthExt.trmLangLabel')} <span className="uppercase text-cyan-700 dark:text-cyan-400 font-bold">{item.language}</span>
                     </div>
                   </td>
 
                   {/* Column 3: Người Duyệt & Thời Gian (28%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="text-xs text-neutral-300 truncate" title={item.reviewer || t('admGrowthExt.trmNotReviewed')}>
+                    <div className="text-xs text-slate-700 dark:text-slate-300 truncate" title={item.reviewer || t('admGrowthExt.trmNotReviewed')}>
                       👤 {item.reviewer || t('admGrowthExt.trmSystemReviewer')}
                     </div>
                     <div className="text-[10px] text-neutral-500 truncate" title={item.updated_at}>
@@ -288,11 +288,11 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                   {/* Column 4: Trạng Thái (10%) */}
                   <td className="px-3 py-2.5 align-middle">
                     {item.status === 'approved' ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                         {t('admGrowthExt.trmStatusApproved')}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                         {t('admGrowthExt.trmStatusPending')}
                       </span>
                     )}
@@ -303,14 +303,14 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     <div className="inline-flex items-center gap-1.5 justify-end">
                       <button
                         onClick={() => handleOpenEdit(item)}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white transition-colors"
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 hover:text-white transition-colors"
                         title={t('admGrowthExt.trmEditBtnTitle')}
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => handleDelete(item)}
-                        className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 transition-colors"
+                        className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition-colors"
                         title={t('admGrowthExt.trmDeleteBtnTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -327,25 +327,25 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
       {/* Edit / Review Translation Modal */}
       {editingRecord && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-5 shadow-2xl relative">
             <button
               onClick={() => setEditingRecord(null)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-white"
+              className="absolute top-4 right-4 text-slate-600 dark:text-slate-400 hover:text-white"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <h3 className="text-base font-bold text-white mb-1 flex items-center gap-2">
-              <Globe className="w-4 h-4 text-amber-400" />
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+              <Globe className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>{t('admGrowthExt.trmModalTitle')}</span>
             </h3>
-            <p className="text-xs text-neutral-400 mb-4 font-mono">
+            <p className="text-xs text-slate-600 dark:text-slate-400 mb-4 font-mono">
               {t('admGrowthExt.trmModalSubtitle', { type: editingRecord.object_type, id: editingRecord.object_id, field: editingRecord.field })}
             </p>
 
             {editingRecord.object_type === 'instruction' && (
-              <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs mb-3 flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs mb-3 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
                 <span>
                   <strong>{t('admGrowthExt.trmInstructionWarnTitle')}</strong> {t('admGrowthExt.trmInstructionWarnDesc')}
                 </span>
@@ -354,7 +354,7 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
 
             <form onSubmit={handleSaveModal} className="space-y-3.5 text-xs">
               <div>
-                <label className="block text-xs font-bold text-neutral-300 mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   {t('admGrowthExt.trmContentLabel')} <span className="text-rose-500">*</span>
                 </label>
                 <textarea
@@ -363,13 +363,13 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                   value={modalContent}
                   onChange={(e) => setModalContent(e.target.value)}
                   placeholder={t('admGrowthExt.trmContentPlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.trmReviewerLabel')}
                   </label>
                   <input
@@ -378,18 +378,18 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                     value={modalReviewer}
                     onChange={(e) => setModalReviewer(e.target.value)}
                     placeholder={t('admGrowthExt.trmReviewerPlaceholder')}
-                    className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-neutral-300 mb-1">
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     {t('admGrowthExt.trmApprovalStatusLabel')}
                   </label>
                   <select
                     value={modalStatus}
                     onChange={(e) => setModalStatus(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-white outline-none focus:border-amber-500"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:border-amber-500"
                   >
                     <option value="approved">{t('admGrowthExt.trmOptApproved')}</option>
                     <option value="pending">{t('admGrowthExt.trmOptPending')}</option>
@@ -398,11 +398,11 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-800/80">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-neutral-800/80">
                 <button
                   type="button"
                   onClick={() => setEditingRecord(null)}
-                  className="px-3.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-semibold"
+                  className="px-3.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 text-xs font-semibold"
                 >
                   {t('admGrowthExt.trmCloseBtn')}
                 </button>

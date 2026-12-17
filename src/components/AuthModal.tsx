@@ -87,10 +87,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const loginWidgetIdRef = useRef<string | null>(null);
   const regWidgetIdRef = useRef<string | null>(null);
   const [isTurnstileLoaded, setIsTurnstileLoaded] = useState(false);
+  const [isTurnstileConfigLoading, setIsTurnstileConfigLoading] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
+    setIsTurnstileConfigLoading(true);
     fetch('/api/auth/turnstile-config')
       .then((res) => res.json())
       .then((data: any) => {
@@ -116,6 +118,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (active) {
           setIsLoginTurnstileEnabled(false);
           setIsRegisterTurnstileEnabled(false);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsTurnstileConfigLoading(false);
         }
       });
     return () => {
@@ -422,6 +429,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    if (isTurnstileConfigLoading) {
+      setErrorMessage(t('common.loading'));
+      return;
+    }
+
     if (isLoginTurnstileEnabled && turnstileSiteKey && !loginTurnstileToken) {
       setErrorMessage(t('authStrict.k10'));
       return;
@@ -466,6 +478,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
+    if (isTurnstileConfigLoading) {
+      setErrorMessage(t('common.loading'));
+      return;
+    }
+
     const userCheck = isValidUsername(regUsername);
     if (!userCheck.valid) {
       const cleanUser = regUsername.trim();
@@ -484,7 +501,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (regPassword.length < 6) {
+    if (regPassword.length < 8) {
       setErrorMessage(t('authStrict.k15'));
       return;
     }
@@ -571,7 +588,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    if (forgotNewPassword.length < 6) {
+    if (forgotNewPassword.length < 8) {
       setErrorMessage(t('authStrict.k26'));
       return;
     }
@@ -778,7 +795,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isLoading || (isLoginTurnstileEnabled ? (turnstileSiteKey ? !loginTurnstileToken : true) : false)}
+                disabled={isLoading || isTurnstileConfigLoading || (isLoginTurnstileEnabled ? (turnstileSiteKey ? !loginTurnstileToken : true) : false)}
                 className="w-full py-3.5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2 mt-2"
               >
                 {isLoading ? (
@@ -1002,7 +1019,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={isLoading || !isConfirmPasswordMatch || !agreeTerms || (isRegisterTurnstileEnabled ? (turnstileSiteKey ? !regTurnstileToken : true) : false)}
+                disabled={isLoading || isTurnstileConfigLoading || !isConfirmPasswordMatch || !agreeTerms || (isRegisterTurnstileEnabled ? (turnstileSiteKey ? !regTurnstileToken : true) : false)}
                 className="w-full py-3.5 rounded-2xl bg-primary hover:bg-primary-hover text-white font-display font-bold text-xs sm:text-sm shadow-glow-primary transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 mt-2"
               >
                 {isLoading ? (

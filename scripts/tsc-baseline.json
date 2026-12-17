@@ -1,7 +1,7 @@
 {
-  "maxTotalErrors": 796,
-  "baselineSha": "bea2707b",
-  "updatedAt": "2026-12-16T22:54:32.710Z",
+  "maxTotalErrors": 795,
+  "baselineSha": "341c988e",
+  "updatedAt": "2026-12-16T23:51:16.894Z",
   "filesWithDebtCount": 127,
   "byFile": {
     "functions/api/admin/audit-log.ts": 1,
@@ -108,7 +108,7 @@
     "src/components/Toast.tsx": 1,
     "src/components/TodayCodesView.tsx": 3,
     "src/components/TurnstileWidget.tsx": 1,
-    "src/components/UserProfileModal.tsx": 16,
+    "src/components/UserProfileModal.tsx": 15,
     "src/components/UserWalletModal.tsx": 3,
     "src/components/UtilitiesView.tsx": 25,
     "src/components/mall/UniversalMallView.tsx": 24,

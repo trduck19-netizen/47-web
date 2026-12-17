@@ -62,11 +62,11 @@ function getCountdownDetails(
   t: (key: string, params?: Record<string, any>) => string
 ): { text: string; isPast: boolean; color: string; badgeBg: string } {
   if (!releaseDateStr) {
-    return { text: t('admOpsAExt.ug_releaseUnknown'), isPast: false, color: 'text-amber-400/90 font-medium', badgeBg: 'bg-amber-950/30 border-amber-500/30 text-amber-300' };
+    return { text: t('admOpsAExt.ug_releaseUnknown'), isPast: false, color: 'text-amber-400/90 font-medium', badgeBg: 'bg-amber-950/30 border-amber-500/30 text-amber-700 dark:text-amber-300' };
   }
   const target = new Date(releaseDateStr).getTime();
   if (isNaN(target)) {
-    return { text: releaseDateStr, isPast: false, color: 'text-slate-400', badgeBg: 'bg-slate-800/80 border-slate-700' };
+    return { text: releaseDateStr, isPast: false, color: 'text-slate-600 dark:text-slate-400', badgeBg: 'bg-slate-100 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700' };
   }
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
   const now = Date.now();
@@ -80,15 +80,15 @@ function getCountdownDetails(
       return {
         text: t('admOpsAExt.ug_openedTodayBanner', { hours: remHours, mins: remMins }),
         isPast: true,
-        color: 'text-emerald-400 font-bold',
-        badgeBg: 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300',
+        color: 'text-emerald-600 dark:text-emerald-400 font-bold',
+        badgeBg: 'bg-emerald-950/40 border-emerald-500/40 text-emerald-700 dark:text-emerald-300',
       };
     } else {
       return {
         text: t('admOpsAExt.ug_movedToOfficialStore'),
         isPast: true,
-        color: 'text-indigo-400 font-bold',
-        badgeBg: 'bg-indigo-950/40 border-indigo-500/40 text-indigo-300',
+        color: 'text-indigo-600 dark:text-indigo-400 font-bold',
+        badgeBg: 'bg-indigo-950/40 border-indigo-500/40 text-indigo-700 dark:text-indigo-300',
       };
     }
   }
@@ -100,15 +100,15 @@ function getCountdownDetails(
     return {
       text: t('admOpsAExt.ug_countdownDaysHours', { days, hours }),
       isPast: false,
-      color: 'text-amber-400 font-semibold',
-      badgeBg: 'bg-amber-950/40 border-amber-500/40 text-amber-300',
+      color: 'text-amber-600 dark:text-amber-400 font-semibold',
+      badgeBg: 'bg-amber-950/40 border-amber-500/40 text-amber-700 dark:text-amber-300',
     };
   }
   return {
     text: t('admOpsAExt.ug_countdownHoursMins', { hours, mins: minutes }),
     isPast: false,
-    color: 'text-rose-400 font-bold animate-pulse',
-    badgeBg: 'bg-rose-950/50 border-rose-500/50 text-rose-300',
+    color: 'text-rose-600 dark:text-rose-400 font-bold animate-pulse',
+    badgeBg: 'bg-rose-950/50 border-rose-500/50 text-rose-700 dark:text-rose-300',
   };
 }
 
@@ -631,18 +631,18 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-indigo-500/20 border border-indigo-500/30 text-indigo-400">
-                <Rocket className="w-5 h-5 text-amber-400 animate-bounce" style={{ animationDuration: '3s' }} />
+              <span className="p-1.5 rounded-lg bg-indigo-500/20 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400">
+                <Rocket className="w-5 h-5 text-amber-600 dark:text-amber-400 animate-bounce" style={{ animationDuration: '3s' }} />
               </span>
-              <h2 className="text-lg sm:text-xl font-display font-extrabold text-white tracking-tight">
+              <h2 className="text-lg sm:text-xl font-display font-extrabold text-slate-900 dark:text-white tracking-tight">
                 {t('admOpsAExt.ug_bannerTitle')}
               </h2>
             </div>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl">
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 max-w-3xl">
               {t('admOpsAExt.ug_bannerDescPrefix')}{' '}
-              <strong className="text-cyan-300">{t('admOpsAExt.ug_bannerDescLive')}</strong>{' '}
+              <strong className="text-cyan-700 dark:text-cyan-300">{t('admOpsAExt.ug_bannerDescLive')}</strong>{' '}
               {t('admOpsAExt.ug_bannerDescMid')}{' '}
-              <strong className="text-amber-300">{t('admOpsAExt.ug_bannerDescPending')}</strong>{' '}
+              <strong className="text-amber-700 dark:text-amber-300">{t('admOpsAExt.ug_bannerDescPending')}</strong>{' '}
               {t('admOpsAExt.ug_bannerDescSuffix')}
             </p>
           </div>
@@ -662,11 +662,11 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               onClick={() => setActiveListTab(activeListTab === 'API' ? 'LIVE' : 'API')}
               className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 activeListTab === 'API'
-                  ? 'bg-purple-600/30 border-purple-400 text-purple-200 shadow-sm'
-                  : 'bg-card hover:bg-card-hover border-border text-slate-200'
+                  ? 'bg-purple-600/30 border-purple-400 text-purple-800 dark:text-purple-200 shadow-sm'
+                  : 'bg-white dark:bg-slate-900 hover:bg-card-hover border-border text-slate-800 dark:text-slate-200'
               }`}
             >
-              <Bot className="w-4 h-4 text-purple-400" />
+              <Bot className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span>{t('admOpsAExt.ug_btnApiGateway')}</span>
             </button>
 
@@ -674,10 +674,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               type="button"
               onClick={handleSyncServerD1}
               disabled={isSyncingServer}
-              className="px-3.5 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-300 font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-700 dark:text-cyan-300 font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition-all cursor-pointer disabled:opacity-50"
               title={t('admOpsAExt.ug_btnSyncD1Title')}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingServer ? 'animate-spin text-cyan-400' : 'text-cyan-400'}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingServer ? 'animate-spin text-cyan-700 dark:text-cyan-400' : 'text-cyan-700 dark:text-cyan-400'}`} />
               <span>{isSyncingServer ? t('admOpsAExt.common_syncing') : t('admOpsAExt.ug_btnSyncD1')}</span>
             </button>
 
@@ -687,7 +687,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 loadData();
                 onShowToast(t('admOpsAExt.common_refreshedTitle'), t('admOpsAExt.ug_toastRefreshedDesc'), 'info');
               }}
-              className="p-2 rounded-xl bg-card hover:bg-card-hover border border-border text-slate-300 transition-all cursor-pointer"
+              className="p-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-card-hover border border-border text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
               title={t('admOpsAExt.common_refreshList')}
             >
               <RefreshCw className="w-4 h-4" />
@@ -700,58 +700,58 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div
           onClick={() => setActiveListTab('LIVE')}
-          className={`p-4 rounded-2xl bg-card border shadow-sm cursor-pointer transition-all ${
+          className={`p-4 rounded-2xl bg-white dark:bg-slate-900 border shadow-sm cursor-pointer transition-all ${
             activeListTab === 'LIVE' ? 'border-cyan-500 ring-1 ring-cyan-500/30 bg-cyan-950/20' : 'border-border hover:border-slate-600'
           }`}
         >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
+          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-1">
             <span className="text-xs font-medium">{t('admOpsAExt.ug_statLiveTitle')}</span>
-            <Globe className="w-4 h-4 text-cyan-400" />
+            <Globe className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
           </div>
-          <div className="text-2xl font-bold font-display text-cyan-400">{liveGamesRaw.length}</div>
-          <div className="text-[11px] text-slate-400 mt-1">
+          <div className="text-2xl font-bold font-display text-cyan-700 dark:text-cyan-400">{liveGamesRaw.length}</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
             {t('admOpsAExt.ug_statLiveSub', { moreCount: Math.max(0, liveGamesRaw.length - 6) })}
           </div>
         </div>
 
         <div
           onClick={() => setActiveListTab('PENDING')}
-          className={`p-4 rounded-2xl bg-card border shadow-sm cursor-pointer transition-all ${
+          className={`p-4 rounded-2xl bg-white dark:bg-slate-900 border shadow-sm cursor-pointer transition-all ${
             activeListTab === 'PENDING' ? 'border-amber-500 ring-1 ring-amber-500/30 bg-amber-950/20' : 'border-border hover:border-slate-600'
           }`}
         >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
+          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-1">
             <span className="text-xs font-medium">{t('admOpsAExt.ug_statPendingTitle')}</span>
-            <Clock className={`w-4 h-4 text-amber-400 ${pendingGamesRaw.length > 0 ? 'animate-pulse' : ''}`} />
+            <Clock className={`w-4 h-4 text-amber-600 dark:text-amber-400 ${pendingGamesRaw.length > 0 ? 'animate-pulse' : ''}`} />
           </div>
-          <div className="text-2xl font-bold font-display text-amber-400">{pendingGamesRaw.length}</div>
-          <div className="text-[11px] text-slate-400 mt-1">{t('admOpsAExt.ug_statPendingSub')}</div>
+          <div className="text-2xl font-bold font-display text-amber-600 dark:text-amber-400">{pendingGamesRaw.length}</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{t('admOpsAExt.ug_statPendingSub')}</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-card border border-border shadow-sm">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
+        <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border shadow-sm">
+          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-1">
             <span className="text-xs font-medium">{t('admOpsAExt.ug_statCodesTitle')}</span>
-            <Gift className="w-4 h-4 text-emerald-400" />
+            <Gift className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <div className="text-2xl font-bold font-display text-emerald-400">{totalExpectedCodes}</div>
-          <div className="text-[11px] text-slate-400 mt-1">{t('admOpsAExt.ug_statCodesSub')}</div>
+          <div className="text-2xl font-bold font-display text-emerald-600 dark:text-emerald-400">{totalExpectedCodes}</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">{t('admOpsAExt.ug_statCodesSub')}</div>
         </div>
 
         <div
           onClick={() => setActiveListTab('API')}
-          className={`p-4 rounded-2xl bg-card border shadow-sm cursor-pointer transition-all ${
+          className={`p-4 rounded-2xl bg-white dark:bg-slate-900 border shadow-sm cursor-pointer transition-all ${
             activeListTab === 'API' ? 'border-purple-500 ring-1 ring-purple-500/30 bg-purple-950/20' : 'border-border hover:border-slate-600'
           }`}
         >
-          <div className="flex items-center justify-between text-slate-400 mb-1">
+          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 mb-1">
             <span className="text-xs font-medium">{t('admOpsAExt.ug_statApiTitle')}</span>
-            <ShieldCheck className="w-4 h-4 text-purple-400" />
+            <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
           </div>
-          <div className="text-sm font-bold font-mono text-emerald-400 mt-1 flex items-center gap-1.5">
+          <div className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
             <span>{t('admOpsAExt.common_active')}</span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-1 truncate">POST /api/crawler/ingest-upcoming-games</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 truncate">POST /api/crawler/ingest-upcoming-games</div>
         </div>
       </div>
 
@@ -765,12 +765,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
               activeListTab === 'LIVE'
                 ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-600/25'
-                : 'bg-card hover:bg-card-hover text-slate-400 hover:text-white border border-border'
+                : 'bg-white dark:bg-slate-900 hover:bg-card-hover text-slate-600 dark:text-slate-400 hover:text-white border border-border'
             }`}
           >
-            <Globe className="w-4 h-4 text-cyan-300" />
+            <Globe className="w-4 h-4 text-cyan-700 dark:text-cyan-300" />
             <span>{t('admOpsAExt.ug_tabLive')}</span>
-            <span className="px-2 py-0.5 rounded-full text-xs bg-slate-900/60 text-cyan-200 border border-cyan-400/30">
+            <span className="px-2 py-0.5 rounded-full text-xs bg-white dark:bg-slate-900/60 text-cyan-800 dark:text-cyan-200 border border-cyan-400/30">
               {liveGamesRaw.length}
             </span>
           </button>
@@ -782,16 +782,16 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer relative ${
               activeListTab === 'PENDING'
                 ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md shadow-amber-600/25'
-                : 'bg-card hover:bg-card-hover text-slate-400 hover:text-white border border-border'
+                : 'bg-white dark:bg-slate-900 hover:bg-card-hover text-slate-600 dark:text-slate-400 hover:text-white border border-border'
             }`}
           >
-            <Clock className="w-4 h-4 text-amber-300" />
+            <Clock className="w-4 h-4 text-amber-700 dark:text-amber-300" />
             <span>{t('admOpsAExt.ug_tabPending')}</span>
             <span
               className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                 pendingGamesRaw.length > 0
                   ? 'bg-amber-400 text-slate-950 font-extrabold animate-pulse'
-                  : 'bg-slate-900/60 text-amber-200 border border-amber-400/30'
+                  : 'bg-white dark:bg-slate-900/60 text-amber-800 dark:text-amber-200 border border-amber-400/30'
               }`}
             >
               {pendingGamesRaw.length}
@@ -805,10 +805,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
               activeListTab === 'API'
                 ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-600/25'
-                : 'bg-card hover:bg-card-hover text-slate-400 hover:text-white border border-border'
+                : 'bg-white dark:bg-slate-900 hover:bg-card-hover text-slate-600 dark:text-slate-400 hover:text-white border border-border'
             }`}
           >
-            <Bot className="w-4 h-4 text-purple-300" />
+            <Bot className="w-4 h-4 text-purple-700 dark:text-purple-300" />
             <span>{t('admOpsAExt.ug_tabApi')}</span>
           </button>
         </div>
@@ -834,11 +834,11 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           {/* Information & Reordering Guide Bar */}
           <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-cyan-950/30 via-slate-900 to-card border border-cyan-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-700 dark:text-cyan-400 shrink-0">
                 <ListOrdered className="w-5 h-5" />
               </div>
-              <div className="text-xs text-slate-300">
-                <span className="font-bold text-white text-sm block mb-0.5">
+              <div className="text-xs text-slate-700 dark:text-slate-300">
+                <span className="font-bold text-slate-900 dark:text-white text-sm block mb-0.5">
                   {t('admOpsAExt.ug_liveRulesTitle')}
                 </span>
                 {t('admOpsAExt.ug_liveRulesDesc')}
@@ -857,24 +857,24 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           </div>
 
           {/* Search & Sub-Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl bg-card border border-border">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-border">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('admOpsAExt.ug_searchPlaceholder')}
-                className="w-full bg-slate-900 border border-border rounded-xl pl-9 pr-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500"
               />
             </div>
 
-            <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-border text-xs overflow-x-auto">
+            <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-border text-xs overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setLiveSubFilter('ALL')}
                 className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  liveSubFilter === 'ALL' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                  liveSubFilter === 'ALL' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-white'
                 }`}
               >
                 {t('admOpsAExt.ug_filterAllCount', { count: liveGamesRaw.length })}
@@ -883,7 +883,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 type="button"
                 onClick={() => setLiveSubFilter('TOP6')}
                 className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
-                  liveSubFilter === 'TOP6' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'text-slate-400 hover:text-white'
+                  liveSubFilter === 'TOP6' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'text-slate-600 dark:text-slate-400 hover:text-white'
                 }`}
               >
                 <Star className="w-3 h-3" />
@@ -893,7 +893,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 type="button"
                 onClick={() => setLiveSubFilter('UPCOMING')}
                 className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  liveSubFilter === 'UPCOMING' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                  liveSubFilter === 'UPCOMING' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-white'
                 }`}
               >
                 {t('admOpsAExt.ug_filterUpcomingCount', { count: liveGamesRaw.filter((g) => g.status !== 'LAUNCHED').length })}
@@ -902,7 +902,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 type="button"
                 onClick={() => setLiveSubFilter('LAUNCHED')}
                 className={`px-2.5 py-1 rounded-lg font-medium transition-all cursor-pointer whitespace-nowrap ${
-                  liveSubFilter === 'LAUNCHED' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                  liveSubFilter === 'LAUNCHED' ? 'bg-cyan-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-white'
                 }`}
               >
                 {t('admOpsAExt.ug_filterLaunchedCount', { count: liveGamesRaw.filter((g) => g.status === 'LAUNCHED').length })}
@@ -912,10 +912,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
 
           {/* Cards Grid */}
           {filteredLiveGames.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl bg-card border border-border border-dashed space-y-3">
+            <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-border border-dashed space-y-3">
               <Rocket className="w-10 h-10 text-slate-500 mx-auto" />
-              <div className="text-sm font-bold text-white">{t('admOpsAExt.ug_emptyLiveTitle')}</div>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <div className="text-sm font-bold text-slate-900 dark:text-white">{t('admOpsAExt.ug_emptyLiveTitle')}</div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto">
                 {t('admOpsAExt.ug_emptyLiveDesc')}
               </p>
             </div>
@@ -940,7 +940,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 return (
                   <div
                     key={game.id}
-                    className={`group relative rounded-2xl bg-card border transition-all duration-200 overflow-hidden shadow-sm flex flex-col justify-between ${
+                    className={`group relative rounded-2xl bg-white dark:bg-slate-900 border transition-all duration-200 overflow-hidden shadow-sm flex flex-col justify-between ${
                       isTop6 ? 'border-amber-500/50 shadow-amber-500/5 ring-1 ring-amber-500/20' : 'border-border hover:border-indigo-500/50'
                     }`}
                   >
@@ -950,13 +950,13 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         {/* Position Badge */}
                         <div className="flex items-center gap-1.5">
                           {isTop6 ? (
-                            <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-gradient-to-r from-amber-500/20 to-cyan-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 shadow-sm">
-                              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                            <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-gradient-to-r from-amber-500/20 to-cyan-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40 flex items-center gap-1.5 shadow-sm">
+                              <Star className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 fill-amber-400" />
                               <span>{t('admOpsAExt.ug_badgeTopShowcase', { rank: globalIndex + 1 })}</span>
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
-                              <Layers className="w-3.5 h-3.5 text-indigo-400" />
+                            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 flex items-center gap-1.5">
+                              <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                               <span>{t('admOpsAExt.ug_badgePosModal', { rank: globalIndex + 1 })}</span>
                             </span>
                           )}
@@ -971,7 +971,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             className={`p-1 rounded-lg border text-xs transition-colors ${
                               globalIndex <= 0
                                 ? 'opacity-30 border-transparent text-slate-600 cursor-not-allowed'
-                                : 'border-border bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white cursor-pointer'
+                                : 'border-border bg-white dark:bg-slate-900 hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-white cursor-pointer'
                             }`}
                             title={t('admOpsAExt.ug_btnMoveUpTitle')}
                           >
@@ -985,7 +985,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             className={`p-1 rounded-lg border text-xs transition-colors ${
                               globalIndex >= liveGamesRaw.length - 1
                                 ? 'opacity-30 border-transparent text-slate-600 cursor-not-allowed'
-                                : 'border-border bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white cursor-pointer'
+                                : 'border-border bg-white dark:bg-slate-900 hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-white cursor-pointer'
                             }`}
                             title={t('admOpsAExt.ug_btnMoveDownTitle')}
                           >
@@ -996,10 +996,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             <button
                               type="button"
                               onClick={() => handlePinTop1(game.id)}
-                              className="px-2 py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
+                              className="px-2 py-1 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
                               title={t('admOpsAExt.ug_btnPinTop1Title')}
                             >
-                              <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                              <Star className="w-3 h-3 text-amber-600 dark:text-amber-400 fill-amber-400" />
                               <span>Top 1</span>
                             </button>
                           )}
@@ -1009,7 +1009,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       {/* Game Info */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-border shrink-0 flex items-center justify-center shadow-inner">
+                          <div className="w-12 h-12 rounded-xl overflow-hidden bg-white dark:bg-slate-900 border border-border shrink-0 flex items-center justify-center shadow-inner">
                             {game.iconUrl || (game as any).icon_url ? (
                               <img
                                 src={getUpcomingGameIconUrl(game)}
@@ -1020,29 +1020,29 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 onError={(e) => handleUpcomingImageError(e, game)}
                               />
                             ) : (
-                              <Rocket className="w-6 h-6 text-indigo-400" />
+                              <Rocket className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                             )}
                           </div>
 
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <h4 className="font-bold text-sm text-white group-hover:text-cyan-400 transition-colors truncate">
+                              <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-cyan-400 transition-colors truncate">
                                 {game.name}
                               </h4>
                               {game.status === 'LAUNCHED' ? (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 font-semibold">
                                   {t('admOpsAExt.ug_statusLaunched')}
                                 </span>
                               ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-semibold">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 font-semibold">
                                   {t('admOpsAExt.ug_statusUpcoming')}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                            <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2 mt-0.5">
                               <span className="truncate">{game.publisher}</span>
                               <span>•</span>
-                              <span className="truncate text-cyan-300">{game.category}</span>
+                              <span className="truncate text-cyan-700 dark:text-cyan-300">{game.category}</span>
                             </div>
                           </div>
                         </div>
@@ -1058,42 +1058,42 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       </div>
 
                       {/* Order & Subscribers Settings */}
-                      <div className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-950/70 border border-border/60">
-                        <div className="flex items-center gap-1.5 text-slate-300">
-                          <Users className="w-3.5 h-3.5 text-cyan-400" />
-                          <span className="font-semibold text-white">{formatNumber(calculateEffectiveSubscribers(game))}</span>
-                          <span className="text-[10px] text-slate-400">{t('admOpsAExt.ug_watchersUnit')}</span>
+                      <div className="flex items-center justify-between text-[11px] p-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-border/60">
+                        <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                          <Users className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
+                          <span className="font-semibold text-slate-900 dark:text-white">{formatNumber(calculateEffectiveSubscribers(game))}</span>
+                          <span className="text-[10px] text-slate-600 dark:text-slate-400">{t('admOpsAExt.ug_watchersUnit')}</span>
                           {game.subscribersGrowthEnabled && (
-                            <span className="text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-0.5 ml-1" title={t('admOpsAExt.ug_hourlyGrowthTitle')}>
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold flex items-center gap-0.5 ml-1" title={t('admOpsAExt.ug_hourlyGrowthTitle')}>
                               <TrendingUp className="w-2.5 h-2.5" />
                               +{game.subscribersGrowthRatePerHour || 5}/h
                             </span>
                           )}
                         </div>
-                        <div className="text-slate-400 font-mono text-[10px] flex items-center gap-1">
+                        <div className="text-slate-600 dark:text-slate-400 font-mono text-[10px] flex items-center gap-1">
                           {game.orderGrowthEnabled ? (
-                            <span className="text-amber-300 font-bold flex items-center gap-1" title={t('admOpsAExt.ug_dailyOrderGrowthTitle')}>
+                            <span className="text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1" title={t('admOpsAExt.ug_dailyOrderGrowthTitle')}>
                               <TrendingUp className="w-2.5 h-2.5" />
                               <span>{t('admOpsAExt.ug_effectiveOrderLabel', { order: calculateEffectiveOrder(game) })}</span>
-                              <span className="text-[9px] text-slate-400">({(game.orderGrowthRate || 0) > 0 ? `+${game.orderGrowthRate}` : (game.orderGrowthRate || 0)}/d)</span>
+                              <span className="text-[9px] text-slate-600 dark:text-slate-400">({(game.orderGrowthRate || 0) > 0 ? `+${game.orderGrowthRate}` : (game.orderGrowthRate || 0)}/d)</span>
                             </span>
                           ) : (
-                            <span className="text-slate-300 font-bold">{t('admOpsAExt.ug_orderLabel', { order: game.displayOrder || 999 })}</span>
+                            <span className="text-slate-700 dark:text-slate-300 font-bold">{t('admOpsAExt.ug_orderLabel', { order: game.displayOrder || 999 })}</span>
                           )}
                         </div>
                       </div>
 
                       {/* Description */}
                       {game.description && (
-                        <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-slate-700 dark:text-slate-300 line-clamp-2 leading-relaxed">
                           {game.description}
                         </p>
                       )}
 
                       {/* Expected Giftcodes */}
                       <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between text-[11px] text-slate-400">
-                          <span className="font-medium flex items-center gap-1 text-slate-300">
+                        <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                          <span className="font-medium flex items-center gap-1 text-slate-700 dark:text-slate-300">
                             <Gift className="w-3.5 h-3.5 text-accent" />
                             <span>{t('admOpsAExt.ug_expectedStarterCodesCount', { count: game.expectedCodes?.length || 0 })}</span>
                           </span>
@@ -1102,7 +1102,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                               <button
                                 type="button"
                                 onClick={() => handleClearExpectedCodes(game.id)}
-                                className="text-[10px] text-slate-400 hover:text-rose-400 flex items-center gap-0.5 transition-colors cursor-pointer"
+                                className="text-[10px] text-slate-600 dark:text-slate-400 hover:text-rose-400 flex items-center gap-0.5 transition-colors cursor-pointer"
                                 title={t('admOpsAExt.ug_btnClearCodesTitle')}
                               >
                                 <Trash2 className="w-2.5 h-2.5" />
@@ -1110,7 +1110,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                               </button>
                             )}
                             {game.source && (
-                              <span className="text-[10px] text-purple-300 font-mono bg-purple-950/40 px-1.5 py-0.5 rounded border border-purple-500/20">
+                              <span className="text-[10px] text-purple-700 dark:text-purple-300 font-mono bg-purple-950/40 px-1.5 py-0.5 rounded border border-purple-500/20">
                                 {game.source}
                               </span>
                             )}
@@ -1124,12 +1124,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 key={cIdx}
                                 type="button"
                                 onClick={() => handleCopyText(codeStr, `code-${game.id}-${cIdx}`)}
-                                className="px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-border text-[11px] font-mono text-emerald-400 font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+                                className="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-800 border border-border text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95"
                                 title={t('admOpsAExt.ug_btnCopyCodeTitle')}
                               >
                                 <span>{codeStr}</span>
                                 {copiedKey === `code-${game.id}-${cIdx}` ? (
-                                  <Check className="w-3 h-3 text-emerald-400" />
+                                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                                 ) : (
                                   <Copy className="w-3 h-3 text-slate-500 hover:text-slate-300" />
                                 )}
@@ -1143,14 +1143,14 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="p-3 bg-slate-950/60 border-t border-border flex items-center justify-between gap-2">
+                    <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border-t border-border flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {game.preRegUrl && (
                           <a
                             href={game.preRegUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-[11px] text-cyan-400 hover:text-cyan-300 border border-border flex items-center gap-1 transition-colors"
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-800 text-[11px] text-cyan-700 dark:text-cyan-400 hover:text-cyan-300 border border-border flex items-center gap-1 transition-colors"
                           >
                             <Globe className="w-3 h-3" />
                             <span>{t('admOpsAExt.ug_btnPreReg')}</span>
@@ -1161,10 +1161,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         <button
                           type="button"
                           onClick={() => handleMoveToPending(game.id)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-amber-950/40 text-[11px] text-amber-300 hover:text-amber-200 border border-border hover:border-amber-500/40 flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 hover:bg-amber-950/40 text-[11px] text-amber-700 dark:text-amber-300 hover:text-amber-200 border border-border hover:border-amber-500/40 flex items-center gap-1 transition-colors cursor-pointer"
                           title={t('admOpsAExt.ug_btnMovePendingTitle')}
                         >
-                          <PauseCircle className="w-3 h-3 text-amber-400" />
+                          <PauseCircle className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                           <span>{t('admOpsAExt.ug_btnMovePending')}</span>
                         </button>
                       </div>
@@ -1185,7 +1185,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         <button
                           type="button"
                           onClick={() => handleOpenEditModal(game)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                           title={t('admOpsAExt.common_editInfo')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -1197,7 +1197,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             setDeletingGame(game);
                             setIsDeleteOpen(true);
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer"
                           title={t('admOpsAExt.ug_btnDeleteUpcomingTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1220,11 +1220,11 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           {/* Information & Explanation */}
           <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/30 via-slate-900 to-card border border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                 <Clock className="w-5 h-5 animate-pulse" />
               </div>
-              <div className="text-xs text-slate-300">
-                <span className="font-bold text-white text-sm block mb-0.5">
+              <div className="text-xs text-slate-700 dark:text-slate-300">
+                <span className="font-bold text-slate-900 dark:text-white text-sm block mb-0.5">
                   {t('admOpsAExt.ug_pendingInfoTitle')}
                 </span>
                 {t('admOpsAExt.ug_pendingInfoDesc')}
@@ -1245,10 +1245,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
 
           {/* Pending Cards */}
           {filteredPendingGames.length === 0 ? (
-            <div className="p-12 text-center rounded-2xl bg-card border border-border border-dashed space-y-3">
-              <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-              <div className="text-sm font-bold text-white">{t('admOpsAExt.ug_emptyPendingTitle')}</div>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            <div className="p-12 text-center rounded-2xl bg-white dark:bg-slate-900 border border-border border-dashed space-y-3">
+              <CheckCircle2 className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
+              <div className="text-sm font-bold text-slate-900 dark:text-white">{t('admOpsAExt.ug_emptyPendingTitle')}</div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 max-w-sm mx-auto">
                 {t('admOpsAExt.ug_emptyPendingDesc')}
               </p>
             </div>
@@ -1271,25 +1271,25 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 return (
                   <div
                     key={game.id}
-                    className="group relative rounded-2xl bg-card border border-amber-500/30 hover:border-amber-400/60 transition-all duration-200 overflow-hidden shadow-sm flex flex-col justify-between"
+                    className="group relative rounded-2xl bg-white dark:bg-slate-900 border border-amber-500/30 hover:border-amber-400/60 transition-all duration-200 overflow-hidden shadow-sm flex flex-col justify-between"
                   >
                     <div className="p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/50">
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                           <span>{t('admOpsAExt.ug_badgePendingApproval')}</span>
                         </span>
 
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400 font-mono">
                           {t('admOpsAExt.ug_sourcePrefix')}{' '}
-                          <span className="text-purple-300 font-semibold">{game.source || t('admOpsAExt.ug_pineAssistant')}</span>
+                          <span className="text-purple-700 dark:text-purple-300 font-semibold">{game.source || t('admOpsAExt.ug_pineAssistant')}</span>
                         </span>
                       </div>
 
                       {/* Game Info */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-xl overflow-hidden bg-slate-900 border border-border shrink-0 flex items-center justify-center shadow-inner">
+                          <div className="w-12 h-12 rounded-xl overflow-hidden bg-white dark:bg-slate-900 border border-border shrink-0 flex items-center justify-center shadow-inner">
                             {game.iconUrl || (game as any).icon_url ? (
                               <img
                                 src={getUpcomingGameIconUrl(game)}
@@ -1300,33 +1300,33 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                                 onError={(e) => handleUpcomingImageError(e, game)}
                               />
                             ) : (
-                              <Rocket className="w-6 h-6 text-amber-400" />
+                              <Rocket className="w-6 h-6 text-amber-600 dark:text-amber-400" />
                             )}
                           </div>
 
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <h4 className="font-bold text-sm text-white group-hover:text-amber-400 transition-colors truncate">
+                              <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-amber-400 transition-colors truncate">
                                 {game.name}
                               </h4>
                               {game.icon_verified ? (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={game.icon_source || t('admOpsAExt.ug_officialStore')}>
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 flex items-center gap-1" title={game.icon_source || t('admOpsAExt.ug_officialStore')}>
                                   {t('admOpsAExt.ug_logoVerified')}
                                 </span>
                               ) : (game.iconUrl || (game as any).icon_url) ? (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
                                   {t('admOpsAExt.ug_logoPendingVerify')}
                                 </span>
                               ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30">
                                   {t('admOpsAExt.ug_logoMissing')}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                            <div className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-2 mt-0.5">
                               <span className="truncate">{game.publisher}</span>
                               <span>•</span>
-                              <span className="truncate text-amber-300">{game.category}</span>
+                              <span className="truncate text-amber-700 dark:text-amber-300">{game.category}</span>
                             </div>
                           </div>
                         </div>
@@ -1344,12 +1344,12 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       {/* Expected codes */}
                       {game.expectedCodes && game.expectedCodes.length > 0 && (
                         <div className="space-y-1">
-                          <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium">
+                          <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 font-medium">
                             <span>{t('admOpsAExt.ug_expectedGiftcodesCount', { count: game.expectedCodes.length })}</span>
                             <button
                               type="button"
                               onClick={() => handleClearExpectedCodes(game.id)}
-                              className="text-[10px] text-slate-400 hover:text-rose-400 flex items-center gap-0.5 transition-colors cursor-pointer"
+                              className="text-[10px] text-slate-600 dark:text-slate-400 hover:text-rose-400 flex items-center gap-0.5 transition-colors cursor-pointer"
                               title={t('admOpsAExt.ug_btnClearCodesTitle')}
                             >
                               <Trash2 className="w-2.5 h-2.5" />
@@ -1360,7 +1360,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             {game.expectedCodes.map((codeStr, cIdx) => (
                               <span
                                 key={cIdx}
-                                className="px-1.5 py-0.5 rounded bg-slate-900 border border-border text-[10px] font-mono text-emerald-400"
+                                className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-border text-[10px] font-mono text-emerald-600 dark:text-emerald-400"
                               >
                                 {codeStr}
                               </span>
@@ -1371,7 +1371,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     </div>
 
                     {/* Footer Actions in Pending */}
-                    <div className="p-3 bg-slate-950/60 border-t border-border flex items-center justify-between gap-2">
+                    <div className="p-3 bg-slate-50 dark:bg-slate-950/60 border-t border-border flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1386,10 +1386,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         <button
                           type="button"
                           onClick={() => handleApproveGame(game.id, true)}
-                          className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-bold text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95"
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95"
                           title={t('admOpsAExt.ug_btnApprovePinTopTitle')}
                         >
-                          <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                          <Star className="w-3 h-3 text-amber-600 dark:text-amber-400 fill-amber-400" />
                           <span>{t('admOpsAExt.ug_btnApprovePinTop6')}</span>
                         </button>
                       </div>
@@ -1398,7 +1398,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         <button
                           type="button"
                           onClick={() => handleOpenEditModal(game)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                           title={t('admOpsAExt.ug_btnEditBeforeApproveTitle')}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -1410,7 +1410,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                             setDeletingGame(game);
                             setIsDeleteOpen(true);
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition-colors cursor-pointer"
                           title={t('admOpsAExt.ug_btnRejectPendingTitle')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1431,17 +1431,17 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
       {activeListTab === 'API' && (
         <div className="space-y-6">
           {/* API Credentials Card */}
-          <div className="p-5 rounded-2xl bg-card border border-purple-500/30 shadow-md space-y-4">
+          <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-purple-500/30 shadow-md space-y-4">
             <div className="flex items-center justify-between gap-3 border-b border-border/80 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400">
+                <div className="p-2 rounded-xl bg-purple-500/20 text-purple-600 dark:text-purple-400">
                   <Key className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                     {t('admOpsAExt.ug_apiCredsTitle')}
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     {t('admOpsAExt.ug_apiCredsDesc')}
                   </p>
                 </div>
@@ -1450,39 +1450,39 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
               <button
                 type="button"
                 onClick={() => setShowApiKey(!showApiKey)}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border border-border shrink-0"
+                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer border border-border shrink-0"
                 title={showApiKey ? t('admOpsAExt.common_hideApiKeyTitle') : t('admOpsAExt.common_showApiKeyTitle')}
               >
-                {showApiKey ? <EyeOff className="w-3.5 h-3.5 text-amber-400" /> : <Eye className="w-3.5 h-3.5 text-slate-400" />}
+                {showApiKey ? <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> : <Eye className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />}
                 <span>{showApiKey ? t('admOpsAExt.common_hideApiKey') : t('admOpsAExt.common_showApiKey')}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_apiEndpointLabel')}</label>
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_apiEndpointLabel')}</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     readOnly
                     value={apiEndpointUrl}
-                    className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 select-all"
+                    className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs font-mono text-cyan-700 dark:text-cyan-300 select-all"
                   />
                   <button
                     type="button"
                     onClick={() => handleCopyText(apiEndpointUrl, 'endpoint')}
-                    className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-border text-slate-300 hover:text-white transition-all cursor-pointer"
+                    className="p-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-800 border border-border text-slate-700 dark:text-slate-300 hover:text-white transition-all cursor-pointer"
                     title={t('admOpsAExt.common_copyUrl')}
                   >
-                    {copiedKey === 'endpoint' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    {copiedKey === 'endpoint' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                   <span>{t('admOpsAExt.ug_apiKeyLabel')}</span>
-                  <span className="text-[10px] text-emerald-400 font-mono">{t('admOpsAExt.ug_apiKeySharedHint')}</span>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">{t('admOpsAExt.ug_apiKeySharedHint')}</span>
                 </label>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1 flex items-center">
@@ -1490,78 +1490,78 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                       type={showApiKey ? 'text' : 'password'}
                       readOnly
                       value={crawlerConfig.apiKey || t('admOpsAExt.ug_notConfigured')}
-                      className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 pr-10 text-xs font-mono text-emerald-400 select-all font-semibold tracking-wider"
+                      className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 pr-10 text-xs font-mono text-emerald-600 dark:text-emerald-400 select-all font-semibold tracking-wider"
                     />
                     <button
                       type="button"
                       onClick={() => setShowApiKey(!showApiKey)}
-                      className="absolute right-2 p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="absolute right-2 p-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors cursor-pointer"
                       title={showApiKey ? t('admOpsAExt.common_hideApiKeyTitle') : t('admOpsAExt.common_showApiKeyTitle')}
                     >
-                      {showApiKey ? <EyeOff className="w-4 h-4 text-amber-400" /> : <Eye className="w-4 h-4 text-slate-400" />}
+                      {showApiKey ? <EyeOff className="w-4 h-4 text-amber-600 dark:text-amber-400" /> : <Eye className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
                     </button>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopyText(crawlerConfig.apiKey || '', 'key')}
-                    className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-border text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
+                    className="p-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-800 border border-border text-slate-700 dark:text-slate-300 hover:text-white transition-all cursor-pointer shrink-0"
                     title={t('admOpsAExt.common_copyApiKey')}
                   >
-                    {copiedKey === 'key' ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    {copiedKey === 'key' ? <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
             </div>
 
             {/* Supported Actions Guide */}
-            <div className="p-3.5 rounded-xl bg-slate-900/80 border border-border/80 text-xs text-slate-300 space-y-2.5">
-              <div className="font-bold text-white flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900/80 border border-border/80 text-xs text-slate-700 dark:text-slate-300 space-y-2.5">
+              <div className="font-bold text-slate-900 dark:text-white flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <Terminal className="w-4 h-4 text-purple-400" />
+                  <Terminal className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <span>{t('admOpsAExt.ug_apiActionsTitle')}</span>
                 </div>
-                <span className="text-[11px] text-emerald-400 font-mono font-medium">{t('admOpsAExt.ug_apiAntiDefaultBadge')}</span>
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-medium">{t('admOpsAExt.ug_apiAntiDefaultBadge')}</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-[11px]">
-                <div className="p-2.5 rounded-lg bg-card border border-border">
-                  <div className="font-bold text-cyan-400 font-mono">action: "ingest"</div>
-                  <div className="text-slate-400 mt-1">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
+                  <div className="font-bold text-cyan-700 dark:text-cyan-400 font-mono">action: "ingest"</div>
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionIngestDesc')}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-card border border-border">
-                  <div className="font-bold text-emerald-400 font-mono">action: "set_status"</div>
-                  <div className="text-slate-400 mt-1">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
+                  <div className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">action: "set_status"</div>
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionSetStatusDesc')}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-card border border-border">
-                  <div className="font-bold text-rose-400 font-mono">action: "clear_expected_codes"</div>
-                  <div className="text-slate-400 mt-1">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
+                  <div className="font-bold text-rose-600 dark:text-rose-400 font-mono">action: "clear_expected_codes"</div>
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionClearCodesDesc')}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-card border border-border">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
                   <div className="font-bold text-blue-400 font-mono">action: "update_icon"</div>
-                  <div className="text-slate-400 mt-1">
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionUpdateIconDesc')}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-card border border-border">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
                   <div className="font-bold text-teal-400 font-mono">action: "approve"</div>
-                  <div className="text-slate-400 mt-1">
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionApproveDesc')}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-card border border-border">
-                  <div className="font-bold text-amber-400 font-mono">action: "reorder"</div>
-                  <div className="text-slate-400 mt-1">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
+                  <div className="font-bold text-amber-600 dark:text-amber-400 font-mono">action: "reorder"</div>
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionReorderDesc')}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-card border border-border">
-                  <div className="font-bold text-purple-400 font-mono">action: "delete" / "reject"</div>
-                  <div className="text-slate-400 mt-1">
+                <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-border">
+                  <div className="font-bold text-purple-600 dark:text-purple-400 font-mono">action: "delete" / "reject"</div>
+                  <div className="text-slate-600 dark:text-slate-400 mt-1">
                     {t('admOpsAExt.ug_apiActionDeleteDesc')}
                   </div>
                 </div>
@@ -1572,10 +1572,10 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
           {/* Test Console & Code Snippets */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Interactive Test Console */}
-            <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Play className="w-4 h-4 text-emerald-400" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Play className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>{t('admOpsAExt.ug_testConsoleTitle')}</span>
                 </span>
 
@@ -1636,7 +1636,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                         }, null, 2));
                       }
                     }}
-                    className="bg-slate-900 border border-border rounded-lg px-2 py-1 text-[11px] text-slate-300 focus:outline-none"
+                    className="bg-white dark:bg-slate-900 border border-border rounded-lg px-2 py-1 text-[11px] text-slate-700 dark:text-slate-300 focus:outline-none"
                     defaultValue="ingest_safe"
                   >
                     <option value="ingest_safe">{t('admOpsAExt.ug_sampleOpt1')}</option>
@@ -1666,16 +1666,16 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                 rows={12}
                 value={testPayloadJson}
                 onChange={(e) => setTestPayloadJson(e.target.value)}
-                className="w-full bg-slate-950 border border-border rounded-xl p-3 text-xs font-mono text-cyan-300 focus:outline-none focus:border-purple-500 resize-none"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-border rounded-xl p-3 text-xs font-mono text-cyan-700 dark:text-cyan-300 focus:outline-none focus:border-purple-500 resize-none"
               />
 
               {apiTestResponse && (
-                <div className="p-3 rounded-xl bg-slate-950 border border-border space-y-1.5">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-border space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-300">{t('admOpsAExt.ug_responseResultLabel')}</span>
+                    <span className="font-bold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_responseResultLabel')}</span>
                     <span
                       className={`font-mono font-bold ${
-                        apiTestResponse.ok ? 'text-emerald-400' : 'text-rose-400'
+                        apiTestResponse.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                       }`}
                     >
                       HTTP {apiTestResponse.status} {apiTestResponse.statusText}
@@ -1689,18 +1689,18 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
             </div>
 
             {/* Code Snippets */}
-            <div className="p-4 rounded-2xl bg-card border border-border space-y-3">
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-border space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Code2 className="w-4 h-4 text-cyan-400" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Code2 className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
                   <span>{t('admOpsAExt.ug_codeSnippetsTitle')}</span>
                 </span>
-                <div className="flex items-center gap-1 bg-slate-900 p-0.5 rounded-lg border border-border text-xs">
+                <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-border text-xs">
                   <button
                     type="button"
                     onClick={() => setApiSnippetLang('python')}
                     className={`px-2 py-0.5 rounded font-mono ${
-                      apiSnippetLang === 'python' ? 'bg-purple-600 text-white font-bold' : 'text-slate-400'
+                      apiSnippetLang === 'python' ? 'bg-purple-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     Python
@@ -1709,7 +1709,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     type="button"
                     onClick={() => setApiSnippetLang('curl')}
                     className={`px-2 py-0.5 rounded font-mono ${
-                      apiSnippetLang === 'curl' ? 'bg-purple-600 text-white font-bold' : 'text-slate-400'
+                      apiSnippetLang === 'curl' ? 'bg-purple-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     cURL
@@ -1718,7 +1718,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
                     type="button"
                     onClick={() => setApiSnippetLang('js')}
                     className={`px-2 py-0.5 rounded font-mono ${
-                      apiSnippetLang === 'js' ? 'bg-purple-600 text-white font-bold' : 'text-slate-400'
+                      apiSnippetLang === 'js' ? 'bg-purple-600 text-white font-bold' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     JS/TS
@@ -1819,7 +1819,7 @@ curl -X POST "${apiEndpointUrl}" \\
                         : `curl -X POST "${apiEndpointUrl}" -H "Content-Type: application/json" -H "X-API-Key: ${crawlerConfig.apiKey}" -d '{"botName": "${botName}", "action": "ingest", "games": [{"name": "Strinova VN", "slug": "strinova-vn", "status": "PENDING"}]}'`;
                     handleCopyText(snippet, 'snippet');
                   }}
-                  className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-border text-slate-300 transition-all cursor-pointer"
+                  className="absolute top-2 right-2 p-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-slate-800 border border-border text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
                   title={t('admOpsAExt.common_copyCode')}
                 >
                   <Copy className="w-3.5 h-3.5" />
@@ -1847,8 +1847,8 @@ curl -X POST "${apiEndpointUrl}" \\
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Game Name */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">
-                {t('admOpsAExt.ug_fieldGameName')} <span className="text-rose-400">*</span>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {t('admOpsAExt.ug_fieldGameName')} <span className="text-rose-600 dark:text-rose-400">*</span>
               </label>
               <input
                 type="text"
@@ -1856,69 +1856,69 @@ curl -X POST "${apiEndpointUrl}" \\
                 value={editingGame?.name || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, name: e.target.value }))}
                 placeholder={t('admOpsAExt.ug_placeholderGameName')}
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             {/* Slug */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldSlug')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldSlug')}</label>
               <input
                 type="text"
                 value={editingGame?.slug || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, slug: e.target.value }))}
                 placeholder={t('admOpsAExt.ug_placeholderSlug')}
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             {/* Publisher */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldPublisher')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldPublisher')}</label>
               <input
                 type="text"
                 value={editingGame?.publisher || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, publisher: e.target.value }))}
                 placeholder={t('admOpsAExt.ug_placeholderPublisher')}
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             {/* Release Date */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                 {t('admOpsAExt.ug_fieldReleaseDate')}{' '}
-                <span className="text-slate-400 font-normal">{t('admOpsAExt.ug_fieldReleaseDateHint')}</span>
+                <span className="text-slate-600 dark:text-slate-400 font-normal">{t('admOpsAExt.ug_fieldReleaseDateHint')}</span>
               </label>
               <input
                 type="datetime-local"
                 value={editingGame?.releaseDate ? editingGame.releaseDate.slice(0, 16) : ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, releaseDate: e.target.value }))}
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             {/* Category */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldCategory')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldCategory')}</label>
               <input
                 type="text"
                 value={editingGame?.category || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, category: e.target.value }))}
                 placeholder={t('admOpsAExt.ug_placeholderCategory')}
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
 
             {/* Platform */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldPlatform')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldPlatform')}</label>
               <input
                 type="text"
                 value={editingGame?.platform || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, platform: e.target.value }))}
                 placeholder="Android, iOS, PC"
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
           </div>
@@ -1926,7 +1926,7 @@ curl -X POST "${apiEndpointUrl}" \\
           {/* Icon & Banner */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldIcon')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldIcon')}</label>
               <ImageUploadInput
                 value={editingGame?.iconUrl || ''}
                 onChange={(url) => setEditingGame((prev) => ({ ...prev, iconUrl: url }))}
@@ -1935,53 +1935,53 @@ curl -X POST "${apiEndpointUrl}" \\
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldPreRegUrl')}</label>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldPreRegUrl')}</label>
               <input
                 type="url"
                 value={editingGame?.preRegUrl || ''}
                 onChange={(e) => setEditingGame((prev) => ({ ...prev, preRegUrl: e.target.value }))}
                 placeholder={t('admOpsAExt.ug_placeholderPreRegUrl')}
-                className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
               />
             </div>
           </div>
 
           {/* Expected Codes */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-300 flex items-center justify-between">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
               <span>{t('admOpsAExt.ug_fieldExpectedCodes')}</span>
-              <span className="text-[10px] text-slate-400">{t('admOpsAExt.ug_fieldExpectedCodesHint')}</span>
+              <span className="text-[10px] text-slate-600 dark:text-slate-400">{t('admOpsAExt.ug_fieldExpectedCodesHint')}</span>
             </label>
             <textarea
               rows={2}
               value={expectedCodesInput}
               onChange={(e) => setExpectedCodesInput(e.target.value)}
               placeholder={t('admOpsAExt.ug_placeholderExpectedCodes')}
-              className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs font-mono text-emerald-400 focus:outline-none focus:border-cyan-500 resize-none"
+              className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs font-mono text-emerald-600 dark:text-emerald-400 focus:outline-none focus:border-cyan-500 resize-none"
             />
           </div>
 
           {/* Description */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-300">{t('admOpsAExt.ug_fieldDescription')}</label>
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.ug_fieldDescription')}</label>
             <textarea
               rows={2}
               value={editingGame?.description || ''}
               onChange={(e) => setEditingGame((prev) => ({ ...prev, description: e.target.value }))}
               placeholder={t('admOpsAExt.ug_placeholderDescription')}
-              className="w-full bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500 resize-none"
+              className="w-full bg-white dark:bg-slate-900 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500 resize-none"
             />
           </div>
 
           {/* Status Classification */}
-          <div className="p-3 rounded-xl bg-slate-900/60 border border-border">
-            <label className="text-xs font-semibold text-slate-300 block mb-1.5">
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900/60 border border-border">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
               {t('admOpsAExt.ug_fieldStatusLabel')}
             </label>
             <select
               value={editingGame?.status || 'UPCOMING'}
               onChange={(e) => setEditingGame((prev) => ({ ...prev, status: e.target.value as any }))}
-              className="w-full bg-slate-950 border border-border rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-border rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-cyan-500"
             >
               <option value="UPCOMING">{t('admOpsAExt.ug_optStatusUpcoming')}</option>
               <option value="PENDING">{t('admOpsAExt.ug_optStatusPending')}</option>
@@ -1994,31 +1994,31 @@ curl -X POST "${apiEndpointUrl}" \\
           <div className="p-4 rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950 border border-cyan-500/20 space-y-4">
             <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
               <div className="flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
-                <span className="text-xs font-bold text-white uppercase tracking-wider">
+                <SlidersHorizontal className="w-4 h-4 text-cyan-700 dark:text-cyan-400" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                   {t('admOpsAExt.ug_growthSectionTitle')}
                 </span>
               </div>
-              <span className="text-[10px] text-cyan-300 bg-cyan-950/60 border border-cyan-500/30 px-2 py-0.5 rounded-full font-mono">
+              <span className="text-[10px] text-cyan-700 dark:text-cyan-300 bg-cyan-950/60 border border-cyan-500/30 px-2 py-0.5 rounded-full font-mono">
                 {t('admOpsAExt.ug_growthSectionBadge')}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* CARD 1: DISPLAY ORDER */}
-              <div className="p-3.5 rounded-xl bg-slate-900 border border-border/80 space-y-3">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-border/80 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <ListOrdered className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <ListOrdered className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                     <span>{t('admOpsAExt.ug_displayOrderCardTitle')}</span>
                   </span>
-                  <span className="text-[10px] text-amber-300 font-medium">{t('admOpsAExt.ug_displayOrderTopHint')}</span>
+                  <span className="text-[10px] text-amber-700 dark:text-amber-300 font-medium">{t('admOpsAExt.ug_displayOrderTopHint')}</span>
                 </div>
 
                 {/* Current Value + Random Button */}
                 <div className="flex items-center gap-2">
                   <div className="flex-1">
-                    <label className="text-[10px] text-slate-400 block mb-0.5">{t('admOpsAExt.ug_currentValueLabel')}</label>
+                    <label className="text-[10px] text-slate-600 dark:text-slate-400 block mb-0.5">{t('admOpsAExt.ug_currentValueLabel')}</label>
                     <input
                       type="number"
                       step="any"
@@ -2040,7 +2040,7 @@ curl -X POST "${apiEndpointUrl}" \\
                         }));
                       }}
                       placeholder={t('admOpsAExt.ug_placeholderDisplayOrder')}
-                      className="w-full bg-slate-950 border border-border rounded-lg px-2.5 py-1.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-border rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
                     />
                   </div>
                   <button
@@ -2062,14 +2062,14 @@ curl -X POST "${apiEndpointUrl}" \\
                 </div>
 
                 {/* Range Settings (Min - Max) */}
-                <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-1.5">
-                  <div className="text-[10px] font-semibold text-slate-300 flex items-center justify-between">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-border/50 space-y-1.5">
+                  <div className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>{t('admOpsAExt.ug_rangeSettingsLabel')}</span>
-                    <span className="text-slate-400 font-mono">[{editingGame?.orderMinRange ?? 1} - {editingGame?.orderMaxRange ?? 20}]</span>
+                    <span className="text-slate-600 dark:text-slate-400 font-mono">[{editingGame?.orderMinRange ?? 1} - {editingGame?.orderMaxRange ?? 20}]</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <span className="text-[9px] text-slate-400 block">Min</span>
+                      <span className="text-[9px] text-slate-600 dark:text-slate-400 block">Min</span>
                       <input
                         type="number"
                         step="any"
@@ -2089,11 +2089,11 @@ curl -X POST "${apiEndpointUrl}" \\
                             orderMinRange: isNaN(parsed) ? 1 : Math.max(0.1, Number(parsed.toFixed(2))),
                           }));
                         }}
-                        className="w-full bg-slate-900 border border-border rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-white dark:bg-slate-900 border border-border rounded px-2 py-1 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                     <div>
-                      <span className="text-[9px] text-slate-400 block">Max</span>
+                      <span className="text-[9px] text-slate-600 dark:text-slate-400 block">Max</span>
                       <input
                         type="number"
                         step="any"
@@ -2113,14 +2113,14 @@ curl -X POST "${apiEndpointUrl}" \\
                             orderMaxRange: isNaN(parsed) ? 20 : Math.max(0.1, Number(parsed.toFixed(2))),
                           }));
                         }}
-                        className="w-full bg-slate-900 border border-border rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-white dark:bg-slate-900 border border-border rounded px-2 py-1 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Growth Over Time */}
-                <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-2">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-border/50 space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -2130,9 +2130,9 @@ curl -X POST "${apiEndpointUrl}" \\
                         orderGrowthEnabled: e.target.checked,
                         growthAnchorTime: prev?.growthAnchorTime || new Date().toISOString(),
                       }))}
-                      className="rounded border-border bg-slate-900 text-cyan-500 focus:ring-0 cursor-pointer"
+                      className="rounded border-border bg-white dark:bg-slate-900 text-cyan-500 focus:ring-0 cursor-pointer"
                     />
-                    <span className="text-[11px] font-semibold text-slate-200">
+                    <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
                       {t('admOpsAExt.ug_autoOrderGrowthLabel')}
                     </span>
                   </label>
@@ -2140,21 +2140,21 @@ curl -X POST "${apiEndpointUrl}" \\
                   {editingGame?.orderGrowthEnabled && (
                     <div className="space-y-2 pt-1 border-t border-border/40 text-[10px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">{t('admOpsAExt.ug_dailyChangeRateLabel')}</span>
+                        <span className="text-slate-600 dark:text-slate-400">{t('admOpsAExt.ug_dailyChangeRateLabel')}</span>
                         <div className="flex items-center gap-1">
                           <input
                             type="number"
                             step="0.5"
                             value={editingGame?.orderGrowthRate ?? 0}
                             onChange={(e) => setEditingGame((prev) => ({ ...prev, orderGrowthRate: parseFloat(e.target.value) || 0 }))}
-                            className="w-16 bg-slate-900 border border-border rounded px-1.5 py-0.5 text-xs text-white font-mono text-center focus:outline-none focus:border-cyan-500"
+                            className="w-16 bg-white dark:bg-slate-900 border border-border rounded px-1.5 py-0.5 text-xs text-slate-900 dark:text-white font-mono text-center focus:outline-none focus:border-cyan-500"
                           />
-                          <span className="text-slate-400">{t('admOpsAExt.ug_perDayUnit')}</span>
+                          <span className="text-slate-600 dark:text-slate-400">{t('admOpsAExt.ug_perDayUnit')}</span>
                         </div>
                       </div>
-                      <div className="text-[10px] text-cyan-300 bg-cyan-950/40 p-1.5 rounded border border-cyan-500/20 flex items-center justify-between">
+                      <div className="text-[10px] text-cyan-700 dark:text-cyan-300 bg-cyan-950/40 p-1.5 rounded border border-cyan-500/20 flex items-center justify-between">
                         <span>{t('admOpsAExt.ug_currentEffectiveOrderLabel')}</span>
-                        <strong className="text-white font-mono font-bold">
+                        <strong className="text-slate-900 dark:text-white font-mono font-bold">
                           #{calculateEffectiveOrder(editingGame as any)}
                         </strong>
                       </div>
@@ -2164,19 +2164,19 @@ curl -X POST "${apiEndpointUrl}" \\
               </div>
 
               {/* CARD 2: SUBSCRIBERS COUNT */}
-              <div className="p-3.5 rounded-xl bg-slate-900 border border-border/80 space-y-3">
+              <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-border/80 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
                     <span>{t('admOpsAExt.ug_subscribersCardTitle')}</span>
                   </span>
-                  <span className="text-[10px] text-cyan-300 font-medium">{t('admOpsAExt.ug_shownOnWebCard')}</span>
+                  <span className="text-[10px] text-cyan-700 dark:text-cyan-300 font-medium">{t('admOpsAExt.ug_shownOnWebCard')}</span>
                 </div>
 
                 {/* Current Value + Random Button */}
                 <div className="flex items-center gap-2">
                   <div className="flex-1">
-                    <label className="text-[10px] text-slate-400 block mb-0.5">{t('admOpsAExt.ug_currentValueLabel')}</label>
+                    <label className="text-[10px] text-slate-600 dark:text-slate-400 block mb-0.5">{t('admOpsAExt.ug_currentValueLabel')}</label>
                     <input
                       type="number"
                       step="any"
@@ -2197,7 +2197,7 @@ curl -X POST "${apiEndpointUrl}" \\
                         }));
                       }}
                       placeholder={t('admOpsAExt.ug_placeholderSubscribers')}
-                      className="w-full bg-slate-950 border border-border rounded-lg px-2.5 py-1.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-border rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-white font-mono font-bold focus:outline-none focus:border-cyan-500"
                     />
                   </div>
                   <button
@@ -2222,14 +2222,14 @@ curl -X POST "${apiEndpointUrl}" \\
                 </div>
 
                 {/* Range Settings (Min - Max) */}
-                <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-1.5">
-                  <div className="text-[10px] font-semibold text-slate-300 flex items-center justify-between">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-border/50 space-y-1.5">
+                  <div className="text-[10px] font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>{t('admOpsAExt.ug_rangeSettingsLabel')}</span>
-                    <span className="text-slate-400 font-mono">[{editingGame?.subscribersMinRange ?? 500} - {editingGame?.subscribersMaxRange ?? 3500}]</span>
+                    <span className="text-slate-600 dark:text-slate-400 font-mono">[{editingGame?.subscribersMinRange ?? 500} - {editingGame?.subscribersMaxRange ?? 3500}]</span>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <span className="text-[9px] text-slate-400 block">Min</span>
+                      <span className="text-[9px] text-slate-600 dark:text-slate-400 block">Min</span>
                       <input
                         type="number"
                         step="any"
@@ -2249,11 +2249,11 @@ curl -X POST "${apiEndpointUrl}" \\
                             subscribersMinRange: isNaN(parsed) ? 0 : Math.max(0, Math.round(parsed)),
                           }));
                         }}
-                        className="w-full bg-slate-900 border border-border rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-white dark:bg-slate-900 border border-border rounded px-2 py-1 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                     <div>
-                      <span className="text-[9px] text-slate-400 block">Max</span>
+                      <span className="text-[9px] text-slate-600 dark:text-slate-400 block">Max</span>
                       <input
                         type="number"
                         step="any"
@@ -2273,14 +2273,14 @@ curl -X POST "${apiEndpointUrl}" \\
                             subscribersMaxRange: isNaN(parsed) ? 3500 : Math.max(0, Math.round(parsed)),
                           }));
                         }}
-                        className="w-full bg-slate-900 border border-border rounded px-2 py-1 text-xs text-white font-mono focus:outline-none focus:border-cyan-500"
+                        className="w-full bg-white dark:bg-slate-900 border border-border rounded px-2 py-1 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-cyan-500"
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Subscribers Growth Over Time */}
-                <div className="p-2.5 rounded-lg bg-slate-950/60 border border-border/50 space-y-2">
+                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-border/50 space-y-2">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -2290,9 +2290,9 @@ curl -X POST "${apiEndpointUrl}" \\
                         subscribersGrowthEnabled: e.target.checked,
                         growthAnchorTime: prev?.growthAnchorTime || new Date().toISOString(),
                       }))}
-                      className="rounded border-border bg-slate-900 text-cyan-500 focus:ring-0 cursor-pointer"
+                      className="rounded border-border bg-white dark:bg-slate-900 text-cyan-500 focus:ring-0 cursor-pointer"
                     />
-                    <span className="text-[11px] font-semibold text-slate-200">
+                    <span className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
                       {t('admOpsAExt.ug_autoSubsGrowthLabel')}
                     </span>
                   </label>
@@ -2300,7 +2300,7 @@ curl -X POST "${apiEndpointUrl}" \\
                   {editingGame?.subscribersGrowthEnabled && (
                     <div className="space-y-2 pt-1 border-t border-border/40 text-[10px]">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-400">{t('admOpsAExt.ug_hourlyRateLabel')}</span>
+                        <span className="text-slate-600 dark:text-slate-400">{t('admOpsAExt.ug_hourlyRateLabel')}</span>
                         <div className="flex items-center gap-1">
                           <input
                             type="number"
@@ -2308,14 +2308,14 @@ curl -X POST "${apiEndpointUrl}" \\
                             min={0}
                             value={editingGame?.subscribersGrowthRatePerHour ?? 5}
                             onChange={(e) => setEditingGame((prev) => ({ ...prev, subscribersGrowthRatePerHour: Math.max(0, parseFloat(e.target.value) || 0) }))}
-                            className="w-16 bg-slate-900 border border-border rounded px-1.5 py-0.5 text-xs text-white font-mono text-center focus:outline-none focus:border-cyan-500"
+                            className="w-16 bg-white dark:bg-slate-900 border border-border rounded px-1.5 py-0.5 text-xs text-slate-900 dark:text-white font-mono text-center focus:outline-none focus:border-cyan-500"
                           />
-                          <span className="text-slate-400">{t('admOpsAExt.ug_usersPerHourUnit')}</span>
+                          <span className="text-slate-600 dark:text-slate-400">{t('admOpsAExt.ug_usersPerHourUnit')}</span>
                         </div>
                       </div>
-                      <div className="text-[10px] text-cyan-300 bg-cyan-950/40 p-1.5 rounded border border-cyan-500/20 flex items-center justify-between">
+                      <div className="text-[10px] text-cyan-700 dark:text-cyan-300 bg-cyan-950/40 p-1.5 rounded border border-cyan-500/20 flex items-center justify-between">
                         <span>{t('admOpsAExt.ug_currentEffectiveSubsLabel')}</span>
-                        <strong className="text-white font-mono font-bold">
+                        <strong className="text-slate-900 dark:text-white font-mono font-bold">
                           {t('admOpsAExt.ug_usersCountText', { count: formatNumber(calculateEffectiveSubscribers(editingGame as any)) })}
                         </strong>
                       </div>
@@ -2334,7 +2334,7 @@ curl -X POST "${apiEndpointUrl}" \\
                 setIsFormOpen(false);
                 setEditingGame(null);
               }}
-              className="px-4 py-2 rounded-xl bg-card hover:bg-card-hover border border-border text-slate-300 text-xs font-bold transition-all cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-card-hover border border-border text-slate-700 dark:text-slate-300 text-xs font-bold transition-all cursor-pointer"
             >
               {t('admOpsAExt.common_cancel')}
             </button>
@@ -2360,7 +2360,7 @@ curl -X POST "${apiEndpointUrl}" \\
         message={
           <span>
             {t('admOpsAExt.ug_confirmDeletePrefix')}{' '}
-            <strong className="text-rose-400">{deletingGame?.name}</strong>{' '}
+            <strong className="text-rose-600 dark:text-rose-400">{deletingGame?.name}</strong>{' '}
             {t('admOpsAExt.ug_confirmDeleteSuffix')}
           </span>
         }

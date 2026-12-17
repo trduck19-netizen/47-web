@@ -1302,6 +1302,7 @@ async function callDynamicQrProviderApi(params: {
       });
     }
 
+    const productInstanceId = String(creds.product_instance_id || schemeId || '').trim();
     const res = await safeUniversalQrFetch(
       `${baseUrl}/api/v2/payment-links`,
       {
@@ -1309,7 +1310,7 @@ async function callDynamicQrProviderApi(params: {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${bearerToken}`,
-          'X-Setu-Product-Instance-ID': schemeId,
+          'X-Setu-Product-Instance-ID': productInstanceId,
         },
         body: JSON.stringify({
           amount: { value: amountMinor, currencyCode: 'INR' },
@@ -1765,6 +1766,11 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     const isPing = String(data.orderCode || '') === '123' || !data.amount;
     if (isPing) {
       return { verified: true, events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'VND', memoText: '', externalIntentId: null, isTestPing: true }] };
+    }
+    const topCode = json.code !== undefined && json.code !== null ? String(json.code).trim() : '';
+    const dataCode = data.code !== undefined && data.code !== null ? String(data.code).trim() : '';
+    if ((topCode && topCode !== '00') || (dataCode && dataCode !== '00') || json.success === false) {
+      return { verified: true, reason: `PAYOS_NON_SUCCESS_CODE_${topCode || dataCode || 'FALSE'}`, events: [] };
     }
     const evCurr = resolveWebhookEventCurrencyAndExponent({
       rawCurrency: data.currency,

@@ -329,14 +329,14 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
               <X className="w-4 h-4" />
             </button>
             <div className="relative">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center ring-8 ring-emerald-500/10 shadow-glow animate-bounce">
+              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center ring-8 ring-emerald-500/10 shadow-glow animate-bounce">
                 <CheckCircle2 className="w-12 h-12 sm:w-14 sm:h-14" />
               </div>
-              <Sparkles className="w-6 h-6 text-amber-400 absolute -top-1 -right-1 animate-spin" />
+              <Sparkles className="w-6 h-6 text-amber-600 dark:text-amber-400 absolute -top-1 -right-1 animate-spin" />
             </div>
 
             <div className="space-y-1.5">
-              <span className="text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 px-3 py-1 rounded-full border border-emerald-500/30 inline-flex items-center gap-1.5">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full border border-emerald-500/30 inline-flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5" /> SePay Auto Confirmed
               </span>
               <h2 id="user-wallet-modal-title" className="font-heading font-black text-2xl sm:text-3xl text-slate-900 dark:text-white tracking-tight break-words">
@@ -351,7 +351,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
             <div className="w-full rounded-2xl bg-muted/50 border border-border p-4 space-y-3 text-xs">
               <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
                 <span className="text-muted-foreground">{st(language, 'walletReceivedCoreLabel')}</span>
-                <span className="font-display font-black text-xl text-emerald-400 font-mono">
+                <span className="font-display font-black text-xl text-emerald-600 dark:text-emerald-400 font-mono">
                   +{formatCore(successInfo.amount)}
                 </span>
               </div>
@@ -398,7 +398,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
               <X className="w-4 h-4" />
             </button>
 
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-500/15 text-amber-400 flex items-center justify-center border border-amber-500/30 shadow-sm mt-2">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-500/30 shadow-sm mt-2">
               <Lock className="w-8 h-8 sm:w-10 sm:h-10" />
             </div>
 
@@ -443,7 +443,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <div className="p-2 sm:p-2.5 rounded-xl bg-primary/20 text-primary-light shrink-0">
-                    <Coins className="w-5 h-5 text-amber-400" />
+                    <Coins className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <h2 id="user-wallet-modal-title" className="font-heading font-bold text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
@@ -494,10 +494,10 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <History className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'HISTORY' ? 'text-amber-400' : ''}`} />
+                  <History className={`w-3.5 h-3.5 shrink-0 ${activeTab === 'HISTORY' ? 'text-amber-600 dark:text-amber-400' : ''}`} />
                   <span className="truncate">{st(language, 'walletTabHistory')}</span>
                   {depositHistory.length > 0 && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 font-bold shrink-0">
+                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold shrink-0">
                       {depositHistory.length}
                     </span>
                   )}
@@ -522,12 +522,12 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         </span>
                         <div className="font-display font-black text-base sm:text-lg text-white leading-tight flex items-baseline gap-1 truncate">
                           <span>{Number(currentBalance).toLocaleString(localeTag)}</span>
-                          <span className="text-xs font-bold text-amber-400">Core</span>
+                          <span className="text-xs font-bold text-amber-600 dark:text-amber-400">Core</span>
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                         ⚡ {st(language, 'walletAuto247')}
                       </span>
                     </div>
@@ -537,11 +537,11 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-xs font-bold text-foreground flex items-center gap-1.5 min-w-0">
-                        <Zap className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span className="break-words">{st(language, 'walletSampleAmounts')}</span>
                       </span>
                       <span className="text-[10px] text-muted-foreground shrink-0">
-                        {st(language, 'walletMinLabel')} <span className="font-mono font-bold text-emerald-400">{formatCurrency(Number(MIN_TOPUP))}</span>
+                        {st(language, 'walletMinLabel')} <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(Number(MIN_TOPUP))}</span>
                       </span>
                     </div>
 
@@ -572,7 +572,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     </div>
 
                     {isBelowMin && (
-                      <div className="text-[11px] text-rose-400 flex items-center gap-1.5 font-medium bg-rose-500/10 border border-rose-500/20 px-2.5 py-1.5 rounded-xl animate-fade-in">
+                      <div className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1.5 font-medium bg-rose-500/10 border border-rose-500/20 px-2.5 py-1.5 rounded-xl animate-fade-in">
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>{st(language, 'walletBelowMinWarn', { min: Number(MIN_TOPUP).toLocaleString(localeTag) })}</span>
                       </div>
@@ -587,11 +587,11 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                         <span className="break-words">{st(language, 'walletScanOrTransfer')}</span>
                       </span>
                       {topupAmount > 0 ? (
-                        <span className="text-[11px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20 shrink-0">
+                        <span className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-lg border border-emerald-500/20 shrink-0">
                           +{Number(topupAmount).toLocaleString(localeTag)} Core
                         </span>
                       ) : (
-                        <span className="text-[11px] font-mono font-medium text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 shrink-0">
+                        <span className="text-[11px] font-mono font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20 shrink-0">
                           {st(language, 'walletFreeAmount')}
                         </span>
                       )}
@@ -630,8 +630,8 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                             />
                           )
                         ) : (
-                          <div className="text-center p-2 text-rose-400 text-[10.5px] font-medium flex flex-col items-center justify-center gap-1.5 h-full">
-                            <AlertCircle className="w-5 h-5 text-rose-400" />
+                          <div className="text-center p-2 text-rose-600 dark:text-rose-400 text-[10.5px] font-medium flex flex-col items-center justify-center gap-1.5 h-full">
+                            <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
                             <span>{st(language, 'walletMinShort', { min: Number(MIN_TOPUP).toLocaleString(localeTag) })}</span>
                           </div>
                         )}
@@ -688,7 +688,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                 }}
                                 placeholder={st(language, 'walletEnterAmountPlaceholder')}
                                 className={`w-full min-w-0 text-right font-mono font-black text-sm bg-transparent border-0 focus:outline-none focus:ring-0 p-0 ${
-                                  isBelowMin ? 'text-rose-400' : 'text-emerald-400'
+                                  isBelowMin ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
                                 }`}
                                 title={st(language, 'walletEnterAmountTitle')}
                               />
@@ -724,16 +724,16 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                               className="text-primary-light hover:underline p-1 cursor-pointer shrink-0"
                               title={st(language, 'walletCopyAmountTitle')}
                             >
-                              {copiedKey === 'amount' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedKey === 'amount' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           </div>
                         </div>
 
                         {/* Transfer Memo */}
                         <div className="flex items-center justify-between gap-1.5 bg-indigo-500/10 border border-indigo-500/30 p-2 rounded-xl min-w-0">
-                          <span className="text-indigo-300 font-semibold text-[11px] shrink-0">{st(language, 'walletTransferNoteLabel')}</span>
+                          <span className="text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] shrink-0">{st(language, 'walletTransferNoteLabel')}</span>
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-mono font-black text-indigo-400 bg-indigo-500/20 px-2 py-0.5 rounded tracking-wider text-xs truncate">
+                            <span className="font-mono font-black text-indigo-600 dark:text-indigo-400 bg-indigo-500/20 px-2 py-0.5 rounded tracking-wider text-xs truncate">
                               {transferContent}
                             </span>
                             <button
@@ -742,7 +742,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                               className="px-2 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-all shadow-sm shrink-0"
                               title={st(language, 'walletCopyNoteTitle')}
                             >
-                              {copiedKey === 'des' ? <Check className="w-3 h-3 text-emerald-300" /> : <Copy className="w-3 h-3" />}
+                              {copiedKey === 'des' ? <Check className="w-3 h-3 text-emerald-700 dark:text-emerald-300" /> : <Copy className="w-3 h-3" />}
                               <span>{copiedKey === 'des' ? st(language, 'walletCopiedShort') : st(language, 'walletCopyBtn')}</span>
                             </button>
                           </div>
@@ -762,7 +762,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                                 className="text-primary-light hover:underline p-0.5 cursor-pointer shrink-0"
                                 title={st(language, 'walletCopyAccTitle')}
                               >
-                                {copiedKey === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                                {copiedKey === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                               </button>
                             )}
                           </div>
@@ -781,7 +781,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
 
                   {/* 4. Exact Memo Hint */}
                   <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300/90 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                    <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>{st(language, 'walletExactMemoHint')}</span>
                   </div>
 
@@ -791,7 +791,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                     onClick={handleCloseAndWait}
                     className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-900 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-white font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95 min-w-0"
                   >
-                    <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span className="break-words">{st(language, 'walletCloseAndWaitBtn')}</span>
                   </button>
                 </div>
@@ -812,7 +812,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
 
                     <div className="p-3.5 rounded-2xl bg-muted/50 border border-border min-w-0">
                       <span className="text-[11px] text-muted-foreground block break-words">{st(language, 'walletTotalCoreLabel')}</span>
-                      <span className="font-display font-black text-lg text-emerald-400 font-mono truncate block">
+                      <span className="font-display font-black text-lg text-emerald-600 dark:text-emerald-400 font-mono truncate block">
                         +{formatCore(totalDeposited)}
                       </span>
                     </div>
@@ -866,7 +866,7 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center border border-emerald-500/30 shrink-0 mt-0.5">
+                                <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/30 shrink-0 mt-0.5">
                                   <ArrowDownLeft className="w-4 h-4" />
                                 </div>
                                 <div className="min-w-0 flex-1">
@@ -880,14 +880,14 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                               </div>
 
                               <div className="text-right shrink-0">
-                                <span className="font-display font-black text-sm text-emerald-400 font-mono block">
+                                <span className="font-display font-black text-sm text-emerald-600 dark:text-emerald-400 font-mono block">
                                   +{formatCore(amount)}
                                 </span>
                                 <span
                                   className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.2 rounded-full ${
                                     isSuccess
-                                      ? 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
-                                      : 'text-amber-400 bg-amber-500/10 border border-amber-500/20'
+                                      ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'
+                                      : 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20'
                                   }`}
                                 >
                                   ● {isSuccess ? st(language, 'walletStatusSuccess') : st(language, 'walletStatusProcessing')}

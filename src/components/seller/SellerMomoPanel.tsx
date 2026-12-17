@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SellerMomoPanelProps {
   getHeaders: () => Record<string, string>;
@@ -50,6 +51,7 @@ export const SellerMomoPanel: React.FC<SellerMomoPanelProps> = ({ getHeaders, on
   const [resolvingTxId, setResolvingTxId] = useState<string | null>(null);
   const [txActionModal, setTxActionModal] = useState<{ tx: any; mode: 'refund' | 'resolve' } | null>(null);
   const [refundNote, setRefundNote] = useState('');
+  useModalEscape(Boolean(txActionModal), () => setTxActionModal(null));
 
   const fetchConfig = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) {

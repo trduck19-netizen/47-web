@@ -354,8 +354,19 @@ export async function handleBuyerMcpRequest(
 
   const db = env.DB;
   const hasUserAiKey = Boolean(extractUserAiKeyFromRequest(request));
+  const preVerifiedAi = (routeCtx.context?.data as any)?.verifiedUserAiAccess;
+  const canReusePreVerifiedAi =
+    hasUserAiKey &&
+    preVerifiedAi &&
+    preVerifiedAi.authorized === true &&
+    preVerifiedAi.member &&
+    (!Array.isArray(preVerifiedAi.scopes) ||
+      preVerifiedAi.scopes.includes('shopping') ||
+      preVerifiedAi.scopes.includes('*'));
   const auth = hasUserAiKey
-    ? await verifyUserAiApiAccess(request, env as any, { requiredScope: 'shopping' })
+    ? canReusePreVerifiedAi
+      ? preVerifiedAi
+      : await verifyUserAiApiAccess(request, env as any, { requiredScope: 'shopping' })
     : await verifyMemberAuth(request, env as any);
   if (!auth.authorized || !auth.member) {
     return jsonRpcError(
@@ -1303,6 +1314,10 @@ export async function handleBuyerMcpRequest(
             productName: String((q as any).campaign_name || campaignId),
             quantity: Math.max(1, lines.length),
             totalCore: totalPayableCore,
+            selections: lines.map((l: any) => ({
+              product_id: String(l?.product_id || l?.productId || l?.id || ''),
+              quantity: Math.max(1, Number(l?.quantity || 1)),
+            })),
             approvalId: args.approval_id ? String(args.approval_id) : null,
             actionType: 'CREATE_BUNDLE_DIRECT_ORDER',
             requireAutonomousApproval: args.require_autonomous_approval === true,

@@ -2861,7 +2861,7 @@ export async function adminSetBillingSubscriptionStatus(
 ): Promise<{ ok: boolean; httpStatus?: number; code?: string; subscription?: any; error?: string }> {
   await ensureBillingSchemaReady(db);
   const existing = await db
-    .prepare('SELECT id, seller_id, interval_hours, status, next_due_at FROM seller_billing_subscriptions WHERE id = ? LIMIT 1')
+    .prepare('SELECT id, seller_id, interval_hours, billing_mode, status, current_period_end, next_due_at FROM seller_billing_subscriptions WHERE id = ? LIMIT 1')
     .bind(subscriptionId)
     .first<any>();
 

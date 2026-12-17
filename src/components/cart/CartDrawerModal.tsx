@@ -654,20 +654,34 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
       .catch(() => {});
   }, [isOpen, currentUser?.id, activeParentOrder]);
 
-  // Polling for Parent Order status updates
+  // Polling for Parent Order status updates (halts immediately on terminal statuses or 401/403/404)
+  const activeParentOrderId = activeParentOrder?.id || '';
+  const activeParentStatusUpper = String(activeParentOrder?.status || '').toUpperCase();
+  const isTerminalParentStatus = ['COMPLETED', 'PAID', 'EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(activeParentStatusUpper);
+
   useEffect(() => {
-    if (!isOpen || !activeParentOrder || activeParentOrder.status === 'COMPLETED' || activeParentOrder.status === 'PAID') {
+    if (!isOpen || !activeParentOrderId || isTerminalParentStatus) {
       if (pollingTimerRef.current) clearInterval(pollingTimerRef.current);
       return;
     }
 
+    let cancelled = false;
     const pollStatus = async () => {
+      if (cancelled) return;
       try {
-        const res = await fetch(`/api/seller-orders/multi/${activeParentOrder.id}`, {
+        const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentOrderId)}`, {
           headers: getHeaders(),
         });
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          if (pollingTimerRef.current) {
+            clearInterval(pollingTimerRef.current);
+            pollingTimerRef.current = null;
+          }
+          return;
+        }
         if (!res.ok) return;
         const data = await res.json();
+        if (cancelled) return;
         if (data.success && data.parent_order) {
           setActiveParentOrder(data.parent_order);
           setActiveChildOrders(data.child_orders || []);
@@ -677,8 +691,15 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
           if (typeof data.parent_order.seconds_left === 'number') {
             setSecondsLeft(data.parent_order.seconds_left);
           }
-          if (data.parent_order.status === 'PAID' || data.parent_order.status === 'COMPLETED') {
+          const nextStatus = String(data.parent_order.status || '').toUpperCase();
+          if (nextStatus === 'PAID' || nextStatus === 'COMPLETED') {
             dataService.refreshCurrentUserBalance().catch(() => {});
+          }
+          if (['PAID', 'COMPLETED', 'EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(nextStatus)) {
+            if (pollingTimerRef.current) {
+              clearInterval(pollingTimerRef.current);
+              pollingTimerRef.current = null;
+            }
           }
         }
       } catch {}
@@ -686,18 +707,20 @@ export const CartDrawerModal: React.FC<CartDrawerModalProps> = ({
 
     pollingTimerRef.current = setInterval(pollStatus, 3500);
     return () => {
+      cancelled = true;
       if (pollingTimerRef.current) clearInterval(pollingTimerRef.current);
     };
-  }, [isOpen, activeParentOrder]);
+  }, [isOpen, activeParentOrderId, isTerminalParentStatus]);
 
-  // Countdown timer
+  // Countdown timer (stable interval — does not recreate every second)
+  const isCountdownActive = Boolean(activeParentOrderId) && !isTerminalParentStatus && secondsLeft > 0;
   useEffect(() => {
-    if (!activeParentOrder || secondsLeft <= 0) return;
+    if (!isCountdownActive) return;
     const t = setInterval(() => {
       setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearInterval(t);
-  }, [activeParentOrder, secondsLeft]);
+  }, [activeParentOrderId, isCountdownActive]);
 
   const handleRemoveItem = (prodId: string, variantId?: string) => {
     void cartService.removeFromCartDurable(prodId, variantId).then(() => syncCartState());

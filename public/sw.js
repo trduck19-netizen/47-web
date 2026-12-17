@@ -61,12 +61,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network first for HTML page navigations with cache fallback
+  // Network first for HTML page navigations with cache fallback (never resolve to undefined)
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match(event.request).then((res) => res || caches.match('/'));
-      })
+      fetch(event.request).catch(() =>
+        caches.match(event.request).then(
+          (res) =>
+            res ||
+            caches.match('/').then(
+              (homeRes) =>
+                homeRes ||
+                new Response('Offline — please reconnect and reload.', {
+                  status: 503,
+                  statusText: 'Service Unavailable',
+                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                })
+            )
+        )
+      )
     );
     return;
   }
@@ -90,7 +102,14 @@ self.addEventListener('fetch', (event) => {
               }
               return networkResponse;
             })
-            .catch(() => null);
+            .catch(
+              () =>
+                validCached ||
+                new Response('', {
+                  status: 503,
+                  statusText: 'Offline',
+                })
+            );
 
           return validCached || fetchPromise;
         })
@@ -99,8 +118,26 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(fetch(event.request));
+  event.respondWith(
+    fetch(event.request).catch(
+      () =>
+        new Response('Offline', {
+          status: 503,
+          statusText: 'Service Unavailable',
+        })
+    )
+  );
 });
+
+const sanitizeSwRelativeUrl = (raw) => {
+  if (typeof raw !== 'string') return '/';
+  const trimmed = raw.trim();
+  // Reject protocol-relative URLs (//evil.com), backslash tricks, or non-root paths
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return '/';
+  }
+  return trimmed.slice(0, 200);
+};
 
 // Đợt 7.4: Web Push PWA (RFC 8291) listener with offline fallback & safe notificationclick
 self.addEventListener('push', (event) => {
@@ -109,12 +146,14 @@ self.addEventListener('push', (event) => {
       let title = 'Pine Universal Mall';
       let body = 'You have a new update.';
       let url = '/';
+      let tag;
       try {
         if (event.data) {
           const parsed = event.data.json();
           if (parsed && typeof parsed.title === 'string' && parsed.title.trim()) title = parsed.title.trim().slice(0, 80);
           if (parsed && typeof parsed.body === 'string' && parsed.body.trim()) body = parsed.body.trim().slice(0, 160);
-          if (parsed && typeof parsed.url === 'string' && parsed.url.startsWith('/')) url = parsed.url.slice(0, 120);
+          if (parsed && typeof parsed.url === 'string') url = sanitizeSwRelativeUrl(parsed.url);
+          if (parsed && typeof parsed.tag === 'string' && parsed.tag.trim()) tag = parsed.tag.trim().slice(0, 64);
         }
       } catch {
         try {
@@ -126,6 +165,7 @@ self.addEventListener('push', (event) => {
         body,
         icon: '/favicon.ico',
         badge: '/favicon.ico',
+        ...(tag ? { tag } : {}),
         data: { url },
       });
     })()
@@ -134,17 +174,22 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const rawUrl = event.notification?.data?.url;
-  const targetUrl = typeof rawUrl === 'string' && rawUrl.startsWith('/') ? rawUrl : '/';
+  const targetUrl = sanitizeSwRelativeUrl(event.notification?.data?.url);
+  const fullTargetUrl = new URL(targetUrl, self.location.origin).href;
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windowClients) => {
       for (const client of windowClients) {
         if ('focus' in client) {
+          if ('navigate' in client && client.url !== fullTargetUrl) {
+            try {
+              await client.navigate(fullTargetUrl);
+            } catch {}
+          }
           return client.focus();
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
+        return self.clients.openWindow(fullTargetUrl);
       }
       return undefined;
     })

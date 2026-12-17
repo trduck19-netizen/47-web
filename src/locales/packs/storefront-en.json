@@ -1454,5 +1454,16 @@
     "wrongShop": "This voucher belongs to a different store.",
     "exhausted": "This voucher has reached its usage limit.",
     "expired": "This voucher is expired or not active yet."
+  },
+  "peerMarket": {
+    "pageTitle": "Community Classifieds — Universal Mall"
+  },
+  "common": {
+    "login": "Sign In"
+  },
+  "home": {
+    "flashSale": "Flash Sale",
+    "reviews": "reviews",
+    "sold": "Sold"
   }
 }

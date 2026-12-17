@@ -675,4 +675,7 @@ export function syncDocumentTitleAndUrl(params: {
       window.history.replaceState(null, '', expectedHome);
     }
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('pine_route_changed'));
+  }
 }

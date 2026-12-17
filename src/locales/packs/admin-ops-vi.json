@@ -2369,5 +2369,8 @@
     "toastSellerLocked": "Đã khóa cấu hình săn nguồn hàng của gian hàng.",
     "toastSellerUnlocked": "Đã mở khóa cấu hình săn nguồn hàng của gian hàng.",
     "toastActionFailed": "Không thể thực hiện thao tác quản trị."
+  },
+  "peerMarket": {
+    "errorTitle": "Lỗi dữ liệu Chợ Cộng Đồng"
   }
 }

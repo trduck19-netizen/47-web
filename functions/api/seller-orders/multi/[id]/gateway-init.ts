@@ -738,13 +738,17 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (existingCrypto?.pay_url) {
         const expCents = Number(existingCrypto.amount_usd_cents || cryptoFxConv.amountMinor);
+        const reuseProvider = String(existingCrypto.provider || cryptoProvider);
+        const reuseIsX402 = isX402Requested && reuseProvider === 'X402_DIRECT';
+        const reusePayCurrency = String(existingCrypto.pay_currency || chosenPayCurrency);
         return new Response(
           JSON.stringify({
             success: true,
             reused: true,
-            gateway: 'CRYPTO',
-            provider: existingCrypto.provider || cryptoProvider,
+            gateway: reuseIsX402 ? 'X402_DIRECT' : 'CRYPTO',
+            provider: reuseProvider,
             seller_id: sellerId,
+            gateway_payee_seller_id: sellerId,
             order_ref: existingCrypto.order_ref,
             parent_order_id: parentOrder.id,
             pay_url: existingCrypto.pay_url,
@@ -752,7 +756,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             deeplink: existingCrypto.deeplink || null,
             pay_address: existingCrypto.pay_address || null,
             pay_amount_crypto: existingCrypto.pay_amount_crypto || null,
-            pay_currency: existingCrypto.pay_currency || chosenPayCurrency,
+            pay_currency: reusePayCurrency,
             amount_vnd: totalAmountVnd,
             amount_foreign: Number((expCents / 100).toFixed(2)),
             amount_minor: expCents,
@@ -762,7 +766,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             expires_at: existingCrypto.expires_at,
             fallback_methods: fallbackMethods,
           }),
-          { status: 200, headers: CORS_HEADERS }
+          {
+            status: reuseIsX402 ? 402 : 200,
+            headers: reuseIsX402
+              ? {
+                  ...CORS_HEADERS,
+                  'X-Payment-Required': 'x402',
+                  'X-Payment-Network': reusePayCurrency,
+                }
+              : CORS_HEADERS,
+          }
         );
       }
     } else {

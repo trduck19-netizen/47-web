@@ -77,8 +77,8 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
       >
         <form onSubmit={handleAddSource} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              {t('admOpsAExt.cr_modalSrcNameLbl')} <span className="text-rose-400">*</span>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {t('admOpsAExt.cr_modalSrcNameLbl')} <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <input
               type="text"
@@ -86,17 +86,17 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
               value={newSourceName}
               onChange={(e) => setNewSourceName(e.target.value)}
               placeholder={t('admOpsAExt.cr_modalSrcNamePlaceholder')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalSrcTypeLbl')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalSrcTypeLbl')}</label>
               <select
                 value={newSourceType}
                 onChange={(e) => setNewSourceType(e.target.value as any)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
               >
                 <option value="reputable_web">{t('admOpsAExt.cr_modalSrcTypeWeb')}</option>
                 <option value="official_fb">{t('admOpsAExt.cr_modalSrcTypeFb')}</option>
@@ -120,8 +120,8 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              {t('admOpsAExt.cr_modalSrcUrlLbl')} <span className="text-rose-400">*</span>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {t('admOpsAExt.cr_modalSrcUrlLbl')} <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <input
               type="url"
@@ -129,26 +129,26 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
               value={newSourceUrl}
               onChange={(e) => setNewSourceUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalSrcDescLbl')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalSrcDescLbl')}</label>
             <textarea
               rows={2}
               value={newSourceDesc}
               onChange={(e) => setNewSourceDesc(e.target.value)}
               placeholder={t('admOpsAExt.cr_modalSrcDescPlaceholder')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
             />
           </div>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setIsAddSourceOpen(false)}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium transition-colors"
             >
               {t('admOpsAExt.common_cancel')}
             </button>
@@ -170,13 +170,13 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
       >
         <form onSubmit={handleSubmitEdit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_thCode')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_thCode')}</label>
             <input
               type="text"
               required
               value={editCodeValue}
               onChange={(e) => setEditCodeValue(e.target.value.toUpperCase())}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-amber-300 font-mono font-bold focus:outline-none focus:border-indigo-500 uppercase"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-amber-700 dark:text-amber-300 font-mono font-bold focus:outline-none focus:border-indigo-500 uppercase"
             />
           </div>
 
@@ -191,26 +191,26 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_apiTestRewardsLabel')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_apiTestRewardsLabel')}</label>
             <input
               type="text"
               required
               value={editRewards}
               onChange={(e) => setEditRewards(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="block text-xs font-semibold text-slate-300">{t('admOpsAExt.cr_modalEditExpLbl')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{t('admOpsAExt.cr_modalEditExpLbl')}</label>
               <button
                 type="button"
                 onClick={() => setEditExpiresAt('')}
                 className={`px-2 py-0.5 rounded text-[10px] font-medium border transition-colors cursor-pointer ${
                   !editExpiresAt
                     ? 'bg-indigo-600 text-white border-indigo-500'
-                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:text-slate-200'
                 }`}
               >
                 {t('admOpsAExt.cr_modalEditNoExpBtn')}
@@ -220,18 +220,18 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
               type="date"
               value={editExpiresAt}
               onChange={(e) => setEditExpiresAt(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500"
             />
             {!editExpiresAt && (
-              <p className="text-[11px] text-slate-400 italic mt-1">{t('admOpsAExt.cr_modalEditNoExpHint')}</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 italic mt-1">{t('admOpsAExt.cr_modalEditNoExpHint')}</p>
             )}
           </div>
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+          <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setEditingCode(null)}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium transition-colors"
             >
               {t('admOpsAExt.common_cancel')}
             </button>
@@ -256,12 +256,12 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
         title={t('admOpsAExt.cr_modalQuickTitle')}
       >
         <div className="space-y-4">
-          <div className="bg-blue-950/40 border border-blue-500/30 rounded-xl p-3 text-xs text-slate-300">
+          <div className="bg-blue-950/40 border border-blue-500/30 rounded-xl p-3 text-xs text-slate-700 dark:text-slate-300">
             <div className="flex items-start gap-2">
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <strong className="text-white">{t('admOpsAExt.cr_modalQuickBannerTitle')}</strong>
-                <p className="text-slate-400 mt-0.5 leading-relaxed">
+                <strong className="text-slate-900 dark:text-white">{t('admOpsAExt.cr_modalQuickBannerTitle')}</strong>
+                <p className="text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
                   {t('admOpsAExt.cr_modalQuickBannerDesc')}
                 </p>
               </div>
@@ -280,15 +280,15 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              {t('admOpsAExt.cr_modalQuickContentLbl')} <span className="text-rose-400">*</span>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {t('admOpsAExt.cr_modalQuickContentLbl')} <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <textarea
               rows={5}
               value={quickIngestText}
               onChange={(e) => setQuickIngestText(e.target.value)}
               placeholder={t('admOpsAExt.cr_modalQuickContentPlaceholder')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"
             />
           </div>
 
@@ -309,13 +309,13 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
 
           {/* Extracted Codes Preview */}
           {quickExtractedCodes.length > 0 && (
-            <div className="mt-4 pt-4 border-t border-slate-800 space-y-3">
+            <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   {t('admOpsAExt.cr_modalQuickFoundHeader', { count: quickExtractedCodes.length })}
                 </span>
-                <span className="text-[11px] text-emerald-400 font-mono font-semibold">
+                <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">
                   {t('admOpsAExt.cr_modalQuickReadyApprove')}
                 </span>
               </div>
@@ -324,29 +324,29 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
                 {quickExtractedCodes.map((item: any, idx: number) => (
                   <div
                     key={idx}
-                    className="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between text-xs"
+                    className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 flex items-center justify-between text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-amber-300 text-sm bg-amber-950/40 px-2 py-0.5 rounded border border-amber-500/20">
+                      <span className="font-mono font-bold text-amber-700 dark:text-amber-300 text-sm bg-amber-950/40 px-2 py-0.5 rounded border border-amber-500/20">
                         {item.code}
                       </span>
-                      <span className="text-slate-400 truncate max-w-[200px]">
+                      <span className="text-slate-600 dark:text-slate-400 truncate max-w-[200px]">
                         {item.rewards}
                       </span>
                     </div>
-                    <span className="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded font-medium">
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded font-medium">
                       {t('admOpsAExt.cr_tierBadgeParen', { tier: item.tier, score: item.score })}
                     </span>
                   </div>
                 ))}
               </div>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-slate-800">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={handleSaveQuickCodesToPending}
                   disabled={isSubmittingQuick}
-                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition-colors cursor-pointer"
                 >
                   {t('admOpsAExt.cr_modalQuickToPendingBtn')}
                 </button>
@@ -356,7 +356,7 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
                   disabled={isSubmittingQuick}
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition-all shadow-lg shadow-emerald-600/20 active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-200" />
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-200" />
                   <span>{isSubmittingQuick ? t('admOpsAExt.cr_modalQuickActivatingBtn') : t('admOpsAExt.cr_modalQuickPublishBtn')}</span>
                 </button>
               </div>
@@ -373,8 +373,8 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
       >
         <form onSubmit={handleCreatePendingGame} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              {t('admOpsAExt.cr_gpThName')} <span className="text-rose-400">*</span>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {t('admOpsAExt.cr_gpThName')} <span className="text-rose-600 dark:text-rose-400">*</span>
             </label>
             <input
               type="text"
@@ -382,83 +382,83 @@ export const CrawlerModals: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) =
               value={newGameName}
               onChange={(e) => setNewGameName(e.target.value)}
               placeholder={t('admOpsAExt.cr_modalAddGameNamePlaceholder')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameDevLbl')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameDevLbl')}</label>
               <input
                 type="text"
                 value={newGameDeveloper}
                 onChange={(e) => setNewGameDeveloper(e.target.value)}
                 placeholder={t('admOpsAExt.cr_modalAddGameUnknownPlaceholder')}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_gpThGenre')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_gpThGenre')}</label>
               <input
                 type="text"
                 value={newGameCategory}
                 onChange={(e) => setNewGameCategory(e.target.value)}
                 placeholder={t('admOpsAExt.cr_modalAddGameUnknownPlaceholder')}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGamePlatformLbl')}</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGamePlatformLbl')}</label>
               <input
                 type="text"
                 value={newGamePlatform}
                 onChange={(e) => setNewGamePlatform(e.target.value)}
                 placeholder={t('admOpsAExt.cr_modalAddGamePlatformPlaceholder')}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameIconLbl')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameIconLbl')}</label>
             <input
               type="text"
               value={newGameIconUrl}
               onChange={(e) => setNewGameIconUrl(e.target.value)}
               placeholder={t('admOpsAExt.cr_modalAddGameIconPlaceholder')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameInstrLbl')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameInstrLbl')}</label>
             <textarea
               rows={3}
               value={newGameInstructions}
               onChange={(e) => setNewGameInstructions(e.target.value)}
               placeholder={t('admOpsAExt.cr_modalAddGameInstrPlaceholder')}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameCodesLbl')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t('admOpsAExt.cr_modalAddGameCodesLbl')}</label>
             <textarea
               rows={3}
               value={newGameCodes}
               onChange={(e) => setNewGameCodes(e.target.value)}
               placeholder="CODE1&#10;CODE2&#10;CODE3"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-800 dark:text-slate-200 font-mono focus:outline-none focus:border-emerald-500"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setIsAddPendingGameOpen(false)}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium transition-colors cursor-pointer"
             >
               {t('admOpsAExt.common_cancel')}
             </button>

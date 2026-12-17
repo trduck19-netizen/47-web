@@ -866,6 +866,14 @@ export async function depositSepayD1(db: D1Database, params: D1SepayDepositParam
   const { transactionId, gateway, accountNumber, amount, content, memberId } = params;
 
   try {
+    const stmtGuard = db.prepare(`
+      SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM members WHERE id = ?)
+        THEN 1
+        ELSE json('{"bad_sepay_deposit_member_missing')
+      END
+    `).bind(memberId);
+
     const stmt1 = db.prepare(`
       INSERT INTO sepay_transactions (transaction_id, gateway, account_number, amount_in, transaction_content, member_id, status)
       VALUES (?, ?, ?, ?, ?, ?, 'SUCCESS')
@@ -898,7 +906,7 @@ export async function depositSepayD1(db: D1Database, params: D1SepayDepositParam
       WHERE m.id = ?
     `).bind(`tx_dep_${transactionId}`, amount, amount, transactionId, memberId);
 
-    await db.batch([stmt1, stmt2, stmt3]);
+    await db.batch([stmtGuard, stmt1, stmt2, stmt3]);
 
     const memRes = await db.prepare('SELECT balance FROM members WHERE id = ?').bind(memberId).first();
     const balanceAfter = memRes ? Number((memRes as any).balance) : undefined;
@@ -2240,8 +2248,9 @@ export async function completeQrOrderD1(db: D1Database, params: {
     order.payment_status === 'EXPIRED' ||
     (order.expires_at && new Date(order.expires_at).getTime() <= Date.now());
 
+  const canonicalOrderId = String(order.id);
   if (isExpired) {
-    await checkAndExpireOrdersD1(db, orderId);
+    await checkAndExpireOrdersD1(db, canonicalOrderId);
     return { success: false, reason: 'EXPIRED', order };
   }
 
@@ -2250,10 +2259,11 @@ export async function completeQrOrderD1(db: D1Database, params: {
     SELECT id, code_content 
     FROM inventory_codes 
     WHERE order_id = ? AND status = 'RESERVED'
-  `).bind(orderId).all<any>();
+  `).bind(canonicalOrderId).all<any>();
 
   let codeList = (reservedCodes?.results || []).map((c: any) => String(c.code_content || ''));
   const codeIds = (reservedCodes?.results || []).map((c: any) => String(c.id));
+  let fallbackAvailablePicked = 0;
 
   // Dự phòng trường hợp mã RESERVED bị thiếu
   if (codeList.length < order.quantity) {
@@ -2269,6 +2279,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
       for (const mc of moreCodes.results) {
         codeList.push(String(mc.code_content || ''));
         codeIds.push(String(mc.id));
+        fallbackAvailablePicked++;
       }
     }
   }
@@ -2289,7 +2300,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
         THEN 1
         ELSE json('{"bad_qr_complete_state')
       END
-    `).bind(order.id),
+    `).bind(canonicalOrderId),
   ];
 
   for (const cId of codeIds) {
@@ -2298,7 +2309,16 @@ export async function completeQrOrderD1(db: D1Database, params: {
         .prepare(
           "UPDATE inventory_codes SET status = 'SOLD', order_id = ?, sold_at = datetime('now') WHERE id = ? AND ((status = 'RESERVED' AND order_id = ?) OR status = 'AVAILABLE')"
         )
-        .bind(order.id, cId, order.id)
+        .bind(canonicalOrderId, cId, canonicalOrderId)
+    );
+  }
+  if (fallbackAvailablePicked > 0 && order.product_id) {
+    stmts.push(
+      db
+        .prepare(
+          "UPDATE store_products SET stock_quantity = MAX(0, COALESCE(stock_quantity, 0) - ?), updated_at = datetime('now') WHERE id = ?"
+        )
+        .bind(fallbackAvailablePicked, order.product_id)
     );
   }
 

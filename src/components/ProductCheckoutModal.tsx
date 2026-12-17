@@ -897,7 +897,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
   const sellerAlipayEligible = isSellerProduct
     ? (explicitAlipayAvail !== undefined ? Boolean(explicitAlipayAvail) : alipayFallbackEnabled)
     : false;
-  const isQrAvailable = isPriceValid && (totalPrice >= minQrAmount) && sellerQrEligible;
+  const isQrAvailable = isPriceValid && (finalGrandTotal >= minQrAmount) && sellerQrEligible;
   const momoPayableAmount = isPhysical ? finalGrandTotal : Math.max(0, totalPrice - voucherStacking.productDiscount);
   const isMomoBelowMin = !isPriceValid || momoPayableAmount < 1000;
   const fxSpreadBps = Math.round(Math.max(0, Number(storeFxRates.fx_spread_pct || 0)) * 100);
@@ -1747,6 +1747,22 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       setMomoErrorMsg(t('sellerMomo.platformVoucherBlockedNote'));
       return;
     }
+    if (isPhysical) {
+      if (!shippingName.trim()) {
+        onShowToast(t('checkoutModal.toastMissingNameTitle'), t('checkoutModal.toastMissingNameDesc'), 'error');
+        return;
+      }
+      const cleanPhone = shippingPhone.trim().replace(/\s+/g, '');
+      if (!cleanPhone || !/^(0|\+84)[3|5|7|8|9][0-9]{8}$/.test(cleanPhone)) {
+        onShowToast(t('checkoutModal.toastInvalidPhoneTitle'), t('checkoutModal.toastInvalidPhoneDesc'), 'error');
+        return;
+      }
+      if (!shippingAddress.trim() || shippingAddress.trim().length < 6) {
+        onShowToast(t('checkoutModal.toastMissingAddressTitle'), t('checkoutModal.toastMissingAddressDesc'), 'error');
+        return;
+      }
+      saveShippingCache(shippingName.trim(), shippingPhone.trim(), shippingAddress.trim());
+    }
     if (isRiskChecking) return;
     if (isRiskBlocked) {
       setMomoErrorMsg(t('shopRisk.blockedGenericDesc'));
@@ -1984,14 +2000,14 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`,
-          'Idempotency-Key': idempotencyKey,
+          'Idempotency-Key': freshQrIdemKey,
         },
         body: JSON.stringify({
           productId: effectiveTargetId,
           productTitle: liveProduct?.title,
           quantity: safeQty,
-          expected_price: totalPrice,
-          idempotencyKey,
+          expected_price: finalGrandTotal,
+          idempotencyKey: freshQrIdemKey,
           voucherCode: selectedPlatformVoucher?.code || undefined,
           variantId: selectedPackage?.id,
           ...(isPhysical

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import {
   type SellerPortalTabId,
   type SellerSubRole,
@@ -91,6 +92,7 @@ export const SellerPortalSidebar: React.FC<SellerPortalSidebarProps> = ({
   const { t } = useLanguage();
   const { brand, platformWalletEnabled: brandWalletEnabled } = useBrand();
   const isPlatformWalletOn = platformWalletProp ?? brandWalletEnabled;
+  useModalEscape(Boolean(mobileOpen), onCloseMobile);
 
   const [portalAffiliateFlags, setPortalAffiliateFlags] = useState<{
     affiliateEnabled: boolean;

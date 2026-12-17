@@ -1454,5 +1454,16 @@
     "wrongShop": "此优惠券仅适用于其他店铺。",
     "exhausted": "此优惠券已被领完。",
     "expired": "此优惠券已过期或尚未生效。"
+  },
+  "peerMarket": {
+    "pageTitle": "社区分类市场 — Universal Mall"
+  },
+  "common": {
+    "login": "登录"
+  },
+  "home": {
+    "flashSale": "限时抢购",
+    "reviews": "条评价",
+    "sold": "已售"
   }
 }

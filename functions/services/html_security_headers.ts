@@ -21,7 +21,7 @@ export const STANDARD_HTML_CSP =
   "font-src 'self' data:; " +
   "img-src 'self' data: blob: https:; " +
   "connect-src 'self' https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev https://challenges.cloudflare.com https://accounts.google.com https://apis.google.com https://api.dicebear.com; " +
-  "frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; " +
+  "frame-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://www.youtube-nocookie.com https://universal-mall-shop.pages.dev https://admin-universal-mall.pages.dev; " +
   "object-src 'none'; " +
   "base-uri 'self'; " +
   "frame-ancestors 'none';";
@@ -59,7 +59,7 @@ export function isUnsubscribeHtmlPathname(pathname: string): boolean {
 
 export function isTelegramMiniAppStorePathname(pathname: string): boolean {
   const clean = (pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
-  return clean.startsWith('/gian-hang/') || clean.startsWith('/en/gian-hang/') || clean.startsWith('/vi/gian-hang/');
+  return /^(?:\/(?:en|vi|zh|th|lo|ru))?\/gian-hang\//.test(clean);
 }
 
 /**

@@ -673,7 +673,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Seller-Id, x-seller-id, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, MCP-Protocol-Version, mcp-protocol-version, Cache-Control, cache-control, Pragma, pragma',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, x-admin-key, X-Tenant-Id, x-tenant-id, x-admin-sync-key, X-Requested-With, X-Forwarded-Sync, Idempotency-Key, idempotency-key, X-Idempotency-Key, x-idempotency-key, X-Cart-Expected-Version, x-cart-expected-version, X-Cron-Secret, x-cron-secret, X-Telegram-Notify-Key, x-telegram-notify-key, Apikey, apikey, x-api-key, X-Api-Key, X-Store-Key, x-store-key, X-Seller-Id, x-seller-id, X-User-AI-Key, x-user-ai-key, X-Device-Id, x-device-id, X-Telegram-Init-Data, x-telegram-init-data, MCP-Protocol-Version, mcp-protocol-version, Mcp-Session-Id, mcp-session-id, X-File-Name, x-file-name, X-Release-Version, x-release-version, X-Release-Changelog, x-release-changelog, X-PAYMENT, x-payment, X-Payment-Protocol, x-payment-protocol, PAYMENT-SIGNATURE, payment-signature, X-Mall-Mode, x-mall-mode, X-Lang, x-lang, X-Member-Id, x-member-id, X-Member-Email, x-member-email, X-SePay-Key, x-sepay-key, Cache-Control, cache-control, Pragma, pragma',
           'Access-Control-Max-Age': '86400',
         },
       });
@@ -746,6 +746,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
               }
             );
           }
+          context.data.verifiedUserAiAccess = aiAccess;
           // Chuyển tiếp khóa X-User-AI-Key thành Authorization: Bearer cho mọi handler dùng authenticateCaller()
           if (!request.headers.get('Authorization')) {
             const forwardedHeaders = new Headers(request.headers);
@@ -2478,7 +2479,13 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'live';
         const shellEpoch = env.DB ? await getCatalogEpoch(env.DB) : '0';
         const safeGeo = resolveSafeGeoCountry(request);
-        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${shellEpoch}${pathname}?__geo=${safeGeo.country || 'NONE'}`, { method: 'GET' });
+        const cacheQs = new URLSearchParams();
+        cacheQs.set('__geo', safeGeo.country || 'NONE');
+        for (const k of ['pkg', 'package', 'product', 'prod', 'game', 'g', 'gw', 'giveaway', 'event', 'id']) {
+          const val = url.searchParams.get(k);
+          if (val) cacheQs.set(k, val.slice(0, 120));
+        }
+        const cacheKey = new Request(`${url.origin}/__edge_cache_v/${buildTag}/${shellEpoch}${pathname}?${cacheQs.toString()}`, { method: 'GET' });
         const isHead = request.method === 'HEAD';
         if (cfCache) {
           try {
@@ -2686,9 +2693,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         const assetResponse = await env.ASSETS.fetch(request);
         if (assetResponse.status === 404) {
           console.warn(`[Worker] Stale JS chunk requested: ${pathname}. Returning auto-recovery stub.`);
+          const safePathLiteral = JSON.stringify(String(pathname || '').slice(0, 200));
           return new Response(
             `/* Stale deployment chunk auto-recovery stub */
-console.warn('[AutoRecovery] Stale chunk requested: ${pathname}. Reloading page to load latest build...');
+console.warn('[AutoRecovery] Stale chunk requested:', ${safePathLiteral}, 'Reloading page to load latest build...');
 if (typeof window !== 'undefined') {
   const retryKey = 'wcg_edge_chunk_reload';
   const last = sessionStorage.getItem(retryKey);

@@ -76,9 +76,15 @@ class NotificationService {
 
     // Đồng bộ lên Cloudflare D1
     try {
+      const authToken =
+        typeof window !== 'undefined'
+          ? (localStorage.getItem('pine_auth_token') || sessionStorage.getItem('pine_auth_token') || '').trim()
+          : '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
       const res = await fetch('/api/notifications/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           email: sub.email,
           userId: sub.userId,

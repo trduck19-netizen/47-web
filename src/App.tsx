@@ -398,8 +398,19 @@ export const App: React.FC = () => {
       setSimilarSourceProduct(null);
       setSelectedPackageIdParam(null);
     };
+    const handleOpenProfileEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail?.tab && typeof detail.tab === 'string') {
+        setProfileInitialTab(detail.tab as any);
+      }
+      setIsProfileModalOpen(true);
+    };
     window.addEventListener('wcg_close_storefront_modals', handleCloseStorefrontModals);
-    return () => window.removeEventListener('wcg_close_storefront_modals', handleCloseStorefrontModals);
+    window.addEventListener('pine_open_profile_modal', handleOpenProfileEvent);
+    return () => {
+      window.removeEventListener('wcg_close_storefront_modals', handleCloseStorefrontModals);
+      window.removeEventListener('pine_open_profile_modal', handleOpenProfileEvent);
+    };
   }, [handleCloseCartDrawer]);
 
   const [chatSettings] = useChatNotificationSettings();
@@ -1010,6 +1021,13 @@ export const App: React.FC = () => {
         <LanguageSeoHead
           title={finalSeoTitle}
           description={mallSubView === 'deal-hunter' ? t('dealHunter.seoDesc') : t('mall.pageTitles.homeMetaDesc')}
+          path={
+            mallSubView === 'store-detail' && currentStoreSlug
+              ? `/gian-hang/${currentStoreSlug}`
+              : mallSubView === 'news' && initialNewsSlug
+                ? `/news/${encodeURIComponent(initialNewsSlug)}`
+                : getPathForMallSubView(mallSubView)
+          }
         />
 
         <main className={isMessagesAppShell ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-1'}>

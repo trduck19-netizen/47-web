@@ -1,6 +1,7 @@
 import { getMarketplaceConfig, readPlatformWalletEnabledStrict, recordLedgerTransaction, releaseDirectGatewayOrderAtomic, releaseEscrowOrderAtomic } from './marketplace_service';
 import { getBrandIdentity } from './brand_service';
 import { applyPairCappedPositiveTrust, logTrustHookFailure, SELLER_INITIAL_REPUTATION } from './trust_service';
+import { reverseOrderSponsoredAttribution } from './sponsored_slots_service';
 
 async function getEscrowTableColsSafe(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -835,7 +836,7 @@ export async function resolveAdminDispute(
             )
             .bind(...guardBinds),
           db
-            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
+            .prepare(`UPDATE seller_orders SET status = 'REFUNDED', delivered_code = NULL, resolution_type = 'REFUND', resolution_note = ?, resolved_at = ?, updated_at = ? WHERE id = ? AND status NOT IN ('REFUNDED', 'COMPLETED')`)
             .bind(note || `Hoàn tiền cho khách theo khiếu nại (đơn ${disputePayChannel})`, nowIso, nowIso, order.id),
         ];
 
@@ -954,6 +955,14 @@ export async function resolveAdminDispute(
           };
         }
 
+        // Revoke R2 digital file grants & reverse sponsored ROAS attribution after atomic refund commit
+        await db
+          .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
+          .bind(nowIso, order.id)
+          .run()
+          .catch(() => {});
+        await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
+
         return {
           success: true,
           message: `Đã xử lý khiếu nại đơn ${disputePayChannel}: Khấu trừ đối ứng và hoàn trả ${buyerPaidCore.toLocaleString('vi-VN')} Core cho khách hàng.`,
@@ -1007,6 +1016,7 @@ export async function resolveAdminDispute(
               .prepare(`
                 UPDATE seller_orders
                 SET status = 'REFUNDED',
+                    delivered_code = NULL,
                     resolution_type = 'REFUND',
                     resolution_note = ?,
                     resolved_at = ?,
@@ -1020,6 +1030,7 @@ export async function resolveAdminDispute(
                 UPDATE orders
                 SET status = 'REFUNDED',
                     escrow_status = 'REFUNDED',
+                    delivered_codes = '[]',
                     updated_at = ?
                 WHERE id = ?
                   AND COALESCE(escrow_status, '') NOT IN ('REFUNDED', 'RELEASED')
@@ -1121,6 +1132,14 @@ export async function resolveAdminDispute(
           message: 'Không thể hoàn tiền khiếu nại: đơn hàng đã xử lý trước đó hoặc số dư bảo chứng của gian hàng không đủ.',
         };
       }
+
+      // Revoke R2 digital file grants & reverse sponsored ROAS attribution after atomic refund commit
+      await db
+        .prepare(`UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ? WHERE order_id = ? AND status != 'REVOKED'`)
+        .bind(nowIso, order.id)
+        .run()
+        .catch(() => {});
+      await reverseOrderSponsoredAttribution(db, String(order.id)).catch(() => {});
 
       return {
         success: true,

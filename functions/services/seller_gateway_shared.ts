@@ -945,7 +945,7 @@ export async function settleDirectGatewayOrders(
         const latestRelease = targetProductId
           ? await getLatestActiveReleaseForProduct(db, targetProductId)
           : null;
-        const holdHours = co.warranty_hours === null || co.warranty_hours === undefined ? 24 : Number(co.warranty_hours);
+        const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
         const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         if (latestRelease) {
           const grantPrepared = prepareIssueDigitalFileGrantStatement({
@@ -1051,7 +1051,7 @@ export async function settleDirectGatewayOrders(
       } else if (isRemoteMcp) {
         // Đợt 4.5 2-Phase Transaction:
         // Phase 1: Atomic D1 CAS lock PENDING_PAYMENT -> PAID + pending_manual_code = 1 BEFORE network fetch
-        const holdHours = co.warranty_hours === null || co.warranty_hours === undefined ? 24 : Number(co.warranty_hours);
+        const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
         const holdUntil = new Date(Date.now() + Math.max(0, holdHours) * 3600 * 1000).toISOString();
         orderSettled = await runOrderBatch([
           db
@@ -1266,68 +1266,107 @@ export async function settleDirectGatewayOrders(
         } else {
           const holdHours = readWarrantyHoursFromOrderSnapshot(co, 24);
           const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
-          const codeStatusAllowsClaim = reservedCode?.status === 'IN_STOCK'
-            ? `status = 'IN_STOCK' AND deleted_at IS NULL`
-            : `status = 'RESERVED' AND (order_id IS NULL OR order_id = ?)`;
-          const guardCond = reservedCode?.id
-            ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT') AND EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND ${codeStatusAllowsClaim})`
-            : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')`;
-          const guardBinds = reservedCode?.id
-            ? reservedCode?.status === 'IN_STOCK'
-              ? [co.id, reservedCode.id]
-              : [co.id, reservedCode.id, co.id]
-            : [co.id];
-          const stmts: D1PreparedStatement[] = [
-            db
-              .prepare(`
-                SELECT CASE
-                  WHEN ${guardCond}
-                  THEN 1
-                  ELSE json('{"bad_invariant')
-                END
-              `)
-              .bind(...guardBinds),
-            db
-              .prepare(`
-                UPDATE seller_orders
-                SET status = 'PAID',
-                    code_id = ?,
-                    delivered_code = ?,
-                    gateway_trans_id = ?,
-                    payment_method = ?,
-                    payment_channel = ?,
-                    gateway_fee_core = ?,
-                    hold_until = ?,
-                    updated_at = ?
-                WHERE id = ? AND status = 'PENDING_PAYMENT'
-              `)
-              .bind(
-                reservedCode?.id || co.code_id,
-                plainDeliveredCode,
-                gatewayTransId,
-                paymentMethod,
-                paymentChannel,
-                orderFee,
-                holdUntil,
-                nowIso,
-                co.id
-              ),
-            db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
-          ];
-          if (reservedCode?.id) {
-            stmts.push(
+          const triedCodeIds = new Set<string>();
+          let activeCode = reservedCode;
+          let activePlainCode = plainDeliveredCode;
+          for (let attempt = 0; attempt < 3 && !orderSettled; attempt++) {
+            if (attempt > 0) {
+              // Only retry when claiming an unreserved IN_STOCK code that collided concurrently
+              if (!activeCode || activeCode.status !== 'IN_STOCK' || !codeProductId || !codeOwnerSellerId) break;
+              const stillPending = await db
+                .prepare("SELECT status FROM seller_orders WHERE id = ? LIMIT 1")
+                .bind(co.id)
+                .first<{ status?: string }>()
+                .catch(() => null);
+              if (stillPending?.status !== 'PENDING_PAYMENT') break;
+
+              const excluded = Array.from(triedCodeIds);
+              const notInClause = excluded.length > 0 ? `AND id NOT IN (${excluded.map(() => '?').join(',')})` : '';
+              const nextCode = await db
+                .prepare(
+                  `SELECT * FROM seller_codes
+                   WHERE product_id = ? AND seller_id = ? AND status = 'IN_STOCK' AND deleted_at IS NULL ${notInClause}
+                   ORDER BY created_at ASC LIMIT 1`
+                )
+                .bind(codeProductId, codeOwnerSellerId, ...excluded)
+                .first<any>()
+                .catch(() => null);
+              if (!nextCode?.code_encrypted || !env.MARKETPLACE_CODE_KEY) break;
+              try {
+                activePlainCode = await decryptCode(nextCode.code_encrypted, env.MARKETPLACE_CODE_KEY);
+                activeCode = nextCode;
+              } catch {
+                break;
+              }
+            }
+            if (activeCode?.id) triedCodeIds.add(String(activeCode.id));
+            const codeStatusAllowsClaim = activeCode?.status === 'IN_STOCK'
+              ? `status = 'IN_STOCK' AND deleted_at IS NULL`
+              : `status = 'RESERVED' AND (order_id IS NULL OR order_id = ?)`;
+            const guardCond = activeCode?.id
+              ? `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT') AND EXISTS (SELECT 1 FROM seller_codes WHERE id = ? AND ${codeStatusAllowsClaim})`
+              : `EXISTS (SELECT 1 FROM seller_orders WHERE id = ? AND status = 'PENDING_PAYMENT')`;
+            const guardBinds = activeCode?.id
+              ? activeCode?.status === 'IN_STOCK'
+                ? [co.id, activeCode.id]
+                : [co.id, activeCode.id, co.id]
+              : [co.id];
+            const stmts: D1PreparedStatement[] = [
               db
                 .prepare(`
-                  UPDATE seller_codes
-                  SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
-                  WHERE ${codeStatusAllowsClaim} AND id = ?
+                  SELECT CASE
+                    WHEN ${guardCond}
+                    THEN 1
+                    ELSE json('{"bad_invariant')
+                  END
                 `)
-                .bind(...(reservedCode.status === 'IN_STOCK' ? [co.id, nowIso, nowIso, reservedCode.id] : [co.id, nowIso, nowIso, co.id, reservedCode.id])),
-              db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`)
-            );
+                .bind(...guardBinds),
+              db
+                .prepare(`
+                  UPDATE seller_orders
+                  SET status = 'PAID',
+                      code_id = ?,
+                      delivered_code = ?,
+                      gateway_trans_id = ?,
+                      payment_method = ?,
+                      payment_channel = ?,
+                      gateway_fee_core = ?,
+                      hold_until = ?,
+                      updated_at = ?
+                  WHERE id = ? AND status = 'PENDING_PAYMENT'
+                `)
+                .bind(
+                  activeCode?.id || co.code_id,
+                  activePlainCode,
+                  gatewayTransId,
+                  paymentMethod,
+                  paymentChannel,
+                  orderFee,
+                  holdUntil,
+                  nowIso,
+                  co.id
+                ),
+              db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`),
+            ];
+            if (activeCode?.id) {
+              stmts.push(
+                db
+                  .prepare(`
+                    UPDATE seller_codes
+                    SET status = 'SOLD', order_id = ?, sold_at = ?, updated_at = ?
+                    WHERE ${codeStatusAllowsClaim} AND id = ?
+                  `)
+                  .bind(...(activeCode.status === 'IN_STOCK' ? [co.id, nowIso, nowIso, activeCode.id] : [co.id, nowIso, nowIso, co.id, activeCode.id])),
+                db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_invariant') END`)
+              );
+            }
+            stmts.push(...affHoldStmts);
+            orderSettled = await runOrderBatch(stmts);
+            if (orderSettled) {
+              reservedCode = activeCode;
+              plainDeliveredCode = activePlainCode;
+            }
           }
-          stmts.push(...affHoldStmts);
-          orderSettled = await runOrderBatch(stmts);
           if (orderSettled) {
             settledCount++;
             const codeSha256 = plainDeliveredCode ? await sha256HexString(plainDeliveredCode).catch(() => null) : null;

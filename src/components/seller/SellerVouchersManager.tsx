@@ -18,6 +18,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { formatCore } from '../../utils/textUtils';
 import { parseSafeJsonArray } from '../../config/sellerIndustries';
+import { useModalEscape } from '../../hooks/useModalEscape';
 
 interface SellerVouchersManagerProps {
   seller: any;
@@ -100,6 +101,7 @@ export const SellerVouchersManager: React.FC<SellerVouchersManagerProps> = ({
   const [editingVoucher, setEditingVoucher] = useState<any | null>(null);
   const [editForm, setEditForm] = useState<VoucherFormState>(DEFAULT_FORM_STATE);
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
+  useModalEscape(Boolean(editingVoucher), () => setEditingVoucher(null));
 
   // Shop Custom Collections
   const [collections, setCollections] = useState<string[]>(() =>

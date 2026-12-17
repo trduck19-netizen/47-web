@@ -2369,5 +2369,8 @@
     "toastSellerLocked": "已锁定该店铺的寻源配置。",
     "toastSellerUnlocked": "已解锁该店铺的寻源配置。",
     "toastActionFailed": "执行管理操作失败。"
+  },
+  "peerMarket": {
+    "errorTitle": "社区市场数据错误"
   }
 }

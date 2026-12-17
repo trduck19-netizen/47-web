@@ -282,7 +282,7 @@ export async function verifyStoreApiAccess(
       /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|sourcing-config|sourcing-scan|sourcing-candidates|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isKeyManagementPath =
-      /^\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/(api-keys|rotate-key|sourcing-config|sourcing-scan|sourcing-candidates)(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isReadOnlyMethod = method === 'GET' || method === 'HEAD';
     if (isSensitiveSellerPath && (!isReadOnlyMethod || isKeyManagementPath)) {
@@ -668,10 +668,10 @@ export async function verifyStoreApiAccess(
 
     // Hard block THIRD_PARTY_TOKEN on sensitive seller payment/webhook/bot/withdraw/staff/key mutations (HIGH-05)
     const isSensitiveAppPath =
-      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|sourcing-config|sourcing-scan|sourcing-candidates|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isAppKeyMgmtPath =
-      /^\/api\/seller\/(api-keys|rotate-key)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/(api-keys|rotate-key|sourcing-config|sourcing-scan|sourcing-candidates)(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isAppReadOnly = method === 'GET' || method === 'HEAD';
     if (isSensitiveAppPath && (!isAppReadOnly || isAppKeyMgmtPath)) {
@@ -879,6 +879,9 @@ export async function verifyStoreApiAccess(
         pLower.startsWith('/api/seller/apps') ||
         pLower.startsWith('/api/seller/subaccounts') ||
         pLower.startsWith('/api/seller/staff') ||
+        pLower.startsWith('/api/seller/sourcing-config') ||
+        pLower.startsWith('/api/seller/sourcing-scan') ||
+        pLower.startsWith('/api/seller/sourcing-candidates') ||
         pLower.includes('/rotate-key') ||
         pLower.includes('/test-connection') ||
         /^\/api\/bounties\/[^/]+\/proposals(\/|$)/.test(pLower) ||

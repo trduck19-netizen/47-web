@@ -185,11 +185,11 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
   return (
     <div className="space-y-5">
       {/* Main Container Card */}
-      <div className="p-5 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-sm space-y-5">
+      <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-border/80 shadow-sm space-y-5">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/60">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
@@ -197,7 +197,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                 <h3 className="font-heading font-bold text-base text-foreground">
                   {t('admGrowthExt.tatHeaderTitle')}
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 flex items-center gap-1">
                   <Lock className="w-2.5 h-2.5" />
                   {t('admGrowthExt.tat2faBadge')}
                 </span>
@@ -230,14 +230,14 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                 </span>
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
                   {t('admGrowthExt.tatActiveStatus')}
                 </span>
               </div>
 
               {/* Countdown Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-card/80 border border-border text-xs font-mono font-bold text-purple-300">
-                <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white dark:bg-card/80 border border-border text-xs font-mono font-bold text-purple-700 dark:text-purple-300">
+                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 animate-pulse" />
                 <span>{t('admGrowthExt.tatRemainingLabel', { time: formatRemainingTime(tokenData.remainingSeconds) })}</span>
               </div>
             </div>
@@ -257,7 +257,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
               </label>
 
               <div className="flex items-center gap-2">
-                <div className="flex-1 px-3 py-2 rounded-xl bg-card border border-border font-mono text-xs text-foreground overflow-x-auto select-all">
+                <div className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-border font-mono text-xs text-foreground overflow-x-auto select-all">
                   {showFullToken ? tokenData.token : `${tokenData.token.slice(0, 22)}••••••••••••••••••••${tokenData.token.slice(-10)}`}
                 </div>
                 <button
@@ -266,14 +266,14 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                   className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
                   title={t('admGrowthExt.tatCopyTokenTitle')}
                 >
-                  {isCopied && copiedType === 'token' ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+                  {isCopied && copiedType === 'token' ? <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{isCopied && copiedType === 'token' ? t('admGrowthExt.tatCopiedShort') : t('admGrowthExt.tatCopyTokenBtn')}</span>
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center justify-between text-[11px] text-muted-foreground pt-1">
                 <span>{t('admGrowthExt.tatExpiresAtLabel')} <strong className="text-foreground">{tokenData.expiresAtVn}</strong></span>
-                <span className="text-emerald-400">{t('admGrowthExt.tatAutoExpireBadge')}</span>
+                <span className="text-emerald-600 dark:text-emerald-400">{t('admGrowthExt.tatAutoExpireBadge')}</span>
               </div>
             </div>
 
@@ -282,7 +282,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
               <button
                 type="button"
                 onClick={handleRequestRevoke}
-                className="px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title={t('admGrowthExt.tatRevokeTitle')}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -313,9 +313,9 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
         )}
 
         {/* Form: Chọn thời hạn & Tạo / Đổi mã mới */}
-        <div className="p-4 rounded-xl bg-card border border-border/80 space-y-3">
+        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-border/80 space-y-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-purple-400" />
+            <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
             <span className="text-xs font-bold text-foreground">
               {isActive ? t('admGrowthExt.tatFormTitleRotate') : t('admGrowthExt.tatFormTitleCreate')}
             </span>
@@ -363,7 +363,7 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
           <div className="space-y-2 pt-2 border-t border-border/60">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                <Terminal className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />
                 {t('admGrowthExt.tatCurlTitle')}
               </span>
               <span className="text-[11px] text-muted-foreground font-mono">{t('admGrowthExt.tatReadOnlyTag')}</span>
@@ -388,14 +388,14 @@ export const TemporaryAuditTokenManager: React.FC<TemporaryAuditTokenManagerProp
                 },
               ].map((item) => (
                 <div key={item.id} className="p-2.5 rounded-xl bg-slate-950 text-slate-200 border border-slate-800 text-xs font-mono relative group">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 mb-1">
                     <span>{item.name}</span>
                     <button
                       type="button"
                       onClick={() => handleCopy(item.cmd, item.id)}
-                      className="text-purple-400 hover:text-purple-300 flex items-center gap-1 cursor-pointer"
+                      className="text-purple-600 dark:text-purple-400 hover:text-purple-300 flex items-center gap-1 cursor-pointer"
                     >
-                      {isCopied && copiedType === item.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      {isCopied && copiedType === item.id ? <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3 h-3" />}
                       <span>{isCopied && copiedType === item.id ? t('admGrowthExt.tatCopiedShort') : t('admGrowthExt.tatCopyCmdBtn')}</span>
                     </button>
                   </div>

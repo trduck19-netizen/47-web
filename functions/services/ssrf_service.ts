@@ -168,7 +168,59 @@ export function isPrivateIpv4(num: number): boolean {
 }
 
 /**
- * Kiểm tra xem địa chỉ IPv6 có thuộc các dải nội bộ / loopback / link-local / ULA / metadata không
+ * Phân tích địa chỉ IPv6 (đã nén, chưa nén, kèm IPv4 đuôi) thành mảng đúng 8 nhóm 16-bit (0..65535).
+ * Trả null nếu không phải cú pháp IPv6 hợp lệ.
+ */
+export function parseIpv6ToGroups(rawIp: string): number[] | null {
+  if (typeof rawIp !== 'string') return null;
+  let ip = rawIp.toLowerCase().trim();
+  if (ip.startsWith('[') && ip.endsWith(']')) ip = ip.slice(1, -1);
+  // Strip optional RFC 4007 zone ID (e.g. fe80::1%eth0)
+  const zoneIdx = ip.indexOf('%');
+  if (zoneIdx >= 0) ip = ip.slice(0, zoneIdx);
+  if (!ip || !ip.includes(':')) return null;
+
+  // Handle embedded dotted-quad IPv4 suffix (e.g. ::ffff:127.0.0.1 or 64:ff9b::169.254.169.254)
+  if (ip.includes('.')) {
+    const lastColon = ip.lastIndexOf(':');
+    const v4Part = ip.slice(lastColon + 1);
+    const v4Num = parseIpv4ToNumber(v4Part);
+    if (v4Num === null) return null;
+    const hi = ((v4Num >>> 16) & 0xffff).toString(16);
+    const lo = (v4Num & 0xffff).toString(16);
+    ip = `${ip.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const dblParts = ip.split('::');
+  if (dblParts.length > 2) return null;
+
+  const parseSegmentList = (seg: string): number[] | null => {
+    if (!seg) return [];
+    const items = seg.split(':');
+    const out: number[] = [];
+    for (const item of items) {
+      if (!/^[0-9a-f]{1,4}$/.test(item)) return null;
+      out.push(parseInt(item, 16));
+    }
+    return out;
+  };
+
+  if (dblParts.length === 1) {
+    const groups = parseSegmentList(dblParts[0]);
+    return groups && groups.length === 8 ? groups : null;
+  }
+
+  const left = parseSegmentList(dblParts[0]);
+  const right = parseSegmentList(dblParts[1]);
+  if (!left || !right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+/**
+ * Kiểm tra xem địa chỉ IPv6 có thuộc các dải nội bộ / loopback / link-local / ULA / NAT64 / metadata không
+ * (dùng phân tích số học 8 nhóm 16-bit để chặn cả dạng chưa nén 0000:0000:... và NAT64 64:ff9b::)
  */
 export function isPrivateIpv6(ipStr: string): boolean {
   if (typeof ipStr !== 'string') return false;
@@ -176,55 +228,58 @@ export function isPrivateIpv6(ipStr: string): boolean {
   if (cleanIp.startsWith('[') && cleanIp.endsWith(']')) {
     cleanIp = cleanIp.slice(1, -1);
   }
+  if (!cleanIp.includes(':')) return false;
 
-  // Loopback / Unspecified (::1, ::)
-  if (cleanIp === '::1' || cleanIp === '0:0:0:0:0:0:0:1' || cleanIp === '::' || cleanIp === '0:0:0:0:0:0:0:0') {
+  const g = parseIpv6ToGroups(cleanIp);
+  if (!g) {
+    // Malformed colon-containing IP-like literal fails closed if it looks like IPv6
     return true;
   }
 
-  // Link-local unicast (fe80::/10 -> fe80:, fe90:, fea0:, feb0:)
-  if (/^fe[89ab][0-9a-f]:/i.test(cleanIp) || cleanIp.startsWith('fe80:')) {
+  const isZeroPrefix = (count: number) => {
+    for (let i = 0; i < count; i++) if (g[i] !== 0) return false;
+    return true;
+  };
+
+  // ::/128 (Unspecified) & ::1/128 (Loopback)
+  if (isZeroPrefix(7) && (g[7] === 0 || g[7] === 1)) return true;
+
+  // ::/96 (Deprecated IPv4-compatible IPv6)
+  if (isZeroPrefix(6)) return true;
+
+  // ::ffff:0:0/96 (IPv4-mapped) & ::ffff:0:0:0/96 (IPv4-translated)
+  if (isZeroPrefix(5) && g[5] === 0xffff) return true;
+  if (isZeroPrefix(4) && g[4] === 0xffff && g[5] === 0) return true;
+
+  // 64:ff9b::/96 (Well-Known NAT64 RFC 6052) & 64:ff9b:1::/48 (Local-Use NAT64 RFC 8215)
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0 && g[3] === 0 && g[4] === 0 && g[5] === 0) return true;
+  if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0x0001) return true;
+
+  // 100::/64 (Discard-Only RFC 6666)
+  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+
+  // 2001::/32 (Teredo) & 2001:db8::/32 (Documentation) & 2001:10::/28 (ORCHID)
+  if (g[0] === 0x2001 && (g[1] === 0x0000 || g[1] === 0x0db8 || (g[1] & 0xfff0) === 0x0010 || (g[1] & 0xfff0) === 0x0020)) {
     return true;
   }
 
-  // Unique local address (fc00::/7 -> fc00:, fd00:)
-  if (/^f[cd][0-9a-f]{2}:/i.test(cleanIp) || cleanIp.startsWith('fc00:') || cleanIp.startsWith('fd00:')) {
-    return true;
+  // 2002::/16 (6to4 — check embedded IPv4 in g[1], g[2])
+  if (g[0] === 0x2002) {
+    const embeddedV4 = ((g[1] << 16) | g[2]) >>> 0;
+    if (isPrivateIpv4(embeddedV4)) return true;
   }
 
-  // Multicast (ff00::/8)
-  if (/^ff[0-9a-f]{2}:/i.test(cleanIp) || cleanIp.startsWith('ff')) {
-    return true;
-  }
+  // fc00::/7 (Unique Local Address: fc00:: - fdff::)
+  if ((g[0] & 0xfe00) === 0xfc00) return true;
 
-  // Documentation (2001:db8::/32)
-  if (cleanIp.startsWith('2001:db8:') || cleanIp.startsWith('2001:0db8:')) {
-    return true;
-  }
+  // fe80::/10 (Link-Local Unicast: fe80:: - febf::)
+  if ((g[0] & 0xffc0) === 0xfe80) return true;
 
-  // IPv4-mapped IPv6 (::ffff:w.x.y.z hoặc ::ffff:7f00:1)
-  if (cleanIp.includes('::ffff:')) {
-    const parts = cleanIp.split('::ffff:');
-    const v4 = parts[1];
-    if (v4) {
-      if (v4.includes('.')) {
-        const num = parseIpv4ToNumber(v4);
-        if (num !== null && isPrivateIpv4(num)) return true;
-      } else if (v4.includes(':')) {
-        // Hex representation (e.g. 7f00:0001)
-        const hexParts = v4.split(':');
-        if (hexParts.length === 2) {
-          const w1 = parseInt(hexParts[0], 16);
-          const w2 = parseInt(hexParts[1], 16);
-          if (!isNaN(w1) && !isNaN(w2)) {
-            const num = ((w1 << 16) | w2) >>> 0;
-            if (isPrivateIpv4(num)) return true;
-          }
-        }
-      }
-    }
-    return true;
-  }
+  // fec0::/10 (Deprecated Site-Local)
+  if ((g[0] & 0xffc0) === 0xfec0) return true;
+
+  // ff00::/8 (Multicast)
+  if ((g[0] & 0xff00) === 0xff00) return true;
 
   return false;
 }

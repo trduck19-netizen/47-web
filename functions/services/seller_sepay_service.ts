@@ -845,7 +845,6 @@ export async function settleDirectSepayTransfer(
   ]);
   const walletEnabled = walletGate.enabled === true;
   const feePct = getEffectiveDirectSepayFeePct(mConfig);
-  const totalFeeCore = feePct > 0 ? Math.round((requiredAmount * feePct) / 100) : 0;
   const isOverpaid = amount > requiredAmount;
   const excessAmount = isOverpaid ? amount - requiredAmount : 0;
 
@@ -890,21 +889,37 @@ export async function settleDirectSepayTransfer(
     }
   }
 
+  // Affiliate orders carry 0% platform fee -> compute totalFeeCore strictly over non-affiliate orders
+  const nonAffiliateOrderIndices: number[] = [];
+  let nonAffiliateAmount = 0;
+  for (let i = 0; i < pendingOrders.length; i++) {
+    const co = pendingOrders[i];
+    const affPre = resolvedAffByOrderId.get(String(co.id));
+    const isAffZeroFee = Boolean(affPre?.isDirectAffiliate) || (Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id));
+    if (!isAffZeroFee) {
+      nonAffiliateOrderIndices.push(i);
+      nonAffiliateAmount += Math.max(0, Number(co.price_core || 0));
+    }
+  }
+  const totalFeeCore = feePct > 0 && nonAffiliateAmount > 0 ? Math.round((nonAffiliateAmount * feePct) / 100) : 0;
+  const lastFeeableIdx = nonAffiliateOrderIndices.length > 0 ? nonAffiliateOrderIndices[nonAffiliateOrderIndices.length - 1] : -1;
+  let remainingDirectFeeCore = totalFeeCore;
+
   for (let i = 0; i < pendingOrders.length; i++) {
     const co = pendingOrders[i];
     const affDirect = resolvedAffByOrderId.get(String(co.id))!;
     if (affDirect.isDirectAffiliate) {
       directAffOrderSet.add(String(co.id));
     }
+    const isAffZeroFee = affDirect.isDirectAffiliate || (Number(co.is_affiliate_order || 0) === 1 && Boolean(co.supplier_seller_id));
     const isPhysical = String(co.product_type || '').toLowerCase() === 'physical';
     const orderFeeCore =
-      affDirect.isDirectAffiliate
+      isAffZeroFee || feePct <= 0 || remainingDirectFeeCore <= 0
         ? 0
-        : feePct > 0
-          ? i === pendingOrders.length - 1
-            ? Math.max(0, totalFeeCore - Math.round(((requiredAmount - Number(co.price_core || 0)) * feePct) / 100))
-            : Math.round(((Number(co.price_core || 0)) * feePct) / 100)
-          : 0;
+        : i === lastFeeableIdx
+          ? remainingDirectFeeCore
+          : Math.min(remainingDirectFeeCore, Math.round((Number(co.price_core || 0) * feePct) / 100));
+    remainingDirectFeeCore = Math.max(0, remainingDirectFeeCore - orderFeeCore);
 
     if (isPhysical) {
       const holdUntil = new Date(Date.now() + 168 * 3600 * 1000).toISOString();

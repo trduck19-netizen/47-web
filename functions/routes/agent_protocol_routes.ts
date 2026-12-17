@@ -226,7 +226,8 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
   const brandName = String(brand?.brandName || 'Universal Mall');
 
   const putEdgeCache = (res: Response) => {
-    if (cfCache && ctx?.waitUntil) {
+    // Never cache HEAD (empty-body) responses under GET cache keys to avoid 0-byte poisoning
+    if (method !== 'HEAD' && cfCache && ctx?.waitUntil) {
       try {
         ctx.waitUntil(Promise.resolve(cfCache.put(cacheKey, res.clone())).catch(() => {}));
       } catch {}

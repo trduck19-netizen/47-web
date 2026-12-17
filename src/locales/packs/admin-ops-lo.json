@@ -2369,5 +2369,8 @@
     "toastSellerLocked": "ລັອກການຕັ້ງຄ່າຂອງຮ້ານຄ້າແລ້ວ.",
     "toastSellerUnlocked": "ປົດລັອກການຕັ້ງຄ່າຂອງຮ້ານຄ້າແລ້ວ.",
     "toastActionFailed": "ບໍ່ສາມາດດຳເນີນການຄຸ້ມຄອງໄດ້."
+  },
+  "peerMarket": {
+    "errorTitle": "ຂໍ້ຜິດພາດຕະຫຼາດຊຸມຊົນ"
   }
 }

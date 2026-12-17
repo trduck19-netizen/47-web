@@ -2369,5 +2369,8 @@
     "toastSellerLocked": "ล็อกการตั้งค่าของร้านค้าแล้ว",
     "toastSellerUnlocked": "ปลดล็อกการตั้งค่าของร้านค้าแล้ว",
     "toastActionFailed": "ไม่สามารถดำเนินการผู้ดูแลระบบได้"
+  },
+  "peerMarket": {
+    "errorTitle": "ข้อผิดพลาดตลาดชุมชน"
   }
 }

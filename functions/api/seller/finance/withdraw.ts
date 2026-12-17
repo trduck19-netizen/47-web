@@ -119,11 +119,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // 4. Phân tích số tiền rút
     const body = (await request.json().catch(() => ({}))) as any;
-    const amount = Math.floor(Number(body?.amount_core || body?.amount || 0));
+    const rawAmount = Number(body?.amount_core ?? body?.amount);
+    const amount = Number.isFinite(rawAmount) ? Math.floor(rawAmount) : 0;
 
-    if (amount < 1) {
+    if (!Number.isFinite(rawAmount) || amount < 1) {
       return new Response(
-        JSON.stringify({ success: false, error: 'Số tiền rút tối thiểu là 1 Core.' }),
+        JSON.stringify({ success: false, error: 'Số tiền rút tối thiểu là 1 Core và phải là số hợp lệ.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }

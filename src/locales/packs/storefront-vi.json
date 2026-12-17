@@ -1454,5 +1454,16 @@
     "wrongShop": "Mã giảm giá này chỉ áp dụng cho gian hàng khác.",
     "exhausted": "Mã giảm giá này đã hết lượt sử dụng.",
     "expired": "Mã giảm giá này đã hết hạn hoặc chưa đến thời gian áp dụng."
+  },
+  "peerMarket": {
+    "pageTitle": "Chợ Đăng Bài Cộng Đồng — Universal Mall"
+  },
+  "common": {
+    "login": "Đăng nhập"
+  },
+  "home": {
+    "flashSale": "Flash Sale",
+    "reviews": "đánh giá",
+    "sold": "Đã bán"
   }
 }

@@ -19,6 +19,7 @@ import type {
 import { setActiveBrandIdentity, getActiveBrandIdentity } from '../utils/brandRuntime';
 import { isSellerPortalPathname } from '../components/seller/sellerPortalTheme';
 import { syncLitePollerGate, balancePollerGate } from '../utils/pollerBackoff';
+import { broadcastCrossTabEvent } from '../utils/crossTabSync';
 import { DEFAULT_UPCOMING_GAMES } from '../types/game';
 import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../data/industryPresets';
 import { getIndustryPresetProducts, INDUSTRY_PRESET_PRODUCTS } from '../data/industryPresetProducts';
@@ -4588,20 +4589,26 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         balancePollerGate.recordSuccess();
       }
       if (res.status === 403) {
-        // Account banned
-        this.clearUserMultiTier();
-        this.notifyListeners();
-        return 0;
-      }
-
-      if (res.status === 401) {
-        // Phiên hết hạn / token không còn hợp lệ trên D1 -> xóa ngay token cũ để ngừng bão 401 từ /api/auth/me & /api/messages/unread-summary
+        // Account banned -> xóa phiên và đồng bộ đăng xuất toàn bộ các tab đang mở
         this.clearUserMultiTier();
         try {
           localStorage.removeItem('pine_auth_token');
           sessionStorage.removeItem('pine_auth_token');
         } catch {}
         this.notifyListeners();
+        broadcastCrossTabEvent('AUTH_LOGOUT');
+        return 0;
+      }
+
+      if (res.status === 401) {
+        // Phiên hết hạn / token không còn hợp lệ trên D1 -> xóa ngay token cũ và đồng bộ đăng xuất đa tab
+        this.clearUserMultiTier();
+        try {
+          localStorage.removeItem('pine_auth_token');
+          sessionStorage.removeItem('pine_auth_token');
+        } catch {}
+        this.notifyListeners();
+        broadcastCrossTabEvent('AUTH_LOGOUT');
         return 0;
       }
 

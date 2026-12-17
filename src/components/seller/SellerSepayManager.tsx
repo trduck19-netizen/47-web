@@ -21,6 +21,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { useBrand } from '../../context/BrandContext';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import { SellerMomoPanel } from './SellerMomoPanel';
 import { SellerPaymentCountryCard } from './SellerPaymentCountryCard';
 
@@ -124,6 +125,7 @@ export const SellerSepayManager: React.FC<SellerSepayManagerProps> = ({
   } | null>(null);
   const [dialogNote, setDialogNote] = useState<string>('');
   const payDebtIdemKeyRef = useRef<string>('');
+  useModalEscape(Boolean(dialogState), () => setDialogState(null));
 
   const fetchConfig = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) {

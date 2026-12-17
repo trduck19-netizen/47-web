@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-448 → ISSUE-433)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-449 → ISSUE-433)
+
+### ISSUE-449: Đợt 4/5 — Bảo Mật Edge, Tài Chính P2, SEO 6 Ngôn Ngữ/SW, i18n & Top Layer/Light Mode (Mục 623, Suite `#121`) — `digital_file_grants` Không Có Cột `revoked_reason`, Bộ Tự Dọn `__test_verify__%` Trên `store_products` & Đường Dẫn `ui/AccessibleModalShell` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Cột thật `digital_file_grants` & bẫy `.catch(() => {})` (`escrow_service.ts`)*: Bảng `digital_file_grants` trong `schema/d1_prod_schema.sql` KHÔNG có cột `revoked_reason` — mọi câu `UPDATE digital_file_grants SET status = 'REVOKED', revoked_reason = ...` kèm `.catch(() => {})` sẽ âm thầm thất bại và giữ nguyên `status = 'ACTIVE'` sau khi hoàn tiền tranh chấp. Luôn cập nhật đúng `SET status = 'REVOKED', updated_at = ?` và kiểm chứng trạng thái cột trên `node:sqlite` thật thay vì chỉ kiểm `dispRes.success`.
+  2. *Tự dọn `__test_verify__%` trong `ensureSchemaUpgrades`, đường dẫn `AccessibleModalShell` & hợp đồng `formatStorePrice` (`d1_service.ts`, `UserProfileModal.tsx`, `PublicStoreView.tsx`)*: `ensureSchemaUpgrades(db)` chủ động xóa các dòng `store_products` có `LOWER(id) LIKE '__test_verify__%'`, nên fixture RAM `:memory:` cho `completeQrOrderD1` cần ID riêng (như `sp_w4_fallback_01`) và đóng DB trong `finally`. `AccessibleModalShell` nằm tại `src/components/ui/AccessibleModalShell.tsx` với prop `disableDismiss` (không phải `closeOnEscape`). Khi hợp nhất hiển thị tiền tệ `PublicStoreView` qua `formatStorePrice` (ủy thác `formatCurrency` khi `!platformWalletEnabled` và `formatCore` khi ví bật), cập nhật đồng bộ static-grep của Suite `#55` (`test_wave1_storefront_admin_fixes.ts`).
 
 ### ISSUE-448: Đợt 3/5 — Tích Hợp Tiền Kích Hoạt, Hợp Đồng FE↔BE & Migration `0112` (Mục 622, Suite `#120`) — Phạm Vi Hàm `resolveGhnDistrictAndWard`, Cột `seller_sla_deadline_at`, Tập Bảng Dự Kiến `tablesAvailableBy0112` & Tương Thích Ngược `s.*` / `onShowToast` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

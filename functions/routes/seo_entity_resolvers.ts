@@ -79,8 +79,12 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   const shortName = brand.shortName;
   const coreUnit = brand.coreUnitName;
 
-  if (pathname === '/news' || pathname.startsWith('/news/')) {
-    const newsSlug = pathname.replace(/^\/news\//i, '').replace(/\/$/, '').trim().toLowerCase();
+  const newsRouteMatch = pathname.match(/^(?:\/(vi|en|zh|th|lo|ru))?\/(?:news|tin-tuc)(?:\/(.*))?$/i);
+  if (newsRouteMatch) {
+    const newsLangPrefix = newsRouteMatch[1] ? `/${newsRouteMatch[1].toLowerCase()}` : '';
+    const isTinTucPath = /^\/(?:(?:vi|en|zh|th|lo|ru)\/)?tin-tuc(?:\/|$)/i.test(pathname);
+    const newsBaseRoute = `${newsLangPrefix}/${isTinTucPath ? 'tin-tuc' : 'news'}`;
+    const newsSlug = String(newsRouteMatch[2] || '').replace(/\/+$/, '').trim().toLowerCase();
     let article: any = null;
     if (newsSlug && env.DB) {
       try {
@@ -101,8 +105,10 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     }
 
     if (article) {
+      const slugOrId = article.slug || article.id;
+      const canonicalNewsPath = `${newsBaseRoute}/${slugOrId}`;
       const title = `${article.title} | ${brandName}`;
-      const description = article.summary || article.content?.slice(0, 160) || 'Tin tức game và sự kiện giftcode mới nhất.';
+      const description = article.summary || article.content?.slice(0, 160) || 'Tin tức sản phẩm số, công nghệ và sự kiện ưu đãi mới nhất.';
       const thumb = (article.cover_url && article.cover_url.trim()) || article.thumbnail_url || (article.game_slug ? `/game_icons/${article.game_slug}-thumb.webp` : '/og-image-thumb.webp');
       const artCover = thumb.startsWith('http') ? thumb : `${origin}${thumb.startsWith('/') ? thumb : `/${thumb}`}`;
 
@@ -129,35 +135,40 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
           },
           "mainEntityOfPage": {
             "@type": "WebPage",
-            "@id": `${origin}/news/${article.slug || article.id}`
+            "@id": `${origin}${canonicalNewsPath}`
           }
         },
         {
           "@context": "https://schema.org",
           "@type": "BreadcrumbList",
           "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
-            { "@type": "ListItem", "position": 2, "name": "News", "item": `${origin}/news` },
-            { "@type": "ListItem", "position": 3, "name": article.title, "item": `${origin}/news/${article.slug || article.id}` }
+            { "@type": "ListItem", "position": 1, "name": isViPath || isTinTucPath ? "Trang chủ" : "Home", "item": `${origin}${newsLangPrefix || '/'}` },
+            { "@type": "ListItem", "position": 2, "name": isViPath || isTinTucPath ? "Tin tức" : "News", "item": `${origin}${newsBaseRoute}` },
+            { "@type": "ListItem", "position": 3, "name": article.title, "item": `${origin}${canonicalNewsPath}` }
           ]
         }
       ];
 
-      return { title, description, canonicalPath: `/news/${article.slug || article.id}`, ogImage: thumb, extraLdJson: newsSchema };
+      return { title, description, canonicalPath: canonicalNewsPath, ogImage: thumb, extraLdJson: newsSchema };
     }
-    const title = `Digital Goods News & Giftcode Events 2026 | ${brandName}`;
-    const description = `Latest digital marketplace news, software launches, reward events, and verified giftcodes updated daily on ${brandName}.`;
+    const isViNews = newsLangPrefix === '/vi' || isTinTucPath;
+    const title = isViNews
+      ? `Tin Tức Sản Phẩm Số & Sự Kiện Ưu Đãi Mới Nhất 2026 | ${brandName}`
+      : `Digital Goods News & Giftcode Events 2026 | ${brandName}`;
+    const description = isViNews
+      ? `Cập nhật tin tức sản phẩm số, phần mềm AI, giftcode và sự kiện ưu đãi mới nhất tại ${brandName}.`
+      : `Latest digital marketplace news, software launches, reward events, and verified giftcodes updated daily on ${brandName}.`;
     const newsListSchema = [
       {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "News", "item": `${origin}/news` }
+          { "@type": "ListItem", "position": 1, "name": isViNews ? "Trang chủ" : "Home", "item": `${origin}${newsLangPrefix || '/'}` },
+          { "@type": "ListItem", "position": 2, "name": isViNews ? "Tin tức" : "News", "item": `${origin}${newsBaseRoute}` }
         ]
       }
     ];
-    return { title, description, canonicalPath: '/news', ogImage: '/og-image.jpg', extraLdJson: newsListSchema };
+    return { title, description, canonicalPath: newsBaseRoute, ogImage: '/og-image.jpg', extraLdJson: newsListSchema };
   }
 
   if (
@@ -1219,8 +1230,73 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       tagline: brand.taglineEn,
       description: `${brandName} — ${brand.taglineEn}. Official multi-industry shopping, digital services, instant 0s VietQR & ${coreUnit} wallet checkout.`,
     };
-    const title = `${brandName} - ${extraLangSeo.tagline}`;
-    const description = extraLangSeo.description;
+    const subSlug = pathname.toLowerCase().replace(new RegExp(`^/${targetHtmlLang}/?`), '').replace(/\/+$/, '');
+    const EXTRA_SUBPAGE_LABELS: Record<string, Record<string, string>> = {
+      zh: {
+        store: '官方数字商城',
+        'san-gia': '比价寻宝中心',
+        'peer-market': 'C2C 自由交易市场',
+        messages: '站内消息中心',
+        terms: '服务条款',
+        'dieu-khoan': '服务条款',
+        privacy: '隐私政策',
+        'bao-mat': '隐私政策',
+        support: '客户支持中心',
+        'ho-tro': '客户支持中心',
+        rules: '卖家运营规范',
+        'quy-dinh-nguoi-ban': '卖家运营规范',
+        features: '平台核心功能',
+      },
+      th: {
+        store: 'ตลาดสินค้าดิจิทัลทางการ',
+        'san-gia': 'ศูนย์ล่าดีลและส่วนลด',
+        'peer-market': 'ตลาดแลกเปลี่ยน C2C',
+        messages: 'ศูนย์ข้อความ',
+        terms: 'ข้อกำหนดการใช้งาน',
+        'dieu-khoan': 'ข้อกำหนดการใช้งาน',
+        privacy: 'นโยบายความเป็นส่วนตัว',
+        'bao-mat': 'นโยบายความเป็นส่วนตัว',
+        support: 'ศูนย์ช่วยเหลือลูกค้า',
+        'ho-tro': 'ศูนย์ช่วยเหลือลูกค้า',
+        rules: 'กฎเกณฑ์ผู้ขาย',
+        'quy-dinh-nguoi-ban': 'กฎเกณฑ์ผู้ขาย',
+        features: 'ฟีเจอร์แพลตฟอร์ม',
+      },
+      lo: {
+        store: 'ຮ້ານຄ້າດິຈິຕອນທາງການ',
+        'san-gia': 'ສູນລ່າດີລສ່ວນຫຼຸດ',
+        'peer-market': 'ຕະຫຼາດຊື້ຂາຍ C2C',
+        messages: 'ສູນຂໍ້ຄວາມ',
+        terms: 'ເງື່ອນໄຂການໃຫ້ບໍລິການ',
+        'dieu-khoan': 'ເງື່ອນໄຂການໃຫ້ບໍລິການ',
+        privacy: 'ນະໂຍບາຍຄວາມເປັນສ່ວນຕົວ',
+        'bao-mat': 'ນະໂຍບາຍຄວາມເປັນສ່ວນຕົວ',
+        support: 'ສູນຊ່ວຍເຫຼືອລູກຄ້າ',
+        'ho-tro': 'ສູນຊ່ວຍເຫຼືອລູກຄ້າ',
+        rules: 'ກົດລະບຽບຜູ້ຂາຍ',
+        'quy-dinh-nguoi-ban': 'ກົດລະບຽບຜູ້ຂາຍ',
+        features: 'ຄຸນສົມບັດແພລດຟອມ',
+      },
+      ru: {
+        store: 'Официальный цифровой маркет',
+        'san-gia': 'Поиск скидок и купонов',
+        'peer-market': 'P2P-маркетплейс',
+        messages: 'Центр сообщений',
+        terms: 'Условия использования',
+        'dieu-khoan': 'Условия использования',
+        privacy: 'Политика конфиденциальности',
+        'bao-mat': 'Политика конфиденциальности',
+        support: 'Центр поддержки',
+        'ho-tro': 'Центр поддержки',
+        rules: 'Правила для продавцов',
+        'quy-dinh-nguoi-ban': 'Правила для продавцов',
+        features: 'Возможности платформы',
+      },
+    };
+    const subKey = subSlug.split('/')[0] || '';
+    const subLabel = !isLangRoot ? EXTRA_SUBPAGE_LABELS[targetHtmlLang]?.[subKey] : undefined;
+    const title = subLabel ? `${subLabel} | ${brandName}` : `${brandName} - ${extraLangSeo.tagline}`;
+    const description = subLabel ? `${subLabel} — ${extraLangSeo.description}` : extraLangSeo.description;
     const extraLangHomeSchema = isLangRoot
       ? [
           {

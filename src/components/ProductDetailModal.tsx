@@ -1530,7 +1530,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                       type="button"
                       onClick={() => {
                         if (typeof window !== 'undefined') {
-                          window.location.hash = '#/account';
+                          onClose();
+                          window.dispatchEvent(new CustomEvent('pine_open_profile_modal', { detail: { tab: 'profile' } }));
                         }
                       }}
                       className="w-full text-left p-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 hover:border-amber-400 transition-all cursor-pointer flex items-center justify-between gap-2 text-xs"

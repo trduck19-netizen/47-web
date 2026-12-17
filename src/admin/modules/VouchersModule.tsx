@@ -373,20 +373,20 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   return (
     <div className="space-y-4">
       {/* Header Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-neutral-900 border border-neutral-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div>
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-lg bg-orange-500/10 text-[#ee4d2d]">
               <Ticket className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 <span>{t('adminVouchers.headerTitle')}</span>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                   {t('adminVouchers.headerBadge')}
                 </span>
               </h2>
-              <p className="text-xs text-neutral-400 mt-0.5">{t('adminVouchers.headerSubtitle')}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{t('adminVouchers.headerSubtitle')}</p>
             </div>
           </div>
         </div>
@@ -395,7 +395,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           <button
             type="button"
             onClick={() => loadData(true)}
-            className="px-3 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-xs font-semibold text-neutral-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-xs font-semibold text-slate-800 dark:text-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>{t('adminVouchers.refreshBtn')}</span>
@@ -412,14 +412,14 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       </div>
 
       {/* Interactive 3-Tab Switcher (Platform / Shop Moderation / Policy) */}
-      <div className="flex items-center gap-2 border-b border-neutral-800 pb-2 flex-wrap">
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 flex-wrap">
         <button
           type="button"
           onClick={() => setActiveSubTab('platform')}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
             activeSubTab === 'platform'
               ? 'bg-[#ee4d2d]/15 text-[#ee4d2d] border-[#ee4d2d]/30'
-              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-neutral-200'
           }`}
         >
           <Zap className="w-3.5 h-3.5" />
@@ -431,8 +431,8 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           onClick={() => setActiveSubTab('shop')}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
             activeSubTab === 'shop'
-              ? 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30'
-              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
+              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-neutral-200'
           }`}
         >
           <Store className="w-3.5 h-3.5" />
@@ -449,8 +449,8 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           onClick={() => setActiveSubTab('policy')}
           className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
             activeSubTab === 'policy'
-              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-              : 'bg-neutral-900 text-neutral-400 border-neutral-800 hover:text-neutral-200'
+              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:text-neutral-200'
           }`}
         >
           <Sliders className="w-3.5 h-3.5" />
@@ -463,65 +463,65 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">{t('adminVouchers.statTotal')}</div>
-            <div className="text-xl font-black text-white mt-0.5">{stats.total}</div>
+            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">{t('adminVouchers.statTotal')}</div>
+            <div className="text-xl font-black text-slate-900 dark:text-white mt-0.5">{stats.total}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-neutral-800 text-neutral-300 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center">
             <Ticket className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-violet-400 uppercase tracking-wider">{t('adminVouchers.statDigital')}</div>
-            <div className="text-xl font-black text-violet-400 mt-0.5">{stats.digital}</div>
+            <div className="text-[11px] font-semibold text-violet-600 dark:text-violet-400 uppercase tracking-wider">{t('adminVouchers.statDigital')}</div>
+            <div className="text-xl font-black text-violet-600 dark:text-violet-400 mt-0.5">{stats.digital}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center">
             <Zap className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-orange-400 uppercase tracking-wider">{t('adminVouchers.statAll')}</div>
-            <div className="text-xl font-black text-orange-400 mt-0.5">{stats.allGoods}</div>
+            <div className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider">{t('adminVouchers.statAll')}</div>
+            <div className="text-xl font-black text-orange-600 dark:text-orange-400 mt-0.5">{stats.allGoods}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center">
             <Layers className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('adminVouchers.statActive')}</div>
-            <div className="text-xl font-black text-emerald-400 mt-0.5">{stats.active}</div>
+            <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('adminVouchers.statActive')}</div>
+            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{stats.active}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
             <CheckCircle2 className="w-4 h-4" />
           </div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
           <div className="relative flex-1 min-w-[180px]">
-            <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('adminVouchers.searchPlaceholder')}
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-[#ee4d2d]"
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-[#ee4d2d]"
             />
           </div>
 
           <select
             value={scopeFilter}
             onChange={(e) => setScopeFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-[#ee4d2d]"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-[#ee4d2d]"
           >
             <option value="all">{t('adminVouchers.filterScopeAll')}</option>
             <option value="digital_only">{t('adminVouchers.filterScopeDigital')}</option>
@@ -532,7 +532,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-[#ee4d2d]"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-[#ee4d2d]"
           >
             <option value="all">{t('adminVouchers.filterStatusAll')}</option>
             <option value="active">{t('adminVouchers.filterStatusActive')}</option>
@@ -540,14 +540,14 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           </select>
         </div>
 
-        <div className="text-[11px] text-neutral-400 italic">{t('adminVouchers.preDiscountRuleNote')}</div>
+        <div className="text-[11px] text-slate-600 dark:text-slate-400 italic">{t('adminVouchers.preDiscountRuleNote')}</div>
       </div>
 
       {/* Main Table - 100% SINGLE-SCREEN FIRST (Rule 9 Compliant) */}
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900 overflow-hidden">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
         <table className="table-fixed w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-neutral-950/70 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
               <th className="w-[28%] px-3 py-3">{t('adminVouchers.colVoucher')}</th>
               <th className="w-[20%] px-3 py-3">{t('adminVouchers.colDiscount')}</th>
               <th className="w-[20%] px-3 py-3">{t('adminVouchers.colCondition')}</th>
@@ -555,10 +555,10 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
               <th className="w-[14%] px-3 py-3 text-right">{t('adminVouchers.colActions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-neutral-800/60 text-xs">
+          <tbody className="divide-y divide-slate-200 dark:divide-neutral-800/60 text-xs">
             {loading ? (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-neutral-400">
+                <td colSpan={5} className="px-3 py-8 text-center text-slate-600 dark:text-slate-400">
                   {t('adminVouchers.loadingText')}
                 </td>
               </tr>
@@ -574,14 +574,14 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                   {/* Column 1: Code & Title (28%) */}
                   <td className="px-3 py-2.5 align-middle">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/10 text-orange-400 border border-orange-500/20">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
                         <Zap className="w-3 h-3" /> {item.badgeText || t('adminVouchers.badgePlatform')}
                       </span>
                     </div>
-                    <div className="font-mono font-bold text-white text-xs tracking-wider truncate" title={item.code}>
+                    <div className="font-mono font-bold text-slate-900 dark:text-white text-xs tracking-wider truncate" title={item.code}>
                       {item.code}
                     </div>
-                    <div className="text-neutral-300 font-semibold truncate text-[11px] mt-0.5" title={item.title}>
+                    <div className="text-slate-700 dark:text-slate-300 font-semibold truncate text-[11px] mt-0.5" title={item.title}>
                       {item.title}
                     </div>
                     {item.description && (
@@ -593,13 +593,13 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
 
                   {/* Column 2: Discount (20%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="font-bold text-sm text-emerald-400 truncate">
+                    <div className="font-bold text-sm text-emerald-600 dark:text-emerald-400 truncate">
                       {item.discountType === 'fixed'
                         ? formatCurrency(item.discountValue)
                         : t('adminVouchers.discountPercent', { val: item.discountValue })}
                     </div>
                     {item.discountType === 'percent' && item.maxDiscount && (
-                      <div className="text-[10px] text-neutral-400 truncate">
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
                         {t('adminVouchers.maxCap', { amount: formatCurrency(item.maxDiscount) })}
                       </div>
                     )}
@@ -607,22 +607,22 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
 
                   {/* Column 3: Conditions (20%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="text-neutral-300 text-xs font-medium truncate">
+                    <div className="text-slate-700 dark:text-slate-300 text-xs font-medium truncate">
                       {t('adminVouchers.minOrderLine')}{' '}
-                      <strong className="text-white">{formatCurrency(item.minOrderValue)}</strong>
+                      <strong className="text-slate-900 dark:text-white">{formatCurrency(item.minOrderValue)}</strong>
                     </div>
-                    <div className="text-[10px] text-neutral-400 truncate mt-0.5">
+                    <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
                       {getScopeLabel(item.scopeType)} • {t('adminVouchers.perUserLine', { count: item.perUserLimit || 1 })}
                     </div>
                   </td>
 
                   {/* Column 4: Usage & Expiry (18%) */}
                   <td className="px-3 py-2.5 align-middle">
-                    <div className="text-xs text-neutral-300">
+                    <div className="text-xs text-slate-700 dark:text-slate-300">
                       {t('adminVouchers.usedLabel')}{' '}
-                      <strong className="text-orange-400 font-mono">{item.usedCount}</strong>/{item.totalUsage}
+                      <strong className="text-orange-600 dark:text-orange-400 font-mono">{item.usedCount}</strong>/{item.totalUsage}
                     </div>
-                    <div className="w-full bg-neutral-800 rounded-full h-1.5 mt-1 overflow-hidden">
+                    <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 mt-1 overflow-hidden">
                       <div
                         className="bg-orange-500 h-full rounded-full transition-all"
                         style={{
@@ -645,8 +645,8 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                         onClick={() => handleToggleActive(item)}
                         className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                           item.isActive
-                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
-                            : 'bg-neutral-800 text-neutral-500 border-neutral-700 hover:bg-neutral-700'
+                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                            : 'bg-slate-100 dark:bg-slate-800 text-neutral-500 border-slate-300 dark:border-slate-700 hover:bg-neutral-700'
                         }`}
                         title={item.isActive ? t('adminVouchers.togglePauseTitle') : t('adminVouchers.toggleEnableTitle')}
                       >
@@ -656,7 +656,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                       <button
                         type="button"
                         onClick={() => handleOpenEdit(item)}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-neutral-700 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer"
                         title={t('adminVouchers.editTitle')}
                       >
                         <Edit className="w-3.5 h-3.5" />
@@ -665,7 +665,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                       <button
                         type="button"
                         onClick={() => handleDelete(item)}
-                        className="p-1.5 rounded-lg bg-neutral-800 hover:bg-rose-950 text-neutral-400 hover:text-rose-400 border border-neutral-700 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-950 text-slate-600 dark:text-slate-400 hover:text-rose-400 border border-slate-300 dark:border-slate-700 transition-colors cursor-pointer"
                         title={t('adminVouchers.deleteTitle')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -684,54 +684,54 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       {activeSubTab === 'shop' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">{t('adminVouchers.statPendingMod')}</div>
-                <div className="text-xl font-black text-amber-400 mt-0.5">{shopStats.pending}</div>
+                <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">{t('adminVouchers.statPendingMod')}</div>
+                <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-0.5">{shopStats.pending}</div>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                 <Clock className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">{t('adminVouchers.statApprovedShop')}</div>
-                <div className="text-xl font-black text-emerald-400 mt-0.5">{shopStats.approved}</div>
+                <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('adminVouchers.statApprovedShop')}</div>
+                <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">{shopStats.approved}</div>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                 <ShieldCheck className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-neutral-900 border border-neutral-800 flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <div className="text-[11px] font-semibold text-orange-400 uppercase tracking-wider">{t('adminVouchers.statFeaturedShop')}</div>
-                <div className="text-xl font-black text-orange-400 mt-0.5">{shopStats.featured}</div>
+                <div className="text-[11px] font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider">{t('adminVouchers.statFeaturedShop')}</div>
+                <div className="text-xl font-black text-orange-600 dark:text-orange-400 mt-0.5">{shopStats.featured}</div>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-400 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center">
                 <Star className="w-4 h-4" />
               </div>
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-neutral-900 border border-neutral-800 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={shopSearchQuery}
                   onChange={(e) => setShopSearchQuery(e.target.value)}
                   placeholder={t('adminVouchers.searchShopPlaceholder')}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-white placeholder-neutral-500 outline-none focus:border-indigo-500"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-indigo-500"
                 />
               </div>
 
               <select
                 value={shopModFilter}
                 onChange={(e) => setShopModFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-lg bg-neutral-950 border border-neutral-800 text-xs text-neutral-300 outline-none focus:border-indigo-500"
+                className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 outline-none focus:border-indigo-500"
               >
                 <option value="ALL">{t('adminVouchers.filterModAll')}</option>
                 <option value="PENDING">{t('adminVouchers.filterModPending')}</option>
@@ -740,13 +740,13 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                 <option value="SUSPENDED">{t('adminVouchers.filterModSuspended')}</option>
               </select>
             </div>
-            <div className="text-[11px] text-neutral-400 italic">{t('adminVouchers.preDiscountRuleNote')}</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400 italic">{t('adminVouchers.preDiscountRuleNote')}</div>
           </div>
 
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900 overflow-hidden">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
             <table className="table-fixed w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-neutral-800 bg-neutral-950/70 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-neutral-950/70 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                   <th className="w-[26%] px-3 py-3">{t('adminVouchers.colVoucher')}</th>
                   <th className="w-[18%] px-3 py-3">{t('adminVouchers.colDiscount')}</th>
                   <th className="w-[18%] px-3 py-3">{t('adminVouchers.colUsage')}</th>
@@ -754,10 +754,10 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                   <th className="w-[22%] px-3 py-3 text-right">{t('adminVouchers.colActions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-800/60 text-xs">
+              <tbody className="divide-y divide-slate-200 dark:divide-neutral-800/60 text-xs">
                 {loadingShop ? (
                   <tr>
-                    <td colSpan={5} className="px-3 py-8 text-center text-neutral-400">
+                    <td colSpan={5} className="px-3 py-8 text-center text-slate-600 dark:text-slate-400">
                       {t('adminVouchers.loadingText')}
                     </td>
                   </tr>
@@ -776,44 +776,44 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                       <tr key={sv.id} className="hover:bg-neutral-800/30 transition-colors">
                         <td className="px-3 py-2.5 align-middle">
                           <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-400 border border-indigo-500/20">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                               <Store className="w-3 h-3" /> {sv.seller_name || sv.seller_slug}
                             </span>
                             {Number(sv.is_public ?? 1) === 0 && (
-                              <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-400 text-[10px] font-bold">
+                              <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-600 dark:text-violet-400 text-[10px] font-bold">
                                 {t('adminVouchers.isHiddenTag')}
                               </span>
                             )}
                           </div>
-                          <div className="font-mono font-bold text-white text-xs tracking-wider truncate" title={sv.code}>
+                          <div className="font-mono font-bold text-slate-900 dark:text-white text-xs tracking-wider truncate" title={sv.code}>
                             {sv.code}
                           </div>
-                          <div className="text-neutral-300 font-semibold truncate text-[11px] mt-0.5" title={sv.title}>
+                          <div className="text-slate-700 dark:text-slate-300 font-semibold truncate text-[11px] mt-0.5" title={sv.title}>
                             {sv.title}
                           </div>
                         </td>
 
                         <td className="px-3 py-2.5 align-middle">
-                          <div className="font-bold text-sm text-emerald-400 truncate">
+                          <div className="font-bold text-sm text-emerald-600 dark:text-emerald-400 truncate">
                             {String(sv.discount_type || '').toUpperCase() === 'PERCENT'
                               ? t('adminVouchers.discountPercent', { val: sv.discount_value })
                               : formatCurrency(sv.discount_value)}
                           </div>
                           {sv.max_discount_core ? (
-                            <div className="text-[10px] text-neutral-400 truncate">
+                            <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
                               {t('adminVouchers.maxCap', { amount: formatCurrency(sv.max_discount_core) })}
                             </div>
                           ) : null}
-                          <div className="text-[10px] text-neutral-400 truncate">
+                          <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
                             {t('adminVouchers.minOrderLine')} {formatCurrency(sv.min_order_core || 0)}
                           </div>
                         </td>
 
                         <td className="px-3 py-2.5 align-middle">
-                          <div className="text-xs text-neutral-300">
-                            {t('adminVouchers.usedLabel')} <strong className="text-orange-400 font-mono">{sv.used_count}</strong>/{sv.usage_limit}
+                          <div className="text-xs text-slate-700 dark:text-slate-300">
+                            {t('adminVouchers.usedLabel')} <strong className="text-orange-600 dark:text-orange-400 font-mono">{sv.used_count}</strong>/{sv.usage_limit}
                           </div>
-                          <div className="text-[10px] text-neutral-400 truncate mt-0.5">
+                          <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
                             {t('adminVouchers.perUserLine', { count: sv.per_user_limit || 1 })}
                             {Number(sv.min_qty || 1) >= 2 ? ` • >=${sv.min_qty}` : ''}
                             {Number(sv.first_shop_order_only || 0) === 1 ? ' • 1st' : ''}
@@ -830,10 +830,10 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 modStatus === 'APPROVED'
-                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                                   : modStatus === 'PENDING'
-                                    ? 'bg-amber-500/15 text-amber-400'
-                                    : 'bg-rose-500/15 text-rose-400'
+                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                               }`}
                             >
                               {modStatus === 'APPROVED'
@@ -845,13 +845,13 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                                     : t('adminVouchers.modSuspended')}
                             </span>
                             {isFeatured && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-400">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500/15 text-orange-600 dark:text-orange-400">
                                 <Star className="w-2.5 h-2.5 fill-current" />
                                 <span>{t('adminVouchers.featuredPin')}</span>
                               </span>
                             )}
                             {sv.admin_note && (
-                              <span className="text-[10px] text-rose-400 truncate max-w-[140px]" title={sv.admin_note}>
+                              <span className="text-[10px] text-rose-600 dark:text-rose-400 truncate max-w-[140px]" title={sv.admin_note}>
                                 {sv.admin_note}
                               </span>
                             )}
@@ -866,7 +866,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                                   type="button"
                                   onClick={() => handleModerateShopVoucher(sv, 'APPROVE')}
                                   title={t('adminVouchers.approveBtn')}
-                                  className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 text-[10px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                  className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 text-[10px] font-bold cursor-pointer inline-flex items-center gap-1"
                                 >
                                   <CheckCircle2 className="w-3 h-3" />
                                   <span>{t('adminVouchers.approveBtn')}</span>
@@ -875,7 +875,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                                   type="button"
                                   onClick={() => handleModerateShopVoucher(sv, 'APPROVE_AND_FEATURE')}
                                   title={t('adminVouchers.approveFeatureBtn')}
-                                  className="p-1.5 rounded-lg bg-orange-500/15 text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 cursor-pointer"
+                                  className="p-1.5 rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/25 cursor-pointer"
                                 >
                                   <Star className="w-3.5 h-3.5" />
                                 </button>
@@ -888,8 +888,8 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                                 title={isFeatured ? t('adminVouchers.unfeatureBtn') : t('adminVouchers.featureBtn')}
                                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                                   isFeatured
-                                    ? 'bg-orange-500/20 text-orange-400 border-orange-500/40'
-                                    : 'bg-neutral-800 text-neutral-400 border-neutral-700 hover:text-orange-400'
+                                    ? 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/40'
+                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700 hover:text-orange-400'
                                 }`}
                               >
                                 <Star className={`w-3.5 h-3.5 ${isFeatured ? 'fill-current' : ''}`} />
@@ -900,7 +900,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                                 type="button"
                                 onClick={() => handleModerateShopVoucher(sv, 'REJECT')}
                                 title={t('adminVouchers.rejectBtn')}
-                                className="p-1.5 rounded-lg bg-neutral-800 hover:bg-rose-950 text-neutral-400 hover:text-rose-400 border border-neutral-700 cursor-pointer"
+                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-950 text-slate-600 dark:text-slate-400 hover:text-rose-400 border border-slate-300 dark:border-slate-700 cursor-pointer"
                               >
                                 <XCircle className="w-3.5 h-3.5" />
                               </button>
@@ -910,7 +910,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                                 type="button"
                                 onClick={() => handleModerateShopVoucher(sv, 'SUSPEND')}
                                 title={t('adminVouchers.suspendBtn')}
-                                className="p-1.5 rounded-lg bg-neutral-800 hover:bg-amber-950 text-neutral-400 hover:text-amber-400 border border-neutral-700 cursor-pointer"
+                                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-950 text-slate-600 dark:text-slate-400 hover:text-amber-400 border border-slate-300 dark:border-slate-700 cursor-pointer"
                               >
                                 <Ban className="w-3.5 h-3.5" />
                               </button>
@@ -919,7 +919,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                               type="button"
                               onClick={() => handleDeleteShopVoucher(sv)}
                               title={t('adminVouchers.deleteTitle')}
-                              className="p-1.5 rounded-lg bg-neutral-800 hover:bg-rose-950 text-neutral-400 hover:text-rose-400 border border-neutral-700 cursor-pointer"
+                              className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-950 text-slate-600 dark:text-slate-400 hover:text-rose-400 border border-slate-300 dark:border-slate-700 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -936,15 +936,15 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
       )}
 
       {activeSubTab === 'policy' && (
-        <form onSubmit={handleSavePolicy} className="p-5 rounded-xl bg-neutral-900 border border-neutral-800 space-y-5 max-w-2xl text-xs">
+        <form onSubmit={handleSavePolicy} className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5 max-w-2xl text-xs">
           <div>
-            <h3 className="text-sm font-bold text-white">{t('adminVouchers.policyTitle')}</h3>
-            <p className="text-neutral-400 mt-0.5">{t('adminVouchers.policySubtitle')}</p>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{t('adminVouchers.policyTitle')}</h3>
+            <p className="text-slate-600 dark:text-slate-400 mt-0.5">{t('adminVouchers.policySubtitle')}</p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="font-semibold text-neutral-300 block mb-1.5">
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
                 {t('adminVouchers.policyMaxActiveLabel')}
               </label>
               <input
@@ -955,12 +955,12 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                 onChange={(e) =>
                   setPolicyForm((prev) => ({ ...prev, max_active_per_shop: Math.max(1, Number(e.target.value) || 1) }))
                 }
-                className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white font-bold"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold"
               />
             </div>
 
             <div>
-              <label className="font-semibold text-neutral-300 block mb-1.5">
+              <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
                 {t('adminVouchers.policyMaxPercentLabel')}
               </label>
               <input
@@ -971,12 +971,12 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                 onChange={(e) =>
                   setPolicyForm((prev) => ({ ...prev, max_percent_discount: Math.max(5, Number(e.target.value) || 5) }))
                 }
-                className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white font-bold"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-bold"
               />
             </div>
           </div>
 
-          <label className="flex items-start gap-3 p-3.5 rounded-xl bg-neutral-950 border border-neutral-800 cursor-pointer">
+          <label className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer">
             <input
               type="checkbox"
               checked={policyForm.allow_platform_shop_stacking}
@@ -986,8 +986,8 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
               className="mt-0.5 accent-[#ee4d2d] w-4 h-4"
             />
             <div>
-              <div className="font-bold text-white">{t('adminVouchers.policyAllowStackLabel')}</div>
-              <div className="text-neutral-400 mt-1">{t('adminVouchers.policyAllowStackHint')}</div>
+              <div className="font-bold text-slate-900 dark:text-white">{t('adminVouchers.policyAllowStackLabel')}</div>
+              <div className="text-slate-600 dark:text-slate-400 mt-1">{t('adminVouchers.policyAllowStackHint')}</div>
             </div>
           </label>
 
@@ -1010,13 +1010,13 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
           onClick={() => setIsModalOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-neutral-800 flex items-center justify-between bg-neutral-950/60">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-neutral-950/60">
               <div className="flex items-center gap-2">
                 <Ticket className="w-5 h-5 text-[#ee4d2d]" />
-                <h3 className="text-sm font-bold text-white">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   {editingVoucher
                     ? t('adminVouchers.modalEditTitle', { code: editingVoucher.code })
                     : t('adminVouchers.modalCreateTitle')}
@@ -1025,7 +1025,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 text-neutral-400 hover:text-white rounded-lg hover:bg-neutral-800 cursor-pointer"
+                className="p-1 text-slate-600 dark:text-slate-400 hover:text-white rounded-lg hover:bg-neutral-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1034,7 +1034,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
             <form onSubmit={handleSaveVoucher} className="p-5 space-y-4 overflow-y-auto flex-1 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.codeLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.codeLabel')}</label>
                   <input
                     type="text"
                     required
@@ -1043,16 +1043,16 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                       setFormData({ ...formData, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })
                     }
                     placeholder={t('adminVouchers.codePlaceholder')}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white font-mono uppercase focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono uppercase focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.scopeLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.scopeLabel')}</label>
                   <select
                     value={formData.scopeType || 'digital_only'}
                     onChange={(e) => setFormData({ ...formData, scopeType: e.target.value as VoucherScope })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   >
                     <option value="digital_only">{t('adminVouchers.scopeDigital')}</option>
                     <option value="all">{t('adminVouchers.scopeAll')}</option>
@@ -1063,35 +1063,35 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
               </div>
 
               <div>
-                <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.titleLabel')}</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.titleLabel')}</label>
                 <input
                   type="text"
                   required
                   value={formData.title || ''}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   placeholder={t('adminVouchers.titlePlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                 />
               </div>
 
               <div>
-                <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.descLabel')}</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.descLabel')}</label>
                 <input
                   type="text"
                   value={formData.description || ''}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder={t('adminVouchers.descPlaceholder')}
-                  className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.discountTypeLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.discountTypeLabel')}</label>
                   <select
                     value={formData.discountType || 'fixed'}
                     onChange={(e) => setFormData({ ...formData, discountType: e.target.value as DiscountType })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   >
                     <option value="fixed">{t('adminVouchers.discountTypeFixed')}</option>
                     <option value="percent">{t('adminVouchers.discountTypePercent')}</option>
@@ -1099,7 +1099,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                 </div>
 
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.discountValueLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.discountValueLabel')}</label>
                   <input
                     type="number"
                     required
@@ -1107,13 +1107,13 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                     max={formData.discountType === 'percent' ? 90 : undefined}
                     value={formData.discountValue ?? 0}
                     onChange={(e) => setFormData({ ...formData, discountValue: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
 
                 {formData.discountType === 'percent' && (
                   <div>
-                    <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.maxCapLabel')}</label>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.maxCapLabel')}</label>
                     <input
                       type="number"
                       min={1}
@@ -1124,7 +1124,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
                           maxDiscount: e.target.value ? Number(e.target.value) : undefined,
                         })
                       }
-                      className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                     />
                   </div>
                 )}
@@ -1132,76 +1132,76 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.minOrderLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.minOrderLabel')}</label>
                   <input
                     type="number"
                     min={0}
                     value={formData.minOrderValue ?? 0}
                     onChange={(e) => setFormData({ ...formData, minOrderValue: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.usageLimitLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.usageLimitLabel')}</label>
                   <input
                     type="number"
                     min={1}
                     value={formData.totalUsage ?? 500}
                     onChange={(e) => setFormData({ ...formData, totalUsage: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.perUserLimitLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.perUserLimitLabel')}</label>
                   <input
                     type="number"
                     min={1}
                     max={100}
                     value={formData.perUserLimit ?? 1}
                     onChange={(e) => setFormData({ ...formData, perUserLimit: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.badgeLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.badgeLabel')}</label>
                   <input
                     type="text"
                     value={formData.badgeText || ''}
                     onChange={(e) => setFormData({ ...formData, badgeText: e.target.value })}
                     placeholder={t('adminVouchers.badgePlaceholder')}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.startDateLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.startDateLabel')}</label>
                   <input
                     type="date"
                     value={formData.startDate || ''}
                     onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-neutral-300 block mb-1">{t('adminVouchers.endDateLabel')}</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">{t('adminVouchers.endDateLabel')}</label>
                   <input
                     type="date"
                     value={formData.endDate || ''}
                     onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-neutral-950 border border-neutral-800 text-white focus:border-[#ee4d2d] outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:border-[#ee4d2d] outline-none"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-neutral-800">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-neutral-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
                 >
                   {t('adminVouchers.cancelBtn')}
                 </button>

@@ -607,7 +607,7 @@ export function resolveSyncedUrlForLanguage(currentHref: string, targetLang: str
 
   // 2. Chuẩn hóa path sạch không có tiền tố ngôn ngữ cũ
   const rawPath = url.pathname || '/';
-  const hasExplicitEnAdminPrefix = /^\/en\/admin(\/|$)/i.test(rawPath);
+  const hasExplicitEnPrefix = /^\/en(\/|$)/i.test(rawPath);
   let cleanPath = rawPath.replace(/^\/(vi|en|zh|lo|th|ru)(\/|$)/i, '/');
   if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
 
@@ -615,8 +615,8 @@ export function resolveSyncedUrlForLanguage(currentHref: string, targetLang: str
   const normalizedTarget = String(targetLang || '').toLowerCase();
   if (normalizedTarget !== 'en' && ACTIVE_LANGUAGES.some((l) => l.code === normalizedTarget)) {
     url.pathname = cleanPath === '/' ? `/${normalizedTarget}/` : `/${normalizedTarget}${cleanPath}`;
-  } else if (hasExplicitEnAdminPrefix) {
-    url.pathname = `/en${cleanPath}`;
+  } else if (hasExplicitEnPrefix) {
+    url.pathname = cleanPath === '/' ? '/en/' : `/en${cleanPath}`;
   } else {
     url.pathname = cleanPath; // Tiếng Anh mặc định là / hoặc path gốc
   }

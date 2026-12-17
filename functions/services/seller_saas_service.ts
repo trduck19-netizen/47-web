@@ -481,7 +481,9 @@ export async function handlePlatformSaasSepayWebhookRoute(
   const contentText = String(body.content || body.description || body.invoice_code || '').toUpperCase();
   const sepayTxId = String(body.id || body.referenceCode || `sp_${randomHex(6)}`).trim().slice(0, 80);
 
-  const codeMatch = contentText.match(/SAASPRO[A-Z0-9]{6,16}/);
+  const codeMatch =
+    contentText.match(/(?<![A-Z0-9])SAASPRO[0-9A-F]{10}(?![0-9A-F])/) ||
+    contentText.match(/(?<![A-Z0-9])SAASPRO[A-Z0-9]{6,10}(?![A-Z0-9])/);
   if (!codeMatch) {
     return jsonRes({ success: false, code: 'INVOICE_CODE_NOT_FOUND', error: 'No SAASPRO invoice code found in transfer content.' }, 400);
   }

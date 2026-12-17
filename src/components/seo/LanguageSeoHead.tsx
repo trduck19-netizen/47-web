@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { DEFAULT_LANGUAGE, NON_DEFAULT_ACTIVE_CODES } from '../../i18n/config';
@@ -59,21 +59,35 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
 }) => {
   const { language, t } = useLanguage();
   const { brand } = useBrand();
+  const [routeTick, setRouteTick] = useState<number>(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onRouteChange = () => setRouteTick((n) => n + 1);
+    window.addEventListener('popstate', onRouteChange);
+    window.addEventListener('pine_route_changed', onRouteChange);
+    return () => {
+      window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener('pine_route_changed', onRouteChange);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
 
-    // 1. Cập nhật document.title theo ngôn ngữ & Brand SSOT
+    // 1. Cập nhật document.title theo ngôn ngữ & Brand SSOT (bảo toàn tiền tố số tin nhắn chưa đọc nếu có)
     const brandTaglineOverride = pickCmsLocaleOverride(language, brand.taglineVi, brand.taglineEn);
     const localizedHomeTitle = t('mall.pageTitles.home');
-    const finalTitle =
+    const baseTitle =
       title ||
       (brandTaglineOverride
         ? `${brand.brandName} - ${brandTaglineOverride}`
         : localizedHomeTitle && localizedHomeTitle !== 'home'
           ? localizedHomeTitle
           : `${brand.brandName} - ${brand.taglineEn}`);
-    document.title = finalTitle;
+    const unreadPrefixMatch = document.title.match(/^(\(\d+\+?\)\s+)/);
+    const cleanBaseTitle = baseTitle.replace(/^\(\d+\+?\)\s+/, '');
+    document.title = unreadPrefixMatch ? `${unreadPrefixMatch[1]}${cleanBaseTitle}` : cleanBaseTitle;
 
     // 2. Cập nhật meta description
     const localizedHomeDesc = t('mall.pageTitles.homeMetaDesc');
@@ -123,7 +137,7 @@ export const LanguageSeoHead: React.FC<LanguageSeoHeadProps> = ({
     for (const alt of alternates) {
       updateLinkTag('alternate', alt.hreflang, alt.href);
     }
-  }, [language, t, title, description, path, brand.brandName, brand.taglineVi, brand.taglineEn]);
+  }, [language, t, title, description, path, routeTick, brand.brandName, brand.taglineVi, brand.taglineEn]);
 
   return null;
 };

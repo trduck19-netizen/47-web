@@ -60,6 +60,18 @@ export type BuyerHitlGateResult =
       expires_at: string;
     };
 
+async function computeHitlSelectionsDigest(
+  selections?: Array<{ product_id: string; quantity: number }> | null
+): Promise<string | null> {
+  if (!Array.isArray(selections) || selections.length === 0) return null;
+  const canonical = selections
+    .map((s) => `${String(s.product_id || '').trim()}:${Math.max(1, Math.floor(Number(s.quantity || 1)))}`)
+    .sort()
+    .join('|');
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Evaluates Buyer AI Agent order creation against `wallet_permissions.per_order_spend_limit`,
  * `wallet_permissions.auto_approve_pay`, and `require_confirm_new_seller = 1`.
@@ -74,6 +86,7 @@ export async function evaluateBuyerOrderHitlGate(params: {
   productName: string;
   quantity: number;
   totalCore: number;
+  selections?: Array<{ product_id: string; quantity: number }> | null;
   approvalId?: string | null;
   actionType?: 'CREATE_DIRECT_ORDER' | 'CREATE_BUNDLE_DIRECT_ORDER';
   requireAutonomousApproval?: boolean;
@@ -82,11 +95,12 @@ export async function evaluateBuyerOrderHitlGate(params: {
   const { db, memberId, keyRecord, sellerId, productId, quantity, totalCore } = params;
   if (!keyRecord) return { allowed: true };
   const targetActionType = params.actionType || 'CREATE_DIRECT_ORDER';
+  const expectedPayloadDigest = await computeHitlSelectionsDigest(params.selections);
 
   const nowMs = params.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
 
-  // If caller supplies a pre-approved approval_id, validate it strictly against owner + payload
+  // If caller supplies a pre-approved approval_id, validate it strictly against owner + payload (+ selections digest)
   const suppliedApprovalId = String(params.approvalId || '').trim();
   if (suppliedApprovalId) {
     const approvedRow = await db
@@ -103,7 +117,11 @@ export async function evaluateBuyerOrderHitlGate(params: {
     if (approvedRow) {
       try {
         const p = JSON.parse(approvedRow.payload_json || '{}');
+        const digestMatches = expectedPayloadDigest
+          ? String(p.payload_digest || '') === expectedPayloadDigest
+          : !p.payload_digest;
         if (
+          digestMatches &&
           String(p.product_id || '') === productId &&
           String(p.seller_id || '') === sellerId &&
           Number(p.quantity || 1) === quantity &&
@@ -164,6 +182,8 @@ export async function evaluateBuyerOrderHitlGate(params: {
     seller_name: params.sellerName,
     quantity,
     total_core: totalCore,
+    ...(expectedPayloadDigest ? { payload_digest: expectedPayloadDigest } : {}),
+    ...(Array.isArray(params.selections) && params.selections.length > 0 ? { selections: params.selections } : {}),
   });
 
   await db

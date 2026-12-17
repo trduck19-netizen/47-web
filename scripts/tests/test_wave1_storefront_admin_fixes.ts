@@ -251,7 +251,10 @@ async function run() {
 
     const pubStoreSrc = readRepo('src/components/seller/PublicStoreView.tsx');
     assert.ok(pubStoreSrc.includes('labelledBy="store-qr-share-modal-title"'), 'PublicStoreView QR modal must use AccessibleModalShell');
-    assert.ok(pubStoreSrc.includes('{formatCurrency(p.price_core)}'), 'PublicStoreView cards must unify display currency via formatCurrency');
+    assert.ok(
+      pubStoreSrc.includes('formatCurrency(amount)') && pubStoreSrc.includes('{formatStorePrice(p.price_core)}'),
+      'PublicStoreView cards & checkout must unify display currency via formatStorePrice/formatCurrency'
+    );
 
     const authSrc = readRepo('src/components/AuthModal.tsx');
     assert.ok(authSrc.includes('data-testid="auth-forgot-password-btn"'), 'AuthModal Login tab must expose Forgot Password button');

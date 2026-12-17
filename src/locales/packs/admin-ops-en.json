@@ -2369,5 +2369,8 @@
     "toastSellerLocked": "Store sourcing configuration locked.",
     "toastSellerUnlocked": "Store sourcing configuration unlocked.",
     "toastActionFailed": "Failed to execute admin action."
+  },
+  "peerMarket": {
+    "errorTitle": "Community Market Error"
   }
 }

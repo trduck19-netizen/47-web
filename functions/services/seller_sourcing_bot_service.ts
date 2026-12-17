@@ -707,7 +707,17 @@ export async function runSellerApiSourcingScan(
         .run();
       return { ok: false, status: 502, code: 'UPSTREAM_API_ERROR', error: `Nguồn hàng trả lỗi ${errTxt}.` };
     }
-    rawPayload = await resp.json();
+    // Bound upstream JSON body size (<= 1 MiB) to prevent memory exhaustion on Workers
+    const MAX_SOURCING_BODY_BYTES = 1024 * 1024;
+    const clHeader = Number(resp.headers.get('content-length') || 0);
+    if (Number.isFinite(clHeader) && clHeader > MAX_SOURCING_BODY_BYTES) {
+      throw new Error(`UPSTREAM_RESPONSE_TOO_LARGE (${clHeader} bytes > 1 MiB)`);
+    }
+    const rawBuf = new Uint8Array(await resp.arrayBuffer());
+    if (rawBuf.byteLength > MAX_SOURCING_BODY_BYTES) {
+      throw new Error(`UPSTREAM_RESPONSE_TOO_LARGE (${rawBuf.byteLength} bytes > 1 MiB)`);
+    }
+    rawPayload = JSON.parse(new TextDecoder().decode(rawBuf));
   } catch (err: any) {
     const errMsg = String(err?.message || err || 'FETCH_ERROR').slice(0, 300);
     await db

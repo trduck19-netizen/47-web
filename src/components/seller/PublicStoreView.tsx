@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, Suspense } from 'react';
 import { getClientTrustTier } from '../../utils/trustTier';
 import {
   Store,
@@ -125,6 +125,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const { t, language, formatCurrency } = useLanguage();
   const { brand, platformWalletEnabled } = useBrand();
   const localeTag = getStorefrontLocaleTag(language);
+  const formatStorePrice = useCallback(
+    (amount: number) => (platformWalletEnabled ? formatCore(amount, language) : formatCurrency(amount)),
+    [platformWalletEnabled, language, formatCurrency]
+  );
 
   const [loading, setLoading] = useState<boolean>(true);
   const [store, setStore] = useState<any>(null);
@@ -416,7 +420,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setRiskAckChecked(false);
   };
 
-  // Poll Direct SePay VietQR, Direct MoMo & Direct Crypto/Alipay order status (guarded against unmount/modal switch race)
+  // Poll Direct SePay VietQR, Direct MoMo & Direct Crypto/Alipay order status (guarded against unmount/modal switch race & terminal states)
   useEffect(() => {
     const activeParentId =
       directQrOrder?.parentId || directMomoSession?.parentId || directGatewaySession?.parentId;
@@ -429,10 +433,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         const res = await fetch(`/api/seller-orders/multi/${encodeURIComponent(activeParentId)}`, {
           headers: getHeaders(),
         });
-        if (cancelled || activeModalSessionRef.current !== pollSessionId || !res.ok) return;
+        if (cancelled || activeModalSessionRef.current !== pollSessionId) return;
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          clearInterval(timer);
+          return;
+        }
+        if (!res.ok) return;
         const data = await res.json().catch(() => ({}));
         if (cancelled || activeModalSessionRef.current !== pollSessionId) return;
-        if (data?.parent_order?.status === 'PAID' || data?.parent_order?.status === 'COMPLETED') {
+        const nextStatus = String(data?.parent_order?.status || '').toUpperCase();
+        if (nextStatus === 'PAID' || nextStatus === 'COMPLETED') {
           clearInterval(timer);
           const firstChild = (data.child_orders || [])[0];
           const childId = String(firstChild?.id || firstChild?.child_order_id || '').trim();
@@ -442,6 +452,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             requestStorePhysicalWaybill(childId, firstChild?.shipping_carrier);
           }
           setPurchasedOrder(firstChild || { delivered_code: '' });
+          setDirectQrOrder(null);
+          setDirectQrImg('');
+          setDirectMomoSession(null);
+          setDirectUniversalQrSession(null);
+          setDirectGatewaySession(null);
+        } else if (['EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(nextStatus)) {
+          clearInterval(timer);
           setDirectQrOrder(null);
           setDirectQrImg('');
           setDirectMomoSession(null);
@@ -1795,7 +1812,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                   const discountText =
                     v.discount_type === 'PERCENT'
                       ? `-${v.discount_value}%`
-                      : `-${formatCore(Number(v.discount_value || 0), language)}`;
+                      : `-${formatStorePrice(Number(v.discount_value || 0))}`;
                   return (
                     <div
                       key={v.id || v.code}
@@ -1816,11 +1833,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <div className="text-[10px] text-muted-foreground truncate mt-0.5">
                           {Number(v.min_order_core || 0) > 0
                             ? t('publicStore.voucherMinSpend', {
-                                amount: formatCore(Number(v.min_order_core), language),
+                                amount: formatStorePrice(Number(v.min_order_core)),
                               })
                             : t('publicStore.voucherNoMinSpend')}
                           {v.discount_type === 'PERCENT' && Number(v.max_discount_core || 0) > 0
-                            ? ` • ${t('publicStore.voucherMaxCap', { amount: formatCore(Number(v.max_discount_core), language) })}`
+                            ? ` • ${t('publicStore.voucherMaxCap', { amount: formatStorePrice(Number(v.max_discount_core)) })}`
                             : ''}
                         </div>
                         {(Number(v.first_shop_order_only || 0) === 1 || Number(v.min_qty || 1) >= 2) && (
@@ -2271,11 +2288,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <footer className="px-4 py-3 border-t border-border/60 bg-muted/20 flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <div className="text-base font-black text-primary leading-tight truncate">
-                              {formatCurrency(p.price_core)}
+                              {formatStorePrice(p.price_core)}
                             </div>
                             {hasDiscount && (
                               <div className="text-[10px] text-muted-foreground line-through">
-                                {formatCurrency(p.original_price_core)}
+                                {formatStorePrice(p.original_price_core)}
                               </div>
                             )}
                           </div>
@@ -2758,11 +2775,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                     <div className="p-4 rounded-2xl bg-primary/5 border border-primary/25 space-y-1">
                       <div className="flex items-baseline justify-between gap-2 flex-wrap">
                         <div className="text-2xl font-black text-primary">
-                          {formatCore(finalPayableCore, language)}
+                          {formatStorePrice(finalPayableCore)}
                         </div>
                         {appliedVoucherPreview.discount > 0 && (
                           <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[11px] font-extrabold">
-                            -{formatCore(appliedVoucherPreview.discount, language)}
+                            -{formatStorePrice(appliedVoucherPreview.discount)}
                           </span>
                         )}
                       </div>
@@ -2770,11 +2787,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         appliedPlatformPreview.discount > 0 ||
                         Number(selectedProduct.original_price_core || 0) > activeUnitPrice) && (
                         <div className="text-[11px] text-muted-foreground line-through">
-                          {formatCore(
+                          {formatStorePrice(
                             appliedVoucherPreview.discount > 0 || appliedPlatformPreview.discount > 0
                               ? activeUnitPrice
-                              : Number(selectedProduct.original_price_core),
-                            language
+                              : Number(selectedProduct.original_price_core)
                           )}
                         </div>
                       )}
@@ -2782,7 +2798,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-primary/15">
                           <span>{t('publicStore.shippingFeeRowLabel')} ({CARRIERS[storeShipCarrier].shortName}):</span>
                           <span className="font-mono font-bold text-foreground">
-                            +{formatCore(storePhysicalShippingFee, language)}
+                            +{formatStorePrice(storePhysicalShippingFee)}
                           </span>
                         </div>
                       )}
@@ -2812,7 +2828,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                               >
                                 <div className="truncate">{v.name}</div>
                                 <div className="text-[11px] opacity-85 mt-0.5">
-                                  {formatCore(Number(v.price_core || selectedProduct.price_core), language)}
+                                  {formatStorePrice(Number(v.price_core || selectedProduct.price_core))}
                                 </div>
                               </button>
                             );
@@ -2876,7 +2892,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                       {appliedVoucherPreview.invalidMin && appliedVoucherPreview.voucher && (
                         <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
                           {t('publicStore.voucherMinSpend', {
-                            amount: formatCore(Number(appliedVoucherPreview.voucher.min_order_core), language),
+                            amount: formatStorePrice(Number(appliedVoucherPreview.voucher.min_order_core)),
                           })}
                         </div>
                       )}
@@ -2892,7 +2908,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                           </span>
                           {appliedPlatformPreview.discount > 0 && (
                             <span className="text-[11px] font-extrabold text-[#ee4d2d]">
-                              -{formatCore(appliedPlatformPreview.discount, language)}
+                              -{formatStorePrice(appliedPlatformPreview.discount)}
                             </span>
                           )}
                         </div>
@@ -2929,7 +2945,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                         {appliedPlatformPreview.invalidMin && appliedPlatformPreview.voucher && (
                           <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">
                             {t('publicStore.voucherMinSpend', {
-                              amount: formatCore(Number(appliedPlatformPreview.voucher.minOrderValue), language),
+                              amount: formatStorePrice(Number(appliedPlatformPreview.voucher.minOrderValue)),
                             })}
                           </div>
                         )}
@@ -2988,7 +3004,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                                 }`}
                               >
                                 <div className="text-[10px] font-bold">{CARRIERS[code].shortName}</div>
-                                <div className="text-[10px] font-mono">{fee.toLocaleString()} Core</div>
+                                <div className="text-[10px] font-mono">{formatStorePrice(fee)}</div>
                               </button>
                             );
                           })}
@@ -3577,7 +3593,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
       {/* Floating Cart Toast Notification */}
       {cartToast && (
-        <div className="fixed bottom-6 right-6 z-50 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div role="status" aria-live="polite" className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-[120] animate-in fade-in slide-in-from-bottom-4 duration-200">
           <div className="p-3.5 rounded-2xl bg-card border border-border shadow-xl flex items-center gap-3 max-w-sm">
             <div
               className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${

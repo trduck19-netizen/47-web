@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import {
   X,
   User,
@@ -9,7 +8,6 @@ import {
   Copy,
   Check,
   Sparkles,
-  Calendar,
   Mail,
   Phone,
   Image as ImageIcon,
@@ -60,7 +58,7 @@ import { useBrand } from '../context/BrandContext';
 import { getSellerPortalHref } from '../i18n/storefrontMultilangText';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
 import { getClientTrustTier } from '../utils/trustTier';
-import { useModalEscape } from '../hooks/useModalEscape';
+import { AccessibleModalShell } from './ui/AccessibleModalShell';
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -451,8 +449,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     }
   }, [isOpen, currentUser?.id, onUpdateUser]);
 
-  useModalEscape(Boolean(isOpen && currentUser), onClose);
-
   if (!isOpen || !currentUser) return null;
 
   const userUid = currentUser.id ? `WCG-${currentUser.id.replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase()}` : 'WCG-MEMBER';
@@ -538,21 +534,23 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const roleColor =
     currentUser.role === 'admin' || currentUser.role === 'SUPER_ADMIN'
-      ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30'
       : currentUser.role === 'VIP'
-      ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
-      : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+      ? 'bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30'
+      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
 
   if (typeof document === 'undefined') return null;
 
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[68] flex items-start sm:items-start justify-center p-3 sm:p-4 pt-[108px] pb-6 sm:pt-[120px] bg-black/80 backdrop-blur-md overflow-y-auto animate-fade-in"
-    >
-      <div
-        className="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in my-0 max-h-[calc(100dvh-124px)] sm:max-h-[calc(100dvh-140px)] flex flex-col"
-        onClick={(e) => e.stopPropagation()}
+  return (
+    <>
+      <AccessibleModalShell
+        isOpen={Boolean(isOpen && currentUser)}
+        onClose={onClose}
+        disableDismiss={Boolean(selectedMission)}
+        labelledBy="user-profile-modal-title"
+        backdropTone="dark"
+        containerClassName="items-center justify-center p-2 sm:p-4 animate-fade-in"
+        panelClassName="relative w-full max-w-2xl bg-card border border-border/90 rounded-3xl overflow-hidden shadow-2xl animate-scale-in max-h-[90dvh] flex flex-col"
       >
         {/* Ambient Top Glow */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-16 bg-primary/20 blur-2xl pointer-events-none" />
@@ -560,13 +558,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         {/* Modal Header */}
         <div className="p-4 sm:p-5 border-b border-border/80 flex items-center justify-between shrink-0 bg-card/95 backdrop-blur-md sticky top-0 z-20">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-primary/20 text-primary-light border border-primary/30 flex items-center justify-center shadow-sm shrink-0">
-              <User className="w-5 h-5 text-primary-light" />
+            <div className="w-10 h-10 rounded-2xl bg-primary/15 text-primary dark:text-primary-light border border-primary/30 flex items-center justify-center shadow-sm shrink-0">
+              <User className="w-5 h-5 text-primary dark:text-primary-light" />
             </div>
             <div>
-              <h3 className="font-heading font-black text-base sm:text-lg text-foreground flex items-center gap-2">
+              <h3 id="user-profile-modal-title" className="font-heading font-black text-base sm:text-lg text-foreground flex items-center gap-2">
                 <span>{t('userProfile.headerTitle')}</span>
-                <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+                <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400 animate-pulse" />
               </h3>
               <p className="text-[11px] sm:text-xs text-muted-foreground">
                 {t('userProfile.headerSubtitle')}
@@ -574,6 +572,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/80 transition-all cursor-pointer"
             aria-label={t('userProfile.close')}
@@ -601,11 +600,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             onClick={() => setActiveTab('missions')}
             className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'missions'
-                ? 'border-amber-400 text-amber-400 bg-amber-500/5'
+                ? 'border-amber-400 text-amber-600 dark:text-amber-400 bg-amber-500/5'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Award className="w-4 h-4 text-amber-400" />
+            <Award className="w-4 h-4 text-amber-600 dark:text-amber-400" />
             <span>{t('userProfile.tabMissions')}</span>
           </button>
           <button
@@ -637,11 +636,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             onClick={() => setActiveTab('ai_keys')}
             className={`py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shrink-0 ${
               activeTab === 'ai_keys'
-                ? 'border-indigo-400 text-indigo-400 bg-indigo-500/5'
+                ? 'border-indigo-400 text-indigo-600 dark:text-indigo-400 bg-indigo-500/5'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            <Sparkles className="w-4 h-4 text-indigo-400" />
+            <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
             <span>{t('userProfile.tabAiKeys')}</span>
           </button>
         </div>
@@ -693,7 +692,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     >
                       <span>{userUid}</span>
                       {isCopiedUid ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
                         <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                       )}
@@ -704,9 +703,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   {platformWalletEnabled && (
                   <div className="flex items-center justify-center sm:justify-start gap-3 pt-1">
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Coins className="w-4 h-4 text-amber-400" />
+                      <Coins className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                       <span>{t('userProfile.balanceLabel')}</span>
-                      <span className="font-mono font-extrabold text-emerald-400">
+                      <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
                         {formatCore(currentUser.wallet_balance)}
                       </span>
                     </div>
@@ -731,7 +730,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     return (
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[11px]">
                         <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold">
-                          <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                          <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           <span>{t('trust.scoreLabel')}:</span>
                           <strong className="font-mono text-foreground">{trust.score}/100</strong>
                         </span>
@@ -741,8 +740,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                             postpaidOk
-                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25'
-                              : 'bg-rose-500/10 text-rose-400 border-rose-500/25'
+                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25'
+                              : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25'
                           }`}
                         >
                           {postpaidOk
@@ -764,9 +763,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-emerald-500/20 hover:from-amber-500/30 hover:to-emerald-500/30 text-foreground border border-amber-500/30 text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
                       >
-                        <Package className="w-3.5 h-3.5 text-amber-400" />
+                        <Package className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span>{t('userProfile.myCodes')}</span>
-                        <span className="text-[10px] text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
+                        <span className="text-[10px] text-emerald-600 dark:text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30 flex items-center gap-1">
                           <Target className="w-2.5 h-2.5" />
                           {t('userProfile.giftCodesBadge')}
                         </span>
@@ -781,11 +780,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         if (onNavigateToSellerCenter) onNavigateToSellerCenter();
                         else window.open(getSellerPortalHref(language), '_blank', 'noopener,noreferrer');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500/20 to-indigo-500/20 hover:from-purple-500/30 hover:to-indigo-500/30 text-purple-200 border border-purple-500/40 text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500/20 to-indigo-500/20 hover:from-purple-500/30 hover:to-indigo-500/30 text-purple-800 dark:text-purple-200 border border-purple-500/40 text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
                     >
-                      <Store className="w-3.5 h-3.5 text-purple-400" />
+                      <Store className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                       <span>{t('userProfile.sellerChannel')}</span>
-                      <span className="text-[10px] text-purple-300 bg-purple-500/30 px-2 py-0.5 rounded-full border border-purple-500/40 font-semibold">
+                      <span className="text-[10px] text-purple-700 dark:text-purple-300 bg-purple-500/30 px-2 py-0.5 rounded-full border border-purple-500/40 font-semibold">
                         {t('userProfile.storeBadge')}
                       </span>
                     </button>
@@ -802,9 +801,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     if (onNavigateToSellerCenter) onNavigateToSellerCenter();
                     else window.open(getSellerPortalHref(language), '_blank', 'noopener,noreferrer');
                   }}
-                  className="p-2.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm col-span-2 sm:col-span-1"
+                  className="p-2.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-700 dark:text-purple-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm col-span-2 sm:col-span-1"
                 >
-                  <Store className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />
+                  <Store className="w-5 h-5 text-purple-600 dark:text-purple-400 group-hover:scale-110 transition-transform" />
                   <span className="text-center font-bold">{t('userProfile.sellerChannel')}</span>
                   <span className="text-[9px] font-normal text-purple-400/80">{t('userProfile.sellerChannelDesc')}</span>
                 </button>
@@ -812,9 +811,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('missions')}
-                  className="p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
+                  className="p-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
-                  <Award className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />
+                  <Award className="w-5 h-5 text-amber-600 dark:text-amber-400 group-hover:scale-110 transition-transform" />
                   <span className="text-center font-bold">{t('userProfile.tabMissions')}</span>
                   <span className="text-[9px] font-normal text-amber-400/80">{t('userProfile.missionsShortcutDesc')}</span>
                 </button>
@@ -833,11 +832,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={onOpenWallet}
-                  className="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
+                  className="p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
-                  <Wallet className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
+                  <Wallet className="w-5 h-5 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
                   <span className="text-center font-bold">{t('userProfile.walletShortcut')}</span>
-                  <span className="text-[9px] font-mono text-emerald-400 font-bold">{formatCore(currentUser.wallet_balance)}</span>
+                  <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 font-bold">{formatCore(currentUser.wallet_balance)}</span>
                 </button>
                 )}
 
@@ -854,9 +853,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('ai_keys')}
-                  className="p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
+                  className="p-2.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-bold text-xs flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-95 group shadow-sm"
                 >
-                  <Sparkles className="w-5 h-5 text-indigo-400 group-hover:scale-110 transition-transform" />
+                  <Sparkles className="w-5 h-5 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform" />
                   <span className="text-center font-bold">{t('userProfile.tabAiKeys')}</span>
                   <span className="text-[9px] font-normal text-indigo-300/80">{t('userProfile.aiKeysShortcutDesc')}</span>
                 </button>
@@ -962,12 +961,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <span>{t('userProfile.emailLabel')}</span>
                       </label>
                       {currentUser.email_verified ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>{t('userProfile.emailVerified')}</span>
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1">
                           <AlertCircle className="w-3 h-3" />
                           <span>{t('userProfile.emailUnverified')}</span>
                         </span>
@@ -982,7 +981,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     {!currentUser.email_verified && (
                       <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 mt-1.5 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="text-[11px] text-amber-300 leading-tight">
+                          <div className="text-[11px] text-amber-700 dark:text-amber-300 leading-tight">
                             {t('userProfile.verifyEmailPromptPrefix')} <strong>{t('userProfile.verifyEmailPromptOffer')}</strong>
                           </div>
                           {!showEmailOtpInput && (
@@ -1028,7 +1027,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       </div>
                     )}
                     {currentUser.email_verified && (
-                      <p className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1 font-medium">
+                      <p className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1 font-medium">
                         <Check className="w-3 h-3 shrink-0" />
                         <span>{t('userProfile.emailVerifiedNote')}</span>
                       </p>
@@ -1039,7 +1038,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 {/* Số Điện Thoại Liên Hệ */}
                 <div className="space-y-1.5">
                   <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
-                    <Phone className="w-4 h-4 text-emerald-400" />
+                    <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>{t('userProfile.phoneLabel')}</span>
                   </label>
                   <input
@@ -1069,7 +1068,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-card border border-border/60">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-muted border border-border flex items-center justify-center text-primary-light shrink-0">
-                        {isDarkMode ? <Moon className="w-4 h-4 text-indigo-400" aria-hidden="true" /> : <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />}
+                        {isDarkMode ? <Moon className="w-4 h-4 text-indigo-600 dark:text-indigo-400" aria-hidden="true" /> : <Sun className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />}
                       </div>
                       <div className="min-w-0">
                         <div className="font-bold text-foreground text-xs truncate">
@@ -1120,7 +1119,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       window.location.reload();
                     }
                   }}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 text-xs sm:text-sm"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/30 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 text-xs sm:text-sm"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>{t('userProfile.logout')}</span>
@@ -1162,7 +1161,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-muted/40 border border-amber-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Award className="w-5 h-5 text-amber-400" />
+                    <Award className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                     <h4 className="font-heading font-black text-sm sm:text-base text-foreground">
                       {t('userProfile.missionsTitle')}
                     </h4>
@@ -1180,7 +1179,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     }}
                     className="px-3 py-1.5 rounded-xl bg-card hover:bg-muted border border-border text-foreground text-xs font-bold transition-all cursor-pointer shadow-sm flex items-center gap-1.5 shrink-0"
                   >
-                    <Package className="w-3.5 h-3.5 text-emerald-400" />
+                    <Package className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>{t('userProfile.receivedCodes')}</span>
                   </button>
                 )}
@@ -1285,12 +1284,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5 mb-1">
                               {isWallet ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                                   <Wallet className="w-3 h-3" />
                                   +{(Number(m.reward_amount || m.reward_value) || 0).toLocaleString(intlLocale)} Core
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                                   <Gift className="w-3 h-3" />
                                   {t('userProfile.rewardGiftcodeVip')}
                                 </span>
@@ -1396,7 +1395,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               <span className="font-extrabold text-foreground text-sm">
                                 {telegramStatus.telegram_username ? `@${telegramStatus.telegram_username.replace(/^@/, '')}` : t('userProfile.telegramLinkedFallback')}
                               </span>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                                 {t('userProfile.statusActive')}
                               </span>
                             </div>
@@ -1410,7 +1409,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           type="button"
                           onClick={handleUnlinkTelegram}
                           disabled={isUnlinkingTelegram}
-                          className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-400 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                          className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-600 dark:text-rose-400 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
                         >
                           <Unlink className="w-3.5 h-3.5" />
                           <span>{isUnlinkingTelegram ? t('userProfile.unlinking') : t('userProfile.unlink')}</span>
@@ -1488,7 +1487,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <Send className="w-6 h-6" />
                         </div>
                         <div>
-                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 mb-1.5">
+                          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 mb-1.5">
                             {t('userProfile.linkStatusUnlinked')}
                           </div>
                           <h4 className="font-extrabold text-foreground text-sm sm:text-base">
@@ -1531,7 +1530,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <div className="p-4 rounded-2xl bg-card border border-[#229ED9]/50 space-y-3 animate-fade-in">
                           <div className="flex items-center justify-between">
                             <span className="font-bold text-foreground text-xs">{t('userProfile.oneTimeLinkCode')}</span>
-                            <span className="text-[10px] font-mono text-amber-400">{t('userProfile.expiresIn15')}</span>
+                            <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400">{t('userProfile.expiresIn15')}</span>
                           </div>
 
                           <div className="flex flex-col sm:flex-row items-center gap-2">
@@ -1568,7 +1567,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Bell className="w-4 h-4 text-amber-400" />
+                        <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                         <h4 className="font-bold text-foreground text-xs sm:text-sm">{t('userProfile.followedGamesTitle')}</h4>
                       </div>
                       <span className="text-[11px] font-mono font-bold text-muted-foreground px-2 py-0.5 rounded-md bg-muted">
@@ -1607,7 +1606,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <a
-                                    href={`/game/${sub.game_slug}`}
+                                    href={`/store?game=${encodeURIComponent(sub.game_slug)}`}
                                     target="_blank"
                                     rel="noreferrer"
                                     className="font-bold text-xs sm:text-sm text-foreground hover:text-indigo-400 transition-colors flex items-center gap-1.5 truncate"
@@ -1630,7 +1629,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   title={`${t('userProfile.toggleNewCode')}: ${hasNewCode ? t('userProfile.stateOn') : t('userProfile.stateOff')}`}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                                     hasNewCode
-                                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
                                       : 'bg-muted/40 border-border text-muted-foreground'
                                   }`}
                                 >
@@ -1642,7 +1641,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   title={`${t('userProfile.toggleExpiring')}: ${hasExpiring ? t('userProfile.stateOn') : t('userProfile.stateOff')}`}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                                     hasExpiring
-                                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
+                                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-400'
                                       : 'bg-muted/40 border-border text-muted-foreground'
                                   }`}
                                 >
@@ -1654,7 +1653,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   title={`${t('userProfile.toggleEvent')}: ${hasEvent ? t('userProfile.stateOn') : t('userProfile.stateOff')}`}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
                                     hasEvent
-                                      ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-400'
+                                      ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-400'
                                       : 'bg-muted/40 border-border text-muted-foreground'
                                   }`}
                                 >
@@ -1664,7 +1663,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleUnfollowTelegramGame(sub.game_slug)}
-                                  className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-400 hover:text-rose-300 transition-colors cursor-pointer border border-transparent hover:border-rose-500/30 ml-1"
+                                  className="p-1.5 rounded-lg hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:text-rose-300 transition-colors cursor-pointer border border-transparent hover:border-rose-500/30 ml-1"
                                   title={t('userProfile.unfollowGame')}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1690,7 +1689,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Gift className="w-4 h-4 text-emerald-400" />
+                        <Gift className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                         <h4 className="font-bold text-foreground text-xs sm:text-sm">
                           {t('userProfile.recentCodesTitle')}
                         </h4>
@@ -1787,10 +1786,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                   <Copy className="w-3.5 h-3.5" />
                                 </button>
                                 <a
-                                  href={`/game/${item.game_slug}`}
+                                  href={`/store?game=${encodeURIComponent(item.game_slug)}`}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 transition-all"
+                                  className="p-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 transition-all"
                                   title={t('userProfile.viewGamePage')}
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
@@ -1824,8 +1823,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               <WebPushToggleCard />
               <PasskeySecurityCard onShowToast={onShowToast} />
             <form onSubmit={handleSaveProfile} className="space-y-5">
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-bold">{t('userProfile.securityNoticeTitle')}</p>
                   <p className="text-amber-200/80 mt-0.5 leading-relaxed">
@@ -1887,7 +1886,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               {/* Xác nhận mật khẩu mới */}
               <div className="space-y-1.5">
                 <label className="font-bold text-foreground text-xs sm:text-sm flex items-center gap-1.5">
-                  <Shield className="w-4 h-4 text-emerald-400" />
+                  <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>{t('userProfile.confirmPasswordLabel')}</span>
                 </label>
                 <input
@@ -1931,7 +1930,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </div>
           )}
         </div>
-      </div>
+      </AccessibleModalShell>
 
       {/* Mission Detail Modal khi người dùng chọn làm nhiệm vụ */}
       {selectedMission && (
@@ -1946,7 +1945,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
           }}
         />
       )}
-    </div>,
-    document.body
+    </>
   );
 };

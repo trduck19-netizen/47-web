@@ -20,6 +20,7 @@ import {
 import { ChatThreadPane } from '../chat/ChatThreadPane';
 import { ChatSettingsPopover } from '../chat/ChatSettingsPopover';
 import { ConversationContextPanel } from '../chat/ConversationContextPanel';
+import { useModalEscape } from '../../hooks/useModalEscape';
 import type { SellerSubRole, ThemePresetPalette } from './sellerPortalTheme';
 
 interface SellerMessagesTabProps {
@@ -161,6 +162,8 @@ export const SellerMessagesTab: React.FC<SellerMessagesTabProps> = ({
     () => thread.conversation || conversations.find((c) => c.id === selectedId) || null,
     [thread.conversation, conversations, selectedId]
   );
+
+  useModalEscape(Boolean(activeConv && showContextPanel), () => setShowContextPanel(false));
 
   const quickReplies = useMemo(
     () => [t('messaging.quickSeller1'), t('messaging.quickSeller2'), t('messaging.quickSeller3')],
