@@ -53,7 +53,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                       (!hasIfNoneMatch && Boolean(request.headers.get('Cache-Control')?.includes('no-cache')));
   const readDb = getPublicReadDb(env) || env.DB;
   const currentEpoch = readDb ? await getCatalogEpoch(readDb, bypassCache ? { bypassMicroCache: true } : undefined) : '0';
-  const etag = `W/"sections-${currentEpoch}"`;
+  const etag = `W/"sections-v2-${currentEpoch}"`;
 
   if (!bypassCache && matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
     return new Response(null, {
@@ -71,7 +71,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   const cache = typeof caches !== 'undefined' ? (caches as any).default : null;
   const cacheKey = cache
-    ? new Request(`${urlObj.origin}${urlObj.pathname}?_epoch=${encodeURIComponent(currentEpoch)}`, { method: 'GET' })
+    ? new Request(`${urlObj.origin}${urlObj.pathname}?_v=2&_epoch=${encodeURIComponent(currentEpoch)}`, { method: 'GET' })
     : null;
 
   if (cache && cacheKey && !bypassCache) {

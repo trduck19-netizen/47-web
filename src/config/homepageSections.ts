@@ -209,6 +209,8 @@ export interface HomepageSectionState {
   image_original_size?: number;
   image_compressed_size?: number;
   image_compression_error?: string;
+  /** Marked true once an admin explicitly saves post-PLAN-04 deduplication settings. */
+  dedup_v1_preserved?: boolean;
 }
 
 export type HomepageSectionConfig = HomepageSectionState & Partial<HomepageSectionDefinition> & {
@@ -265,7 +267,7 @@ export const HOMEPAGE_SECTIONS_REGISTRY: readonly HomepageSectionDefinition[] = 
     nameEn: 'Vouchers & Discounts',
     descriptionVi: 'Voucher promotional banner located after Flash Sale, featuring Digital Platform Vouchers and Store Vouchers across the marketplace.',
     descriptionEn: 'Voucher promotional banner located after Flash Sale, featuring Digital Platform Vouchers and Store Vouchers across the marketplace.',
-    defaultEnabled: true,
+    defaultEnabled: false,
     defaultOrder: 5,
     icon: 'Ticket',
   },
@@ -456,22 +458,8 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
   },
 
   // ==========================================================================
-  // GROUP 2: QUICK SERVICE SHORTCUTS (8 ENABLED DIGITAL DEFAULTS + 4 HIDDEN - Parent: categories_grid)
+  // GROUP 2: QUICK SERVICE SHORTCUTS (4 NON-DUPLICATE DIGITAL DEFAULTS + 8 HIDDEN - Parent: categories_grid)
   // ==========================================================================
-  {
-    id: 'shortcut_instant_delivery',
-    parentId: 'categories_grid',
-    group: 'shortcuts',
-    groupNameVi: SUBSECTION_GROUP_NAMES.shortcuts.vi,
-    groupNameEn: SUBSECTION_GROUP_NAMES.shortcuts.en,
-    nameVi: viLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.name,
-    nameEn: enLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.name,
-    descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.description,
-    descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.description,
-    defaultEnabled: true,
-    defaultOrder: 1,
-    icon: 'Zap',
-  },
   {
     id: 'shortcut_protection_168h',
     parentId: 'categories_grid',
@@ -483,7 +471,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_protection_168h.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_protection_168h.description,
     defaultEnabled: true,
-    defaultOrder: 2,
+    defaultOrder: 1,
     icon: 'ShieldCheck',
   },
   {
@@ -497,7 +485,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_digital_deals.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_digital_deals.description,
     defaultEnabled: true,
-    defaultOrder: 3,
+    defaultOrder: 2,
     icon: 'Sparkles',
   },
   {
@@ -511,7 +499,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_vouchers.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_vouchers.description,
     defaultEnabled: true,
-    defaultOrder: 4,
+    defaultOrder: 3,
     icon: 'Ticket',
   },
   {
@@ -525,8 +513,22 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_deal_hunter.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_deal_hunter.description,
     defaultEnabled: true,
-    defaultOrder: 5,
+    defaultOrder: 4,
     icon: 'Tag',
+  },
+  {
+    id: 'shortcut_instant_delivery',
+    parentId: 'categories_grid',
+    group: 'shortcuts',
+    groupNameVi: SUBSECTION_GROUP_NAMES.shortcuts.vi,
+    groupNameEn: SUBSECTION_GROUP_NAMES.shortcuts.en,
+    nameVi: viLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.name,
+    nameEn: enLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.name,
+    descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.description,
+    descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_instant_delivery.description,
+    defaultEnabled: false,
+    defaultOrder: 5,
+    icon: 'Zap',
   },
   {
     id: 'shortcut_telegram_bot',
@@ -538,7 +540,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     nameEn: enLocale.homepageSectionsModule.subsections.shortcut_telegram_bot.name,
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_telegram_bot.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_telegram_bot.description,
-    defaultEnabled: true,
+    defaultEnabled: false,
     defaultOrder: 6,
     icon: 'Send',
   },
@@ -552,7 +554,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     nameEn: enLocale.homepageSectionsModule.subsections.shortcut_open_shop.name,
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_open_shop.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_open_shop.description,
-    defaultEnabled: true,
+    defaultEnabled: false,
     defaultOrder: 7,
     icon: 'Store',
   },
@@ -566,7 +568,7 @@ export const HOMEPAGE_SUBSECTIONS_REGISTRY: readonly HomepageSubsectionDefinitio
     nameEn: enLocale.homepageSectionsModule.subsections.shortcut_support_247.name,
     descriptionVi: viLocale.homepageSectionsModule.subsections.shortcut_support_247.description,
     descriptionEn: enLocale.homepageSectionsModule.subsections.shortcut_support_247.description,
-    defaultEnabled: true,
+    defaultEnabled: false,
     defaultOrder: 8,
     icon: 'Headphones',
   },
@@ -983,13 +985,33 @@ export function validateLinkUrl(url?: string, type: 'internal' | 'system' | 'ext
   return { valid: true };
 }
 
+const PLAN04_LEGACY_DUPLICATE_SHORTCUT_IDS = new Set([
+  'shortcut_instant_delivery',
+  'shortcut_telegram_bot',
+  'shortcut_open_shop',
+  'shortcut_support_247',
+]);
+
+function hasCustomHomepageItemOverride(item: any): boolean {
+  if (!item || typeof item !== 'object') return false;
+  return Boolean(
+    String(item.link_url || '').trim() ||
+      String(item.title_vi || '').trim() ||
+      String(item.title_en || '').trim() ||
+      String(item.badge_vi || '').trim() ||
+      String(item.badge_en || '').trim() ||
+      String(item.image_url || '').trim()
+  );
+}
+
 /**
  * Safely merge persisted D1 subsection configuration with the source registry.
  * Preserves extended customizable fields and admin-created custom subsections (`is_custom: true`).
  */
 export function mergeSubsectionsConfig(
   parentId: string,
-  savedSubsections: any
+  savedSubsections: any,
+  parentDedupPreserved = false
 ): HomepageSubsectionConfig[] {
   const registeredDefs = HOMEPAGE_SUBSECTIONS_REGISTRY.filter((s) => s.parentId === parentId);
 
@@ -1019,6 +1041,9 @@ export function mergeSubsectionsConfig(
         description_en: item.description_en,
         badge_vi: item.badge_vi,
         badge_en: item.badge_en,
+        image_url: item.image_url,
+        image_alt_vi: item.image_alt_vi,
+        image_alt_en: item.image_alt_en,
       });
     } else if (isCustom && (item.parentId === parentId || !item.parentId)) {
       // Preserve custom subsection added by an administrator
@@ -1078,16 +1103,33 @@ export function mergeSubsectionsConfig(
 
     const legacyPhys = new Set(['cat_fashion', 'cat_beauty', 'cat_tech']);
     const migrating = groupKey === 'categories' && hasMissingDefs && groupDefs.some((d) => legacyPhys.has(d.id) && savedMap.has(d.id));
+    const reconcilingLegacyShortcuts =
+      parentId === 'categories_grid' &&
+      groupKey === 'shortcuts' &&
+      !parentDedupPreserved &&
+      Array.from(PLAN04_LEGACY_DUPLICATE_SHORTCUT_IDS).every((dupId) => {
+        const s = savedMap.get(dupId);
+        return Boolean(s && s.enabled === true && !hasCustomHomepageItemOverride(s));
+      });
 
     groupDefs.forEach((def) => {
       const saved = savedMap.get(def.id);
       if (saved) {
-        const order = migrating && legacyPhys.has(def.id) && !saved.enabled ? Math.max(saved.order, def.defaultOrder) : saved.order;
-        groupItems.push({ ...def, enabled: saved.enabled, order, ...pickSectionOptFields(saved) });
+        const enabled =
+          reconcilingLegacyShortcuts && PLAN04_LEGACY_DUPLICATE_SHORTCUT_IDS.has(def.id)
+            ? false
+            : saved.enabled;
+        const order =
+          migrating && legacyPhys.has(def.id) && !saved.enabled
+            ? Math.max(saved.order, def.defaultOrder)
+            : reconcilingLegacyShortcuts
+              ? def.defaultOrder
+              : saved.order;
+        groupItems.push({ ...def, enabled, order, ...pickSectionOptFields(saved) });
         if (order > maxOrder) maxOrder = order;
       } else {
-        let order = migrating ? def.defaultOrder : maxOrder + 1;
-        while (!migrating && usedOrders.has(order)) order += 1;
+        let order = migrating || reconcilingLegacyShortcuts ? def.defaultOrder : maxOrder + 1;
+        while (!migrating && !reconcilingLegacyShortcuts && usedOrders.has(order)) order += 1;
         usedOrders.add(order);
         if (order > maxOrder) maxOrder = order;
         groupItems.push({ ...def, enabled: def.defaultEnabled, order });
@@ -1105,7 +1147,7 @@ export function mergeSubsectionsConfig(
   return result;
 }
 
-const SECTION_OPT_KEYS = ['internal_name','title_vi','title_en','link_url','link_type','link_target','description_vi','description_en','badge_vi','badge_en','image_url','image_alt_vi','image_alt_en','image_compression_status','image_original_size','image_compressed_size','image_compression_error'] as const;
+const SECTION_OPT_KEYS = ['internal_name','title_vi','title_en','link_url','link_type','link_target','description_vi','description_en','badge_vi','badge_en','image_url','image_alt_vi','image_alt_en','image_compression_status','image_original_size','image_compressed_size','image_compression_error','dedup_v1_preserved'] as const;
 function pickSectionOptFields(src: any): Record<string, any> {
   const o: Record<string, any> = {};
   for (const k of SECTION_OPT_KEYS) o[k] = src[k];
@@ -1141,12 +1183,20 @@ export function mergeHomepageSectionsConfig(
   // 1. Load valid registered major sections
   HOMEPAGE_SECTIONS_REGISTRY.forEach((def) => {
     const saved = savedMap.get(def.id);
-    const subsections = mergeSubsectionsConfig(def.id, saved?.subsections);
+    const parentDedupPreserved = Boolean(saved?.dedup_v1_preserved);
+    const subsections = mergeSubsectionsConfig(def.id, saved?.subsections, parentDedupPreserved);
 
     if (saved) {
+      const reconciledEnabled =
+        def.id === 'vouchers_section' &&
+        !parentDedupPreserved &&
+        saved.enabled === true &&
+        !hasCustomHomepageItemOverride(saved)
+          ? false
+          : saved.enabled;
       result.push({
         ...def,
-        enabled: saved.enabled,
+        enabled: reconciledEnabled,
         order: saved.order,
         subsections,
         ...pickSectionOptFields(saved),
@@ -1330,6 +1380,9 @@ export function validateHomepageSectionsPayload(body: any): {
       image_original_size: typeof item.image_original_size === 'number' ? item.image_original_size : undefined,
       image_compressed_size: typeof item.image_compressed_size === 'number' ? item.image_compressed_size : undefined,
       image_compression_error: typeof item.image_compression_error === 'string' ? item.image_compression_error.trim().slice(0, 500) : undefined,
+      ...(id === 'categories_grid' || id === 'vouchers_section' || item.dedup_v1_preserved === true
+        ? { dedup_v1_preserved: true }
+        : {}),
     });
   }
 

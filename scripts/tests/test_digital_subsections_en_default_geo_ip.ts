@@ -467,9 +467,9 @@ async function main() {
   });
 
   // ---------------------------------------------------------------------------
-  // Block 4: Digital-First 8 Shortcuts + 6 Categories + Hero + 5 Digital Seller Industries
+  // Block 4: Digital-First 4 Non-Duplicate Shortcuts + 10 Categories + Hero + 5 Digital Seller Industries
   // ---------------------------------------------------------------------------
-  await test('B4: Digital-first 8 shortcuts, 6 categories, formal shortcut_digital_deals, digital Hero & 5 digital seller industries', () => {
+  await test('B4: Digital-first 4 non-duplicate shortcuts, 10 categories, formal shortcut_digital_deals, digital Hero & 5 digital seller industries', () => {
     assert.equal(VALID_HOMEPAGE_SUBSECTION_IDS.has('shortcut_digital_deals'), true);
     const formalDealsDef = HOMEPAGE_SUBSECTIONS_REGISTRY.find((s) => s.id === 'shortcut_digital_deals');
     assert.ok(formalDealsDef && formalDealsDef.group === 'shortcuts' && formalDealsDef.defaultEnabled === true);
@@ -480,21 +480,27 @@ async function main() {
       .sort((a, b) => a.order - b.order)
       .map((s) => s.id);
     assert.deepEqual(enabledShortcuts, [
-      'shortcut_instant_delivery',
       'shortcut_protection_168h',
       'shortcut_digital_deals',
       'shortcut_vouchers',
       'shortcut_deal_hunter',
-      'shortcut_telegram_bot',
-      'shortcut_open_shop',
-      'shortcut_support_247',
     ]);
 
     const disabledShortcuts = new Set(
       subs.filter((s) => s.group === 'shortcuts' && !s.enabled).map((s) => s.id)
     );
-    for (const id of ['shortcut_courier_shipping', 'shortcut_lucky_wheel', 'shortcut_vietqr_topup', 'shortcut_game_zone']) {
-      assert.ok(disabledShortcuts.has(id), `Physical/legacy shortcut ${id} defaults disabled`);
+    assert.equal(disabledShortcuts.size, 8, 'Exactly 8 shortcuts must default disabled (4 header/hero duplicates + 4 physical/legacy)');
+    for (const id of [
+      'shortcut_instant_delivery',
+      'shortcut_telegram_bot',
+      'shortcut_open_shop',
+      'shortcut_support_247',
+      'shortcut_courier_shipping',
+      'shortcut_lucky_wheel',
+      'shortcut_vietqr_topup',
+      'shortcut_game_zone',
+    ]) {
+      assert.ok(disabledShortcuts.has(id), `Duplicate/physical/legacy shortcut ${id} defaults disabled`);
     }
 
     const enabledCats = subs

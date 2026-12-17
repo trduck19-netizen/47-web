@@ -1992,19 +1992,19 @@ export async function verifyAndParseUniversalQrWebhook(params: {
     if (!isSuccess || !tranId || json.amount === undefined || json.amount === null) {
       return {
         verified: true,
-        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: gateway.settlement_currency || 'KHR', memoText: '', externalIntentId: null, isTestPing: true }],
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: 'KHR', memoText: '', externalIntentId: null, isTestPing: true }],
       };
     }
     const evCurr = resolveWebhookEventCurrencyAndExponent({
       rawCurrency: json.currency,
-      requireCurrency: false,
-      fallbackNativeCurrency: gateway.settlement_currency || 'KHR',
+      requireCurrency: true,
+      fallbackNativeCurrency: 'KHR',
     });
     const amtMinor = parseAmountToMinor(json.amount, evCurr.exponent, true);
     if (amtMinor <= 0) {
       return {
         verified: true,
-        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: evCurr.currency, memoText: '', externalIntentId: null, isTestPing: true }],
+        events: [{ externalTxId: 'ping', receivedMinorAmount: 0, currency: evCurr.currency || 'KHR', memoText: '', externalIntentId: null, isTestPing: true }],
       };
     }
     return {
@@ -2016,6 +2016,7 @@ export async function verifyAndParseUniversalQrWebhook(params: {
         memoText: tranId,
         externalIntentId: tranId,
         isTestPing: false,
+        ...(evCurr.missingCurrency ? { missingCurrency: true } : {}),
       }],
     };
   }

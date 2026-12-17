@@ -430,7 +430,10 @@ async function run() {
       assert.ok(sellerView.includes('data?.key?.raw_key || data?.raw_key'), 'Create handler must read data.key.raw_key');
       assert.ok(sellerView.includes('data?.new_key?.raw_key'), 'Rotate handler must read data.new_key.raw_key');
       assert.ok(sellerView.includes('/api/mcp/seller'), 'SellerCenterView must provide 1-click Copy MCP config for /api/mcp/seller');
-      assert.ok(sellerView.includes("'X-Device-Id': 'my-device-1'"), 'MCP JSON template must include X-Device-Id');
+      assert.ok(
+        sellerView.includes("'X-Device-Id':") && sellerView.includes('generateUniqueDeviceId'),
+        'MCP JSON template must include dynamic unique X-Device-Id'
+      );
 
       const buyerView = fs.readFileSync(path.resolve('src/components/UserAiKeysManager.tsx'), 'utf8');
       assert.ok(buyerView.includes('useState(1)'), 'UserAiKeysManager formMaxDevices must default to 1');

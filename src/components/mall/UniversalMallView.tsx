@@ -12,7 +12,7 @@ import {
   Layers, Clock, Send,
   Store, FileText, ArrowUpDown, 
   Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
-  Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw, Copy, Check, ArrowUpRight
+  Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw, Copy, Check, ArrowUpRight, ClipboardList
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -1539,7 +1539,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             })}
             className={shortcutBtnCls}
           >
-            {renderIconBox('⚡', 'bg-violet-500/10 border border-violet-500/30 text-violet-600')}
+            {renderIconBox('✨', 'bg-violet-500/10 border border-violet-500/30 text-violet-600')}
             <span className={shortcutLabelCls} title={customTitle || viInternalName || t('mall.services.digitalDeals')}>
               {customTitle || viInternalName || t('mall.services.digitalDeals')}
             </span>
@@ -2243,10 +2243,18 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             )}
 
-            {/* 3.2. SHOPEE QUICK SERVICES (8 Service Icons — 4x2 grid on Mobile, 8-col grid on md+) */}
+            {/* 3.2. QUICK SERVICES (Adaptive 4-item row by default; scales cleanly if admin enables 6-8) */}
             {activeShortcuts.length > 0 && (
               <div className={`rounded-xl p-2.5 sm:p-3 shadow-sm border ${isShopeeDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
-                <div className="grid grid-cols-4 md:grid-cols-8 gap-2 sm:gap-3 text-center">
+                <div
+                  className={`grid gap-2 sm:gap-3 text-center ${
+                    activeShortcuts.length <= 4
+                      ? 'grid-cols-2 sm:grid-cols-4'
+                      : activeShortcuts.length <= 6
+                        ? 'grid-cols-3 md:grid-cols-6'
+                        : 'grid-cols-4 md:grid-cols-8'
+                  }`}
+                >
                   {activeShortcuts.map((sub) => renderShortcutItem(sub))}
                 </div>
               </div>
@@ -3542,7 +3550,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
 
           {/* Right Topbar Links (Mobile hides duplicate items already in 5-tab bottom nav; remaining controls have >= 44x44px hit areas) */}
           <div className="flex items-center gap-3 sm:gap-2.5 shrink-0">
-            {/* Code Vault / Orders (Desktop sm+; on Mobile accessible via Account tab in 5-tab bar) */}
+            {/* Order History (Desktop sm+; on Mobile accessible via Account tab in 5-tab bar) */}
             <button 
               type="button"
               onClick={() => onOpenReceivedCodes ? onOpenReceivedCodes('marketplace') : onShowToast(t('mall.topNav.myVault'), 'info')}
@@ -3550,7 +3558,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               title={t('mall.topNav.myVault')}
               aria-label={t('mall.topNav.myVault')}
             >
-              <Package className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t('mall.topNav.myVault')}</span>
               {!isMessagesAppShell && <span className="hidden min-[420px]:inline sm:hidden">{t('mall.topNav.myVault')}</span>}
             </button>
@@ -3571,26 +3579,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </button>
             )}
 
-            {/* Messages Center (/messages — Desktop sm+; Mobile uses bottom nav button[3]) */}
-            <button
-              type="button"
-              onClick={() => setSubView('messages')}
-              className={`hover:opacity-80 transition cursor-pointer hidden sm:flex items-center gap-1 px-2 py-0.2 rounded font-medium text-[11px] sm:text-xs whitespace-nowrap ${
-                subView === 'messages' ? `bg-white ${currentAccent.textColor} font-bold` : 'bg-white/15'
-              }`}
-              title={t('messaging.navLabel')}
-              aria-label={t('messaging.navLabel')}
-            >
-              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden md:inline">{t('messaging.navLabel')}</span>
-              {unreadMessagesCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[10px] font-black leading-tight">
-                  {unreadMessagesCount > 99 ? '99+' : unreadMessagesCount}
-                </span>
-              )}
-            </button>
-
-            {/* Notifications (Native Popover API anchored panel) */}
+            {/* Notifications (Native Popover API anchored panel; Desktop Quick Chat widget & Mobile Tab 4 handle /messages) */}
             <button
               type="button"
               {...({ popovertarget: 'mall-notif-popover' } as any)}
@@ -4069,11 +4058,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   </button>
                 ));
               })()}
-              <button type="button" onClick={() => handleHeroSearchSubmit('')} className="hover:text-amber-200 transition font-bold text-amber-200 cursor-pointer shrink-0">
-                {(currentStoreProducts?.length || storeProducts?.length || 0) === 1
-                  ? t('mall.search.allProductsCount_singular')
-                  : t('mall.search.allProductsCount_plural', { count: currentStoreProducts?.length || storeProducts?.length || 0 })}
-              </button>
             </div>
           </div>
 
@@ -4569,19 +4553,19 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
               )}
 
-              {/* Card 2: Code Vault & Orders */}
+              {/* Card 2: Order History */}
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
-                      <Package className="w-4 h-4" />
+                      <ClipboardList className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider break-words">
-                        {st(language, 'accountVaultOrdersTitle')}
+                        {t('mall.topNav.myVault')}
                       </h4>
                       {/* 48h/168h escrow: 48h digital / 168h physical escrow */}
-                      <p className="text-[10px] text-slate-400 break-words">{st(language, 'accountVaultOrdersDesc')}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 break-words">{t('sfViewsExt.vault_modalSubtitle')}</p>
                     </div>
                   </div>
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 border border-emerald-500/20 shrink-0">
@@ -4595,10 +4579,10 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     className="flex-1 py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition min-w-0"
                   >
                     <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{st(language, 'accountMallOrdersBtn')}</span>
+                    <span className="truncate">{t('mall.topNav.myVault')}</span>
                   </button>
                   <button
-                    onClick={() => onOpenReceivedCodes?.('giveaways')}
+                    onClick={() => onOpenReceivedCodes?.('missions')}
                     className="py-2 px-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs hover:border-emerald-500 flex items-center justify-center gap-1 cursor-pointer transition min-w-0"
                   >
                     <Gift className="w-3.5 h-3.5 shrink-0" />

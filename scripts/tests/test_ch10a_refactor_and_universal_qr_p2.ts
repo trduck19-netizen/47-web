@@ -480,6 +480,50 @@ async function run() {
       assert.equal(parsedFail.verified, true);
       assert.equal(parsedFail.events[0].isTestPing, true);
       assert.equal(resolveUniversalQrEventNamespace('ABA_PAYWAY', gwRow.id), 'ABA_PAYWAY');
+
+      // Missing currency on ABA_PAYWAY (dual USD/KHR rail) MUST NOT fallback to gateway.settlement_currency
+      const abaUsdGateway: SellerQrGatewayRow = { ...gwRow, settlement_currency: 'USD' };
+      const missingCurrBody = JSON.stringify({
+        tran_id: intent.external_intent_id,
+        apv: 'APV_NO_CURR',
+        status: 0,
+        amount: 1000,
+      });
+      const missingCurrSig = await hmacBase64('SHA-512', abaKey, missingCurrBody);
+      const parsedMissingCurr = await verifyAndParseUniversalQrWebhook({
+        request: new Request('https://example.com/api/webhooks/qr/aba_payway/seller/seller_aba_1', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-aba-signature': missingCurrSig },
+          body: missingCurrBody,
+        }),
+        rawBody: missingCurrBody,
+        gateway: abaUsdGateway,
+        creds: { webhook_secret: abaKey },
+      });
+      assert.equal(parsedMissingCurr.verified, true);
+      assert.equal(parsedMissingCurr.events[0].isTestPing, false);
+      assert.equal(parsedMissingCurr.events[0].missingCurrency, true, 'ABA_PAYWAY missing currency must flag missingCurrency');
+      assert.equal(parsedMissingCurr.events[0].currency, '', 'ABA_PAYWAY missing currency must not silently inherit USD/KHR');
+
+      // Empty signing secret fails closed across all Phase 2 webhook providers (AIRWALLEX, ABA_PAYWAY, SETU_UPI)
+      for (const [prov, expectedReason] of [
+        ['AIRWALLEX', 'AIRWALLEX_SECRET_MISSING'],
+        ['ABA_PAYWAY', 'ABA_PAYWAY_SECRET_MISSING'],
+        ['SETU_UPI', 'SETU_UPI_SECRET_MISSING'],
+      ] as const) {
+        const emptyRes = await verifyAndParseUniversalQrWebhook({
+          request: new Request(`https://example.com/api/webhooks/qr/${prov.toLowerCase()}/seller/seller_aba_1`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          }),
+          rawBody: '{}',
+          gateway: { ...gwRow, provider_code: prov },
+          creds: { webhook_secret: '', api_key: '' },
+        });
+        assert.equal(emptyRes.verified, false, `${prov} must fail closed when secret is empty`);
+        assert.equal(emptyRes.reason, expectedReason);
+      }
     });
 
     await step('6. SETU_UPI Dynamic QR + x-setu-signature Signed Webhook', async () => {
