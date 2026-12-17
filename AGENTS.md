@@ -9,7 +9,11 @@ Trước khi sửa bất kỳ file nào trong dự án `c:\4 Antigravity all\47 
 3. [`CHANGELOG.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/CHANGELOG.md): Tối đa 20 đợt thay đổi gần nhất (cũ hơn lưu tại `docs/archive/`).
 4. [`GIT_WORKFLOW.md`](file:///c:/4%20Antigravity%20all/47%20web%20da%20nganh/GIT_WORKFLOW.md): Quy trình Git 6 bước an toàn.
 
-### 2. Quản Lý Git & Báo Cáo Chuẩn 6 Mục
+### 2. Quản Lý Git, Tự Động Đồng Bộ Bản Mới Hơn & Báo Cáo Chuẩn 6 Mục
+- **Tự động đồng bộ đầu phiên (`Newer-Wins Auto-Sync`)**: Ngay đầu mỗi đợt làm việc (trước khi khảo sát/sửa code), luôn chạy `git fetch origin --prune` và so sánh `HEAD` với `origin/main`:
+  - Nếu `origin/main` mới hơn (`behind > 0, ahead == 0`) và working tree sạch: tự động kéo bản mới về máy ngay (`git pull --ff-only origin main`); nếu `X-Build-Id` trên web thật còn cũ hơn bản vừa kéo thì đồng bộ deploy luôn.
+  - Nếu máy local có commit mới hơn chưa đẩy (`ahead > 0, behind == 0`): tự động đẩy lên `origin/main` (`git push origin main`).
+  - Nếu cả 2 phía cùng có thay đổi mới: hợp nhất an toàn (`git pull --rebase origin main` hoặc `git stash` → `pull` → áp lại), ưu tiên giữ bản/thay đổi có thời gian mới hơn (không làm mất code mới).
 - **Trước/Trong khi sửa**: Chạy `git status`, `git log -n 5 --oneline`; sửa nguyên tử từng lỗi trong phạm vi hẹp; không tự ý viết lại module không liên quan.
 - **Zero Destructive Git**: Ưu tiên `git revert` hoặc `git restore <file>` có kiểm soát; **TUYỆT ĐỐI CẤM** `git reset --hard`, `git clean -fd`, `git push --force` khi chưa được người dùng cho phép rõ ràng.
 - **Báo cáo chuẩn 6 mục**: (1) Nguyên nhân gốc rễ, (2) File đã sửa, (3) Kiểm thử đã chạy, (4) Kết quả thực tế, (5) Commit ID, (6) Lệnh khôi phục (`Rollback`).
