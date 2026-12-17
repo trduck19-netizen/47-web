@@ -6,6 +6,8 @@
  * to verify backward-compatible legacy behavior.
  */
 
+import { verifyAdminAuth, verifyMemberAuth } from './mission_service';
+
 export const LEGACY_GAME_PORTAL_DISABLED_CODE = 'LEGACY_GAME_PORTAL_DISABLED';
 
 const EXEMPT_COMMERCIAL_ICON_SLUGS = new Set<string>([
@@ -79,11 +81,43 @@ export function buildLegacyPortalGoneResponse(extraHeaders?: Record<string, stri
   );
 }
 
+export async function requireAuthBeforeLegacyGone(
+  request: Request,
+  env: any,
+  mode: 'admin' | 'member' = 'admin'
+): Promise<Response> {
+  const corsHeaders = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-API-Key, x-api-key',
+  };
+  if (mode === 'member') {
+    const auth = await verifyMemberAuth(request, env);
+    if (!auth.authorized || !auth.member) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: auth.error || 'Authentication required.' }),
+        { status: 401, headers: corsHeaders }
+      );
+    }
+    return buildLegacyPortalGoneResponse();
+  }
+  const adminAuth = await verifyAdminAuth(request, env);
+  if (!adminAuth.authorized) {
+    return new Response(
+      JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: adminAuth.error || 'Admin authentication required.' }),
+      { status: 401, headers: corsHeaders }
+    );
+  }
+  return buildLegacyPortalGoneResponse();
+}
+
 export function handleLegacyUiCutover(pathname: string, method: string, env: any): Response | null {
   if ((method !== 'GET' && method !== 'HEAD') || isLegacyGamePortalEnabled(env)) {
     return null;
   }
-  const p = String(pathname || '').toLowerCase();
+  const raw = String(pathname || '').toLowerCase().replace(/\/+$/, '') || '/';
+  const p = raw.replace(/^\/(?:vi|en|zh|th|lo|ru)(?=\/|$)/, '') || '/';
   if (
     p === '/games' ||
     p.startsWith('/games/') ||
@@ -95,7 +129,17 @@ export function handleLegacyUiCutover(pathname: string, method: string, env: any
     p.startsWith('/ma-hom-nay/') ||
     p === '/danh-sach-game-a-z' ||
     p === '/the-loai' ||
-    p.startsWith('/the-loai/')
+    p.startsWith('/the-loai/') ||
+    p === '/news' ||
+    p.startsWith('/news/') ||
+    p === '/tin-tuc' ||
+    p.startsWith('/tin-tuc/') ||
+    p === '/events' ||
+    p.startsWith('/events/') ||
+    p === '/su-kien' ||
+    p.startsWith('/su-kien/') ||
+    p === '/upcoming' ||
+    p.startsWith('/upcoming/')
   ) {
     return buildLegacyPortalGoneResponse();
   }

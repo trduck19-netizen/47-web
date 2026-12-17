@@ -1,7 +1,5 @@
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
-import fallbackGamesData from '../data/compact_games_fallback.json';
 import type { Env } from './route_types';
-import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
 import { getSellerPortalSsrMeta, getStorefrontSsrMeta } from '../services/ssr_i18n_service';
 
 export interface PinnedLegalSeoTitles {
@@ -79,122 +77,9 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   const shortName = brand.shortName;
   const coreUnit = brand.coreUnitName;
 
-  const newsRouteMatch = pathname.match(/^(?:\/(vi|en|zh|th|lo|ru))?\/(?:news|tin-tuc)(?:\/(.*))?$/i);
-  if (newsRouteMatch) {
-    const newsLangPrefix = newsRouteMatch[1] ? `/${newsRouteMatch[1].toLowerCase()}` : '';
-    const isTinTucPath = /^\/(?:(?:vi|en|zh|th|lo|ru)\/)?tin-tuc(?:\/|$)/i.test(pathname);
-    const newsBaseRoute = `${newsLangPrefix}/${isTinTucPath ? 'tin-tuc' : 'news'}`;
-    const newsSlug = String(newsRouteMatch[2] || '').replace(/\/+$/, '').trim().toLowerCase();
-    let article: any = null;
-    if (newsSlug && env.DB) {
-      try {
-        const stmt = env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_news_articles_v1' LIMIT 1");
-        const row: any = await stmt.first();
-        const delStmt = env.DB.prepare("SELECT value FROM system_settings WHERE key = 'wcg_deleted_news_articles_v1' LIMIT 1");
-        const delRow: any = await delStmt.first();
-        const delSet = new Set(delRow?.value ? JSON.parse(delRow.value) : []);
-
-        if (row?.value) {
-          const list = JSON.parse(row.value);
-          const found = list.find((a: any) => a.slug?.toLowerCase() === newsSlug || a.id?.toLowerCase() === newsSlug);
-          if (found && !delSet.has(found.id) && !delSet.has(found.slug)) {
-            article = found;
-          }
-        }
-      } catch {}
-    }
-
-    if (article) {
-      const slugOrId = article.slug || article.id;
-      const canonicalNewsPath = `${newsBaseRoute}/${slugOrId}`;
-      const title = `${article.title} | ${brandName}`;
-      const description = article.summary || article.content?.slice(0, 160) || 'Tin tức sản phẩm số, công nghệ và sự kiện ưu đãi mới nhất.';
-      const thumb = (article.cover_url && article.cover_url.trim()) || article.thumbnail_url || (article.game_slug ? `/game_icons/${article.game_slug}-thumb.webp` : '/og-image-thumb.webp');
-      const artCover = thumb.startsWith('http') ? thumb : `${origin}${thumb.startsWith('/') ? thumb : `/${thumb}`}`;
-
-      const newsSchema = [
-        {
-          "@context": "https://schema.org",
-          "@type": "NewsArticle",
-          "headline": article.title,
-          "description": description,
-          "image": [artCover],
-          "datePublished": article.published_at || article.created_at || "2026-10-13T00:00:00.000Z",
-          "dateModified": article.updated_at || article.published_at || article.created_at || "2026-10-13T00:00:00.000Z",
-          "author": {
-            "@type": "Person",
-            "name": article.author || `Ban Biên Tập ${brandName}`
-          },
-          "publisher": {
-            "@type": "Organization",
-            "name": brandName,
-            "logo": {
-              "@type": "ImageObject",
-              "url": `${origin}/logo.webp`
-            }
-          },
-          "mainEntityOfPage": {
-            "@type": "WebPage",
-            "@id": `${origin}${canonicalNewsPath}`
-          }
-        },
-        {
-          "@context": "https://schema.org",
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            { "@type": "ListItem", "position": 1, "name": isViPath || isTinTucPath ? "Trang chủ" : "Home", "item": `${origin}${newsLangPrefix || '/'}` },
-            { "@type": "ListItem", "position": 2, "name": isViPath || isTinTucPath ? "Tin tức" : "News", "item": `${origin}${newsBaseRoute}` },
-            { "@type": "ListItem", "position": 3, "name": article.title, "item": `${origin}${canonicalNewsPath}` }
-          ]
-        }
-      ];
-
-      return { title, description, canonicalPath: canonicalNewsPath, ogImage: thumb, extraLdJson: newsSchema };
-    }
-    const isViNews = newsLangPrefix === '/vi' || isTinTucPath;
-    const title = isViNews
-      ? `Tin Tức Sản Phẩm Số & Sự Kiện Ưu Đãi Mới Nhất 2026 | ${brandName}`
-      : `Digital Goods News & Giftcode Events 2026 | ${brandName}`;
-    const description = isViNews
-      ? `Cập nhật tin tức sản phẩm số, phần mềm AI, giftcode và sự kiện ưu đãi mới nhất tại ${brandName}.`
-      : `Latest digital marketplace news, software launches, reward events, and verified giftcodes updated daily on ${brandName}.`;
-    const newsListSchema = [
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": isViNews ? "Trang chủ" : "Home", "item": `${origin}${newsLangPrefix || '/'}` },
-          { "@type": "ListItem", "position": 2, "name": isViNews ? "Tin tức" : "News", "item": `${origin}${newsBaseRoute}` }
-        ]
-      }
-    ];
-    return { title, description, canonicalPath: newsBaseRoute, ogImage: '/og-image.jpg', extraLdJson: newsListSchema };
-  }
-
-  if (
-    pathname === '/su-kien' ||
-    pathname.startsWith('/su-kien/') ||
-    pathname === '/events' ||
-    pathname.startsWith('/events/')
-  ) {
-    const title = `Sự Kiện Game & Lịch Khởi Tranh Mới Nhất 2026 | ${brandName}`;
-    const description = 'Tổng hợp sự kiện game mobile, giải đấu, lịch khởi tranh và quà tặng chính thức từ Fanpage, Group, Web game 2026.';
-    const eventsListSchema = [
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Sự Kiện Game", "item": `${origin}/su-kien` }
-        ]
-      }
-    ];
-    return { title, description, canonicalPath: '/su-kien', ogImage: '/og-image.jpg', extraLdJson: eventsListSchema };
-  }
-
   if (pathname === '/telegram' || pathname.startsWith('/telegram/')) {
-    const title = `Cộng Đồng Telegram & Nhận Giftcode Tự Động | ${brandName}`;
-    const description = `Tham gia nhóm Telegram ${brandName} để nhận Giftcode mới nhất, sự kiện hot và theo dõi mã quà tặng tự động.`;
+    const title = `Cộng Đồng Telegram & Hỗ Trợ Khách Hàng | ${brandName}`;
+    const description = `Tham gia kênh Telegram chính thức của ${brandName} để nhận thông báo đơn hàng, ưu đãi số và hỗ trợ nhanh 24/7.`;
     const telegramSchema = [
       {
         "@context": "https://schema.org",
@@ -206,28 +91,6 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       }
     ];
     return { title, description, canonicalPath: '/telegram', ogImage: '/og-image.jpg', extraLdJson: telegramSchema };
-  }
-
-  if (pathname === '/ma-hom-nay' || pathname.startsWith('/ma-hom-nay/')) {
-    const todayVNFormatted = new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(new Date());
-    const title = `Mã Giftcode Hôm Nay ${todayVNFormatted} — Tổng Hợp Code Ngày Mới Nhất | ${brandName}`;
-    const description = `Tổng hợp toàn bộ mã giftcode còn hạn phát hành và có hiệu lực hôm nay ${todayVNFormatted} của các tựa game hot tại Việt Nam. Cập nhật liên tục, kiểm tra thực tế, lấy mã nhanh trong ngày.`;
-    const todaySchema = [
-      {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Trang chủ", "item": `${origin}/` },
-          { "@type": "ListItem", "position": 2, "name": "Mã Hôm Nay", "item": `${origin}/ma-hom-nay` },
-        ],
-      },
-    ];
-    return { title, description, canonicalPath: '/ma-hom-nay', ogImage: '/og-image.jpg', extraLdJson: todaySchema };
   }
 
   if (
@@ -271,27 +134,17 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     }
 
     if (campaign) {
-      const gameName = campaign.game_name || 'Game Mobile';
-      const gameSlug = campaign.game_slug || '';
+      const gameName = campaign.game_name || brandName;
       const title = `🎁 Nhận Code: ${campaign.title} - ${gameName} | ${brandName}`;
       const description = campaign.description
         ? `${campaign.description} Nhận mã quà tặng độc quyền ${gameName} miễn phí tại ${brandName}.`
         : `Nhận ngay ${campaign.title} cho tựa game ${gameName}. Số lượng có hạn, kiểm tra điều kiện tài khoản và nhận mã tức thì!`;
 
       let rawImage = campaign.cover_image_url || campaign.game_icon_url || '';
-      if (!rawImage && gameSlug) {
-        const matchedGame = (fallbackGamesData as any[]).find(
-          (g) => g && (g.slug?.toLowerCase() === gameSlug.toLowerCase() || g.id?.toLowerCase() === gameSlug.toLowerCase())
-        );
-        if (matchedGame?.icon_url) {
-          rawImage = matchedGame.icon_url;
-        } else {
-          rawImage = `/game_icons/${gameSlug}.jpg`;
-        }
+      if (!rawImage || rawImage.startsWith('/game_icons/')) {
+        rawImage = '/og-image.jpg';
       }
-      if (!rawImage) rawImage = '/og-image.jpg';
-      const jpgImage = rawImage.replace(/\.webp$/i, '.jpg');
-      const iconUrl = jpgImage.startsWith('http') ? jpgImage : `${origin}${jpgImage.startsWith('/') ? jpgImage : `/${jpgImage}`}`;
+      const iconUrl = rawImage.startsWith('http') ? rawImage : `${origin}${rawImage.startsWith('/') ? rawImage : `/${rawImage}`}`;
 
       const giveawaySchema = [
         {
@@ -321,8 +174,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
 
       return { title, description, canonicalPath: `/giveaways/${campaign.id}`, ogImage: iconUrl, extraLdJson: giveawaySchema };
     }
-    const title = `Sự Kiện Giveaway Nhận Giftcode Game Miễn Phí 2026 | ${brandName}`;
-    const description = `Tham gia sự kiện giveaway nhận quà tân thủ, giftcode VIP độc quyền và thẻ game miễn phí mỗi ngày tại ${brandName}.`;
+    const title = `Vòng Quay May Mắn & Ưu Đãi Quà Tặng | ${brandName}`;
+    const description = `Tham gia Vòng Quay May Mắn và chương trình Giveaway nhận voucher, ưu đãi số độc quyền mỗi ngày tại ${brandName}.`;
     const giveawayListSchema = [
       {
         "@context": "https://schema.org",
@@ -339,7 +192,6 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
   if (pathname === '/store' || pathname.startsWith('/store/') || pathname === '/vi/store' || pathname.startsWith('/vi/store/')) {
     const isViStoreRoute = pathname === '/vi/store' || pathname.startsWith('/vi/store/');
     const storePrefix = isViStoreRoute ? '/vi' : '';
-    const gameSlugParam = (url.searchParams.get('game') || url.searchParams.get('g') || '').trim();
     const pkgIdParam = (url.searchParams.get('pkg') || url.searchParams.get('package') || url.searchParams.get('product') || url.searchParams.get('prod') || '').trim();
 
     let title = isViStoreRoute
@@ -351,7 +203,7 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     let canonical = `${storePrefix}/store`;
     let ogImage = '/og-image.jpg';
 
-    if (env.DB && (pkgIdParam || gameSlugParam)) {
+    if (env.DB && pkgIdParam) {
       try {
         let matchedPkg: any = null;
         if (pkgIdParam) {
@@ -367,23 +219,8 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
           description = isViStoreRoute
             ? `Mua ngay gói ${matchedPkg.title} ${gName} giá chỉ ${priceStr}${matchedPkg.discount_percent ? ` (giảm ${matchedPkg.discount_percent}%)` : ''}. Tình trạng: ${matchedPkg.stock_quantity > 0 ? 'Còn hàng' : 'Hết hàng'}. Nhận mã tự động 100% tại ${brandName}.`
             : `Buy ${matchedPkg.title} ${gName} for ${priceStr}${matchedPkg.discount_percent ? ` (${matchedPkg.discount_percent}% off)` : ''}. Status: ${matchedPkg.stock_quantity > 0 ? 'In Stock' : 'Out of Stock'}. Instant 0s delivery on ${brandName}.`;
-          canonical = `${storePrefix}/store?game=${encodeURIComponent(gameSlugParam || matchedPkg.game_slug || '')}&pkg=${encodeURIComponent(matchedPkg.id)}`;
-          ogImage = matchedPkg.game_icon_url || (matchedPkg.game_slug ? `/game_icons/${matchedPkg.game_slug}.webp` : '') || matchedPkg.cover_image_url || '/og-image.jpg';
-        } else if (gameSlugParam && isLegacyGamePortalEnabled(env)) {
-          const matchedGame = await env.DB.prepare(
-            'SELECT slug, name, icon_url FROM games WHERE slug = ? OR id = ? LIMIT 1'
-          ).bind(gameSlugParam, gameSlugParam).first<any>().catch(() => null);
-
-          if (matchedGame) {
-            title = isViStoreRoute
-              ? `Gói Nạp & Code VIP ${matchedGame.name} | ${brandName}`
-              : `Top-Up & VIP Codes ${matchedGame.name} | ${brandName}`;
-            description = isViStoreRoute
-              ? `Danh sách gói nạp, code VIP và mã quà tặng game ${matchedGame.name} chiết khấu tốt nhất. Nhận mã tự động 100% tại ${brandName}.`
-              : `Best deals on top-up packages, VIP codes, and gift cards for ${matchedGame.name} with instant 0s delivery on ${brandName}.`;
-            canonical = `${storePrefix}/store?game=${encodeURIComponent(matchedGame.slug)}`;
-            ogImage = matchedGame.icon_url || `/game_icons/${matchedGame.slug}.webp` || '/og-image.jpg';
-          }
+          canonical = `${storePrefix}/store?pkg=${encodeURIComponent(matchedPkg.id)}`;
+          ogImage = matchedPkg.cover_image_url || matchedPkg.game_icon_url || '/og-image.jpg';
         }
       } catch (e) {
         console.warn('[Edge Worker] Error resolving store package OG meta:', e);
@@ -1067,24 +904,6 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
       title: sellerMeta.title,
       description: sellerMeta.description,
       canonicalPath: `${sellerPrefix}/seller`,
-      ogImage: '/og-image.jpg',
-    };
-  }
-
-  if (pathname === '/vi/news' || pathname.startsWith('/vi/news/')) {
-    return {
-      title: `Tin Tức Sản Phẩm Số & Sự Kiện Ưu Đãi Mới Nhất 2026 | ${brandName}`,
-      description: `Cập nhật tin tức sản phẩm số, phần mềm AI, giftcode và sự kiện ưu đãi mới nhất tại ${brandName}.`,
-      canonicalPath: pathname.replace(/\/$/, '') || '/vi/news',
-      ogImage: '/og-image.jpg',
-    };
-  }
-
-  if (pathname === '/en/news' || pathname.startsWith('/en/news/')) {
-    return {
-      title: `Digital Goods News & Giftcode Events | ${brandName}`,
-      description: `Latest digital marketplace news, software launches, reward events, and verified giftcodes updated daily on ${brandName}.`,
-      canonicalPath: pathname.replace(/\/$/, '') || '/en/news',
       ogImage: '/og-image.jpg',
     };
   }

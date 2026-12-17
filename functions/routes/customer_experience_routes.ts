@@ -15,10 +15,6 @@ import * as missionsAiPendingApi from '../api/missions/ai/pending';
 import * as missionsAiReviewApi from '../api/missions/ai/review';
 import * as missionsAiKeysApi from '../api/missions/ai-keys';
 import * as missionsAuditLogsApi from '../api/missions/audit-logs';
-import * as newsIndexApi from '../api/news/index';
-import * as newsIdApi from '../api/news/[id]';
-import * as eventsIndexApi from '../api/events/index';
-import * as eventsIdApi from '../api/events/[id]';
 import * as apiKeysIndexApi from '../api/api-keys/index';
 import * as apiKeysIdApi from '../api/api-keys/[id]';
 import * as apiKeysSetPermissionsApi from '../api/api-keys/set-permissions';
@@ -56,6 +52,7 @@ import { methodNotAllowedText, type WorkerRouteContext } from './route_types';
 import {
   buildLegacyPortalGoneResponse,
   isLegacyGamePortalEnabled,
+  requireAuthBeforeLegacyGone,
 } from '../services/legacy_gate_service';
 
 /**
@@ -171,36 +168,21 @@ export async function handleCommunityAndEngagementRoutes(routeCtx: WorkerRouteCo
     return await missionsAuditLogsApi.onRequestGet(ctxAny);
   }
 
-  // 14. News Articles CRUD & Scheduling APIs
-  if (pathname === '/api/news') {
-    if (method === 'OPTIONS') return await newsIndexApi.onRequestOptions(ctxAny);
-    if (method === 'POST') return await newsIndexApi.onRequestPost(ctxAny);
-    return await newsIndexApi.onRequestGet(ctxAny);
+  // 14. Retired Legacy News Articles API (410 Gone; Auth-First 401 on writes)
+  if (pathname === '/api/news' || (pathname.startsWith('/api/news/') && pathname !== '/api/news')) {
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-API-Key, x-api-key' } });
+    if (method === 'GET' || method === 'HEAD') return buildLegacyPortalGoneResponse();
+    return await requireAuthBeforeLegacyGone(routeCtx.request, routeCtx.env, 'admin');
   }
 
-  if (pathname.startsWith('/api/news/') && pathname !== '/api/news') {
-    const newsId = pathname.replace('/api/news/', '').trim();
-    const customContext = { ...context, params: { id: newsId } } as any;
-    if (method === 'OPTIONS') return await newsIdApi.onRequestOptions(customContext);
-    if (method === 'PUT' || method === 'PATCH') return await newsIdApi.onRequestPut(customContext);
-    if (method === 'DELETE') return await newsIdApi.onRequestDelete(customContext);
-    return await newsIdApi.onRequestGet(customContext);
-  }
-
-  // 14.1. Game Events CRUD & Review APIs (Sự Kiện Game)
-  if (pathname === '/api/events') {
-    if (method === 'OPTIONS') return await eventsIndexApi.onRequestOptions(ctxAny);
-    if (method === 'POST') return await eventsIndexApi.onRequestPost(ctxAny);
-    return await eventsIndexApi.onRequestGet(ctxAny);
-  }
-
-  if (pathname.startsWith('/api/events/') && pathname !== '/api/events') {
-    const eventId = pathname.replace('/api/events/', '').trim();
-    const customContext = { ...context, params: { id: eventId } } as any;
-    if (method === 'OPTIONS') return await eventsIdApi.onRequestOptions(customContext);
-    if (method === 'PUT' || method === 'PATCH') return await eventsIdApi.onRequestPut(customContext);
-    if (method === 'DELETE') return await eventsIdApi.onRequestDelete(customContext);
-    return await eventsIdApi.onRequestGet(customContext);
+  // 14.1. Retired Legacy Game Events API (410 Gone; preserves /api/events/schedule handled in _worker.ts)
+  if (
+    pathname === '/api/events' ||
+    (pathname.startsWith('/api/events/') && pathname !== '/api/events' && pathname !== '/api/events/schedule')
+  ) {
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-API-Key, x-api-key' } });
+    if (method === 'GET' || method === 'HEAD') return buildLegacyPortalGoneResponse();
+    return await requireAuthBeforeLegacyGone(routeCtx.request, routeCtx.env, 'admin');
   }
 
   // 15. System API Keys & Permissions Management

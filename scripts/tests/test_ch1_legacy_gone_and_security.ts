@@ -113,11 +113,13 @@ async function main() {
       assert.equal(j.code, 'LEGACY_GAME_PORTAL_DISABLED', `Expected code on ${p}`);
     }
 
-    // Exempt commercial icon /game_icons/physical-default.webp returns 200; News route does NOT 410
+    // Exempt commercial icon /game_icons/physical-default.webp returns 200; Retired News & Events routes return 410 Gone
     const physRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/game_icons/physical-default.webp'), env, noopCtx);
     assert.equal(physRes.status, 200);
-    const newsRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/news/tin-tuc-moi'), env, noopCtx);
-    assert.notEqual(newsRes.status, 410);
+    for (const retiredPath of ['/news/tin-tuc-moi', '/vi/tin-tuc', '/en/news', '/events', '/su-kien', '/api/news', '/api/events']) {
+      const retiredRes = await worker.fetch(new Request(`https://universal-mall-shop.pages.dev${retiredPath}`), env, noopCtx);
+      assert.equal(retiredRes.status, 410, `Expected 410 Gone on ${retiredPath}, got ${retiredRes.status}`);
+    }
 
     // Active APPROVED commercial seller_products referencing /game_icons/<slug>.webp are exempted (200),
     // while unreferenced legacy game icons (/game_icons/genshin-impact.webp) still return 410.
@@ -164,7 +166,8 @@ async function main() {
     assert.equal(smXml.includes('/ma-hom-nay'), false);
     assert.equal(smXml.includes('/the-loai/'), false);
     assert.equal(smXml.includes('/store'), true);
-    assert.equal(smXml.includes('/news/'), true);
+    assert.equal(smXml.includes('/news/'), false);
+    assert.equal(smXml.includes('/su-kien'), false);
 
     // Sync & sync-lite return games: [], codes: []
     const syncLiteRes = await worker.fetch(new Request('https://universal-mall-shop.pages.dev/api/sync-lite?fresh=1'), env, noopCtx);

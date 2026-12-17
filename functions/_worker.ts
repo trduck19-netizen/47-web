@@ -2446,7 +2446,6 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/san-gia' ||
         pathname === '/en/san-gia/' ||
         pathname.startsWith('/gian-hang/') ||
-        pathname === '/en/news' ||
         pathname === '/en/store' ||
         pathname === '/en' ||
         (pathname.startsWith('/en/') &&
@@ -2458,6 +2457,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           !pathname.toLowerCase().startsWith('/en/seller-center/') &&
           !/\.[a-zA-Z0-9]+$/.test(pathname)) ||
         isExtraLangShellPath;
+
+      const legacyUiEarlyRes = handleLegacyUiCutover(pathname, request.method, env);
+      if (legacyUiEarlyRes) return legacyUiEarlyRes;
 
       if ((request.method === 'GET' || request.method === 'HEAD') && isDynamicShellPath) {
         const reqStart = performance.now();
@@ -2574,20 +2576,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         return Response.redirect(`${url.origin}/`, 301);
       }
 
-      const legacyUiRes = handleLegacyUiCutover(pathname, request.method, env);
-      if (legacyUiRes) return legacyUiRes;
-
-      // Luôn phục vụ tin tức, danh mục A-Z, chuyên mục thể loại, nhiệm vụ & sự kiện giveaway qua renderSeoHtml (Kèm Edge Cache TTL 3600s)
+      // Phục vụ nhiệm vụ & sự kiện giveaway thương mại qua renderSeoHtml (Kèm Edge Cache TTL 3600s)
       if ((request.method === 'GET' || request.method === 'HEAD') && (
-        pathname === '/news' ||
-        pathname.startsWith('/news/') ||
         pathname.startsWith('/giveaways/') ||
         pathname.startsWith('/giveaway/') ||
-        pathname.startsWith('/the-loai/') ||
-        pathname === '/the-loai' ||
-        pathname === '/danh-sach-game-a-z' ||
-        pathname === '/ma-hom-nay' ||
-        pathname.startsWith('/ma-hom-nay/') ||
         pathname === '/nhiem-vu' ||
         pathname.startsWith('/nhiem-vu/') ||
         pathname === '/missions' ||
@@ -2831,24 +2823,14 @@ async function renderSeoHtml(
 ): Promise<Response> {
   const origin = (env?.SITE_URL || 'https://universal-mall-shop.pages.dev').replace(/\/$/, '');
 
-  // 1.5. Phục vụ trực tiếp các trang tĩnh chuyên mục thể loại, nhiệm vụ và mục lục A-Z từ prerender
+  // 1.5. Phục vụ trực tiếp các trang tĩnh nhiệm vụ & cộng đồng từ prerender (nếu có)
   if (
-    pathname.startsWith('/the-loai') ||
-    pathname === '/danh-sach-game-a-z' ||
     pathname === '/nhiem-vu' ||
     pathname.startsWith('/nhiem-vu/') ||
     pathname === '/missions' ||
     pathname.startsWith('/missions/') ||
-    pathname === '/su-kien' ||
-    pathname.startsWith('/su-kien/') ||
-    pathname === '/events' ||
-    pathname.startsWith('/events/') ||
-    pathname === '/ma-hom-nay' ||
-    pathname.startsWith('/ma-hom-nay/') ||
     pathname === '/telegram' ||
-    pathname.startsWith('/telegram/') ||
-    pathname === '/news' ||
-    pathname === '/news/'
+    pathname.startsWith('/telegram/')
   ) {
     const cleanPath = pathname.replace(/\/$/, '');
     const assetUrl = new URL(`${cleanPath}.html`, request.url);
