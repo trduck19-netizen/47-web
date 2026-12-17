@@ -3939,13 +3939,13 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   {t('sellerApiKeys.tabDesc')}
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
                 <button
                   type="button"
                   data-testid="quick-create-copy-mcp-btn"
                   disabled={isQuickCreatingMcp}
                   onClick={handleQuickCreateAndCopyMcp}
-                  className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-foreground font-bold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 transition"
+                  className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-foreground font-bold text-xs inline-flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 transition"
                 >
                   {isQuickCreatingMcp ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -3967,7 +3967,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCreateKeyModal(true)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
+                  className="w-full sm:w-auto justify-center px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t('sellerApiKeysExt.customCreateKeyBtn')}</span>
@@ -4035,8 +4035,8 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               </div>
             </div>
 
-            {/* 3 Integration Method Tabs */}
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none border-b border-slate-200 dark:border-slate-800 pb-2.5">
+            {/* 3 Integration Method Tabs (flex-wrap prevents right-edge clipping on 390px mobile) */}
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2.5">
               {(
                 [
                   { id: 'mcp', label: t('sellerApiKeysExt.tabMcpJson'), icon: Terminal },
@@ -5152,12 +5152,12 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
             </pre>
           )}
 
-          <div className="relative flex items-center pt-1">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
             <input
               type="text"
               readOnly
               value={generatedRawKeyData?.rawKey || ''}
-              className="w-full font-mono text-xs px-3.5 py-2.5 pr-24 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:outline-none select-all"
+              className="flex-1 min-w-0 font-mono text-xs px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-bold focus:outline-none select-all"
             />
             <button
               type="button"
@@ -5170,7 +5170,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   setTimeout(() => setCopiedKey(false), 2500);
                 }
               }}
-              className="absolute right-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-xs flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              className="shrink-0 justify-center px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-xs inline-flex items-center gap-1.5 whitespace-nowrap disabled:opacity-40 cursor-pointer transition"
             >
               {copiedKey ? (
                 <>

@@ -82,6 +82,14 @@ runCheck('T4: Rule 10 RAM-only session key, unique crypto X-Device-Id, zero pine
   assert.equal(/localStorage\.setItem\([^)]*rawKey|sessionStorage\.setItem\([^)]*rawKey/i.test(src), false, 'Must NEVER store rawKey in web storage');
   assert.ok(src.includes('labelledBy="seller-create-api-key-title"'), 'Create Key modal must use AccessibleModalShell');
   assert.ok(src.includes('labelledBy="seller-raw-api-key-title"'), 'Show Raw Key modal must use AccessibleModalShell');
+  assert.ok(
+    src.includes('flex flex-wrap items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2.5'),
+    '3 integration method tabs must flex-wrap to prevent mobile 390px right-edge clipping'
+  );
+  assert.ok(
+    src.includes('flex flex-col sm:flex-row sm:items-center gap-2 pt-1'),
+    'Raw key display input and Copy Key button must use non-overlapping flex layout'
+  );
 });
 
 runCheck('T5: 6-language AI & API Connect parity, agentHitl compact keys & ALL_SELLER_TABS === 17', () => {
