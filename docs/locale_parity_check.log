@@ -67,11 +67,11 @@
   },
   "packsSummary": {
     "storefront": {
-      "referenceLeafCount": 1493,
+      "referenceLeafCount": 1531,
       "results": {
         "vi": {
           "ok": true,
-          "leafCount": 1493,
+          "leafCount": 1531,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -79,7 +79,7 @@
         },
         "en": {
           "ok": true,
-          "leafCount": 1493,
+          "leafCount": 1531,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -87,7 +87,7 @@
         },
         "zh": {
           "ok": true,
-          "leafCount": 1493,
+          "leafCount": 1531,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -95,7 +95,7 @@
         },
         "lo": {
           "ok": true,
-          "leafCount": 1493,
+          "leafCount": 1531,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -103,7 +103,7 @@
         },
         "th": {
           "ok": true,
-          "leafCount": 1493,
+          "leafCount": 1531,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -111,7 +111,7 @@
         },
         "ru": {
           "ok": true,
-          "leafCount": 1493,
+          "leafCount": 1531,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -120,11 +120,11 @@
       }
     },
     "seller": {
-      "referenceLeafCount": 1305,
+      "referenceLeafCount": 1379,
       "results": {
         "vi": {
           "ok": true,
-          "leafCount": 1305,
+          "leafCount": 1379,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -132,7 +132,7 @@
         },
         "en": {
           "ok": true,
-          "leafCount": 1305,
+          "leafCount": 1379,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -140,7 +140,7 @@
         },
         "zh": {
           "ok": true,
-          "leafCount": 1305,
+          "leafCount": 1379,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -148,7 +148,7 @@
         },
         "lo": {
           "ok": true,
-          "leafCount": 1305,
+          "leafCount": 1379,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -156,7 +156,7 @@
         },
         "th": {
           "ok": true,
-          "leafCount": 1305,
+          "leafCount": 1379,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -164,7 +164,7 @@
         },
         "ru": {
           "ok": true,
-          "leafCount": 1305,
+          "leafCount": 1379,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -384,9 +384,62 @@
         }
       }
     }
+  },
+  "backendTelegramBotSummary": {
+    "referenceLeafCount": 109,
+    "results": {
+      "vi": {
+        "ok": true,
+        "leafCount": 109,
+        "missingCount": 0,
+        "extraCount": 0,
+        "emptyCount": 0,
+        "placeholderMismatchCount": 0
+      },
+      "en": {
+        "ok": true,
+        "leafCount": 109,
+        "missingCount": 0,
+        "extraCount": 0,
+        "emptyCount": 0,
+        "placeholderMismatchCount": 0
+      },
+      "zh": {
+        "ok": true,
+        "leafCount": 109,
+        "missingCount": 0,
+        "extraCount": 0,
+        "emptyCount": 0,
+        "placeholderMismatchCount": 0
+      },
+      "lo": {
+        "ok": true,
+        "leafCount": 109,
+        "missingCount": 0,
+        "extraCount": 0,
+        "emptyCount": 0,
+        "placeholderMismatchCount": 0
+      },
+      "th": {
+        "ok": true,
+        "leafCount": 109,
+        "missingCount": 0,
+        "extraCount": 0,
+        "emptyCount": 0,
+        "placeholderMismatchCount": 0
+      },
+      "ru": {
+        "ok": true,
+        "leafCount": 109,
+        "missingCount": 0,
+        "extraCount": 0,
+        "emptyCount": 0,
+        "placeholderMismatchCount": 0
+      }
+    }
   }
 }
 
 ---
-VERIFIED_SHA=720630d2 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T15:16:43.204Z FINISHED_AT=2026-12-17T15:16:45.077Z
+VERIFIED_SHA=9ed88fb4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T18:33:27.244Z FINISHED_AT=2026-12-17T18:33:28.014Z
 LOCALE_PARITY_EXIT=0

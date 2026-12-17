@@ -1,0 +1,15 @@
+# Live PLAN-06 / PLAN-07 / PLAN-08 Production Endpoint Probes
+EXPECTED_SHA=9ed88fb4
+ORIGIN=https://universal-mall-shop.pages.dev
+TIMESTAMP_UTC=2026-12-17T18:40:52.758Z
+[PASS] GET /openapi/seller.json: status=200 openapi=3.1.0 paths=6 bytes=9317
+[PASS] GET /openapi/buyer.json: status=200 openapi=3.1.0 paths=5 bytes=7306
+[PASS] GET /llms.txt: status=200 linksSellerOpenApi=true linksBuyerOpenApi=true buildId=9ed88fb4
+[PASS] GET /.well-known/ucp: status=200 linksSellerOpenApi=true linksBuyerOpenApi=true buildId=9ed88fb4
+[PASS] GET /vi/san-pham-cam-ban: status=200 hasProductSchema=false buildId=9ed88fb4 titleLen=82
+[PASS] GET /api/sync-lite live product lookup: status=200 storeProducts=3 sampleId=sprod_1795767222488_bfar8
+[PASS] GET /vi/san-pham/sprod_1795767222488_bfar8: status=200 hasTitle=true productSchema=true offerSchema=true breadcrumb=true buildId=9ed88fb4 titleAscii="B? Giftcode Hi?p Kh?ch H?nh VIP ? 90 Core | Pine Universal Mall"
+[PASS] GET /en/product/sprod_1795767222488_bfar8: status=200 hasTitle=true productSchema=true offerSchema=true breadcrumb=true buildId=9ed88fb4 titleAscii="B? Giftcode Hi?p Kh?ch H?nh VIP ? 90 Core | Pine Universal Mall"
+PROBES_PASSED=8
+PROBES_FAILED=0
+LIVE_PLAN06_07_08_PROBES_EXIT=0

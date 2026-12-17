@@ -1,0 +1,52 @@
+=== ROUND 2 HEADLESS CHROME CDP VISUAL & INTERACTIVE QA (9ed88fb4) ===
+TIMESTAMP_UTC=2026-12-17T18:44:04.108Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+Note: chrome-devtools MCP is not connected in this session; running transparent Headless Chrome CDP fallback per GEMINI.md section 1.
+Scope Part A: Live production https://universal-mall-shop.pages.dev & admin-universal-mall.pages.dev (X-Build-Id: 9ed88fb4) for PLAN-08 public pages/modal/policy + PLAN-06 live MCP auth-gating & OpenAPI 3.1.0 endpoints.
+Scope Part B: Exact verified dist/ artifact (commit=9ed88fb4, digest=verified) on local preview + read-only fixture API for authenticated PLAN-06 Buyer/Seller, PLAN-07 Seller Telegram Bot, and PLAN-08 Seller Create Product Modal (zero live DB mutations; legacy test_vault demo accounts returned 401 on cleaned production D1; Pine Game Store strictly untouched).
+[PASS] partA_live_build_id_headers: shopStatus=200 shopBuild=9ed88fb4 adminStatus=200 adminBuild=9ed88fb4
+[PASS] partA_live_mcp_gate_and_openapi31: buyerMcp=401(-32001) sellerMcp=401(-32001) buyerOpenApi=3.1.0 sellerOpenApi=3.1.0
+[PASS] partA_plan08_product_vi_desktop_dark_no_sticky_overlap: pageMode=true dark=true stickyOverlapsInfo=false warranty=covered(Co bao hanh (24h)) trustCard=true buyBox=90-0=90(free=true) related=2 tabs=3 bottomRatio=1 overflow=0 broken=0 errs=0/0/0 shots=01_plan08_product_vi_desktop_dark_top.webp(73.7KB),02_plan08_product_vi_desktop_dark_bottom.webp(41KB),02b_plan08_product_vi_desktop_dark_related.webp(43.6KB)
+[PASS] partA_plan08_product_vi_desktop_light_and_f5: lightDarkFlag=false afterF5Path=/vi/san-pham/sprod_1795767222488_bfar8 afterF5Dark=false overflow=0 errs=0/0/0 shot=03_plan08_product_vi_desktop_light.webp(73.9KB)
+[PASS] partA_plan08_product_vi_mobile_light_and_dark: lineClamp2=true titleClipped=false titleH=54px mobileBar=true overflow=0/0 broken=0/0 errs=0/0/0 shots=04_plan08_product_vi_mobile_light.webp(41KB),05_plan08_product_vi_mobile_dark.webp(39.9KB)
+[PASS] partA_plan08_product_en_desktop_and_f5: lang=en reloadLang=en reloadPath=/product/sprod_1795767222488_bfar8 warranty=covered(Has Warranty (24h)) buyBox=90-0=90 overflow=0 errs=0/0/0 shot=06_plan08_product_en_desktop_light.webp(73.4KB)
+[PASS] partA_plan08_product_en_mobile_dark: lang=en dark=true lineClamp2=true overflow=0 broken=0 errs=0/0/0 shot=07_plan08_product_en_mobile_dark.webp(39.3KB)
+[PASS] partA_plan08_product_modal_pkg_mode: modalMode=true pageMode=false warranty=covered buyBox=90-0=90 overflow=0 errs=0/0/0 shot=08_plan08_product_modal_desktop_light.webp(53.1KB)
+[PASS] partA_plan08_prohibited_policy_not_hijacked: path=/vi/dieu-khoan#san-pham-cam-ban h1="Dieu Khoan Su Dung Dich Vu" prohibitedAnchor=true salesPage=false overflow=0 broken=0 errs=0/0/0 shot=09_plan08_prohibited_policy_vi_desktop_light.webp(88.4KB)
+[PASS] partB_plan06_buyer_mcp_desktop_light: openModals=0 createBtn=true pingBtn=true ping="MCP OK (6ms)" pingOk=true overlaps=0 overflow=0 errs=0/0/0 shot=10_plan06_buyer_mcp_desktop_light.webp(73.5KB)
+[PASS] partB_plan06_buyer_mcp_mobile_dark: openModals=0 dark=true overlaps=0 clipped=false overflow=0 errs=0/0/0 shot=11_plan06_buyer_mcp_mobile_dark.webp(33.7KB)
+[PASS] partB_plan06_seller_apikeys_desktop_light: tabs=3 flexWrap=true ping="MCP OK (4ms)" pingOk=true overlaps=0 overflow=0 errs=0/0/0 shot=12_plan06_seller_apikeys_desktop_light.webp(61.6KB)
+[PASS] partB_plan06_seller_webhooks_desktop_dark_no_zero_leak: whCard=true strayZero=0 logHttp200=true dark=true overlaps=0 overflow=0 errs=0/0/0 shot=13_plan06_seller_webhooks_desktop_dark.webp(63.5KB)
+[PASS] partB_plan06_seller_apikeys_mobile_light_no_clipping: tabs=3 clipped=0 overlaps=0 overflow=0 errs=0/0/0 shot=14_plan06_seller_apikeys_mobile_light.webp(30.7KB)
+[PASS] partB_plan07_seller_tgbot_desktop_light_no_zero_leak: langs=[en,vi,zh,th,lo,ru] modes=[HYBRID_CHAT_FIRST,CHAT_ONLY,MINI_APP_ONLY] strayZero=0 overlaps=0 overflow=0 errs=0/0/0 shot=15_plan07_seller_tgbot_desktop_light.webp(99.2KB)
+[PASS] partB_plan07_seller_tgbot_mobile_dark: dark=true clipped=false overflow=0 errs=0/0/0 shot=16_plan07_seller_tgbot_mobile_dark.webp(37KB)
+[PASS] partB_plan08_seller_create_modal_desktop: defaultFulfillment=AUTO_VAULT codesInput=true usageGuide=true wNo=true/true wYes=true/true overflow=0 errs=0/0/0 shots=17a_plan08_seller_create_usage_guide_desktop_light.webp(36.2KB),17b_plan08_seller_create_codes_desktop_light.webp(50.3KB),18_plan08_seller_create_warranty_desktop_dark.webp(40.1KB)
+[PASS] partB_plan08_seller_create_modal_mobile_light: open=true codesBox=true overflow=0 dlgOverflow=0 errs=0/0/0 shot=19_plan08_seller_create_modal_mobile_light.webp(28.4KB)
+--- SUMMARY ---
+CHECKS_PASSED=18/18
+CHECKS_FAILED=0
+SCREENSHOTS_WEBP=21
+ALL_WEBP_UNDER_350KB=true (max=99.2KB)
+SHOT: 01_plan08_product_vi_desktop_dark_top.webp (73.7KB, q=82, <=350KB:true)
+SHOT: 02_plan08_product_vi_desktop_dark_bottom.webp (41KB, q=82, <=350KB:true)
+SHOT: 02b_plan08_product_vi_desktop_dark_related.webp (43.6KB, q=82, <=350KB:true)
+SHOT: 03_plan08_product_vi_desktop_light.webp (73.9KB, q=82, <=350KB:true)
+SHOT: 04_plan08_product_vi_mobile_light.webp (41KB, q=82, <=350KB:true)
+SHOT: 05_plan08_product_vi_mobile_dark.webp (39.9KB, q=82, <=350KB:true)
+SHOT: 06_plan08_product_en_desktop_light.webp (73.4KB, q=82, <=350KB:true)
+SHOT: 07_plan08_product_en_mobile_dark.webp (39.3KB, q=82, <=350KB:true)
+SHOT: 08_plan08_product_modal_desktop_light.webp (53.1KB, q=82, <=350KB:true)
+SHOT: 09_plan08_prohibited_policy_vi_desktop_light.webp (88.4KB, q=82, <=350KB:true)
+SHOT: 10_plan06_buyer_mcp_desktop_light.webp (73.5KB, q=82, <=350KB:true)
+SHOT: 11_plan06_buyer_mcp_mobile_dark.webp (33.7KB, q=82, <=350KB:true)
+SHOT: 12_plan06_seller_apikeys_desktop_light.webp (61.6KB, q=82, <=350KB:true)
+SHOT: 13_plan06_seller_webhooks_desktop_dark.webp (63.5KB, q=82, <=350KB:true)
+SHOT: 14_plan06_seller_apikeys_mobile_light.webp (30.7KB, q=82, <=350KB:true)
+SHOT: 15_plan07_seller_tgbot_desktop_light.webp (99.2KB, q=82, <=350KB:true)
+SHOT: 16_plan07_seller_tgbot_mobile_dark.webp (37KB, q=82, <=350KB:true)
+SHOT: 17a_plan08_seller_create_usage_guide_desktop_light.webp (36.2KB, q=82, <=350KB:true)
+SHOT: 17b_plan08_seller_create_codes_desktop_light.webp (50.3KB, q=82, <=350KB:true)
+SHOT: 18_plan08_seller_create_warranty_desktop_dark.webp (40.1KB, q=82, <=350KB:true)
+SHOT: 19_plan08_seller_create_modal_mobile_light.webp (28.4KB, q=82, <=350KB:true)
+CDP_VISUAL_QA_EXIT=0

@@ -25,9 +25,9 @@
 | **`PLAN-03`** | **Phase 10C Cloudflare Paid Infrastructure Bindings (`Workers Paid`, `R2`, `Vectorize`, `AI`, `Queues`)** | `[ ] PAUSED — Pending explicit Billing approval (Rule 15)` | Requires explicit user confirmation of paid Cloudflare Billing (**Rule 15**) | Per item |
 | **`PLAN-04`** | **Storefront Button/Shortcut Deduplication & "Order History" Redesign (6 Languages)** | `[x] COMPLETED` | Shipped across `fb5c540d` -> `c18ce547` -> `8b57cfb8` -> `720630d2` + Suite `#126` (`127/127` PASS, live deployed & verified) | `25-40 mins` *(3 Waves)* |
 | **`PLAN-05`** | **Seller Portal "AI & API Connect" 4-Tier UX, 1-Tap Copy MCP & Gemini `[P1-3]` `ABA_PAYWAY` Currency Guard** | `[x] COMPLETED` | Shipped together in `fb5c540d` -> `8b57cfb8` -> `720630d2` + Suite `#127` & Suite `#116` (`127/127` PASS, live deployed & verified) | `20-30 mins` |
-| **`PLAN-06`** | **MCP `2025-03-26` Power-Ups, HITL Write Guards, Static OpenAPI 3.1 & Hardened Outbound Event Webhooks** | `[x] COMPLETED` | Shipped in `149292ab` + `d207612c` + `9ed88fb4` (Migration `0113`, live `build_id=9ed88fb4`) | `45-75 mins` *(4 Waves)* |
-| **`PLAN-07`** | **Seller Telegram Bot Traditional In-Chat Direct Checkout & 6-Language Support (`vi, en, zh, th, lo, ru`)** | `[x] COMPLETED` | Shipped in `149292ab` + `2cb324ee` + `f2a7a905` + `9ed88fb4` (Migration `0114`, live `build_id=9ed88fb4`) | `50-80 mins` *(4 Waves)* |
-| **`PLAN-08`** | **Dedicated SEO Product Sales Page (`/san-pham/:id`), Seller Content/Warranty Controls & Default `AUTO_VAULT` Codes** | `[x] COMPLETED` | Shipped in `149292ab` + `d07d5e2e` + `f2a7a905` + `27434b0b` + `9ed88fb4` (Migration `0115`, live `build_id=9ed88fb4`) | `60-90 mins` *(4 Waves)* |
+| **`PLAN-06`** | **MCP `2025-03-26` Power-Ups, HITL Write Guards, Static OpenAPI 3.1 & Hardened Outbound Event Webhooks** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `d207612c` + `9ed88fb4` (Migration `0113`, Suite `#128`, `130/130` PASS, live `build_id=9ed88fb4`) | `45-75 mins` *(4 Waves)* |
+| **`PLAN-07`** | **Seller Telegram Bot Traditional In-Chat Direct Checkout & 6-Language Support (`vi, en, zh, th, lo, ru`)** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `2cb324ee` + `f2a7a905` + `9ed88fb4` (Migration `0114`, Suite `#129`, `130/130` PASS, live `build_id=9ed88fb4`) | `50-80 mins` *(4 Waves)* |
+| **`PLAN-08`** | **Dedicated SEO Product Sales Page (`/san-pham/:id`), Seller Content/Warranty Controls & Default `AUTO_VAULT` Codes** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `d07d5e2e` + `f2a7a905` + `27434b0b` + `9ed88fb4` (Migration `0115`, Suite `#130`, `130/130` PASS, live `build_id=9ed88fb4`) | `60-90 mins` *(4 Waves)* |
 | **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution)** | `[ ] READY_TO_RUN` | Covers all 9 layers (`HEAD=9ed88fb4`, incl. `PLAN-04..08` & Migrations `0113..0115`); full spec at `docs/plans/plan_09_full_codebase_9layer_audit_and_fix.md` | `45-75 mins` *(4 Phases)* |
 
 ---
@@ -133,7 +133,7 @@
 
 ## 6. Details for `PLAN-06`, `PLAN-07` & `PLAN-08`: MCP/Webhooks, Telegram Bot 6-Lang Direct Checkout & Dedicated Product Sales Page (`[x] COMPLETED`)
 
-- **Status:** `[x] COMPLETED` *(Shipped in `149292ab` -> `d207612c` -> `2cb324ee` -> `d07d5e2e` -> `f2a7a905` -> `27434b0b` -> `9ed88fb4`, Migrations `0113..0115`, live verified at `build_id=9ed88fb4`)*
+- **Status:** `[x] COMPLETED (9ed88fb4)` *(Shipped in `149292ab` -> `d207612c` -> `2cb324ee` -> `d07d5e2e` -> `f2a7a905` -> `27434b0b` -> `9ed88fb4`, Migrations `0113`–`0115` [`115/115`], Suites `#128`–`#130` [`130/130` PASS], `21/21` WebP `VISUAL_INSPECTION: PASS`, live verified at `build_id=9ed88fb4`, report [`docs/report_plan06_plan07_plan08_unified_18_12.md`](report_plan06_plan07_plan08_unified_18_12.md))*
 - **Summary:** Delivered `PLAN-06` (MCP `2025-03-26`, HITL write tools, static `public/openapi/*.json`, hardened Outbound Event Webhooks — Migration `0113`), `PLAN-07` (6-language Seller Telegram Bot dictionaries + traditional in-chat checkout wizard & Universal QR delivery — Migration `0114`), and `PLAN-08` (Dedicated `/san-pham/:id` SEO Product Page, Seller-controlled honest warranty/content + default `AUTO_VAULT` initial codes — Migration `0115`).
 
 ---
