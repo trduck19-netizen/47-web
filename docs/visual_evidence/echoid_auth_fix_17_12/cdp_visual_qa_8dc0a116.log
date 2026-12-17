@@ -1,0 +1,19 @@
+=== HEADLESS CHROME CDP VERIFY ECHOID FIX (8dc0a116) — 2026-12-17T12:46:00.755Z ===
+Method: Headless Chrome DevTools Protocol (documented fallback per GEMINI.md section 1 because Chrome DevTools MCP is not connected)
+[PASS] Storefront /vi/dang-nhap Desktop Dark [WebP <= 350 KB] — shot=sf_vi_desktop_dark.webp (34.3 KB)
+[PASS] Storefront /vi/dang-nhap Desktop Dark — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=["rgba(255, 255, 255, 0.82)","rgba(255, 255, 255, 0.82)","rgba(255, 255, 255, 0.82)"] navCount=4 privacy=/vi/bao-mat overflow=0/0 brokenImgs=0 wordBreak=n/a videoReady=4 errs=0/0/0
+[PASS] Storefront /vi/dang-nhap Desktop Light [WebP <= 350 KB] — shot=sf_vi_desktop_light.webp (34.6 KB)
+[PASS] Storefront /vi/dang-nhap Desktop Light — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=["rgba(255, 255, 255, 0.82)","rgba(255, 255, 255, 0.82)","rgba(255, 255, 255, 0.82)"] navCount=4 privacy=/vi/bao-mat overflow=0/0 brokenImgs=0 wordBreak=n/a videoReady=4 errs=0/0/0
+[PASS] Storefront /en/login Desktop Dark [WebP <= 350 KB] — shot=sf_en_desktop_dark.webp (32.8 KB)
+[PASS] Storefront /en/login Desktop Dark — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=["rgba(255, 255, 255, 0.82)","rgba(255, 255, 255, 0.82)","rgba(255, 255, 255, 0.82)"] navCount=4 privacy=/bao-mat overflow=0/0 brokenImgs=0 wordBreak=n/a videoReady=4 errs=0/0/0
+[PASS] Storefront /vi/dang-nhap Mobile Dark [WebP <= 350 KB] — shot=sf_vi_mobile_dark.webp (17.6 KB)
+[PASS] Storefront /vi/dang-nhap Mobile Dark — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=[] navCount=0 privacy=/vi/bao-mat overflow=0/0 brokenImgs=0 wordBreak=n/a videoReady=4 errs=0/0/0
+[PASS] Admin /admin Desktop Dark [WebP <= 350 KB] — shot=admin_desktop_dark.webp (38 KB)
+[PASS] Admin /admin Desktop Dark — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=[] navCount=2 privacy=/bao-mat overflow=0/0 brokenImgs=0 wordBreak=normal videoReady=4 errs=0/0/0
+[PASS] Admin /admin Desktop Light [WebP <= 350 KB] — shot=admin_desktop_light.webp (38.1 KB)
+[PASS] Admin /admin Desktop Light — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=[] navCount=2 privacy=/bao-mat overflow=0/0 brokenImgs=0 wordBreak=normal videoReady=4 errs=0/0/0
+[PASS] Admin /admin Mobile Dark [WebP <= 350 KB] — shot=admin_mobile_dark.webp (19.9 KB)
+[PASS] Admin /admin Mobile Dark — headerBg=rgba(0, 0, 0, 0) border=0px brandColor=rgb(255, 255, 255) navLinkColors=[] navCount=0 privacy=/bao-mat overflow=0/0 brokenImgs=0 wordBreak=normal videoReady=4 errs=0/0/0
+[PASS] Admin /admin Mobile F5 Reload Persistence — headerBg=rgba(0, 0, 0, 0) overflow=0/0 errs=0/0
+SCREENSHOTS_JSON=[{"name":"sf_vi_desktop_dark.webp","bytes":35162,"kb":34.3},{"name":"sf_vi_desktop_light.webp","bytes":35380,"kb":34.6},{"name":"sf_en_desktop_dark.webp","bytes":33624,"kb":32.8},{"name":"sf_vi_mobile_dark.webp","bytes":17980,"kb":17.6},{"name":"admin_desktop_dark.webp","bytes":38946,"kb":38},{"name":"admin_desktop_light.webp","bytes":39028,"kb":38.1},{"name":"admin_mobile_dark.webp","bytes":20392,"kb":19.9}]
+=== SUMMARY: passed=15 failed=0 total=15 ===

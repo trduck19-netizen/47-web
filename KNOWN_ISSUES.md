@@ -37,7 +37,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-452 -> ISSUE-434)
+## 2. RECENT ACTIVE ISSUES (ISSUE-453 -> ISSUE-434)
+
+### ISSUE-453: Post-Release Audit of `0a34f805` (`86c8061b` -> `8dc0a116`, Entry 628, Suites `#124`–`#125`) — Defeat `html.light header a:first-child` & `--header-bg` Bleed on ECHOID Login, Grid Track `minmax(0, 1fr)` Mobile Overflow, `/bao-mat` Route & Gitignore-Aware Secret-Safe `check-no-vietnamese.mjs` (2026-12-17)
+- **Root Cause & Mandatory Guardrails**:
+  1. *Global `header` / `html.light header a:first-child` CSS bleed & implicit CSS Grid width (`cinematicAuth.css`, `src/index.css:691-817`, `AdminLoginGuard.tsx`)*: Any fullscreen dark `<header>` on Universal Mall inherits `--header-bg: rgba(255,255,255,0.95)` whenever `<meta name="color-scheme" content="light">` exists in `<head>` (even in Dark Mode!) and `html.light header a:first-child { color: #0F172A }` matches descendant `<a>` links inside `<nav>` too. Always reset `background: transparent; backdrop-filter: none; border-bottom: 0; height: auto;` on `.cinematic-auth-shell header.cinematic-auth-nav`, lock high-specificity color rules for both `a.cinematic-auth-brand` AND `.cinematic-auth-nav-link`, add `grid-template-columns: minmax(0, 1fr)` on `.cinematic-auth-shell` so `white-space: nowrap` brand names never push mobile grids past `390px`, override `.font-mono` mobile `word-break: break-all` with `wordBreak: 'normal'`, and link privacy footers to `/bao-mat` (not non-existent `/chinh-sach-bao-mat`).
+  2. *Never scan `.gitignore`-excluded secret/scratch files in repo guards (`scripts/check-no-vietnamese.mjs`)*: Repo-wide guards invoked by `pre-commit-guard.mjs` MUST enumerate git-visible files (`git ls-files --cached --others --exclude-standard -z`) and hard-skip `scratch/`, `.cf/`, `*.secret`, `.env*`, and `.test_vault.*.json` so local developer credentials never block commits or get echoed to stdout (Rule 10).
 
 ### ISSUE-452: 4-Wave Legacy Game News & Giftcode Removal (`4a5faa09`, Entry 626, Suite `#123`) — Seal D1 `wcg_admin_giveaways_v4='[]'` After Worker Deploy, `EXEMPT_COMMERCIAL_ICON_SLUGS` & Preserve `/api/events/schedule` (2026-12-17)
 - **Root Cause & Mandatory Guardrails**:

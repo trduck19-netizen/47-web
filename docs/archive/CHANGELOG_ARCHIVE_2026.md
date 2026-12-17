@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #607)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #608)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -26,6 +26,7 @@
 | **Release `#605` (`43a58c65`)** | Dec 16, 2026 | Deep visual & functional audit remediation (11 verified fixes: unified `pine_auth_token`, buyer R2 download button, `REMOTE_MCP_TRIAL` + 15 MB preview uploads, SePay `platform-saas` Kill Switch exemption, HITL approval UI, 6-language home `<h1>`, `103/103` suites). |
 | **Release `#606` (`3aff5cee`)** | Dec 16, 2026 | Full-site 6-language translation (`en, zh, th, vi, lo, ru`) via 6 lazy-loaded domain locale packs (`+8,630` keys x 6 = `51,780` translations keeping `th-*.js < 650 KiB`), 6-language Edge SSR/503/429/Seller/Admin unlock, `i18n-baseline` ratcheted `3,277 -> 0` (`201/201` UI files clean), TSC ratcheted `1,311 -> 1,224`, `104/104` suites. |
 | **Release `#607` (`8d4a77be`)** | Dec 16, 2026 | Post-audit security & UI hardening: constant-time Edge RAM secret verification for SePay Platform SaaS webhook, `X402_DIRECT` `eth_chainId` / seller payee / replay lock, Admin Dashboard legacy archive drawer, 7 UI/glyph fixes, `dist/_worker.js` minified `8.41 -> 6.99 MiB`, `105/105` suites, and GitHub Actions Linux CI unlock. |
+| **Release `#608` (`7ac4206b`)** | Dec 16, 2026 | Serverless `$0` Dual-Mode Discord Sales Bot (`PLATFORM_SHARED` + `/link-shop` & `BYO_BOT` native Web Crypto `Ed25519`), Migration D1 `0106` (`106/106`), 24h SLA in-Discord warranty, Tier-0 scope `SELLER_DISCORD_BOT_MANAGE`, 6-language lazy packs, `106/106` suites (`docs/bao_cao_bot_ban_hang_discord_2_che_do_16_12.md`). |
 
 ---
 

@@ -3,45 +3,45 @@
 > node scripts/check-lean-budgets.cjs
 
 ================================================================================
-🛡️  LEAN GUARD SCANNER — HE THONG GIAM SAT NGAN SACH KICH THUOC DU AN
-   Che do kiem tra: [ALL] | Thu muc goc: <REPO_ROOT>
+🛡️  LEAN GUARD SCANNER — PROJECT ASSET & BUNDLE BUDGET MONITOR
+   Mode: [ALL] | Root: <REPO_ROOT>
 ================================================================================
 
-🔍 [STAGE: PRE-BUILD] Dang quet tai nguyen Media & Du lieu tinh...
-   📁 Kho anh Game Icons (commercial/exempt): 7 files, dung luong: 0.08 MB
-   ✅ [Check 1 PASS] Kho anh game_icons dat chuan ngan sach (< 1.00 MB).
-   ✅ [Check 2 PASS] Khong co anh trung lap phan mo rong (Zero extension collisions).
-   ✅ [Check 3 PASS] 100% icon game dat chuan dung luong (<= 200 KB).
-   ✅ [Check 4 PASS] Tat ca 20 anh trong public/ deu nam trong ngan sach cho phep.
-   ✅ [Check 5 PASS] Khong co tep du lieu tinh nang trai phep trong src/data/.
+🔍 [STAGE: PRE-BUILD] Scanning Media assets & static data...
+   📁 Game Icons library (commercial/exempt): 7 files, size: 0.08 MB
+   ✅ [Check 1 PASS] game_icons directory is within budget (< 1.00 MB).
+   ✅ [Check 2 PASS] Zero duplicate extension collisions.
+   ✅ [Check 3 PASS] 100% of game icons are within size budget (<= 200 KB).
+   ✅ [Check 4 PASS] All 20 images in public/ are within budget.
+   ✅ [Check 5 PASS] No unapproved heavy static data files in src/data/.
 
-🔍 [STAGE: POST-BUILD] Dang quet dau ra Vite & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] Chunk AdminApp (227.72 KB | AdminApp-DgSre_fo.js | 233188 B | margin=372.28 KiB / 381212 B) duy tri muc toi uu (< 600 KB).
-   ✅ [Check 6.2 PASS] Tat ca cac component chunks khac deu nam trong ngan sach (< 650 KB).
+🔍 [STAGE: POST-BUILD] Scanning Vite output & Cloudflare Edge Worker bundle...
+   ✅ [Check 6.1 PASS] AdminApp chunk (223.93 KB | AdminApp-Bbiz9gxp.js | 229309 B | margin=376.07 KiB / 385091 B) is within optimal budget (< 600 KB).
+   ✅ [Check 6.2 PASS] All other component chunks are within budget (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-Bh-UIWG0.js | 199493 B | 194.82 KiB | sha256=19caf0a97ce0851f0ec4a583b259d03d532fb8560605391a7d073a184ddaeaa5
-      - AdminApp: AdminApp-DgSre_fo.js | 233188 B | 227.72 KiB | sha256=bce34a308f57968a5365f2fb1957ef12aa32fe4a9e5391b2c98aa8a26e5b2693
+      - index: index-F53V6DGy.js | 192698 B | 188.18 KiB | sha256=4f053bed4894d34db81cf37f586a43a8da72d187a0178d7568300f033a1590ca
+      - AdminApp: AdminApp-Bbiz9gxp.js | 229309 B | 223.93 KiB | sha256=1e0d4dab5a06fd1b13beafa7048c6ff59336660e633d4fd4e1f30788fff6adaa
       - locale-vi: locale-vi-0-LEdpnc.js | 330667 B | 322.92 KiB | sha256=eafc50fccda85d99194dfc2f06ddd3be9c57f99320b7c4635a02044b58016f08
-      - locale-en: locale-en-Br1jsZA4.js | 277044 B | 270.55 KiB | sha256=dae4c872ea8ba03a7bc4b87f5fc59abd421755a279b465e7c395fa4da6daa61a
-      - zh: zh-BxefkIvB.js | 273984 B | 267.56 KiB | sha256=626c6d09621194c95de490326e0a6761df706fe4649b516f8fefa8f2803ef474
-      - lo: lo-DEN-Zar3.js | 545800 B | 533.01 KiB | sha256=71cc947c0aa047bbdc9bd3c2c0f2d0881b006dd255fd42a0c9870e8c87ab7b97
-      - th: th-Dr8KicUT.js | 567924 B | 554.61 KiB | sha256=03f33ed727abda3058a13b2353d6ff43a5a2a5fc00ebbdcc9e0fe9692ac3b567
-      - ru: ru-CH3HgqsV.js | 468577 B | 457.59 KiB | sha256=4b572c0aa7675a2b5630e2a3d213c542d276827af35af1a1aabfa1a3c304ccb6
-   ⚡ Edge Worker Bundle (dist/_worker.js): 6.10 MiB (6395031 B | delta=-1183.50 KB)
-   ✅ [Check 7 PASS] Edge Worker Bundle (6.10 MiB) dat chuan tinh gon toi uu (canh bao > 8.20 MiB, tran 10.00 MB).
-   📦 Tong dung luong thu muc phan phoi dist/: 21.18 MB
-   ✅ [Check 8 PASS] Thu muc dist/ (21.18 MB) dat chuan phan phoi toi uu (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-DgSre_fo.js","adminAppBytes":233188,"adminAppKiB":227.72,"adminAppMarginBytes":381212,"adminAppMarginKiB":372.28,"adminAppSha256":"bce34a308f57968a5365f2fb1957ef12aa32fe4a9e5391b2c98aa8a26e5b2693","workerBytes":6395031,"workerMiB":6.1,"workerSha256":"88397b9e91e6656eb5ecc6f3b64599ccb8a5d421bae41a34c26c166d5e5e202f","distFileCount":237,"distBytes":22208667,"distMiB":21.18,"trackedChunks":{"index":{"name":"index-Bh-UIWG0.js","bytes":199493,"kib":194.82,"sha256":"19caf0a97ce0851f0ec4a583b259d03d532fb8560605391a7d073a184ddaeaa5"},"AdminApp":{"name":"AdminApp-DgSre_fo.js","bytes":233188,"kib":227.72,"sha256":"bce34a308f57968a5365f2fb1957ef12aa32fe4a9e5391b2c98aa8a26e5b2693"},"locale-vi":{"name":"locale-vi-0-LEdpnc.js","bytes":330667,"kib":322.92,"sha256":"eafc50fccda85d99194dfc2f06ddd3be9c57f99320b7c4635a02044b58016f08"},"locale-en":{"name":"locale-en-Br1jsZA4.js","bytes":277044,"kib":270.55,"sha256":"dae4c872ea8ba03a7bc4b87f5fc59abd421755a279b465e7c395fa4da6daa61a"},"zh":{"name":"zh-BxefkIvB.js","bytes":273984,"kib":267.56,"sha256":"626c6d09621194c95de490326e0a6761df706fe4649b516f8fefa8f2803ef474"},"lo":{"name":"lo-DEN-Zar3.js","bytes":545800,"kib":533.01,"sha256":"71cc947c0aa047bbdc9bd3c2c0f2d0881b006dd255fd42a0c9870e8c87ab7b97"},"th":{"name":"th-Dr8KicUT.js","bytes":567924,"kib":554.61,"sha256":"03f33ed727abda3058a13b2353d6ff43a5a2a5fc00ebbdcc9e0fe9692ac3b567"},"ru":{"name":"ru-CH3HgqsV.js","bytes":468577,"kib":457.59,"sha256":"4b572c0aa7675a2b5630e2a3d213c542d276827af35af1a1aabfa1a3c304ccb6"}}}
+      - locale-en: locale-en-B9E42a5h.js | 277050 B | 270.56 KiB | sha256=21f4a252901341c1613cb56b39352f231187cb80ab89f8ec3c0f9cd211ccfe11
+      - zh: zh-VoVP7Tds.js | 273992 B | 267.57 KiB | sha256=8bba10ea6ed4b30aaeeddbfd3085fc85fcb0b9c1617106cbb4be3be315437431
+      - lo: lo-Dd9QK1fk.js | 545806 B | 533.01 KiB | sha256=8f7c1f6e2d66c102f352d7c3b895800d36a443afc5de27a79b5737b4e83156d9
+      - th: th-IUimHjel.js | 567931 B | 554.62 KiB | sha256=0ef3ea5ec45b9b2bc4006194f352708a1d1ceb07423fbfeae26aef8c9f4ba759
+      - ru: ru-CUTBpXuG.js | 468582 B | 457.60 KiB | sha256=dca8fe81a39110d1e952f972ea947c736a19148bce6be7d488d6a0158d86a69a
+   ⚡ Edge Worker Bundle (dist/_worker.js): 5.83 MiB (6112498 B | delta=-275.91 KB)
+   ✅ [Check 7 PASS] Edge Worker Bundle (5.83 MiB) is within lean target (warn > 8.20 MiB, hard cap 10.00 MB).
+   📦 Total dist/ distribution bundle size: 20.97 MB
+   ✅ [Check 8 PASS] dist/ directory (20.97 MB) is within optimal distribution budget (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-Bbiz9gxp.js","adminAppBytes":229309,"adminAppKiB":223.93,"adminAppMarginBytes":385091,"adminAppMarginKiB":376.07,"adminAppSha256":"1e0d4dab5a06fd1b13beafa7048c6ff59336660e633d4fd4e1f30788fff6adaa","workerBytes":6112498,"workerMiB":5.83,"workerSha256":"14d8c97c4513c00e69e35999d757145f1c7a3b1eda7aa9eb65bf9251c3025574","distFileCount":246,"distBytes":21992412,"distMiB":20.97,"trackedChunks":{"index":{"name":"index-F53V6DGy.js","bytes":192698,"kib":188.18,"sha256":"4f053bed4894d34db81cf37f586a43a8da72d187a0178d7568300f033a1590ca"},"AdminApp":{"name":"AdminApp-Bbiz9gxp.js","bytes":229309,"kib":223.93,"sha256":"1e0d4dab5a06fd1b13beafa7048c6ff59336660e633d4fd4e1f30788fff6adaa"},"locale-vi":{"name":"locale-vi-0-LEdpnc.js","bytes":330667,"kib":322.92,"sha256":"eafc50fccda85d99194dfc2f06ddd3be9c57f99320b7c4635a02044b58016f08"},"locale-en":{"name":"locale-en-B9E42a5h.js","bytes":277050,"kib":270.56,"sha256":"21f4a252901341c1613cb56b39352f231187cb80ab89f8ec3c0f9cd211ccfe11"},"zh":{"name":"zh-VoVP7Tds.js","bytes":273992,"kib":267.57,"sha256":"8bba10ea6ed4b30aaeeddbfd3085fc85fcb0b9c1617106cbb4be3be315437431"},"lo":{"name":"lo-Dd9QK1fk.js","bytes":545806,"kib":533.01,"sha256":"8f7c1f6e2d66c102f352d7c3b895800d36a443afc5de27a79b5737b4e83156d9"},"th":{"name":"th-IUimHjel.js","bytes":567931,"kib":554.62,"sha256":"0ef3ea5ec45b9b2bc4006194f352708a1d1ceb07423fbfeae26aef8c9f4ba759"},"ru":{"name":"ru-CUTBpXuG.js","bytes":468582,"kib":457.6,"sha256":"dca8fe81a39110d1e952f972ea947c736a19148bce6be7d488d6a0158d86a69a"}}}
 
 --------------------------------------------------------------------------------
-📊 BAO CAO KET QUA KIEM TRA LEAN GUARD:
-   - Bai kiem tra dat (PASS): 9
-   - Canh bao (WARNINGS):   0
-   - Vi pham chan (FAILURES): 0
+📊 LEAN GUARD SUMMARY REPORT:
+   - Checks passed (PASS):    9
+   - Warnings (WARNINGS):     0
+   - Blocking issues (FAIL):  0
 
-🎉 [LEAN GUARD PASSED] Toan bo ngan sach kich thuoc he thong dat chuan 100%!
+🎉 [LEAN GUARD PASSED] All project asset & bundle budgets passed 100%!
 ================================================================================
 
 ---
-VERIFIED_SHA=4a5faa09 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T06:06:14.308Z FINISHED_AT=2026-12-17T06:06:14.860Z
+VERIFIED_SHA=8dc0a116 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T12:38:51.657Z FINISHED_AT=2026-12-17T12:38:52.222Z
 LEAN_EXIT=0
