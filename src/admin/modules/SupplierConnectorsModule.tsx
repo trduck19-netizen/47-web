@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   PlugZap,
   RefreshCw,
@@ -383,7 +384,7 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
   };
 
   const handleDeleteSupplier = async (id: string) => {
-    if (!window.confirm(t('supplierConnectors.confirmDeleteSupplier'))) return;
+    if (!(await appConfirm(t('supplierConnectors.confirmDeleteSupplier'), { tone: 'danger' }))) return;
     setBusyId(id);
     try {
       const res = await apiFetch(`/api/admin/suppliers/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -474,7 +475,7 @@ export const SupplierConnectorsModule: React.FC<SupplierConnectorsModuleProps> =
   };
 
   const handleDeleteWebhook = async (id: string) => {
-    if (!window.confirm(t('supplierConnectors.confirmDeleteWebhook'))) return;
+    if (!(await appConfirm(t('supplierConnectors.confirmDeleteWebhook'), { tone: 'danger' }))) return;
     setBusyId(id);
     try {
       const res = await apiFetch(`/api/admin/suppliers/webhooks/${encodeURIComponent(id)}`, {

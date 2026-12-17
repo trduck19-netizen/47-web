@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Heart,
   X,
@@ -116,7 +117,7 @@ export const WishlistDrawerModal: React.FC<WishlistDrawerModalProps> = ({
   };
 
   const handleClearAll = async () => {
-    if (confirm(t('wishlist.clearConfirm'))) {
+    if (await appConfirm(t('wishlist.clearConfirm'), { tone: 'danger' })) {
       await wishlistService.clearWishlist();
       setItems([]);
     }

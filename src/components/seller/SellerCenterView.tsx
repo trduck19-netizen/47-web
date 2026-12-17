@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import { getClientTrustTier } from '../../utils/trustTier';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Store,
   Package,
@@ -1095,7 +1096,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
 
   // Handle Delete Code
   const handleDeleteCode = async (codeId: string) => {
-    if (!confirm(t('sellerCenterExt.deleteCodeConfirm'))) return;
+    if (!(await appConfirm(t('sellerCenterExt.deleteCodeConfirm'), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/seller/codes/${codeId}`, {
         method: 'DELETE',
@@ -1396,7 +1397,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   };
 
   const handleRevokeApiKey = async (keyId: string, keyName: string) => {
-    if (!confirm(t('sellerApiKeys.revokeConfirm'))) return;
+    if (!(await appConfirm(t('sellerApiKeys.revokeConfirm'), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/seller/api-keys/${keyId}`, {
         method: 'DELETE',
@@ -1415,7 +1416,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   };
 
   const handleRotateApiKey = async (keyId: string, keyName: string) => {
-    if (!confirm(t('sellerApiKeys.rotateConfirm'))) return;
+    if (!(await appConfirm(t('sellerApiKeys.rotateConfirm')))) return;
     try {
       const res = await fetch(`/api/seller/api-keys/${keyId}/rotate`, {
         method: 'POST',
@@ -1438,7 +1439,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   };
 
   const handleRevokeApp = async (authId: string, appName: string) => {
-    if (!confirm(t('sellerApiKeys.revokeAppConfirm'))) return;
+    if (!(await appConfirm(t('sellerApiKeys.revokeAppConfirm'), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/seller/apps/${authId}`, {
         method: 'DELETE',
@@ -3772,7 +3773,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     </div>
                     <button
                       onClick={async () => {
-                        if (confirm(t('sellerCenterExt.removeStaffConfirm', { email: sa.member_email }))) {
+                        if (await appConfirm(t('sellerCenterExt.removeStaffConfirm', { email: sa.member_email }), { tone: 'danger' })) {
                           await fetch(`/api/seller/subaccounts/${sa.id}`, { method: 'DELETE', headers: getHeaders() });
                           fetchSubaccounts();
                         }

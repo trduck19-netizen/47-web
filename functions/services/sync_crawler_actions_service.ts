@@ -384,7 +384,7 @@ export async function handleSyncCrawlerPostActions(ctx: SyncPostActionContext): 
           try {
             const iconPath = `/game_icons/${finalSlug}.webp`;
             const checkUrl = new URL(iconPath, request.url).toString();
-            const headRes = await fetch(checkUrl, { method: 'HEAD' });
+            const headRes = await fetch(checkUrl, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
             if (headRes.status === 200) {
               syncIconUrl = iconPath;
               syncLocalIconPath = iconPath;
@@ -607,7 +607,8 @@ export async function handleSyncCrawlerPostActions(ctx: SyncPostActionContext): 
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
             'Accept-Language': 'vi,en-US;q=0.9,en;q=0.8'
-          }
+          },
+          signal: AbortSignal.timeout(8000),
         });
         if (!resp.ok) {
           return new Response(JSON.stringify({ success: false, error: `Không thể kết nối codemoi.net (HTTP ${resp.status})` }), { status: 502, headers: CORS_HEADERS });
@@ -871,7 +872,8 @@ export async function handleSyncCrawlerPostActions(ctx: SyncPostActionContext): 
                   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
                   'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
                   'Accept-Language': 'vi,en-US;q=0.9,en;q=0.8'
-                }
+                },
+                signal: AbortSignal.timeout(8000),
               });
               if (!res.ok) return;
               const html = await res.text();

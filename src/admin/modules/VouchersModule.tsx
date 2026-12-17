@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { appConfirm, appPrompt } from '../../utils/appDialog';
 import {
   Ticket,
   Search,
@@ -179,7 +180,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   ) => {
     let adminNote = '';
     if (action === 'REJECT') {
-      const entered = window.prompt(t('adminVouchers.notePromptReject', { code: sv.code }), sv.admin_note || '');
+      const entered = await appPrompt(t('adminVouchers.notePromptReject', { code: sv.code }), sv.admin_note || '');
       if (entered === null) return;
       adminNote = entered.trim();
       if (adminNote.length < 4) {
@@ -187,7 +188,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
         return;
       }
     } else if (action === 'SUSPEND') {
-      const entered = window.prompt(t('adminVouchers.notePromptSuspend', { code: sv.code }), sv.admin_note || '');
+      const entered = await appPrompt(t('adminVouchers.notePromptSuspend', { code: sv.code }), sv.admin_note || '');
       if (entered === null) return;
       adminNote = entered.trim();
       if (adminNote.length < 4) {
@@ -225,7 +226,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   };
 
   const handleDeleteShopVoucher = async (sv: any) => {
-    if (!window.confirm(t('adminVouchers.confirmDeleteShop', { code: sv.code }))) return;
+    if (!(await appConfirm(t('adminVouchers.confirmDeleteShop', { code: sv.code }), { tone: 'danger' }))) return;
     const res = await fetch(`/api/admin/seller-vouchers/${encodeURIComponent(sv.id)}`, {
       method: 'DELETE',
       headers: getVoucherAuthHeaders(),
@@ -347,7 +348,7 @@ export const VouchersModule: React.FC<VouchersModuleProps> = ({ onShowToast }) =
   };
 
   const handleDelete = async (v: VoucherItem) => {
-    if (!window.confirm(t('adminVouchers.confirmDelete', { code: v.code }))) return;
+    if (!(await appConfirm(t('adminVouchers.confirmDelete', { code: v.code }), { tone: 'danger' }))) return;
     const res = await voucherService.deletePlatformVoucherInD1(v.id);
     if (!res.success) {
       if (onShowToast) onShowToast(res.message || t('adminVouchers.toastSaveError'), '', 'error');

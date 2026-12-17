@@ -12,7 +12,7 @@ import {
   ensureSchemaUpgrades,
 } from './d1_service';
 import { getPublicReadDb, resolveCanonicalDbKey } from './d1_read_replica_service';
-import { getRealEventsHub, saveRealEventsHub } from './realEventsHub';
+import { getRealEventsHub, saveRealEventsHub, type RealEventHubData } from './realEventsHub';
 
 const SNAPSHOT_ROW_ID = 'GLOBAL_REALTIME_SNAPSHOT';
 export const SNAPSHOT_REFRESH_INTERVAL_MS = 120000; // 2 minutes (Admin updates still force immediate refresh)
@@ -87,8 +87,8 @@ async function loadProducts(env: any): Promise<ProductInput[]> {
 
       addItems(spList);
       addItems(utList);
-      addItems(savedSpList);
-      addItems(savedUtList);
+      addItems(savedSpList || []);
+      addItems(savedUtList || []);
       return items;
     } catch (e: any) {
       console.warn('[SnapshotService] Error reading store_products and utilities from D1:', e?.message);
@@ -145,7 +145,7 @@ async function loadGiveaways(env: any): Promise<GiveawayInput[]> {
       };
 
       addGwItems(gwList);
-      addGwItems(savedGwList);
+      addGwItems(savedGwList || []);
       return items;
     } catch (e: any) {
       console.warn('[SnapshotService] Error reading giveaways from D1:', e?.message);
@@ -166,10 +166,13 @@ export async function generateAndPersistSnapshot(env: any): Promise<GlobalMetric
   const [products, giveaways, hub, marketingConfigRaw] = await Promise.all([
     loadProducts(env),
     loadGiveaways(env),
-    getRealEventsHub(env).catch(() => ({
+    getRealEventsHub(env).catch((): RealEventHubData => ({
+      date: '',
       masterCopyClicks: 0,
+      events: [],
       realProductSoldCounts: {},
       realGiveawayClaimedCounts: {},
+      updatedAt: '',
     })),
     readDb ? getSettingD1(readDb, 'wcg_marketing_config_v1') : null,
   ]);
@@ -186,7 +189,6 @@ export async function generateAndPersistSnapshot(env: any): Promise<GlobalMetric
 
   // 1.5. Cleanse runaway peaks in hub if values are corrupted (> 1,000,000 or NaN) or exceed realistic Admin bounds
   let hubModified = false;
-  const catchUpMaxAllowed = Math.max(10, Math.min(30, Number(marketingConfig?.offlineCatchUp?.maxCatchUpUnits) || 30));
   if (hub.peakProductSoldCounts && typeof hub.peakProductSoldCounts === 'object') {
     const prodMap = new Map((products || []).map(p => [p.id, p]));
     for (const [pId, val] of Object.entries(hub.peakProductSoldCounts)) {

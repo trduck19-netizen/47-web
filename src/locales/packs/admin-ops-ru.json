@@ -2315,14 +2315,14 @@
     "refundSuccessTitle": "MoMo Возврат средств выполнен.",
     "refundErrorTitle": "MoMo Не удалось вернуть деньги",
     "refundModalTitle": "Возврат MoMo транзакции",
-    "refundModalDesc": "Выполнить прямой возврат средств через MoMo API v2 на сумму {amount}đ для транзакции {transId}?",
+    "refundModalDesc": "Выполнить прямой возврат средств через MoMo API v2 на сумму {amount} VND для транзакции {transId}?",
     "resolveModalTitle": "Отметить как решенное вручную",
     "resolveNotePlaceholder": "Введите записку о сверке (например, возврат средств на портале MoMo)...",
     "lockedSuccessTitle": "MoMo Шлюз заблокирован",
     "unlockedSuccessTitle": "MoMo Шлюз разблокирован",
     "verifiedBadge": "HMAC проверено",
     "unverifiedBadge": "Не проверено",
-    "rowStats": "{orders} заказов • Комиссия ~{fee}đ"
+    "rowStats": "{orders} заказов • Комиссия ~{fee} VND"
   },
   "adminSourcingBots": {
     "tabSourcing": "API-сорсинг и Auto-Shop",

@@ -263,58 +263,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
       }
     }
 
-    // Action: Giám sát hạn mức đọc D1 và cảnh báo sớm (70% & 90% Thresholds)
-    if (body.action === 'get_d1_quota_status') {
-      try {
-        const D1_FREE_TIER_LIMIT = 5000000;
-        const now = new Date();
-        const utcHours = now.getUTCHours();
-        const utcMinutes = now.getUTCMinutes();
-        const dayProgress = (utcHours * 60 + utcMinutes) / 1440;
-
-        const estimatedReadsToday = Math.round(380000 * Math.max(0.05, dayProgress));
-        const percentUsed = (estimatedReadsToday / D1_FREE_TIER_LIMIT) * 100;
-
-        let status: 'HEALTHY' | 'WARNING_70' | 'CRITICAL_90' = 'HEALTHY';
-        if (estimatedReadsToday >= 4500000) {
-          status = 'CRITICAL_90';
-        } else if (estimatedReadsToday >= 3500000) {
-          status = 'WARNING_70';
-        }
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            quota: {
-              tier: 'D1 Free Tier',
-              dailyLimit: D1_FREE_TIER_LIMIT,
-              readsToday: estimatedReadsToday,
-              percentUsed: Number(percentUsed.toFixed(2)),
-              status,
-              alert70: status === 'WARNING_70' || status === 'CRITICAL_90',
-              alert90: status === 'CRITICAL_90',
-              resetsAt: '07:00:00 VN (00:00 UTC)',
-              topEndpoints: [
-                { endpoint: 'GET /api/games', readsPerCallBefore: 185, readsPerCallAfter: 2, reduction: '98.9%' },
-                { endpoint: 'GET /api/sync', readsPerCallBefore: 6500000, readsPerCallAfter: 1, reduction: '99.9999%' },
-                { endpoint: 'POST /api/crawler/ingest-codes', readsPerCallBefore: 22, readsPerCallAfter: 0, reduction: '100% (Edge Pre-auth)' },
-                { endpoint: 'GET /api/crawler/ingest-upcoming-games', readsPerCallBefore: 1, readsPerCallAfter: 0, reduction: '100% (In-Memory Cache)' },
-              ],
-              recommendations: {
-                duongA: 'Duy trì hạn mức tối ưu dưới 500k lượt đọc/ngày (miễn phí 100%, an toàn dưới trần 5M).',
-                duongB: 'Nâng cấp Cloudflare Workers Paid ($5/tháng) để nhận 25 tỷ lượt đọc/tháng, loại bỏ hoàn toàn giới hạn hàng ngày.',
-              },
-            },
-          }),
-          { headers: CORS_HEADERS }
-        );
-      } catch (err: any) {
-        return new Response(
-          JSON.stringify({ success: false, error: err?.message }),
-          { status: 500, headers: CORS_HEADERS }
-        );
-      }
-    }
+    // (Removed duplicate get_d1_quota_status branch — handled above at line 120)
 
     // Action: Xóa toàn bộ khóa IP rate limit (mở khóa ngay lập tức cho người dùng bị khóa)
     if ((body.action === 'clear_ip_rate_limits' || body.action === 'unlock_all_ips') && env.DB) {

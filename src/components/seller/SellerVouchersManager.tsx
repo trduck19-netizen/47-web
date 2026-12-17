@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Ticket,
   Plus,
@@ -283,7 +284,7 @@ export const SellerVouchersManager: React.FC<SellerVouchersManagerProps> = ({
   };
 
   const handleDeleteVoucher = async (v: any) => {
-    if (!window.confirm(t('sellerVouchers.confirmDelete', { code: v.code }))) return;
+    if (!(await appConfirm(t('sellerVouchers.confirmDelete', { code: v.code }), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/seller/vouchers/${v.id}`, {
         method: 'DELETE',

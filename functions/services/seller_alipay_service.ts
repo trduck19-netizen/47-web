@@ -950,6 +950,19 @@ export async function testAlipayConnection(params: {
       if (!res.ok) {
         throw new SellerGatewayConfigError('ALIPAY_PING_FAILED', `Alipay CN trả HTTP ${res.status}.`, 400);
       }
+      const queryResp = res.data?.alipay_trade_query_response || res.data || {};
+      const respCode = String(queryResp.code || '').trim();
+      const subCode = String(queryResp.sub_code || '').trim();
+      // Only code '10000' or business error '40004' + 'ACQ.TRADE_NOT_EXIST' proves valid App ID & RSA2 signature.
+      // Code '40002' (invalid arguments/signature/app_id) or any 'isv.*' auth failure MUST fail the live ping.
+      const isExpectedPingMiss = respCode === '40004' && subCode.toUpperCase() === 'ACQ.TRADE_NOT_EXIST';
+      if (respCode && respCode !== '10000' && !isExpectedPingMiss) {
+        throw new SellerGatewayConfigError(
+          'ALIPAY_PING_FAILED',
+          `Alipay CN từ chối xác thực (${respCode}${subCode ? ` / ${subCode}` : ''}): ${queryResp.sub_msg || queryResp.msg || 'Invalid credentials or signature'}`,
+          400
+        );
+      }
     }
   }
 

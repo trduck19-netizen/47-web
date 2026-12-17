@@ -482,7 +482,7 @@ export interface NewsArticle {
   id: string;
   slug: string;
   title: string;
-  excerpt: string;
+  excerpt?: string;
   summary?: string;
   content: string; // Markdown or rich formatted text
   cover_url?: string;

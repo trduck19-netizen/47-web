@@ -1085,17 +1085,29 @@ async function sendDeviceAlertNotification(
       const fromName = 'Pine Universal Mall Security';
       const timeStr = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-      const emailSubject = `[Pine Universal Mall] ⚠️ Cảnh báo thiết bị lạ kết nối Khóa AI '${apiKey.name}'`;
+      const escHtml = (v: unknown) =>
+        String(v ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      const safeUsername = escHtml(member?.username || 'Quý khách');
+      const safeKeyName = escHtml(apiKey.name);
+      const safeIp = escHtml(ipAddress);
+      const safeDeviceId = escHtml(deviceId || 'Unknown');
+
+      const emailSubject = `[Pine Universal Mall] ⚠️ Cảnh báo thiết bị lạ kết nối Khóa AI '${String(apiKey.name || '').replace(/[\r\n]/g, ' ')}'`;
       const htmlBody = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; background: #0f172a; color: #f8fafc; padding: 24px; border-radius: 12px; border: 1px solid #334155;">
           <h2 style="color: #ef4444; margin-top: 0;">⚠️ Cảnh Báo An Ninh Khóa AI / Security Alert</h2>
-          <p>Xin chào <strong>${member?.username || 'Quý khách'}</strong>,</p>
-          <p>Hệ thống vừa phát hiện và <strong>ngăn chặn</strong> một kết nối từ thiết bị hoặc địa chỉ mạng mới vượt quá giới hạn thiết bị cho phép (${apiKey.max_devices} thiết bị) của Khóa API AI của bạn.</p>
+          <p>Xin chào <strong>${safeUsername}</strong>,</p>
+          <p>Hệ thống vừa phát hiện và <strong>ngăn chặn</strong> một kết nối từ thiết bị hoặc địa chỉ mạng mới vượt quá giới hạn thiết bị cho phép (${Number(apiKey.max_devices || 1)} thiết bị) của Khóa API AI của bạn.</p>
           <table style="width: 100%; border-collapse: collapse; margin: 16px 0; background: #1e293b; border-radius: 8px; overflow: hidden;">
-            <tr><td style="padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155;">Tên Khóa AI / Key Name:</td><td style="padding: 10px; font-weight: bold; border-bottom: 1px solid #334155;">${apiKey.name}</td></tr>
-            <tr><td style="padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155;">Địa chỉ IP / Client IP:</td><td style="padding: 10px; font-family: monospace; border-bottom: 1px solid #334155;">${ipAddress}</td></tr>
-            <tr><td style="padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155;">Mã thiết bị / Device ID:</td><td style="padding: 10px; font-family: monospace; border-bottom: 1px solid #334155;">${deviceId || 'Unknown'}</td></tr>
-            <tr><td style="padding: 10px; color: #94a3b8;">Thời gian / Timestamp:</td><td style="padding: 10px;">${timeStr} (GMT+7)</td></tr>
+            <tr><td style="padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155;">Tên Khóa AI / Key Name:</td><td style="padding: 10px; font-weight: bold; border-bottom: 1px solid #334155;">${safeKeyName}</td></tr>
+            <tr><td style="padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155;">Địa chỉ IP / Client IP:</td><td style="padding: 10px; font-family: monospace; border-bottom: 1px solid #334155;">${safeIp}</td></tr>
+            <tr><td style="padding: 10px; color: #94a3b8; border-bottom: 1px solid #334155;">Mã thiết bị / Device ID:</td><td style="padding: 10px; font-family: monospace; border-bottom: 1px solid #334155;">${safeDeviceId}</td></tr>
+            <tr><td style="padding: 10px; color: #94a3b8;">Thời gian / Timestamp:</td><td style="padding: 10px;">${escHtml(timeStr)} (GMT+7)</td></tr>
           </table>
           <p style="color: #cbd5e1; font-size: 14px;">Nếu đây không phải là bạn hoặc bạn nghi ngờ khóa bị lộ, hãy đăng nhập và thu hồi khóa ngay lập tức:</p>
           <div style="text-align: center; margin: 24px 0;">

@@ -23,12 +23,12 @@ Sàn Thương Mại Điện Tử Đa Ngành & Nền Tảng Tiện Ích Số trê
    - Đảm nhiệm SSR SEO (`hreflang`, JSON-LD, sitemap động), định tuyến Geo-IP (`CF-IPCountry`), Rate Limiting 2 trục, xác thực PBKDF2/JWT/Passkeys, giao thức AI Agent (UCP, `/api/mcp/buyer`, `/api/mcp/seller`, `/api/mcp/stores/:slug`) và điều phối API nghiệp vụ.
 
 4. **Storage & Queues (`schema/`, `wrangler.toml`, `wrangler.queue.toml`, `wrangler.d1-guard.toml`)**
-   - **Cloudflare D1 SQLite (`47webdanganh`)**: **`111` migrations** tổng cộng (`functions/migrations/0069..0111` + phần nền `d1_service.ts`) cùng bản chụp DDL chuẩn tại `schema/d1_prod_schema.sql` (SSOT khai báo binding IDs chỉ nằm tại `wrangler.toml`, không lặp lại trong tài liệu Markdown).
+   - **Cloudflare D1 SQLite (`47webdanganh`)**: **`112` migrations** tổng cộng (`functions/migrations/0069..0112` + phần nền `d1_service.ts`) cùng bản chụp DDL chuẩn tại `schema/d1_prod_schema.sql` (SSOT khai báo binding IDs chỉ nằm tại `wrangler.toml`, không lặp lại trong tài liệu Markdown).
    - **Cloudflare KV (`D1_GUARD_KV`)**: Cầu dao D1 Billing Guard bảo vệ hạn mức và chặn flood tại Edge.
    - **Cloudflare Queues (`scam-risk-sync-queue`)**: Hàng đợi đồng bộ điểm rủi ro gian hàng bất đồng bộ qua `workers/scam-sync-worker.ts` (kèm DLQ `scam-risk-sync-dlq`).
 
 5. **Testing & Engineering Guardrails (`scripts/`)**
-   - **`117` automated test suites** (`node --import tsx`) thực thi trên C-engine `node:sqlite` đối chiếu trực tiếp `schema/d1_prod_schema.sql`.
+   - **`122` automated test suites** (`node --import tsx`) thực thi trên C-engine `node:sqlite` đối chiếu trực tiếp `schema/d1_prod_schema.sql`.
    - **10-Gate Clean-Worktree Release Verification** (`scripts/run-release-verification.mjs`) & CI/CD Auto-Rollback (`.github/workflows/ci-deploy-pages.yml`) tích hợp `check:i18n`, `check:hooks`, `check:locale-parity`, `check:lean`, `check:rule10`, `tsc:ratchet`, `check:log-hygiene`, `check:report-integrity` và `check:guardrails`.
 
 ---
@@ -66,7 +66,7 @@ npm install
 # 2. Chạy Vite dev server (cổng 3000, proxy /api)
 npm run dev
 
-# 3. Chạy toàn bộ 117 automated test suites
+# 3. Chạy toàn bộ 122 automated test suites
 npm test
 
 # 4. Build production (i18n + tsc homepage + check:hooks + lean pre/post + Vite + dist/_worker.js)

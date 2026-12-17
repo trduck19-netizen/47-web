@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Zap,
   Plus,
@@ -322,7 +323,7 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
 
   // Reject Pending Event
   const handleRejectPending = async (item: GameEventItem) => {
-    if (!window.confirm(t('admOpsBExt.ge_confirmReject', { title: item.title }))) return;
+    if (!(await appConfirm(t('admOpsBExt.ge_confirmReject', { title: item.title }), { tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/events/${item.id}`, {
@@ -352,7 +353,7 @@ export const AdminGameEventsSubModule: React.FC<AdminGameEventsSubModuleProps> =
 
   // Delete Event
   const handleDeleteEvent = async (item: GameEventItem) => {
-    if (!window.confirm(t('admOpsBExt.ge_confirmDelete', { title: item.title }))) return;
+    if (!(await appConfirm(t('admOpsBExt.ge_confirmDelete', { title: item.title }), { tone: 'danger' }))) return;
 
     try {
       const res = await fetch(`/api/events/${item.id}`, {

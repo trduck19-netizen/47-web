@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Sparkles,
   Save,
@@ -201,7 +202,7 @@ export const BrandIdentityModule: React.FC<BrandIdentityModuleProps> = ({ onShow
   };
 
   const handleResetDefaults = async () => {
-    if (!window.confirm(t('brandIdentity.resetConfirm'))) return;
+    if (!(await appConfirm(t('brandIdentity.resetConfirm'), { tone: 'danger' }))) return;
     setIsSaving(true);
     const startMs = performance.now();
     try {

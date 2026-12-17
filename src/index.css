@@ -500,9 +500,16 @@ html.light .shadow-cyber-card, .light .shadow-cyber-card {
     height: auto;
   }
 
-  img.object-cover,
-  img.object-contain {
-    height: 100% !important;
+  @layer base {
+    img.object-cover,
+    img.object-contain {
+      height: 100%;
+    }
+
+    /* Admin DataTable: ensure minimum width on legacy non-table-fixed tables only */
+    table:not(.table-fixed) {
+      min-width: 580px;
+    }
   }
 
   iframe, embed, object {
@@ -515,11 +522,6 @@ html.light .shadow-cyber-card, .light .shadow-cyber-card {
     max-width: 100% !important;
     overflow-x: auto !important;
     scrollbar-width: thin;
-  }
-
-  /* Admin DataTable: ensure minimum width to keep columns legible */
-  table {
-    min-width: 580px;
   }
 
   /* F. Modal & Popup Mobile Optimization (Bottom Sheet & Viewport Bounds) */
@@ -752,76 +754,78 @@ html.light .custom-scrollbar, .light .custom-scrollbar {
         }
       }
 
-      /* Critical Header CSS (Strict CLS & FOUC Prevention with Dropdown Overflow Support) */
-      header, .site-header {
-        position: sticky;
-        top: 0;
-        left: 0;
-        right: 0;
-        z-index: 30;
-        width: 100%;
-        height: 56px;
-        min-height: 56px;
-        background: var(--header-bg, rgba(11, 13, 25, 0.95));
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 12px;
-        box-sizing: border-box;
-        overflow: visible;
-      }
-      html.light header, html.light .site-header {
-        background: rgba(255, 255, 255, 0.95);
-        border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-      }
-      @media (min-width: 640px) {
+      /* Critical Header CSS (Wrapped in @layer base so Tailwind utilities win cleanly) */
+      @layer base {
         header, .site-header {
-          height: 72px;
-          min-height: 72px;
-          padding: 0 24px;
-        }
-      }
-
-      /* Navigation Tabs: STRICTLY HIDDEN ON MOBILE (<768px) to eliminate overlap */
-      header nav, .site-header nav, .header-nav-tabs {
-        display: none !important;
-      }
-      @media (min-width: 768px) {
-        header nav, .site-header nav, .header-nav-tabs {
-          display: flex !important;
+          position: sticky;
+          top: 0;
+          left: 0;
+          right: 0;
+          z-index: 30;
+          width: 100%;
+          height: 56px;
+          min-height: 56px;
+          background: var(--header-bg, rgba(11, 13, 25, 0.95));
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
+          display: flex;
           align-items: center;
-          gap: 16px;
+          justify-content: space-between;
+          padding: 0 12px;
+          box-sizing: border-box;
+          overflow: visible;
         }
-      }
+        html.light header, html.light .site-header {
+          background: rgba(255, 255, 255, 0.95);
+          border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+        }
+        @media (min-width: 640px) {
+          header, .site-header {
+            height: 72px;
+            min-height: 72px;
+            padding: 0 24px;
+          }
+        }
 
-      /* Logo container */
-      .header-logo, header a:first-child {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        text-decoration: none;
-        color: #fff;
-        flex-shrink: 0;
-        min-height: 36px;
-      }
-      html.light .header-logo, html.light header a:first-child {
-        color: #0F172A;
-      }
-      .header-logo img, header a:first-child img {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        object-fit: cover;
-        display: inline-block;
-      }
-      @media (min-width: 640px) {
+        /* Navigation Tabs: hidden on mobile (<768px) to eliminate overlap */
+        header nav, .site-header nav, .header-nav-tabs {
+          display: none;
+        }
+        @media (min-width: 768px) {
+          header nav, .site-header nav, .header-nav-tabs {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+          }
+        }
+
+        /* Logo container */
+        .header-logo, header a:first-child {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          text-decoration: none;
+          color: #fff;
+          flex-shrink: 0;
+          min-height: 36px;
+        }
+        html.light .header-logo, html.light header a:first-child {
+          color: #0F172A;
+        }
         .header-logo img, header a:first-child img {
-          width: 44px;
-          height: 44px;
-          border-radius: 12px;
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          object-fit: cover;
+          display: inline-block;
+        }
+        @media (min-width: 640px) {
+          .header-logo img, header a:first-child img {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+          }
         }
       }
 

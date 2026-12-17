@@ -474,6 +474,9 @@ export function syncDocumentTitleAndUrl(params: {
     detectExplicitLanguageFromUrl(window.location.pathname, window.location.search) || DEFAULT_LANGUAGE;
   if (urlDerivedLang !== language) return;
 
+  const unreadPrefixMatch =
+    typeof document !== 'undefined' ? document.title.match(/^(\(\d+\+?\)\s+)/) : null;
+  const preservedUnreadPrefix = unreadPrefixMatch ? unreadPrefixMatch[1] : '';
   const cleanCurPath = stripLangPrefix(window.location.pathname);
   const cleanCurPathLower = cleanCurPath.toLowerCase();
 
@@ -674,6 +677,9 @@ export function syncDocumentTitleAndUrl(params: {
     if (mallSubView === 'home' && !isCartPath && (window.location.pathname !== expectedHome || window.location.hash)) {
       window.history.replaceState(null, '', expectedHome);
     }
+  }
+  if (preservedUnreadPrefix && typeof document !== 'undefined' && !document.title.startsWith(preservedUnreadPrefix)) {
+    document.title = `${preservedUnreadPrefix}${document.title.replace(/^\(\d+\+?\)\s+/, '')}`;
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('pine_route_changed'));

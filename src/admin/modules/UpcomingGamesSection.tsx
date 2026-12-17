@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Rocket,
   Clock,
@@ -436,7 +437,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
   };
 
   const handleBulkRandomize = async () => {
-    if (!window.confirm(t('admOpsAExt.ug_confirmBulkRandomize'))) return;
+    if (!(await appConfirm(t('admOpsAExt.ug_confirmBulkRandomize')))) return;
     const updatedList = upcomingGames.map((g) => {
       const minOrder = g.orderMinRange ?? 1;
       const maxOrder = g.orderMaxRange ?? 25;
@@ -462,7 +463,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     const g = upcomingGames.find((x) => x.id === gameId);
     let adminOverride = false;
     if (g && !g.icon_verified) {
-      const confirmManual = window.confirm(
+      const confirmManual = await appConfirm(
         t('admOpsAExt.ug_confirmManualApproveUnverified', { name: g.name })
       );
       if (!confirmManual) return;
@@ -488,7 +489,7 @@ export const UpcomingGamesSection: React.FC<UpcomingGamesSectionProps> = ({ onSh
     const unverifiedList = upcomingGames.filter((x) => x.status === 'PENDING' && !x.icon_verified);
     let adminOverride = false;
     if (unverifiedList.length > 0) {
-      const confirmOverride = window.confirm(
+      const confirmOverride = await appConfirm(
         t('admOpsAExt.ug_confirmApproveAllUnverified', { count: unverifiedList.length })
       );
       adminOverride = confirmOverride;

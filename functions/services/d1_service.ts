@@ -820,7 +820,7 @@ export async function ensureSchemaUpgrades(db: D1Database): Promise<SchemaTiming
       if (!fixCheck) {
         // 1. Fix Thức Thần Ký
         await db.prepare("UPDATE games SET name = 'Thức Thần Ký' WHERE slug = 'thuc-than-ky' OR name = 'Thực Thần Ký'").run().catch(() => {});
-        await db.prepare("UPDATE codes SET game_name = 'Thức Thần Ký' WHERE game_slug = 'thuc-than-ky'").run().catch(() => {});
+        // Removed obsolete UPDATE codes SET game_name (codes table only stores game_slug)
         await db.prepare("UPDATE wcg_virtual_events SET item_name = 'Thức Thần Ký' WHERE item_name = 'Thực Thần Ký'").run().catch(() => {});
 
         // 2. Fix Avatar Land metadata (TeaMobi, Nông Trại & Xã Hội, Android, iOS, PC, /game_icons/avatar-land.webp)

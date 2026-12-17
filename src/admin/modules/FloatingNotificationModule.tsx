@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Bell,
   BellRing,
@@ -350,8 +351,8 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     }
   };
 
-  const handleResetToDefault = () => {
-    if (window.confirm(t('admGrowthExt.fnConfirmReset'))) {
+  const handleResetToDefault = async () => {
+    if (await appConfirm(t('admGrowthExt.fnConfirmReset'), { tone: 'danger' })) {
       setConfig({ ...DEFAULT_FLOATING_NOTIFICATION, updatedAt: new Date().toISOString() });
       setPreviewDismissed(false);
       onShowToast(t('admGrowthExt.fnToastResetTitle'), t('admGrowthExt.fnToastResetDesc'), 'info');

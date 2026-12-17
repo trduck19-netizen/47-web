@@ -450,7 +450,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
 
-      if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
+      const cleanNewPassword = typeof newPassword === 'string' ? newPassword.trim() : '';
+      if (!cleanNewPassword || cleanNewPassword.length < 8) {
         return new Response(
           JSON.stringify({ success: false, message: 'Mật khẩu mới phải có độ dài tối thiểu 8 ký tự.' }),
           { status: 400, headers: CORS_HEADERS }
@@ -474,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       const saltBytes = new Uint8Array(16);
       crypto.getRandomValues(saltBytes);
       const finalSalt = 'wcg_salt_' + Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
-      const finalPasswordHash = await hashPasswordPBKDF2(newPassword, finalSalt, pepper);
+      const finalPasswordHash = await hashPasswordPBKDF2(cleanNewPassword, finalSalt, pepper);
 
       const revokedAtMs = Date.now();
       try {

@@ -1222,7 +1222,7 @@ export async function settleSubscriptionCycleFromSepay(
   const compactTarget = matchedMemoNormalized.toUpperCase().replace(/[^A-Z0-9]/g, '');
   const cycle = await db
     .prepare(`
-      SELECT c.*, s.billing_mode, s.interval_hours, s.grace_minutes, s.status AS sub_status,
+      SELECT c.*, s.product_id, s.billing_mode, s.interval_hours, s.grace_minutes, s.status AS sub_status,
              s.current_period_start, s.current_period_end, s.overdue_since,
              s.shop_cut_acknowledged_at, s.origin_order_code, s.external_service_ref, p.name AS product_name
       FROM seller_billing_cycles c

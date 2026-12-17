@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Calendar,
   Clock,
@@ -535,7 +536,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
   };
 
   const handleDeleteApiKey = async (keyItem: any) => {
-    if (!confirm(t('admOpsBExt.es_confirmDeleteKey', { name: keyItem.key_name }))) {
+    if (!(await appConfirm(t('admOpsBExt.es_confirmDeleteKey', { name: keyItem.key_name }), { tone: 'danger' }))) {
       return;
     }
     try {

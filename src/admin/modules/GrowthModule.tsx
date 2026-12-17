@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Rocket,
   Gift,
@@ -65,7 +66,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
   };
 
   const handleResetDefaults = async () => {
-    if (window.confirm(t('admGrowthExt.grwConfirmReset'))) {
+    if (await appConfirm(t('admGrowthExt.grwConfirmReset'), { tone: 'danger' })) {
       setConfig(DEFAULT_GROWTH_CONFIG);
       const saved = growthService.saveConfig(DEFAULT_GROWTH_CONFIG);
       await dataService.pushToCloudflareKV('pine_growth_config_v1', saved);

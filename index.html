@@ -41,7 +41,7 @@
         var pathLangMatch = /^\/(vi|en|zh|lo|th|ru)(?:\/|$)/i.exec(pathname);
         var bootLang = /^(vi|en|zh|lo|th|ru)$/.test(qLang) ? qLang : (pathLangMatch ? pathLangMatch[1].toLowerCase() : 'en');
         var isEnBoot = bootLang === 'en';
-        window.__PINE_LOCALE_BOOT_PENDING__ = bootLang !== 'en';
+        window.__PINE_LOCALE_BOOT_PENDING__ = true;
         document.documentElement.lang = isEnBoot ? 'en' : 'vi';
         if (bootLang !== 'vi' && bootLang !== 'en') {
           document.documentElement.lang = bootLang;

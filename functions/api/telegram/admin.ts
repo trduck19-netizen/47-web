@@ -269,14 +269,24 @@ export async function onRequestPost(context: { request: Request; env: Env }): Pr
     }
 
     const brand = await getBrandIdentity(env.DB);
-    const testMessage = [
-      `🧪 <b>[TEST] Tin Nhắn Thử Nghiệm Từ Quản Trị Viên ${brand.brandName}</b>`,
-      '',
-      `Đây là tin nhắn kiểm tra kết nối hệ thống Telegram Bot với website ${brand.brandName} (universal-mall-shop.pages.dev).`,
-      `⏰ Thời gian: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
-      '✅ <b>Trạng thái:</b> Kết nối Telegram Bot hoạt động hoàn hảo!',
-      '📌 <i>Lưu ý: Bạn có thể tự xóa tin nhắn thử nghiệm này sau khi kiểm tra.</i>',
-    ].join('\n');
+    const customText = typeof body?.message === 'string' ? body.message.trim().slice(0, 1000) : '';
+    const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const testMessage = customText
+      ? [
+          `🧪 <b>[TEST] ${escHtml(brand.brandName)}</b>`,
+          '',
+          escHtml(customText),
+          '',
+          `⏰ Thời gian: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+        ].join('\n')
+      : [
+          `🧪 <b>[TEST] Tin Nhắn Thử Nghiệm Từ Quản Trị Viên ${escHtml(brand.brandName)}</b>`,
+          '',
+          `Đây là tin nhắn kiểm tra kết nối hệ thống Telegram Bot với website ${escHtml(brand.brandName)} (universal-mall-shop.pages.dev).`,
+          `⏰ Thời gian: ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`,
+          '✅ <b>Trạng thái:</b> Kết nối Telegram Bot hoạt động hoàn hảo!',
+          '📌 <i>Lưu ý: Bạn có thể tự xóa tin nhắn thử nghiệm này sau khi kiểm tra.</i>',
+        ].join('\n');
 
     const sendRes = await sendTelegramApiMessage(botToken, adminChatId, testMessage, { parse_mode: 'HTML' });
 

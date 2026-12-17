@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Globe,
   Search,
@@ -117,8 +118,8 @@ export const TranslationsModule: React.FC<TranslationsModuleProps> = ({ onShowTo
     }
   };
 
-  const handleDelete = (item: ContentTranslationRecord) => {
-    if (window.confirm(t('admGrowthExt.trmConfirmDelete', { id: item.object_id }))) {
+  const handleDelete = async (item: ContentTranslationRecord) => {
+    if (await appConfirm(t('admGrowthExt.trmConfirmDelete', { id: item.object_id }), { tone: 'danger' })) {
       contentTranslationService.deleteTranslation(item.object_type, item.object_id, item.field, item.language);
       onShowToast?.(t('admGrowthExt.trmDeletedInfo'), '', 'info');
       loadData();

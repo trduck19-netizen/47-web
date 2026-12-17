@@ -2315,14 +2315,14 @@
     "refundSuccessTitle": "MoMo การคืนเงินสำเร็จแล้ว",
     "refundErrorTitle": "MoMo การคืนเงินล้มเหลว",
     "refundModalTitle": "คืนเงินธุรกรรม MoMo",
-    "refundModalDesc": "ออกการคืนเงินโดยตรง MoMo API v2 เป็น {amount}đ สำหรับธุรกรรม {transId} หรือไม่",
+    "refundModalDesc": "ออกการคืนเงินโดยตรง MoMo API v2 เป็น {amount} VND สำหรับธุรกรรม {transId} หรือไม่",
     "resolveModalTitle": "ทำเครื่องหมายว่าแก้ไขด้วยตนเอง",
     "resolveNotePlaceholder": "ป้อนบันทึกการปรับยอด (เช่น คืนเงินแล้วใน MoMo พอร์ทัล)...",
     "lockedSuccessTitle": "MoMo เกตเวย์ถูกล็อค",
     "unlockedSuccessTitle": "MoMo ปลดล็อกเกตเวย์แล้ว",
     "verifiedBadge": "ตรวจสอบแล้ว HMAC",
     "unverifiedBadge": "ไม่ได้ทดสอบ",
-    "rowStats": "คำสั่งซื้อ {orders} • ค่าธรรมเนียม ~{fee}đ"
+    "rowStats": "คำสั่งซื้อ {orders} • ค่าธรรมเนียม ~{fee} VND"
   },
   "adminSourcingBots": {
     "tabSourcing": "บอท API & Auto-Shop",

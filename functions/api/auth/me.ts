@@ -451,7 +451,30 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
     let targetAvatarUrl = member.avatar_url;
     if (typeof avatar_url === 'string') {
-      targetAvatarUrl = avatar_url.trim();
+      const candidateAvatar = avatar_url.trim();
+      if (candidateAvatar) {
+        const isSafeRelative = candidateAvatar.startsWith('/') && !candidateAvatar.startsWith('//');
+        let isSafeHttp = false;
+        if (!isSafeRelative) {
+          try {
+            const parsed = new URL(candidateAvatar);
+            isSafeHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+          } catch {
+            isSafeHttp = false;
+          }
+        }
+        if (!isSafeRelative && !isSafeHttp) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              code: 'INVALID_AVATAR_URL',
+              message: 'Đường dẫn ảnh đại diện chỉ chấp nhận https://, http:// hoặc đường dẫn nội bộ /.',
+            }),
+            { status: 400, headers: CORS_HEADERS }
+          );
+        }
+      }
+      targetAvatarUrl = candidateAvatar;
     }
 
     let targetPhone = member.phone || '';
@@ -465,7 +488,8 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     // Handle password change if requested
     let isPasswordChanged = false;
     if (newPassword && typeof newPassword === 'string') {
-      if (newPassword.length < 8) {
+      const cleanNewPassword = newPassword.trim();
+      if (cleanNewPassword.length < 8) {
         return new Response(
           JSON.stringify({ success: false, message: 'Mật khẩu mới phải có ít nhất 8 ký tự.' }),
           { status: 400, headers: CORS_HEADERS }
@@ -494,27 +518,34 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
 
         const storedHash = member.password_hash;
         const currentSalt = member.salt || '';
+        const oldPwRaw = String(oldPassword);
+        const oldPwTrimmed = oldPwRaw.trim();
+        const oldPwCandidates = oldPwRaw !== oldPwTrimmed ? [oldPwTrimmed, oldPwRaw] : [oldPwTrimmed];
         let isOldPassMatch = false;
 
-        if (storedHash.startsWith('pbkdf2_sha256$')) {
-          isOldPassMatch = await verifyPasswordPBKDF2(oldPassword, storedHash, pepper);
-        } else if (isBcryptHash(storedHash)) {
-          isOldPassMatch = await verifyBcryptPassword(oldPassword, storedHash);
-        } else if (currentSalt) {
-          // Legacy fast SHA-256 (chỉ dùng env.PASSWORD_PEPPER hoặc không pepper)
-          const oldHashWithPepper = await computeHash(oldPassword, currentSalt, pepper);
-          let oldLegacyMatch = false;
-          if (oldHashWithPepper === storedHash) {
-            oldLegacyMatch = true;
-          }
-          if (!oldLegacyMatch) {
-            const oldHashWithoutPepper = await computeHash(oldPassword, currentSalt, '');
-            if (oldHashWithoutPepper === storedHash) {
-              oldLegacyMatch = true;
+        for (const candOldPw of oldPwCandidates) {
+          if (!candOldPw) continue;
+          if (storedHash.startsWith('pbkdf2_sha256$')) {
+            if (await verifyPasswordPBKDF2(candOldPw, storedHash, pepper)) {
+              isOldPassMatch = true;
+              break;
             }
-          }
-          if (oldLegacyMatch) {
-            isOldPassMatch = true;
+          } else if (isBcryptHash(storedHash)) {
+            if (await verifyBcryptPassword(candOldPw, storedHash)) {
+              isOldPassMatch = true;
+              break;
+            }
+          } else if (currentSalt) {
+            const oldHashWithPepper = await computeHash(candOldPw, currentSalt, pepper);
+            if (oldHashWithPepper === storedHash) {
+              isOldPassMatch = true;
+              break;
+            }
+            const oldHashWithoutPepper = await computeHash(candOldPw, currentSalt, '');
+            if (oldHashWithoutPepper === storedHash) {
+              isOldPassMatch = true;
+              break;
+            }
           }
         }
 
@@ -537,7 +568,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
       crypto.getRandomValues(saltBytes);
       const newSalt = 'wcg_salt_' + Array.from(saltBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
 
-      targetPasswordHash = await hashPasswordPBKDF2(newPassword, newSalt, pepper);
+      targetPasswordHash = await hashPasswordPBKDF2(cleanNewPassword, newSalt, pepper);
       targetSalt = newSalt;
       isPasswordChanged = true;
     }

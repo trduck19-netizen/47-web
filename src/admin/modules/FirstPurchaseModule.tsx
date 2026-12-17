@@ -129,7 +129,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
   };
 
   const getAdminEndpoints = () => {
-    return ['/api/admin/first-purchase', 'https://universal-mall-shop.pages.dev/api/admin/first-purchase'];
+    return ['/api/admin/first-purchase'];
   };
 
   const loadData = async () => {

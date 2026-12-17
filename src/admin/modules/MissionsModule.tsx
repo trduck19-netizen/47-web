@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Sparkles,
   Plus,
@@ -241,7 +242,7 @@ export const MissionsModule: React.FC = () => {
   };
 
   const handleDeleteMission = async (id: string) => {
-    if (!window.confirm(t('admOpsBExt.ms_confirmDelete'))) return;
+    if (!(await appConfirm(t('admOpsBExt.ms_confirmDelete'), { tone: 'danger' }))) return;
     setIsLoading(true);
     try {
       const res = await missionService.deleteMission(id, false);
@@ -251,8 +252,9 @@ export const MissionsModule: React.FC = () => {
       } else {
         if (res.message && res.message.includes('hồ sơ nộp bài')) {
           if (
-            window.confirm(
-              t('admOpsBExt.ms_confirmForceDelete', { msg: res.message })
+            await appConfirm(
+              t('admOpsBExt.ms_confirmForceDelete', { msg: res.message }),
+              { tone: 'danger' }
             )
           ) {
             const forceRes = await missionService.deleteMission(id, true);
@@ -375,9 +377,10 @@ export const MissionsModule: React.FC = () => {
   const handleBatchDeleteMissions = async () => {
     if (selectedMissionIds.length === 0) return;
     if (
-      !window.confirm(
-        t('admOpsBExt.ms_confirmBatchDelete', { count: selectedMissionIds.length })
-      )
+      !(await appConfirm(
+        t('admOpsBExt.ms_confirmBatchDelete', { count: selectedMissionIds.length }),
+        { tone: 'danger' }
+      ))
     ) {
       return;
     }
@@ -392,8 +395,9 @@ export const MissionsModule: React.FC = () => {
       } else {
         if (res.message && res.message.includes('force=true')) {
           if (
-            window.confirm(
-              t('admOpsBExt.ms_confirmBatchForceDelete', { msg: res.message })
+            await appConfirm(
+              t('admOpsBExt.ms_confirmBatchForceDelete', { msg: res.message }),
+              { tone: 'danger' }
             )
           ) {
             const forceRes = await missionService.batchDelete(selectedMissionIds, true);
@@ -457,7 +461,7 @@ export const MissionsModule: React.FC = () => {
   };
 
   const handleBatchApprove = async () => {
-    if (!window.confirm(t('admOpsBExt.ms_confirmBatchApprove'))) return;
+    if (!(await appConfirm(t('admOpsBExt.ms_confirmBatchApprove')))) return;
     setIsLoading(true);
     try {
       const res = await missionService.batchApprove(undefined, filterMissionId);
@@ -545,7 +549,7 @@ export const MissionsModule: React.FC = () => {
   };
 
   const handleDeleteAiKey = async (id: string) => {
-    if (!window.confirm(t('admOpsBExt.ms_confirmDeleteKey'))) return;
+    if (!(await appConfirm(t('admOpsBExt.ms_confirmDeleteKey'), { tone: 'danger' }))) return;
     setIsLoading(true);
     try {
       const res = await missionService.deleteAiKey(id);
@@ -1302,7 +1306,7 @@ export const MissionsModule: React.FC = () => {
                         {c.status === 'AVAILABLE' && (
                           <button
                             onClick={async () => {
-                              if (window.confirm(t('admOpsBExt.ms_confirmDeletePoolCode'))) {
+                              if (await appConfirm(t('admOpsBExt.ms_confirmDeletePoolCode'), { tone: 'danger' })) {
                                 await missionService.deleteRewardCode(c.id);
                                 loadPoolCodes(selectedPoolMissionId);
                               }

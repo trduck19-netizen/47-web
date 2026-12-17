@@ -534,7 +534,7 @@ export async function ensureOrdersSchema(db: D1Database): Promise<void> {
       ['price_rule', 'TEXT'],
       ['sepay_transaction_id', 'TEXT'],
       ['paid_at', 'TEXT'],
-      ['updated_at', "TEXT DEFAULT (datetime('now'))"]
+      ['updated_at', 'TEXT']
     ];
 
     for (const [colName, colDef] of colsToAdd) {

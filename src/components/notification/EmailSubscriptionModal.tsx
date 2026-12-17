@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   X,
   Mail,
@@ -351,7 +352,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   };
 
   const handleUnsubscribe = async () => {
-    if (!window.confirm(t('sfViewsExt.emailSub_unsubConfirm', { brandName: getActiveBrandIdentity().brandName }))) {
+    if (!(await appConfirm(t('sfViewsExt.emailSub_unsubConfirm', { brandName: getActiveBrandIdentity().brandName })))) {
       return;
     }
     setIsUnsubscribing(true);

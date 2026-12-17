@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Dices,
   Save,
@@ -146,9 +147,9 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
   };
 
   // Xóa toàn bộ mã trong ô
-  const handleClearAllCodesFromSlice = () => {
+  const handleClearAllCodesFromSlice = async () => {
     if (editingSliceCodesIdx === null) return;
-    if (!window.confirm(t('admGrowthExt.lwConfirmClearCodes'))) return;
+    if (!(await appConfirm(t('admGrowthExt.lwConfirmClearCodes'), { tone: 'danger' }))) return;
 
     const nextSlices = [...slices];
     const currentSlice = nextSlices[editingSliceCodesIdx];
@@ -291,15 +292,15 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
 
         {/* Table of 8 Slices */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[750px]">
+          <table className="table-fixed w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                <th className="py-2.5 px-2">{t('admGrowthExt.lwColSlot')}</th>
-                <th className="py-2.5 px-2">{t('admGrowthExt.lwColReward')}</th>
-                <th className="py-2.5 px-2">{t('admGrowthExt.lwColType')}</th>
-                <th className="py-2.5 px-2">{t('admGrowthExt.lwColValue')}</th>
-                <th className="py-2.5 px-2">{t('admGrowthExt.lwColColor')}</th>
-                <th className="py-2.5 px-2 text-right">{t('admGrowthExt.lwColProb')}</th>
+              <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                <th className="w-[6%] py-2.5 px-2">{t('admGrowthExt.lwColSlot')}</th>
+                <th className="w-[26%] py-2.5 px-2">{t('admGrowthExt.lwColReward')}</th>
+                <th className="w-[16%] py-2.5 px-2">{t('admGrowthExt.lwColType')}</th>
+                <th className="w-[18%] py-2.5 px-2">{t('admGrowthExt.lwColValue')}</th>
+                <th className="w-[18%] py-2.5 px-2">{t('admGrowthExt.lwColColor')}</th>
+                <th className="w-[16%] py-2.5 px-2 text-right">{t('admGrowthExt.lwColProb')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

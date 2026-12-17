@@ -61,9 +61,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    const cleanPassword = typeof password === 'string' ? password.trim() : '';
+    if (!cleanPassword || cleanPassword.length < 8) {
       return new Response(
-        JSON.stringify({ success: false, message: 'Mật khẩu phải có độ dài tối thiểu 6 ký tự.' }),
+        JSON.stringify({ success: false, message: 'Mật khẩu phải có độ dài tối thiểu 8 ký tự.' }),
         { status: 400, headers: CORS_HEADERS }
       );
     }
@@ -164,7 +165,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 500, headers: CORS_HEADERS }
       );
     }
-    const finalPasswordHash = await hashPasswordPBKDF2(password, finalSalt, pepper);
+    const finalPasswordHash = await hashPasswordPBKDF2(cleanPassword, finalSalt, pepper);
 
     try {
       await env.DB.prepare(`

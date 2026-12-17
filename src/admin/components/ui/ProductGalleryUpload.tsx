@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { appAlert } from '../../../utils/appDialog';
 import {
   Upload,
   Trash2,
@@ -72,7 +73,7 @@ export const ProductGalleryUpload: React.FC<ProductGalleryUploadProps> = ({
       }
     } catch (err) {
       console.error('[ProductGalleryUpload] Error compressing images:', err);
-      alert(t('admShellExt.galleryCompressError'));
+      void appAlert(t('admShellExt.galleryCompressError'));
     } finally {
       setIsCompressing(false);
       setCompressStatus(null);

@@ -207,8 +207,12 @@ export async function signVapidEs256Jwt(params: {
       ['sign']
     );
   } else {
+    const strippedPem = trimmedPriv
+      .replace(/-----BEGIN [A-Z0-9 ]+-----/g, '')
+      .replace(/-----END [A-Z0-9 ]+-----/g, '')
+      .replace(/\s+/g, '');
     const pubRaw = base64UrlDecode(params.vapidPublicKeyB64);
-    const privBytes = base64UrlDecode(trimmedPriv);
+    const privBytes = base64UrlDecode(strippedPem);
     if (pubRaw.byteLength === 65 && privBytes.byteLength === 32) {
       const jwk: JsonWebKey = {
         kty: 'EC',

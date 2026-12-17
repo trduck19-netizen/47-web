@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Megaphone,
   Settings,
@@ -142,8 +143,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
     }
   };
 
-  const handleResetDefaults = () => {
-    if (window.confirm(t('admGrowthExt.mktConfirmReset'))) {
+  const handleResetDefaults = async () => {
+    if (await appConfirm(t('admGrowthExt.mktConfirmReset'), { tone: 'danger' })) {
       marketingService.resetToDefaults();
       setConfig(marketingService.getConfig());
       onShowToast(t('admGrowthExt.mktToastResetTitle'), t('admGrowthExt.mktToastResetDesc'), 'info');

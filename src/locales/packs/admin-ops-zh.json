@@ -2315,14 +2315,14 @@
     "refundSuccessTitle": "MoMo 退款成功",
     "refundErrorTitle": "MoMo 退款失败",
     "refundModalTitle": "退款 MoMo 交易",
-    "refundModalDesc": "为交易 {transId} 直接发出 MoMo API v2 退款 {amount}đ？",
+    "refundModalDesc": "为交易 {transId} 直接发出 MoMo API v2 退款 {amount} VND？",
     "resolveModalTitle": "标记为手动解决",
     "resolveNotePlaceholder": "输入调节说明（例如在 MoMo 门户中退款）...",
     "lockedSuccessTitle": "MoMo 网关已锁定",
     "unlockedSuccessTitle": "MoMo 网关已解锁",
     "verifiedBadge": "HMAC 验证",
     "unverifiedBadge": "未测试",
-    "rowStats": "{orders} 订单 • 费用 ~{fee}đ"
+    "rowStats": "{orders} 订单 • 费用 ~{fee} VND"
   },
   "adminSourcingBots": {
     "tabSourcing": "API 寻源与自动开店",

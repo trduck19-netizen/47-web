@@ -21,6 +21,7 @@ import { prefetchSellerAffiliateData } from './SellerAffiliateManager';
 import { SellerPortalSidebar } from './SellerPortalSidebar';
 import { SellerPortalTopbar, type SellerSepayTopbarSummary } from './SellerPortalTopbar';
 import { SellerOnboardingLanding } from './SellerOnboardingLanding';
+import { AppDialogHost } from '../ui/AppDialogHost';
 import {
   DEFAULT_SELLER_PORTAL_CONFIG,
   type SellerPortalConfigData,
@@ -824,6 +825,7 @@ export const SellerPortalApp: React.FC<SellerPortalAppProps> = ({
           />
         </main>
       </div>
+      <AppDialogHost />
     </div>
   );
 };

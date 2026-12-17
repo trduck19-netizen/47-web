@@ -2772,18 +2772,24 @@ export async function settleUniversalQrIntentAtomic(params: {
     return { settled: false, noPendingOrders: true, outcome };
   }
 
-  // Notify Discord bot if the parent order originated from Discord
+  // Note: settleDirectGatewayOrders already invokes notifySellerDiscordBotOrderSettled internally.
+  // Credit sponsored ROAS attribution for settled Universal QR order
   try {
-    const { notifySellerDiscordBotOrderSettled } = await import('./seller_discord_bot_service');
-    await notifySellerDiscordBotOrderSettled(db, env as any, {
-      sellerId: intent.seller_id,
-      orders: targetOrders,
-      deliveredCodes: (outcome.deliveredCodes || []).map((dc) => ({
-        orderId: dc.orderId,
-        code: dc.deliveredCode || undefined,
-      })),
-      paymentChannel: 'DIRECT_UNIVERSAL_QR',
-    });
+    const { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } = await import('./sponsored_slots_service');
+    await creditOrderSponsoredAttribution({
+      db,
+      parentOrderId: String(intent.parent_order_id),
+    }).catch((err) =>
+      logSponsoredRoasSyncError(
+        db,
+        {
+          operation: 'credit',
+          source: 'universal_qr',
+          parentOrderId: String(intent.parent_order_id),
+        },
+        err
+      )
+    );
   } catch {}
 
   return { settled: true, outcome };

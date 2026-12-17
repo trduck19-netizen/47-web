@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   X,
   Sliders,
@@ -145,11 +146,11 @@ export const UniversalTemplateModal: React.FC<UniversalTemplateModalProps> = ({
     }
   };
 
-  const handleRestoreSnapshot = (snapId: string) => {
+  const handleRestoreSnapshot = async (snapId: string) => {
     const target = snapshots.find((s) => s.id === snapId);
     if (!target) return;
 
-    if (!window.confirm(t('admGrowthExt.utmConfirmRestore', { id: target.id, time: formatFullDateTime(target.created_at, language) }))) {
+    if (!(await appConfirm(t('admGrowthExt.utmConfirmRestore', { id: target.id, time: formatFullDateTime(target.created_at, language) })))) {
       return;
     }
 

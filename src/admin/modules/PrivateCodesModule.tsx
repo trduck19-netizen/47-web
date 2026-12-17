@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appAlert, appConfirm } from '../../utils/appDialog';
 import {
   Plus,
   Trash2,
@@ -384,7 +385,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
   };
 
   const handleDeleteApiKey = async (keyItem: any) => {
-    if (!confirm(t('admOpsAExt.pc_confirmDeleteKey', { name: keyItem.key_name }))) {
+    if (!(await appConfirm(t('admOpsAExt.pc_confirmDeleteKey', { name: keyItem.key_name }), { tone: 'danger' }))) {
       return;
     }
     try {
@@ -986,7 +987,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        alert(
+        await appAlert(
           newStatus
             ? t('admOpsAExt.pc_alertServerReopenErr', { msg: data.message || res.statusText })
             : t('admOpsAExt.pc_alertServerCloseErr', { msg: data.message || res.statusText })
@@ -1012,7 +1013,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         newStatus ? 'success' : 'info'
       );
     } catch (err: any) {
-      alert(t('admOpsAExt.pc_alertCannotConnectUpdate', { msg: err?.message || t('admOpsAExt.common_networkError') }));
+      await appAlert(t('admOpsAExt.pc_alertCannotConnectUpdate', { msg: err?.message || t('admOpsAExt.common_networkError') }));
     }
   };
 
@@ -1021,11 +1022,11 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
     if (selectedCampaignIds.size === 0) return;
     const count = selectedCampaignIds.size;
     if (
-      !window.confirm(
+      !(await appConfirm(
         enable
           ? t('admOpsAExt.pc_confirmBatchReopen', { count })
           : t('admOpsAExt.pc_confirmBatchClose', { count })
-      )
+      ))
     ) {
       return;
     }
@@ -1040,7 +1041,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        alert(t('admOpsAExt.pc_alertBatchServerErr', { msg: data.message || res.statusText }));
+        await appAlert(t('admOpsAExt.pc_alertBatchServerErr', { msg: data.message || res.statusText }));
         return;
       }
 
@@ -1064,7 +1065,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         enable ? 'success' : 'info'
       );
     } catch (err: any) {
-      alert(t('admOpsAExt.pc_alertCannotConnectUpdate', { msg: err?.message || t('admOpsAExt.common_networkError') }));
+      await appAlert(t('admOpsAExt.pc_alertCannotConnectUpdate', { msg: err?.message || t('admOpsAExt.common_networkError') }));
     }
   };
 
@@ -1080,7 +1081,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        alert(t('admOpsAExt.pc_alertOpenNowServerErr', { msg: data.message || res.statusText }));
+        await appAlert(t('admOpsAExt.pc_alertOpenNowServerErr', { msg: data.message || res.statusText }));
         return;
       }
 
@@ -1102,15 +1103,15 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         'success'
       );
     } catch (err: any) {
-      alert(t('admOpsAExt.pc_alertCannotConnectServer', { msg: err?.message || t('admOpsAExt.common_networkError') }));
+      await appAlert(t('admOpsAExt.pc_alertCannotConnectServer', { msg: err?.message || t('admOpsAExt.common_networkError') }));
     }
   };
 
   const handleBatchToggleAll = async (enable: boolean) => {
     if (
-      !window.confirm(
+      !(await appConfirm(
         enable ? t('admOpsAExt.pc_confirmOpenAll') : t('admOpsAExt.pc_confirmCloseAll')
-      )
+      ))
     ) {
       return;
     }
@@ -1125,7 +1126,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        alert(t('admOpsAExt.pc_alertBatchServerErr', { msg: data.message || res.statusText }));
+        await appAlert(t('admOpsAExt.pc_alertBatchServerErr', { msg: data.message || res.statusText }));
         return;
       }
 
@@ -1144,7 +1145,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         enable ? 'success' : 'info'
       );
     } catch (err: any) {
-      alert(t('admOpsAExt.pc_alertCannotConnectServer', { msg: err?.message || t('admOpsAExt.common_networkError') }));
+      await appAlert(t('admOpsAExt.pc_alertCannotConnectServer', { msg: err?.message || t('admOpsAExt.common_networkError') }));
     }
   };
 
@@ -1159,7 +1160,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
   };
 
   const handleResetAllFomoToReal = async () => {
-    if (!window.confirm(t('admOpsAExt.pc_confirmResetAllFomo'))) {
+    if (!(await appConfirm(t('admOpsAExt.pc_confirmResetAllFomo')))) {
       return;
     }
     setIsResettingAllFomo(true);

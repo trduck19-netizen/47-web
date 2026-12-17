@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Mail,
   Send,
@@ -165,7 +166,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
 
   // Xóa subscriber
   const handleDeleteSub = async (id: string, email: string) => {
-    if (!window.confirm(t('admGrowthExt.emlConfirmDeleteSub', { email }))) return;
+    if (!(await appConfirm(t('admGrowthExt.emlConfirmDeleteSub', { email }), { tone: 'danger' }))) return;
     try {
       const res = await fetch(`/api/notifications/subscribers?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
@@ -254,7 +255,7 @@ export const EmailNotificationModule: React.FC<EmailNotificationModuleProps> = (
         ? t('admGrowthExt.emlTargetSale')
         : t('admGrowthExt.emlTargetGame', { slug: selectedGameSlug });
 
-    if (!window.confirm(t('admGrowthExt.emlConfirmBroadcast', { type: broadcastType, target: targetDesc }))) {
+    if (!(await appConfirm(t('admGrowthExt.emlConfirmBroadcast', { type: broadcastType, target: targetDesc })))) {
       return;
     }
 

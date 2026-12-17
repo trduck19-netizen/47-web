@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
+import { appConfirm, appPrompt } from '../../utils/appDialog';
 import {
   Newspaper,
   Plus,
@@ -482,7 +483,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
   // Kích hoạt xuất bản ngay lập tức một bài viết đang trong lịch hẹn đăng
   const handlePublishScheduledNow = async (article: NewsArticle) => {
-    if (confirm(t('admOpsAExt.nw_confirmPublishNow', { title: article.title }))) {
+    if (await appConfirm(t('admOpsAExt.nw_confirmPublishNow', { title: article.title }))) {
       await newsService.publishScheduledArticleNow(article.id);
       setArticles(newsService.getAllArticles());
       onShowToast(t('admOpsAExt.nw_toastPublishedNowTitle'), t('admOpsAExt.nw_toastPublishedNowDesc', { title: article.title }), 'success');
@@ -614,7 +615,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
   };
 
   // Toolbar markdown action
-  const handleToolbarAction = (type: 'bold' | 'h2' | 'h3' | 'list' | 'quote' | 'image') => {
+  const handleToolbarAction = async (type: 'bold' | 'h2' | 'h3' | 'list' | 'quote' | 'image') => {
     const textarea = contentTextareaRef.current;
     const start = textarea?.selectionStart || 0;
     const end = textarea?.selectionEnd || 0;
@@ -622,17 +623,17 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
     switch (type) {
       case 'bold': {
-        const text = selected || prompt(t('admOpsAExt.nw_promptBold'))?.trim() || '';
+        const text = selected || (await appPrompt(t('admOpsAExt.nw_promptBold')))?.trim() || '';
         if (text) insertTextAtCursor(`**${text}**`);
         break;
       }
       case 'h2': {
-        const text = selected || prompt(t('admOpsAExt.nw_promptH2'))?.trim() || '';
+        const text = selected || (await appPrompt(t('admOpsAExt.nw_promptH2')))?.trim() || '';
         if (text) insertTextAtCursor(`\n\n## ${text}\n\n`);
         break;
       }
       case 'h3': {
-        const text = selected || prompt(t('admOpsAExt.nw_promptH3'))?.trim() || '';
+        const text = selected || (await appPrompt(t('admOpsAExt.nw_promptH3')))?.trim() || '';
         if (text) insertTextAtCursor(`\n\n### ${text}\n\n`);
         break;
       }
@@ -645,20 +646,20 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
             .join('\n');
           insertTextAtCursor(`\n\n${listText}\n\n`);
         } else {
-          const item = prompt(t('admOpsAExt.nw_promptListItem'))?.trim() || '';
+          const item = (await appPrompt(t('admOpsAExt.nw_promptListItem')))?.trim() || '';
           if (item) insertTextAtCursor(`\n- ${item}\n`);
         }
         break;
       }
       case 'quote': {
-        const text = selected || prompt(t('admOpsAExt.nw_promptQuote'))?.trim() || '';
+        const text = selected || (await appPrompt(t('admOpsAExt.nw_promptQuote')))?.trim() || '';
         if (text) insertTextAtCursor(`\n\n> 💡 **${t('admOpsAExt.nw_markdownNoteLabel')}** ${text}\n\n`);
         break;
       }
       case 'image': {
-        const url = prompt(t('admOpsAExt.nw_promptImageUrl'));
+        const url = await appPrompt(t('admOpsAExt.nw_promptImageUrl'));
         if (url?.trim()) {
-          const cap = prompt(t('admOpsAExt.nw_promptImageCaption')) || t('admOpsAExt.nw_defaultImageAlt');
+          const cap = (await appPrompt(t('admOpsAExt.nw_promptImageCaption'))) || t('admOpsAExt.nw_defaultImageAlt');
           insertTextAtCursor(`\n\n![${cap.trim()}](${url.trim()})\n\n`);
         }
         break;
@@ -761,7 +762,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
 
   // Handle Delete article
   const handleDeleteArticle = async (articleId: string, title: string) => {
-    if (confirm(t('admOpsAExt.nw_confirmDeleteArticle', { title }))) {
+    if (await appConfirm(t('admOpsAExt.nw_confirmDeleteArticle', { title }), { tone: 'danger' })) {
       await newsService.deleteArticle(articleId);
       setArticles(newsService.getAllArticles());
       onShowToast(t('admOpsAExt.nw_toastDeletedPermTitle'), t('admOpsAExt.nw_toastDeletedArticleDesc', { title }), 'info');
@@ -1369,7 +1370,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
   };
 
   const handleDeleteSource = async (sourceId: string, name: string) => {
-    if (confirm(t('admOpsAExt.nw_confirmDeleteSource', { name }))) {
+    if (await appConfirm(t('admOpsAExt.nw_confirmDeleteSource', { name }), { tone: 'danger' })) {
       const updated = autoSources.filter((s) => s.id !== sourceId);
       setAutoSources(updated);
       await newsService.saveAutoSources(updated);
@@ -1423,7 +1424,7 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
   };
 
   const handleResetToDefaultSources = async () => {
-    if (confirm(t('admOpsAExt.nw_confirmResetDefaultSources'))) {
+    if (await appConfirm(t('admOpsAExt.nw_confirmResetDefaultSources'), { tone: 'danger' })) {
       const resetList = await newsService.resetToDefaultAutoSources();
       setAutoSources(resetList);
       onShowToast(t('admOpsAExt.nw_toastDefaultSourcesLoadedTitle'), t('admOpsAExt.nw_toastDefaultSourcesLoadedDesc', { count: resetList.length }), 'success');
@@ -2232,8 +2233,8 @@ export const NewsModule: React.FC<NewsModuleProps> = ({ onShowToast }) => {
                         {bulkUrlsInput && (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (confirm(t('admOpsAExt.nw_bulkConfirmClear'))) {
+                            onClick={async () => {
+                              if (await appConfirm(t('admOpsAExt.nw_bulkConfirmClear'), { tone: 'danger' })) {
                                 setBulkUrlsInput('');
                               }
                             }}

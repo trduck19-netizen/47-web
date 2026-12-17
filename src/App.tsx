@@ -5,6 +5,7 @@ import {
 } from './utils/authReturnContext';
 import { CyberLoader } from './components/CyberLoader';
 import { ToastContainer, type ToastMessage } from './components/Toast';
+import { AppDialogHost } from './components/ui/AppDialogHost';
 import { LanguageSeoHead } from './components/seo/LanguageSeoHead';
 import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageContext';
 import { DEFAULT_LANGUAGE } from './i18n/config';
@@ -940,6 +941,7 @@ export const App: React.FC = () => {
         </React.Suspense>
 
         <ToastContainer toasts={toasts} onDismiss={dismissToast} maxVisible={3} />
+        <AppDialogHost />
       </>
     );
   }
@@ -1323,6 +1325,7 @@ export const App: React.FC = () => {
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} maxVisible={3} />
+      <AppDialogHost />
     </div>
   );
 };

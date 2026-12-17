@@ -54,42 +54,16 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
   const expectedOrigin = reqUrl.origin;
 
   // Public Login Options: POST /api/auth/passkey/login/options
+  // Anti-enumeration: never reveal whether an email/username exists, has passkeys, or holds an Admin role.
   if (pathname === '/api/auth/passkey/login/options' && method === 'POST') {
-    const body = (await request.json().catch(() => ({}))) as any;
-    const identifier = String(body.email || body.username || '').trim().toLowerCase();
-    let memberId: string | null = null;
-    let allowCredentials: Array<{ id: string; type: 'public-key'; transports?: string[] }> = [];
-
-    if (identifier) {
-      const m = await db.prepare(
-        'SELECT id, role FROM members WHERE LOWER(email) = ? OR LOWER(username) = ? LIMIT 1'
-      )
-        .bind(identifier, identifier)
-        .first<{ id: string; role?: string }>()
-        .catch(() => null);
-      if (m && !isAdminRoleBlockedForPasskey(m.role)) {
-        memberId = m.id;
-        const rows = await db.prepare(
-          'SELECT credential_id, transports_json FROM member_passkeys WHERE member_id = ?'
-        )
-          .bind(m.id)
-          .all<{ credential_id: string; transports_json: string }>()
-          .catch(() => ({ results: [] }));
-        allowCredentials = (rows.results || []).map((r) => {
-          let transports: string[] = [];
-          try {
-            transports = JSON.parse(r.transports_json || '[]');
-          } catch {}
-          return { id: r.credential_id, type: 'public-key' as const, transports };
-        });
-      }
-    }
+    await request.json().catch(() => ({}));
+    const allowCredentials: Array<{ id: string; type: 'public-key'; transports?: string[] }> = [];
 
     const issued = await issueWebAuthnChallenge({
       db: db,
       flow: 'login',
       rpId,
-      memberId,
+      memberId: null,
     });
 
     return jsonRes({

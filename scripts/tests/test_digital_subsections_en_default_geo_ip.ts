@@ -664,7 +664,8 @@ async function main() {
     // index.html EN boot + SEO metadata + schema.org availableLanguage order
     assert.ok(/^<!DOCTYPE html>\s*<html\s+lang="en"/i.test(indexHtml), 'index.html declares <html lang="en">');
     assert.ok(indexHtml.includes("pathLangMatch ? pathLangMatch[1].toLowerCase() : 'en'"), 'index.html bootLang defaults to en');
-    assert.ok(indexHtml.includes("window.__PINE_LOCALE_BOOT_PENDING__ = bootLang !== 'en'"), 'index.html skips boot locale flicker on en');
+    // Wave 5 [P3-03]: storefront-en.json is lazy-loaded too, so preloader stays active on '/' until locale pack resolves
+    assert.ok(indexHtml.includes('window.__PINE_LOCALE_BOOT_PENDING__ = true;'), 'index.html gates boot preloader until locale pack loads');
     assert.ok(indexHtml.includes('hreflang="en" href="https://universal-mall-shop.pages.dev/"'));
     assert.ok(indexHtml.includes('hreflang="x-default" href="https://universal-mall-shop.pages.dev/"'));
     assert.ok(indexHtml.includes('hreflang="vi" href="https://universal-mall-shop.pages.dev/vi/"'));

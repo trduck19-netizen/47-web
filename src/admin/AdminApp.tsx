@@ -3,6 +3,7 @@ import { AdminLayout } from './components/AdminLayout';
 import { AdminModuleTab } from './components/AdminSidebar';
 import { AdminLoginGuard } from './components/AdminLoginGuard';
 import { ToastContainer, type ToastMessage } from '../components/Toast';
+import { AppDialogHost } from '../components/ui/AppDialogHost';
 import { adminDataService } from './services/adminDataService';
 import { AdminUser } from './types/adminTypes';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -865,6 +866,7 @@ export const AdminApp: React.FC<AdminAppProps> = (props) => {
     <BrandProvider>
       <LanguageProvider>
         <AdminAppInner {...props} />
+        <AppDialogHost />
       </LanguageProvider>
     </BrandProvider>
   );

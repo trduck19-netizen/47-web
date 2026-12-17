@@ -558,7 +558,11 @@ export async function processMomoIpnWebhook(params: {
   const nowIso = new Date().toISOString();
 
   const orderRef = String(payload.orderId || '').trim().toUpperCase();
-  const gatewayTransId = String(payload.transId || payload.requestId || `MMTX_${Date.now()}`).trim();
+  const rawTransId = String(payload.transId ?? '').trim();
+  const validTransId = rawTransId && rawTransId !== '0' ? rawTransId : '';
+  const gatewayTransId =
+    validTransId ||
+    (payload.requestId ? `MMREQ_${String(payload.requestId).trim()}` : `MMTX_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
   const requestId = String(payload.requestId || '').trim();
   const payType = String(payload.payType || 'qr').trim();
   const resultCode = Number(payload.resultCode ?? -1);

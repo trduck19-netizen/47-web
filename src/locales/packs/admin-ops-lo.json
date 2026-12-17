@@ -2315,14 +2315,14 @@
     "refundSuccessTitle": "MoMo ການຄືນເງິນສຳເລັດແລ້ວ",
     "refundErrorTitle": "MoMo ການຄືນເງິນບໍ່ສຳເລັດ",
     "refundModalTitle": "ສົ່ງເງິນຄືນ MoMo ທຸລະກຳ",
-    "refundModalDesc": "ບັນຫາໂດຍກົງ MoMo API v2 refund ຂອງ {amount}đ ສໍາລັບທຸລະກໍາ {transId}?",
+    "refundModalDesc": "ບັນຫາໂດຍກົງ MoMo API v2 refund ຂອງ {amount} VND ສໍາລັບທຸລະກໍາ {transId}?",
     "resolveModalTitle": "Mark ແກ້ໄຂດ້ວຍຕົນເອງ",
     "resolveNotePlaceholder": "ໃສ່ບັນທຶກການປອງດອງ (ເຊັ່ນ: ສົ່ງເງິນຄືນໃນ MoMo Portal)...",
     "lockedSuccessTitle": "MoMo ປະຕູຖືກລັອກ",
     "unlockedSuccessTitle": "MoMo ປົດລັອກປະຕູ",
     "verifiedBadge": "ຢັ້ງຢືນ HMAC",
     "unverifiedBadge": "ບໍ່ໄດ້ທົດສອບ",
-    "rowStats": "{orders} ສັ່ງ • ຄ່າທຳນຽມ ~{fee}đ"
+    "rowStats": "{orders} ສັ່ງ • ຄ່າທຳນຽມ ~{fee} VND"
   },
   "adminSourcingBots": {
     "tabSourcing": "ບັອດ API & Auto-Shop",

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useLanguage } from '../../context/LanguageContext';
+import { appAlert } from '../../utils/appDialog';
 
 export const PlatformSolutionsView: React.FC = () => {
   const { t, formatCurrency } = useLanguage();
@@ -19,7 +20,7 @@ export const PlatformSolutionsView: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !phone.trim()) {
-      alert(t('sfModulesExt.sol_alertRequired'));
+      void appAlert(t('sfModulesExt.sol_alertRequired'));
       return;
     }
 

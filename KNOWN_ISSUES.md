@@ -37,7 +37,12 @@
 
 ---
 
-## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-449 → ISSUE-433)
+## 2. NHẬT KÝ ISSUE GẦN NHẤT (ISSUE-450 → ISSUE-433)
+
+### ISSUE-450: Đợt 5/5 — Xóa `81/81` Hộp Thoại Native, Cứng Hóa P3 & Kéo Nợ TS `795 → 686` (Mục 624, Suite `#122`) — Chữ Ký `logSponsoredRoasSyncError`, Chồng Host `AppDialogHost`, Nạp Lười `storefront-en.json` & Dọn `NewsArticle.excerpt` (16/12/2026)
+- **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:
+  1. *Chữ ký có cấu trúc `logSponsoredRoasSyncError` & Ngăn mở đôi `AppDialogHost` (`seller_universal_qr_service.ts`, `src/utils/appDialog.ts`)*: `logSponsoredRoasSyncError(db, context, err)` yêu cầu tham số thứ 2 là đối tượng `{ operation, source, parentOrderId }` (KHÔNG phải chuỗi `orderId`) — luôn kiểm chạy `tsc:ratchet` ngay khi thêm lời gọi dịch vụ để bắt lỗi đối số tĩnh trước runtime. Khi gắn `<AppDialogHost />` đồng thời ở `App.tsx`, `SellerPortalApp.tsx` và `AdminApp.tsx`, bộ điều phối `appDialog.ts` PHẢI duy trì ngăn xếp `hostStack` chỉ giao hộp thoại cho host trên cùng để tuyệt đối không bật 2 `<dialog>` chồng nhau lúc chuyển tuyến, đồng thời fail-closed (`false`/`null`) khi không có host UI (cấm fallback về `window.confirm`).
+  2. *Nạp lười `storefront-en.json` & Quy tắc thanh lọc nợ TS an toàn (`index.html`, `src/types/game.ts`, `functions/services/snapshotService.ts`)*: Khi mọi ngôn ngữ (gồm `en`) đều nạp lười gói `packs/storefront-*.json`, `index.html` PHẢI giữ `window.__PINE_LOCALE_BOOT_PENDING__ = true;` trên `/` để ngăn nhấp nháy khóa i18n (đồng bộ Suite `#78`). Để hạ nợ TypeScript lớn mà không phình bundle (như 79 bài tin `summary`-only trong `seedNews.ts` 1,1 MB và 30 lỗi fallback `RealEventHubData` ở `snapshotService.ts`), ưu tiên chuẩn hóa định nghĩa kiểu nguồn (`NewsArticle.excerpt?: string`, typed `.catch((): RealEventHubData => ...)`) thay vì nhân bản dữ liệu tĩnh — giúp hạ thẳng `-109` lỗi (`795 → 686`) với `+0 B` phình bundle.
 
 ### ISSUE-449: Đợt 4/5 — Bảo Mật Edge, Tài Chính P2, SEO 6 Ngôn Ngữ/SW, i18n & Top Layer/Light Mode (Mục 623, Suite `#121`) — `digital_file_grants` Không Có Cột `revoked_reason`, Bộ Tự Dọn `__test_verify__%` Trên `store_products` & Đường Dẫn `ui/AccessibleModalShell` (16/12/2026)
 - **Nguyên nhân gốc rễ & Quy chuẩn phòng thủ bắt buộc**:

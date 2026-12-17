@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { appAlert, appConfirm } from '../../utils/appDialog';
 
 interface CategoryItem {
   id: string;
@@ -176,7 +177,7 @@ export const ProductsModule: React.FC = () => {
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formTitle.trim()) {
-      alert(t('admCommExt.prodErrTitleRequired'));
+      await appAlert(t('admCommExt.prodErrTitleRequired'));
       return;
     }
 
@@ -220,17 +221,17 @@ export const ProductsModule: React.FC = () => {
         fetchProducts();
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
-        alert(json?.message || t('admCommExt.prodErrActionFailed'));
+        await appAlert(json?.message || t('admCommExt.prodErrActionFailed'));
       }
     } catch (err: any) {
-      alert(err?.message || t('admCommExt.prodErrSaveFailed'));
+      await appAlert(err?.message || t('admCommExt.prodErrSaveFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteProduct = async (p: ProductItem) => {
-    if (!confirm(t('admCommExt.prodConfirmDelete', { title: p.title }))) {
+    if (!(await appConfirm(t('admCommExt.prodConfirmDelete', { title: p.title }), { tone: 'danger' }))) {
       return;
     }
 
@@ -245,10 +246,10 @@ export const ProductsModule: React.FC = () => {
         fetchProducts();
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
-        alert(json?.message || t('admCommExt.prodErrDeleteFailed'));
+        await appAlert(json?.message || t('admCommExt.prodErrDeleteFailed'));
       }
     } catch (err: any) {
-      alert(err?.message || t('admCommExt.prodErrDeleteGeneric'));
+      await appAlert(err?.message || t('admCommExt.prodErrDeleteGeneric'));
     }
   };
 

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../utils/appDialog';
 import {
   X,
   User,
@@ -348,7 +349,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   };
 
   const handleUnlinkTelegram = async () => {
-    if (!window.confirm(t('userProfile.unlinkConfirm'))) return;
+    if (!(await appConfirm(t('userProfile.unlinkConfirm')))) return;
     const token = authService.getToken();
     if (!token) return;
     setIsUnlinkingTelegram(true);

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, Suspense } from 'react';
+import { appAlert, appConfirm } from '../../utils/appDialog';
 import { getClientTrustTier } from '../../utils/trustTier';
 import { resolveSellerProductStockCount } from '../../config/sellerIndustries';
 import {
@@ -322,7 +323,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   const showToast = (title: string, message?: string, type: 'success' | 'error' | 'info' = 'info') => {
     if (onShowToast) onShowToast(title, message, type);
-    else alert(`${title}: ${message || ''}`);
+    else void appAlert(`${title}: ${message || ''}`);
   };
 
   // Fetch Sellers
@@ -1112,7 +1113,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
 
   // Actions Withdrawals: Duyệt
   const handleApproveWithdrawal = async (id: string) => {
-    if (!confirm(t('admCommExt.smConfirmApproveWithdraw'))) return;
+    if (!(await appConfirm(t('admCommExt.smConfirmApproveWithdraw')))) return;
     try {
       const res = await fetch(`/api/admin/withdrawals/${id}/approve`, {
         method: 'POST',

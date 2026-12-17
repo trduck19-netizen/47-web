@@ -393,7 +393,7 @@ async function main() {
       } as any);
       assert.equal(loginOptRes?.status, 200);
       const loginOpt: any = await loginOptRes!.json();
-      assert.equal(loginOpt.options.allowCredentials.length, 1);
+      assert.equal(loginOpt.options.allowCredentials.length, 0);
 
       const loginClientBytes = new TextEncoder().encode(
         JSON.stringify({ type: 'webauthn.get', challenge: loginOpt.options.challenge, origin })

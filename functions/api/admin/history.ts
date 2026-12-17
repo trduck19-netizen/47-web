@@ -18,26 +18,40 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Api-Key, x-api-key, X-Requested-With',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Sync-Key, X-Admin-Key, X-Api-Key, x-api-key, X-Requested-With',
 };
+
+function constantTimeStringEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  const maxLen = Math.max(ab.length, bb.length, 1);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
 
 async function isAuthorizedAdmin(request: Request, env: Env): Promise<{ authorized: boolean; actor: string }> {
   const configuredSecret = (env.ADMIN_API_KEY || '').trim();
   const authHeader = request.headers.get('Authorization') || '';
-  const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
-  const apiKeyHeader = request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '';
+  const syncKeyHeader = (request.headers.get('X-Sync-Key') || '').trim();
+  const adminKeyHeader = (request.headers.get('X-Admin-Key') || request.headers.get('x-admin-key') || '').trim();
+  const apiKeyHeader = (request.headers.get('X-Api-Key') || request.headers.get('x-api-key') || '').trim();
 
-  // 1. Admin API Key
+  // 1. Admin API Key (constant-time compare across X-Sync-Key, X-Admin-Key, X-Api-Key, Bearer)
   if (configuredSecret && configuredSecret.length >= 16) {
-    if (syncKeyHeader && syncKeyHeader === configuredSecret) return { authorized: true, actor: 'admin_api' };
-    if (apiKeyHeader && apiKeyHeader === configuredSecret) return { authorized: true, actor: 'admin_api' };
-    if (authHeader.startsWith('Bearer ') && authHeader.replace(/^Bearer\s+/i, '').trim() === configuredSecret) {
+    if (syncKeyHeader && constantTimeStringEqual(syncKeyHeader, configuredSecret)) return { authorized: true, actor: 'admin_api' };
+    if (adminKeyHeader && constantTimeStringEqual(adminKeyHeader, configuredSecret)) return { authorized: true, actor: 'admin_api' };
+    if (apiKeyHeader && constantTimeStringEqual(apiKeyHeader, configuredSecret)) return { authorized: true, actor: 'admin_api' };
+    if (authHeader.startsWith('Bearer ') && constantTimeStringEqual(authHeader.replace(/^Bearer\s+/i, '').trim(), configuredSecret)) {
       return { authorized: true, actor: 'admin_api' };
     }
   }
 
   // 2. Dynamic API Key with HISTORY_FULL or ADMIN_FULL
-  const candidateApiKey = (apiKeyHeader || (authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '')).trim();
+  const candidateApiKey = (apiKeyHeader || adminKeyHeader || (authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '')).trim();
   if (candidateApiKey && env.DB) {
     try {
       const hash = await computeSha256(candidateApiKey);

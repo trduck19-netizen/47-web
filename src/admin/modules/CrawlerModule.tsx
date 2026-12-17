@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useModalEscape } from '../../hooks/useModalEscape';
+import { appConfirm, appPrompt } from '../../utils/appDialog';
 import {
   CheckCircle2,
   XCircle,
@@ -133,7 +134,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   }, [activeTab, deletedTypeFilter]);
 
   const handleRestoreRecord = async (record: any) => {
-    if (!window.confirm(t('admOpsAExt.cr_confirmRestoreRecord', { name: record.title || record.record_slug || record.record_id }))) {
+    if (!(await appConfirm(t('admOpsAExt.cr_confirmRestoreRecord', { name: record.title || record.record_slug || record.record_id })))) {
       return;
     }
     setIsRestoringId(record.id);
@@ -473,7 +474,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   };
 
   const handleRestoreSnapshot = async (snapshotId: string) => {
-    if (!confirm(t('admOpsAExt.cr_confirmRestoreSnapshot', { id: snapshotId }))) return;
+    if (!(await appConfirm(t('admOpsAExt.cr_confirmRestoreSnapshot', { id: snapshotId })))) return;
     setIsRestoringSnapshot(true);
     try {
       const res = await fetch('/api/sync', {
@@ -729,7 +730,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
 
   const handleDeleteAllFilteredSources = async () => {
     if (filteredSources.length === 0) return;
-    if (!window.confirm(t('admOpsAExt.cr_confirmDeleteFilteredSources', { count: filteredSources.length }))) return;
+    if (!(await appConfirm(t('admOpsAExt.cr_confirmDeleteFilteredSources', { count: filteredSources.length }), { tone: 'danger' }))) return;
     const targetIds = new Set(filteredSources.map((s) => s.id));
     const updated = sources.filter((s) => !targetIds.has(s.id));
     setSources(updated);
@@ -918,7 +919,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     const targetSourceInfo = availablePendingSources.find((s) => s.key === targetKey);
     const sourceName = targetSourceInfo ? targetSourceInfo.label : targetKey;
 
-    const confirmed = window.confirm(
+    const confirmed = await appConfirm(
       t('admOpsAExt.cr_confirmApproveBySource', { count: targetCodes.length, source: sourceName })
     );
     if (!confirmed) return;
@@ -966,8 +967,9 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     const targetSourceInfo = availablePendingSources.find((s) => s.key === targetKey);
     const sourceName = targetSourceInfo ? targetSourceInfo.label : targetKey;
 
-    const confirmed = window.confirm(
-      t('admOpsAExt.cr_confirmRejectBySource', { count: targetCodes.length, source: sourceName })
+    const confirmed = await appConfirm(
+      t('admOpsAExt.cr_confirmRejectBySource', { count: targetCodes.length, source: sourceName }),
+      { tone: 'danger' }
     );
     if (!confirmed) return;
 
@@ -1010,8 +1012,9 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
       return;
     }
 
-    const confirmed = window.confirm(
-      t('admOpsAExt.cr_confirmCleanJunk', { count: junkCodes.length })
+    const confirmed = await appConfirm(
+      t('admOpsAExt.cr_confirmCleanJunk', { count: junkCodes.length }),
+      { tone: 'danger' }
     );
     if (!confirmed) return;
 
@@ -1193,7 +1196,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
     const targetGame = pendingGames.find((g) => g.id === gameId || g.slug === gameId);
     if (!targetGame) return;
 
-    const newUrl = window.prompt(
+    const newUrl = await appPrompt(
       t('admOpsAExt.cr_promptEditLogoUrl', { name: targetGame.name }),
       targetGame.iconUrl || ''
     );
@@ -1280,7 +1283,7 @@ export const CrawlerModule: React.FC<CrawlerModuleProps> = ({ onShowToast }) => 
   // Bulk Reject Games
   const handleBulkRejectGames = async () => {
     if (selectedGameIds.length === 0) return;
-    if (!window.confirm(t('admOpsAExt.cr_confirmBulkRejectGames', { count: selectedGameIds.length }))) return;
+    if (!(await appConfirm(t('admOpsAExt.cr_confirmBulkRejectGames', { count: selectedGameIds.length }), { tone: 'danger' }))) return;
 
     try {
       const result = await adminDataService.batchRejectPendingGames(selectedGameIds);

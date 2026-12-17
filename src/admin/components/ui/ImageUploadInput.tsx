@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Upload, X, CheckCircle2, Link as LinkIcon } from 'lucide-react';
 import { compressImage, CompressionResult } from '../../../utils/imageCompressor';
 import { useLanguage } from '../../../context/LanguageContext';
+import { appAlert } from '../../../utils/appDialog';
 
 interface ImageUploadInputProps {
   label?: string;
@@ -50,7 +51,7 @@ export const ImageUploadInput: React.FC<ImageUploadInputProps> = ({
       onChange(result.dataUrl);
     } catch (err: any) {
       console.error('Image compression error:', err);
-      alert(t('admShellExt.imgUploadError'));
+      void appAlert(t('admShellExt.imgUploadError'));
     } finally {
       setIsCompressing(false);
     }

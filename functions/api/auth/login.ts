@@ -377,17 +377,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    if (member.status === 'BANNED') {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          message: 'Tài khoản của bạn đang bị tạm khóa. Vui lòng liên hệ quản trị viên.',
-        }),
-        { status: 403, headers: CORS_HEADERS }
-      );
-    }
-
     // 4. Verify Password securely (Slow KDF Only: PBKDF2-SHA256 100k + Bcrypt)
+    // Verify password BEFORE revealing BANNED status so wrong password never enumerates banned accounts.
     const pepper = (env.PASSWORD_PEPPER || '').trim();
     if (!pepper || pepper.length < 8) {
       return new Response(
@@ -400,14 +391,23 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     let isValid = false;
+    const rawPasswordStr = typeof password === 'string' ? password : String(password || '');
+    const passwordCandidates = rawPasswordStr !== cleanPassword ? [cleanPassword, rawPasswordStr] : [cleanPassword];
 
     if (storedHash) {
-      if (storedHash.startsWith('pbkdf2_sha256$')) {
-        isValid = await verifyPasswordPBKDF2(cleanPassword, storedHash, pepper);
-      } else if (isBcryptHash(storedHash)) {
-        // Tài khoản đồng bộ từ codegame.store dùng mã băm Bcrypt ($2a$, $2b$, $2y$)
-        if (await verifyBcryptPassword(cleanPassword, storedHash)) {
-          isValid = true;
+      for (const candidatePw of passwordCandidates) {
+        if (!candidatePw) continue;
+        if (storedHash.startsWith('pbkdf2_sha256$')) {
+          if (await verifyPasswordPBKDF2(candidatePw, storedHash, pepper)) {
+            isValid = true;
+            break;
+          }
+        } else if (isBcryptHash(storedHash)) {
+          // Tài khoản đồng bộ từ codegame.store dùng mã băm Bcrypt ($2a$, $2b$, $2y$)
+          if (await verifyBcryptPassword(candidatePw, storedHash)) {
+            isValid = true;
+            break;
+          }
         }
       }
     }
@@ -469,6 +469,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         );
       }
       return await recordFailedAttempt(member.id, member.display_name || member.username);
+    }
+
+    if (member.status === 'BANNED') {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          message: 'Tài khoản của bạn đang bị tạm khóa. Vui lòng liên hệ quản trị viên.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
     }
 
     if (isVerifiedInternalHop) {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { appConfirm } from '../../utils/appDialog';
 import {
   Send,
   CheckCircle2,
@@ -365,7 +366,7 @@ export const TelegramModule: React.FC = () => {
   };
 
   const handleUpdateWebhook = async () => {
-    if (!window.confirm(t('admGrowthExt.tgConfirmWebhook'))) return;
+    if (!(await appConfirm(t('admGrowthExt.tgConfirmWebhook')))) return;
     setIsUpdatingWebhook(true);
     try {
       const res = await fetch('/api/telegram/admin', {
