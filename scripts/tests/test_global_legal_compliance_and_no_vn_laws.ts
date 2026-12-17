@@ -420,7 +420,51 @@ async function main() {
     }
   );
 
-  console.log(`\n🎉 ALL ${passed}/4 SUITE #126 GLOBAL LEGAL COMPLIANCE & NEUTRALITY TESTS PASSED!\n`);
+  await runTest(
+    'T5: GET /api/legal/terms-config defaults to v3.0 (2026-12-17) and upgrades legacy v2.0 defaults while preserving custom overrides',
+    async () => {
+      const { onRequestGet: legalConfigGet } = await import('../../functions/api/legal/terms-config');
+
+      // 1) No DB / empty DB returns v3.0 + 2026-12-17
+      const resEmpty = await legalConfigGet({
+        request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config?doc=terms'),
+        env: {},
+      } as any);
+      assert.equal(resEmpty.status, 200);
+      const bodyEmpty: any = await resEmpty.json();
+      assert.equal(bodyEmpty.data.version, 'v3.0', 'Empty DB terms-config must default to v3.0');
+      assert.equal(bodyEmpty.data.effectiveDate, '2026-12-17', 'Empty DB terms-config must default to 2026-12-17');
+
+      // 2) Legacy v2.0 / 2026-12-05 CMS row promotes cleanly to v3.0 / 2026-12-17, while custom v3.1 stays intact
+      const mockDb = {
+        prepare: () => ({
+          first: async () => ({
+            value: JSON.stringify([
+              { key: 'terms_of_service', title: 'Terms', extraData: { version: 'v2.0', effectiveDate: '2026-12-05' } },
+              { key: 'privacy_policy', title: 'Privacy', extraData: { version: 'v3.1', effectiveDate: '2027-01-01' } },
+            ]),
+          }),
+        }),
+      };
+      const resLegacy = await legalConfigGet({
+        request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config?doc=terms'),
+        env: { DB: mockDb },
+      } as any);
+      const bodyLegacy: any = await resLegacy.json();
+      assert.equal(bodyLegacy.data.version, 'v3.0', 'Legacy v2.0 CMS default must promote to v3.0');
+      assert.equal(bodyLegacy.data.effectiveDate, '2026-12-17', 'Legacy 2026-12-05 CMS default must promote to 2026-12-17');
+
+      const resCustom = await legalConfigGet({
+        request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config?doc=privacy'),
+        env: { DB: mockDb },
+      } as any);
+      const bodyCustom: any = await resCustom.json();
+      assert.equal(bodyCustom.data.version, 'v3.1', 'Explicit custom version v3.1 must be preserved');
+      assert.equal(bodyCustom.data.effectiveDate, '2027-01-01', 'Explicit custom effectiveDate must be preserved');
+    }
+  );
+
+  console.log(`\n🎉 ALL ${passed}/5 SUITE #126 GLOBAL LEGAL COMPLIANCE & NEUTRALITY TESTS PASSED!\n`);
 }
 
 main().catch((err) => {

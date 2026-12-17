@@ -63,8 +63,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const targetCmsKey = DOC_KEY_MAP[docParam] || 'terms_of_service';
 
   const fallback: Record<string, string> = {
-    version: 'v2.0',
-    effectiveDate: '2026-12-05',
+    version: 'v3.0',
+    effectiveDate: '2026-12-17',
     lastUpdatedLabelVi: 'December 2026',
     lastUpdatedLabelEn: 'December 2026',
     title: '',
@@ -103,8 +103,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             if (docParam === 'privacy') {
               fallback.content = cleanStr(target.content, 4000);
             }
-            fallback.version = cleanStr(extra.version, 32) || fallback.version;
-            fallback.effectiveDate = cleanStr(extra.effectiveDate, 32) || fallback.effectiveDate;
+            const rawVersion = cleanStr(extra.version, 32);
+            const rawEffectiveDate = cleanStr(extra.effectiveDate, 32);
+            fallback.version =
+              rawVersion && rawVersion.toLowerCase() !== 'v2.0' ? rawVersion : fallback.version;
+            fallback.effectiveDate =
+              rawEffectiveDate && rawEffectiveDate !== '2026-12-05'
+                ? rawEffectiveDate
+                : fallback.effectiveDate;
             fallback.lastUpdatedLabelVi =
               cleanStr(extra.lastUpdatedLabelVi, 80) || fallback.lastUpdatedLabelVi;
             fallback.lastUpdatedLabelEn =

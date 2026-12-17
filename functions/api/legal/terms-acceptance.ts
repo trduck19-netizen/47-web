@@ -77,10 +77,10 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const docSpec = DOC_ACTION_MAP[docType];
 
     const version =
-      String(payload.version || 'v2.0')
+      String(payload.version || 'v3.0')
         .replace(/[<>]/g, '')
         .trim()
-        .slice(0, 32) || 'v2.0';
+        .slice(0, 32) || 'v3.0';
     const effectiveDate = String(payload.effectiveDate || '')
       .replace(/[<>]/g, '')
       .trim()

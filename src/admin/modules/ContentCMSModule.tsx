@@ -158,8 +158,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   // ==========================================
   const [termsTitle, setTermsTitle] = useState(() => t('admOpsBExt.cms_defTermsTitle'));
   const [termsContent, setTermsContent] = useState(() => t('admOpsBExt.cms_defTermsContent'));
-  const [termsVersion, setTermsVersion] = useState('v2.0');
-  const [termsEffectiveDate, setTermsEffectiveDate] = useState('2026-12-05');
+  const [termsVersion, setTermsVersion] = useState('v3.0');
+  const [termsEffectiveDate, setTermsEffectiveDate] = useState('2026-12-17');
   const [termsLastUpdatedVi, setTermsLastUpdatedVi] = useState('December 2026');
   const [termsLastUpdatedEn, setTermsLastUpdatedEn] = useState('December 2026');
   const [termsEntityNameVi, setTermsEntityNameVi] = useState('');
@@ -172,16 +172,16 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
   const [termsCustomAddendumEn, setTermsCustomAddendumEn] = useState('');
   const [privacyTitle, setPrivacyTitle] = useState(() => t('admOpsBExt.cms_defPrivacyTitle'));
   const [privacyContent, setPrivacyContent] = useState(() => t('admOpsBExt.cms_defPrivacyContent'));
-  const [privacyVersion, setPrivacyVersion] = useState('v2.0');
-  const [privacyEffectiveDate, setPrivacyEffectiveDate] = useState('2026-12-05');
+  const [privacyVersion, setPrivacyVersion] = useState('v3.0');
+  const [privacyEffectiveDate, setPrivacyEffectiveDate] = useState('2026-12-17');
   const [privacyCustomNoticeVi, setPrivacyCustomNoticeVi] = useState('');
   const [privacyCustomNoticeEn, setPrivacyCustomNoticeEn] = useState('');
   const [privacyCustomAddendumVi, setPrivacyCustomAddendumVi] = useState('');
   const [privacyCustomAddendumEn, setPrivacyCustomAddendumEn] = useState('');
 
   const [sellerRulesTitle, setSellerRulesTitle] = useState(() => t('admOpsBExt.cms_defSellerRulesTitle'));
-  const [sellerRulesVersion, setSellerRulesVersion] = useState('v2.0');
-  const [sellerRulesEffectiveDate, setSellerRulesEffectiveDate] = useState('2026-12-05');
+  const [sellerRulesVersion, setSellerRulesVersion] = useState('v3.0');
+  const [sellerRulesEffectiveDate, setSellerRulesEffectiveDate] = useState('2026-12-17');
   const [sellerRulesNoticeVi, setSellerRulesNoticeVi] = useState('');
   const [sellerRulesNoticeEn, setSellerRulesNoticeEn] = useState('');
   const [sellerRulesAddendumVi, setSellerRulesAddendumVi] = useState('');
@@ -389,8 +389,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       if (terms.title !== undefined) setTermsTitle(terms.title);
       if (terms.content !== undefined) setTermsContent(terms.content);
       if (terms.extraData) {
-        if (terms.extraData.version !== undefined) setTermsVersion(String(terms.extraData.version || 'v2.0'));
-        if (terms.extraData.effectiveDate !== undefined) setTermsEffectiveDate(String(terms.extraData.effectiveDate || '2026-12-05'));
+        if (terms.extraData.version !== undefined) setTermsVersion(String(terms.extraData.version || 'v3.0'));
+        if (terms.extraData.effectiveDate !== undefined) setTermsEffectiveDate(String(terms.extraData.effectiveDate || '2026-12-17'));
         if (terms.extraData.lastUpdatedLabelVi !== undefined) setTermsLastUpdatedVi(String(terms.extraData.lastUpdatedLabelVi || 'December 2026'));
         if (terms.extraData.lastUpdatedLabelEn !== undefined) setTermsLastUpdatedEn(String(terms.extraData.lastUpdatedLabelEn || 'December 2026'));
         if (terms.extraData.legalEntityNameVi !== undefined) setTermsEntityNameVi(String(terms.extraData.legalEntityNameVi || ''));
@@ -409,8 +409,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
       if (privacy.title !== undefined) setPrivacyTitle(privacy.title);
       if (privacy.content !== undefined) setPrivacyContent(privacy.content);
       if (privacy.extraData) {
-        if (privacy.extraData.version !== undefined) setPrivacyVersion(String(privacy.extraData.version || 'v2.0'));
-        if (privacy.extraData.effectiveDate !== undefined) setPrivacyEffectiveDate(String(privacy.extraData.effectiveDate || '2026-12-05'));
+        if (privacy.extraData.version !== undefined) setPrivacyVersion(String(privacy.extraData.version || 'v3.0'));
+        if (privacy.extraData.effectiveDate !== undefined) setPrivacyEffectiveDate(String(privacy.extraData.effectiveDate || '2026-12-17'));
         if (privacy.extraData.customNoticeVi !== undefined) setPrivacyCustomNoticeVi(String(privacy.extraData.customNoticeVi || ''));
         if (privacy.extraData.customNoticeEn !== undefined) setPrivacyCustomNoticeEn(String(privacy.extraData.customNoticeEn || ''));
         if (privacy.extraData.customAddendumVi !== undefined) setPrivacyCustomAddendumVi(String(privacy.extraData.customAddendumVi || ''));
@@ -422,8 +422,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
     if (sellerRules) {
       if (sellerRules.title !== undefined) setSellerRulesTitle(sellerRules.title);
       if (sellerRules.extraData) {
-        if (sellerRules.extraData.version !== undefined) setSellerRulesVersion(String(sellerRules.extraData.version || 'v2.0'));
-        if (sellerRules.extraData.effectiveDate !== undefined) setSellerRulesEffectiveDate(String(sellerRules.extraData.effectiveDate || '2026-12-05'));
+        if (sellerRules.extraData.version !== undefined) setSellerRulesVersion(String(sellerRules.extraData.version || 'v3.0'));
+        if (sellerRules.extraData.effectiveDate !== undefined) setSellerRulesEffectiveDate(String(sellerRules.extraData.effectiveDate || '2026-12-17'));
         if (sellerRules.extraData.customNoticeVi !== undefined) setSellerRulesNoticeVi(String(sellerRules.extraData.customNoticeVi || ''));
         if (sellerRules.extraData.customNoticeEn !== undefined) setSellerRulesNoticeEn(String(sellerRules.extraData.customNoticeEn || ''));
         if (sellerRules.extraData.customAddendumVi !== undefined) setSellerRulesAddendumVi(String(sellerRules.extraData.customAddendumVi || ''));
@@ -739,8 +739,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             isActive: true,
             type: 'TERMS',
             extraData: {
-              version: termsVersion.trim() || 'v2.0',
-              effectiveDate: termsEffectiveDate.trim() || '2026-12-05',
+              version: termsVersion.trim() || 'v3.0',
+              effectiveDate: termsEffectiveDate.trim() || '2026-12-17',
               lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'December 2026',
               lastUpdatedLabelEn: termsLastUpdatedEn.trim() || 'December 2026',
               legalEntityNameVi: termsEntityNameVi.trim(),
@@ -760,8 +760,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             isActive: true,
             type: 'PRIVACY',
             extraData: {
-              version: privacyVersion.trim() || 'v2.0',
-              effectiveDate: privacyEffectiveDate.trim() || '2026-12-05',
+              version: privacyVersion.trim() || 'v3.0',
+              effectiveDate: privacyEffectiveDate.trim() || '2026-12-17',
               customNoticeVi: privacyCustomNoticeVi.trim(),
               customNoticeEn: privacyCustomNoticeEn.trim(),
               customAddendumVi: privacyCustomAddendumVi.trim(),
@@ -775,8 +775,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
             isActive: true,
             type: 'RULES',
             extraData: {
-              version: sellerRulesVersion.trim() || 'v2.0',
-              effectiveDate: sellerRulesEffectiveDate.trim() || '2026-12-05',
+              version: sellerRulesVersion.trim() || 'v3.0',
+              effectiveDate: sellerRulesEffectiveDate.trim() || '2026-12-17',
               customNoticeVi: sellerRulesNoticeVi.trim(),
               customNoticeEn: sellerRulesNoticeEn.trim(),
               customAddendumVi: sellerRulesAddendumVi.trim(),
@@ -960,8 +960,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         isActive: true,
         type: 'TERMS',
         extraData: {
-          version: termsVersion.trim() || 'v2.0',
-          effectiveDate: termsEffectiveDate.trim() || '2026-12-05',
+          version: termsVersion.trim() || 'v3.0',
+          effectiveDate: termsEffectiveDate.trim() || '2026-12-17',
           lastUpdatedLabelVi: termsLastUpdatedVi.trim() || 'December 2026',
           lastUpdatedLabelEn: termsLastUpdatedEn.trim() || 'December 2026',
           legalEntityNameVi: termsEntityNameVi.trim(),
@@ -982,8 +982,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         isActive: true,
         type: 'PRIVACY',
         extraData: {
-          version: privacyVersion.trim() || 'v2.0',
-          effectiveDate: privacyEffectiveDate.trim() || '2026-12-05',
+          version: privacyVersion.trim() || 'v3.0',
+          effectiveDate: privacyEffectiveDate.trim() || '2026-12-17',
           customNoticeVi: privacyCustomNoticeVi.trim(),
           customNoticeEn: privacyCustomNoticeEn.trim(),
           customAddendumVi: privacyCustomAddendumVi.trim(),
@@ -998,8 +998,8 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
         isActive: true,
         type: 'RULES',
         extraData: {
-          version: sellerRulesVersion.trim() || 'v2.0',
-          effectiveDate: sellerRulesEffectiveDate.trim() || '2026-12-05',
+          version: sellerRulesVersion.trim() || 'v3.0',
+          effectiveDate: sellerRulesEffectiveDate.trim() || '2026-12-17',
           customNoticeVi: sellerRulesNoticeVi.trim(),
           customNoticeEn: sellerRulesNoticeEn.trim(),
           customAddendumVi: sellerRulesAddendumVi.trim(),
@@ -2128,14 +2128,14 @@ export const ContentCMSModule: React.FC<ContentCMSModuleProps> = ({ onShowToast,
                         type="text"
                         value={termsVersion}
                         onChange={(e) => setTermsVersion(e.target.value)}
-                        placeholder="v2.0"
+                        placeholder="v3.0"
                         className="w-20 rounded-xl border border-slate-200 bg-white p-2 text-xs font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       />
                       <input
                         type="text"
                         value={termsEffectiveDate}
                         onChange={(e) => setTermsEffectiveDate(e.target.value)}
-                        placeholder="2026-12-05"
+                        placeholder="2026-12-17"
                         className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white p-2 text-xs font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       />
                     </div>
