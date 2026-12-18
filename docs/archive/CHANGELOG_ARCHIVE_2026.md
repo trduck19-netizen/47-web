@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #622)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #623)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -41,6 +41,7 @@
 | **Release `#620` (`Wave 1/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 1/5 (16 P0 fixes: SSR XSS, 0-VND MCP lockout, Web Push SSRF, email PII isolation, X402 cross-table double-spend, `pay-core`/Affiliate races, Universal QR checkout, 4 runtime crashes, R2/ABA/NOWPayments/Airwallex/VTP pre-activation), Suite `#118` (`118/118` PASS). |
 | **Release `#621` (`Wave 2/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 2/5 (26 core P1 fixes: real D1 SQL/schema, financial concurrency, fail-closed auth/RBAC, `x402-renew`, Passkey L2, `X402TxVerifyBox`, `PublicStoreView`, Antom/KBank OCR/Plain-Text ACK/`REMOTE_MCP`), Suite `#119` (`119/119` PASS). |
 | **Release `#622` (`Wave 3/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 3/5 (Pre-Activation Integrations GHTK/GHN/Discord/Telegram/Sourcing/AI/SLA/Automation, FE<->BE contracts & loop elimination, Migration `0112` `11` indexes `0` full-scans, CI Auto-Rollback fix), Suite `#120` (`120/120` PASS). |
+| **Release `#623` (`Wave 4/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 4/5 (Edge CORS/CSP/HEAD/IPv6 SSRF/HITL digest, P2 Finance & Gateways, 6-Language SEO/SW/Auth/Polling/Currency, 6 missing i18n keys, Top Layer `<dialog>` `UserProfileModal` & Light Mode contrast), Suite `#121` (`121/121` PASS). |
 
 ---
 

@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-447)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-448)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -58,6 +58,9 @@
 
 ### ISSUE-447: Wave 2/5 — Fixing 26 Core P1 Bugs (Entry 621, Suite `#119`)
 - **Resolution**: Keep `pine_edge_tok_`/`wcg_edge_tok_` signed tokens strictly fail-closed (`createSignedToken(memberId, jwtSecret)` with no `session_token` fallback); run SePay webhook rate-limit and `webhook_key_hash` checks before `is_enabled`; disambiguate `db.batch()` `malformed JSON` errors by re-reading live balances to separate `BALANCE_RACE_CONFLICT` from stock/bounty conflicts.
+
+### ISSUE-448: Wave 3/5 — Pre-Activation Integrations, FE<->BE Contracts & Migration `0112` (Entry 622, Suite `#120`)
+- **Resolution**: Hoist `resolveGhnDistrictAndWard` to module scope; use real `seller_disputes.seller_sla_deadline_at` column and `s.*` in `resolveSponsoredSellerForMember`; project `tablesAvailableBy0112` during cold D1 applies and keep narrow `onShowToast` callback signatures.
 
 ---
 
