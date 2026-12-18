@@ -1,0 +1,25 @@
+=== 1. LIVE F12 HTTP ENDPOINT AUDIT (BUILD a83b4904) ===
+HTTP_CHECK storefront_root_html status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK admin_root_html status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK guide_root_html status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK manifest_json status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK robots_txt status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK llms_txt status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK ucp_json status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK api_brand_en status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK api_brand_vi status=200 build=a83b4904 preservesVi=true ok=true
+HTTP_CHECK api_homepage_sections_en status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK api_homepage_sections_vi status=200 build=a83b4904 preservesVi=true ok=true
+HTTP_CHECK api_legal_terms_en status=200 build=a83b4904 viDiacritics=false viFieldKeys=false viSlugs=false ok=true
+HTTP_CHECK api_sync_lite_en status=200 build=a83b4904 platformViCount=0 viFieldKeys=false merchantProductCount=3 ok=true
+HTTP_CHECK api_sync_lite_vi status=200 build=a83b4904 preservesVi=true ok=true
+HTTP_CHECK vi_storefront_html status=200 build=a83b4904 htmlLangVi=true ok=true
+
+=== 2. LIVE CHROMIUM CDP F12 DOM, ANCHORS, CONSOLE & VIEWPORT AUDIT ===
+CDP_CHECK shop_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 anchors=25 viAnchors=0 consoleErr=0 badNet=0 webpKiB=60.8 ok=true
+CDP_CHECK shop_en_mobile (390x844) lang=en overflowPx=0 brokenImgs=0 anchors=25 viAnchors=0 consoleErr=0 badNet=0 webpKiB=33.0 ok=true
+CDP_CHECK shop_vi_desktop (1366x768) lang=vi overflowPx=0 brokenImgs=0 anchors=25 viAnchors=14 consoleErr=0 badNet=0 webpKiB=64.7 ok=true
+CDP_CHECK admin_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 anchors=3 viAnchors=0 consoleErr=0 badNet=0 webpKiB=34.5 ok=true
+CDP_CHECK guide_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 anchors=55 viAnchors=0 consoleErr=0 badNet=0 webpKiB=65.9 ok=true
+
+LIVE_F12_CDP_SUMMARY httpFailures=0 cdpFailures=0 totalFailures=0

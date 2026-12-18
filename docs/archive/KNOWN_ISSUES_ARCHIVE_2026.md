@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-444)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-445)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -49,6 +49,9 @@
 
 ### ISSUE-444: Wave 2 Monolith Split (`d1_service`/`sync`/`CrawlerModule`), Fail-Closed Finance & Universal QR Phase 2 (`LOCAL_LAOQR`/`AIRWALLEX`/`ABA_PAYWAY`/`SETU_UPI`, Suite `#116`)
 - **Resolution**: Keep migration/anchor re-exports intact during Strangler-Facade decomposition; separate production vs sandbox allowlists on Engine 2 QR providers; enforce `+/-300s` replay windows and register webhook signature headers in `isKillSwitchExemptWebhookRoute`.
+
+### ISSUE-445: Wave 3 — Phase 10B Auto-Shop Anti-Spam & Telegram API Sourcing Bot (`0111`, Suite `#117`)
+- **Resolution**: Enforce `auth.authType === 'MEMBER_SESSION'` on sensitive Seller sourcing routes (blocking `wcg_sk_*`), use real D1 columns (`mission_ai_api_keys.scope`, `seller_subaccounts`, `seller_telegram_bots.seller_id`), preserve acyclic DAG imports and `WHERE status = 'PENDING_APPROVAL'` CAS locks.
 
 ---
 
