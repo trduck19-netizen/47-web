@@ -1,0 +1,11 @@
+PASS [home_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=62.3KB detail={"ok":true,"trust":false,"cmsHeroImg":true,"ai":true,"headerShadowChip":false}
+PASS [pine_store_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=44.3KB detail={"ok":true,"hasPillars":true,"blankGuaranteeHidden":true}
+PASS [store_cua_hang_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=57.2KB detail={"ok":true,"catalogHero":true}
+PASS [support_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=70.3KB detail={"ok":true,"hasViCat":true}
+PASS [account_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=51.7KB detail={"ok":true,"hasViAcc":true,"noTracked":true}
+PASS [solutions_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=55.6KB detail={"ok":true,"headerCount":0}
+PASS [seller_landing_vi_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=55.1KB detail={"ok":true,"steps":true,"noWebp":true}
+PASS [guide_ai_light_d] 1366x768 light overflow=0px brokenImg=0 pageErr=0 webp=69.6KB detail={"ok":true,"hasHero":true,"has22":true,"stale16":false,"heroColor":"rgb(15, 23, 42)"}
+PASS [admin_login_m] 390x844 dark overflow=0px brokenImg=0 pageErr=0 webp=18.9KB detail={"ok":true,"notice":true,"shortBack":true}
+PASS [support_ru_m] 390x844 light overflow=0px brokenImg=0 pageErr=0 webp=34.1KB detail={"ok":true,"hasRu":true}
+LIVE_CDP_WAVE2_SUMMARY passed=10/10 LIVE_CDP_EXIT=0

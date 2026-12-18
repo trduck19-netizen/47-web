@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-443)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-444)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -46,6 +46,9 @@
   - Maintaining multiple duplicate slugs for a single catalog entry fragmented inventory and forced brittle hardcoded slug checks.
   - Using static offline fallback counts that diverged from live D1 totals caused visible count flicker during initial page load.
 - **Resolution**: Always evaluate `expires_at` precedence first, consolidate duplicate records onto one canonical slug SSOT, and hydrate counts strictly from authoritative D1/epoch state.
+
+### ISSUE-444: Wave 2 Monolith Split (`d1_service`/`sync`/`CrawlerModule`), Fail-Closed Finance & Universal QR Phase 2 (`LOCAL_LAOQR`/`AIRWALLEX`/`ABA_PAYWAY`/`SETU_UPI`, Suite `#116`)
+- **Resolution**: Keep migration/anchor re-exports intact during Strangler-Facade decomposition; separate production vs sandbox allowlists on Engine 2 QR providers; enforce `+/-300s` replay windows and register webhook signature headers in `isKillSwitchExemptWebhookRoute`.
 
 ---
 

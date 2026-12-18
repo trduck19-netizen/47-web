@@ -1,0 +1,259 @@
+{
+  "sha": "3ea0a062",
+  "summarySha": "3ea0a062",
+  "summaryStartedAt": "2026-12-18T09:38:11.483Z",
+  "summaryFinishedAt": "2026-12-18T09:44:10.789Z",
+  "tscPass1Exit": 0,
+  "tscPass2Errors": 338,
+  "tscPass2Baseline": 1601,
+  "tscPass2BaselinePassed": true,
+  "tscPass2RawExit": 2,
+  "perFileRatchet": {
+    "effectiveMaxTotal": 338,
+    "totalCeilingPassed": true,
+    "diffBaseMode": "baselineSha",
+    "diffBaseSha": "b7148e07",
+    "scopeLimited": false,
+    "checkedChangedTsFiles": 38,
+    "checkedChangedTsFileList": [
+      "functions/routes/guide_routes.ts",
+      "scripts/tests/test_plan09_full_audit_remediation.ts",
+      "scripts/tests/test_plan10_guide_subdomain_6lang_ai.ts",
+      "scripts/tests/test_ux_polish_i18n_and_routing_wave2.ts",
+      "src/App.tsx",
+      "src/admin/components/AdminLoginGuard.tsx",
+      "src/admin/services/adminDataService.ts",
+      "src/admin/types/adminTypes.ts",
+      "src/components/GiveawaysView.tsx",
+      "src/components/MarketingNotificationToast.tsx",
+      "src/components/ProductDetailModal.tsx",
+      "src/components/UserProfileModal.tsx",
+      "src/components/UtilitiesView.tsx",
+      "src/components/auth/CinematicAuthShell.tsx",
+      "src/components/common/SubAppHeroHeader.tsx",
+      "src/components/deal-hunter/DealHunterPageView.tsx",
+      "src/components/legal/SupportCenterView.tsx",
+      "src/components/mall/UniversalMallView.tsx",
+      "src/components/notification/EmailSubscriptionModal.tsx",
+      "src/components/peer-market/PeerMarketView.tsx",
+      "src/components/seller/PublicStoreView.tsx",
+      "src/components/seller/SellerOnboardingLanding.tsx",
+      "src/components/seller/sellerPortalTheme.ts",
+      "src/components/showcase/PlatformFeaturesView.tsx",
+      "src/components/showcase/PlatformSolutionsView.tsx",
+      "src/components/solutions/PlatformSolutionsView.tsx",
+      "src/context/LanguageContext.tsx",
+      "src/data/supportCenterData.ts",
+      "src/guide/AiQuickExecuteHub.tsx",
+      "src/guide/GuidePortalApp.tsx",
+      "src/guide/guideRouting.ts",
+      "src/i18n/storefrontMultilangText.ts",
+      "src/services/dataService.ts",
+      "src/services/marketingService.ts",
+      "src/services/offerService.ts",
+      "src/types/game.ts",
+      "src/types/marketing.ts",
+      "src/types/mission.ts"
+    ],
+    "perFileDiffZeroPassed": true,
+    "perFileRegressions": [],
+    "ratchetGatePassed": true,
+    "canRatchetDown": false
+  },
+  "diffBaseSha": "b7148e07",
+  "localeParity": {
+    "status": "passed",
+    "exitCode": 0,
+    "logFile": "docs/locale_parity_check.log",
+    "dirtyFiles": 0,
+    "finishedAt": "2026-12-18T09:39:07.190Z",
+    "referenceLeafCount": 5765,
+    "checkedLanguages": [
+      "vi",
+      "en",
+      "zh",
+      "lo",
+      "th",
+      "ru"
+    ]
+  },
+  "reportIntegrity": {
+    "status": "passed",
+    "exitCode": 0,
+    "logFile": "docs/report_integrity_check.log",
+    "dirtyFiles": 0,
+    "finishedAt": "2026-12-18T09:44:06.253Z"
+  },
+  "trackedChunks": {
+    "index": {
+      "name": "index-CTzv6edx.js",
+      "bytes": 173399,
+      "kib": 169.33,
+      "sha256": "712cfc63633df3becd034be07b8684884f6f594c82e27e17b1d6c16113145f8c"
+    },
+    "AdminApp": {
+      "name": "AdminApp-CphxAXsp.js",
+      "bytes": 229496,
+      "kib": 224.12,
+      "sha256": "d2b78279960bae83eca78b0c8a8437aa12765db37d555f82ea6cd9ce84633125"
+    },
+    "locale-vi": {
+      "name": "locale-vi-9IDCOQUN.js",
+      "bytes": 331137,
+      "kib": 323.38,
+      "sha256": "67585b9fbd5c540cffc1f45b5e03fc6890cdecbb63f9e5e62c9aa2b58e7fc592"
+    },
+    "locale-en": {
+      "name": "locale-en-DBKtqkUx.js",
+      "bytes": 277137,
+      "kib": 270.64,
+      "sha256": "acc3d087d7369dcc6aae73c5c66fdba7c39945c42b5fac5d30800edfba23857f"
+    },
+    "zh": {
+      "name": "zh-NLeeIHes.js",
+      "bytes": 273642,
+      "kib": 267.23,
+      "sha256": "76b1cfc184cd906af82fd27d8bb4e213bc7bf64cdf964fd5918a57a843428303"
+    },
+    "lo": {
+      "name": "lo-CryIFBoU.js",
+      "bytes": 544301,
+      "kib": 531.54,
+      "sha256": "d236814c11e32d2482b31debcbc16ea933157c2d6c9cfefc57183d080fca0ca9"
+    },
+    "th": {
+      "name": "th-BsK95qIE.js",
+      "bytes": 565934,
+      "kib": 552.67,
+      "sha256": "8911a3efd454cc1337366438fad179a5646590410fa50080baba6cd5faff9e10"
+    },
+    "ru": {
+      "name": "ru-DHKOGIvd.js",
+      "bytes": 466828,
+      "kib": 455.89,
+      "sha256": "a0f13304f6c9829cdbfa5467efb68eca7513ae989c2be74f41e78809f6321a85"
+    }
+  },
+  "suitesExecuted": 135,
+  "checkmarksPassed": 652,
+  "subCheckmarksPassed": 22,
+  "totalPassMarkers": 674,
+  "checkmarksFailed": 0,
+  "utf8GuardSummary": "0 (checked=370, failed=0)",
+  "utf8GateScratchCheckedFiles": 370,
+  "utf8DeployDocsCheckedFiles": 372,
+  "canonicalLeanFromVerify": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-CphxAXsp.js",
+    "adminAppBytes": 229496,
+    "adminAppKiB": 224.12,
+    "adminAppMarginBytes": 384904,
+    "adminAppMarginKiB": 375.88,
+    "adminAppSha256": "d2b78279960bae83eca78b0c8a8437aa12765db37d555f82ea6cd9ce84633125",
+    "workerBytes": 6670753,
+    "workerMiB": 6.36,
+    "workerSha256": "17741a3b3e5c7de54de6d0fdd2cddd332379700f7c6262b6d9b47d032cb750f6",
+    "distFileCount": 262,
+    "distBytes": 23567414,
+    "distMiB": 22.48,
+    "trackedChunks": {
+      "index": {
+        "name": "index-CTzv6edx.js",
+        "bytes": 173399,
+        "kib": 169.33,
+        "sha256": "712cfc63633df3becd034be07b8684884f6f594c82e27e17b1d6c16113145f8c"
+      },
+      "AdminApp": {
+        "name": "AdminApp-CphxAXsp.js",
+        "bytes": 229496,
+        "kib": 224.12,
+        "sha256": "d2b78279960bae83eca78b0c8a8437aa12765db37d555f82ea6cd9ce84633125"
+      },
+      "locale-vi": {
+        "name": "locale-vi-9IDCOQUN.js",
+        "bytes": 331137,
+        "kib": 323.38,
+        "sha256": "67585b9fbd5c540cffc1f45b5e03fc6890cdecbb63f9e5e62c9aa2b58e7fc592"
+      },
+      "locale-en": {
+        "name": "locale-en-DBKtqkUx.js",
+        "bytes": 277137,
+        "kib": 270.64,
+        "sha256": "acc3d087d7369dcc6aae73c5c66fdba7c39945c42b5fac5d30800edfba23857f"
+      },
+      "zh": {
+        "name": "zh-NLeeIHes.js",
+        "bytes": 273642,
+        "kib": 267.23,
+        "sha256": "76b1cfc184cd906af82fd27d8bb4e213bc7bf64cdf964fd5918a57a843428303"
+      },
+      "lo": {
+        "name": "lo-CryIFBoU.js",
+        "bytes": 544301,
+        "kib": 531.54,
+        "sha256": "d236814c11e32d2482b31debcbc16ea933157c2d6c9cfefc57183d080fca0ca9"
+      },
+      "th": {
+        "name": "th-BsK95qIE.js",
+        "bytes": 565934,
+        "kib": 552.67,
+        "sha256": "8911a3efd454cc1337366438fad179a5646590410fa50080baba6cd5faff9e10"
+      },
+      "ru": {
+        "name": "ru-DHKOGIvd.js",
+        "bytes": 466828,
+        "kib": 455.89,
+        "sha256": "a0f13304f6c9829cdbfa5467efb68eca7513ae989c2be74f41e78809f6321a85"
+      }
+    }
+  },
+  "canonicalLeanFromDeploy": {
+    "unit": "KiB/MiB (1024-byte disk fs.statSync)",
+    "adminAppChunk": "AdminApp-CphxAXsp.js",
+    "adminAppBytes": 229496,
+    "adminAppKiB": 224.12,
+    "adminAppSha256": "d2b78279960bae83eca78b0c8a8437aa12765db37d555f82ea6cd9ce84633125",
+    "workerBytes": 6670753,
+    "workerMiB": 6.36,
+    "workerSha256": "17741a3b3e5c7de54de6d0fdd2cddd332379700f7c6262b6d9b47d032cb750f6",
+    "distFileCount": 262,
+    "distBytes": 23567414,
+    "distMiB": 22.48
+  },
+  "adminAppMarginBytes": 384904,
+  "adminAppMarginKiB": 375.88,
+  "leanMatchesDeployExact": true,
+  "deploySummary": {
+    "dirtyPre": "0",
+    "dirtyWarnings": "0",
+    "manifestVerified": "true",
+    "manifestDigest": "4d950f3236ce42e31f6b0084c61a67b84c40bc2d862964ec59103486625af401",
+    "shopUploaded": "161",
+    "adminUploaded": "161",
+    "dirtyPost": "0",
+    "exitCode": "0"
+  },
+  "verifyPagesMetrics": {
+    "sha": "3ea0a062",
+    "verifiedAtUtc": "2026-12-18T09:46:41.313Z",
+    "shop_d1_ms_min": 0,
+    "shop_d1_ms_max": 7,
+    "shop_d1_ms_samples": [
+      7,
+      0,
+      0,
+      0,
+      0
+    ],
+    "admin_d1_ms_min": 0,
+    "admin_d1_ms_max": 12,
+    "admin_d1_ms_samples": [
+      12,
+      0,
+      0,
+      0,
+      0
+    ],
+    "guide_verified": true
+  }
+}
