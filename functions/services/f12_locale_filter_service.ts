@@ -58,9 +58,27 @@ export function containsVietnameseDiacritics(value: unknown): boolean {
   return typeof value === 'string' && VI_DIACRITIC_RE.test(value);
 }
 
+function blankViStringsDeep(val: unknown): unknown {
+  if (typeof val === 'string') {
+    return containsVietnameseDiacritics(val) ? '' : val;
+  }
+  if (Array.isArray(val)) {
+    return val.map((x) => blankViStringsDeep(x));
+  }
+  if (val && typeof val === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (VI_FIELD_KEY_RE.test(k)) continue;
+      out[k] = blankViStringsDeep(v);
+    }
+    return out;
+  }
+  return val;
+}
+
 /**
  * Sanitizes public CMS content items (`wcg_admin_content_v4`) for non-VI public visitors:
- * drops `*_vi`/`*Vi` keys and blanks VI-only prose (`title`, `content`, `subtitle`, `badge`)
+ * drops `*_vi`/`*Vi` keys and blanks VI-only prose (`title`, `content`, `subtitle`, `badge`, nested `extraData`)
  * so `/api/sync-lite` never leaks Vietnamese legal/marketing text on English routes.
  */
 export function sanitizePublicCmsContentForNonVi(items: any[]): any[] {
@@ -74,22 +92,122 @@ export function sanitizePublicCmsContentForNonVi(items: any[]): any[] {
       }
     }
     if (stripped.extraData && typeof stripped.extraData === 'object') {
-      const ex: Record<string, any> = {};
-      for (const [k, v] of Object.entries(stripped.extraData)) {
-        if (VI_FIELD_KEY_RE.test(k)) continue;
-        ex[k] = containsVietnameseDiacritics(v) ? '' : v;
-      }
-      stripped.extraData = ex;
+      stripped.extraData = blankViStringsDeep(stripped.extraData);
     }
     return stripped;
   });
 }
 
+const GLOBAL_VIRTUAL_ACCOUNTS = [
+  'Alex Mercer', 'Liam Vance', 'Chloe Kim', 'Kenji Sato', 'Elena Rossi',
+  'Noah Sterling', 'Maya Patel', 'Lucas Meyer', 'Sofia Lind', 'Daniel Park',
+  'Hannah Brooks', 'Ethan Cole', 'Aria Chen', 'Leo Navarro', 'Olivia Grant',
+];
+
 export function sanitizeMarketingConfigForNonVi(cfg: any): any {
   if (!cfg || typeof cfg !== 'object') return cfg;
   const stripped = stripViFieldsDeep(cfg) as Record<string, any>;
   if (Array.isArray(stripped.customMessages)) {
-    stripped.customMessages = stripped.customMessages.filter((m: any) => !containsVietnameseDiacritics(typeof m === 'string' ? m : m?.text));
+    stripped.customMessages = stripped.customMessages.filter(
+      (m: any) => !containsVietnameseDiacritics(typeof m === 'string' ? m : m?.text)
+    );
+  }
+  if (Array.isArray(stripped.virtualAccounts) && stripped.virtualAccounts.some((n: any) => containsVietnameseDiacritics(n))) {
+    stripped.virtualAccounts = GLOBAL_VIRTUAL_ACCOUNTS;
   }
   return stripped;
+}
+
+export function sanitizeGrowthConfigForNonVi(cfg: any): any {
+  if (!cfg || typeof cfg !== 'object') return cfg;
+  const clean = stripViFieldsDeep(cfg) as Record<string, any>;
+  if (containsVietnameseDiacritics(clean.leaderboardTitle)) {
+    clean.leaderboardTitle = 'Referral Leaderboard';
+  }
+  if (containsVietnameseDiacritics(clean.leaderboardSubtitle)) {
+    clean.leaderboardSubtitle = 'Invite friends to unlock Core rewards and VIP perks';
+  }
+  if (Array.isArray(clean.slices)) {
+    clean.slices = clean.slices.map((s: any, idx: number) => {
+      if (!s || typeof s !== 'object') return s;
+      const next = { ...s };
+      if (containsVietnameseDiacritics(next.label)) next.label = `Reward #${idx + 1}`;
+      if (containsVietnameseDiacritics(next.sublabel)) next.sublabel = 'Lucky Wheel Reward';
+      return next;
+    });
+  }
+  if (Array.isArray(clean.dailyRewards)) {
+    clean.dailyRewards = clean.dailyRewards.map((d: any) => {
+      if (!d || typeof d !== 'object') return d;
+      const next = { ...d };
+      if (containsVietnameseDiacritics(next.badge)) next.badge = 'Bonus';
+      return next;
+    });
+  }
+  if (Array.isArray(clean.milestones)) {
+    clean.milestones = clean.milestones.map((m: any, idx: number) => {
+      if (!m || typeof m !== 'object') return m;
+      const next = { ...m };
+      if (containsVietnameseDiacritics(next.title)) next.title = `Milestone #${idx + 1}`;
+      if (containsVietnameseDiacritics(next.description)) next.description = 'Complete referral target to claim reward';
+      return next;
+    });
+  }
+  if (Array.isArray(clean.leaderboardPrizes)) {
+    clean.leaderboardPrizes = clean.leaderboardPrizes.map((p: any, idx: number) => {
+      if (!p || typeof p !== 'object') return p;
+      const next = { ...p };
+      if (containsVietnameseDiacritics(next.title)) next.title = `Rank #${idx + 1}`;
+      if (containsVietnameseDiacritics(next.prize)) next.prize = 'Core Reward + VIP Perks';
+      return next;
+    });
+  }
+  return clean;
+}
+
+const STORE_CATEGORY_EN_LABELS: Record<string, string> = {
+  pack: 'Top-up Pack',
+  monthly: 'Monthly Card / Pass',
+  gift: 'VIP Code',
+  account: 'Account',
+  digital: 'Digital Goods',
+  fashion: 'Fashion & Accessories',
+  services: 'Digital Services',
+  entertainment: 'Digital Entertainment & Vouchers',
+};
+
+export function sanitizeStoreCategoriesForNonVi(cats: any[]): any[] {
+  if (!Array.isArray(cats)) return [];
+  return cats.map((cat: any) => {
+    if (!cat || typeof cat !== 'object') return cat;
+    const next = stripViFieldsDeep(cat) as Record<string, any>;
+    if (containsVietnameseDiacritics(next.label)) {
+      const idKey = String(next.id || '').toLowerCase();
+      next.label = STORE_CATEGORY_EN_LABELS[idKey] || 'Digital Category';
+    }
+    return next;
+  });
+}
+
+export function sanitizeHomepageSectionsForNonVi<T>(sections: T): T {
+  const stripped = stripViFieldsDeep(sections);
+  if (!Array.isArray(stripped)) return stripped;
+  return stripped.map((sec: any) => {
+    if (!sec || typeof sec !== 'object') return sec;
+    const next = { ...sec };
+    if (containsVietnameseDiacritics(next.internal_name)) {
+      delete next.internal_name;
+    }
+    if (Array.isArray(next.subsections)) {
+      next.subsections = next.subsections.map((sub: any) => {
+        if (!sub || typeof sub !== 'object') return sub;
+        const sNext = { ...sub };
+        if (containsVietnameseDiacritics(sNext.internal_name)) {
+          delete sNext.internal_name;
+        }
+        return sNext;
+      });
+    }
+    return next;
+  }) as unknown as T;
 }

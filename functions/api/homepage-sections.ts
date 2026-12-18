@@ -9,7 +9,7 @@ import {
 import {
   isVerifiedAdminBilingualScope,
   resolvePublicApiLang,
-  stripViFieldsDeep,
+  sanitizeHomepageSectionsForNonVi,
 } from '../services/f12_locale_filter_service';
 
 const inFlightSectionsByDb = new WeakMap<object, Map<string, Promise<string>>>();
@@ -113,7 +113,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       }
 
       const mergedSections = mergeHomepageSectionsConfig(rawSections);
-      const sections = allowBilingual ? mergedSections : stripViFieldsDeep(mergedSections);
+      const sections = allowBilingual ? mergedSections : sanitizeHomepageSectionsForNonVi(mergedSections);
       return JSON.stringify({
         success: true,
         catalogEpoch: currentEpoch,
@@ -171,7 +171,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return new Response(
       JSON.stringify({
         success: true,
-        sections: allowBilingual ? fallbackSections : stripViFieldsDeep(fallbackSections),
+        sections: allowBilingual ? fallbackSections : sanitizeHomepageSectionsForNonVi(fallbackSections),
         fallback: true,
       }),
       { status: 200, headers: CORS_HEADERS }

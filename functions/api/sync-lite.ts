@@ -12,8 +12,10 @@ import { resolveCanonicalProductCategory } from '../../src/config/digitalCategor
 import {
   isVerifiedAdminBilingualScope,
   resolvePublicApiLang,
+  sanitizeGrowthConfigForNonVi,
   sanitizeMarketingConfigForNonVi,
   sanitizePublicCmsContentForNonVi,
+  sanitizeStoreCategoriesForNonVi,
   stripViFieldsDeep,
 } from '../services/f12_locale_filter_service';
 
@@ -420,8 +422,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const outContent = allowBilingual ? content : sanitizePublicCmsContentForNonVi(content);
     const outBrandIdentity = allowBilingual ? brandIdentity : stripViFieldsDeep(brandIdentity);
     const outMarketingConfig = allowBilingual ? marketingConfig : sanitizeMarketingConfigForNonVi(marketingConfig);
-    const outGrowthConfig = allowBilingual ? growthConfig : stripViFieldsDeep(growthConfig);
-    const outStoreCategories = allowBilingual ? storeCategories : stripViFieldsDeep(storeCategories);
+    const outGrowthConfig = allowBilingual ? growthConfig : sanitizeGrowthConfigForNonVi(growthConfig);
+    const outStoreCategories = allowBilingual ? storeCategories : sanitizeStoreCategoriesForNonVi(storeCategories);
     const payload = {
       success: true,
       catalogEpoch: currentEpoch,

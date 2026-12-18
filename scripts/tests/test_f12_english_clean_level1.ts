@@ -82,9 +82,11 @@ async function main() {
       enabled: true,
       bannerVi: VI_SAMPLE_TAGLINE,
       customMessages: [VI_SAMPLE_TAGLINE, 'New verified offer available'],
+      virtualAccounts: [VI_SAMPLE_ENTITY],
     });
     assert.equal(mktClean.bannerVi, undefined);
     assert.deepEqual(mktClean.customMessages, ['New verified offer available']);
+    assert.equal(containsVietnameseDiacritics(JSON.stringify(mktClean.virtualAccounts)), false);
 
     const { db } = createProdSchemaD1Harness();
     const forgedAdmin = await isVerifiedAdminBilingualScope(
