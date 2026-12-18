@@ -63,6 +63,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
+import { AdminMcpQuickConnectCard } from '../components/AdminMcpQuickConnectCard';
 
 export type ApiKeyScope =
   | 'TELEGRAM_NOTIFY'
@@ -144,6 +145,10 @@ export type ApiKeyScope =
   | 'SYSTEM_DIAGNOSTICS_READ'
   | 'SYSTEM_MAINTENANCE_MANAGE'
   | 'D1_GUARD_MANAGE'
+  | 'ADMIN_MCP_READ'
+  | 'INVENTORY_FULL'
+  | 'STORE_PRODUCTS_FULL'
+  | 'REVIEW_ONLY'
   | 'WALLET_ADJUST_MANAGE'
   | 'UPCOMING_GAMES_FULL'
   | 'BUNDLE_CONTENT_SEO'
@@ -1265,6 +1270,50 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     icon: Sparkles,
   },
   {
+    id: 'ADMIN_MCP_READ',
+    name: 'adminMcp.scope_ADMIN_MCP_READ_name',
+    category: 'admApiExt.akCat_aiAutomation',
+    description: 'adminMcp.scope_ADMIN_MCP_READ_desc',
+    color: 'indigo',
+    badgeBg: 'bg-indigo-500/10',
+    badgeText: 'text-indigo-500',
+    badgeBorder: 'border-indigo-500/20',
+    icon: Bot,
+  },
+  {
+    id: 'INVENTORY_FULL',
+    name: 'adminMcp.scope_INVENTORY_FULL_name',
+    category: 'admApiExt.akCat_commerceInventory',
+    description: 'adminMcp.scope_INVENTORY_FULL_desc',
+    color: 'emerald',
+    badgeBg: 'bg-emerald-500/10',
+    badgeText: 'text-emerald-500',
+    badgeBorder: 'border-emerald-500/20',
+    icon: Boxes,
+  },
+  {
+    id: 'STORE_PRODUCTS_FULL',
+    name: 'adminMcp.scope_STORE_PRODUCTS_FULL_name',
+    category: 'admApiExt.akCat_products',
+    description: 'adminMcp.scope_STORE_PRODUCTS_FULL_desc',
+    color: 'blue',
+    badgeBg: 'bg-blue-500/10',
+    badgeText: 'text-blue-500',
+    badgeBorder: 'border-blue-500/20',
+    icon: ShoppingBag,
+  },
+  {
+    id: 'REVIEW_ONLY',
+    name: 'adminMcp.scope_REVIEW_ONLY_name',
+    category: 'admApiExt.akCat_operations',
+    description: 'adminMcp.scope_REVIEW_ONLY_desc',
+    color: 'amber',
+    badgeBg: 'bg-amber-500/10',
+    badgeText: 'text-amber-500',
+    badgeBorder: 'border-amber-500/20',
+    icon: CheckCircle2,
+  },
+  {
     id: 'UNIVERSAL_MALL_FULL',
     name: 'admApiExt.akScope_UNIVERSAL_MALL_FULL_name',
     category: 'admApiExt.akCat_supreme',
@@ -2137,6 +2186,19 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           </button>
         </div>
       </div>
+
+      {/* Admin MCP Quick Connect Card (/api/mcp/admin) */}
+      <AdminMcpQuickConnectCard
+        keys={keys}
+        getAuthHeaders={getAuthHeaders}
+        onKeysChanged={loadApiKeys}
+        onKeyScopeUpdated={(keyId, nextScopeStr) => {
+          setKeys((prev) =>
+            prev.map((k) => (k.id === keyId ? { ...k, scope: nextScopeStr } : k))
+          );
+        }}
+        onShowToast={showToast}
+      />
 
       {/* Quick Action Presets (1-Click) */}
       <div className="p-4 rounded-2xl border border-border/80 bg-muted/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">

@@ -256,7 +256,7 @@ export function matchEdgeRateLimitPolicy(
   if (lower === '/api/ai' || lower.startsWith('/api/ai/')) {
     return { bucketName: 'ai', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
   }
-  if (lower === '/api/mcp/buyer' || lower === '/api/mcp/seller') {
+  if (lower === '/api/mcp/buyer' || lower === '/api/mcp/seller' || lower === '/api/mcp/admin') {
     return { bucketName: 'mcp_rpc', windowMs: MINUTE_MS, ipLimit: 60, apiKeyLimit: 120 };
   }
   if (lower.startsWith('/api/mcp/stores/')) {

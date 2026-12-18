@@ -589,6 +589,10 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'API_KEYS_FULL') {
     return false; // Tier-0 strict: API_KEYS_FULL or ADMIN_FULL
   }
+  // Admin MCP Read-Only Triage Scope (non-Tier-0: explicit ADMIN_MCP_READ or top-level ADMIN_FULL/FULL/*/SUPER_ADMIN/ALL handled above)
+  if (target === 'ADMIN_MCP_READ') {
+    return has('ADMIN_MCP_READ');
+  }
   return false;
 }
 
@@ -699,6 +703,7 @@ export async function verifyAiKeyAuth(
  * a scoped API Key (or explicit per-member grant).
  */
 const ADMIN_DEFAULT_OPERATIONAL_SCOPES = new Set<string>([
+  'ADMIN_MCP_READ',
   'MISSIONS_FULL',
   'MISSIONS_REVIEW',
   'DASHBOARD_STATS_FULL',
@@ -922,6 +927,197 @@ export async function verifyAdminAuth(
       authorized: false,
       statusCode: 403,
       error: insufficientScopeMessage || `API key lacks required scope (${targetScope}).`,
+    };
+  }
+
+  return { authorized: false, statusCode: 401, error: 'API key or session does not have administrative permissions.' };
+}
+
+/**
+ * Single-pass Admin authentication accepting any scope in `acceptedScopes`.
+ * Performs at most 1 D1 query per supplied token (and 0 UPDATEs on rejected keys),
+ * returning the caller's full effective scope string so downstream tool checks stay in-memory.
+ */
+export async function verifyAdminAuthAnyScope(
+  request: Request,
+  env: Env,
+  acceptedScopes: readonly string[]
+): Promise<{
+  authorized: boolean;
+  statusCode?: 401 | 403;
+  adminId?: string;
+  adminName?: string;
+  adminRole?: 'OWNER_MASTER' | 'SUPER_ADMIN' | 'ADMIN' | 'API_KEY';
+  isSuperAdminOwner?: boolean;
+  error?: string;
+  scope?: string;
+}> {
+  const normalizedTargets = Array.from(
+    new Set(
+      (acceptedScopes || [])
+        .map((s) => String(s || '').toUpperCase().trim())
+        .filter(Boolean)
+    )
+  );
+  if (normalizedTargets.length === 0) {
+    return verifyAdminAuth(request, env, 'ADMIN_FULL');
+  }
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const syncKeyHeader = request.headers.get('X-Sync-Key') || '';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || '';
+  const apiKeyHeader = request.headers.get('X-Api-Key') || '';
+  const adminSyncKeyHeader = request.headers.get('x-admin-sync-key') || '';
+
+  const bearerToken = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const allTokens = Array.from(
+    new Set(
+      [
+        bearerToken,
+        apiKeyHeader.trim(),
+        adminKeyHeader.trim(),
+        syncKeyHeader.trim(),
+        adminSyncKeyHeader.trim(),
+      ].filter(Boolean)
+    )
+  );
+
+  if (allTokens.length === 0) {
+    return {
+      authorized: false,
+      statusCode: 401,
+      error: 'Administrator privileges or a valid API Key required (X-Api-Key or Authorization: Bearer <token> header).',
+    };
+  }
+
+  // 1. Direct Master Secret Match
+  const candidateMasterSecrets = [
+    (env.ADMIN_API_KEY || '').trim(),
+    (env.PINE_API_KEY || '').trim(),
+    (env.MUSE_API_KEY || '').trim(),
+    ...MASTER_SYSTEM_KEYS,
+  ].filter((s) => s.length >= 16);
+
+  for (const token of allTokens) {
+    if (candidateMasterSecrets.includes(token)) {
+      return {
+        authorized: true,
+        adminId: 'api_master',
+        adminName: 'Master API Key',
+        adminRole: 'OWNER_MASTER',
+        isSuperAdminOwner: true,
+        scope: 'FULL',
+      };
+    }
+  }
+
+  let sawInsufficientScopeKey = false;
+  let insufficientScopeMessage = '';
+
+  // 2. Single-pass Mission API Key Check (zero last_used_at write on rejected keys)
+  if (env.DB) {
+    for (const token of allTokens) {
+      const keyHash = await computeSha256(token);
+      const keyRecord = await env.DB
+        .prepare('SELECT * FROM mission_ai_api_keys WHERE api_key_hash = ? AND is_active = 1 LIMIT 1')
+        .bind(keyHash)
+        .first<any>();
+
+      if (!keyRecord) continue;
+
+      if (keyRecord.expires_at) {
+        const expTime = new Date(keyRecord.expires_at).getTime();
+        if (!isNaN(expTime) && Date.now() > expTime) {
+          continue;
+        }
+      }
+
+      const hasAdminFullScope = hasScope(keyRecord.scope, 'ADMIN_FULL');
+      const matchesAny =
+        hasAdminFullScope || normalizedTargets.some((t) => hasScope(keyRecord.scope, t));
+
+      if (!matchesAny) {
+        sawInsufficientScopeKey = true;
+        insufficientScopeMessage = `API key lacks required scope (${normalizedTargets[0]}).`;
+        continue;
+      }
+
+      env.DB.prepare("UPDATE mission_ai_api_keys SET last_used_at = datetime('now') WHERE id = ?")
+        .bind(keyRecord.id)
+        .run()
+        .catch(() => {});
+
+      const isVerifiedMasterKey = hasAdminFullScope && keyRecord.id === 'key_system_master';
+      return {
+        authorized: true,
+        adminId: keyRecord.id,
+        adminName: keyRecord.key_name || (isVerifiedMasterKey ? 'Master API Key' : 'API Client'),
+        adminRole: isVerifiedMasterKey ? 'OWNER_MASTER' : 'API_KEY',
+        isSuperAdminOwner: hasAdminFullScope,
+        scope: isVerifiedMasterKey ? 'FULL' : hasAdminFullScope ? 'ADMIN_FULL' : keyRecord.scope,
+      };
+    }
+  }
+
+  // 3. Single-pass Admin Member Token Session
+  if (env.DB) {
+    for (const token of allTokens) {
+      if (token.startsWith('wcg_ai_usr_')) continue;
+      const auth = await authenticateCaller(env.DB, token, env.JWT_SECRET);
+      if (auth.authenticated && auth.member && auth.authType !== 'USER_AI_KEY') {
+        const member = auth.member;
+        const roleUpper = String(member.role || '').toUpperCase();
+        if ((roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') && member.status !== 'BANNED') {
+          const isSuperAdmin = roleUpper === 'SUPER_ADMIN';
+          if (!isSuperAdmin) {
+            const memberScopesRaw = member.admin_scopes || member.permissions_json || member.permissions || '';
+            const explicitMemberScopes = parseMemberAdminScopes(memberScopesRaw);
+            const allowedAny = normalizedTargets.some(
+              (t) =>
+                ADMIN_DEFAULT_OPERATIONAL_SCOPES.has(t) ||
+                explicitMemberScopes.some((s) => hasScope(s, t))
+            );
+            if (!allowedAny) {
+              return {
+                authorized: false,
+                statusCode: 403,
+                adminId: member.id,
+                adminName: member.display_name || member.username || 'Admin',
+                adminRole: 'ADMIN',
+                isSuperAdminOwner: false,
+                error: `ADMIN account lacks required scope (${normalizedTargets[0]}). Requires SUPER_ADMIN or an authorized API key.`,
+              };
+            }
+            const effectiveScopes = Array.from(
+              new Set([...Array.from(ADMIN_DEFAULT_OPERATIONAL_SCOPES), ...explicitMemberScopes])
+            );
+            return {
+              authorized: true,
+              adminId: member.id,
+              adminName: member.display_name || member.username || 'Admin',
+              adminRole: 'ADMIN',
+              isSuperAdminOwner: false,
+              scope: effectiveScopes.join(','),
+            };
+          }
+          return {
+            authorized: true,
+            adminId: member.id,
+            adminName: member.display_name || member.username || 'Admin',
+            adminRole: 'SUPER_ADMIN',
+            isSuperAdminOwner: true,
+            scope: 'FULL',
+          };
+        }
+      }
+    }
+  }
+
+  if (sawInsufficientScopeKey) {
+    return {
+      authorized: false,
+      statusCode: 403,
+      error: insufficientScopeMessage || `API key lacks required scope (${normalizedTargets[0]}).`,
     };
   }
 

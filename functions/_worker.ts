@@ -107,6 +107,7 @@ import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, requireAuthBefore
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
 import { handleGuideRoutes } from './routes/guide_routes';
 import { handleCh5Ch7Routes } from './routes/ch5_ch7_routes';
+import { handleAdminMcpRoute } from './routes/mcp_admin_routes';
 import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
 
 // Marketplace Phase 2 Pinned Admin Trust
@@ -2205,6 +2206,11 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
       // 21–26. Cart, User Addresses, Google OAuth, Search, User Wishlist, Outbound Redirect
       const customerExpRes = await handleCustomerExperienceRoutes(routeCtx);
       if (customerExpRes) return customerExpRes;
+
+      // 25b. Admin MCP JSON-RPC 2.0 Server (/api/mcp/admin)
+      if (pathname === '/api/mcp/admin') {
+        return await handleAdminMcpRoute(routeCtx);
+      }
 
       // 26–27h. MCP, Bounties, R2 Downloads, IP Reports, Search Demand, HITL Approvals, AI KPIs/DR Backup, Trials & Web Push
       const ch5Ch7Res = await handleCh5Ch7Routes(routeCtx);
