@@ -10,6 +10,7 @@ import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { getReceiptPublicKeyJwkDocument } from '../services/receipt_signing_service';
 import { normalizeWarrantyHours } from '../services/contract_sla_service';
+import { SUPPORTED_FX_CURRENCIES } from '../services/fx_rate_service';
 import {
   GUIDE_CANONICAL_ORIGIN,
   STOREFRONT_CANONICAL_ORIGIN,
@@ -263,10 +264,12 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
     const manifest = {
       ucp: {
         version: '2026-01-11',
+        a2a_agent_card: `${origin}/.well-known/agent.json`,
         provider: {
           name: brandName,
           url: origin,
           llms_txt: `${origin}/llms.txt`,
+          a2a_agent_card: `${origin}/.well-known/agent.json`,
           docs_url: GUIDE_CANONICAL_ORIGIN,
           ai_playbook_url: `${GUIDE_CANONICAL_ORIGIN}/ai/playbook.json`,
           ai_quickstart_url: `${GUIDE_CANONICAL_ORIGIN}/ai.md`,
@@ -278,10 +281,12 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
             openapi: {
               buyer_spec: `${origin}/openapi/buyer.json`,
               seller_spec: `${origin}/openapi/seller.json`,
+              admin_spec: `${origin}/openapi/admin.json`,
             },
             mcp: {
               buyer_endpoint: `${origin}/api/mcp/buyer`,
               seller_endpoint: `${origin}/api/mcp/seller`,
+              admin_endpoint: `${origin}/api/mcp/admin`,
               per_shop_mcp_template: `${origin}/api/mcp/stores/{slug}`,
               transport: 'json-rpc-2.0-http',
               protocol_version: '2025-03-26',
@@ -296,7 +301,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
         ],
         payment: {
           settlement_model: 'NON_CUSTODIAL_DIRECT_TO_SHOP',
-          currencies: ['VND'],
+          currencies: [...SUPPORTED_FX_CURRENCIES],
           dispute_sla_hours: 24,
           license_types: ['PERSONAL', 'COMMERCIAL', 'TEAM', 'EXTENDED_RESELL'],
           refund_policies: ['REPLACE_ON_DEFECT', 'PRO_RATA_LEASE', 'FINAL_AFTER_REVEAL'],
@@ -407,6 +412,10 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       '```',
       `4. Security boundary: Store API keys can automate products, vault codes, and orders, but **cannot** modify bank payout accounts or payment gateway secrets (Web session required).`,
       '',
+      `### Option C — Connect AI as a Platform Admin (Read-Only Default + Opt-In Scope Toggles)`,
+      `- **Admin MCP Endpoint:** \`POST ${origin}/api/mcp/admin\` (requires an Admin API Key via \`X-Admin-Key\` / \`X-Api-Key\` or a verified \`SUPER_ADMIN\` session).`,
+      `- **Least-Privilege Defaults:** Admin API keys operate Read-Only by default with granular opt-in scope toggles managed via \`POST ${origin}/api/api-keys/set-permissions\`. Personal User AI keys (\`wcg_ai_usr_*\`) and Store API keys (\`wcg_sk_*\`) are strictly rejected.`,
+      '',
       `## 4. Agent Discovery, Human Feature Pages & APIs`,
       '',
       `- [Guide Portal (6 Languages)](${GUIDE_CANONICAL_ORIGIN}): Step-by-step interactive documentation for Buyers, Sellers, and AI Operators across EN, VI, ZH, TH, LO, and RU.`,
@@ -414,11 +423,14 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       `- [Deterministic AI Task Graph](${GUIDE_CANONICAL_ORIGIN}/ai/playbook.json): Machine-executable JSON playbook covering all 16 Buyer MCP tools, 18 Seller MCP tools, 6 workflows, webhook specs, and error recovery rules.`,
       `- [Full Features & AI Onboarding Page (EN)](${origin}/en/features): Interactive human-readable guide covering all platform features and 1-click MCP copy snippets.`,
       `- [Full Platform Features Guide (VI)](${origin}/vi/tinh-nang-san): Vietnamese platform feature overview & AI integration guide.`,
-      `- [Universal Commerce Protocol Manifest](${origin}/.well-known/ucp): Machine-readable UCP capabilities, payment handlers, and MCP endpoints.`,
+      `- [Universal Commerce Protocol Manifest](${origin}/.well-known/ucp): Machine-readable UCP capabilities, 22 settlement currencies, payment handlers, and MCP endpoints.`,
+      `- [Google A2A Agent Card](${origin}/.well-known/agent.json): Agent-to-Agent discovery card referencing UCP, OpenAPI 3.1 specs, Guide Portal, and Buyer/Seller/Admin MCP servers.`,
       `- [Buyer MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/buyer): Search verified products, inspect stores, and create non-custodial direct orders (\`X-User-AI-Key\`).`,
       `- [Seller MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/seller): Manage store catalog, push encrypted AUTO_VAULT stock, and fulfill orders (\`X-Store-Key\` \`wcg_sk_*\`).`,
+      `- [Admin MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/admin): Platform operations & moderation via Admin API Key / \`SUPER_ADMIN\` (Read-Only default + opt-in scope toggles).`,
       `- [Buyer OpenAPI 3.1 Spec](${origin}/openapi/buyer.json): Machine-readable OpenAPI 3.1.0 specification for Buyer MCP and REST endpoints.`,
       `- [Seller OpenAPI 3.1 Spec](${origin}/openapi/seller.json): Machine-readable OpenAPI 3.1.0 specification for Seller MCP, Outbound Event Webhooks, and REST endpoints.`,
+      `- [Admin OpenAPI 3.1 Spec](${origin}/openapi/admin.json): Machine-readable OpenAPI 3.1.0 specification for Admin MCP (\`/api/mcp/admin\`) and Admin API key scope toggles (\`/api/api-keys/set-permissions\`).`,
       `- **Per-Shop MCP Gateway:** \`${origin}/api/mcp/stores/{slug}\` exposes shop-scoped catalog & fulfillment tools directly per store.`,
       `- **Markdown Negotiation:** Send \`Accept: text/markdown\` to \`${origin}/gian-hang/:slug\` for compact AI-readable store catalogs.`,
       '',

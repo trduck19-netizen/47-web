@@ -184,6 +184,7 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
     { re: /^\/api\/bounties\/[^/]+\/proposals(\/|$)/, reason: 'Personal API keys cannot submit bounty offers on behalf of a store.' },
     { re: /^\/api\/(db-status|init-database|migrate|sync|translations)(\/|$)/, reason: 'System administrative endpoints do not allow Personal API keys.' },
     { re: /^\/api\/mcp\/seller(\/|$)/, reason: 'Personal API keys cannot access the Seller MCP endpoint (/api/mcp/seller).' },
+    { re: /^\/api\/mcp\/admin(\/|$)/, reason: 'Personal API keys cannot access the Admin MCP endpoint (/api/mcp/admin).' },
   ];
   for (const item of forbidden) {
     if (item.re.test(p)) return { kind: 'FORBIDDEN', reason: item.reason };
@@ -198,7 +199,8 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
   // 2. Scoped user-account feature routes
   if (
     /^\/api\/orders\/[^/]+\/(dispute|confirm-received)(\/|$)/.test(p) ||
-    /^\/api\/seller-orders\/[^/]+\/(dispute|report)(\/|$)/.test(p)
+    /^\/api\/seller-orders\/[^/]+\/(dispute|report)(\/|$)/.test(p) ||
+    /^\/api\/ip-copyright-reports(\/|$)/.test(p)
   ) {
     return { kind: 'SCOPED', scope: 'disputes' };
   }
@@ -231,6 +233,12 @@ export function resolveUserAiEndpointPolicy(pathname: string, method: string): U
       return { kind: 'PUBLIC' };
     }
     return { kind: 'SCOPED', scope: 'sponsored_read' };
+  }
+  if (p === '/api/deal-hunter' || p.startsWith('/api/deal-hunter/')) {
+    if (m === 'GET' && p === '/api/deal-hunter/config') {
+      return { kind: 'PUBLIC' };
+    }
+    return { kind: 'SCOPED', scope: 'shopping' };
   }
   if (
     p.startsWith('/api/orders') ||

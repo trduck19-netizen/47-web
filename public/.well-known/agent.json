@@ -1,0 +1,147 @@
+{
+  "name": "Universal Mall Commerce Agent",
+  "description": "Multi-industry digital and physical commerce platform with 0-second automated fulfillment, non-custodial direct settlement across 22 FX currencies, 6-language Guide Portal, and Buyer, Seller, Per-Shop, and Admin MCP 2025-03-26 JSON-RPC 2.0 servers.",
+  "url": "https://universal-mall-shop.pages.dev",
+  "version": "1.0.0",
+  "protocolVersion": "0.2.1",
+  "documentationUrl": "https://guide-universal-mall.pages.dev",
+  "provider": {
+    "organization": "Universal Mall",
+    "url": "https://universal-mall-shop.pages.dev"
+  },
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/markdown"
+  ],
+  "authentication": {
+    "schemes": [
+      "X-User-AI-Key",
+      "X-Store-Key",
+      "X-Admin-Key",
+      "Bearer"
+    ]
+  },
+  "discovery": {
+    "ucp_manifest": "https://universal-mall-shop.pages.dev/.well-known/ucp",
+    "llms_txt": "https://universal-mall-shop.pages.dev/llms.txt",
+    "guide_portal": "https://guide-universal-mall.pages.dev",
+    "ai_quickstart": "https://guide-universal-mall.pages.dev/ai.md",
+    "ai_playbook": "https://guide-universal-mall.pages.dev/ai/playbook.json",
+    "receipt_pubkey": "https://universal-mall-shop.pages.dev/.well-known/mall-receipt-pubkey.json",
+    "openapi": {
+      "buyer": "https://universal-mall-shop.pages.dev/openapi/buyer.json",
+      "seller": "https://universal-mall-shop.pages.dev/openapi/seller.json",
+      "admin": "https://universal-mall-shop.pages.dev/openapi/admin.json"
+    },
+    "mcp": {
+      "protocol_version": "2025-03-26",
+      "transport": "json-rpc-2.0-http",
+      "sandbox_header": "X-Mall-Mode: sandbox",
+      "buyer_endpoint": "https://universal-mall-shop.pages.dev/api/mcp/buyer",
+      "seller_endpoint": "https://universal-mall-shop.pages.dev/api/mcp/seller",
+      "admin_endpoint": "https://universal-mall-shop.pages.dev/api/mcp/admin",
+      "per_shop_template": "https://universal-mall-shop.pages.dev/api/mcp/stores/{slug}"
+    }
+  },
+  "skills": [
+    {
+      "id": "catalog-discovery",
+      "name": "Digital & Physical Catalog Discovery",
+      "description": "Search approved marketplace products, compare multi-seller digital catalog offers, inspect store trust tiers, list pick-your-own digital bundles, and read global platform policies.",
+      "tags": [
+        "commerce",
+        "catalog",
+        "ucp",
+        "webmcp",
+        "digital-goods"
+      ],
+      "examples": [
+        "Search verified digital software license keys under 200,000 VND with instant AUTO_VAULT delivery",
+        "Compare seller offers and trust scores for a normalized digital catalog item"
+      ],
+      "inputModes": [
+        "application/json",
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json",
+        "text/markdown"
+      ]
+    },
+    {
+      "id": "buyer-mcp-commerce",
+      "name": "Buyer MCP Commerce & Direct Checkout",
+      "description": "Run Buyer MCP 2025-03-26 tools via POST /api/mcp/buyer or per-shop /api/mcp/stores/{slug} using scoped Personal User AI Keys (wcg_ai_usr_*), supporting sandbox dry runs, Auto-RFQ, non-custodial checkout across 22 FX currencies, R2 downloads, and 168h escrow confirmation.",
+      "tags": [
+        "mcp",
+        "buyer",
+        "checkout",
+        "non-custodial",
+        "sandbox"
+      ],
+      "examples": [
+        "Simulate a direct order in X-Mall-Mode: sandbox before placing a live non-custodial order",
+        "Check order delivery status and generate a signed 15-minute R2 download link"
+      ],
+      "inputModes": [
+        "application/json"
+      ],
+      "outputModes": [
+        "application/json"
+      ]
+    },
+    {
+      "id": "seller-mcp-operations",
+      "name": "Seller MCP Store & Inventory Operations",
+      "description": "Automate store catalog publishing, AES-256-GCM AUTO_VAULT stock uploads, order fulfillment, customer messaging, and dispute responses via POST /api/mcp/seller using least-privilege Store API Keys (wcg_sk_*).",
+      "tags": [
+        "mcp",
+        "seller",
+        "inventory",
+        "auto-vault",
+        "webhooks"
+      ],
+      "examples": [
+        "Push encrypted activation codes into a product AUTO_VAULT queue",
+        "Review store dashboard KPIs and reply to open customer disputes with HITL safeguards"
+      ],
+      "inputModes": [
+        "application/json"
+      ],
+      "outputModes": [
+        "application/json"
+      ]
+    },
+    {
+      "id": "admin-mcp-governance",
+      "name": "Admin MCP Platform Governance",
+      "description": "Authenticated platform operations via POST /api/mcp/admin using scoped Admin API Keys or SUPER_ADMIN sessions with Read-Only defaults and opt-in granular scope toggles (/api/api-keys/set-permissions).",
+      "tags": [
+        "mcp",
+        "admin",
+        "rbac",
+        "governance",
+        "read-only-default"
+      ],
+      "examples": [
+        "Inspect platform health metrics and pending moderation queues in read-only mode",
+        "Update scoped Admin API key permissions via POST /api/api-keys/set-permissions"
+      ],
+      "inputModes": [
+        "application/json"
+      ],
+      "outputModes": [
+        "application/json"
+      ]
+    }
+  ]
+}

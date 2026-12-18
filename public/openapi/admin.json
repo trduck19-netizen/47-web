@@ -1,0 +1,240 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Universal Mall Admin API & MCP Specification",
+    "version": "1.0.0",
+    "summary": "Platform Admin MCP 2025-03-26 JSON-RPC 2.0 server and Admin API Key granular scope toggle management.",
+    "description": "Authenticated Admin API Key (X-Admin-Key / X-Api-Key) or verified ADMIN / SUPER_ADMIN interactive session endpoints. Admin MCP keys default to Read-Only and require explicit opt-in scope toggles for write operations. Personal User AI Keys (wcg_ai_usr_*) and Store API Keys (wcg_sk_*) are strictly forbidden."
+  },
+  "servers": [
+    {
+      "url": "https://universal-mall-shop.pages.dev",
+      "description": "Universal Mall Production API Origin"
+    },
+    {
+      "url": "https://admin-universal-mall.pages.dev",
+      "description": "Universal Mall Production Admin Portal"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "AdminApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Admin-Key",
+        "description": "Scoped Admin API Key (Read-Only default; enable specific operational scopes via POST /api/api-keys/set-permissions)."
+      },
+      "ApiKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Key",
+        "description": "Alternative header for passing a scoped Admin API Key."
+      },
+      "BearerAdminSession": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Verified ADMIN or SUPER_ADMIN web session JWT. Modifying Tier-0 restricted scopes or ADMIN_FULL strictly requires SUPER_ADMIN or Master Key."
+      }
+    },
+    "schemas": {
+      "JsonRpcRequest": {
+        "type": "object",
+        "required": ["jsonrpc", "method"],
+        "properties": {
+          "jsonrpc": { "type": "string", "const": "2.0" },
+          "id": { "type": ["string", "integer", "null"] },
+          "method": {
+            "type": "string",
+            "enum": [
+              "initialize",
+              "ping",
+              "tools/list",
+              "tools/call",
+              "prompts/list",
+              "prompts/get",
+              "resources/list",
+              "resources/read",
+              "notifications/initialized"
+            ]
+          },
+          "params": { "type": "object", "additionalProperties": true }
+        }
+      },
+      "JsonRpcResponse": {
+        "type": "object",
+        "required": ["jsonrpc", "id"],
+        "properties": {
+          "jsonrpc": { "type": "string", "const": "2.0" },
+          "id": { "type": ["string", "integer", "null"] },
+          "result": { "type": "object", "additionalProperties": true },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "integer" },
+              "message": { "type": "string" },
+              "data": { "type": "object", "additionalProperties": true }
+            }
+          }
+        }
+      },
+      "SetApiKeyPermissionsRequest": {
+        "type": "object",
+        "description": "Provide either key_id (or id) or key_code to identify the target Admin API key in mission_ai_api_keys, plus scopes (array) or scope (comma-separated string).",
+        "properties": {
+          "key_id": {
+            "type": "string",
+            "description": "Target Admin API key record ID (cannot modify key_system_master)."
+          },
+          "id": {
+            "type": "string",
+            "description": "Alias for key_id."
+          },
+          "key_code": {
+            "type": "string",
+            "description": "Optional raw API key string hashed server-side via SHA-256 to locate the target key."
+          },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Ordered list of normalized Admin API permission scopes (e.g. ANALYTICS_READ, ORDERS_READ, SELLERS_MANAGE)."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Comma-separated Admin API permission scope string."
+          },
+          "key_name": {
+            "type": "string",
+            "description": "Optional updated display label for the API key."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional updated description for audit clarity."
+          },
+          "expires_at": {
+            "type": ["string", "null"],
+            "description": "Optional ISO-8601 expiration timestamp."
+          },
+          "is_active": {
+            "type": "boolean",
+            "description": "Enable or suspend the target Admin API key."
+          }
+        }
+      },
+      "SetApiKeyPermissionsResponse": {
+        "type": "object",
+        "required": ["success", "message"],
+        "properties": {
+          "success": { "type": "boolean" },
+          "message": { "type": "string" },
+          "code": { "type": "string" },
+          "key": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "key_name": { "type": "string" },
+              "key_prefix": { "type": "string" },
+              "scope": { "type": "string" },
+              "scopes": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "description": { "type": ["string", "null"] },
+              "expires_at": { "type": ["string", "null"] },
+              "is_active": { "type": "integer", "enum": [0, 1] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/mcp/admin": {
+      "post": {
+        "operationId": "adminMcpJsonRpc",
+        "summary": "Admin MCP 2025-03-26 JSON-RPC 2.0 endpoint (Read-Only default + opt-in scope toggles)",
+        "description": "Platform governance and operations MCP server authenticated via scoped Admin API Key or verified SUPER_ADMIN session. Keys operate Read-Only by default unless specific write scopes are explicitly toggled on via /api/api-keys/set-permissions. Supports tools, prompts, platform resources (resources/list, resources/read), and X-Mall-Mode: sandbox dry runs. Strictly blocks Personal User AI Keys (wcg_ai_usr_*) and Store API Keys (wcg_sk_*).",
+        "security": [
+          { "AdminApiKey": [] },
+          { "ApiKeyHeader": [] },
+          { "BearerAdminSession": [] }
+        ],
+        "parameters": [
+          {
+            "name": "MCP-Protocol-Version",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string", "default": "2025-03-26" }
+          },
+          {
+            "name": "X-Mall-Mode",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string", "enum": ["live", "sandbox"] }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/JsonRpcRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC 2.0 response payload",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/JsonRpcResponse" }
+              }
+            }
+          },
+          "202": { "description": "Accepted JSON-RPC notification (empty body)" },
+          "401": { "description": "Unauthorized (missing or invalid Admin credentials)" },
+          "403": { "description": "Forbidden (insufficient scope, Personal/Store API key rejected, or Tier-0 restriction)" }
+        }
+      },
+      "delete": {
+        "operationId": "adminMcpCloseSession",
+        "summary": "Close Admin MCP Streamable HTTP session",
+        "responses": {
+          "204": { "description": "Session closed" }
+        }
+      }
+    },
+    "/api/api-keys/set-permissions": {
+      "post": {
+        "operationId": "setAdminApiKeyPermissions",
+        "summary": "Configure or toggle granular permission scopes for an existing Admin API key",
+        "description": "Requires caller authority with API_KEYS_FULL or ADMIN_FULL. Any modification touching Tier-0 restricted scopes or ADMIN_FULL strictly requires SUPER_ADMIN / OWNER_MASTER or Master Key; System Master Key (key_system_master) is immutable.",
+        "security": [
+          { "AdminApiKey": [] },
+          { "ApiKeyHeader": [] },
+          { "BearerAdminSession": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SetApiKeyPermissionsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Permissions updated successfully (returns masked key_prefix only, never raw key)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SetApiKeyPermissionsResponse" }
+              }
+            }
+          },
+          "400": { "description": "Missing identifier, empty scopes, or attempt to modify key_system_master" },
+          "403": { "description": "Forbidden (missing API_KEYS_FULL or FORBIDDEN_TIER0_SCOPE for non-SUPER_ADMIN caller)" },
+          "404": { "description": "Target Admin API key not found" },
+          "500": { "description": "Internal server or database error" }
+        }
+      }
+    }
+  }
+}
