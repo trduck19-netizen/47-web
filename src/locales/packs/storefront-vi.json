@@ -1749,8 +1749,8 @@
         "a": "Sàn hỗ trợ áp dụng tối đa 2 tầng mã giảm giá trên cùng một đơn: một (1) Mã miễn phí vận chuyển kết hợp một (1) Mã giảm giá đơn hàng đủ điều kiện (Mã Sàn hoặc Mã Gian hàng), tính độc lập và không giảm dưới 0."
       },
       "buyer-direct-vs-escrow": {
-        "q": "Thanh toán bằng Ví {coreUnitName} khác gì với Cổng thanh toán trực tiếp của gian hàng?",
-        "a": "Đơn qua Ví {coreUnitName} được sàn tạm giữ bảo chứng (48h hàng số / 168h hàng vật lý). Cổng trực tiếp đã xác thực chuyển tiền thẳng cho Người bán qua ngân hàng/QR hoặc cổng hỗ trợ (0% phí sàn); Người bán trực tiếp xử lý hoàn tiền còn sàn kiểm tra bằng chứng và áp dụng chế tài Điểm uy tín nếu vi phạm."
+        "q": "Thanh toán bằng Ví {coreUnitName} khác gì với Cổng thanh toán trực tiếp (Direct Seller Gateway) của gian hàng?",
+        "a": "Đơn qua Ví {coreUnitName} được sàn tạm giữ bảo chứng (48h hàng số / 168h hàng vật lý). Cổng thanh toán trực tiếp đã xác thực (Verified Direct Seller Gateway) chuyển tiền thẳng cho Người bán qua ngân hàng/QR hoặc cổng hỗ trợ (0% phí sàn); Người bán trực tiếp xử lý hoàn tiền còn sàn kiểm tra bằng chứng và áp dụng chế tài Điểm uy tín nếu vi phạm."
       },
       "seller-open-store": {
         "q": "Làm sao để mở gian hàng và đăng bán sản phẩm đầu tiên?",
@@ -1761,8 +1761,8 @@
         "a": "Mọi tin đăng đều qua quy trình kiểm duyệt AI 2 lớp nhằm kiểm tra danh mục hàng cấm, tiêu chuẩn an toàn và hành vi dẫn khách giao dịch ngoài sàn (số điện thoại, ứng dụng chat ngoài). Nội dung minh bạch, tồn kho thực và không gắn link thanh toán ngoài sẽ được duyệt nhanh; tin tạm giữ luôn có thông báo lý do rõ ràng và quyền khiếu nại xét duyệt thủ công."
       },
       "seller-autovault-direct": {
-        "q": "Làm sao nạp kho mã số AUTO_VAULT và bật Cổng thanh toán trực tiếp 0% phí?",
-        "a": "Trong Kênh Người Bán (/seller), mở mục Kho mã tự động để tải mã số (tự động mã hóa AES-256-GCM và đồng bộ tồn kho thực). Để nhận tiền trực tiếp 0% phí sàn, cấu hình cổng thanh toán hoặc webhook QR ngân hàng trong mục Cổng thanh toán của gian hàng."
+        "q": "Làm sao nạp kho mã số AUTO_VAULT và bật Cổng thanh toán trực tiếp (Direct Seller Gateway) 0% phí?",
+        "a": "Trong Kênh Người Bán (/seller), mở mục Kho mã tự động để tải mã số (tự động mã hóa AES-256-GCM và đồng bộ tồn kho thực). Để nhận tiền trực tiếp 0% phí sàn qua Verified Direct Seller Gateway, cấu hình cổng thanh toán hoặc webhook QR ngân hàng trong mục Cổng thanh toán của gian hàng."
       },
       "seller-affiliate-vouchers": {
         "q": "Tính năng Bán chéo liên shop (Affiliate) và Mã giảm giá shop hoạt động ra sao?",
