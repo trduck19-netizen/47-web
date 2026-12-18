@@ -62,7 +62,7 @@
       "quickSellerTitle": "เริ่มต้นสำหรับผู้ขาย",
       "quickSellerDesc": "เปิดร้าน เติมคลัง AUTO_VAULT หรือไฟล์ R2 เชื่อมเกตเวย์รับเงินตรง และตั้งค่าบอต",
       "quickAiTitle": "เริ่มเชื่อมต่อ AI Agent",
-      "quickAiDesc": "อ่าน /ai.md หรือ /ai/playbook.json ทดสอบใน Sandbox Mode และเรียกใช้เครื่องมือ MCP ทั้ง 34 รายการ",
+      "quickAiDesc": "อ่าน /ai.md หรือ /ai/playbook.json ทดสอบใน Sandbox Mode และเรียกใช้เครื่องมือ MCP ทั้ง 44 รายการ",
       "audienceAll": "ทุกคน",
       "audienceBuyer": "ผู้ซื้อ",
       "audienceSeller": "ผู้ขาย",
@@ -611,7 +611,7 @@
         "ctaLabel": "เปิดศูนย์ปฏิบัติการ AI"
       },
       "aiBuyerMcpCookbook": {
-        "title": "คู่มือปฏิบัติ Buyer MCP (16 เครื่องมือจริงและ 3 พรอมต์)",
+        "title": "คู่มือปฏิบัติ Buyer MCP (22 เครื่องมือจริงและ 3 พรอมต์)",
         "summary": "เชื่อม Claude, Cursor หรือเอเจนต์ช่วยซื้อเข้ากับ /api/mcp/buyer หรือเฉพาะร้าน /api/mcp/stores/:slug พร้อมวงเงินและ HITL",
         "keywords": "buyer mcp คู่มือ user ai key shopping reviews digital เฉพาะร้าน พรอมต์",
         "prereq": "คีย์ AI ส่วนตัว (wcg_ai_usr_CHANGE_ME) ที่สร้างจาก /account พร้อมสิทธิ์ shopping, digital หรือ reviews",
@@ -633,7 +633,7 @@
         "ctaLabel": "จัดการคีย์ AI ผู้ซื้อ"
       },
       "aiSellerMcpCookbook": {
-        "title": "คู่มือปฏิบัติ Seller MCP (18 เครื่องมือจริง HITL และความปลอดภัย)",
+        "title": "คู่มือปฏิบัติ Seller MCP (22 เครื่องมือจริง HITL และความปลอดภัย)",
         "summary": "จัดการแคตตาล็อก เติมรหัส AUTO_VAULT เข้ารหัส ปรับราคา ตอบลูกค้า และคัดแยกข้อพิพาทอัตโนมัติผ่าน /api/mcp/seller",
         "keywords": "seller mcp คู่มือ store api key คลังรหัส ปรับราคา hitl ป้องกันแทรกคำสั่ง",
         "prereq": "Store API Key (wcg_sk_CHANGE_ME) ที่เจ้าของร้าน OWNER สร้างไว้ในศูนย์ผู้ขาย #/api-keys",

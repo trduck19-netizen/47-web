@@ -279,7 +279,7 @@ export const PlatformFeaturesView: React.FC<PlatformFeaturesViewProps> = ({
             </div>
 
             <pre
-              style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}
+              style={{ wordBreak: 'normal', overflowWrap: 'anywhere', colorScheme: 'dark' }}
               className="max-h-56 overflow-y-auto text-[11px] sm:text-xs font-mono text-blue-100/95 bg-slate-950/70 border border-white/10 rounded-lg p-3 whitespace-pre-wrap [overflow-wrap:anywhere] leading-relaxed"
             >
               {aiPromptText}

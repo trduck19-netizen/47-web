@@ -502,29 +502,29 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6 animate-fade-in">
       {/* Header Banner */}
-      <div className="relative p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-card via-card-hover to-card border border-border shadow-xl overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-60 h-60 bg-teal-500/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-60 h-60 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
           <div className="space-y-1 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-teal-500/15 text-teal-400 text-[11px] sm:text-xs font-semibold border border-teal-500/30">
+            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[11px] sm:text-xs font-semibold border border-teal-200 dark:border-teal-500/30">
               <Wrench className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
               <span>{pickCmsLocaleOverride(language, cmsIntro?.extraData?.badge) || t('sfViewsExt.util_bannerBadge')}</span>
             </div>
-            <h1 className="font-display font-extrabold text-base sm:text-3xl text-foreground">
+            <h1 className="font-display font-extrabold text-base sm:text-3xl text-slate-900 dark:text-white">
               {pickCmsLocaleOverride(language, cmsIntro?.title) || t('sfViewsExt.util_bannerTitle')}
             </h1>
-            <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">
+            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">
               {pickCmsLocaleOverride(language, cmsIntro?.content) || t('sfViewsExt.util_bannerDesc')}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 bg-muted/60 border border-border px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl shrink-0">
-            <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 shrink-0" />
+          <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl shrink-0">
+            <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <div>
-              <span className="font-heading font-bold text-[11px] sm:text-xs text-foreground block">
+              <span className="font-heading font-bold text-[11px] sm:text-xs text-slate-900 dark:text-white block">
                 {pickCmsLocaleOverride(language, cmsIntro?.extraData?.warrantyTitle) || t('sfViewsExt.util_warrantyTitle')}
               </span>
-              <span className="text-[9px] sm:text-[10px] text-slate-300">
+              <span className="text-[9px] sm:text-[10px] text-slate-600 dark:text-slate-300">
                 {pickCmsLocaleOverride(language, cmsIntro?.extraData?.warrantyDesc) || t('sfViewsExt.util_warrantyDesc')}
               </span>
             </div>

@@ -62,7 +62,7 @@
       "quickSellerTitle": "卖家快速入门",
       "quickSellerDesc": "开通店铺、上架 AUTO_VAULT 或 R2 文件、接入直连收款网关并启用机器人。",
       "quickAiTitle": "AI Agent 快速执行",
-      "quickAiDesc": "读取 /ai.md 或 /ai/playbook.json，在沙箱模式测试并调用 34 个实时 MCP 工具。",
+      "quickAiDesc": "读取 /ai.md 或 /ai/playbook.json，在沙箱模式测试并调用 44 个实时 MCP 工具。",
       "audienceAll": "所有用户",
       "audienceBuyer": "买家",
       "audienceSeller": "卖家",
@@ -611,7 +611,7 @@
         "ctaLabel": "打开 AI 快速执行中心"
       },
       "aiBuyerMcpCookbook": {
-        "title": "买家 MCP 实战手册（16 个实时工具与 3 个提示词）",
+        "title": "买家 MCP 实战手册（22 个实时工具与 3 个提示词）",
         "summary": "将 Claude、Cursor 或个人购物代理接入 /api/mcp/buyer 或单店 /api/mcp/stores/:slug，并配合支出限额与 HITL 审批。",
         "keywords": "买家mcp 实战手册 个人ai密钥 购物 评价 数字文件 单店 提示词",
         "prereq": "已在 /account 创建具备 shopping、digital 或 reviews 权限的个人买家 AI 密钥 (wcg_ai_usr_CHANGE_ME)。",
@@ -624,7 +624,7 @@
         "step4Title": "串联检索、组合包与即时提货工具",
         "step4Desc": "依次调用 search_products -> get_product_detail -> list_available_vouchers -> create_direct_order，结算后再调用 get_vault_item 或 get_order_download_link。",
         "step5Title": "锁定单个可信店铺范围",
-        "step5Desc": "如需将全部 16 个买家 MCP 工具严格限定于某一家认证店铺，请直接连接 /api/mcp/stores/:slug。",
+        "step5Desc": "如需将全部 22 个买家 MCP 工具严格限定于某一家认证店铺，请直接连接 /api/mcp/stores/:slug。",
         "tip": "调用 confirm_order_received 前请务必先获得买家的明确确认，避免过早关闭 168 小时交易保障窗口。",
         "faq1Q": "为什么调用 rate_order 返回 MISSING_SCOPE？",
         "faq1A": "提交订单评价除 shopping 外还需在个人买家 AI 密钥上显式授予 reviews 权限。",
@@ -633,7 +633,7 @@
         "ctaLabel": "管理买家 AI 密钥"
       },
       "aiSellerMcpCookbook": {
-        "title": "卖家 MCP 实战手册（18 个实时工具、HITL 与安全防线）",
+        "title": "卖家 MCP 实战手册（22 个实时工具、HITL 与安全防线）",
         "summary": "通过 /api/mcp/seller 自动化维护商品目录、批量加密上传 AUTO_VAULT 密钥、动态调价、回复客户并跟进纠纷。",
         "keywords": "卖家mcp 实战手册 店铺api密钥 密钥库 动态调价 hitl 防提示词注入",
         "prereq": "由店主 OWNER 在卖家中心 #/api-keys 生成的店铺 API 密钥 (wcg_sk_CHANGE_ME)。",

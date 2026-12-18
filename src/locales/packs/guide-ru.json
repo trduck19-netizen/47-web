@@ -62,7 +62,7 @@
       "quickSellerTitle": "Быстрый старт продавца",
       "quickSellerDesc": "Откройте магазин, загрузите ключи AUTO_VAULT или файлы R2, подключите прямые шлюзы и ботов.",
       "quickAiTitle": "Быстрый запуск ИИ-агента",
-      "quickAiDesc": "Прочитайте /ai.md или /ai/playbook.json, проверьте Sandbox Mode и вызовите 34 рабочих инструмента MCP.",
+      "quickAiDesc": "Прочитайте /ai.md или /ai/playbook.json, проверьте Sandbox Mode и вызовите 44 рабочих инструмента MCP.",
       "audienceAll": "Для всех",
       "audienceBuyer": "Покупатель",
       "audienceSeller": "Продавец",
@@ -611,7 +611,7 @@
         "ctaLabel": "Открыть ИИ-центр"
       },
       "aiBuyerMcpCookbook": {
-        "title": "Практикум Buyer MCP (16 инструментов и 3 промпта)",
+        "title": "Практикум Buyer MCP (22 инструмента и 3 промпта)",
         "summary": "Подключите Claude, Cursor или личного торгового агента к /api/mcp/buyer или /api/mcp/stores/:slug с лимитами трат и HITL.",
         "keywords": "buyer mcp практикум user ai key shopping reviews digital один магазин промпты",
         "prereq": "Личный ключ User AI Key (wcg_ai_usr_CHANGE_ME), созданный в /account с правами shopping, digital или reviews.",
@@ -624,7 +624,7 @@
         "step4Title": "Постройте цепочку поиска, наборов и мгновенной выдачи",
         "step4Desc": "Свяжите search_products -> get_product_detail -> list_available_vouchers -> create_direct_order, а после оплаты вызовите get_vault_item или get_order_download_link.",
         "step5Title": "Ограничьте агента одним проверенным магазином",
-        "step5Desc": "Укажите /api/mcp/stores/:slug, чтобы все 16 инструментов Buyer MCP работали исключительно в пределах одного выбранного магазина.",
+        "step5Desc": "Укажите /api/mcp/stores/:slug, чтобы все 22 инструмента Buyer MCP работали исключительно в пределах одного выбранного магазина.",
         "tip": "Всегда запрашивайте явное подтверждение покупателя перед вызовом confirm_order_received, чтобы не закрыть окно защиты 168 часов раньше срока.",
         "faq1Q": "Почему вызов rate_order завершился ошибкой MISSING_SCOPE?",
         "faq1A": "Для публикации отзывов ключу User AI Key требуется явное право reviews дополнительно к shopping.",
@@ -633,7 +633,7 @@
         "ctaLabel": "Управлять ИИ-ключами покупателя"
       },
       "aiSellerMcpCookbook": {
-        "title": "Практикум Seller MCP (18 инструментов, HITL и защита)",
+        "title": "Практикум Seller MCP (22 инструмента, HITL и защита)",
         "summary": "Автоматизируйте каталог, шифрованную загрузку AUTO_VAULT, динамические цены, ответы клиентам и споры через /api/mcp/seller.",
         "keywords": "seller mcp практикум store api key ключи динамические цены hitl защита инъекций",
         "prereq": "Ключ Store API Key (wcg_sk_CHANGE_ME), созданный владельцем OWNER в кабинете продавца #/api-keys.",

@@ -476,7 +476,7 @@ export const AiQuickExecuteHub: React.FC<AiQuickExecuteHubProps> = () => {
           </p>
 
           <pre
-            style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}
+            style={{ wordBreak: 'normal', overflowWrap: 'anywhere', colorScheme: 'dark' }}
             className="m-0 max-h-52 overflow-y-auto overflow-x-auto text-[11px] font-mono text-indigo-100/95 bg-slate-950/75 border border-white/10 rounded-lg p-3 whitespace-pre-wrap leading-relaxed"
           >
             {masterAiPrompt}

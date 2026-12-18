@@ -223,14 +223,21 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
           }}
           className="cinematic-auth-brand"
         >
-          {brand.logoUrl && (
-            <img
-              src={brand.logoUrl}
-              alt={brandWordmark}
-              className="cinematic-auth-brand-logo"
-              loading="eager"
-            />
-          )}
+          {(() => {
+            const rawAuthLogo = String(brand.logoUrl || '').trim();
+            const resolvedAuthLogo =
+              !rawAuthLogo || /(?:^|\/)logo\.(?:png|webp)$/i.test(rawAuthLogo)
+                ? '/mall-logo.svg'
+                : rawAuthLogo;
+            return (
+              <img
+                src={resolvedAuthLogo}
+                alt={brandWordmark}
+                className="cinematic-auth-brand-logo"
+                loading="eager"
+              />
+            );
+          })()}
           <span className="cinematic-auth-brand-name">{brandWordmark}</span>
         </a>
 

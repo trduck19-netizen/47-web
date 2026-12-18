@@ -339,7 +339,7 @@ export const GuidePortalApp: React.FC = () => {
   const brandName = String(brand?.brandName || '').trim() || 'Universal Mall';
   const rawBrandLogo = String(brand?.logoUrl || '').trim();
   const safeLogoSrc =
-    rawBrandLogo && !/(?:^|\/)logo\.png$/i.test(rawBrandLogo) ? rawBrandLogo : '/logo.webp';
+    rawBrandLogo && !/(?:^|\/)logo\.(?:png|webp)$/i.test(rawBrandLogo) ? rawBrandLogo : '/mall-logo.svg';
   const storefrontOrigin = getStorefrontBaseUrl();
 
   // Dynamic document.title + canonical <link> + <meta name="description">
@@ -674,9 +674,9 @@ export const GuidePortalApp: React.FC = () => {
 
       {/* STICKY TOP HEADER */}
       <header className="sticky top-0 z-40 h-16 min-h-0 p-0 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-        <div className="w-full max-w-[1440px] mx-auto h-full px-3 sm:px-5 flex items-center justify-between gap-2 min-w-0">
+        <div className="w-full max-w-[1440px] mx-auto h-full px-2.5 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2 min-w-0">
           {/* Left: Mobile Drawer Button + Brand Logo + Portal Name */}
-          <div className="flex items-center gap-2 min-w-0 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
@@ -688,7 +688,7 @@ export const GuidePortalApp: React.FC = () => {
                   : t('guidePortal.ui.mobileMenuOpen')
               }
               data-testid="guide-mobile-menu-btn"
-              className="lg:hidden w-11 h-11 inline-flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
+              className="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -720,7 +720,7 @@ export const GuidePortalApp: React.FC = () => {
                   className="w-full h-full object-contain bg-white p-0.5"
                 />
               </div>
-              <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate max-w-[125px] xl:max-w-[155px] group-hover:text-[#ee4d2d] transition">
+              <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate max-w-[100px] sm:max-w-[140px] xl:max-w-[155px] group-hover:text-[#ee4d2d] transition">
                 {brandName}
               </span>
               <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0 max-w-[96px] truncate">
@@ -847,7 +847,7 @@ export const GuidePortalApp: React.FC = () => {
                     <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t('guidePortal.ui.heroEyebrow')}</span>
                   </span>
-                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
+                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-words">
                     {t('guidePortal.ui.canonicalBanner', { guideOrigin: GUIDE_CANONICAL_ORIGIN })}
                   </span>
                 </div>
@@ -871,7 +871,7 @@ export const GuidePortalApp: React.FC = () => {
                     <Search className="w-4 h-4 shrink-0 text-slate-400" aria-hidden="true" />
                     <span className="truncate">{t('guidePortal.ui.searchPlaceholder')}</span>
                   </span>
-                  <kbd className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                  <kbd className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] font-bold text-slate-500 dark:text-slate-400 shrink-0">
                     Ctrl K
                   </kbd>
                 </button>

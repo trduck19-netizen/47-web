@@ -66,7 +66,7 @@ export const SELLER_PORTAL_THEME_PALETTES: Record<SellerPortalThemePreset, Theme
     accentTextClass: 'text-[#ee4d2d] dark:text-orange-400',
     accentBorderClass: 'border-orange-200 dark:border-orange-500/30',
     accentBarClass: 'bg-[#ee4d2d]',
-    heroGradientClass: 'from-[#ee4d2d] via-[#f05d40] to-amber-500',
+    heroGradientClass: 'from-[#c2410c] via-[#d9480f] to-[#b45309]',
     swatchHex: '#ee4d2d',
   },
   enterprise_indigo: {

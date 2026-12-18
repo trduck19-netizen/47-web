@@ -77,7 +77,7 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
   return (
     <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
       {/* Clean standalone portal header */}
-      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className={`w-8 h-8 rounded-lg ${palette.accentBgClass} text-white flex items-center justify-center shrink-0 shadow-sm overflow-hidden`}>
             {brand.logoUrl && brand.logoUrl !== '/logo.png' && brand.logoUrl !== '/logo.webp' ? (
@@ -113,10 +113,12 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
           <button
             type="button"
             onClick={onNavigateMarketplace}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
+            aria-label={t('sellerPortal.topbar.backToMall')}
+            title={t('sellerPortal.topbar.backToMall')}
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t('sellerPortal.topbar.backToMall')}</span>
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('sellerPortal.topbar.backToMall')}</span>
           </button>
         </div>
       </header>
@@ -139,7 +141,7 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
               {t('sellerPortal.landing.heroTitle')}
             </h1>
-            <p className="text-sm sm:text-base text-white/90 leading-relaxed">
+            <p className="font-sans text-sm sm:text-base text-white/95 leading-relaxed">
               {t('sellerPortal.landing.heroDesc')}
             </p>
 
@@ -181,7 +183,7 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
                 <h2 className="text-sm font-bold text-slate-900 dark:text-white">
                   {card.title}
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                   {card.desc}
                 </p>
               </div>

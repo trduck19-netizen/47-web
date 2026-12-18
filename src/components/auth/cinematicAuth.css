@@ -74,6 +74,7 @@
   min-height: 100dvh;
   width: 100%;
   background-color: #000000;
+  color-scheme: dark;
   color: var(--cinematic-fg);
   font-family: 'Sora', ui-sans-serif, system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
@@ -735,7 +736,16 @@
   }
 
   .cinematic-auth-nav {
-    padding: 14px 20px;
+    padding: 14px 16px;
+  }
+
+  .cinematic-auth-brand {
+    gap: 8px;
+  }
+
+  .cinematic-auth-brand-name {
+    font-size: 11px;
+    letter-spacing: 0.06em;
   }
 
   .cinematic-auth-footer {

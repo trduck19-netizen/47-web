@@ -907,7 +907,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
             ? t('mall.socialToast.copiedMultiple', { user, count: countNum, game })
             : t('mall.socialToast.copiedSingle', { user, game });
         }
-        const enCopyMatch = raw.match(/^(.*?)\s+just copied\s+(?:all\s+(\d+)|(\d+))?\s*giftcodes?\s+for\s+(.*)$/i);
+        const enCopyMatch = raw.match(/^(.*?)\s+just copied\s+(?:all\s+(\d+)|(\d+)|a)?\s*(?:giftcodes?|codes?)\s+for\s+(.*)$/i);
         if (enCopyMatch) {
           const user = localizeToastActor(enCopyMatch[1] || notification.userName);
           const countNum = parseInt(enCopyMatch[2] || enCopyMatch[3] || '1', 10) || 1;
@@ -1114,7 +1114,7 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       }}
     >
       <div
-        className={`relative flex items-start gap-2.5 p-3 sm:p-3.5 pb-2.5 sm:pb-3 rounded-2xl bg-card/95 backdrop-blur-md border border-border/80 shadow-2xl ${meta.hoverBorder} transition-all duration-200 group active:scale-[0.98] w-full max-w-full box-border min-h-[76px] sm:min-h-[80px]`}
+        className={`relative flex items-start gap-2.5 p-3 sm:p-3.5 pb-2.5 sm:pb-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700 shadow-2xl ${meta.hoverBorder} transition-all duration-200 group active:scale-[0.98] w-full max-w-full box-border min-h-[76px] sm:min-h-[80px]`}
       >
         {/* Subtle accent highlight line */}
         <div

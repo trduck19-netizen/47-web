@@ -62,7 +62,7 @@
       "quickSellerTitle": "ເລີ່ມຕົ້ນສຳລັບຜູ້ຂາຍ",
       "quickSellerDesc": "ເປີດຮ້ານ ເຕີມຄັງ AUTO_VAULT ຫຼື ໄຟລ໌ R2 ເຊື່ອມຊ່ອງທາງຮັບເງິນໂດຍກົງ ແລະ ເປີດບອດ",
       "quickAiTitle": "ປະຕິບັດການດ່ວນ AI Agent",
-      "quickAiDesc": "ອ່ານ /ai.md ຫຼື /ai/playbook.json ທົດສອບໃນ Sandbox Mode ແລະ ໃຊ້ເຄື່ອງມື MCP ທັງ 34 ຕົວ",
+      "quickAiDesc": "ອ່ານ /ai.md ຫຼື /ai/playbook.json ທົດສອບໃນ Sandbox Mode ແລະ ໃຊ້ເຄື່ອງມື MCP ທັງ 44 ຕົວ",
       "audienceAll": "ທຸກຄົນ",
       "audienceBuyer": "ຜູ້ຊື້",
       "audienceSeller": "ຜູ້ຂາຍ",
@@ -611,7 +611,7 @@
         "ctaLabel": "ເປີດສູນປະຕິບັດການ AI"
       },
       "aiBuyerMcpCookbook": {
-        "title": "ຄູ່ມືປະຕິບັດ Buyer MCP (16 ເຄື່ອງມືຈິງ ແລະ 3 ພຣອມ)",
+        "title": "ຄູ່ມືປະຕິບັດ Buyer MCP (22 ເຄື່ອງມືຈິງ ແລະ 3 ພຣອມ)",
         "summary": "ເຊື່ອມ Claude, Cursor ຫຼື ເອເຈັນຊື້ສິນຄ້າກັບ /api/mcp/buyer ຫຼື ສະເພາະຮ້ານ /api/mcp/stores/:slug ພ້ອມວົງເງິນ ແລະ HITL",
         "keywords": "buyer mcp ຄູ່ມື user ai key shopping reviews digital ຮ້ານດຽວ ພຣອມ",
         "prereq": "ຄີ AI ສ່ວນຕົວ (wcg_ai_usr_CHANGE_ME) ທີ່ສ້າງໃນ /account ພ້ອມສິດ shopping, digital ຫຼື reviews",
@@ -633,7 +633,7 @@
         "ctaLabel": "ຈັດການຄີ AI ຜູ້ຊື້"
       },
       "aiSellerMcpCookbook": {
-        "title": "ຄູ່ມືປະຕິບັດ Seller MCP (18 ເຄື່ອງມືຈິງ, HITL ແລະ ຄວາມປອດໄພ)",
+        "title": "ຄູ່ມືປະຕິບັດ Seller MCP (22 ເຄື່ອງມືຈິງ, HITL ແລະ ຄວາມປອດໄພ)",
         "summary": "ອັດຕະໂນມັດການອັບເດດສິນຄ້າ, ເຕີມລະຫັດ AUTO_VAULT, ປັບລາຄາ, ຕອບລູກຄ້າ ແລະ ຄັດແຍກຂໍ້ພິພາດຜ່ານ /api/mcp/seller",
         "keywords": "seller mcp ຄູ່ມື store api key ຄັງລະຫັດ ປັບລາຄາ hitl ປ້ອງກັນແຊກຄຳສັ່ງ",
         "prereq": "Store API Key (wcg_sk_CHANGE_ME) ທີ່ເຈົ້າຂອງຮ້ານ OWNER ສ້າງໃນສູນຜູ້ຂາຍ #/api-keys",

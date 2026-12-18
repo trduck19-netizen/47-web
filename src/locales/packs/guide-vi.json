@@ -62,7 +62,7 @@
       "quickSellerTitle": "Khởi động cho Người bán",
       "quickSellerDesc": "Mở gian hàng, nạp kho AUTO_VAULT hoặc tệp R2, nối cổng thanh toán trực tiếp và bật bot.",
       "quickAiTitle": "Thực thi nhanh cho AI Agent",
-      "quickAiDesc": "Đọc /ai.md hoặc /ai/playbook.json, thử chế độ Sandbox và gọi 34 công cụ MCP đang hoạt động.",
+      "quickAiDesc": "Đọc /ai.md hoặc /ai/playbook.json, thử chế độ Sandbox và gọi 44 công cụ MCP đang hoạt động.",
       "audienceAll": "Mọi người",
       "audienceBuyer": "Người mua",
       "audienceSeller": "Người bán",
@@ -611,7 +611,7 @@
         "ctaLabel": "Mở Trung tâm AI thực thi nhanh"
       },
       "aiBuyerMcpCookbook": {
-        "title": "Sổ tay Buyer MCP (16 công cụ thực & 3 prompt)",
+        "title": "Sổ tay Buyer MCP (22 công cụ thực & 3 prompt)",
         "summary": "Kết nối Claude, Cursor hoặc trợ lý mua sắm cá nhân tới /api/mcp/buyer hoặc /api/mcp/stores/:slug kèm hạn mức chi và duyệt HITL.",
         "keywords": "buyer mcp so tay user ai key shopping reviews digital tung shop prompt",
         "prereq": "Một Personal User AI Key (wcg_ai_usr_CHANGE_ME) tạo trong /account với quyền shopping, digital hoặc reviews.",
@@ -624,7 +624,7 @@
         "step4Title": "Chạy chuỗi tìm hàng, combo & nhận mã tức thì",
         "step4Desc": "Kết hợp search_products -> get_product_detail -> list_available_vouchers -> create_direct_order, sau đó gọi get_vault_item hoặc get_order_download_link khi thanh toán xong.",
         "step5Title": "Khóa phạm vi vào một gian hàng tin cậy",
-        "step5Desc": "Trỏ agent tới /api/mcp/stores/:slug khi bạn muốn toàn bộ 16 công cụ Buyer MCP chỉ làm việc trong đúng một gian hàng duy nhất.",
+        "step5Desc": "Trỏ agent tới /api/mcp/stores/:slug khi bạn muốn toàn bộ 22 công cụ Buyer MCP chỉ làm việc trong đúng một gian hàng duy nhất.",
         "tip": "Luôn hỏi xác nhận rõ ràng của người mua trước khi gọi confirm_order_received để không đóng sớm cửa sổ bảo vệ 168 giờ.",
         "faq1Q": "Vì sao gọi rate_order bị báo lỗi MISSING_SCOPE?",
         "faq1A": "Gửi đánh giá sao yêu cầu User AI Key phải được cấp thêm quyền reviews bên cạnh quyền shopping.",
@@ -633,7 +633,7 @@
         "ctaLabel": "Quản lý Khóa AI Người mua"
       },
       "aiSellerMcpCookbook": {
-        "title": "Sổ tay Seller MCP (18 công cụ thực, HITL & An toàn)",
+        "title": "Sổ tay Seller MCP (22 công cụ thực, HITL & An toàn)",
         "summary": "Tự động cập nhật sản phẩm, nạp mã AUTO_VAULT mã hóa, điều chỉnh giá, trả lời khách và xử lý khiếu nại qua /api/mcp/seller.",
         "keywords": "seller mcp so tay store api key kho ma dinh gia dong hitl chong tiem lenh",
         "prereq": "Một Store API Key (wcg_sk_CHANGE_ME) do chủ shop OWNER tạo trong Kênh Người Bán #/api-keys.",

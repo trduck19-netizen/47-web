@@ -1570,18 +1570,18 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-10 space-y-4 sm:space-y-7 animate-fade-in">
       {/* Header Banner */}
-      <div className="relative p-3.5 sm:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-card via-card-hover to-card border border-border shadow-2xl overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-64 h-64 bg-accent/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative p-3.5 sm:p-8 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
+        <div className="absolute -top-10 -right-10 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sm:gap-6">
           <div className="space-y-1 sm:space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/15 text-accent text-[11px] sm:text-xs font-semibold border border-accent/30">
+            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 text-[#c2410c] dark:text-orange-300 text-[11px] sm:text-xs font-semibold border border-orange-200 dark:border-orange-500/30">
               <Flame className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
               <span>{pickCmsLocaleOverride(language, cmsIntro?.extraData?.badge) || t('sfViewsExt.gw_bannerBadge')}</span>
             </div>
-            <h1 className="font-display font-extrabold text-lg sm:text-4xl text-foreground">
+            <h1 className="font-display font-extrabold text-lg sm:text-4xl text-slate-900 dark:text-white">
               {pickCmsLocaleOverride(language, cmsIntro?.title) || t('sfViewsExt.gw_bannerTitle')}
             </h1>
-            <p className="text-[11px] sm:text-sm text-muted-foreground leading-relaxed line-clamp-2 sm:line-clamp-none">
+            <p className="text-[11px] sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">
               {pickCmsLocaleOverride(language, cmsIntro?.content) || t('sfViewsExt.gw_bannerDesc')}
             </p>
 
