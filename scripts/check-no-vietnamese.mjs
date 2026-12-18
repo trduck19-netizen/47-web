@@ -30,6 +30,7 @@ const IGNORED_DIRS = new Set([
   'coverage',
   'android',
   'scratch',
+  '__pycache__',
 ]);
 
 // Local secret / credential files excluded by .gitignore must never be opened or echoed to stdout (Rule 10).
@@ -73,6 +74,15 @@ const BINARY_EXTS = new Set([
   '.so',
   '.dylib',
   '.avif',
+  '.pyc',
+]);
+
+// Upstream third-party font/icon metadata catalogs containing European/Yoruba designer names
+// and French icon tags (not Vietnamese copy), excluded separately from ALLOWED_VI_LOCALE_FILES.
+const IGNORED_UPSTREAM_CATALOG_FILES = new Set([
+  '.agents/skills/ui-ux-pro-max/data/google-font-licenses.json',
+  '.agents/skills/ui-ux-pro-max/data/google-fonts.csv',
+  '.agents/skills/ui-ux-pro-max/data/phosphor-icons-upstream.json',
 ]);
 
 // Option Pa A + PLAN-07 + PLAN-10 allowlist: 9 user-facing Vietnamese locale packs preserved for /vi/ storefront, portals, Guide Portal & Telegram Bot.
@@ -98,6 +108,7 @@ function collectFiles(targetPath, out) {
   if (stat.isFile()) {
     const rel = normalizeRel(targetPath);
     if (ALLOWED_VI_LOCALE_FILES.has(rel)) return;
+    if (IGNORED_UPSTREAM_CATALOG_FILES.has(rel)) return;
     if (isIgnoredLocalSecret(rel)) return;
     const ext = path.extname(rel).toLowerCase();
     if (BINARY_EXTS.has(ext)) return;
@@ -124,6 +135,7 @@ function collectGitVisibleFiles(out) {
   for (const raw of entries) {
     const rel = raw.replace(/\\/g, '/');
     if (ALLOWED_VI_LOCALE_FILES.has(rel)) continue;
+    if (IGNORED_UPSTREAM_CATALOG_FILES.has(rel)) continue;
     if (isIgnoredLocalSecret(rel)) continue;
     const segments = rel.split('/');
     if (segments.some((seg) => IGNORED_DIRS.has(seg))) continue;
