@@ -3923,7 +3923,7 @@ async function runOriginMainSuite(): Promise<void> {
            ) VALUES ('prod_p09_multi', ?, 'universal-digital', 'digital_service', 'Multi Qty Key', '/package-placeholder.svg', 20000, '24H', 24, 'AUTO', 'APPROVED', 'digital', 'digital_service', 'AUTO_VAULT', 99, 0, ?, ?)`
         )
         .run(sellerId, nowIso, nowIso);
-      for (let i = 1; i <= 6; i++) {
+      for (let i = 1; i <= 4; i++) {
         sqlite
           .prepare(
             `INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, code_hash, status, created_at, updated_at)
@@ -3946,12 +3946,22 @@ async function runOriginMainSuite(): Promise<void> {
       });
       assert.equal(affBuy.result?.structuredContent?.code, 'AFFILIATE_MCP_USE_WEB_CHECKOUT');
 
-      // Live AUTO_VAULT stock count beats stale stock_quantity=99
+      // Live AUTO_VAULT stock count (4 codes) beats stale stock_quantity=99 within <=5 MCP qty cap
       const overStockBuy = await callBuyerMcp(buyerKeyRaw, 'create_direct_order', {
         product_id: 'prod_p09_multi',
-        quantity: 7,
+        quantity: 5,
       });
       assert.equal(overStockBuy.result?.structuredContent?.code, 'OUT_OF_STOCK');
+
+      // Top up sc_p09_m_5 & sc_p09_m_6 for downstream bundle & Discord hold assertions
+      for (let i = 5; i <= 6; i++) {
+        sqlite
+          .prepare(
+            `INSERT INTO seller_codes (id, seller_id, product_id, code_encrypted, code_hash, status, created_at, updated_at)
+             VALUES (?, ?, 'prod_p09_multi', 'enc_val', ?, 'IN_STOCK', ?, ?)`
+          )
+          .run(`sc_p09_m_${i}`, sellerId, `hash_p09_m_${i}`, nowIso, nowIso);
+      }
 
       // Multi-quantity (qty=3) creates 3 child seller_orders rows sharing parent_order_id and shop_qr_group_code AND reserves 3 codes
       const multiBuy = await callBuyerMcp(buyerKeyRaw, 'create_direct_order', {
