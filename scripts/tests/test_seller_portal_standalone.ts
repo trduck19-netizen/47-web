@@ -175,6 +175,8 @@ async function main() {
   const appSrc = [
     fs.readFileSync(path.resolve(root, 'src/App.tsx'), 'utf8'),
     fs.readFileSync(path.resolve(root, 'src/hooks/useAppRouteAndProductActions.ts'), 'utf8'),
+    fs.readFileSync(path.resolve(root, 'src/hooks/useAppPopStateSync.ts'), 'utf8'),
+    fs.readFileSync(path.resolve(root, 'src/components/app/AppPortalShells.tsx'), 'utf8'),
   ].join('\n');
   const sellerCheckMatches = [...appSrc.matchAll(/isSellerPortalPathname\(/g)].map((m) => m.index || 0);
   const adminHashMatches = [...appSrc.matchAll(/ADMIN_HASH_PREFIXES\.some\(|adminHashPrefixes\.some\(/g)].map((m) => m.index || 0);
@@ -291,7 +293,12 @@ async function main() {
   const mallSrc = fs.readFileSync(path.resolve(root, 'src/components/mall/UniversalMallView.tsx'), 'utf8');
   check('mall_view_has_no_static_seller_center_import', !mallSrc.includes('SellerCenterView'), true);
   check('mall_topbar_opens_seller_in_new_tab', mallSrc.includes('target="_blank"') && mallSrc.includes('getSellerPortalHref(language)'), true);
-  check('app_lazy_loads_seller_portal_app', appSrc.includes("import('./components/seller/SellerPortalApp')"), true);
+  check(
+    'app_lazy_loads_seller_portal_app',
+    appSrc.includes("import('./components/seller/SellerPortalApp')") ||
+      appSrc.includes("import('../seller/SellerPortalApp')"),
+    true
+  );
 
   // =========================================================================
   // PART 6: Accessibility (aria-current="page") & Rule 12 Bilingual Symmetry

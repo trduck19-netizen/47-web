@@ -932,7 +932,7 @@ async function run() {
 
     assert.equal(fs.existsSync(path.join(process.cwd(), 'src/components/NewsView.tsx')), false);
 
-    const appSrc = readRepo('src/App.tsx');
+    const appSrc = `${readRepo('src/App.tsx')}\n${readRepo('src/hooks/useAppPopStateSync.ts')}`;
     assert.ok(appSrc.includes('popStateSeqRef') && appSrc.includes('waitBounded(fetchShopRiskBatches({ sellerKey: popSellerId }), 600)'));
 
     const metricsScript = readRepo('scripts/extract-release-metrics.mjs');

@@ -143,7 +143,7 @@ async function run() {
     assert.ok(/if\s*\(onFindSimilar\)\s*\{\s*onFindSimilar\(product\);/.test(readRepo('src/components/StoreView.tsx')));
     assert.ok(readRepo('src/components/mall/UniversalMallView.tsx').includes('data-testid="home-card-find-similar-btn"'));
     assert.ok(readRepo('src/components/ProductDetailModal.tsx').includes('data-testid="product-detail-find-similar-btn"'));
-    const appSrc = readRepo('src/App.tsx');
+    const appSrc = `${readRepo('src/App.tsx')}\n${readRepo('src/components/app/AppPrimaryCommerceModals.tsx')}`;
     assert.ok(appSrc.includes('<SimilarProductsModal') && appSrc.includes('replace: replacingOpenProduct'));
     assert.ok(readRepo('src/components/ui/AccessibleModalShell.tsx').includes('invokerInsideRemainingTop'));
   });
