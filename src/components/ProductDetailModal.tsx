@@ -300,10 +300,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     isSellerStoreProduct && shopRisk && shopRisk.risk_tier === 'HIGH' && !riskAckChecked
   );
   const [packageToShare, setPackageToShare] = useState<ProductPackageVariant | null>(null);
-  const [offerData, setOfferData] = useState<{
-    campaign?: { enabled: boolean; offer_price: number };
-    offers: Record<string, { eligible: boolean; offer_price: number; discount_amount: number; reason: string | null }>;
-  }>(() => {
+  const [offerData, setOfferData] = useState<Pick<import('../services/offerService').CachedOfferData, 'campaign' | 'offers'>>(() => {
     const slug = (product as any)?.game_slug || '';
     const cached = offerService.getCached(slug);
     if (cached) {
@@ -780,11 +777,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     next_price: escNext,
   };
 
+  const isTruthyFlagVal = (val: unknown): boolean => val === true || val === 1 || String(val) === '1' || String(val) === 'true';
   // Check per-package First Purchase flag: MUST be explicitly enabled (true / 1)
-  const isSelectedFpFlag = selectedPackage.first_purchase_enabled === true ||
-    selectedPackage.first_purchase_enabled === 1 ||
-    String(selectedPackage.first_purchase_enabled) === '1' ||
-    String(selectedPackage.first_purchase_enabled) === 'true';
+  const isSelectedFpFlag = isTruthyFlagVal(selectedPackage.first_purchase_enabled);
 
   const selectedMaxPrice = selectedPackage.first_purchase_max_price
     ? Number(selectedPackage.first_purchase_max_price)
@@ -1928,10 +1923,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                         current_price: pkgEscCurrent,
                       };
 
-                      const isPkgFpFlag = pkg.first_purchase_enabled === true ||
-                        pkg.first_purchase_enabled === 1 ||
-                        String(pkg.first_purchase_enabled) === '1' ||
-                        String(pkg.first_purchase_enabled) === 'true';
+                      const isPkgFpFlag = isTruthyFlagVal(pkg.first_purchase_enabled);
 
                       const pkgMaxPrice = pkg.first_purchase_max_price
                         ? Number(pkg.first_purchase_max_price)

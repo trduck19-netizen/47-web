@@ -122,6 +122,7 @@ export interface MarketingNotification {
   gameSlug?: string;
   gameName?: string;
   productId?: string;
+  targetId?: string | null;
   productName?: string;
   productPrice?: number;
   giveawayId?: string;
@@ -134,4 +135,7 @@ export interface MarketingNotification {
   scheduledFireTime?: number;
   serverTimestamp?: number;
   isRealUser?: boolean;
+  is_simulated?: boolean;
+  localOrigin?: boolean;
+  isSelfClick?: boolean;
 }

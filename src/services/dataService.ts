@@ -2102,7 +2102,16 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     return 'client-edge';
   }
 
-  async claimGiveaway(campaignId: string): Promise<{ success: boolean; code?: string; message?: string }> {
+  async claimGiveaway(campaignId: string): Promise<{
+    success: boolean;
+    code?: string;
+    message?: string;
+    errorCode?: string;
+    remainingSeconds?: number;
+    alreadyClaimed?: boolean;
+    isAdminBypass?: boolean;
+    isNewCode?: boolean;
+  }> {
     const giveaways = this.getGiveaways();
     const campaign = giveaways.find((c) => c.id === campaignId);
     if (!campaign) return { success: false, message: 'Campaign does not exist.' };

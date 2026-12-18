@@ -184,7 +184,7 @@ export interface InventoryItem {
   codeValue: string;
   serial?: string;
   price: number;
-  status: 'AVAILABLE' | 'SOLD' | 'RESERVED';
+  status: 'AVAILABLE' | 'SOLD' | 'RESERVED' | 'HOLD';
   soldAt?: string;
   orderId?: string;
   createdAt?: string;

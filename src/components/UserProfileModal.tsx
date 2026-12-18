@@ -279,7 +279,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [isLoadingTelegram, setIsLoadingTelegram] = useState(false);
   const [isLinkingTelegram, setIsLinkingTelegram] = useState(false);
   const [isUnlinkingTelegram, setIsUnlinkingTelegram] = useState(false);
-  const [linkTokenData, setLinkTokenData] = useState<{ token: string; bot_username: string; expires_in: number; deep_link: string } | null>(null);
+  const [linkTokenData, setLinkTokenData] = useState<{ token: string; bot_username: string; expires_in?: number; deep_link: string; link_url?: string } | null>(null);
   const [prefNewCode, setPrefNewCode] = useState(true);
   const [prefExpiring, setPrefExpiring] = useState(true);
   const [prefEvent, setPrefEvent] = useState(true);
@@ -504,7 +504,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
         authService.logout();
         onClose();
       } else if (res.success && res.user) {
-        onUpdateUser(res.user);
+        onUpdateUser?.(res.user);
         confetti({
           particleCount: 40,
           spread: 60,

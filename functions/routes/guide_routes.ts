@@ -24,7 +24,7 @@ const GUIDE_META: readonly MetaRow[] = (
   'vouchers-deal-hunter-missions|b|Vouchers, Deal Hunter & Missions|/deal-hunter\n' +
   'global-checkout-payments|b|Global Direct Checkout & Payments|/store\n' +
   'order-history-instant-delivery|b|Order History & 0s Delivery|/account\n' +
-  'warranty-disputes-reviews|b|Warranty, 24h Disputes & Reviews|/account\n' +
+  'warranty-disputes-reviews|b|Warranty, 48h/168h Protection & Disputes|/account\n' +
   'bounties-p2p-chat-bots|b|Bounties, P2P, Chat & Bots|/peer-market\n' +
   'open-shop-studio-policies|s|Open Shop & Studio Policies|/seller\n' +
   'products-vault-r2-mcp|s|Products, AUTO_VAULT, R2 & MCP|/seller#/products\n' +
@@ -73,9 +73,13 @@ const AI_MAP: Record<string, readonly [string, string]> = {
   '/ai/playbook.json': ['/ai-guide/playbook.json', 'application/json; charset=utf-8'],
 };
 
+const GUIDE_PAGES_HOST_RE = /^(?:[a-z0-9-]+\.)?(?:guide|docs)-universal-mall\.pages\.dev$/;
+const GUIDE_SUBDOMAIN_HOST_RE = /^(?:guide|docs|help)\.[a-z0-9-]+(?:\.[a-z0-9-]+)*$/;
+
 export function isGuideHost(hostname: string): boolean {
-  const h = String(hostname || '').trim().toLowerCase().split(':')[0];
-  return Boolean(h) && !h.includes('admin') && (h.includes('guide-universal-mall') || h.includes('docs-universal-mall') || /^(?:guide|docs|help)\./.test(h));
+  const h = String(hostname || '').trim().toLowerCase().split(':')[0].replace(/\.+$/, '');
+  if (!h || h.includes('admin')) return false;
+  return GUIDE_PAGES_HOST_RE.test(h) || GUIDE_SUBDOMAIN_HOST_RE.test(h);
 }
 
 export function isGuideRoutePath(pathname: string): boolean {

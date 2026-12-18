@@ -462,13 +462,15 @@ async function main(): Promise<void> {
   await runStep(
     'T3: guide_routes.ts Edge Subdomain, AI Machine Endpoints (env.DB=undefined) & Real Prod DDL Brand Injection',
     async () => {
-      // Host matcher assertions
+      // Host matcher assertions (including preview subdomains & anti-spoof negatives)
       for (const h of [
         'guide-universal-mall.pages.dev',
+        '746b187b.guide-universal-mall.pages.dev',
         'docs-universal-mall.pages.dev',
         'guide.example.com',
         'docs.example.com',
         'help.example.com',
+        'GUIDE-UNIVERSAL-MALL.PAGES.DEV:443.',
       ]) {
         assert.equal(isWorkerGuideHost(h), true, `isGuideHost(${h}) must be true`);
       }
@@ -476,10 +478,23 @@ async function main(): Promise<void> {
         'universal-mall-shop.pages.dev',
         'admin-universal-mall.pages.dev',
         'admin.guide-universal-mall.pages.dev',
+        'guide.admin.example.com',
+        'evil-guide-universal-mall.attacker.com',
+        'evil-guide-universal-mall.pages.dev',
+        'guide-universal-mall.pages.dev.evil.com',
         '',
       ]) {
         assert.equal(isWorkerGuideHost(h), false, `isGuideHost(${h}) must be false`);
       }
+      const guideRoutesMetaSrc = readRepoFile('functions/routes/guide_routes.ts');
+      assert.ok(
+        guideRoutesMetaSrc.includes('warranty-disputes-reviews|b|Warranty, 48h/168h Protection & Disputes|'),
+        'guide_routes.ts warranty-disputes-reviews title must align with 48h/168h escrow protection'
+      );
+      assert.ok(
+        !guideRoutesMetaSrc.includes('Warranty, 24h Disputes & Reviews'),
+        'guide_routes.ts must not contain stale 24h Disputes title'
+      );
       assert.equal(isGuideRoutePath('/guide/global-checkout-payments'), true);
       assert.equal(isGuideRoutePath('/vi/huong-dan/ai-buyer-mcp-cookbook'), true);
       assert.equal(isGuideRoutePath('/ai'), true);
@@ -907,10 +922,14 @@ async function main(): Promise<void> {
       // 1) guideRouting.ts across all 6 languages on both Guide & Storefront hosts
       assert.deepEqual([...GUIDE_SUPPORTED_LANGS], ['en', 'vi', 'zh', 'th', 'lo', 'ru']);
       assert.equal(isFrontendGuideHost('guide-universal-mall.pages.dev'), true);
+      assert.equal(isFrontendGuideHost('746b187b.guide-universal-mall.pages.dev'), true);
       assert.equal(isFrontendGuideHost('docs-universal-mall.pages.dev'), true);
       assert.equal(isFrontendGuideHost('guide.example.com'), true);
       assert.equal(isFrontendGuideHost('universal-mall-shop.pages.dev'), false);
       assert.equal(isFrontendGuideHost('admin-universal-mall.pages.dev'), false);
+      assert.equal(isFrontendGuideHost('guide.admin.example.com'), false);
+      assert.equal(isFrontendGuideHost('evil-guide-universal-mall.attacker.com'), false);
+      assert.equal(isFrontendGuideHost('guide-universal-mall.pages.dev.evil.com'), false);
 
       const sampleSlug = 'global-checkout-payments';
       const targets: readonly GuideRouteTarget[] = [
@@ -964,6 +983,8 @@ async function main(): Promise<void> {
         assert.ok(!/Math\.random\s*\(/.test(src), `${name} must NOT use Math.random()`);
       }
       assert.ok(portalSrc.includes("'/logo.webp'"), 'GuidePortalApp.tsx must use /logo.webp');
+      assert.ok(portalSrc.includes('/ai · 44 MCP Tools'), 'GuidePortalApp.tsx must advertise 44 MCP Tools (22 Buyer + 22 Seller)');
+      assert.ok(!portalSrc.includes('/ai · 34 MCP Tools'), 'GuidePortalApp.tsx must not retain stale 34 MCP Tools copy');
       assert.ok(portalSrc.includes('onerror = null'), 'GuidePortalApp.tsx must guard img onerror = null');
       assert.ok(portalSrc.includes('<AccessibleModalShell'), 'GuidePortalApp.tsx must use <AccessibleModalShell>');
       assert.ok(searchSrc.includes('<AccessibleModalShell'), 'GuideSearchModal.tsx must use <AccessibleModalShell>');

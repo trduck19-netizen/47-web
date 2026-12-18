@@ -546,7 +546,7 @@ export const GuidePortalApp: React.FC = () => {
               route.kind === 'ai' ? 'text-violet-100' : 'text-violet-700 dark:text-violet-300'
             }`}
           >
-            /ai · 34 MCP Tools
+            /ai · 44 MCP Tools
           </div>
         </div>
       </button>

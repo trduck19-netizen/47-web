@@ -58,25 +58,17 @@ function safeDecodeSlug(raw: string): { ok: true; value: string } | { ok: false;
   }
 }
 
+const GUIDE_PAGES_HOST_RE = /^(?:[a-z0-9-]+\.)?(?:guide|docs)-universal-mall\.pages\.dev$/;
+const GUIDE_SUBDOMAIN_HOST_RE = /^(?:guide|docs|help)\.[a-z0-9-]+(?:\.[a-z0-9-]+)*$/;
+
 /**
- * Matches `guide-universal-mall`, `docs-universal-mall`, or `^(?:guide|docs|help)\.`
- * (case-insensitive, strictly excluding any `admin*` host).
+ * Matches canonical `*.guide-universal-mall.pages.dev`, `*.docs-universal-mall.pages.dev`,
+ * or `^(?:guide|docs|help)\.` custom domains (case-insensitive, strictly excluding any `admin` host).
  */
 export function isGuideHost(hostname?: string): boolean {
-  const host = resolveCurrentHostname(hostname).trim().toLowerCase().split(':')[0];
-  if (!host) return false;
-  if (
-    host.startsWith('admin') ||
-    host.includes('admin-universal-mall') ||
-    host.includes('admin-code-game-shop')
-  ) {
-    return false;
-  }
-  return (
-    host.includes('guide-universal-mall') ||
-    host.includes('docs-universal-mall') ||
-    /^(?:guide|docs|help)\./i.test(host)
-  );
+  const host = resolveCurrentHostname(hostname).trim().toLowerCase().split(':')[0].replace(/\.+$/, '');
+  if (!host || host.includes('admin')) return false;
+  return GUIDE_PAGES_HOST_RE.test(host) || GUIDE_SUBDOMAIN_HOST_RE.test(host);
 }
 
 /**

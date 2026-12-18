@@ -4,12 +4,7 @@ import {
   Wrench,
   ShieldCheck,
   Search,
-  LogIn,
   ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-  ChevronUp,
-  ZoomIn,
   Share2,
   Sparkles,
   Zap,
@@ -30,8 +25,6 @@ import {
   LayoutGrid,
   List,
   Package,
-  BookOpen,
-  ExternalLink,
   Dices,
   Smartphone,
 } from 'lucide-react';
@@ -42,11 +35,10 @@ import { dataService } from '../services/dataService';
 import { marketingService } from '../services/marketingService';
 import { formatCore, smartVietnameseMatch, stripAccents } from '../utils/textUtils';
 import { ProductDetailModal } from './ProductDetailModal';
-import { getProductPackages, getProductMinPrice, groupUtilitiesByTheme } from '../utils/productPackageUtils';
+import { groupUtilitiesByTheme } from '../utils/productPackageUtils';
 import type { ProductPackageVariant } from '../types/game';
 import type { UserProfile, UtilityProduct, OrderRecord, UtilityCategory } from '../types/game';
 import { GuideLinksBanner } from './GuideLinksBanner';
-import { useLockBodyScroll } from '../hooks/useLockBodyScroll';
 import { EventCountdownBadge } from './countdown/EventCountdownBadge';
 import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
@@ -118,15 +110,6 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
   // Selected item for detail popup
   const [selectedUtility, setSelectedUtility] = useState<UtilityProduct | null>(null);
-  const [activeDetailImageIdx, setActiveDetailImageIdx] = useState<number>(0);
-  const [isDetailZoomed, setIsDetailZoomed] = useState<boolean>(false);
-  const [isDescExpanded, setIsDescExpanded] = useState<boolean>(false);
-
-  useEffect(() => {
-    setActiveDetailImageIdx(0);
-    setIsDetailZoomed(false);
-    setIsDescExpanded(false);
-  }, [selectedUtility?.id]);
 
   // Checkout modal
   const [checkoutUtility, setCheckoutUtility] = useState<UtilityProduct | null>(null);
@@ -174,8 +157,6 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
   const handleCloseDetail = () => {
     setSelectedUtility(null);
-    setActiveDetailImageIdx(0);
-    setIsDetailZoomed(false);
     if (onClearSelectedUtility) onClearSelectedUtility();
   };
 
@@ -285,7 +266,6 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
   const targetId = selectedPackage?.id || checkoutUtility?.id || '';
   const effectivePrice = selectedPackage?.price ?? (checkoutUtility?.current_price || 0);
-  const effectiveOriginalPrice = selectedPackage?.original_price ?? (checkoutUtility?.original_price || effectivePrice);
   const effectiveTitle = selectedPackage?.name && selectedPackage.name !== checkoutUtility?.title
     ? `${checkoutUtility?.title} - ${selectedPackage.name}`
     : (checkoutUtility?.title || '');
@@ -417,6 +397,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
   const handleCopySingleCode = (code: string, idx: number) => {
     navigator.clipboard.writeText(code);
+    const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
     marketingService.recordRealCopy(checkoutUtility?.title || t('sfViewsExt.util_codeFallback'), '', 1, activeUser);
     setCopiedCodeIdx(idx);
     onShowToast(t('sfViewsExt.util_toastInfoCopied'), code, 'success');
@@ -426,6 +407,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   const handleCopyAllCodes = () => {
     if (!completedOrder) return;
     navigator.clipboard.writeText(completedOrder.code_content);
+    const activeUser = currentUser || (typeof window !== 'undefined' ? dataService.getCurrentUser() : null);
     marketingService.recordRealCopy(checkoutUtility?.title || t('sfViewsExt.util_codeFallback'), '', quantity, activeUser);
     setCopiedAll(true);
     onShowToast(t('sfViewsExt.util_toastAllCopied'), completedOrder.code_content, 'success');
@@ -443,9 +425,10 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
   const groupedUtilities = useMemo(() => groupUtilitiesByTheme(utilities), [utilities]);
 
   // Filter & sort utilities (in-stock items prioritized first by default)
+  const isInactiveFlag = (val: unknown): boolean => val === false || val === 0 || val === '0';
   const filtered = groupedUtilities
     .filter((u) => {
-      if (u.is_active === false || u.is_active === 0 || (u as any).is_active === '0') return false;
+      if (isInactiveFlag(u.is_active)) return false;
       if (filterCategory !== 'all') {
         const uCat = (u.category || '').trim().toLowerCase();
         const fCat = filterCategory.trim().toLowerCase();
@@ -516,10 +499,6 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
     }),
   ];
 
-  const detailImages = (selectedUtility?.product_images && selectedUtility.product_images.length > 0)
-    ? selectedUtility.product_images
-    : (selectedUtility ? [selectedUtility.cover_image_url || selectedUtility.icon_url || 'https://images.unsplash.com/photo-1574375927938-d5a98e8ffe85?w=800&auto=format&fit=crop&q=80'].filter(Boolean) as string[] : []);
-
   return (
     <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6 animate-fade-in">
       {/* Header Banner */}
@@ -581,8 +560,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
       {activeMainTab === 'wheel' ? (
         <LuckyWheelSection
-          currentUser={currentUser}
-          onOpenAuth={onOpenAuth}
+          currentUser={currentUser ?? null}
+          onOpenAuth={onOpenAuth ?? (() => {})}
           onShowToast={onShowToast}
           onViewClaimedCodes={() => setActiveMainTab('catalog')}
           themeContext="utilities"
@@ -688,11 +667,6 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
             const effectivePrice = isFlashSaleLive && flashSale.event.sale_price ? flashSale.event.sale_price : item.current_price;
             const effectiveDiscount = isFlashSaleLive && flashSale.event.discount_percent ? flashSale.event.discount_percent : item.discount_percent;
 
-            const displayStock =
-              item.stock_quantity <= 0
-                ? 0
-                : marketingService.getDisplayStock(item.id, item.stock_quantity);
-
             return (
               <div
                 key={item.id}
@@ -730,7 +704,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                         label={t('sfViewsExt.util_saleUpcomingLabel')}
                         theme={flashSale.event.theme || 'fire'}
                         variant="pill"
-                        onExpire={() => setUtilities([...dataService.getUtilities()])}
+                        onExpire={() => setUtilities(dataService.getUtilityProducts().map((u) => templateService.resolveUtility(u)))}
                       />
                     )}
                     {isFlashSaleLive && flashSale && (
@@ -739,7 +713,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                         label={t('sfViewsExt.util_saleEndsLabel')}
                         theme={flashSale.event.theme || 'fire'}
                         variant="pill"
-                        onExpire={() => setUtilities([...dataService.getUtilities()])}
+                        onExpire={() => setUtilities(dataService.getUtilityProducts().map((u) => templateService.resolveUtility(u)))}
                       />
                     )}
                   </div>
@@ -869,7 +843,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                               label={t('sfViewsExt.util_saleShortLabel')}
                               theme={flashSale.event.theme || 'fire'}
                               variant="pill"
-                              onExpire={() => setUtilities([...dataService.getUtilities()])}
+                              onExpire={() => setUtilities(dataService.getUtilityProducts().map((u) => templateService.resolveUtility(u)))}
                             />
                           )}
                           {isFlashSaleLive && flashSale && (
@@ -878,7 +852,7 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
                               label={t('sfViewsExt.util_endsShortLabel')}
                               theme={flashSale.event.theme || 'fire'}
                               variant="pill"
-                              onExpire={() => setUtilities([...dataService.getUtilities()])}
+                              onExpire={() => setUtilities(dataService.getUtilityProducts().map((u) => templateService.resolveUtility(u)))}
                             />
                           )}
                         </div>

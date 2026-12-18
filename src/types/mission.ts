@@ -1,6 +1,6 @@
 export type MissionTaskType = 'POST_SHARE_GROUP_PAGE' | 'FOLLOW_FANPAGE' | 'JOIN_GROUP' | 'INVITE_FRIENDS';
 
-export type MissionRewardType = 'CODE' | 'WALLET_BALANCE';
+export type MissionRewardType = 'CODE' | 'WALLET_BALANCE' | 'WALLET' | 'WALLET_CORE' | 'GIFTCODE';
 
 export type MissionReviewMode = 'MANUAL' | 'AI_AUTO' | 'AI_ASSISTED';
 
@@ -23,6 +23,9 @@ export interface Mission {
   content_requirements?: string; // hashtag, suggested copy, sample images
   reward_type: MissionRewardType;
   reward_value: number; // Cash balance if WALLET_BALANCE, or 0 if CODE
+  reward_amount?: number;
+  category?: string;
+  max_participants?: number;
   reward_pool_id?: string;
   quota: number; // Maximum total approved rewards
   completed_count: number; // Count of successful claims

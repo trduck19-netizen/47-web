@@ -7,6 +7,9 @@ export interface GiftCode {
   expires_at?: string;
   source?: string;
   added_at?: string;
+  date?: string;
+  is_hot?: boolean;
+  is_expired?: boolean;
   votes_up?: number;
   votes_down?: number;
 }
@@ -157,8 +160,11 @@ export interface GiveawayCampaign {
     is_simulated?: boolean;
   }>;
   status?: string;
+  clear_pool?: boolean;
   created_at?: string;
+  createdAt?: string;
   updated_at?: string;
+  updatedAt?: string;
 }
 
 export interface GuideLinkItem {
@@ -190,6 +196,8 @@ export interface ProductPackageVariant {
   first_purchase_enabled?: boolean;
   first_purchase_price?: number | null;
   first_purchase_max_price?: number | null;
+  isFirstPurchaseOffer?: boolean;
+  discountAmount?: number;
 }
 
 // Multi-industry product attributes (Color, Size, Capacity, Storage, Duration...)
@@ -297,7 +305,10 @@ export interface StoreProduct {
   payment_country_mode?: 'AUTO' | 'MANUAL' | 'GLOBAL' | null;
   payment_country_verified?: boolean;
   payment_active_gateways?: string[];
+  rating?: number;
+  review_count?: number;
   created_at?: string;
+  createdAt?: string;
   updated_at?: string;
 }
 
@@ -457,6 +468,7 @@ export interface UtilityProduct {
   first_purchase_price?: number | null;
   first_purchase_max_price?: number | null;
   created_at?: string;
+  createdAt?: string;
   updated_at?: string;
 }
 

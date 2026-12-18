@@ -3,8 +3,28 @@
  * Prefetches and caches /api/store/my-offer to guarantee zero UI latency and zero price flickering.
  */
 
+export interface EscalatingOfferDetails {
+  is_escalating?: boolean;
+  base_price?: number;
+  escalating_base_price?: number;
+  step?: number;
+  escalating_step?: number;
+  max_price?: number | null;
+  escalating_max_price?: number | null;
+  completed_count?: number;
+  current_price?: number;
+  current_calculated_price?: number;
+  next_price?: number;
+  next_step_price?: number;
+}
+
 export interface CachedOfferData {
-  campaign?: { enabled: boolean; offer_price: number; max_original_price: number | null };
+  campaign?: {
+    enabled: boolean;
+    offer_price: number;
+    max_original_price?: number | null;
+    require_verified_email?: boolean;
+  };
   offers: Record<
     string,
     {
@@ -12,7 +32,7 @@ export interface CachedOfferData {
       offer_price: number;
       discount_amount: number;
       reason: string | null;
-      escalating?: any;
+      escalating?: EscalatingOfferDetails | null;
       first_purchase_enabled?: boolean;
       first_purchase_price?: number | null;
       first_purchase_max_price?: number | null;

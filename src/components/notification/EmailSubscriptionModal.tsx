@@ -14,13 +14,9 @@ import {
   Share2,
   Copy,
   Check,
-  ExternalLink,
   Sparkles,
-  Clock,
   Bookmark,
-  ChevronRight,
   Search,
-  Sliders,
 } from 'lucide-react';
 import { notificationService } from '../../services/notificationService';
 import { dataService } from '../../services/dataService';
@@ -67,7 +63,6 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
   targetGameSlug,
   targetGameName,
   bookmarks,
-  bookmarkedGames = [],
   upcomingGames = [],
   onToggleBookmark,
   onSelectGame,
@@ -191,7 +186,7 @@ export const EmailSubscriptionModal: React.FC<EmailSubscriptionModalProps> = ({
         rewards: t('sfViewsExt.emailSub_upcomingRewardsDefault'),
         status: 'upcoming',
         isUpcoming: true,
-        releaseDate: ug.releaseDate,
+        releaseDate: ug.releaseDate ?? undefined,
         isFollowed: Boolean(isBookmarked),
       };
 

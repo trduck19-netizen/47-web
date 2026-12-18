@@ -8,7 +8,7 @@ import {
   Search, ShoppingCart, Bell, HelpCircle, ArrowLeft, Home,
   Gift, ShieldCheck, CreditCard, Flame, Sparkles, 
   ChevronRight, ChevronLeft, Smartphone, Compass, Trophy, 
-  ShoppingBag, Package, User, Plus, 
+  ShoppingBag, Package, User, 
   Layers, Clock, Send,
   Store, FileText, ArrowUpDown, 
   Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
@@ -49,7 +49,6 @@ import {
   getSellerPortalHref,
   getStorefrontLangPrefix,
   getStorefrontLocaleTag,
-  normalizeStorefrontLang,
   pickBilingualRecordField,
   pickCmsLocaleOverride,
   st,
@@ -344,7 +343,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   onOpenEmailModal,
   onOpenReceivedCodes,
   onOpenProfile,
-  onOpenSubmitCode,
   onOpenBookmarks,
   currentUser,
   onShowToast,
@@ -358,7 +356,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const { t, language } = useLanguage();
   const localeTag = getStorefrontLocaleTag(language);
   const langPrefix = getStorefrontLangPrefix(language);
-  const activeStorefrontLang = normalizeStorefrontLang(language);
 
   // SubView state synced 2-way with App.tsx URL router
   const [subView, setSubViewState] = useState<MallSubView>(controlledSubView || 'home');
@@ -689,16 +686,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   useEffect(() => {
     syncBookmarks();
   }, [allGames, subView]);
-
-  const handleToggleBookmark = (gameId: string, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    const res = dataService.toggleBookmark(gameId);
-    syncBookmarks();
-    onShowToast(
-      res.isBookmarked ? t('mall.toasts.savedBookmark') : t('mall.toasts.removedBookmark'),
-      res.isBookmarked ? 'success' : 'info'
-    );
-  };
 
   // White-Label Customizable Shop Brand from BrandContext SSOT
   const { brand: activeBrand, platformWalletEnabled } = useBrand();
@@ -3737,7 +3724,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   className="hidden sm:inline font-semibold text-amber-200 hover:underline cursor-pointer truncate max-w-[100px]"
                   title={t('mall.subnav.account')}
                 >
-                  {currentUser.displayName || currentUser.name || currentUser.username}
+                  {currentUser.displayName || currentUser.full_name || currentUser.username}
                 </button>
                 {platformWalletEnabled && (
                 <button
@@ -4531,9 +4518,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#ee4d2d] to-amber-500 text-white font-bold text-2xl flex items-center justify-center shadow-md overflow-hidden shrink-0">
-                  {currentUser?.avatar ? (
+                  {currentUser?.avatar_url ? (
                     <img
-                      src={currentUser.avatar}
+                      src={currentUser.avatar_url}
                       alt="Avatar"
                       decoding="async"
                       onError={(e) => applyImageFallback(e.currentTarget)}
@@ -4546,7 +4533,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white break-words">
-                      {currentUser?.displayName || currentUser?.name || currentUser?.username || st(language, 'accountMemberTitle', { brand: shopBrand.name })}
+                      {currentUser?.displayName || currentUser?.full_name || currentUser?.username || st(language, 'accountMemberTitle', { brand: shopBrand.name })}
                     </h2>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950/60 text-[#ee4d2d] border border-[#ee4d2d]/30">
                       {currentUser?.role === 'admin'

@@ -13,17 +13,13 @@ import type { GameItem, StoreProduct, UtilityProduct, GiveawayCampaign, UserProf
 import { DEFAULT_STORE_PRODUCTS, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../data/seedData';
 import { normalizeAsciiLower } from '../utils/asciiNormalize';
 import type { GlobalMetricsSnapshot } from '../shared/deterministicEngine';
-import {
-  calculateDeterministicCopyCount,
-  calculateDeterministicStock,
-  calculateDeterministicSold,
-} from '../shared/deterministicEngine';
 import { computeJitteredIntervalMs, marketingPollerGate } from '../utils/pollerBackoff';
+
+const isInactiveFlag = (val: unknown): boolean => val === false || val === 0 || val === '0';
 
 const MARKETING_CONFIG_KEY = 'pine_marketing_config_v1';
 const MARKETING_REAL_CLICKS_KEY = 'pine_marketing_real_clicks_v1';
 const MARKETING_VIRTUAL_STOCK_KEY = 'pine_virtual_stock_levels_v2';
-const MARKETING_VIRTUAL_STOCK_TIMESTAMPS_KEY = 'pine_virtual_stock_timestamps_v2';
 const MARKETING_FOMO_SOLD_KEY = 'pine_fomo_live_sold_counts_v2';
 const MARKETING_FOMO_CLAIMED_KEY = 'pine_fomo_live_claimed_counts_v2';
 const MARKETING_HOURLY_SERVER_STATS_KEY = 'pine_hourly_server_stats_v2';
@@ -162,20 +158,9 @@ function createPRNG(seed: number): () => number {
   };
 }
 
-// Stable string hash (DJB2)
-function stringHash(str: string): number {
-  let hash = 5381;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) + hash) + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
-}
-
 class MarketingService {
   private config: MarketingConfig;
   private serverTimeOffset: number = 0;
-  private realClicksOffset: number = 0;
   private masterCopyClicks: number = 0;
   private currentClickDate: string = '';
   private realProductSoldCountsMap: Map<string, number> = new Map();
@@ -200,13 +185,11 @@ class MarketingService {
   private sessionAnchorMap: Map<string, { lastCount: number; lastTimestamp: number }> = new Map();
   private saveSessionAnchorTimer: any = null;
   private recentAccountsRingBuffer: string[] = [];
-  private readonly RING_BUFFER_SIZE = 35;
   private cachedRound: number = -1;
   private cachedRoundCount: number = -1;
   private cachedRoundIndices: number[] = [];
   private processedNotifIds: Set<string> = new Set();
   private processedStockNotifIds: Set<string> = new Set();
-  private sessionStartTime: number = Date.now();
   private broadcastChannel: BroadcastChannel | null = null;
   private pendingCopyIncrement: number = 0;
   private pendingCopyEvent: MarketingNotification | null = null;
@@ -215,8 +198,6 @@ class MarketingService {
   private initialSyncCompleted: boolean = false;
   private readonly COPY_PUSH_COOLDOWN_MS = 5000; // 5s debounce for copy clicks to batch & protect KV write quota
   private pendingFailedCopyIncrement: number = 0;
-  private lastRealCopyToastTime: number = 0;
-  private readonly REAL_COPY_TOAST_COOLDOWN_MS = 20000; // 20s cooldown for real user copy notification toasts
   private userActionCooldownMap: Map<string, number> = new Map(); // Per-user anti-spam notification cooldown (20s)
   private realtimePollerTimer: any = null;
   private isPollerRunning: boolean = false;
@@ -227,8 +208,6 @@ class MarketingService {
   private recentOrderDeltas: Map<string, { qty: number; expiresAt: number }> = new Map();
   private recentGiveawayDeltas: Map<string, { expiresAt: number }> = new Map();
   private snapshotPollerTimer: any = null;
-  private peakReportTimer: any = null;
-  private lastPeakReportSentTime: number = 0;
   private visibilityListenerAttached: boolean = false;
   private lastReportedPeaks: {
     sold: Record<string, number>;
@@ -237,7 +216,6 @@ class MarketingService {
     stock: Record<string, number>;
     remaining: Record<string, number>;
   } = { sold: {}, claimed: {}, copy: 0, stock: {}, remaining: {} };
-  private dailyMaxCopyCount: number = 0;
   private dailyMaxCopyDate: string = '';
   private globalMasterCopyCount: number = 94558;
   private processedCopyNotifIds: Set<string> = new Set();
@@ -250,10 +228,6 @@ class MarketingService {
     if (this.selfClickToastIds.has(notifId)) return true;
     return false;
   }
-  private masterCopyAnchorTime: number = 0;
-  private masterCopyAnchorCount: number = 0;
-  private localSessionCopyClicks: number = 0;
-  private lastToastFiredTime: number = 0;
 
   // Authoritative Two-Layer Server Counters (SSOT - Single Source of Truth)
   public serverProductCounters = new Map<string, {
@@ -283,7 +257,6 @@ class MarketingService {
   private serverLedgerEventQueue: MarketingNotification[] = [];
   private cachedLedgerEvents: MarketingNotification[] = [];
   private slotEventsMap: Map<number, MarketingNotification> = new Map();
-  private lastLedgerSyncTime: number = 0;
 
   constructor() {
     // Purge legacy client-side drift keys (Rule: Client displays SSOT numbers from server, zero localStorage drift)
@@ -329,11 +302,8 @@ class MarketingService {
           this.activeSnapshot = parsed;
           if (parsed.master_copy && (typeof parsed.master_copy.anchor_count === 'number' || typeof parsed.master_copy.count === 'number')) {
             const anchorCount = Number(parsed.master_copy.count || parsed.master_copy.anchor_count) || 0;
-            this.masterCopyAnchorCount = anchorCount;
-            this.masterCopyAnchorTime = parsed.master_copy.anchor_time || Date.now();
             if (anchorCount > this.globalMasterCopyCount) {
               this.globalMasterCopyCount = anchorCount;
-              this.dailyMaxCopyCount = anchorCount;
               this.saveGlobalMasterCopyCount();
             }
           }
@@ -464,18 +434,13 @@ class MarketingService {
           // 1. Force Snap copy clicks and daily max copy count to authoritative server snapshot
           if (data.snapshot.master_copy && (typeof data.snapshot.master_copy.anchor_count === 'number' || typeof data.snapshot.master_copy.count === 'number')) {
             const anchorCount = Number(data.snapshot.master_copy.count || data.snapshot.master_copy.anchor_count) || 0;
-            this.masterCopyAnchorCount = anchorCount;
-            this.masterCopyAnchorTime = data.snapshot.master_copy.anchor_time || Date.now();
             if (anchorCount > this.globalMasterCopyCount) {
               this.globalMasterCopyCount = anchorCount;
-              this.dailyMaxCopyCount = anchorCount;
               this.saveGlobalMasterCopyCount();
               this.broadcastCurrentCount();
             }
-            this.localSessionCopyClicks = 0;
             if (typeof data.snapshot.master_copy.real_clicks === 'number') {
               this.masterCopyClicks = data.snapshot.master_copy.real_clicks;
-              this.realClicksOffset = this.masterCopyClicks;
               this.saveMasterCopyClicks();
             }
           }
@@ -727,7 +692,6 @@ class MarketingService {
             const val = parseInt(savedGlobal, 10);
             if (!isNaN(val) && val > this.globalMasterCopyCount) {
               this.globalMasterCopyCount = val;
-              this.dailyMaxCopyCount = val;
               this.broadcastCurrentCount();
             }
           }
@@ -740,7 +704,7 @@ class MarketingService {
     }
   }
 
-  public schedulePeakReport(immediate: boolean = false): void {
+  public schedulePeakReport(_immediate: boolean = false): void {
     // Permanently disabled in Two-Layer model (Zero client-side peak reporting to server)
     return;
   }
@@ -774,7 +738,6 @@ class MarketingService {
           this.masterCopyClicks = 0;
           this.saveMasterCopyClicks();
         }
-        this.realClicksOffset = this.masterCopyClicks;
       }
     } catch {}
   }
@@ -811,7 +774,6 @@ class MarketingService {
         }
       }
       this.globalMasterCopyCount = Math.max(this.globalMasterCopyCount || 94558, 94558, count);
-      this.dailyMaxCopyCount = this.globalMasterCopyCount;
       this.saveGlobalMasterCopyCount();
     } catch {}
   }
@@ -825,11 +787,6 @@ class MarketingService {
         count: this.globalMasterCopyCount,
       }));
     } catch {}
-  }
-
-  // Alias for backward compatibility
-  private saveDailyMaxCopyCount(): void {
-    this.saveGlobalMasterCopyCount();
   }
 
   private initProcessedNotifIds(): void {
@@ -981,7 +938,6 @@ class MarketingService {
           const total = Number(payload.totalCount) || Number(payload.totalRealClicks) || 0;
           if (total > this.globalMasterCopyCount) {
             this.globalMasterCopyCount = total;
-            this.dailyMaxCopyCount = total;
             this.saveGlobalMasterCopyCount();
             this.broadcastCurrentCount();
           }
@@ -1475,7 +1431,7 @@ class MarketingService {
 
           // 1:1 VIRTUAL STOCK SYNC DURING OFFLINE CATCH-UP:
           // For each offline catch-up sale, decrement virtual stock by unitsToAdd (auto-restocking at threshold):
-          if (realStock > 0 && pw.virtualStockBonus && pw.virtualStockBonus > 0 && pw.priority !== 'off') {
+          if (realStock > 0 && pw.virtualStockBonus && pw.virtualStockBonus > 0) {
             this.decrementProductStock(id, unitsToAdd, `offline_catchup_${id}_${now}`);
           }
         }
@@ -1594,12 +1550,10 @@ class MarketingService {
       if (isDateValid && typeof data.master_copy_clicks === 'number' && !isNaN(data.master_copy_clicks)) {
         if (data.master_copy_clicks > this.masterCopyClicks) {
           this.masterCopyClicks = data.master_copy_clicks;
-          this.realClicksOffset = data.master_copy_clicks;
           this.saveMasterCopyClicks();
         }
         if (data.master_copy_clicks > this.globalMasterCopyCount) {
           this.globalMasterCopyCount = data.master_copy_clicks;
-          this.dailyMaxCopyCount = data.master_copy_clicks;
           this.saveGlobalMasterCopyCount();
           this.broadcastCurrentCount();
         }
@@ -1805,14 +1759,7 @@ class MarketingService {
 
   // --- Real Click Offset for Global Counter ---
   private initRealClicks(): void {
-    if (typeof window === 'undefined') return;
-    try {
-      const saved = localStorage.getItem(MARKETING_REAL_CLICKS_KEY);
-      if (saved) {
-        const val = parseInt(saved, 10);
-        if (!isNaN(val)) this.realClicksOffset = val;
-      }
-    } catch {}
+    // Retained for backward compatibility (Server SSOT drives counter offsets)
   }
 
   private startGlobalCounterTicker(): void {
@@ -1830,7 +1777,7 @@ class MarketingService {
   }
 
   public recordToastFiredTime(): void {
-    this.lastToastFiredTime = this.getCalibratedNow();
+    // Retained for backward compatibility
   }
 
   /**
@@ -1864,7 +1811,7 @@ class MarketingService {
   }
 
   // --- Unified Global Copy Counter (SITE-WIDE TOTAL - Baseline 94,558, no midnight reset) ---
-  public getLiveCopyCount(timestampMs: number = this.getCalibratedNow()): number {
+  public getLiveCopyCount(_timestampMs: number = this.getCalibratedNow()): number {
     return Math.max(94558, this.globalMasterCopyCount);
   }
 
@@ -1914,7 +1861,6 @@ class MarketingService {
       }
       const inc = Math.max(1, amount);
       this.globalMasterCopyCount = Math.max(94558 + inc, (this.globalMasterCopyCount || 94558) + inc);
-      this.dailyMaxCopyCount = this.globalMasterCopyCount;
       try {
         this.saveGlobalMasterCopyCount();
       } catch (saveErr) {
@@ -2328,20 +2274,7 @@ class MarketingService {
     this.schedulePushRealEvent(event, 0);
   }
 
-  private getInitialCalculatedStock(productId: string): number {
-    if (this.activeSnapshot?.giveaways?.[productId]) {
-      const r = this.activeSnapshot.giveaways[productId].remaining;
-      return r > 0 ? r : 5;
-    }
-    if (this.activeSnapshot?.products?.[productId]) {
-      const s = this.activeSnapshot.products[productId].stock;
-      return s > 0 ? s : 10;
-    }
-    const bonus = this.getVirtualBonusStock(productId);
-    return bonus > 0 ? bonus : 10;
-  }
-
-  public getDisplayStock(productId: string, realStock?: number, timestampMs: number = this.getCalibratedNow()): number {
+  public getDisplayStock(productId: string, realStock?: number, _timestampMs: number = this.getCalibratedNow()): number {
     const baseStock = Math.max(0, Number(typeof realStock === 'number' ? realStock : this.getRealStockFor(productId)) || 0);
     // CRITICAL BUSINESS RULE: Zero real stock = zero displayed stock (0)
     if (baseStock <= 0) {
@@ -2403,11 +2336,8 @@ class MarketingService {
     // 0. When campaign is closed: storefront reports 0 remaining codes
     const st = String(campaign.status || '').toUpperCase();
     const isClosed =
-      campaign.is_active === false ||
-      campaign.is_active === 0 ||
-      campaign.is_active === '0' ||
-      (campaign as any).isActive === false ||
-      (campaign as any).isActive === 0 ||
+      isInactiveFlag(campaign.is_active) ||
+      isInactiveFlag((campaign as { isActive?: unknown }).isActive) ||
       st === 'PAUSED' ||
       st === 'ENDED' ||
       st === 'CLOSED';
@@ -2448,11 +2378,11 @@ class MarketingService {
     return realStock + currentAddition;
   }
 
-  public getHourlyGrowth(id: string, createdAt?: string, priority?: string, anchorTime?: string): number {
+  public getHourlyGrowth(_id: string, _createdAt?: string, _priority?: string, _anchorTime?: string): number {
     return 0; // Pure server calculation in Two-Layer model (Zero client-side artificial drift)
   }
 
-  public getInHourProgression(id: string, createdAt?: string, priority?: string, anchorTime?: string): number {
+  public getInHourProgression(_id: string, _createdAt?: string, _priority?: string, _anchorTime?: string): number {
     return 0; // Pure server calculation in Two-Layer model (Zero client-side artificial drift)
   }
 
@@ -2687,7 +2617,7 @@ class MarketingService {
     this.notifySoldCountChanged(productId, targetDisplay);
   }
 
-  public syncGiveawayVirtualClaimed(campaignId: string, virtualCount: number, forceReset: boolean = true, exactTargetDisplay?: number, anchorTime?: string): void {
+  public syncGiveawayVirtualClaimed(campaignId: string, virtualCount: number, forceReset: boolean = true, exactTargetDisplay?: number, _anchorTime?: string): void {
     if (!campaignId) return;
     const count = Math.max(0, Number(virtualCount) || 0);
     this.liveFomoClaimedCountMap.set(campaignId, count);
@@ -3517,7 +3447,6 @@ class MarketingService {
             const serverTotal = Number(data.masterCopyClicks) || 0;
             if (serverTotal > this.globalMasterCopyCount) {
               this.globalMasterCopyCount = serverTotal;
-              this.dailyMaxCopyCount = serverTotal;
               this.saveGlobalMasterCopyCount();
               this.broadcastCurrentCount();
             }
@@ -3560,8 +3489,8 @@ class MarketingService {
     realGiveawayClaimedCounts?: Record<string, number>,
     masterCopyClicksDate?: string,
     counters?: any,
-    peakProductSoldCounts?: Record<string, number>,
-    peakGiveawayClaimedCounts?: Record<string, number>,
+    _peakProductSoldCounts?: Record<string, number>,
+    _peakGiveawayClaimedCounts?: Record<string, number>,
     lowestProductStock?: Record<string, number>,
     lowestGiveawayRemaining?: Record<string, number>
   ): void {
@@ -3576,12 +3505,10 @@ class MarketingService {
     if (isDateValid && typeof masterCopyClicks === 'number' && !isNaN(masterCopyClicks)) {
       if (masterCopyClicks > this.masterCopyClicks) {
         this.masterCopyClicks = masterCopyClicks;
-        this.realClicksOffset = masterCopyClicks;
         this.saveMasterCopyClicks();
       }
       if (masterCopyClicks > this.globalMasterCopyCount) {
         this.globalMasterCopyCount = masterCopyClicks;
-        this.dailyMaxCopyCount = masterCopyClicks;
         this.saveGlobalMasterCopyCount();
         this.broadcastCurrentCount();
       }
@@ -3650,7 +3577,6 @@ class MarketingService {
         const serverCount = Number(mc.count) || 0;
         if (serverCount > this.globalMasterCopyCount) {
           this.globalMasterCopyCount = serverCount;
-          this.dailyMaxCopyCount = serverCount;
           this.saveGlobalMasterCopyCount();
           this.broadcastCurrentCount();
         }
@@ -3750,7 +3676,6 @@ class MarketingService {
     }
 
     if (Array.isArray(serverEvents) && serverEvents.length > 0) {
-      this.lastLedgerSyncTime = Date.now();
       const TTL_MS = 10 * 60 * 1000; // 10 minutes TTL for ledger events
 
       let deletedStoreSet = new Set<string>();
@@ -3776,7 +3701,6 @@ class MarketingService {
         }
       } catch {}
 
-      this.lastLedgerSyncTime = Date.now();
       const { dayStartMs } = this.getVnDayAnchor();
 
       // Index events into slotEventsMap by slotIndex for slot-clock display
@@ -3900,8 +3824,7 @@ class MarketingService {
       const shouldShowToast = this.canDisplayActionNotification(masked, 'COPY_CODE', cooldownMs);
 
       if (shouldShowToast) {
-        this.lastRealCopyToastTime = now;
-        event = {
+        const copyEvent: MarketingNotification = {
           id: `copy_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           type: 'COPY_CODE',
           title: 'Giftcode Copied',
@@ -3910,20 +3833,21 @@ class MarketingService {
           userName: masked,
           gameName,
           gameSlug,
-          productId: null as any,
-          targetId: null as any,
+          productId: undefined,
+          targetId: null,
           isRealUser: true,
           is_simulated: false, // Required: boolean false for real events
+          localOrigin: true,
+          isSelfClick: true,
           timestamp: now,
           scheduledFireTime: now,
         };
-        (event as any).localOrigin = true;
-        (event as any).isSelfClick = true;
-        this.lastSelfClickToastId = event.id;
-        this.selfClickToastIds.add(event.id);
+        event = copyEvent;
+        this.lastSelfClickToastId = copyEvent.id;
+        this.selfClickToastIds.add(copyEvent.id);
 
         // Display immediately on the actor's screen (0s delay)
-        this.pushRealEvent(event, true, true);
+        this.pushRealEvent(copyEvent, true, true);
       }
     } catch (toastErr) {
       console.warn('[MarketingService] recordRealCopy toast error:', toastErr);
@@ -4121,7 +4045,7 @@ class MarketingService {
     slotIndexOrTimestampMs: number,
     games: GameItem[],
     storeProducts: StoreProduct[],
-    inventory: any[],
+    _inventory: unknown[],
     utilityProducts: UtilityProduct[] = [],
     giveaways: GiveawayCampaign[] = []
   ): { notif: MarketingNotification; slotIndex: number; fireTimeMs: number; displayDurationMs: number } | null {
@@ -4572,7 +4496,7 @@ class MarketingService {
 
       if (canGw) {
         (Array.isArray(giveaways) ? giveaways : []).forEach((g) => {
-          const isAct = g && g.is_active !== 0 && g.is_active !== false && g.is_active !== '0' && g.status !== 'PAUSED' && g.status !== 'CLOSED' && g.status !== 'ENDED';
+          const isAct = Boolean(g) && !isInactiveFlag(g.is_active) && g.status !== 'PAUSED' && g.status !== 'CLOSED' && g.status !== 'ENDED';
           if (isAct && !deletedGwSet.has(g.id)) {
             const realStock = Array.isArray(g.codes_pool) && g.codes_pool.length > 0
               ? g.codes_pool.length
@@ -4729,7 +4653,6 @@ class MarketingService {
           }
           if (!isNaN(val) && val > this.globalMasterCopyCount) {
             this.globalMasterCopyCount = val;
-            this.dailyMaxCopyCount = val;
             this.broadcastCurrentCount();
           }
         } catch {}

@@ -25,11 +25,11 @@ import {
   UpcomingGameApiLogEntry,
   TenantLeadRecord,
 } from '../types/adminTypes';
-import type { GiveawayCampaign, StoreProduct, UtilityProduct, UtilityCategory, StoreCategory, CrawlerSource, ProductCategoriesConfig, ProductCategoryItem } from '../../types/game';
+import type { GiveawayCampaign, StoreProduct, UtilityProduct, UtilityCategory, StoreCategory, CrawlerSource, ProductCategoriesConfig } from '../../types/game';
 import { dataService, DEMO_TENANT_LEAD_IDS } from '../../services/dataService';
 import { reconcileStoreProductsStock } from '../../utils/inventoryStockReconcile';
-import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../../data/industryPresets';
-import { DEFAULT_STORE_PRODUCTS, DEFAULT_INVENTORY, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../../data/seedData';
+import { getDefaultCategoriesConfig } from '../../data/industryPresets';
+import { DEFAULT_INVENTORY, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../../data/seedData';
 import { crossOriginSync } from '../../services/crossOriginSync';
 import { marketingService, DEFAULT_PRODUCT_MARKETING_CONFIG } from '../../services/marketingService';
 import { FloatingNotificationConfig, DEFAULT_FLOATING_NOTIFICATION } from '../../types/floatingNotification';
@@ -1447,8 +1447,9 @@ class AdminDataService {
                 const tot = rem + (Number(base.claimed_codes) || 0);
 
                 // D1 & Server is the Single Source of Truth for giveaway state (Anti-Resurrection Rule)
-                const isServerClosed = serverGw.is_active === false || serverGw.is_active === 0 || serverGw.is_active === '0' || serverGw.status === 'PAUSED' || serverGw.status === 'ENDED' || serverGw.status === 'CLOSED';
-                const isLocalClosed = local?.is_active === false || local?.is_active === 0 || local?.is_active === '0' || local?.status === 'PAUSED' || local?.status === 'ENDED' || local?.status === 'CLOSED';
+                const isFlagDisabled = (val: unknown): boolean => val === false || val === 0 || val === '0';
+                const isServerClosed = isFlagDisabled(serverGw.is_active) || serverGw.status === 'PAUSED' || serverGw.status === 'ENDED' || serverGw.status === 'CLOSED';
+                const isLocalClosed = isFlagDisabled(local?.is_active) || local?.status === 'PAUSED' || local?.status === 'ENDED' || local?.status === 'CLOSED';
                 // If the server says closed, it is 100% closed, never resurrect from local.
                 // If local was closed more recently than server update, honor local close.
                 const resolvedActive = isServerClosed ? false : (localIsNewer ? !isLocalClosed : !isServerClosed);
@@ -5627,7 +5628,7 @@ class AdminDataService {
     return this.executePushFullStateToKV(true);
   }
 
-  private async executePushFullStateToKV(forceReset: boolean = true): Promise<boolean> {
+  private async executePushFullStateToKV(_forceReset: boolean = true): Promise<boolean> {
     if (this.isSyncing && this.pendingSyncPromise) {
       return this.pendingSyncPromise;
     }

@@ -20,7 +20,6 @@ import {
   Loader2,
   Info,
   Calendar,
-  ChevronRight,
   Search,
   Zap,
   Download,
@@ -41,12 +40,11 @@ import confetti from 'canvas-confetti';
 import { CyberLoader } from './CyberLoader';
 import { dataService } from '../services/dataService';
 import { marketingService, PRESET_VIRTUAL_ACCOUNTS } from '../services/marketingService';
-import type { GiveawayCampaign, ClaimedCodeRecord, UserProfile, GiveawayRewardPackage } from '../types/game';
+import type { GiveawayCampaign, ClaimedCodeRecord, UserProfile } from '../types/game';
 import { groupGiveawaysByGame, getGiveawayPackages } from '../utils/productPackageUtils';
 import { formatRelativeDate, formatFullDateTime, smartVietnameseMatch, stripAccents } from '../utils/textUtils';
 import { EventCountdownBadge } from './countdown/EventCountdownBadge';
 import { useEventCountdown } from '../hooks/useEventCountdown';
-import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
 import { useLanguage } from '../context/LanguageContext';
 import { getStorefrontLocaleTag, pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
@@ -215,7 +213,7 @@ interface GiveawayDetailModalProps {
   handleOpenLimitNotice: (campaign: GiveawayCampaign, customMsg?: string) => void;
   setClaimedRewardModal: (data: any) => void;
   handleExpireRefresh: () => void;
-  onShareGiveaway?: (campaign: GiveawayCampaign, e?: React.MouseEvent) => void;
+  onShareGiveaway?: (campaign: GiveawayCampaign, e: React.MouseEvent) => void;
 }
 
 const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
@@ -677,9 +675,9 @@ const GiveawayDetailModal: React.FC<GiveawayDetailModalProps> = ({
                     <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                     <span className="truncate">
                       {t('sfViewsExt.gw_globalIntervalLabel', {
-                        interval: campaign.global_cooldown_seconds >= 60
-                          ? t('sfViewsExt.gw_minutesOnly', { m: Math.floor(campaign.global_cooldown_seconds / 60) })
-                          : t('sfViewsExt.gw_shortSec', { s: campaign.global_cooldown_seconds }),
+                        interval: (campaign.global_cooldown_seconds ?? 0) >= 60
+                          ? t('sfViewsExt.gw_minutesOnly', { m: Math.floor((campaign.global_cooldown_seconds ?? 0) / 60) })
+                          : t('sfViewsExt.gw_shortSec', { s: campaign.global_cooldown_seconds ?? 0 }),
                       })}
                     </span>
                   </div>
@@ -1104,7 +1102,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
 
   // New interactive states
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterCategory, setFilterCategory] = useState<'all' | 'available' | 'hot' | 'mine'>('all');
+  const [filterCategory, setFilterCategory] = useState<'all' | 'available' | 'out_of_stock' | 'hot' | 'mine'>('all');
   const [isRedeemGuideOpen, setIsRedeemGuideOpen] = useState(false);
   const [selectedRewardPackageId, setSelectedRewardPackageId] = useState<string | null>(null);
 
@@ -1745,8 +1743,6 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
               {activeGiveaways.map((campaign) => {
-                const poolCount = Array.isArray(campaign.codes_pool) && campaign.codes_pool.length > 0 ? campaign.codes_pool.length : (typeof campaign.remaining_codes === 'number' ? Math.max(0, campaign.remaining_codes) : 0);
-
                 const displayRemaining = marketingService.getGiveawayDisplayRemaining(campaign);
                 const displayClaimed =
                   campaign.show_claimed_count !== false
@@ -2014,9 +2010,9 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
                               <Clock className="w-3 h-3 text-purple-400" />
                               <span>
                                 {t('sfViewsExt.gw_cardGlobalInterval', {
-                                  interval: campaign.global_cooldown_seconds >= 60
-                                    ? t('sfViewsExt.gw_shortMin', { m: Math.round(campaign.global_cooldown_seconds / 60) })
-                                    : t('sfViewsExt.gw_shortSec', { s: campaign.global_cooldown_seconds }),
+                                  interval: (campaign.global_cooldown_seconds ?? 0) >= 60
+                                    ? t('sfViewsExt.gw_shortMin', { m: Math.round((campaign.global_cooldown_seconds ?? 0) / 60) })
+                                    : t('sfViewsExt.gw_shortSec', { s: campaign.global_cooldown_seconds ?? 0 }),
                                 })}
                               </span>
                             </span>
@@ -2311,7 +2307,7 @@ export const GiveawaysView: React.FC<GiveawaysViewProps> = ({
           onOpenAuth={onOpenAuth}
           onShowToast={onShowToast}
           onViewClaimedCodes={() => setActiveTab('my_codes')}
-          themeContext="giveaways"
+          themeContext="giveaway"
         />
       ) : (
         /* Tab: My Claimed Codes */
