@@ -12,6 +12,8 @@ import {
   getBrandInterpolationParams,
 } from '../utils/brandRuntime';
 import { isGuideHost, isGuidePathname } from '../guide/guideRouting';
+import { registerStorefrontPackTexts } from '../i18n/storefrontMultilangText';
+import { registerSupportCenterPack } from '../data/supportCenterData';
 
 export type TranslationDict = typeof enLocale;
 
@@ -173,6 +175,10 @@ function loadDomainPacksSyncInNode(cleanCode: string, packs: readonly LocaleDoma
         if (parsed && typeof parsed === 'object') {
           if (!dictionaries[cleanCode]) dictionaries[cleanCode] = {};
           deepMergeLocaleInto(dictionaries[cleanCode], parsed);
+          if (pack === 'storefront') {
+            if (parsed.storefrontText) registerStorefrontPackTexts(cleanCode, parsed.storefrontText);
+            if (parsed.supportCenter) registerSupportCenterPack(cleanCode, parsed.supportCenter);
+          }
           loadedDomainPacks.add(packKey);
           anyLoaded = true;
         }
@@ -238,6 +244,10 @@ async function loadSingleDomainPack(pack: LocaleDomainPack, cleanCode: string): 
       if (dict && typeof dict === 'object') {
         if (!dictionaries[cleanCode]) dictionaries[cleanCode] = {};
         deepMergeLocaleInto(dictionaries[cleanCode], dict);
+        if (pack === 'storefront') {
+          if (dict.storefrontText) registerStorefrontPackTexts(cleanCode, dict.storefrontText);
+          if (dict.supportCenter) registerSupportCenterPack(cleanCode, dict.supportCenter);
+        }
         loadedDomainPacks.add(packKey);
         notifyLocaleLoaded();
         return true;

@@ -1469,6 +1469,16 @@
     "topbar": {
       "guideLink": "指南",
       "guideLinkAria": "在新标签页打开卖家指南与 AI MCP 文档"
+    },
+    "landingSteps": {
+      "title": "2 分钟开启店铺与收款（仅需 3 步）",
+      "subtitle": "零开店成本，快速上架数字商品、正版卡密或多品类服务。",
+      "step1Title": "1. 免费创建店铺",
+      "step1Desc": "使用平台账号登录，设置店铺名称与透明的售后保障条款。",
+      "step2Title": "2. 上架商品与自动发卡库",
+      "step2Desc": "每款商品最多支持 10 张高清图，并可导入 AES-256-GCM 加密的 0 秒发卡库存。",
+      "step3Title": "3. 绑定 0% 直收 QR 通道",
+      "step3Desc": "接入 0% 佣金银行/国际直收网关，同步启用 Telegram 与 Discord 自动销售机器人。"
     }
   }
 }

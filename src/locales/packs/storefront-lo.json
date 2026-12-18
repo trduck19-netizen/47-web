@@ -1580,5 +1580,254 @@
     "badgeSensitive": "ລະອຽດອ່ອນ",
     "scopeToggleSuccessTitle": "ອັບເດດສິດແລ້ວ",
     "scopeToggleSuccessDesc": "ອັບເດດ {name} ເປັນ {count}/12 ສິດທີ່ເປີດໃຊ້ງານແລ້ວ."
+  },
+  "storefrontText": {
+    "loaderClaimingCode": "ກຳລັງຮັບລະຫັດ...",
+    "loaderProcessingOrder": "ກຳລັງດຳເນີນການສັ່ງຊື້...",
+    "loaderCreatingQr": "ກຳລັງສ້າງລະຫັດ QR...",
+    "loaderProcessingUtility": "ກຳລັງດຳເນີນການບໍລິການ...",
+    "loaderLoadingInterface": "ກຳລັງໂຫຼດໜ້າຈໍ...",
+    "loaderSubVaultConnect": "ກຳລັງເຊື່ອມຕໍ່ສາງ Cloudflare D1 ເພື່ອແຈກລະຫັດຂອງຂວັນ...",
+    "loaderSubWalletCheck": "ກຳລັງກວດຍອດເງິນກະເປົາ ແລະ ສົ່ງອອກລະຫັດຈາກສາງ Cloudflare D1...",
+    "loaderSubReserveCode": "ກຳລັງຈອງລະຫັດຊົ່ວຄາວໃນສາງຄວາມປອດໄພສຳລັບຄຳສັ່ງຊື້ຂອງທ່ານ...",
+    "loaderSubUtilityCheck": "ກຳລັງກວດຍອດເງິນ ແລະ ສົ່ງອອກລະຫັດບໍລິການຈາກ Cloudflare D1...",
+    "loaderSubLoadingData": "ກຳລັງໂຫຼດຂໍ້ມູນ...",
+    "walletNotConfigured": "ຍັງບໍ່ໄດ້ຕັ້ງຄ່າ",
+    "walletBankAwaitingSetup": "ຊ່ອງທາງທະນາຄານກຳລັງລໍຖ້າການຕັ້ງຄ່າ",
+    "walletMemberDefault": "ສະມາຊິກ",
+    "walletGuestDefault": "ແຂກ",
+    "walletHeaderTitle": "ເຕີມ Core ແລະ ປະຫວັດ",
+    "walletAuto247": "ອັດຕະໂນມັດ 24/7",
+    "walletAccountLabel": "ບັນຊີ:",
+    "walletTabTopup": "ເຕີມ Core (VietQR)",
+    "walletTabHistory": "ປະຫວັດການເຕີມ",
+    "walletAvailableBalance": "ຍອດເງິນທີ່ໃຊ້ໄດ້",
+    "walletSampleAmounts": "ຈຳນວນເງິນແນະນຳ:",
+    "walletMinLabel": "ຂັ້ນຕ່ຳ:",
+    "walletBelowMinWarn": "ຍອດເຕີມຂັ້ນຕ່ຳແມ່ນ {min} VND",
+    "walletMinShort": "ຂັ້ນຕ່ຳ {min} VND",
+    "walletScanOrTransfer": "ສະແກນ VietQR ຫຼື ໂອນຜ່ານທະນາຄານ:",
+    "walletFreeAmount": "ຈຳນວນເງິນຕາມໃຈ",
+    "walletQrAlt": "ລະຫັດ QR ເຕີມເງິນ Core",
+    "walletEnterAmountLabel": "ປ້ອນຈຳນວນເງິນ:",
+    "walletEnterAmountPlaceholder": "ປ້ອນຈຳນວນເງິນ",
+    "walletEnterAmountTitle": "ກົດເພື່ອປ້ອນຈຳນວນເງິນ",
+    "walletClearAmountTitle": "ລຶບຈຳນວນເງິນ",
+    "walletCopyAmountTitle": "ສຳເນົາຈຳນວນເງິນ",
+    "walletTransferNoteLabel": "ເນື້ອໃນການໂອນ:",
+    "walletCopyNoteTitle": "ສຳເນົາເນື້ອໃນການໂອນ",
+    "walletCopiedShort": "ສຳເນົາແລ້ວ",
+    "walletCopyBtn": "ສຳເນົາ",
+    "walletAccountNumberLabel": "ເລກບັນຊີ:",
+    "walletCopyAccTitle": "ສຳເນົາເລກບັນຊີ",
+    "walletBankLabel": "ທະນາຄານ:",
+    "walletExactMemoHint": "ກະລຸນາໃສ່ເນື້ອໃນການໂອນໃຫ້ຖືກຕ້ອງ ເພື່ອລະບົບຈະເພີ່ມ Core ອັດຕະໂນມັດພາຍໃນ 15 ວິ - 2 ນາທີ.",
+    "walletCloseAndWaitBtn": "ປິດ ແລະ ລໍຖ້າລະບົບຢືນຢັນ (15 ວິ - 2 ນາທີ)",
+    "walletVerifyingToastTitle": "ລະບົບກຳລັງກວດສອບທຸລະກຳ",
+    "walletVerifyingToastDesc": "SePay ຈະກວດສອບ ແລະ ເພີ່ມ Core ອັດຕະໂນມັດພາຍໃນ 30 ວິ - 2 ນາທີ. ທ່ານສາມາດກວດເບິ່ງໃນປະຫວັດການເຕີມ.",
+    "walletCopiedToastTitle": "ສຳເນົາແລ້ວ!",
+    "walletSuccessToastTitle": "ເຕີມ Core ສຳເລັດແລ້ວ!",
+    "walletSuccessToastDesc": "ລະບົບໄດ້ເພີ່ມ +{amount} ເຂົ້າກະເປົາຂອງທ່ານແລ້ວ.",
+    "walletSuccessHeading": "ເຕີມ CORE ສຳເລັດແລ້ວ!",
+    "walletSuccessDesc": "SePay ໄດ້ຢືນຢັນທຸລະກຳອັດຕະໂນມັດ ແລະ ເພີ່ມຍອດເງິນເຂົ້າບັນຊີແລ້ວ.",
+    "walletReceivedCoreLabel": "ຈຳນວນ Core ທີ່ໄດ້ຮັບ:",
+    "walletNewBalanceLabel": "ຍອດເງິນໃໝ່ທີ່ໃຊ້ໄດ້:",
+    "walletRecipientLabel": "ບັນຊີຜູ້ຮັບ:",
+    "walletRecordedTimeLabel": "ເວລາບັນທຶກ:",
+    "walletConfirmContinueBtn": "ຢືນຢັນ ແລະ ຊື້ເຄື່ອງຕໍ່",
+    "walletTotalTopupsLabel": "ຈຳນວນຄັ້ງທີ່ເຕີມ",
+    "walletTimesUnit": "ຄັ້ງ",
+    "walletTotalCoreLabel": "ລວມ Core ທີ່ເຕີມແລ້ວ",
+    "walletEmptyHistoryTitle": "ຍັງບໍ່ມີປະຫວັດການເຕີມ Core",
+    "walletEmptyHistoryDesc": "ທຸລະກຳການເຕີມເງິນຜ່ານ VietQR SePay ຈະຖືກບັນທຶກ ແລະ ສະແດງຢູ່ທີ່ນີ້.",
+    "walletTopupNowBtn": "ເຕີມ Core ດຽວນີ້",
+    "walletTxListHeading": "ລາຍການທຸລະກຳ ({count})",
+    "walletRefreshBtn": "ໂຫຼດໃໝ່",
+    "walletSepayTxTitle": "ເຕີມ Core ຜ່ານ SePay (VietQR)",
+    "walletTxCodePrefix": "ລະຫັດທຸລະກຳ:",
+    "walletStatusSuccess": "ສຳເລັດ",
+    "walletStatusProcessing": "ກຳລັງດຳເນີນການ",
+    "walletBalanceAfterLabel": "ຍອດເງິນຫຼັງເຕີມ:",
+    "toastOpenVaultOrders": "ເປີດປະຫວັດຄຳສັ່ງຊື້ເພື່ອເບິ່ງຄຳສັ່ງຊື້",
+    "toastOpenProfile": "ເປີດໂປຣໄຟລ໌ສ່ວນຕົວ",
+    "toastOpenLuckyWheel": "ເປີດວົງລໍ້ໂຊກດີ",
+    "shortcutAltFallback": "ທາງລັດ",
+    "newItemFallback": "ລາຍການໃໝ່",
+    "clearSearchAria": "ລຶບຄຳຄົ້ນຫາ",
+    "savedWishlistAria": "ລາຍການທີ່ມັກ",
+    "newsSectionDefaultTitle": "ຂ່າວເກມ ແລະ ຄູ່ມືການຊື້ເຄື່ອງ",
+    "newsViewAllFallback": "ເບິ່ງຂ່າວທັງໝົດ",
+    "newsReadsUnit": "ຄັ້ງອ່ານ",
+    "newsCatGaming": "ເກມ",
+    "newsCatNews": "ຂ່າວສານ",
+    "newsCatGamingNews": "ຂ່າວເກມ",
+    "newsCatEvents": "ກິດຈະກຳ",
+    "newsCatGuides": "ຄູ່ມື",
+    "newsCatPromotions": "ໂປຣໂມຊັນ",
+    "emptyHomepageSections": "ປະຈຸບັນຍັງບໍ່ມີໝວດໃດເປີດສະແດງໃນໜ້າຫຼັກ.",
+    "upcomingPublisherFallback": "ຜູ້ພັດທະນາ",
+    "upcomingUnknownDate": "ຍັງບໍ່ກຳນົດວັນເປີດໂຕ",
+    "upcomingStatusLaunched": "ເປີດໂຕແລ້ວ",
+    "upcomingStatusPending": "ລໍຖ້າອະນຸມັດ",
+    "upcomingStatusSoon": "ໃກ້ຈະເປີດເຊີບເວີ",
+    "upcomingExpectedGifts": "ຂອງຂວັນຄາດຄະເນ:",
+    "upcomingNoGiftsYet": "ຍັງບໍ່ມີຂອງຂວັນຄາດຄະເນ (ກຳລັງອັບເດດ)",
+    "upcomingSubscribersCount": "ຕິດຕາມ {count} ຄົນ",
+    "upcomingAlertBtn": "ແຈ້ງເຕືອນລະຫັດ",
+    "accountMemberTitle": "ສະມາຊິກ {brand}",
+    "accountAdminBadge": "ຜູ້ດູແລລະບົບ",
+    "accountEmailFallback": "ບັນຊີຊື້ເຄື່ອງ {brand}",
+    "accountProfileSecurityBtn": "ໂປຣໄຟລ໌ ແລະ ຄວາມປອດໄພ",
+    "accountLoginRegisterBtn": "ເຂົ້າສູ່ລະບົບ / ລົງທະບຽນ",
+    "accountWalletTitle": "ກະເປົາ Core ແພລດຟອມ",
+    "accountActualBalance": "ຍອດເງິນຕົວຈິງ",
+    "accountDeposit247Btn": "ເຕີມເງິນ 24/7",
+    "accountHistoryBtn": "ປະຫວັດ",
+    "accountVaultOrdersTitle": "ປະຫວັດຄຳສັ່ງຊື້",
+    "accountVaultOrdersDesc": "ຕິດຕາມຄຳສັ່ງຊື້, ລະຫັດ, ດາວໂຫຼດ, ຂົນສົ່ງ ແລະ ຄ້ຳປະກັນ 48h/168h",
+    "accountReadyBadge": "ພ້ອມໃຊ້",
+    "accountMallOrdersBtn": "ຄຳສັ່ງຊື້ຂອງຂ້ອຍ",
+    "accountEventCodesBtn": "ລາງວັນ & ສິດທິພິເສດ",
+    "accountTrackedGamesTitle": "ເກມທີ່ຕິດຕາມ",
+    "accountTrackedGamesDesc": "ກັນຊ້ຳ • ແຈ້ງເຕືອນລະຫັດໃໝ່",
+    "accountGamesUnit": "ເກມ",
+    "accountOpenTrackedBtn": "ເປີດເກມທີ່ບັນທຶກໄວ້ ({count})",
+    "accountSecurityTitle": "ຄວາມປອດໄພ ແລະ ກົດໝາຍ",
+    "accountSecurityDesc": "ຄ້ຳປະກັນ 48/168 ຊມ • ຕະຫຼາດທີ່ຢືນຢັນແລ້ວ",
+    "accountProtectedBadge": "ຄຸ້ມຄອງ",
+    "accountTermsBtn": "ເງື່ອນໄຂ",
+    "accountPrivacyBtn": "ຄວາມເປັນສ່ວນຕົວ"
+  },
+  "supportCenter": {
+    "quickSteps": {
+      "01": {
+        "title": "ກວດສອບຮ້ານຄ້າ ແລະ ສະຕັອກຈິງ",
+        "desc": "ກວດຄະແນນຄວາມໜ້າເຊື່ອຖື, ປ້າຍຄວາມສ່ຽງ ແລະ ຣີວິວຜູ້ຊື້ຈິງກ່ອນສັ່ງຊື້."
+      },
+      "02": {
+        "title": "ຊຳລະເງິນປອດໄພຜ່ານຊ່ອງທາງຄຸ້ມຄອງ",
+        "desc": "ໃຊ້ກະເປົາ {coreUnitName} (ຄ້ຳປະກັນ 48 ຊມ. ດິຈິຕອນ / 168 ຊມ. ສິນຄ້າຈິງ) ຫຼື ຊ່ອງທາງຮັບເງິນຕົງທີ່ຢືນຢັນແລ້ວ."
+      },
+      "03": {
+        "title": "ຮັບສິນຄ້າທັນທີ ແລະ ປອດໄພສະເໝີ",
+        "desc": "ຮັບລະຫັດອັດຕະໂນມັດ 0 ວິນາທີໃນປະຫວັດຄຳສັ່ງຊື້ ຫຼື ຕິດຕາມພັດສະດຸ ແລະ ສົນທະນາໃນແພລດຟອມເທົ່ານັ້ນ."
+      }
+    },
+    "categories": {
+      "buyers": {
+        "title": "ສຳລັບຜູ້ຊື້",
+        "subtitle": "ເລືອກຮ້ານທີ່ຢືນຢັນແລ້ວ, ຮັບລະຫັດ 0 ວິນາທີ ແລະ ໃຊ້ຄູປອງຊ້ອນ 2 ຊັ້ນ."
+      },
+      "sellers": {
+        "title": "ຜູ້ຂາຍ ແລະ ການເປີດຮ້ານ",
+        "subtitle": "ເປີດຮ້ານຄ້າ, ອັບໂຫຼດ AUTO_VAULT, ກວດ AI 2 ຊັ້ນ ແລະ ເຄື່ອງມືເຕີບໂຕ."
+      },
+      "orders_disputes": {
+        "title": "ຄຳສັ່ງຊື້, ຂົນສົ່ງ ແລະ ຂໍ້ພິພາດ",
+        "subtitle": "ຄ້ຳປະກັນ 48/168 ຊມ., ຕິດຕາມຂົນສົ່ງ ແລະ ຂັ້ນຕອນຄືນເງິນ."
+      },
+      "wallet_payments": {
+        "title": "ກະເປົາ {coreUnitName}, ການຊຳລະ ແລະ ຖອນເງິນ",
+        "subtitle": "ເຕີມເງິນໄວອັດຕະໂນມັດ 24/7, ຖອນເງິນຜູ້ຂາຍ ແລະ ການເກັບຄ່າລາຍວັນ."
+      },
+      "account_security": {
+        "title": "ບັນຊີ, ຄວາມເປັນສ່ວນຕົວ, ຄວາມປອດໄພ & AI API",
+        "subtitle": "ຄວາມປອດໄພບັນຊີ, ສິດຂໍ້ມູນສ່ວນຕົວ, ກະແຈ AI (wcg_ai_usr_*), ແຈ້ງລະເມີດ & ອຸທອນ."
+      }
+    },
+    "faq": {
+      "buyer-safe-shop": {
+        "q": "ກວດສອບຄວາມໜ້າເຊື່ອຖືຂອງຜູ້ຂາຍກ່ອນສັ່ງຊື້ແນວໃດ?",
+        "a": "ທຸກໜ້າສິນຄ້າ ແລະ ຮ້ານຄ້າສະແດງຄະແນນຄວາມໜ້າເຊື່ອຖື (0-100), ຣີວິວຜູ້ຊື້ຈິງ, ສະຕັອກຈິງ ແລະ ສະຖານະຄວາມສ່ຽງ. ຄວນເລືອກຮ້ານ TRUSTED/DIAMOND."
+      },
+      "buyer-receive-code": {
+        "q": "ຮັບລະຫັດດິຈິຕອນ ຫຼື ບັນຊີທີ່ຊື້ຢູ່ໃສ?",
+        "a": "ສິນຄ້າ AUTO_VAULT ຖອດລະຫັດ AES-256-GCM ທັນທີ 0 ວິນາທີໃນ \"ປະຫວັດຄຳສັ່ງຊື້\" ຫຼັງຊຳລະເງິນ. ສິນຄ້າສົ່ງດ້ວຍມືຕິດຕາມໄດ້ໃນສູນຂໍ້ຄວາມ."
+      },
+      "buyer-voucher-stack": {
+        "q": "ການໃຊ້ຄູປອງຊ້ອນກັນໃນ {brandName} ເຮັດວຽກແນວໃດ?",
+        "a": "ຮອງຮັບຄູປອງ 2 ຊັ້ນ: ຄູປອງສົ່ງຟຣີ 1 ໃບ ຮ່ວມກັບຄູປອງສ່ວນຫຼຸດ 1 ໃບ (ແພລດຟອມ ຫຼື ຮ້ານຄ້າ) ໂດຍບໍ່ຕິດລົບ."
+      },
+      "buyer-direct-vs-escrow": {
+        "q": "ກະເປົາ {coreUnitName} ຕ່າງຈາກຊ່ອງທາງຮັບເງິນຕົງຂອງຮ້ານແນວໃດ?",
+        "a": "ກະເປົາ {coreUnitName} ມີລະບົບຄ້ຳປະກັນ 48/168 ຊມ. ຊ່ອງທາງຕົງໂອນຕົງຫາຜູ້ຂາຍ (ຄ່າທຳນຽມ 0%) ໂດຍຜູ້ຂາຍຄືນເງິນຕົງ ແລະ ແພລດຟອມກວດຫຼັກຖານ."
+      },
+      "seller-open-store": {
+        "q": "ເປີດຮ້ານຄ້າ ແລະ ລົງຂາຍສິນຄ້າທຳອິດແນວໃດ?",
+        "a": "ກົດ \"ເປີດຮ້ານຄ້າ\" (/seller), ຕື່ມຂໍ້ມູນຮ້ານ, ເລືອກປະເພດສິນຄ້າ, ລາຄາຈິງ, ສະຕັອກຈິງ, ຮູບພາບ ແລະ ນະໂຍບາຍປະກັນ."
+      },
+      "seller-ai-moderation": {
+        "q": "ເປັນຫຍັງສິນຄ້າໃໝ່ຈຶ່ງອາດຖືກກວດສອບໂດຍ AI 2 ຊັ້ນ?",
+        "a": "ທຸກລາຍການຜ່ານ AI 2 ຊັ້ນເພື່ອກັນສິນຄ້າຕ້ອງຫ້າມ ແລະ ການດຶງລູກຄ້າອອກນອກແພລດຟອມ. ລາຍການທີ່ຖືກພັກຈະມີເຫດຜົນຊັດເຈນ ແລະ ອຸທອນໄດ້."
+      },
+      "seller-autovault-direct": {
+        "q": "ອັບໂຫຼດ AUTO_VAULT ແລະ ເປີດຮັບເງິນຕົງ 0% ແນວໃດ?",
+        "a": "ໃນສູນຜູ້ຂາຍ (/seller), ເປີດຄັງລະຫັດເພື່ອອັບໂຫຼດ (ເຂົ້າລະຫັດ AES-256-GCM) ແລະ ຕັ້ງຄ່າຊ່ອງທາງຊຳລະ QR/Webhook."
+      },
+      "seller-affiliate-vouchers": {
+        "q": "ການຂາຍຕໍ່ຂ້າມຮ້ານ (Affiliate) ແລະ ຄູປອງຮ້ານເຮັດວຽກແນວໃດ?",
+        "a": "ຮ້ານທີ່ໄດ້ຮັບອະນຸມັດສາມາດຂາຍຕໍ່ສິນຄ້າພາກີ (ບວກສູງສຸດ 500%, ຢຸດອັດຕະໂນມັດເມື່ອຂາດທຶນ) ແລະ ສ້າງຄູປອງຮ້ານໄດ້."
+      },
+      "order-escrow-window": {
+        "q": "ເວລາຄ້ຳປະກັນ 48 ຊມ. ແລະ 168 ຊມ. ເລີ່ມນັບເມື່ອໃດ?",
+        "a": "ສິນຄ້າດິຈິຕອນ 48 ຊມ. ເລີ່ມເມື່ອສົ່ງລະຫັດເຂົ້າປະຫວັດຄຳສັ່ງຊື້; ສິນຄ້າພັດສະດຸ 168 ຊມ. ເລີ່ມເມື່ອຂົນສົ່ງສົ່ງມອບສຳເລັດ."
+      },
+      "order-shipping-tracking": {
+        "q": "ຕິດຕາມພັດສະດຸຂົນສົ່ງຢູ່ໃສ?",
+        "a": "ເປີດຄຳສັ່ງຊື້ໃນໜ້າບັນຊີເພື່ອເບິ່ງເລກພັດສະດຸ ແລະ ສະຖານະທີ່ຊິງອັດຕະໂນມັດຜ່ານ Webhook."
+      },
+      "order-video-proof": {
+        "q": "ຄວນກຽມຫຼັກຖານຫຍັງຫາກສິນຄ້າມີບັນຫາ?",
+        "a": "ຖ່າຍວິດີໂອຕໍ່ເນື່ອງບໍ່ຕັດຕໍ່: ຖ່າຍຄົບ 6 ດ້ານ ແລະ ຕອນແກະກ່ອງສຳລັບພັດສະດຸ ຫຼື ບັນທຶກໜ້າຈໍຕັ້ງແຕ່ເປີດລະຫັດຈົນເຖິງການໃຊ້ງານຄັ້ງທຳອິດ."
+      },
+      "order-open-dispute": {
+        "q": "ຄວນເປີດຂໍ້ພິພາດເມື່ອໃດ ແລະ ຄືນເງິນດົນປານໃດ?",
+        "a": "ເປີດຂໍ້ພິພາດພາຍໃນ 48/168 ຊມ. ຫາກບໍ່ໄດ້ຮັບສິນຄ້າ ຫຼື ລະຫັດຜິດພາດ. ລະບົບຈະລັອກເງິນທັນທີ ແລະ ຄືນ 100% ເຂົ້າກະເປົາ {coreUnitName} ເມື່ອກວດສອບຖືກຕ້ອງ."
+      },
+      "wallet-topup": {
+        "q": "ເຕີມເງິນກະເປົາ {coreUnitName} ຜ່ານ QR/ທະນາຄານດົນປານໃດ?",
+        "a": "ກວດສອບອັດຕະໂນມັດ 24/7, ໂອນໃຫ້ຖືກຍອດ ແລະ ເນື້ອໃນການໂອນ ຈະໄດ້ຮັບພາຍໃນ 0-30 ວິນາທີ."
+      },
+      "wallet-seller-payout": {
+        "q": "ການຖອນເງິນຜູ້ຂາຍ ແລະ ເກນກວດສອບຄວາມປອດໄພເປັນແນວໃດ?",
+        "a": "ເມື່ອໝົດເວລາຄ້ຳປະກັນສາມາດແຈ້ງຖອນໄດ້; ຄຳສັ່ງຕັ້ງແຕ່ 500 {coreUnitName} ຂຶ້ນໄປຈະຜ່ານການກວດ AML/ຄວາມປອດໄພ."
+      },
+      "wallet-daily-billing": {
+        "q": "ເງື່ອນໄຂການຈ່າຍລາຍວັນ (POSTPAID_DAILY) ມີຫຍັງແດ່?",
+        "a": "ຕ້ອງມີຄະແນນຄວາມໜ້າເຊື່ອຖືຜູ້ຊື້ >= 60. ລະບົບແຈ້ງເຕືອນກ່ອນໝົດອາຍຸຜ່ານແອັບ, ຂໍ້ຄວາມ, ບັອດ ແລະ HMAC Webhook."
+      },
+      "sec-keep-safe": {
+        "q": "ປົກປ້ອງບັນຊີ, ໃຊ້ສິດຄວາມເປັນສ່ວນຕົວ ແລະ ຫຼີກເວັ້ນການໂກງແນວໃດ?",
+        "a": "ໃຊ້ລະຫັດຜ່ານແຂງແຮງ, ບໍ່ແຊຣ໌ OTP/ໂທເຄັນ ແລະ ບໍ່ໂອນເງິນນອກແພລດຟອມ. ສາມາດຍື່ນຄຳຂໍສິດຂໍ້ມູນ (ເຂົ້າເຖິງ, ແກ້ໄຂ, ສົ່ງອອກ, ລຶບ, GPC/DNT) ຕອບພາຍໃນ 03 ວັນເຮັດວຽກ."
+      },
+      "sec-ai-api-keys": {
+        "q": "ກະແຈ AI API ສ່ວນຕົວ (wcg_ai_usr_*) ມີການປ້ອງກັນຫຍັງແດ່?",
+        "a": "ປິດການຈ່າຍເງິນກະເປົາໂດຍຄ່າເລີ່ມຕົ້ນ, ເກັບສະເພາະ SHA-256, ຈຳກັດອຸປະກອນຍືດຫຍຸ່ນ (ຄ່າເລີ່ມຕົ້ນ 1 ເຄື່ອງ) ແລະ 600 ຄຳຂໍ/ນາທີ, ຍົກເລີກໄດ້ໃນ 1 ຄລິກ."
+      },
+      "sec-scam-risk-appeal": {
+        "q": "ແຈ້ງເນື້ອຫາລະເມີດ ຫຼື ອຸທອນທຸງຄວາມສ່ຽງແນວໃດ?",
+        "a": "ເປີດ \"ແຊັດຊັບພອດສົດ\" ພ້ອມລະຫັດສິນຄ້າ/ແຊັດ ແລະ ຫຼັກຖານ. ທ່ານຈະໄດ້ຮັບຄຳຊີ້ແຈງເປັນລາຍລັກອັກສອນ ແລະ ກວດສອບຄືນໂດຍທີມງານ (ປົດທຸງບັນທຶກ EXPIRE ທັນທີ)."
+      }
+    }
+  },
+  "utilitiesCat": {
+    "account": "ບັນຊີພຣີມຽມ",
+    "key": "ລະຫັດລິຂະສິດ",
+    "tool": "ເຄື່ອງມື & ລະບົບອັດຕະໂນມັດ",
+    "service": "ບໍລິການດິຈິຕອນ / VPS",
+    "cloud-phone": "ຄລາວໂຟນ"
+  },
+  "storefrontPolish": {
+    "heroPanelBadge": "ລະບົບນິເວດຢືນຢັນແລ້ວ",
+    "heroPanelStat1Value": "0 ວິນາທີ",
+    "heroPanelStat1Label": "ສົ່ງລະຫັດອັດຕະໂນມັດ",
+    "heroPanelStat2Value": "ຟຣີ 0%",
+    "heroPanelStat2Label": "ຊຳລະ QR ໂດຍຕົງ",
+    "heroPanelStat3Value": "48/168 ຊມ.",
+    "heroPanelStat3Label": "ຄ້ຳປະກັນການຊື້",
+    "storeCatalogBadge": "ລາຍການສິນຄ້າຫຼາຍໝວດ",
+    "storeCatalogTitle": "ຮ້ານຄ້າຫຼາຍໝວດໝູ່",
+    "storeCatalogDesc": "ກັ່ນຕອງຕາມໝວດສິນຄ້າດິຈິຕອນ, ປະເທດຊ່ອງທາງຊຳລະ ແລະ ສິນຄ້າສົ່ງໄວ 0 ວິນາທີ.",
+    "emptyActionBrowse": "ເບິ່ງສິນຄ້າທັງໝົດ"
   }
 }

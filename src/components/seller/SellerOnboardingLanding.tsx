@@ -168,28 +168,67 @@ export const SellerOnboardingLanding: React.FC<SellerOnboardingLandingProps> = (
           </div>
         </section>
 
-        {/* 3 Core Merchant Benefits */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* 3 Core Merchant Benefits (uniform card rhythm & balanced typography) */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
           {benefitCards.map((card) => {
             const Icon = card.icon;
             return (
               <div
                 key={card.id}
-                className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-2.5"
+                className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col gap-2.5 h-full"
               >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.iconBg}`}>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
                   <Icon className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                   {card.title}
                 </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed flex-1">
                   {card.desc}
                 </p>
               </div>
             );
           })}
         </section>
+
+        {/* 3-Step Merchant Quickstart Strip (fills desktop visual balance & clarifies onboarding path) */}
+        {!currentUser && (
+          <section
+            data-testid="seller-landing-3steps"
+            className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4"
+          >
+            <div className="space-y-1">
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                {t('sellerPortal.landingSteps.title')}
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                {t('sellerPortal.landingSteps.subtitle')}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {[
+                { num: '01', title: t('sellerPortal.landingSteps.step1Title'), desc: t('sellerPortal.landingSteps.step1Desc') },
+                { num: '02', title: t('sellerPortal.landingSteps.step2Title'), desc: t('sellerPortal.landingSteps.step2Desc') },
+                { num: '03', title: t('sellerPortal.landingSteps.step3Title'), desc: t('sellerPortal.landingSteps.step3Desc') },
+              ].map((step) => (
+                <div
+                  key={step.num}
+                  className="rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-4 space-y-1.5"
+                >
+                  <div className="text-[11px] font-mono font-extrabold text-orange-600 dark:text-amber-400">
+                    {step.num}
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                    {step.title}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {step.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Registration Form Slot (when logged in with has_seller === false) */}
         {currentUser && registrationSlot && (

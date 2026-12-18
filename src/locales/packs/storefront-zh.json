@@ -1580,5 +1580,254 @@
     "badgeSensitive": "敏感自选",
     "scopeToggleSuccessTitle": "权限已更新",
     "scopeToggleSuccessDesc": "已将 {name} 更新为 {count}/12 项启用权限。"
+  },
+  "storefrontText": {
+    "loaderClaimingCode": "正在领取兑换码...",
+    "loaderProcessingOrder": "正在处理订单...",
+    "loaderCreatingQr": "正在生成二维码...",
+    "loaderProcessingUtility": "正在处理数字服务...",
+    "loaderLoadingInterface": "正在加载界面...",
+    "loaderSubVaultConnect": "正在连接 Cloudflare D1 安全库发放兑换码奖励...",
+    "loaderSubWalletCheck": "正在核验钱包余额并从 Cloudflare D1 安全库导出卡密...",
+    "loaderSubReserveCode": "正在安全库中为您的订单临时锁定兑换码...",
+    "loaderSubUtilityCheck": "正在核验余额并从 Cloudflare D1 安全库导出服务码...",
+    "loaderSubLoadingData": "正在加载数据...",
+    "walletNotConfigured": "尚未配置",
+    "walletBankAwaitingSetup": "银行通道等待配置",
+    "walletMemberDefault": "会员",
+    "walletGuestDefault": "访客",
+    "walletHeaderTitle": "充值 Core 与记录",
+    "walletAuto247": "24/7 自动到账",
+    "walletAccountLabel": "账户：",
+    "walletTabTopup": "充值 Core (VietQR)",
+    "walletTabHistory": "充值记录",
+    "walletAvailableBalance": "可用余额",
+    "walletSampleAmounts": "快捷充值金额：",
+    "walletMinLabel": "最低：",
+    "walletBelowMinWarn": "最低充值金额为 {min} VND",
+    "walletMinShort": "最低 {min} VND",
+    "walletScanOrTransfer": "扫描 VietQR 或银行转账：",
+    "walletFreeAmount": "任意金额",
+    "walletQrAlt": "VietQR Core 充值二维码",
+    "walletEnterAmountLabel": "输入金额：",
+    "walletEnterAmountPlaceholder": "输入金额",
+    "walletEnterAmountTitle": "点击输入金额",
+    "walletClearAmountTitle": "清空金额",
+    "walletCopyAmountTitle": "复制金额",
+    "walletTransferNoteLabel": "转账备注：",
+    "walletCopyNoteTitle": "复制转账备注",
+    "walletCopiedShort": "已复制",
+    "walletCopyBtn": "复制",
+    "walletAccountNumberLabel": "银行账号：",
+    "walletCopyAccTitle": "复制银行账号",
+    "walletBankLabel": "银行：",
+    "walletExactMemoHint": "请保持转账备注完全一致，系统将在 15 秒至 2 分钟内自动入账 Core。",
+    "walletCloseAndWaitBtn": "关闭并等待系统自动确认（15秒 - 2分钟）",
+    "walletVerifyingToastTitle": "系统正在核验交易",
+    "walletVerifyingToastDesc": "SePay 将在 30 秒至 2 分钟内自动核验并入账 Core，您可随时在充值记录中查看。",
+    "walletCopiedToastTitle": "已复制！",
+    "walletSuccessToastTitle": "Core 充值成功！",
+    "walletSuccessToastDesc": "系统已自动为您的钱包充值 +{amount}。",
+    "walletSuccessHeading": "CORE 充值成功！",
+    "walletSuccessDesc": "SePay 已自动识别您的转账并计入账户余额。",
+    "walletReceivedCoreLabel": "到账 Core：",
+    "walletNewBalanceLabel": "最新可用余额：",
+    "walletRecipientLabel": "收款账户：",
+    "walletRecordedTimeLabel": "入账时间：",
+    "walletConfirmContinueBtn": "确认并继续购物",
+    "walletTotalTopupsLabel": "累计充值次数",
+    "walletTimesUnit": "次",
+    "walletTotalCoreLabel": "累计充值 Core",
+    "walletEmptyHistoryTitle": "暂无充值记录",
+    "walletEmptyHistoryDesc": "通过 VietQR SePay 充值的交易将自动保存并在此展示详情。",
+    "walletTopupNowBtn": "立即充值",
+    "walletTxListHeading": "交易记录 ({count})",
+    "walletRefreshBtn": "刷新",
+    "walletSepayTxTitle": "SePay (VietQR) 充值 Core",
+    "walletTxCodePrefix": "交易号：",
+    "walletStatusSuccess": "已完成",
+    "walletStatusProcessing": "处理中",
+    "walletBalanceAfterLabel": "充值后余额：",
+    "toastOpenVaultOrders": "打开订单记录查看订单",
+    "toastOpenProfile": "打开个人资料",
+    "toastOpenLuckyWheel": "打开幸运转盘",
+    "shortcutAltFallback": "快捷入口",
+    "newItemFallback": "新项目",
+    "clearSearchAria": "清除搜索词",
+    "savedWishlistAria": "收藏夹",
+    "newsSectionDefaultTitle": "游戏资讯与购物指南",
+    "newsViewAllFallback": "查看全部资讯",
+    "newsReadsUnit": "次阅读",
+    "newsCatGaming": "游戏",
+    "newsCatNews": "资讯",
+    "newsCatGamingNews": "游戏资讯",
+    "newsCatEvents": "活动",
+    "newsCatGuides": "攻略指南",
+    "newsCatPromotions": "优惠活动",
+    "emptyHomepageSections": "首页当前暂无启用的展示模块。",
+    "upcomingPublisherFallback": "发行商",
+    "upcomingUnknownDate": "上线日期待定",
+    "upcomingStatusLaunched": "已上线",
+    "upcomingStatusPending": "待审核",
+    "upcomingStatusSoon": "即将开服",
+    "upcomingExpectedGifts": "预计礼包：",
+    "upcomingNoGiftsYet": "暂无预计礼包（正在同步发行商信息）",
+    "upcomingSubscribersCount": "{count} 人关注",
+    "upcomingAlertBtn": "开服提醒",
+    "accountMemberTitle": "{brand} 会员",
+    "accountAdminBadge": "管理员",
+    "accountEmailFallback": "{brand} 购物账户",
+    "accountProfileSecurityBtn": "个人资料与安全",
+    "accountLoginRegisterBtn": "登录 / 注册",
+    "accountWalletTitle": "平台 Core 钱包",
+    "accountActualBalance": "实时真实余额",
+    "accountDeposit247Btn": "24/7 扫码充值",
+    "accountHistoryBtn": "记录",
+    "accountVaultOrdersTitle": "订单记录",
+    "accountVaultOrdersDesc": "查看订单、数字卡密、文件下载、物流与 48h/168h 担保",
+    "accountReadyBadge": "就绪",
+    "accountMallOrdersBtn": "我的订单",
+    "accountEventCodesBtn": "任务奖励与优惠",
+    "accountTrackedGamesTitle": "关注的游戏",
+    "accountTrackedGamesDesc": "防重复 • 新兑换码提醒",
+    "accountGamesUnit": "款游戏",
+    "accountOpenTrackedBtn": "查看已关注游戏 ({count})",
+    "accountSecurityTitle": "安全与合规保障",
+    "accountSecurityDesc": "48h/168h 交易担保 • 官方认证交易平台",
+    "accountProtectedBadge": "受保护",
+    "accountTermsBtn": "服务条款",
+    "accountPrivacyBtn": "隐私政策"
+  },
+  "supportCenter": {
+    "quickSteps": {
+      "01": {
+        "title": "核验店铺与实时库存",
+        "desc": "下单前查看卖家信誉分、风险标识与真实买家评价。"
+      },
+      "02": {
+        "title": "通过受保护渠道安全付款",
+        "desc": "使用 {coreUnitName} 钱包（数字 48h / 实物 168h 担保）或已认证卖家直收支付通道。"
+      },
+      "03": {
+        "title": "极速收货与全程保障",
+        "desc": "在订单记录中 0 秒获取卡密或追踪物流；请始终在平台内沟通与留证。"
+      }
+    },
+    "categories": {
+      "buyers": {
+        "title": "买家指南",
+        "subtitle": "甄选认证店铺、0 秒自动发卡与双层优惠券叠加。"
+      },
+      "sellers": {
+        "title": "卖家与开店",
+        "subtitle": "入驻开店、AUTO_VAULT 自动发卡库存、双层 AI 审核与增长工具。"
+      },
+      "orders_disputes": {
+        "title": "订单、物流与争议",
+        "subtitle": "48h/168h 担保托管、物流追踪及争议退款流程。"
+      },
+      "wallet_payments": {
+        "title": "{coreUnitName} 钱包、支付与提现",
+        "subtitle": "多通道极速充值、自动对账、卖家提现与按日计费。"
+      },
+      "account_security": {
+        "title": "账号、隐私、安全与 AI API 密钥",
+        "subtitle": "账号安全、隐私数据权利、个人 AI 密钥 (wcg_ai_usr_*)、举报与申诉。"
+      }
+    },
+    "faq": {
+      "buyer-safe-shop": {
+        "q": "下单前如何判断卖家是否可信？",
+        "a": "每个商品与店铺页面均展示卖家信誉分（0-100）、已购评价、真实库存与风险状态。建议优先选择 TRUSTED/DIAMOND 认证店铺并在付款前确认售后条款。"
+      },
+      "buyer-receive-code": {
+        "q": "购买的数字卡密、激活码或账号在哪里查看？",
+        "a": "自动发货商品（AUTO_VAULT）通过 AES-256-GCM 解密，付款后 0 秒免运费即时显示在「订单记录」中；人工发货订单可在站内消息中心跟进。"
+      },
+      "buyer-voucher-stack": {
+        "q": "{brandName} 的优惠券叠加规则是什么？",
+        "a": "支持双层叠加：每笔订单可同时使用 1 张运费券与 1 张满减券（平台券或店铺券），独立计算且最低不低于 0。"
+      },
+      "buyer-direct-vs-escrow": {
+        "q": "{coreUnitName} 钱包支付与认证卖家直收通道有什么区别？",
+        "a": "{coreUnitName} 钱包走平台担保（数字 48h / 实物 168h）；认证直收通道 0% 平台佣金直达卖家账户，由卖家直接退款，平台负责核验凭证并对违规者扣减信誉分。"
+      },
+      "seller-open-store": {
+        "q": "如何开通店铺并上架首个商品？",
+        "a": "点击「卖家中心」（/seller），完善认证店铺信息，选择实物或数字商品，填写真实库存、明码标价、清晰图片和售后条款即可发布。"
+      },
+      "seller-ai-moderation": {
+        "q": "为什么新上架商品可能进入双层 AI 人工复核？",
+        "a": "所有商品都会经过双层 AI 合规检查（禁售品、安全规范及站外引流联系方式）。保持描述真实且不含站外付款链接可快速过审；被暂留商品提供书面理由与人工申诉通道。"
+      },
+      "seller-autovault-direct": {
+        "q": "如何上传 AUTO_VAULT 自动发卡库存并启用 0% 直收通道？",
+        "a": "在卖家中心打开卡密库导入库存（AES-256-GCM 加密并同步真实库存），并在收款设置中绑定已认证支付网关或银行 QR Webhook。"
+      },
+      "seller-affiliate-vouchers": {
+        "q": "跨店分销联盟与店铺优惠券如何运作？",
+        "a": "认证店铺可跨店分销合作商品（最高 500% 加价上限，亏本自动暂停），也可自主创建透明的店铺优惠券促进转化。"
+      },
+      "order-escrow-window": {
+        "q": "48 小时与 168 小时担保保护期从何时开始计算？",
+        "a": "数字商品 48 小时（按保修可设 24-72h）自卡密交付至订单记录起算；实物商品 168 小时（7 天）自承运商签收起算，期间货款锁定保护。"
+      },
+      "order-shipping-tracking": {
+        "q": "在哪里追踪合作物流的实物包裹？",
+        "a": "在账号中心打开订单即可查看运单号及通过 Webhook 自动同步的实时物流节点。"
+      },
+      "order-video-proof": {
+        "q": "商品有缺陷或与描述不符时应准备哪些证据？",
+        "a": "请录制连续无剪辑视频：实物需拍全六面包裹、面单及开箱过程；数字商品需录屏展示从打开订单记录到首次登录/激活的完整过程与系统时间。"
+      },
+      "order-open-dispute": {
+        "q": "何时应发起争议？退款需要多久？",
+        "a": "在 48h/168h 保护期内遇未发货、卡密失效或沟通无果时即可发起争议。货款将立即冻结等待审核并出具书面说明，核实通过后 100% 退回 {coreUnitName} 钱包。"
+      },
+      "wallet-topup": {
+        "q": "通过银行 QR 或网关充值 {coreUnitName} 钱包多久到账？",
+        "a": "支持 24/7 自动对账，按充值页显示的准确金额与附言转账后数秒（0-30s）自动入账；漏填附言可携带凭证联系在线客服。"
+      },
+      "wallet-seller-payout": {
+        "q": "卖家如何提现？安全审核门槛是多少？",
+        "a": "担保期满转入可用余额后即可申请提现至认证收款账户；单笔达到 500 {coreUnitName} 及以上将触发风控与反洗钱复核。"
+      },
+      "wallet-daily-billing": {
+        "q": "使用按日后付费/周期计费需要什么条件？",
+        "a": "按日后付费（POSTPAID_DAILY）要求买家信誉分不低于 60，到期前会通过站内提醒、消息中心、通知机器人及 HMAC Webhook 自动预警。"
+      },
+      "sec-keep-safe": {
+        "q": "如何保护账号安全、行使隐私权并防范站外诈骗？",
+        "a": "请使用高强度独立密码，切勿泄露令牌/OTP，拒绝任何站外私下转账邀请。如需行使访问、更正、导出、删除或 GPC/DNT 隐私权利，请通过在线客服或隐私邮箱提交申请，03 个工作日内回复。"
+      },
+      "sec-ai-api-keys": {
+        "q": "个人 AI API 密钥 (wcg_ai_usr_*) 有哪些安全限制？",
+        "a": "默认关闭钱包消费权限，服务端仅存 SHA-256 哈希，支持灵活设备绑定（默认 1 台，可自行调整）与 600 次/分钟限流；开启钱包消费需在网页登录会话中设定每日限额并可一键吊销。"
+      },
+      "sec-scam-risk-appeal": {
+        "q": "如何举报违规内容或申诉风险标记/审核决定？",
+        "a": "打开下方「在线客服」提供商品/会话编号与凭证即可提交违规举报或人工复核申诉。我们将出具书面说明，误报风险标记解除后记录 EXPIRE 并即时重算分值。"
+      }
+    }
+  },
+  "utilitiesCat": {
+    "account": "高级账号",
+    "key": "正版激活码",
+    "tool": "工具与自动化",
+    "service": "数字服务 / VPS",
+    "cloud-phone": "云手机"
+  },
+  "storefrontPolish": {
+    "heroPanelBadge": "认证保障生态",
+    "heroPanelStat1Value": "0 秒",
+    "heroPanelStat1Label": "自动发卡",
+    "heroPanelStat2Value": "0% 佣金",
+    "heroPanelStat2Label": "直收二维码",
+    "heroPanelStat3Value": "48h/168h",
+    "heroPanelStat3Label": "交易担保",
+    "storeCatalogBadge": "全品类商品目录",
+    "storeCatalogTitle": "多品类商城货架",
+    "storeCatalogDesc": "按数字分类、支付国家通道快速筛选，选购认证 0 秒自动发货商品。",
+    "emptyActionBrowse": "浏览全部商品"
   }
 }

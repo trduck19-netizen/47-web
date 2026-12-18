@@ -1580,5 +1580,254 @@
     "badgeSensitive": "Nhạy cảm (Tự chọn)",
     "scopeToggleSuccessTitle": "Đã cập nhật quyền",
     "scopeToggleSuccessDesc": "Đã cập nhật {name} còn {count}/12 quyền đang bật."
+  },
+  "storefrontText": {
+    "loaderClaimingCode": "ĐANG NHẬN MÃ...",
+    "loaderProcessingOrder": "ĐANG XỬ LÝ ĐƠN HÀNG...",
+    "loaderCreatingQr": "ĐANG TẠO MÃ QR...",
+    "loaderProcessingUtility": "ĐANG XỬ LÝ TIỆN ÍCH...",
+    "loaderLoadingInterface": "ĐANG TẢI GIAO DIỆN...",
+    "loaderSubVaultConnect": "Đang kết nối kho mã Cloudflare D1 để xuất phần thưởng...",
+    "loaderSubWalletCheck": "Đang xác thực số dư ví và xuất mã từ kho bảo mật Cloudflare D1...",
+    "loaderSubReserveCode": "Đang tạm giữ mã an toàn trong kho cho đơn hàng của bạn...",
+    "loaderSubUtilityCheck": "Đang xác thực số dư và xuất mã dịch vụ từ kho bảo mật Cloudflare D1...",
+    "loaderSubLoadingData": "Đang tải dữ liệu...",
+    "walletNotConfigured": "Chưa cấu hình",
+    "walletBankAwaitingSetup": "Cổng ngân hàng đang chờ cấu hình",
+    "walletMemberDefault": "Thành viên",
+    "walletGuestDefault": "Khách",
+    "walletHeaderTitle": "Nạp Core & Lịch sử",
+    "walletAuto247": "Tự động 24/7",
+    "walletAccountLabel": "Tài khoản:",
+    "walletTabTopup": "Nạp tiền (VietQR)",
+    "walletTabHistory": "Lịch sử",
+    "walletAvailableBalance": "Số dư khả dụng",
+    "walletSampleAmounts": "Chọn nhanh mệnh giá:",
+    "walletMinLabel": "Tối thiểu:",
+    "walletBelowMinWarn": "Số tiền nạp tối thiểu là {min} VND",
+    "walletMinShort": "Tối thiểu {min} VND",
+    "walletScanOrTransfer": "Quét mã VietQR hoặc chuyển khoản ngân hàng:",
+    "walletFreeAmount": "Số tiền tùy chọn",
+    "walletQrAlt": "Mã VietQR nạp Core",
+    "walletEnterAmountLabel": "Số tiền:",
+    "walletEnterAmountPlaceholder": "Nhập số tiền",
+    "walletEnterAmountTitle": "Nhấn để nhập số tiền",
+    "walletClearAmountTitle": "Xóa số tiền",
+    "walletCopyAmountTitle": "Sao chép số tiền",
+    "walletTransferNoteLabel": "Nội dung CK:",
+    "walletCopyNoteTitle": "Sao chép nội dung chuyển khoản",
+    "walletCopiedShort": "Đã chép",
+    "walletCopyBtn": "Sao chép",
+    "walletAccountNumberLabel": "Số tài khoản:",
+    "walletCopyAccTitle": "Sao chép số tài khoản",
+    "walletBankLabel": "Ngân hàng:",
+    "walletExactMemoHint": "Giữ nguyên nội dung chuyển khoản để hệ thống cộng Core tự động trong 15 giây – 2 phút.",
+    "walletCloseAndWaitBtn": "Đóng & chờ hệ thống tự đối soát (15 giây – 2 phút)",
+    "walletVerifyingToastTitle": "Đang đối soát giao dịch của bạn",
+    "walletVerifyingToastDesc": "SePay sẽ tự động xác nhận và cộng Core trong 30 giây – 2 phút. Bạn có thể xem tại Lịch sử nạp bất kỳ lúc nào.",
+    "walletCopiedToastTitle": "Đã sao chép!",
+    "walletSuccessToastTitle": "Nạp Core thành công!",
+    "walletSuccessToastDesc": "Hệ thống đã tự động cộng +{amount} vào ví của bạn.",
+    "walletSuccessHeading": "NẠP TIỀN THÀNH CÔNG!",
+    "walletSuccessDesc": "SePay đã tự động xác thực giao dịch và cộng số dư vào ví của bạn.",
+    "walletReceivedCoreLabel": "Số Core đã cộng:",
+    "walletNewBalanceLabel": "Số dư khả dụng mới:",
+    "walletRecipientLabel": "Tài khoản nhận:",
+    "walletRecordedTimeLabel": "Thời gian ghi nhận:",
+    "walletConfirmContinueBtn": "Xác nhận & Tiếp tục mua sắm",
+    "walletTotalTopupsLabel": "Số lần nạp thành công",
+    "walletTimesUnit": "lần",
+    "walletTotalCoreLabel": "Tổng Core đã nạp",
+    "walletEmptyHistoryTitle": "Chưa có lịch sử nạp tiền",
+    "walletEmptyHistoryDesc": "Các giao dịch nạp qua VietQR SePay sẽ tự động lưu và hiển thị tại đây.",
+    "walletTopupNowBtn": "Nạp tiền ngay",
+    "walletTxListHeading": "Giao dịch ({count})",
+    "walletRefreshBtn": "Làm mới",
+    "walletSepayTxTitle": "Nạp Core qua SePay (VietQR)",
+    "walletTxCodePrefix": "Mã GD:",
+    "walletStatusSuccess": "Thành công",
+    "walletStatusProcessing": "Đang xử lý",
+    "walletBalanceAfterLabel": "Số dư sau nạp:",
+    "toastOpenVaultOrders": "Mở Lịch sử đơn hàng để xem đơn của bạn",
+    "toastOpenProfile": "Mở Hồ sơ cá nhân",
+    "toastOpenLuckyWheel": "Mở Vòng quay may mắn",
+    "shortcutAltFallback": "Lối tắt",
+    "newItemFallback": "Mục mới",
+    "clearSearchAria": "Xóa từ khóa tìm kiếm",
+    "savedWishlistAria": "Danh sách yêu thích",
+    "newsSectionDefaultTitle": "TIN TỨC & HƯỚNG DẪN MUA SẮM",
+    "newsViewAllFallback": "Xem tất cả tin tức",
+    "newsReadsUnit": "lượt xem",
+    "newsCatGaming": "Giải trí số",
+    "newsCatNews": "Tin tức",
+    "newsCatGamingNews": "Bản tin số",
+    "newsCatEvents": "Sự kiện",
+    "newsCatGuides": "Hướng dẫn",
+    "newsCatPromotions": "Khuyến mãi",
+    "emptyHomepageSections": "Hiện chưa có mục nào được bật hiển thị trên trang chủ.",
+    "upcomingPublisherFallback": "Đối tác phát hành",
+    "upcomingUnknownDate": "Chưa công bố lịch phát hành",
+    "upcomingStatusLaunched": "Đã ra mắt",
+    "upcomingStatusPending": "Chờ duyệt",
+    "upcomingStatusSoon": "Sắp ra mắt",
+    "upcomingExpectedGifts": "Ưu đãi dự kiến:",
+    "upcomingNoGiftsYet": "Chưa có ưu đãi dự kiến (đang cập nhật từ đối tác)",
+    "upcomingSubscribersCount": "{count} người theo dõi",
+    "upcomingAlertBtn": "Nhận thông báo",
+    "accountMemberTitle": "Thành viên {brand}",
+    "accountAdminBadge": "Quản trị viên",
+    "accountEmailFallback": "Tài khoản {brand}",
+    "accountProfileSecurityBtn": "Hồ sơ & Bảo mật",
+    "accountLoginRegisterBtn": "Đăng nhập / Đăng ký",
+    "accountWalletTitle": "Ví Core trên sàn",
+    "accountActualBalance": "Số dư thực tế",
+    "accountDeposit247Btn": "Nạp tiền 24/7",
+    "accountHistoryBtn": "Lịch sử",
+    "accountVaultOrdersTitle": "Lịch Sử Đơn Hàng",
+    "accountVaultOrdersDesc": "Theo dõi đơn hàng, mã bản quyền, tải tệp, vận đơn & bảo chứng 48h/168h",
+    "accountReadyBadge": "Sẵn sàng",
+    "accountMallOrdersBtn": "Đơn hàng của tôi",
+    "accountEventCodesBtn": "Quà & Ưu đãi",
+    "accountTrackedGamesTitle": "Danh mục đang theo dõi",
+    "accountTrackedGamesDesc": "Chống trùng lặp • Thông báo ưu đãi mới",
+    "accountGamesUnit": "mục",
+    "accountOpenTrackedBtn": "Mở danh sách theo dõi ({count})",
+    "accountSecurityTitle": "Bảo mật & Tuân thủ",
+    "accountSecurityDesc": "Bảo chứng giao dịch 48h/168h • Sàn thương mại xác thực",
+    "accountProtectedBadge": "Đã bảo vệ",
+    "accountTermsBtn": "Điều khoản",
+    "accountPrivacyBtn": "Bảo mật"
+  },
+  "supportCenter": {
+    "quickSteps": {
+      "01": {
+        "title": "Kiểm tra Gian hàng & Tồn kho thực",
+        "desc": "Xem Điểm uy tín người bán, nhãn đánh giá rủi ro và phản hồi từ người mua đã xác thực trước khi đặt hàng."
+      },
+      "02": {
+        "title": "Thanh toán an toàn qua kênh bảo vệ",
+        "desc": "Sử dụng Ví {coreUnitName} (bảo chứng 48h hàng số / 168h hàng vật lý) hoặc Cổng thanh toán trực tiếp đã xác thực của gian hàng."
+      },
+      "03": {
+        "title": "Nhận hàng tức thì & Luôn được bảo vệ",
+        "desc": "Nhận mã tự động 0 giây trong Lịch sử đơn hàng hoặc theo dõi vận đơn; giữ toàn bộ trao đổi và bằng chứng ngay trên sàn."
+      }
+    },
+    "categories": {
+      "buyers": {
+        "title": "Dành cho Người mua",
+        "subtitle": "Chọn gian hàng uy tín, nhận mã tự động 0 giây và cộng dồn mã giảm giá 2 tầng."
+      },
+      "sellers": {
+        "title": "Người bán & Mở gian hàng",
+        "subtitle": "Mở gian hàng, nạp kho mã tự động AUTO_VAULT, kiểm duyệt AI 2 lớp và công cụ tăng trưởng."
+      },
+      "orders_disputes": {
+        "title": "Đơn hàng, Vận chuyển & Khiếu nại",
+        "subtitle": "Cơ chế tạm giữ bảo chứng 48h/168h, theo dõi vận đơn và quy trình hoàn tiền tranh chấp."
+      },
+      "wallet_payments": {
+        "title": "Ví {coreUnitName}, Thanh toán & Rút tiền",
+        "subtitle": "Nạp tiền nhanh qua các cổng thanh toán hỗ trợ, đối soát tự động, rút tiền người bán và thu phí định kỳ."
+      },
+      "account_security": {
+        "title": "Tài khoản, Quyền riêng tư, An toàn & Khóa AI API",
+        "subtitle": "Bảo vệ tài khoản, quyền dữ liệu cá nhân, khóa AI API (wcg_ai_usr_*), báo cáo vi phạm và khiếu nại."
+      }
+    },
+    "faq": {
+      "buyer-safe-shop": {
+        "q": "Làm thế nào để kiểm tra độ uy tín của Người bán trước khi đặt mua?",
+        "a": "Mỗi trang sản phẩm và gian hàng đều hiển thị Điểm uy tín (0-100), đánh giá từ khách đã mua, tồn kho thực và mức cảnh báo rủi ro. Hãy ưu tiên gian hàng TRUSTED/DIAMOND và xem kỹ giá trọn gói cùng chính sách bảo hành trước khi thanh toán."
+      },
+      "buyer-receive-code": {
+        "q": "Tôi nhận mã số, key bản quyền hoặc tài khoản đã mua ở đâu?",
+        "a": "Với sản phẩm số giao tự động (AUTO_VAULT), dữ liệu được giải mã AES-256-GCM và hiển thị ngay sau 0 giây (không phí ship) tại mục \"Lịch sử đơn hàng\" ngay khi thanh toán xong. Với đơn giao thủ công, bạn theo dõi tiến độ và giữ mọi trao đổi trong Hộp thư trên sàn."
+      },
+      "buyer-voucher-stack": {
+        "q": "Cơ chế cộng dồn Mã giảm giá trên {brandName} hoạt động như thế nào?",
+        "a": "Sàn hỗ trợ áp dụng tối đa 2 tầng mã giảm giá trên cùng một đơn: một (1) Mã miễn phí vận chuyển kết hợp một (1) Mã giảm giá đơn hàng đủ điều kiện (Mã Sàn hoặc Mã Gian hàng), tính độc lập và không giảm dưới 0."
+      },
+      "buyer-direct-vs-escrow": {
+        "q": "Thanh toán bằng Ví {coreUnitName} khác gì với Cổng thanh toán trực tiếp của gian hàng?",
+        "a": "Đơn qua Ví {coreUnitName} được sàn tạm giữ bảo chứng (48h hàng số / 168h hàng vật lý). Cổng trực tiếp đã xác thực chuyển tiền thẳng cho Người bán qua ngân hàng/QR hoặc cổng hỗ trợ (0% phí sàn); Người bán trực tiếp xử lý hoàn tiền còn sàn kiểm tra bằng chứng và áp dụng chế tài Điểm uy tín nếu vi phạm."
+      },
+      "seller-open-store": {
+        "q": "Làm sao để mở gian hàng và đăng bán sản phẩm đầu tiên?",
+        "a": "Nhấn \"Kênh Người Bán\" (/seller), hoàn tất hồ sơ gian hàng và thông tin liên hệ, chọn loại sản phẩm Vật lý hoặc Sản phẩm số, nhập tiêu đề rõ ràng, giá trọn gói, tồn kho thực, hình ảnh sắc nét cùng điều khoản bảo hành rồi xuất bản."
+      },
+      "seller-ai-moderation": {
+        "q": "Vì sao sản phẩm mới đăng có thể tạm giữ chờ duyệt bởi hệ thống AI 2 lớp?",
+        "a": "Mọi tin đăng đều qua quy trình kiểm duyệt AI 2 lớp nhằm kiểm tra danh mục hàng cấm, tiêu chuẩn an toàn và hành vi dẫn khách giao dịch ngoài sàn (số điện thoại, ứng dụng chat ngoài). Nội dung minh bạch, tồn kho thực và không gắn link thanh toán ngoài sẽ được duyệt nhanh; tin tạm giữ luôn có thông báo lý do rõ ràng và quyền khiếu nại xét duyệt thủ công."
+      },
+      "seller-autovault-direct": {
+        "q": "Làm sao nạp kho mã số AUTO_VAULT và bật Cổng thanh toán trực tiếp 0% phí?",
+        "a": "Trong Kênh Người Bán (/seller), mở mục Kho mã tự động để tải mã số (tự động mã hóa AES-256-GCM và đồng bộ tồn kho thực). Để nhận tiền trực tiếp 0% phí sàn, cấu hình cổng thanh toán hoặc webhook QR ngân hàng trong mục Cổng thanh toán của gian hàng."
+      },
+      "seller-affiliate-vouchers": {
+        "q": "Tính năng Bán chéo liên shop (Affiliate) và Mã giảm giá shop hoạt động ra sao?",
+        "a": "Bán chéo liên shop cho phép gian hàng đủ điều kiện phân phối lại sản phẩm từ đối tác với trần chênh giá tối đa 500% và cơ chế tự tạm dừng khi lỗ giá. Bạn cũng có thể tạo Mã giảm giá riêng trong Kênh Người Bán để chạy khuyến mãi minh bạch."
+      },
+      "order-escrow-window": {
+        "q": "Thời gian bảo chứng 48 giờ và 168 giờ bắt đầu tính từ lúc nào?",
+        "a": "Với sản phẩm số, khung bảo chứng 48 giờ (có thể cấu hình 24-72h theo gói bảo hành) bắt đầu ngay khi mã được giao vào Lịch sử đơn hàng. Với hàng vật lý, khung 168 giờ (7 ngày) tính từ lúc đơn vị vận chuyển xác nhận giao thành công. Tiền đơn hàng được khóa an toàn suốt thời gian này."
+      },
+      "order-shipping-tracking": {
+        "q": "Tôi theo dõi vận đơn hàng vật lý từ các đối tác vận chuyển ở đâu?",
+        "a": "Mở mục Lịch sử đơn hàng trong trang Tài khoản để xem mã vận đơn và các mốc hành trình cập nhật tự động theo thời gian thực qua webhook từ các đối tác giao vận hỗ trợ."
+      },
+      "order-video-proof": {
+        "q": "Tôi cần chuẩn bị bằng chứng gì nếu đơn hàng lỗi hoặc không đúng mô tả?",
+        "a": "Quay video liền mạch không cắt ghép: quay đủ 6 mặt kiện hàng, tem vận đơn và quá trình mở hộp với hàng vật lý; hoặc quay toàn màn hình từ lúc mở Lịch sử đơn hàng đến khi đăng nhập/kích hoạt lần đầu (rõ đồng hồ hệ thống và thông báo lỗi) với sản phẩm số."
+      },
+      "order-open-dispute": {
+        "q": "Khi nào nên mở khiếu nại và thời gian hoàn tiền mất bao lâu?",
+        "a": "Hãy mở khiếu nại trong khung bảo chứng 48h/168h nếu không nhận được hàng, mã lỗi hoặc không thỏa thuận được qua khung chat đơn hàng. Hệ thống lập tức đóng băng giải ngân để quản trị viên thẩm định và trả thông báo lý do rõ ràng; khiếu nại hợp lệ được hoàn 100% về Ví {coreUnitName}, kèm quyền kháng cáo nội bộ hoặc giải quyết tranh chấp độc lập."
+      },
+      "wallet-topup": {
+        "q": "Nạp tiền vào Ví {coreUnitName} qua QR/ngân hàng mất bao lâu để nhận số dư?",
+        "a": "Hệ thống đối soát tự động 24/7 trên các cổng thanh toán và kênh chuyển khoản QR hỗ trợ. Chuyển đúng số tiền và đúng mã nội dung hiển thị trên màn hình nạp để cộng số dư sau vài giây (0-30s). Nếu quên ghi nội dung, hãy nhắn Hỗ trợ trực tuyến kèm biên lai."
+      },
+      "wallet-seller-payout": {
+        "q": "Quy trình rút tiền của Người bán và ngưỡng kiểm duyệt bảo mật ra sao?",
+        "a": "Khi tiền đơn hết thời gian bảo chứng chuyển sang số dư khả dụng, Người bán gửi yêu cầu rút về tài khoản nhận tiền đã xác thực. Các lệnh rút từ 500 {coreUnitName} trở lên sẽ qua bước kiểm duyệt an toàn và phòng chống rửa tiền trước khi chi trả."
+      },
+      "wallet-daily-billing": {
+        "q": "Điều kiện để sử dụng thanh toán định kỳ / trả sau theo ngày là gì?",
+        "a": "Hình thức trả sau theo ngày (POSTPAID_DAILY) yêu cầu Điểm uy tín người mua tối thiểu 60. Hệ thống tự gửi nhắc gia hạn trước khi hết chu kỳ qua thông báo trên web, hộp thư sàn, bot thông báo đã liên kết và Webhook ký HMAC."
+      },
+      "sec-keep-safe": {
+        "q": "Làm sao bảo vệ tài khoản, thực hiện quyền riêng tư và tránh lừa đảo ngoài sàn?",
+        "a": "Sử dụng mật khẩu mạnh duy nhất, bảo mật email, tuyệt đối không chia sẻ token/OTP và từ chối mọi lời mời chuyển khoản riêng qua ứng dụng nhắn tin ngoài sàn. Để thực hiện quyền dữ liệu cá nhân (truy cập, chỉnh sửa, xuất dữ liệu chuẩn máy đọc, xóa dữ liệu sau khi tất toán đơn/số dư, tùy chọn từ chối hoặc tín hiệu GPC/DNT), gửi yêu cầu xác thực qua Chat Hỗ trợ hoặc email Quyền riêng tư để nhận phản hồi trong 03 ngày làm việc."
+      },
+      "sec-ai-api-keys": {
+        "q": "Khóa AI API cá nhân (wcg_ai_usr_*) có những cơ chế bảo vệ nào?",
+        "a": "Khóa AI cá nhân mặc định tắt quyền chi tiêu ví, chỉ lưu mã băm SHA-256 trên máy chủ, giới hạn thiết bị linh hoạt (mặc định 1 thiết bị, chủ khóa tự chỉnh) và tối đa 600 lượt/phút. Bật quyền chi tiêu ví bắt buộc thao tác trên phiên web đã đăng nhập kèm hạn mức chi theo ngày, và có thể thu hồi bằng 1 chạm."
+      },
+      "sec-scam-risk-appeal": {
+        "q": "Làm sao báo cáo nội dung vi phạm hoặc khiếu nại cảnh báo rủi ro/kiểm duyệt?",
+        "a": "Để gửi báo cáo vi phạm (hàng cấm, mất an toàn, xâm phạm quyền sở hữu trí tuệ, tin nhắn/đánh giá lạm dụng) hoặc khiếu nại cờ rủi ro/quyết định kiểm duyệt tự động, mở \"Chat Hỗ trợ trực tuyến\" kèm mã sản phẩm/hội thoại và bằng chứng. Người dùng được nhận Thông báo lý do bằng văn bản, xét duyệt lại độc lập bởi nhân sự (cờ gỡ bỏ ghi nhận EXPIRE và tính lại điểm ngay lập tức) cùng kênh giải quyết tranh chấp độc lập."
+      }
+    }
+  },
+  "utilitiesCat": {
+    "account": "Tài khoản Premium",
+    "key": "Key Bản Quyền",
+    "tool": "Công cụ & Tự động hóa",
+    "service": "Dịch vụ số / VPS",
+    "cloud-phone": "Cloud Phone"
+  },
+  "storefrontPolish": {
+    "heroPanelBadge": "HỆ SINH THÁI BẢO CHỨNG",
+    "heroPanelStat1Value": "0 giây",
+    "heroPanelStat1Label": "Giao mã tự động",
+    "heroPanelStat2Value": "0% phí",
+    "heroPanelStat2Label": "Cổng QR trực tiếp",
+    "heroPanelStat3Value": "48h/168h",
+    "heroPanelStat3Label": "Bảo vệ giao dịch",
+    "storeCatalogBadge": "KỆ HÀNG ĐA NGÀNH",
+    "storeCatalogTitle": "Cửa Hàng Đa Ngành",
+    "storeCatalogDesc": "Lọc theo danh mục số, quốc gia thanh toán và tìm kiếm sản phẩm giao tự động 0 giây.",
+    "emptyActionBrowse": "Khám phá kệ hàng"
   }
 }

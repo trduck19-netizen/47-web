@@ -31,19 +31,9 @@ import {
   getStorefrontLangPrefix,
   normalizeStorefrontLang,
   pickBilingualRecordField,
-  type StorefrontActiveLang,
 } from '../../i18n/storefrontMultilangText';
-
-const LEGAL_LANG_MAP: Record<StorefrontActiveLang, LegalLang> = {
-  vi: 'vi',
-  en: 'en',
-  zh: 'en',
-  th: 'en',
-  lo: 'en',
-  ru: 'en',
-};
 import { dispatchOpenChatIntent } from '../../hooks/useAdaptiveMessaging';
-import type { LegalBrandVars, LegalCmsOverride, LegalLang } from '../../data/legalTypes';
+import type { LegalBrandVars, LegalCmsOverride } from '../../data/legalTypes';
 import {
   buildSupportCenterBundle,
   toSafeYoutubeEmbedUrl,
@@ -94,9 +84,9 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   onNavigatePolicy,
   onShowToast,
 }) => {
-  const { t, language } = useLanguage();
+  const { t, language, isLocaleReady } = useLanguage();
   const { brand } = useBrand();
-  const lang: LegalLang = LEGAL_LANG_MAP[normalizeStorefrontLang(language)];
+  const activeStorefrontLang = normalizeStorefrontLang(language);
   const langPrefix = getStorefrontLangPrefix(language);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -135,8 +125,8 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   }, [brand]);
 
   const bundle = useMemo(
-    () => buildSupportCenterBundle(lang, brandVars),
-    [lang, brandVars]
+    () => buildSupportCenterBundle(activeStorefrontLang, brandVars),
+    [activeStorefrontLang, brandVars, isLocaleReady]
   );
 
   const normalizedQuery = useMemo(() => normalizeSearch(searchQuery), [searchQuery]);

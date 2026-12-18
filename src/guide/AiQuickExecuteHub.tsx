@@ -154,11 +154,11 @@ export const AiQuickExecuteHub: React.FC<AiQuickExecuteHubProps> = () => {
       `- OpenAPI 3.1 Schemas: ${STOREFRONT_CANONICAL_ORIGIN}/openapi/buyer.json | ${STOREFRONT_CANONICAL_ORIGIN}/openapi/seller.json`,
       '',
       '2. MCP JSON-RPC 2.0 ENDPOINTS & AUTH HEADERS (use placeholders until user supplies real keys):',
-      `- Buyer MCP (16 tools): POST ${STOREFRONT_CANONICAL_ORIGIN}/api/mcp/buyer`,
+      `- Buyer MCP (${AI_BUYER_MCP_TOOLS.length} tools): POST ${STOREFRONT_CANONICAL_ORIGIN}/api/mcp/buyer`,
       '  Headers: X-User-AI-Key: wcg_ai_usr_CHANGE_ME | X-Device-Id: <stable-device-id>',
       `- Per-Shop Scoped Buyer MCP: POST ${STOREFRONT_CANONICAL_ORIGIN}/api/mcp/stores/{slug}`,
       '  Headers: X-User-AI-Key: wcg_ai_usr_CHANGE_ME | X-Device-Id: <stable-device-id>',
-      `- Seller MCP (18 tools): POST ${STOREFRONT_CANONICAL_ORIGIN}/api/mcp/seller`,
+      `- Seller MCP (${AI_SELLER_MCP_TOOLS.length} tools): POST ${STOREFRONT_CANONICAL_ORIGIN}/api/mcp/seller`,
       '  Headers: X-Store-Key: wcg_sk_CHANGE_ME | X-Device-Id: <stable-device-id>',
       '- Safe Dry-Run Header: X-Mall-Mode: sandbox (zero production D1 writes, synthetic sbx_* IDs)',
       '',
@@ -384,33 +384,33 @@ export const AiQuickExecuteHub: React.FC<AiQuickExecuteHubProps> = () => {
         {statusMessage}
       </span>
 
-      {/* 1. HERO + MASTER AI PROMPT */}
+      {/* 1. HERO + MASTER AI PROMPT (Dedicated Light & Dark surface parity) */}
       <section
         id="ai-hero"
-        className="scroll-mt-20 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 text-white border border-indigo-500/30 p-5 sm:p-7 shadow-lg space-y-5 min-w-0"
+        className="scroll-mt-20 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50 text-slate-900 border border-indigo-200/80 dark:from-slate-900 dark:via-indigo-950 dark:to-violet-950 dark:text-white dark:border-indigo-500/30 p-5 sm:p-7 shadow-lg space-y-5 min-w-0"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/25 border border-violet-400/40 text-[11px] font-bold tracking-wide text-violet-100">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-100 border border-indigo-200 text-indigo-800 dark:bg-violet-500/25 dark:border-violet-400/40 dark:text-violet-100 text-[11px] font-bold tracking-wide">
+            <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
             <span>{t('guidePortal.aiHub.badge')}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-mono font-semibold text-emerald-200">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/20 dark:border-emerald-400/35 dark:text-emerald-200 text-[11px] font-mono font-semibold">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>X-Mall-Mode: sandbox</span>
           </span>
         </div>
 
         <div className="space-y-2 max-w-3xl">
-          <h1 className="m-0 text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words">
+          <h1 className="m-0 text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight break-words text-slate-900 dark:text-white">
             {t('guidePortal.aiHub.title')}
           </h1>
-          <p className="m-0 text-xs sm:text-sm text-indigo-100/90 leading-relaxed break-words">
+          <p className="m-0 text-xs sm:text-sm text-slate-600 dark:text-indigo-100/90 leading-relaxed break-words">
             {t('guidePortal.aiHub.subtitle')}
           </p>
         </div>
 
         {/* 1-Click Master Prompt Box */}
-        <div className="rounded-xl bg-black/35 border border-white/15 p-3.5 sm:p-4 space-y-3 min-w-0">
+        <div className="rounded-xl bg-slate-900 text-slate-100 dark:bg-black/35 border border-slate-800 dark:border-white/15 p-3.5 sm:p-4 space-y-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-200 min-w-0">
               <Bot className="w-4 h-4 shrink-0" aria-hidden="true" />

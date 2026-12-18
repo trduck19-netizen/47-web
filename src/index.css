@@ -317,6 +317,10 @@ dialog::backdrop {
   padding-right: max(0.25rem, env(safe-area-inset-right, 0px));
 }
 
+body[data-hide-mobile-bottom-nav="true"] .mall-mobile-bottom-nav {
+  display: none !important;
+}
+
 @media (max-width: 639px) {
   html {
     scroll-padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));

@@ -31,11 +31,13 @@ import { useLanguage } from '../../context/LanguageContext';
 interface PlatformSolutionsViewProps {
   onNavigateBack?: () => void;
   onOpenStoreDemo?: (industry?: string) => void;
+  embedded?: boolean;
 }
 
 export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   onNavigateBack,
   onOpenStoreDemo,
+  embedded = false,
 }) => {
   const { t, formatCurrency } = useLanguage();
 
@@ -224,8 +226,9 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 selection:bg-amber-500 selection:text-neutral-950">
-      {/* Top Header Navigation */}
+    <div className={`${embedded ? '' : 'min-h-screen '}bg-neutral-950 text-neutral-100 selection:bg-amber-500 selection:text-neutral-950`}>
+      {/* Top Header Navigation (omitted when embedded inside Storefront shell to prevent double navbar & duplicate LanguageSelector) */}
+      {!embedded && (
       <header className="sticky top-0 z-50 border-b !border-neutral-800 !bg-neutral-950/90 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -277,6 +280,7 @@ export const PlatformSolutionsView: React.FC<PlatformSolutionsViewProps> = ({
           </div>
         </div>
       </header>
+      )}
 
       {/* Hero Section */}
       <section className="relative overflow-hidden pt-12 pb-20 border-b border-neutral-900">

@@ -584,7 +584,7 @@ export const GuidePortalApp: React.FC = () => {
                   <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${tone.iconBg}`}>
                     {renderCatalogIcon(track.iconName, 'w-3 h-3')}
                   </span>
-                  <span className="truncate">{t(`guidePortal.tracks.${track.id}.title`)}</span>
+                  <span className="line-clamp-2 leading-snug text-left">{t(`guidePortal.tracks.${track.id}.title`)}</span>
                 </span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 shrink-0 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
@@ -618,7 +618,7 @@ export const GuidePortalApp: React.FC = () => {
                           <span className="font-mono text-[10px] font-bold text-slate-400 dark:text-slate-500 shrink-0 w-4">
                             {String(art.order).padStart(2, '0')}
                           </span>
-                          <span className="truncate flex-1 min-w-0">{artTitle}</span>
+                          <span className="line-clamp-2 leading-snug flex-1 min-w-0 break-words">{artTitle}</span>
                         </a>
                       </li>
                     );

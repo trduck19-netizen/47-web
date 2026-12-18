@@ -535,7 +535,7 @@
       "passwordPlaceholder": "Nhập mật khẩu quản trị viên",
       "rememberSession": "Ghi nhớ phiên đăng nhập này",
       "submitButton": "Xác thực & Mở Bảng Điều Khiển",
-      "backToClient": "Quay về trang web khách ({brandName})",
+      "backToClient": "← Về Trang Chủ",
       "errEnterUser": "Vui lòng nhập tên đăng nhập quản trị.",
       "errEnterPass": "Vui lòng nhập mật khẩu quản trị viên.",
       "errNoAccess": "Tài khoản này không có quyền truy cập bảng Quản Trị.",
@@ -2797,12 +2797,12 @@
       "loginOrRegisterCta": "Đăng Nhập / Đăng Ký Mở Shop Ngay",
       "sharedAccountHint": "Dùng chung 1 tài khoản & Ví {coreUnit} với Sàn Mua Sắm",
       "sharedAccountHintNoWallet": "Dùng chung 1 tài khoản với Sàn Mua Sắm",
-      "benefitSepayTitle": "Cổng VietQR SePay Riêng — Phí {fee}%",
-      "benefitSepayDesc": "Khách quét VietQR chuyển tiền trực tiếp vào STK ngân hàng của bạn, tự động đối soát Webhook & giao mã 24/7.",
-      "benefitAffiliateTitle": "Bán Chéo Liên Shop Tự Động (Affiliate)",
-      "benefitAffiliateDesc": "Kết nối nguồn hàng từ các nhà cung cấp uy tín trên sàn, tự đồng bộ tồn kho & chia lợi nhuận minh bạch từng đơn.",
-      "benefitInstantTitle": "Đa Ngành Hàng, 10 Ảnh/SP & Vận Đơn Chuẩn Sàn",
-      "benefitInstantDesc": "Đăng mọi mặt hàng vật lý (vận chuyển bưu chính tích hợp), dịch vụ theo yêu cầu hoặc sản phẩm số tự động — tối đa 10 ảnh sắc nét mỗi sản phẩm."
+      "benefitSepayTitle": "Cổng QR trực tiếp — Phí {fee}%",
+      "benefitSepayDesc": "Khách thanh toán thẳng về tài khoản của bạn qua VietQR hoặc cổng quốc tế, tự động đối soát 24/7.",
+      "benefitAffiliateTitle": "Bán chéo liên shop tự động",
+      "benefitAffiliateDesc": "Lấy nguồn hàng từ các gian hàng đối tác xác thực, tự động đồng bộ tồn kho và chia hoa hồng minh bạch.",
+      "benefitInstantTitle": "Đa ngành hàng & Giao tự động 0s",
+      "benefitInstantDesc": "Đăng bán sản phẩm số, key bản quyền, dịch vụ hoặc hàng vật lý kèm tối đa 10 ảnh sắc nét mỗi sản phẩm."
     },
     "adminTheme": {
       "sectionTitle": "Tùy Chỉnh Giao Diện Cổng Người Bán (/seller)",

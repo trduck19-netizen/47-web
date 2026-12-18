@@ -1469,6 +1469,16 @@
     "topbar": {
       "guideLink": "Guide",
       "guideLinkAria": "Open Seller Guide & AI MCP documentation in a new tab"
+    },
+    "landingSteps": {
+      "title": "3 steps to launch your shop in 2 minutes",
+      "subtitle": "Start selling digital products, license keys, or multi-category items with zero setup fee.",
+      "step1Title": "1. Create your free shop",
+      "step1Desc": "Sign in with your platform account, choose your store name, and set clear warranty terms.",
+      "step2Title": "2. List items & load 0s vault",
+      "step2Desc": "Publish listings with up to 10 crisp photos or upload encrypted AES-256-GCM instant stock.",
+      "step3Title": "3. Connect 0% direct QR payout",
+      "step3Desc": "Enable direct QR / international rails with 0% platform fee plus Telegram & Discord sales bots."
     }
   }
 }

@@ -1043,10 +1043,67 @@ export const STOREFRONT_TEXT = {
 
 export type StorefrontTextKey = keyof typeof STOREFRONT_TEXT;
 
+const RUNTIME_STOREFRONT_PACK_TEXTS: Partial<Record<StorefrontActiveLang, Record<string, string>>> = {};
+
+export function registerStorefrontPackTexts(
+  language: string | undefined | null,
+  texts: Record<string, string> | undefined | null
+): void {
+  if (!texts || typeof texts !== 'object') return;
+  const lang = normalizeStorefrontLang(language);
+  RUNTIME_STOREFRONT_PACK_TEXTS[lang] = {
+    ...(RUNTIME_STOREFRONT_PACK_TEXTS[lang] || {}),
+    ...texts,
+  };
+}
+
+function loadStorefrontPackSyncInNode(lang: StorefrontActiveLang): Record<string, string> | undefined {
+  if (RUNTIME_STOREFRONT_PACK_TEXTS[lang]) return RUNTIME_STOREFRONT_PACK_TEXTS[lang];
+  const nodeProc = (globalThis as any).process;
+  if (!nodeProc || !nodeProc.versions?.node || typeof nodeProc.getBuiltinModule !== 'function') {
+    return undefined;
+  }
+  try {
+    const nodeFs = nodeProc.getBuiltinModule('node:fs');
+    const nodePath = nodeProc.getBuiltinModule('node:path');
+    const nodeUrl = nodeProc.getBuiltinModule('node:url');
+    if (!nodeFs || !nodePath || !nodeUrl) return undefined;
+    const pPath = nodePath.resolve(
+      nodePath.dirname(nodeUrl.fileURLToPath(import.meta.url)),
+      '..',
+      'locales',
+      'packs',
+      `storefront-${lang}.json`
+    );
+    if (nodeFs.existsSync(pPath)) {
+      const parsed = JSON.parse(nodeFs.readFileSync(pPath, 'utf8'));
+      if (parsed?.storefrontText && typeof parsed.storefrontText === 'object') {
+        registerStorefrontPackTexts(lang, parsed.storefrontText);
+        return RUNTIME_STOREFRONT_PACK_TEXTS[lang];
+      }
+    }
+  } catch {
+    // Ignore non-Node / sandboxed runtimes
+  }
+  return undefined;
+}
+
 export function st(
   language: string | undefined | null,
   key: StorefrontTextKey,
   params?: Record<string, string | number>
 ): string {
+  const lang = normalizeStorefrontLang(language);
+  const packMap = RUNTIME_STOREFRONT_PACK_TEXTS[lang] || loadStorefrontPackSyncInNode(lang);
+  const packOverride = packMap?.[key];
+  if (typeof packOverride === 'string' && packOverride.length > 0) {
+    let template = packOverride;
+    if (params && template.includes('{')) {
+      template = template.replace(/\{(\w+)\}/g, (match, pKey) =>
+        params[pKey] !== undefined ? String(params[pKey]) : match
+      );
+    }
+    return template;
+  }
   return pickStorefrontText(language, STOREFRONT_TEXT[key], params);
 }

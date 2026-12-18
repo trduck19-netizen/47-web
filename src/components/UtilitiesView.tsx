@@ -43,6 +43,7 @@ import { EventCountdownBadge } from './countdown/EventCountdownBadge';
 import { eventSchedulerService } from '../services/eventSchedulerService';
 import { templateService } from '../services/templateService';
 import { useBrand } from '../context/BrandContext';
+import { SubAppHeroHeader } from './common/SubAppHeroHeader';
 import { useLanguage } from '../context/LanguageContext';
 import { pickCmsLocaleOverride } from '../i18n/storefrontMultilangText';
 
@@ -490,9 +491,12 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
       else if (cat.id === 'tool') IconComponent = Wrench;
       else if (cat.id === 'service') IconComponent = Server;
       else if (cat.id === 'cloud-phone') IconComponent = Smartphone;
+      const sysKey = `utilitiesCat.${cat.id}`;
+      const localized = cat.isSystem || cat.id === 'cloud-phone' ? t(sysKey) : '';
+      const resolvedLabel = localized && localized !== sysKey ? localized : cat.label;
       return {
         id: cat.id,
-        label: cat.label,
+        label: resolvedLabel,
         icon: IconComponent,
         rawIcon: cat.icon || '',
       };
@@ -501,23 +505,14 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-4 sm:space-y-6 animate-fade-in">
-      {/* Header Banner */}
-      <div className="relative p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-60 h-60 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
-          <div className="space-y-1 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[11px] sm:text-xs font-semibold border border-teal-200 dark:border-teal-500/30">
-              <Wrench className="w-3 sm:w-3.5 h-3 sm:h-3.5" />
-              <span>{pickCmsLocaleOverride(language, cmsIntro?.extraData?.badge) || t('sfViewsExt.util_bannerBadge')}</span>
-            </div>
-            <h1 className="font-display font-extrabold text-base sm:text-3xl text-slate-900 dark:text-white">
-              {pickCmsLocaleOverride(language, cmsIntro?.title) || t('sfViewsExt.util_bannerTitle')}
-            </h1>
-            <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-2 sm:line-clamp-none">
-              {pickCmsLocaleOverride(language, cmsIntro?.content) || t('sfViewsExt.util_bannerDesc')}
-            </p>
-          </div>
-
+      {/* Unified Sub-App Hero Header */}
+      <SubAppHeroHeader
+        accent="teal"
+        badgeIcon={<Wrench className="w-3 sm:w-3.5 h-3 sm:h-3.5" />}
+        badgeText={pickCmsLocaleOverride(language, cmsIntro?.extraData?.badge) || t('sfViewsExt.util_bannerBadge')}
+        title={pickCmsLocaleOverride(language, cmsIntro?.title) || t('sfViewsExt.util_bannerTitle')}
+        subtitle={pickCmsLocaleOverride(language, cmsIntro?.content) || t('sfViewsExt.util_bannerDesc')}
+        actions={
           <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl shrink-0">
             <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <div>
@@ -529,8 +524,8 @@ export const UtilitiesView: React.FC<UtilitiesViewProps> = ({
               </span>
             </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {/* Tab Switcher: Utilities Catalog vs Lucky Spin */}
       <div className="flex items-center gap-1.5 sm:gap-2 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl bg-muted/70 border border-border shrink-0 w-fit">

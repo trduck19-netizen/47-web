@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { SubAppHeroHeader } from '../common/SubAppHeroHeader';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 import { formatPeerVnd } from './PeerOfferChatCard';
 import { sanitizeImageUrl } from '../../utils/safeImageUrl';
@@ -645,24 +646,19 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
 
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4">
-      {/* Header Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white p-4 sm:p-5 shadow-md">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">
-              <Handshake className="w-3.5 h-3.5" />
-              <span>{t('peerMarket.navBadge')}</span>
-            </div>
-            <h1 className="text-lg sm:text-xl font-extrabold">{t('peerMarket.title')}</h1>
-            <p className="text-xs sm:text-sm text-emerald-50 max-w-3xl leading-relaxed">
-              {t('peerMarket.subtitle')}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
+      {/* Unified Sub-App Hero Header */}
+      <SubAppHeroHeader
+        accent="emerald"
+        badgeIcon={<Handshake className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+        badgeText={t('peerMarket.navBadge')}
+        title={t('peerMarket.title')}
+        subtitle={t('peerMarket.subtitle')}
+        actions={
+          <>
             <button
               type="button"
               onClick={refreshAll}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>{t('peerMarket.refreshBtn')}</span>
@@ -671,19 +667,21 @@ export const PeerMarketView: React.FC<PeerMarketViewProps> = ({
               <button
                 type="button"
                 onClick={() => openCreateFormModal()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 text-xs font-extrabold shadow-sm transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{t('peerMarket.createListingBtn')}</span>
               </button>
             )}
-          </div>
-        </div>
-        <div className="mt-3 px-3 py-2 rounded-xl bg-black/15 text-[11px] sm:text-xs text-emerald-50 flex items-start gap-2">
-          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{t('peerMarket.zeroFeeBanner')}</span>
-        </div>
-      </div>
+          </>
+        }
+        footnote={
+          <>
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+            <span>{t('peerMarket.zeroFeeBanner')}</span>
+          </>
+        }
+      />
 
       {/* Pilot Paused Banner */}
       {createPaused && (

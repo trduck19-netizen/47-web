@@ -704,6 +704,11 @@
 }
 
 @media (max-width: 720px) {
+  .cinematic-auth-video,
+  .cinematic-auth-poster {
+    object-position: 50% 42%;
+  }
+
   .cinematic-auth-scrim {
     background: linear-gradient(
       180deg,

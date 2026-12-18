@@ -535,7 +535,7 @@
       "passwordPlaceholder": "输入管理员密码",
       "rememberSession": "记住此登录会话",
       "submitButton": "身份验证和访问控制台",
-      "backToClient": "返回客户端存储 ({brandName})",
+      "backToClient": "← 返回商城",
       "errEnterUser": "请输入您的管理员用户名。",
       "errEnterPass": "请输入您的管理员密码。",
       "errNoAccess": "该帐户没有管理员权限。",
@@ -2797,12 +2797,12 @@
       "loginOrRegisterCta": "立即登录/注册您的商店",
       "sharedAccountHint": "使用与市场相同的帐户和 {coreUnit} 钱包",
       "sharedAccountHintNoWallet": "与商城共用同一账号",
-      "benefitSepayTitle": "直接 SePay VietQR 网关 — {fee}% 费用",
-      "benefitSepayDesc": "买家通过 VietQR 直接付款至您自己的银行帐户，并使用自动 SePay webhook 对账和 24/7 履行。",
-      "benefitAffiliateTitle": "自动化店间联盟转售",
-      "benefitAffiliateDesc": "从经过验证的平台供应商处采购产品，并具有自动库存同步和透明的三向分割付款功能。",
-      "benefitInstantTitle": "所有类别，10 张照片/商品和智能配送",
-      "benefitInstantDesc": "上架实物包裹（支持物流对接）、定制服务或即时数字商品 — 每件商品最多 10 张高清 WebP 图片。"
+      "benefitSepayTitle": "直收 QR 通道 — {fee}% 佣金",
+      "benefitSepayDesc": "买家通过 VietQR 或国际通道直接付款至您的账户，支持 24/7 自动对账发货。",
+      "benefitAffiliateTitle": "跨店自动分销联盟",
+      "benefitAffiliateDesc": "对接认证合作店铺货源，实时同步库存并自动透明分账。",
+      "benefitInstantTitle": "全品类上架与 0 秒自动发卡",
+      "benefitInstantDesc": "支持数字卡密、订阅服务或实物商品，每件商品可上传多达 10 张高清展示图。"
     },
     "adminTheme": {
       "sectionTitle": "卖家门户外观和横幅（/seller）",

@@ -138,7 +138,7 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   if (path === '/peer-market' || path.startsWith('/peer-market/') || hash === '#peer-market' || hash.startsWith('#/peer-market')) return 'peer-market';
   if (hash.includes('gian-hang') || path.startsWith('/gian-hang/')) return 'store-detail';
   if (hash.includes('giveaways') || hash.includes('gw=') || hash.includes('giveaway=') || path === '/giveaways' || path.startsWith('/giveaways/') || path === '/giveaway' || path.startsWith('/giveaway/')) return 'giveaways';
-  if (hash.includes('store') || hash.includes('product=') || hash.includes('prod=') || path === '/store' || path.startsWith('/store/')) return 'store';
+  if (hash.includes('store') || hash.includes('cua-hang') || hash.includes('product=') || hash.includes('prod=') || path === '/store' || path.startsWith('/store/') || path === '/cua-hang' || path.startsWith('/cua-hang/')) return 'store';
   if (hash.includes('utilities') || hash.includes('tien-ich') || hash.includes('utility=') || hash.includes('ut=') || path === '/utilities' || path.startsWith('/utilities/') || path === '/tien-ich' || path.startsWith('/tien-ich/')) return 'utilities';
   if (hash.includes('missions') || hash.includes('nhiem-vu') || path === '/missions' || path.startsWith('/missions/') || path === '/nhiem-vu' || path.startsWith('/nhiem-vu/')) return 'missions';
   if (hash.includes('telegram') || path === '/telegram' || path.startsWith('/telegram/')) return 'telegram';

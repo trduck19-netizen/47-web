@@ -11,7 +11,7 @@ import {
   ShoppingBag, Package, User, 
   Layers, Clock, Send,
   Store, FileText, ArrowUpDown, 
-  Bookmark, Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
+  Wallet, Settings, Lock, Heart, Truck, MapPin, Star, Sun, Moon, MessageSquare, Zap, Handshake, Gamepad2, KeyRound, ExternalLink, X,
   Bot, Code2, FileSpreadsheet, Palette, BookOpen, TicketPercent, Crown, RotateCcw, Copy, Check, ArrowUpRight, ClipboardList
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -43,6 +43,7 @@ import { PublicStoreView } from '../seller/PublicStoreView';
 import { MissionsView } from '../MissionsView';
 import { TelegramView } from '../TelegramView';
 import { PlatformSolutionsView } from '../showcase/PlatformSolutionsView';
+import { SubAppHeroHeader } from '../common/SubAppHeroHeader';
 import { LanguageSelector } from '../LanguageSelector';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -309,7 +310,7 @@ export const THEME_ACCENTS: Record<string, {
 };
 
 export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
-  allGames = [],
+  allGames: _allGames = [],
   storeProducts = [],
   controlledSubView,
   controlledStoreCategory,
@@ -343,7 +344,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   onOpenEmailModal,
   onOpenReceivedCodes,
   onOpenProfile,
-  onOpenBookmarks,
+  onOpenBookmarks: _onOpenBookmarks,
   currentUser,
   onShowToast,
   onUpdateUser,
@@ -671,22 +672,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
       }, 120);
     }
   };
-  // Bookmarked games sync from dataService (deduplicated by ID/Slug)
-  const [bookmarkedGamesList, setBookmarkedGamesList] = useState<GameItem[]>([]);
-  const syncBookmarks = () => {
-    const bmarks = dataService.getBookmarks();
-    if (bmarks && bmarks.length > 0) {
-      const set = new Set(bmarks.map((b) => b.toLowerCase()));
-      setBookmarkedGamesList(allGames.filter((g) => set.has(g.id?.toLowerCase()) || set.has(g.slug?.toLowerCase())));
-    } else {
-      setBookmarkedGamesList([]);
-    }
-  };
-
-  useEffect(() => {
-    syncBookmarks();
-  }, [allGames, subView]);
-
   // White-Label Customizable Shop Brand from BrandContext SSOT
   const { brand: activeBrand, platformWalletEnabled } = useBrand();
   const shopBrand = useMemo(() => {
@@ -1794,9 +1779,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           <>
             {/* 3.1. HERO BANNER GRID (2/3 + 1/3) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-stretch">
-              {/* Main Hero Banner - Dynamic 3-Slide Carousel */}
+              {/* Main Hero Banner - Dynamic 3-Slide Carousel (Harmonized Emerald/Teal Brand + Warm Amber CTA + Desktop Trust Metrics Panel) */}
               <div 
-                className="md:col-span-2 rounded-xl bg-gradient-to-r from-[#ee4d2d] via-[#f53d2d] to-[#ff7337] text-white p-3 sm:p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] sm:min-h-[184px] shadow-sm group"
+                className="md:col-span-2 rounded-xl bg-gradient-to-r from-emerald-700 via-teal-700 to-slate-900 text-white p-3 sm:p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] sm:min-h-[184px] shadow-sm group"
               >
                 {/* Custom configured banner image (WebP, eager loading, anti-CLS, multi-width srcset 480w/800w/1200w) */}
                 {heroSection?.image_url && (
@@ -1854,8 +1839,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   <ChevronRight className="w-5 h-5" />
                 </button>
 
-                {/* Slide content keyed by heroSlide */}
-                <div className="z-10 min-w-0">
+                {/* Slide content keyed by heroSlide + Desktop right-column Trust Metrics panel when no custom background photo */}
+                <div className="z-10 flex items-start justify-between gap-4 min-w-0">
+                  <div className="min-w-0 flex-1">
                   {heroSlide === 0 && (
                     <>
                       <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
@@ -1924,6 +1910,31 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       </p>
                     </>
                   )}
+                  </div>
+                  {!heroSection?.image_url && (
+                    <div
+                      data-testid="mall-hero-trust-panel"
+                      className="hidden lg:flex flex-col gap-1.5 w-[196px] shrink-0 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5"
+                    >
+                      <div className="text-[9px] font-extrabold uppercase tracking-wider text-emerald-200">
+                        {t('storefrontPolish.heroPanelBadge')}
+                      </div>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
+                          <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat1Label')}</span>
+                          <span className="text-[11px] font-extrabold text-amber-300 shrink-0">{t('storefrontPolish.heroPanelStat1Value')}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
+                          <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat2Label')}</span>
+                          <span className="text-[11px] font-extrabold text-emerald-300 shrink-0">{t('storefrontPolish.heroPanelStat2Value')}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
+                          <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat3Label')}</span>
+                          <span className="text-[11px] font-extrabold text-white shrink-0">{t('storefrontPolish.heroPanelStat3Value')}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="z-10 flex items-center justify-between gap-2 mt-2.5">
@@ -1938,7 +1949,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                           if (el) el.scrollIntoView({ behavior: 'smooth' });
                         }
                       }}
-                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-white text-[#ee4d2d] font-bold px-3.5 sm:px-4 py-1.5 rounded shadow-md hover:bg-amber-50 text-xs transition cursor-pointer min-w-0 break-words"
+                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-amber-400 text-slate-950 font-extrabold px-3.5 sm:px-4 py-1.5 rounded-lg shadow-md hover:bg-amber-300 text-xs transition cursor-pointer min-w-0 break-words"
                     >
                       {t('mall.hero.slide0Btn')}
                     </button>
@@ -1949,7 +1960,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                         if (onOpenGrowth) onOpenGrowth();
                         else onShowToast(st(language, 'toastOpenLuckyWheel'), 'info');
                       }}
-                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-white text-[#ee4d2d] font-bold px-3.5 sm:px-4 py-1.5 rounded shadow-md hover:bg-amber-50 text-xs transition cursor-pointer min-w-0 break-words"
+                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-amber-400 text-slate-950 font-extrabold px-3.5 sm:px-4 py-1.5 rounded-lg shadow-md hover:bg-amber-300 text-xs transition cursor-pointer min-w-0 break-words"
                     >
                       {t('mall.hero.slide1Btn')}
                     </button>
@@ -1957,7 +1968,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   {heroSlide === 2 && (
                     <button 
                       onClick={() => setIsGuaranteeOpen(true)}
-                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-white text-[#ee4d2d] font-bold px-3.5 sm:px-4 py-1.5 rounded shadow-md hover:bg-amber-50 text-xs transition cursor-pointer min-w-0 break-words"
+                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-amber-400 text-slate-950 font-extrabold px-3.5 sm:px-4 py-1.5 rounded-lg shadow-md hover:bg-amber-300 text-xs transition cursor-pointer min-w-0 break-words"
                     >
                       {t('mall.hero.slide2Btn')}
                     </button>
@@ -2012,7 +2023,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }
                   }}
-                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-2 sm:p-2.5 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px] overflow-hidden min-w-0"
+                  className="rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 border border-emerald-500/25 text-white p-2 sm:p-2.5 flex flex-col justify-between cursor-pointer hover:opacity-95 transition shadow-sm min-h-[48px] overflow-hidden min-w-0"
                 >
                   <div className="flex items-center justify-between gap-1 min-w-0">
                     <span className="text-[9px] sm:text-[10px] bg-white/20 px-1.5 py-0.5 rounded font-bold uppercase truncate">
@@ -4035,11 +4046,13 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                   pushChip(displayLabel, searchTarget);
                 }
 
-                // 2. Fill remaining slots dynamically from real active live products (guaranteed >= 1 match, excluding synthetic dummy items)
+                // 2. Fill remaining slots dynamically from real active live products (excluding synthetic dummy & legacy game giftcode titles)
                 for (const prod of liveCatalog as any[]) {
                   if (chips.length >= 5) break;
                   const rawTitle = String(prod?.title || '').trim();
                   if (!rawTitle || isSyntheticDummyProductTitle(rawTitle)) continue;
+                  const normTitle = normalizeVietnamese(rawTitle);
+                  if (/\b(shadow\s*fight|hiep\s*khach|kiem\s*hiep|giftcode)\b/i.test(normTitle)) continue;
                   const shortChip = rawTitle
                     .replace(/^B\u1ed9\s+Giftcode\s+/i, '')
                     .replace(/\s+VIP$/i, '')
@@ -4212,27 +4225,37 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
         
         {/* SUBVIEW 5: MULTI-CATEGORY STORE (Unwrapped on Mobile < sm for wide ~180px 2-column Shopee cards; overflow-visible preserves sticky sort bar) */}
         {subView === 'store' && (
-          <div className="rounded-none sm:rounded-xl overflow-visible shadow-none sm:shadow-sm p-0 sm:p-3 bg-transparent sm:bg-white dark:bg-transparent sm:dark:bg-slate-900 border-0 sm:border sm:border-slate-200 sm:dark:border-slate-800">
-            <StoreView
-              externalSearchQuery={searchKeyword}
-              onClearExternalSearch={() => setSearchKeyword('')}
-              onSelectProduct={onSelectProduct || (() => {})}
-              onFindSimilar={onFindSimilar}
-              onDirectCheckout={
-                onDirectCheckout ||
-                ((prod) => {
-                  handleAddProductToCart(prod, { stopPropagation: () => {} } as any);
-                  if (onOpenCart) onOpenCart();
-                })
-              }
-              onShowToast={(t, m, type) => onShowToast(m ? `${t}: ${m}` : t, type as any)}
-              currentUser={currentUser}
-              onOpenAuth={onOpenAuth}
-              onOpenShare={onOpenShareProduct}
-              initialGameSlug={selectedCategory !== 'all' ? selectedCategory : undefined}
-              onClearGameFilter={() => syncSelectedCategory('all')}
-              onFilteredCountChange={setStoreFilteredCount}
+          <div className="space-y-3">
+            <SubAppHeroHeader
+              accent="emerald"
+              badgeIcon={<ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+              badgeText={t('storefrontPolish.storeCatalogBadge')}
+              title={t('storefrontPolish.storeCatalogTitle')}
+              subtitle={t('storefrontPolish.storeCatalogDesc')}
+              testId="store-catalog-hero"
             />
+            <div className="rounded-none sm:rounded-xl overflow-visible shadow-none sm:shadow-sm p-0 sm:p-3 bg-transparent sm:bg-white dark:bg-transparent sm:dark:bg-slate-900 border-0 sm:border sm:border-slate-200 sm:dark:border-slate-800">
+              <StoreView
+                externalSearchQuery={searchKeyword}
+                onClearExternalSearch={() => setSearchKeyword('')}
+                onSelectProduct={onSelectProduct || (() => {})}
+                onFindSimilar={onFindSimilar}
+                onDirectCheckout={
+                  onDirectCheckout ||
+                  ((prod) => {
+                    handleAddProductToCart(prod, { stopPropagation: () => {} } as any);
+                    if (onOpenCart) onOpenCart();
+                  })
+                }
+                onShowToast={(t, m, type) => onShowToast(m ? `${t}: ${m}` : t, type as any)}
+                currentUser={currentUser}
+                onOpenAuth={onOpenAuth}
+                onOpenShare={onOpenShareProduct}
+                initialGameSlug={selectedCategory !== 'all' ? selectedCategory : undefined}
+                onClearGameFilter={() => syncSelectedCategory('all')}
+                onFilteredCountChange={setStoreFilteredCount}
+              />
+            </div>
           </div>
         )}
 
@@ -4395,6 +4418,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
               </div>
             ) : platformSolutionsVis === 'on' ? (
               <PlatformSolutionsView
+                embedded
                 onNavigateBack={() => setSubView('home')}
                 onOpenStoreDemo={() => setSubView('store')}
               />
@@ -4647,34 +4671,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                     <span className="truncate">{st(language, 'accountEventCodesBtn')}</span>
                   </button>
                 </div>
-              </div>
-
-              {/* Card 3: Followed Games */}
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="p-2 rounded-lg bg-blue-500/10 text-blue-500 shrink-0">
-                      <Bookmark className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider break-words">
-                        {st(language, 'accountTrackedGamesTitle')}
-                      </h4>
-                      <p className="text-[10px] text-slate-400 break-words">{st(language, 'accountTrackedGamesDesc')}</p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold text-blue-600 dark:text-blue-400 shrink-0">
-                    {bookmarkedGamesList.length} {st(language, 'accountGamesUnit')}
-                  </span>
-                </div>
-
-                <button
-                  onClick={() => onOpenBookmarks?.()}
-                  className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition min-w-0"
-                >
-                  <Bookmark className="w-3.5 h-3.5 fill-current shrink-0" />
-                  <span className="truncate">{st(language, 'accountOpenTrackedBtn', { count: bookmarkedGamesList.length })}</span>
-                </button>
               </div>
 
               {/* Card 4: Account Security & Platform Policies */}

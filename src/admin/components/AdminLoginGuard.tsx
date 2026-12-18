@@ -168,10 +168,11 @@ export const AdminLoginGuard: React.FC<AdminLoginGuardProps> = ({
       navLinks={[]}
     >
       <div
-        className="flex items-center gap-2 text-xs font-mono tracking-wide text-white/80 border border-white/15 bg-white/5 px-3 py-2 mb-5"
+        data-testid="admin-login-security-notice"
+        className="flex items-start gap-2.5 text-[11px] leading-relaxed font-medium text-white/85 border-l-2 border-l-[var(--brand-accent)] bg-[var(--brand-accent)]/10 rounded-r-lg px-3 py-2 mb-5"
         style={{ wordBreak: 'normal', overflowWrap: 'break-word' }}
       >
-        <KeyRound className="w-4 h-4 flex-shrink-0 text-[var(--brand-accent)]" aria-hidden="true" />
+        <KeyRound className="w-4 h-4 flex-shrink-0 text-[var(--brand-accent)] mt-0.5" aria-hidden="true" />
         <span>{t('admin.login.securityNotice')}</span>
       </div>
 

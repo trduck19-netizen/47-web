@@ -258,27 +258,93 @@ export function toSafeYoutubeEmbedUrl(rawUrl?: string): string {
   return '';
 }
 
+export interface SupportCenterPackData {
+  quickSteps?: Record<string, { title?: string; desc?: string }>;
+  categories?: Record<string, { title?: string; subtitle?: string }>;
+  faq?: Record<string, { q?: string; a?: string }>;
+}
+
+const RUNTIME_SUPPORT_PACKS: Record<string, SupportCenterPackData> = {};
+
+export function registerSupportCenterPack(
+  lang: string,
+  pack: SupportCenterPackData | undefined | null
+): void {
+  if (!pack || typeof pack !== 'object') return;
+  const clean = String(lang || 'en').trim().toLowerCase().split(/[-_]/)[0];
+  if (!clean) return;
+  RUNTIME_SUPPORT_PACKS[clean] = pack;
+}
+
+function loadSupportPackSyncInNode(lang: string): SupportCenterPackData | undefined {
+  const clean = String(lang || 'en').trim().toLowerCase().split(/[-_]/)[0];
+  if (RUNTIME_SUPPORT_PACKS[clean]) return RUNTIME_SUPPORT_PACKS[clean];
+  const nodeProc = (globalThis as any).process;
+  if (!nodeProc || !nodeProc.versions?.node || typeof nodeProc.getBuiltinModule !== 'function') {
+    return undefined;
+  }
+  try {
+    const nodeFs = nodeProc.getBuiltinModule('node:fs');
+    const nodePath = nodeProc.getBuiltinModule('node:path');
+    const nodeUrl = nodeProc.getBuiltinModule('node:url');
+    if (!nodeFs || !nodePath || !nodeUrl) return undefined;
+    const pPath = nodePath.resolve(
+      nodePath.dirname(nodeUrl.fileURLToPath(import.meta.url)),
+      '..',
+      'locales',
+      'packs',
+      `storefront-${clean}.json`
+    );
+    if (nodeFs.existsSync(pPath)) {
+      const parsed = JSON.parse(nodeFs.readFileSync(pPath, 'utf8'));
+      if (parsed?.supportCenter && typeof parsed.supportCenter === 'object') {
+        RUNTIME_SUPPORT_PACKS[clean] = parsed.supportCenter as SupportCenterPackData;
+        return RUNTIME_SUPPORT_PACKS[clean];
+      }
+    }
+  } catch {
+    // Ignore non-Node / browser runtimes
+  }
+  return undefined;
+}
+
 export function buildSupportCenterBundle(
-  lang: LegalLang,
+  lang: LegalLang | string,
   vars: LegalBrandVars
 ): SupportCenterBundle {
-  const isEn = lang === 'en';
-  const categories: SupportCategoryGroup[] = RAW_SUPPORT_CATEGORIES.map((cat) => ({
-    id: cat.id,
-    title: interpolateLegalTokens(isEn ? cat.titleEn : cat.titleVi, vars),
-    subtitle: interpolateLegalTokens(isEn ? cat.subtitleEn : cat.subtitleVi, vars),
-    items: cat.items.map((item) => ({
-      id: item.id,
-      question: interpolateLegalTokens(isEn ? item.qEn : item.qVi, vars),
-      answer: interpolateLegalTokens(isEn ? item.aEn : item.aVi, vars),
-    })),
-  }));
+  const cleanLang = String(lang || 'en').trim().toLowerCase().split(/[-_]/)[0];
+  const isEn = cleanLang === 'en';
+  const pack = RUNTIME_SUPPORT_PACKS[cleanLang] || loadSupportPackSyncInNode(cleanLang);
 
-  const quickSteps = (isEn ? RAW_QUICK_STEPS_EN : RAW_QUICK_STEPS_VI).map((s) => ({
-    step: s.step,
-    title: interpolateLegalTokens(s.title, vars),
-    desc: interpolateLegalTokens(s.desc, vars),
-  }));
+  const categories: SupportCategoryGroup[] = RAW_SUPPORT_CATEGORIES.map((cat) => {
+    const catPack = pack?.categories?.[cat.id];
+    const titleRaw = catPack?.title || (isEn ? cat.titleEn : cat.titleVi);
+    const subtitleRaw = catPack?.subtitle || (isEn ? cat.subtitleEn : cat.subtitleVi);
+    return {
+      id: cat.id,
+      title: interpolateLegalTokens(titleRaw, vars),
+      subtitle: interpolateLegalTokens(subtitleRaw, vars),
+      items: cat.items.map((item) => {
+        const faqPack = pack?.faq?.[item.id];
+        const qRaw = faqPack?.q || (isEn ? item.qEn : item.qVi);
+        const aRaw = faqPack?.a || (isEn ? item.aEn : item.aVi);
+        return {
+          id: item.id,
+          question: interpolateLegalTokens(qRaw, vars),
+          answer: interpolateLegalTokens(aRaw, vars),
+        };
+      }),
+    };
+  });
+
+  const quickSteps = (isEn ? RAW_QUICK_STEPS_EN : RAW_QUICK_STEPS_VI).map((s) => {
+    const stepPack = pack?.quickSteps?.[s.step];
+    return {
+      step: s.step,
+      title: interpolateLegalTokens(stepPack?.title || s.title, vars),
+      desc: interpolateLegalTokens(stepPack?.desc || s.desc, vars),
+    };
+  });
 
   return { categories, quickSteps };
 }

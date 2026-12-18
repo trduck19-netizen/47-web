@@ -188,6 +188,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     return () => window.removeEventListener('pine_store_products_updated', handleSync);
   }, []);
 
+  // Hide global 5-tab mobile bottom nav when Product Detail page sticky CTA bar is active (prevents stacked bottom bars on 390x844)
+  useEffect(() => {
+    if (!isPageMode || typeof document === 'undefined') return;
+    document.body.dataset.hideMobileBottomNav = 'true';
+    return () => {
+      delete document.body.dataset.hideMobileBottomNav;
+    };
+  }, [isPageMode]);
+
   const prevFetchedProductIdRef = useRef<string>('');
   useEffect(() => {
     const id = rawProduct?.id ? String(rawProduct.id).trim() : '';
@@ -1512,14 +1521,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               )}
             </div>
 
-            {/* BLOCK 2: Sticky Buy Box (clears ~100px shopee-sticky-header in page mode) */}
+            {/* BLOCK 2: Sticky Buy Box (tightened desktop rhythm so Add to Cart + Buy Now sit above the 1366x768 fold) */}
             <div
               data-testid="product-detail-purchase-panel"
-              className={`order-2 lg:col-span-7 space-y-4 lg:sticky ${isPageMode ? 'lg:top-[116px]' : 'lg:top-4'}`}
+              className={`order-2 lg:col-span-7 space-y-3 lg:sticky ${isPageMode ? 'lg:top-[104px]' : 'lg:top-4'}`}
             >
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3.5 sm:p-5 shadow-sm space-y-3.5 sm:space-y-4">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3 sm:p-4 shadow-sm space-y-2.5 sm:space-y-3">
                 {/* 1. Selected Package Header + Price / Discount / Flash Sale / Escalating Ladder + Rating/Sold */}
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0">
@@ -2939,12 +2948,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
         </div>
 
-        {/* Pinned Mobile Bottom CTA Bar (`Chat | Wishlist | Add to Cart | Buy Now` at 390x844 with 0px overflow) */}
+        {/* Pinned Mobile Bottom CTA Bar (`Chat | Wishlist | Add to Cart | Buy Now` at 390x844 with 0px overflow; sits cleanly at bottom-0 while global 5-tab bar is hidden) */}
         <div
           data-testid="mobile-sticky-cta-bar"
           className={
             isPageMode
-              ? 'fixed bottom-[calc(53px+max(0.375rem,env(safe-area-inset-bottom,0px)))] sm:bottom-0 inset-x-0 z-[38] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-2 sm:pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
+              ? 'fixed bottom-0 inset-x-0 z-[45] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
               : 'lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
           }
         >

@@ -1469,6 +1469,16 @@
     "topbar": {
       "guideLink": "Hướng dẫn",
       "guideLinkAria": "Mở tài liệu Hướng dẫn Người bán và AI MCP trong thẻ mới"
+    },
+    "landingSteps": {
+      "title": "3 bước mở gian hàng & nhận tiền trong 2 phút",
+      "subtitle": "Bắt đầu bán sản phẩm số, mã bản quyền hoặc dịch vụ đa ngành hoàn toàn miễn phí.",
+      "step1Title": "1. Tạo gian hàng miễn phí",
+      "step1Desc": "Đăng nhập tài khoản sàn, đặt tên shop và mô tả chính sách bảo hành minh bạch.",
+      "step2Title": "2. Đăng bán & Nạp kho mã 0s",
+      "step2Desc": "Thêm sản phẩm kèm tối đa 10 ảnh sắc nét hoặc nạp kho mã tự động mã hóa AES-256-GCM.",
+      "step3Title": "3. Bật QR nhận tiền trực tiếp",
+      "step3Desc": "Kết nối VietQR / cổng quốc tế 0% phí sàn hoặc nhận thanh toán qua Bot Telegram & Discord."
     }
   }
 }

@@ -1580,5 +1580,254 @@
     "badgeSensitive": "Sensitive Opt-In",
     "scopeToggleSuccessTitle": "Permissions Updated",
     "scopeToggleSuccessDesc": "Updated {name} to {count}/12 active permission scopes."
+  },
+  "storefrontText": {
+    "loaderClaimingCode": "CLAIMING CODE...",
+    "loaderProcessingOrder": "PROCESSING ORDER...",
+    "loaderCreatingQr": "CREATING QR CODE...",
+    "loaderProcessingUtility": "PROCESSING UTILITY...",
+    "loaderLoadingInterface": "LOADING INTERFACE...",
+    "loaderSubVaultConnect": "Connecting to Cloudflare D1 vault to distribute giftcode reward...",
+    "loaderSubWalletCheck": "Verifying wallet balance & exporting voucher from Cloudflare D1 secure vault...",
+    "loaderSubReserveCode": "Temporarily reserving giftcode in secure vault for your order...",
+    "loaderSubUtilityCheck": "Verifying balance & exporting utility code from Cloudflare D1 secure vault...",
+    "loaderSubLoadingData": "Loading data...",
+    "walletNotConfigured": "Not configured yet",
+    "walletBankAwaitingSetup": "Bank gateway awaiting setup",
+    "walletMemberDefault": "Member",
+    "walletGuestDefault": "Guest",
+    "walletHeaderTitle": "Top Up Core & History",
+    "walletAuto247": "Auto 24/7",
+    "walletAccountLabel": "Account:",
+    "walletTabTopup": "Top Up (VietQR)",
+    "walletTabHistory": "History",
+    "walletAvailableBalance": "Available Balance",
+    "walletSampleAmounts": "Quick amount presets:",
+    "walletMinLabel": "Min:",
+    "walletBelowMinWarn": "Minimum top-up amount is {min} VND",
+    "walletMinShort": "Min {min} VND",
+    "walletScanOrTransfer": "Scan VietQR or bank transfer:",
+    "walletFreeAmount": "Flexible amount",
+    "walletQrAlt": "VietQR Core Top-Up Code",
+    "walletEnterAmountLabel": "Amount:",
+    "walletEnterAmountPlaceholder": "Enter amount",
+    "walletEnterAmountTitle": "Click to enter amount",
+    "walletClearAmountTitle": "Clear amount",
+    "walletCopyAmountTitle": "Copy amount",
+    "walletTransferNoteLabel": "Memo / Note:",
+    "walletCopyNoteTitle": "Copy transfer memo",
+    "walletCopiedShort": "Copied",
+    "walletCopyBtn": "Copy",
+    "walletAccountNumberLabel": "Account No.:",
+    "walletCopyAccTitle": "Copy account number",
+    "walletBankLabel": "Bank:",
+    "walletExactMemoHint": "Keep the exact transfer memo so the system automatically credits Core within 15s – 2 mins.",
+    "walletCloseAndWaitBtn": "Close & wait for auto-verification (15s – 2m)",
+    "walletVerifyingToastTitle": "Verifying your transaction",
+    "walletVerifyingToastDesc": "SePay will automatically verify and credit Core within 30s – 2 mins. Check Top-Up History anytime.",
+    "walletCopiedToastTitle": "Copied!",
+    "walletSuccessToastTitle": "Core Top-Up Successful!",
+    "walletSuccessToastDesc": "Automatically credited +{amount} to your wallet.",
+    "walletSuccessHeading": "TOP-UP SUCCESSFUL!",
+    "walletSuccessDesc": "SePay automatically verified your transfer and credited your wallet.",
+    "walletReceivedCoreLabel": "Credited amount:",
+    "walletNewBalanceLabel": "New available balance:",
+    "walletRecipientLabel": "Recipient account:",
+    "walletRecordedTimeLabel": "Recorded at:",
+    "walletConfirmContinueBtn": "Confirm & Continue Shopping",
+    "walletTotalTopupsLabel": "Completed top-ups",
+    "walletTimesUnit": "times",
+    "walletTotalCoreLabel": "Total Core credited",
+    "walletEmptyHistoryTitle": "No top-up history yet",
+    "walletEmptyHistoryDesc": "Deposits via VietQR SePay are automatically recorded and displayed here.",
+    "walletTopupNowBtn": "Top Up Now",
+    "walletTxListHeading": "Transactions ({count})",
+    "walletRefreshBtn": "Refresh",
+    "walletSepayTxTitle": "Core Top-Up via SePay (VietQR)",
+    "walletTxCodePrefix": "Ref:",
+    "walletStatusSuccess": "Completed",
+    "walletStatusProcessing": "Processing",
+    "walletBalanceAfterLabel": "Balance after:",
+    "toastOpenVaultOrders": "Open Order History to view orders",
+    "toastOpenProfile": "Open Profile",
+    "toastOpenLuckyWheel": "Open Lucky Wheel",
+    "shortcutAltFallback": "Shortcut",
+    "newItemFallback": "New Item",
+    "clearSearchAria": "Clear search",
+    "savedWishlistAria": "Saved Wishlist",
+    "newsSectionDefaultTitle": "GAMING & TECH NEWS",
+    "newsViewAllFallback": "View all news",
+    "newsReadsUnit": "reads",
+    "newsCatGaming": "Gaming",
+    "newsCatNews": "News",
+    "newsCatGamingNews": "Gaming News",
+    "newsCatEvents": "Events",
+    "newsCatGuides": "Guides",
+    "newsCatPromotions": "Promotions",
+    "emptyHomepageSections": "No homepage sections are currently displayed.",
+    "upcomingPublisherFallback": "Publisher",
+    "upcomingUnknownDate": "Release date TBA",
+    "upcomingStatusLaunched": "Launched",
+    "upcomingStatusPending": "Pending",
+    "upcomingStatusSoon": "Coming Soon",
+    "upcomingExpectedGifts": "Expected Gifts:",
+    "upcomingNoGiftsYet": "No expected gifts yet (Updating from publisher)",
+    "upcomingSubscribersCount": "{count} watching",
+    "upcomingAlertBtn": "Notify Me",
+    "accountMemberTitle": "{brand} Member",
+    "accountAdminBadge": "Administrator",
+    "accountEmailFallback": "{brand} Account",
+    "accountProfileSecurityBtn": "Profile & Security",
+    "accountLoginRegisterBtn": "Log In / Register",
+    "accountWalletTitle": "Mall Core Wallet",
+    "accountActualBalance": "Actual balance",
+    "accountDeposit247Btn": "Deposit 24/7",
+    "accountHistoryBtn": "History",
+    "accountVaultOrdersTitle": "Order History",
+    "accountVaultOrdersDesc": "Track orders, license keys, downloads, shipping & 48h/168h escrow",
+    "accountReadyBadge": "Ready",
+    "accountMallOrdersBtn": "My Orders",
+    "accountEventCodesBtn": "Rewards & Perks",
+    "accountTrackedGamesTitle": "Tracked Games",
+    "accountTrackedGamesDesc": "Anti-duplicate • New code alerts",
+    "accountGamesUnit": "games",
+    "accountOpenTrackedBtn": "Open Tracked Games ({count})",
+    "accountSecurityTitle": "Security & Compliance",
+    "accountSecurityDesc": "48h/168h Escrow Guarantee • Verified Marketplace",
+    "accountProtectedBadge": "Protected",
+    "accountTermsBtn": "Terms",
+    "accountPrivacyBtn": "Privacy"
+  },
+  "supportCenter": {
+    "quickSteps": {
+      "01": {
+        "title": "Verify Shop & Live Inventory",
+        "desc": "Check Seller Trust Score, Scam Risk badge, and verified buyer reviews before placing your order."
+      },
+      "02": {
+        "title": "Pay Safely via Protected Channels",
+        "desc": "Use {coreUnitName} Wallet (48h digital / 168h physical escrow) or a Verified Direct Seller Gateway across supported payment rails."
+      },
+      "03": {
+        "title": "Receive Instantly & Stay Protected",
+        "desc": "Access 0s codes in Order History or track shipments from supported logistics partners; keep all chat and disputes on-platform."
+      }
+    },
+    "categories": {
+      "buyers": {
+        "title": "For Buyers",
+        "subtitle": "Choosing verified shops, instant 0s Vault delivery, and 2-tier voucher stacking."
+      },
+      "sellers": {
+        "title": "Sellers & Store Setup",
+        "subtitle": "Opening your store, AUTO_VAULT uploads, 2-Layer AI Moderation, and growth tools."
+      },
+      "orders_disputes": {
+        "title": "Orders, Shipping & Disputes",
+        "subtitle": "48h/168h escrow, live shipment tracking with supported logistics partners, and dispute refund workflow."
+      },
+      "wallet_payments": {
+        "title": "{coreUnitName} Wallet, Payments & Payouts",
+        "subtitle": "Instant top-ups via supported payment rails, automated reconciliation, seller withdrawals, and Daily Billing."
+      },
+      "account_security": {
+        "title": "Account, Privacy, Safety & AI API Keys",
+        "subtitle": "Account hygiene, global data-subject rights, personal AI API keys (wcg_ai_usr_*), illegal content reporting, and appeals."
+      }
+    },
+    "faq": {
+      "buyer-safe-shop": {
+        "q": "How do I verify a Seller’s trustworthiness before placing an order?",
+        "a": "Every product and store page displays the Seller’s Trust Score (0-100), verified buyer reviews, live real stock count, and Scam Risk status. Prefer TRUSTED/DIAMOND stores and always review upfront pricing and warranty terms before checkout."
+      },
+      "buyer-receive-code": {
+        "q": "Where do I receive purchased digital codes, license keys, or accounts?",
+        "a": "For automated digital items (AUTO_VAULT), credentials decrypt via AES-256-GCM and appear instantly (0s) with zero shipping fee inside \"Order History\" right after payment. For manual items, track progress and keep all chat and proof inside the on-platform Messaging Center."
+      },
+      "buyer-voucher-stack": {
+        "q": "How does Voucher stacking work on {brandName}?",
+        "a": "We support 2-tier voucher stacking: each order can combine up to one (1) Free-Shipping Voucher plus one (1) eligible Order Discount Voucher (Platform or Store Voucher) simultaneously, calculated independently without dropping below zero."
+      },
+      "buyer-direct-vs-escrow": {
+        "q": "How does {coreUnitName} Wallet checkout differ from a Verified Direct Seller Gateway?",
+        "a": "{coreUnitName} Wallet checkouts route through platform escrow (48h digital / 168h physical protection). Verified Direct Seller Gateways settle directly to the Seller via supported payment gateways or instant bank/QR rails (0% platform commission), where the Seller handles direct refunds while the platform audits proof and enforces Trust penalties if violated."
+      },
+      "seller-open-store": {
+        "q": "How do I open a store and publish my first product?",
+        "a": "Click \"Open a Store\" (/seller), complete your verified storefront identity and contact profile, choose Physical or Digital product type, enter an accurate title, total upfront price, real stock, clear images, and warranty terms, then publish."
+      },
+      "seller-ai-moderation": {
+        "q": "Why might a new listing be held for review under 2-Layer AI Moderation?",
+        "a": "Every listing passes through our 2-Layer AI Moderation pipeline checking prohibited goods and safety rules as well as off-platform steering (phone numbers or external messaging apps). Keep copy accurate with real stock and no external payment links for fast approval; held listings receive a written Statement of Reasons and human-review appeal option."
+      },
+      "seller-autovault-direct": {
+        "q": "How do I load AUTO_VAULT digital stock and enable a 0% Verified Direct Seller Gateway?",
+        "a": "Inside Seller Portal (/seller), open Code Vault to upload digital items (automatically encrypted via AES-256-GCM and synced to real inventory). To accept 0% platform commission direct payments, configure your verified payment gateway or instant bank/QR webhook inside Seller Payment Settings."
+      },
+      "seller-affiliate-vouchers": {
+        "q": "How do Inter-Shop Affiliate reselling and Store Vouchers work?",
+        "a": "Inter-Shop Affiliate lets approved stores resell partner products with up to a 500% markup cap and automatic pause-on-loss protection. You can also create Store Vouchers inside Seller Portal to run transparent promotions."
+      },
+      "order-escrow-window": {
+        "q": "When do the 48-hour and 168-hour escrow protection windows start?",
+        "a": "For digital products, the 48-hour hold (configurable 24-72h by warranty) begins when credentials deliver to your Order History. For physical goods, the 168-hour (7-day) window starts once the carrier marks the parcel delivered. Seller payout stays locked throughout this window."
+      },
+      "order-shipping-tracking": {
+        "q": "Where can I track physical shipments from supported logistics partners?",
+        "a": "Open Orders in your Account dashboard to view tracking numbers and live transit milestones synced automatically via webhooks from our supported regional and international logistics partners."
+      },
+      "order-video-proof": {
+        "q": "What evidence should I prepare if an order is defective or not as described?",
+        "a": "Record continuous, unedited video: all 6 parcel sides, shipping label, and unboxing for physical orders; or full screen video from opening your Order History through first login/activation with system clock and error shown for digital items."
+      },
+      "order-open-dispute": {
+        "q": "When should I open a dispute and how long does a refund take?",
+        "a": "Open a dispute within the 48h/168h escrow window if undelivered, invalid, or unresolved in order chat. Escrow release freezes immediately for admin audit with a written Statement of Reasons; verified claims refund 100% back to your {coreUnitName} Wallet, with internal appeal and out-of-court dispute settlement available if contested."
+      },
+      "wallet-topup": {
+        "q": "How long does an instant bank/QR or payment gateway {coreUnitName} Wallet top-up take to credit?",
+        "a": "Reconciliation runs automatically 24/7 across supported payment gateways and instant bank/QR rails. Transfer the exact amount in supported settlement currencies with the exact payment reference shown on your Wallet deposit screen to credit within seconds (0-30s). If the reference was omitted, message Live Support with your receipt."
+      },
+      "wallet-seller-payout": {
+        "q": "How do Seller withdrawals work and what is the security review threshold?",
+        "a": "Once escrowed funds become available, Sellers request withdrawals to their verified payout account. Requests of 500 {coreUnitName} or more pass through administrative security and AML review before settlement."
+      },
+      "wallet-daily-billing": {
+        "q": "What is required to use Recurring / Daily Postpaid Billing?",
+        "a": "Postpaid Daily Billing (POSTPAID_DAILY) requires a minimum Buyer Trust Score of 60. Automated pre-expiry reminders fire via In-app alerts, on-platform Messaging Center, configured notification bots, and signed HMAC Webhooks so you can renew before suspension."
+      },
+      "sec-keep-safe": {
+        "q": "How do I protect my account, exercise privacy rights, and avoid off-platform scams?",
+        "a": "Use a unique strong password, secure your email, never share login tokens or OTPs, and reject any invitation to pay privately via external messaging apps for off-platform deals. To exercise global data-subject rights (access, rectification, machine-readable data export, erasure once orders and balances settle, opt-out, or GPC/DNT preferences), submit a verified request via Live Support Chat or our Privacy Contact for a response within 03 business days."
+      },
+      "sec-ai-api-keys": {
+        "q": "What safety limits protect Personal AI API Keys (wcg_ai_usr_*)?",
+        "a": "Personal AI keys disable wallet spend by default, store only SHA-256 hashes server-side, and enforce flexible device binding (default 1 device, configurable by the owner) and 600 req/min. Enabling wallet scope requires an interactive authenticated web session and an explicit daily spend cap, and keys can be revoked in one click."
+      },
+      "sec-scam-risk-appeal": {
+        "q": "How do I report illegal or abusive content or appeal a Scam Risk or moderation decision?",
+        "a": "To submit a Notice-and-Action report for illegal goods, unsafe items, IP infringement, or abusive messages/reviews, or to appeal an inaccurate Scam Risk flag or automated moderation decision, open \"Live Support Chat\" below with the listing/chat ID and supporting proof. Impacted users receive a written Statement of Reasons, impartial human-reviewed appeal (cleared risk flags record EXPIRE and recalculate scores immediately), and access to independent out-of-court dispute settlement."
+      }
+    }
+  },
+  "utilitiesCat": {
+    "account": "Premium Accounts",
+    "key": "License Keys",
+    "tool": "Tools & Automation",
+    "service": "Digital Services / VPS",
+    "cloud-phone": "Cloud Phone"
+  },
+  "storefrontPolish": {
+    "heroPanelBadge": "VERIFIED ECOSYSTEM",
+    "heroPanelStat1Value": "0 sec",
+    "heroPanelStat1Label": "Instant Delivery",
+    "heroPanelStat2Value": "0% Fee",
+    "heroPanelStat2Label": "Direct QR Rail",
+    "heroPanelStat3Value": "48h/168h",
+    "heroPanelStat3Label": "Escrow Shield",
+    "storeCatalogBadge": "MULTI-CATEGORY CATALOG",
+    "storeCatalogTitle": "All Marketplace Products",
+    "storeCatalogDesc": "Filter by digital category, payment country rail, and verified 0s instant-delivery listings.",
+    "emptyActionBrowse": "Browse Catalog"
   }
 }

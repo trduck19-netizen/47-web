@@ -535,7 +535,7 @@
       "passwordPlaceholder": "Enter administrator password",
       "rememberSession": "Remember this login session",
       "submitButton": "Authenticate & Access Console",
-      "backToClient": "Return to Client Store ({brandName})",
+      "backToClient": "← Back to Store",
       "errEnterUser": "Please enter your admin username.",
       "errEnterPass": "Please enter your administrator password.",
       "errNoAccess": "This account does not have administrator privileges.",
@@ -2797,12 +2797,12 @@
       "loginOrRegisterCta": "Sign In / Register Your Store Now",
       "sharedAccountHint": "Uses the same account & {coreUnit} Wallet as the Marketplace",
       "sharedAccountHintNoWallet": "Uses the same account as the Marketplace",
-      "benefitSepayTitle": "Direct SePay VietQR Gateway — {fee}% Fee",
-      "benefitSepayDesc": "Buyers pay straight into your own bank account via VietQR with automated SePay webhook reconciliation & 24/7 fulfillment.",
-      "benefitAffiliateTitle": "Automated Inter-Shop Affiliate Reselling",
-      "benefitAffiliateDesc": "Source products from verified platform suppliers with automated stock sync and transparent 3-way split payouts.",
-      "benefitInstantTitle": "All Categories, 10 Photos/Item & Smart Fulfillment",
-      "benefitInstantDesc": "List physical parcels (integrated carrier shipping), custom services, or instant digital items — up to 10 high-res WebP photos per listing."
+      "benefitSepayTitle": "Direct QR Gateway — {fee}% Fee",
+      "benefitSepayDesc": "Receive payments straight to your own account via VietQR or global rails with 24/7 automated settlement.",
+      "benefitAffiliateTitle": "Automated Inter-Shop Reselling",
+      "benefitAffiliateDesc": "Source listings from verified partner stores with real-time stock sync and transparent revenue splits.",
+      "benefitInstantTitle": "Multi-Category & 0s Auto-Delivery",
+      "benefitInstantDesc": "Sell digital keys, subscriptions, services, or physical goods with up to 10 crisp product photos per listing."
     },
     "adminTheme": {
       "sectionTitle": "Seller Portal Appearance & Banner (/seller)",

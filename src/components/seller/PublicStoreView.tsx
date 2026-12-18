@@ -1747,49 +1747,67 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs" data-testid="public-store-policy-pillars">
-            <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <div className="font-bold text-foreground">{t('publicStore.pillarWarrantyTitle')}</div>
-                {String(store.warranty_policy || '').trim() ? (
-                  <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-warranty-content">
-                    {String(store.warranty_policy).trim()}
+          {(() => {
+            const warrantyText = String(store.warranty_policy || '').trim();
+            const refundText = String(store.refund_policy || '').trim();
+            const guaranteeText = String(store.payment_guarantee_policy || '').trim();
+            const configuredCount =
+              (warrantyText ? 1 : 0) + (refundText ? 1 : 0) + (guaranteeText ? 1 : 0);
+            const gridColsClass =
+              configuredCount >= 3
+                ? 'grid-cols-1 md:grid-cols-3'
+                : configuredCount === 2
+                  ? 'grid-cols-1 md:grid-cols-2'
+                  : 'grid-cols-1';
+            return (
+              <div
+                className={configuredCount > 0 ? `grid ${gridColsClass} gap-2.5 text-xs` : 'sr-only'}
+                data-testid="public-store-policy-pillars"
+              >
+                {warrantyText ? (
+                  <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-foreground">{t('publicStore.pillarWarrantyTitle')}</div>
+                      <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-warranty-content">
+                        {warrantyText}
+                      </div>
+                    </div>
                   </div>
                 ) : (
-                  <div className="min-h-[1rem] mt-0.5" data-testid="store-policy-warranty-content" />
+                  <div className="sr-only" data-testid="store-policy-warranty-content" />
                 )}
-              </div>
-            </div>
 
-            <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
-              <FileCheck2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <div className="font-bold text-foreground">{t('publicStore.pillarRefundTitle')}</div>
-                {String(store.refund_policy || '').trim() ? (
-                  <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-refund-content">
-                    {String(store.refund_policy).trim()}
+                {refundText ? (
+                  <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
+                    <FileCheck2 className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-foreground">{t('publicStore.pillarRefundTitle')}</div>
+                      <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-refund-content">
+                        {refundText}
+                      </div>
+                    </div>
                   </div>
                 ) : (
-                  <div className="min-h-[1rem] mt-0.5" data-testid="store-policy-refund-content" />
+                  <div className="sr-only" data-testid="store-policy-refund-content" />
                 )}
-              </div>
-            </div>
 
-            <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
-              <Zap className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <div className="font-bold text-foreground">{t('publicStore.pillarEscrowTitle')}</div>
-                {String(store.payment_guarantee_policy || '').trim() ? (
-                  <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-guarantee-content">
-                    {String(store.payment_guarantee_policy).trim()}
+                {guaranteeText ? (
+                  <div className="p-3 rounded-2xl bg-muted/40 border border-border/70 flex items-start gap-2.5">
+                    <Zap className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="font-bold text-foreground">{t('publicStore.pillarEscrowTitle')}</div>
+                      <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5" data-testid="store-policy-guarantee-content">
+                        {guaranteeText}
+                      </div>
+                    </div>
                   </div>
                 ) : (
-                  <div className="min-h-[1rem] mt-0.5" data-testid="store-policy-guarantee-content" />
+                  <div className="sr-only" data-testid="store-policy-guarantee-content" />
                 )}
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Shop Vouchers Strip (Shopee Mall Style) */}
           {storeVouchers.length > 0 && (
