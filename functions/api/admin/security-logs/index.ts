@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -193,7 +194,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const id = `sec_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const id = `sec_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 8)}`;
     const actorName = String(body.actor_name || authCheck.adminName || 'Remote Agent').trim();
     const actorEmail = String(body.actor_email || authCheck.adminId || 'admin@codegame.shop').trim();
     const action = String(body.action).trim().toUpperCase();

@@ -6,6 +6,7 @@ import {
   resolveAndValidateHostDns,
   validateImageMagicBytes,
 } from '../../../services/ssrf_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -227,7 +228,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const mediaId = `smed_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const mediaId = `smed_${Date.now().toString(36)}_${secureRandomFloat().toString(36).slice(2, 8)}`;
     const b64Payload = uint8ToBase64(finalBytes);
     const nowIso = new Date().toISOString();
 

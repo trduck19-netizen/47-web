@@ -4,6 +4,7 @@ import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_s
 import { sendTransactionalEmail } from '../../services/email_service';
 import { extractEdgeClientIp } from '../../services/edge_rate_limit_service';
 import { hasSqliteTableStrict } from '../../services/voucher_helper';
+import { timingSafeEqualStr } from '../../services/security_utils';
 
 interface Env {
   DB: D1Database;
@@ -466,7 +467,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const isOtpExpired = !member.otp_expires_at || Date.now() > Number(member.otp_expires_at);
       const computedInputHash = await hashOtp(inputOtp, member.salt || 'wcg_otp_salt');
-      const isOtpInvalid = !member.recovery_otp_hash || computedInputHash !== member.recovery_otp_hash;
+      const isOtpInvalid =
+        !member.recovery_otp_hash || !timingSafeEqualStr(computedInputHash, String(member.recovery_otp_hash));
 
       if (isOtpExpired || isOtpInvalid) {
         if (currentAttempts >= 5) {

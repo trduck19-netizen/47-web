@@ -11,6 +11,7 @@ import {
   RiskTier,
   ScamSyncQueueMessage,
 } from '../../../services/scam_risk_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -112,7 +113,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const sourceKey = String(body?.source_key || 'QUEUE_RECOMPUTE').trim().slice(0, 64) || 'QUEUE_RECOMPUTE';
     const runInlineIfUnbound = body?.run_inline_if_unbound !== false;
     const nowIso = new Date().toISOString();
-    const runId = `qrun_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const runId = `qrun_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
 
     const job: ScamSyncQueueMessage =
       mode === 'reassess_seller' && sellerId

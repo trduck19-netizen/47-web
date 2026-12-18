@@ -7,6 +7,7 @@ import {
   readWarrantyHoursFromOrderSnapshot,
 } from '../../../services/contract_sla_service';
 import { isRefundedOrderStatus } from '../../../services/order_refund_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -170,7 +171,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const threshold = config.max_rejected_disputes_30d || 3;
     const isFlaggedAbusive = (Number(rejectedCountRow?.count) || 0) >= threshold ? 1 : 0;
 
-    const disputeId = `sdisp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const disputeId = `sdisp_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const slaDeadlineIso = computeDisputeSlaDeadlineIso(nowIso);
 
@@ -223,7 +224,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     let supplierDisputeId: string | null = null;
     if (Number(order.is_affiliate_order) === 1 && order.supplier_seller_id) {
-      supplierDisputeId = `sdisp_${Date.now()}_sup_${Math.random().toString(36).substring(2, 7)}`;
+      supplierDisputeId = `sdisp_${Date.now()}_sup_${secureRandomFloat().toString(36).substring(2, 7)}`;
       batchStatements.push(
         env.DB.prepare(`
           INSERT INTO seller_disputes (

@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -169,7 +170,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
       VALUES (?, ?, ?, 'SYSTEM_SETTINGS_UPDATE', 'system_settings', 'WARN', ?, ?)
     `).bind(
-      `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      `log_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`,
       authCheck.adminName || 'Admin API',
       authCheck.adminId || 'admin@codegame.shop',
       JSON.stringify({

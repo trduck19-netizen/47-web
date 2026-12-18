@@ -374,7 +374,7 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
                               )
                             )}
                           </span>
-                          {game.is_hot && (
+                          {Boolean(game.is_hot) && (
                             <span className="shrink-0 flex items-center text-[10px] text-rose-500 font-semibold" title={t('admShellExt.gameSelectHotTitle')}>
                               <Flame className="w-3 h-3 fill-rose-500 text-rose-500" />
                             </span>

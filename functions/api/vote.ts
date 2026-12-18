@@ -18,6 +18,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
     }
 
+    // Bound the key space (catalog S2.4): reject arbitrary codes that would bloat system_settings.
+    if (typeof code !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(code) || (type !== 'up' && type !== 'down')) {
+      return new Response(JSON.stringify({ error: 'Invalid code or type' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const key = `vote:${code.toUpperCase()}`;
     let voteRecord = { up: 0, down: 0 };
 

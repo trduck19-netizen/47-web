@@ -13,6 +13,7 @@ import {
 } from './d1_service';
 import { computeHash } from './auth_service';
 import { invalidateCatalogEdgeCache } from './cache_service';
+import { secureRandomFloat } from './secure_random';
 
 export interface SyncPostActionContext {
   context: any;
@@ -54,7 +55,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
         const currentPendingCodes = settings['wcg_crawler_pending_codes_v1'] || [];
         const currentUpcoming = settings['wcg_admin_upcoming_games_v1'] || [];
 
-        const snapshotId = `snap_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const snapshotId = `snap_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
         const nowIso = new Date().toISOString();
         const newSnapshot = {
           id: snapshotId,
@@ -1503,7 +1504,7 @@ export async function handleSyncRepairAndMaintenancePostActions(ctx: SyncPostAct
           }
         }
         const finalHash = targetPass ? await computeHash(targetPass, targetSalt, pepper) : (m.passwordHash || m.password_hash || '');
-        const memberId = m.id || `usr_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const memberId = m.id || `usr_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
         const displayName = m.displayName || m.username || cleanUser;
         const fullName = m.fullName || m.full_name || displayName || cleanUser;
 

@@ -6,6 +6,7 @@ import {
   ensureSellerMomoSchema,
   refundMomoTransaction,
 } from '../../../services/seller_momo_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -340,7 +341,7 @@ export const handleRefundSellerMomoTx = async (
       .bind(refundRes.requestId, resolvedNote, txRow.id, storeAuth.seller.id)
       .run();
 
-    const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const logId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
     await env.DB.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
       VALUES (?, ?, 'system@pine-mall.internal', 'SELLER_MOMO_TRANSACTION_REFUNDED', ?, ?, 'INFO', ?, datetime('now'))

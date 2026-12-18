@@ -15,6 +15,7 @@ import {
   extractUserAiKeyFromRequest,
   parseUserAiWalletPermissions,
 } from '../../../services/user_ai_api_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -297,7 +298,7 @@ export async function onRequestPut(context: {
       );
 
     if (paymentSettingsChanged) {
-      const secId = `sec_upay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const secId = `sec_upay_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
       const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '';
       const logStmt = env.DB
         .prepare(`

@@ -44,9 +44,6 @@ import {
 } from './ai_cache_service';
 import {
   buildGeminiGenerationConfig,
-  DEFAULT_FALLBACK_GEMINI_MODEL,
-  DEFAULT_LITE_GEMINI_MODEL,
-  DEFAULT_STRONG_GEMINI_MODEL,
   isGemini3OrNewerModel,
   resolveConfiguredModels,
   routeCskhRequest,
@@ -54,6 +51,11 @@ import {
   type AiRoutingTier,
   type GeminiThinkingLevel,
 } from './ai_router_service';
+import {
+  DEFAULT_FALLBACK_GEMINI_MODEL,
+  DEFAULT_LITE_GEMINI_MODEL,
+  DEFAULT_STRONG_GEMINI_MODEL,
+} from './ai_model_constants';
 
 export { isLangfuseConfigured };
 

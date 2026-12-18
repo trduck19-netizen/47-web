@@ -924,15 +924,15 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
               </div>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-neutral-800">
-                <table className="w-full text-left text-xs">
+                <table className="table-fixed w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-neutral-950 text-slate-600 dark:text-neutral-400 font-bold border-b border-slate-200 dark:border-neutral-800">
                     <tr>
-                      <th className="p-3">{t('admOpsBExt.es_colKeyName')}</th>
-                      <th className="p-3">{t('admOpsBExt.es_colPrefix')}</th>
-                      <th className="p-3">{t('admOpsBExt.es_colScope')}</th>
-                      <th className="p-3">{t('admOpsBExt.es_colExpiry')}</th>
-                      <th className="p-3 text-center">{t('admOpsBExt.es_colStatus')}</th>
-                      <th className="p-3 text-right">{t('admOpsBExt.es_colActions')}</th>
+                      <th className="w-[26%] p-3 truncate">{t('admOpsBExt.es_colKeyName')}</th>
+                      <th className="w-[16%] p-3 truncate">{t('admOpsBExt.es_colPrefix')}</th>
+                      <th className="w-[16%] p-3 truncate">{t('admOpsBExt.es_colScope')}</th>
+                      <th className="w-[14%] p-3 truncate">{t('admOpsBExt.es_colExpiry')}</th>
+                      <th className="w-[12%] p-3 text-center truncate">{t('admOpsBExt.es_colStatus')}</th>
+                      <th className="w-[16%] p-3 text-right truncate">{t('admOpsBExt.es_colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
@@ -1264,13 +1264,13 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             </div>
 
             <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-neutral-800">
-              <table className="w-full text-left text-xs font-mono">
+              <table className="table-fixed w-full text-left text-xs font-mono">
                 <thead className="bg-slate-50 dark:bg-neutral-950 text-slate-600 dark:text-neutral-400 font-bold border-b border-slate-200 dark:border-neutral-800">
                   <tr>
-                    <th className="p-3">{t('admOpsBExt.es_colMethod')}</th>
-                    <th className="p-3">{t('admOpsBExt.es_colPath')}</th>
-                    <th className="p-3">{t('admOpsBExt.es_colDesc')}</th>
-                    <th className="p-3">{t('admOpsBExt.es_colReqScope')}</th>
+                    <th className="w-[10%] p-3 truncate">{t('admOpsBExt.es_colMethod')}</th>
+                    <th className="w-[32%] p-3 truncate">{t('admOpsBExt.es_colPath')}</th>
+                    <th className="w-[36%] p-3 truncate">{t('admOpsBExt.es_colDesc')}</th>
+                    <th className="w-[22%] p-3 truncate">{t('admOpsBExt.es_colReqScope')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-neutral-800 text-slate-700 dark:text-neutral-300">

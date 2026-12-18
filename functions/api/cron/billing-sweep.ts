@@ -12,6 +12,7 @@ import { auditApprovedPromoSubmissions } from '../../services/seller_promo_exten
 import { sweepExpiredUniversalQrIntents } from '../../services/seller_universal_qr_service';
 import { downgradeExpiredProSellers } from '../../services/seller_saas_service';
 import { sweepBreachedDisputeSlas } from '../../services/contract_sla_service';
+import { runDataRetentionSweep } from '../../services/data_retention_service';
 
 async function getCronTableCols(db: D1Database, tableName: string): Promise<Set<string>> {
   try {
@@ -338,6 +339,19 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
   }
 
+  // 14. Bounded data retention sweep for append-only log tables (catalog S6.5).
+  // Best-effort housekeeping: reported in the response and logged, but never fails the money phases.
+  let dataRetentionSweep: Record<string, any> = { ok: true, total_deleted: 0 };
+  try {
+    dataRetentionSweep = await runDataRetentionSweep(env.DB);
+    if (!dataRetentionSweep.ok) {
+      console.error('[billing-sweep] data_retention_sweep errors:', dataRetentionSweep.errors);
+    }
+  } catch (err: any) {
+    dataRetentionSweep = { ok: false, total_deleted: 0, error: String(err?.message || 'Data retention sweep failed') };
+    console.error('[billing-sweep] data_retention_sweep threw:', dataRetentionSweep.error);
+  }
+
   const failedPhases: string[] = [];
   if (!billingPhase.ok) failedPhases.push('billing_sweep');
   if (!payCoreReaper.ok) failedPhases.push('pay_core_reaper');
@@ -373,6 +387,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       saas_pro_downgrade: saasProDowngrade,
       dispute_sla_sweep: disputeSlaSweep,
       tg_checkout_sessions_sweep: tgCheckoutSessionsSweep,
+      data_retention_sweep: dataRetentionSweep,
       timestamp: new Date().toISOString(),
     }),
     { status: allOk ? 200 : 500, headers: CORS_HEADERS }

@@ -3555,7 +3555,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
               </div>
 
               {disputeDecision === 'REFUND' && (
-                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-300 leading-relaxed">
+                <div className="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/20 text-[11px] text-purple-700 dark:text-purple-300 leading-relaxed">
                   {resolvingDispute.buyer_has_viewed_code
                     ? t('admCommExt.smDecRefundInfoViewed', { amount: formatNumber(Number(resolvingDispute.price_core || 0)) })
                     : t('admCommExt.smDecRefundInfoUnviewed', { amount: formatNumber(Number(resolvingDispute.price_core || 0)) })}

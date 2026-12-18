@@ -610,7 +610,9 @@
     "supMarkupPercent": "ຕາມເປີເຊັນ (%)",
     "supMarkupFixed": "ຄົງທີ່ (Core)",
     "akScope_SELLER_SOURCING_BOT_MANAGE_name": "ຄຸ້ມຄອງບັອດຊອກຫາສິນຄ້າ API ແລະ ຄວບຄຸມເປີດຮ້ານອັດຕະໂນມັດ",
-    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "ຈັດການສະວິດບັອດຊອກຫາສິນຄ້າ API ທັງລະບົບ (ລໍຖ້າອະນຸມັດ / ລົງຂາຍອັດຕະໂນມັດ), ລັອກການຕັ້ງຄ່າແຕ່ລະຮ້ານ ແລະ ກວດສອບບັນທຶກກັນສະແປມເປີດຮ້ານ."
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "ຈັດການສະວິດບັອດຊອກຫາສິນຄ້າ API ທັງລະບົບ (ລໍຖ້າອະນຸມັດ / ລົງຂາຍອັດຕະໂນມັດ), ລັອກການຕັ້ງຄ່າແຕ່ລະຮ້ານ ແລະ ກວດສອບບັນທຶກກັນສະແປມເປີດຮ້ານ.",
+    "akScope_SYSTEM_READINESS_READ_name": "ກວດສອບຄວາມພ້ອມຂອງລະບົບ (ສະເພາະ SUPER_ADMIN)",
+    "akScope_SYSTEM_READINESS_READ_desc": "ອ່ານສະຖານະບູລີນຄວາມພ້ອມຂອງຄວາມລັບ, ການເຊື່ອມຕໍ່ ແລະ ໄບນ໌ດິງຜ່ານ GET /api/admin/system/readiness."
   },
   "admGrowthExt": {
     "vlaServerError": "ເຊີເວີຕອບກັບລະຫັດ {status}: {statusText}",

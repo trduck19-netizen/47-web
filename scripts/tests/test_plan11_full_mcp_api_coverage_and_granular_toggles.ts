@@ -1362,11 +1362,11 @@ async function main() {
     // =========================================================================
     // LANE 4: Admin MCP 12 Tools, Rule 8 Parity, Protected Store Guard & Ceilings
     // =========================================================================
-    await runCheck('L4.1: ADMIN_MCP_READ in hasScope(), TIER0 === 28, ALL_API_SCOPES Rule 8 parity & auth isolation on /api/mcp/admin', async () => {
+    await runCheck('L4.1: ADMIN_MCP_READ in hasScope(), TIER0 === 29, ALL_API_SCOPES Rule 8 parity & auth isolation on /api/mcp/admin', async () => {
       assert.equal(hasScope('ADMIN_MCP_READ', 'ADMIN_MCP_READ'), true);
       assert.equal(hasScope('ADMIN_FULL', 'ADMIN_MCP_READ'), true);
       assert.equal(hasScope('ADMIN_MCP_READ', 'MARKETPLACE_MANAGE'), false);
-      assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 28);
+      assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 29);
 
       const apiKeysSrc = readRepo('src/admin/modules/ApiKeysModule.tsx');
       for (const reqScope of ['ADMIN_MCP_READ', 'INVENTORY_FULL', 'STORE_PRODUCTS_FULL', 'REVIEW_ONLY']) {

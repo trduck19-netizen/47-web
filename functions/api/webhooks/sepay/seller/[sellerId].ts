@@ -35,21 +35,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
   await ensureSellerSepaySchema(env.DB);
-  const cfg = await env.DB.prepare(
-    'SELECT seller_id, is_enabled, admin_locked, webhook_key_hash FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1'
-  )
-    .bind(sellerId)
-    .first<Pick<SellerSepayConfigRow, 'seller_id' | 'is_enabled' | 'admin_locked' | 'webhook_key_hash'>>();
-
+  // S4.2: public readiness probe never discloses gateway configuration or lock state.
   return new Response(
     JSON.stringify({
       success: true,
       status: 'ONLINE',
       endpoint: 'Seller Direct SePay Webhook Receiver (DIRECT_SEPAY)',
       seller_id: sellerId,
-      configured: Boolean(cfg && cfg.webhook_key_hash),
-      is_enabled: Boolean(cfg && Number(cfg.is_enabled) === 1),
-      admin_locked: Boolean(cfg && Number(cfg.admin_locked) === 1),
       timestamp: new Date().toISOString(),
     }),
     { status: 200, headers: CORS_HEADERS }
@@ -88,24 +80,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const rateLimit = evaluateSepayWebhookRateLimit(cfg);
-    if (rateLimit.blocked) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'RATE_LIMITED',
-          retry_after_seconds: rateLimit.retryAfterSeconds,
-          error: `Exceeded ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} failed authentication attempts within 1 hour. Please retry in ${rateLimit.retryAfterSeconds} seconds or rotate your Webhook key.`,
-          seller_id: sellerId,
-        }),
-        {
-          status: 429,
-          headers: {
-            ...CORS_HEADERS,
-            'Retry-After': String(rateLimit.retryAfterSeconds),
-          },
-        }
-      );
-    }
+    // S4.2: a hot failure window only throttles INVALID keys; genuine signed SePay callbacks always pass.
 
     // Reject api_key/key in URL query string to prevent leakage in access & proxy logs
     const url = new URL(request.url);
@@ -170,6 +145,24 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const isAuthorized = Boolean(incomingHash && timingSafeEqualStr(incomingHash, cfg.webhook_key_hash));
 
     if (!isAuthorized) {
+      if (rateLimit.blocked) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'RATE_LIMITED',
+            retry_after_seconds: rateLimit.retryAfterSeconds,
+            error: `Exceeded ${SEPAY_WEBHOOK_FAIL_LIMIT_1H} failed authentication attempts within 1 hour. Please retry in ${rateLimit.retryAfterSeconds} seconds or rotate your Webhook key.`,
+            seller_id: sellerId,
+          }),
+          {
+            status: 429,
+            headers: {
+              ...CORS_HEADERS,
+              'Retry-After': String(rateLimit.retryAfterSeconds),
+            },
+          }
+        );
+      }
       // Only increment rate-limit counter; NEVER write unauthenticated spoofed payloads to seller_sepay_transactions (D1 write-amplification DoS protection)
       const nowIso = new Date().toISOString();
       if (!rateLimit.windowActive || Number(cfg.unauth_fail_count_1h || 0) <= 0) {

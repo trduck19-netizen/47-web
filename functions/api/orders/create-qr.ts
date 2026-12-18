@@ -21,6 +21,7 @@ import {
 } from '../../services/voucher_helper';
 import { resolveServerEnforcedShippingFee } from '../../services/shipping_carrier_service';
 import { assertPlatformWalletEnabled, generateVietQrPayload } from '../../services/marketplace_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -499,7 +500,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 6. Generate unique order ID, reserve voucher slot before creating order, and create pending QR order in D1
-    const orderId = `ORD-QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const orderId = `ORD-QR-${Date.now().toString(36).toUpperCase()}-${secureRandomFloat().toString(36).substring(2, 6).toUpperCase()}`;
 
     let claimedQrVoucher = false;
     if (appliedPlatformVoucher && appliedVoucherCode && appliedVoucherDiscount > 0) {

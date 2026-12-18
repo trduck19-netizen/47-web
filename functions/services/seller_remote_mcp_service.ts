@@ -19,6 +19,7 @@ import {
   validateOutboundHttpsUrl,
   validateOutboundHttpsUrlWithDns,
 } from './supplier_connector_service';
+import { secureRandomFloat } from './secure_random';
 
 export const REMOTE_MCP_TIMEOUT_MS = 4500;
 export const REMOTE_MCP_MAX_RESPONSE_BYTES = 65536;
@@ -193,7 +194,7 @@ function generateId(prefix: string): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
-      : Math.random().toString(36).slice(2, 12);
+      : secureRandomFloat().toString(36).slice(2, 12);
   return `${prefix}_${Date.now()}_${rand}`;
 }
 

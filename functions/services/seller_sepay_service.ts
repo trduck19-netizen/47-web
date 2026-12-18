@@ -34,6 +34,7 @@ import {
   prepareIssueDigitalFileGrantStatement,
 } from './r2_digital_delivery_service';
 import { provisionSellerRemoteMcpItem } from './seller_remote_mcp_service';
+import { secureRandomFloat } from './secure_random';
 
 export class SellerSepayConfigError extends Error {
   code: string;
@@ -207,7 +208,27 @@ export async function decryptSellerSepayToken(cipherText: string, secretKeyStr?:
   return new TextDecoder().decode(plainBuf);
 }
 
+// S6.4: memoize per D1 binding so public/polled paths never re-run 3+ DDL statements per request.
+const _sepaySchemaVerifiedDbs = new WeakSet<object>();
+const _sepaySchemaInflight = new WeakMap<object, Promise<void>>();
+
 export async function ensureSellerSepaySchema(db: D1Database): Promise<void> {
+  if (!db || typeof db !== 'object') return ensureSellerSepaySchemaUncached(db);
+  if (_sepaySchemaVerifiedDbs.has(db)) return;
+  const pending = _sepaySchemaInflight.get(db);
+  if (pending) return pending;
+  const run = ensureSellerSepaySchemaUncached(db)
+    .then(() => {
+      _sepaySchemaVerifiedDbs.add(db);
+    })
+    .finally(() => {
+      _sepaySchemaInflight.delete(db);
+    });
+  _sepaySchemaInflight.set(db, run);
+  return run;
+}
+
+async function ensureSellerSepaySchemaUncached(db: D1Database): Promise<void> {
   await ensureMarketplaceSchema(db);
   await db
     .prepare(`
@@ -287,9 +308,9 @@ export function generateShopQrGroupCode(nowMs = Date.now()): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
-    bytes[0] = Math.floor(Math.random() * 255);
-    bytes[1] = Math.floor(Math.random() * 255);
-    bytes[2] = Math.floor(Math.random() * 255);
+    bytes[0] = Math.floor(secureRandomFloat() * 255);
+    bytes[1] = Math.floor(secureRandomFloat() * 255);
+    bytes[2] = Math.floor(secureRandomFloat() * 255);
   }
   const suffix = Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -538,7 +559,7 @@ export async function settleDirectSepayTransfer(
   const cfgAccNorm = normalizeAccountNumber(config.account_number).replace(/[^0-9A-Za-z]/g, '');
   const inAccNorm = normalizeAccountNumber(accountNumber).replace(/[^0-9A-Za-z]/g, '');
   if (cfgAccNorm && inAccNorm && cfgAccNorm !== inAccNorm && !inAccNorm.endsWith(cfgAccNorm) && !cfgAccNorm.endsWith(inAccNorm)) {
-    const txRowId = existingTx?.id || `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const txRowId = existingTx?.id || `ssptx_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
         INSERT OR IGNORE INTO seller_sepay_transactions (
@@ -674,7 +695,7 @@ export async function settleDirectSepayTransfer(
     feeChargedCore?: number;
     note?: string | null;
   }, settling = false) => {
-    const txRowId = existingTx?.id || `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const txRowId = existingTx?.id || `ssptx_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     return db
       .prepare(`
         INSERT INTO seller_sepay_transactions (

@@ -17,6 +17,7 @@ import {
   syncBotWebhookAndMenu,
   telegramSendMessage,
 } from '../../../services/seller_telegram_bot_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -226,7 +227,7 @@ export const onRequestPost: PagesFunction<SellerTelegramServiceEnv> = async (con
         );
       }
 
-      const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const logId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
       await env.DB.prepare(
         `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
          VALUES (?, ?, '', 'SELLER_TG_TEST_OWNER_NOTIFY', ?, 'INFO', ?, datetime('now'))`

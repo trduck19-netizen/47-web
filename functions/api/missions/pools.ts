@@ -4,6 +4,7 @@ import {
   verifyAdminAuth,
   invalidateMissionEdgeCache,
 } from '../../services/mission_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -117,7 +118,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Insert codes
     const nowIso = new Date().toISOString();
     const batchInserts = lines.map((codeStr) => {
-      const id = `mrc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const id = `mrc_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
       return env.DB.prepare(
         'INSERT INTO mission_reward_pools (id, mission_id, code_content, status, created_at) VALUES (?, ?, ?, ?, ?)'
       ).bind(id, mission_id, codeStr, 'AVAILABLE', nowIso);

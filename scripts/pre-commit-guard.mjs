@@ -185,6 +185,25 @@ export function runPreCommitGuard(options = {}) {
     }
   }
 
+  // 10. Configuration Activation Readiness Guard (env doc parity, zero static secret fallback, zero backend Math.random)
+  const skipConfigReadinessProcess = Boolean(options.skipConfigReadinessProcess);
+  const configReadinessScript = path.join(rootDir, 'scripts', 'audit-config-readiness.mjs');
+  if (
+    !skipConfigReadinessProcess &&
+    fs.existsSync(configReadinessScript) &&
+    fs.existsSync(path.join(rootDir, '.env.example'))
+  ) {
+    const cr = spawnSync(process.execPath, [configReadinessScript, '--summary'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    summary.configReadinessGuard = cr.status === 0 ? 'PASS' : 'FAIL';
+    if (cr.status !== 0) {
+      errors.push(`Config readiness guard (check:config-readiness) failed:\n${(cr.stdout || '') + (cr.stderr || '')}`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     errors,

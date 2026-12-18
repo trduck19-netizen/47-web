@@ -11,10 +11,13 @@
  */
 
 import { normalizeVietnameseSearchText } from './ai_knowledge_service';
+import {
+  DEFAULT_FALLBACK_GEMINI_MODEL,
+  DEFAULT_LITE_GEMINI_MODEL,
+  DEFAULT_STRONG_GEMINI_MODEL,
+} from './ai_model_constants';
 
-export const DEFAULT_LITE_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-export const DEFAULT_STRONG_GEMINI_MODEL = 'gemini-3.6-flash';
-export const DEFAULT_FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+export { DEFAULT_LITE_GEMINI_MODEL, DEFAULT_STRONG_GEMINI_MODEL, DEFAULT_FALLBACK_GEMINI_MODEL };
 
 export type AiRoutingTier = 'RULE_ONLY' | 'LITE' | 'STRONG' | 'ESCALATED_TO_STRONG';
 export type GeminiThinkingLevel = 'minimal' | 'low' | 'medium' | 'high';

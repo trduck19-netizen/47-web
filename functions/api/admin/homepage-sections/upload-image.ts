@@ -6,6 +6,7 @@ import {
   insertSectionImage,
   postInsertAtomicCheckAndRollback,
 } from '../../../services/homepage_image_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -259,7 +260,7 @@ async function recordTinyPngCall(db: D1Database, isSuccess: boolean, errorMessag
     `).bind(JSON.stringify(tracker)).run();
 
     if (!isSuccess && errorMessage) {
-      const logId = `sec_tpng_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const logId = `sec_tpng_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
       await db.prepare(`
         INSERT INTO security_logs (id, action, details, ip_address, created_at)
         VALUES (?, 'TINYPNG_API_ERROR', ?, '127.0.0.1', datetime('now'))
@@ -614,7 +615,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     // Generate unique storage ID with section prefix for accurate quota counting and management
     const timestamp = Date.now();
-    const randomHex = Math.random().toString(36).substring(2, 10);
+    const randomHex = secureRandomFloat().toString(36).substring(2, 10);
     const imageId = `sec_${safeSectionId}_${timestamp}_${randomHex}.webp`;
 
     // =========================================================================

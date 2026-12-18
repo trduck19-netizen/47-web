@@ -1,6 +1,7 @@
 import { computeSha256, verifyMemberAuth } from './mission_service';
 import { getSigningSecret, verifyToken, isEdgeTokenRevoked } from './auth_service';
 import { SellerRecord } from './marketplace_service';
+import { secureRandomFloat } from './secure_random';
 
 export const SELLER_GRANULAR_SCOPES = [
   'READ_ONLY',
@@ -290,7 +291,7 @@ export async function insertSecurityAuditLog(
   }
 ): Promise<void> {
   try {
-    const id = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const id = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
     const sev = opts.severity === 'CRITICAL' || opts.severity === 'WARN' ? opts.severity : 'INFO';
     const detailsStr =
       typeof opts.details === 'string'
@@ -593,7 +594,7 @@ export async function verifyStoreApiAccess(
         const rawMax = Number(apiKey.max_devices);
         const maxDevices = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(50, Math.floor(rawMax)) : 1;
         const activeCount = deviceList.filter((d) => Number(d.is_blocked || 0) !== 1).length;
-        const newDevId = `sak_dev_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const newDevId = `sak_dev_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
         const insRes: any = await env.DB
           .prepare(
             hasExplicitDeviceId
@@ -1369,7 +1370,7 @@ export async function logStoreApiCall(
   statusCode: number,
   ipAddress: string
 ): Promise<void> {
-  const logId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const logId = `call_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
   await db
     .prepare(`
       INSERT INTO seller_api_call_logs (id, seller_id, key_id, auth_type, endpoint, method, status_code, ip_address, created_at)

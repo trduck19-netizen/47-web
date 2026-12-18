@@ -2,6 +2,7 @@ import { claimGiveawayD1, getSettingD1, setSettingD1 } from '../../services/d1_s
 import { authenticateCaller } from '../../services/auth_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHub';
 import { invalidateCatalogEdgeCache, wasEpochBumpedForRequest } from '../../services/cache_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -384,7 +385,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             const codeVal = codeStr.trim();
             if (existingContentSet.has(codeVal)) continue;
             existingContentSet.add(codeVal);
-            const codeId = `gwc_${campaign.id}_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`;
+            const codeId = `gwc_${campaign.id}_${Date.now()}_${i}_${secureRandomFloat().toString(36).substring(2, 7)}`;
             insertStmts.push(
               env.DB.prepare(`
                 INSERT OR IGNORE INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
@@ -427,7 +428,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 5. Atomic D1 Giveaway Claim via Guards (incl. user & global cooldown invariants inside db.batch)
-    const claimId = `clm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const claimId = `clm_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const claimerDisplayName = member.display_name || member.username || (member.email ? member.email.split('@')[0] : 'Member');
     const d1ClaimRes = await claimGiveawayD1(env.DB, {

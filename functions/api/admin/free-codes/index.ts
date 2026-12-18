@@ -5,6 +5,7 @@ import {
   buildLegacyPortalGoneResponse,
   isLegacyGamePortalEnabled,
 } from '../../../services/legacy_gate_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -188,7 +189,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const newId = `code_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const newId = `code_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     await env.DB.prepare(`
       INSERT INTO codes (id, game_slug, code, rewards, status, expires_at, source, created_at)
       VALUES (?, ?, ?, ?, ?, ?, 'admin', datetime('now'))

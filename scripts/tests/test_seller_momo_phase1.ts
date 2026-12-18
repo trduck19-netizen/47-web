@@ -392,6 +392,17 @@ function createMomoMockDb() {
           cfg.updated_at = boundArgs[1];
           changes = 1;
         }
+      } else if (u.startsWith('UPDATE SELLER_MOMO_CONFIG SET UNAUTH_FAIL_COUNT_1H = CASE')) {
+        // Relative single-statement increment (seller_gateway_shared.recordGatewayAuthFailure, S4.2):
+        // binds = [windowCutoffIso, windowCutoffIso, nowIso, nowIso, sellerId]
+        const cfg = state.momoConfigs.find((c) => c.seller_id === boundArgs[4]);
+        if (cfg) {
+          const inWindow = Boolean(cfg.unauth_fail_window_started_at) && String(cfg.unauth_fail_window_started_at) > String(boundArgs[0]);
+          cfg.unauth_fail_count_1h = inWindow ? Number(cfg.unauth_fail_count_1h || 0) + 1 : 1;
+          cfg.unauth_fail_window_started_at = inWindow ? cfg.unauth_fail_window_started_at : boundArgs[2];
+          cfg.updated_at = boundArgs[3];
+          changes = 1;
+        }
       } else if (u.startsWith('UPDATE SELLER_MOMO_CONFIG SET UNAUTH_FAIL_COUNT_1H = ?')) {
         const cfg = state.momoConfigs.find((c) => c.seller_id === boundArgs[3]);
         if (cfg) {

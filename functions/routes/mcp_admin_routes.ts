@@ -33,6 +33,7 @@ import {
   getD1GuardConfig,
   getD1KillSwitchStateResult,
 } from '../services/d1_billing_guard_service';
+import { secureRandomFloat } from '../services/secure_random';
 
 const CONTENT_SETTING_KEY = 'wcg_admin_content_v4';
 const PROTECTED_SHOP_SLUGS = new Set(['pine-game-store']);
@@ -2090,7 +2091,7 @@ export async function handleAdminMcpRoute(routeCtx: WorkerRouteContext): Promise
       else items.push(updatedItem);
 
       const serialized = JSON.stringify(items);
-      const auditId = `sec_mcp_flt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const auditId = `sec_mcp_flt_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
 
       await db.batch([
         db

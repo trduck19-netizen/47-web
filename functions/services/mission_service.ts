@@ -572,6 +572,9 @@ export function hasScope(scopeStr: string | undefined | null, requiredScope: str
   if (target === 'SYSTEM_DIAGNOSTICS_READ') {
     return has('DASHBOARD_STATS_FULL') || has('SECURITY_LOGS_FULL') || has('UNIVERSAL_MALL_FULL');
   }
+  if (target === 'SYSTEM_READINESS_READ') {
+    return has('SYSTEM_SETTINGS_FULL') || has('SYSTEM_SETTINGS_MANAGE');
+  }
   if (target === 'SYSTEM_MAINTENANCE_MANAGE') {
     return false; // Tier-0 strict: SYSTEM_MAINTENANCE_MANAGE or ADMIN_FULL
   }
@@ -627,11 +630,11 @@ export async function verifyAiKeyAuth(
 
   // Check Master Secrets
   const candidateMasterSecrets = [
-    env?.ADMIN_API_KEY,
-    env?.PINE_API_KEY,
-    env?.MUSE_API_KEY,
+    (env?.ADMIN_API_KEY || '').trim(),
+    (env?.PINE_API_KEY || '').trim(),
+    (env?.MUSE_API_KEY || '').trim(),
     ...MASTER_SYSTEM_KEYS,
-  ].filter(Boolean) as string[];
+  ].filter((s) => typeof s === 'string' && s.length >= 16) as string[]; // S1.3: fail-closed on weak master keys
 
   for (const token of allTokens) {
     if (candidateMasterSecrets.some((secret) => timingSafeEqualStr(secret, token))) {

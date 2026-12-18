@@ -556,15 +556,15 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
             </span>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="table-fixed w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
-                    <th className="pb-2">{t('admGrowthExt.grwColSlot')}</th>
-                    <th className="pb-2">{t('admGrowthExt.grwColPrize')}</th>
-                    <th className="pb-2">{t('admGrowthExt.grwColType')}</th>
-                    <th className="pb-2">{t('admGrowthExt.grwColVal')}</th>
-                    <th className="pb-2">{t('admGrowthExt.grwColColor')}</th>
-                    <th className="pb-2 text-right">{t('admGrowthExt.grwColRate')}</th>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                    <th className="w-[8%] pb-2 truncate">{t('admGrowthExt.grwColSlot')}</th>
+                    <th className="w-[30%] pb-2 truncate">{t('admGrowthExt.grwColPrize')}</th>
+                    <th className="w-[18%] pb-2 truncate">{t('admGrowthExt.grwColType')}</th>
+                    <th className="w-[18%] pb-2 truncate">{t('admGrowthExt.grwColVal')}</th>
+                    <th className="w-[12%] pb-2 truncate">{t('admGrowthExt.grwColColor')}</th>
+                    <th className="w-[14%] pb-2 text-right truncate">{t('admGrowthExt.grwColRate')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

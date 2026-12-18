@@ -23,6 +23,7 @@ import {
   type MarkupType,
   type SupplierAuthType,
 } from './supplier_connector_service';
+import { secureRandomFloat } from './secure_random';
 
 export type SourcingPublishMode = 'APPROVAL_REQUIRED' | 'AUTO_PUBLISH';
 export type SourcingDeliveryType = 'AUTO_VAULT' | 'MANUAL_SERVICE' | 'EXTERNAL_LINK';
@@ -131,7 +132,7 @@ function makeId(prefix: string): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
-      : Math.random().toString(36).slice(2, 12);
+      : secureRandomFloat().toString(36).slice(2, 12);
   return `${prefix}_${Date.now()}_${rand}`;
 }
 

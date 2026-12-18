@@ -11,6 +11,7 @@ import { ensureMarketplaceSchema, ensureSchemaUpgrades } from './d1_service';
 import {
   ensureOrdersSchema,
 } from './d1_settings_and_sync_service';
+import { secureRandomFloat } from './secure_random';
 
 export interface D1PurchaseParams {
   orderId: string;
@@ -1230,7 +1231,7 @@ export async function resetEscalatingPriceD1(
   `).bind(productId, productId).first<any>().catch(() => ({ cnt: 0 }));
 
   const previousCount = Number(countRow?.cnt) || 0;
-  const resetId = `epr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  const resetId = `epr_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
 
   await db.prepare(`
     INSERT INTO escalating_price_resets (
@@ -1469,7 +1470,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
   const currentBalance = Number(user?.balance || 0);
 
   // 4. Generate order code and expiration window (default 15 minutes)
-  const orderId = params.orderId || `ORD-QR-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+  const orderId = params.orderId || `ORD-QR-${Date.now().toString(36).toUpperCase()}-${secureRandomFloat().toString(36).substring(2, 6).toUpperCase()}`;
   const expiryMins = Math.max(5, Math.min(60, expiryMinutes || 15));
   const expiresAt = new Date(Date.now() + expiryMins * 60 * 1000).toISOString();
 
@@ -1609,7 +1610,7 @@ export async function createQrOrderD1(db: D1Database, params: CreateQrOrderParam
   }
 
   // 2. Write security audit log asynchronously (isolated, never blocks or rolls back the order)
-  const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  const logId = 'sec_' + Date.now().toString(36) + '_' + secureRandomFloat().toString(36).slice(2, 8);
   const logDetails = JSON.stringify({
     orderId,
     productId,
@@ -2406,7 +2407,7 @@ export async function completeQrOrderD1(db: D1Database, params: {
   }).catch((e) => console.warn('[Escrow hold QR order error]', e));
 
   // 2. Write asynchronous security audit log
-  const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  const logId = 'sec_' + Date.now().toString(36) + '_' + secureRandomFloat().toString(36).slice(2, 8);
   const logDetails = JSON.stringify({
     orderId,
     productId: order.product_id,
@@ -2465,7 +2466,7 @@ export async function recordSepayExceptionD1(db: D1Database, params: {
       `).bind(transactionId, gateway, accountNumber, amount, content, memberId || null, orderId || null, status, note).run().catch(() => {});
     }
 
-    const logId = 'sec_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    const logId = 'sec_' + Date.now().toString(36) + '_' + secureRandomFloat().toString(36).slice(2, 8);
     await db.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
       VALUES (?, 'sepay-webhook', 'sepay@pine-mall.internal', ?, ?, ?, 'WARN', 'sepay-webhook', ?, datetime('now'))

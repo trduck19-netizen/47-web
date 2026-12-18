@@ -1,3 +1,4 @@
+import { secureRandomFloat } from './secure_random';
 /**
  * Auto-Shop Anti-Spam Onboarding Guard Service (Phase 10B — Migration 0111)
  * Protects self-service seller registration against:
@@ -243,7 +244,7 @@ export async function recordAutoShopOnboardingLog(
     actorEmail?: string;
   }
 ): Promise<void> {
-  const id = `asol_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const id = `asol_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
   const nowIso = new Date().toISOString();
   const decision = params.finalDecision || params.guard.decision;
   try {
@@ -275,7 +276,7 @@ export async function recordAutoShopOnboardingLog(
   }
 
   if (decision === 'BLOCKED_SPAM') {
-    const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const secId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
     await db
       .prepare(
         `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)

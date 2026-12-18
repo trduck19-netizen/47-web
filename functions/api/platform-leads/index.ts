@@ -1,5 +1,6 @@
 import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
 import { readPlatformSolutionsVisibility } from './visibility';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const PLATFORM_LEADS_ALLOW_METHODS = 'GET, HEAD, POST, OPTIONS';
 
@@ -258,8 +259,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const id = `lead_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const leadCode = `LEAD-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const id = `lead_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
+    const leadCode = `LEAD-${Date.now().toString().slice(-6)}-${secureRandomFloat().toString(36).slice(2, 5).toUpperCase()}`;
 
     await env.DB.prepare(`
       INSERT INTO platform_leads (

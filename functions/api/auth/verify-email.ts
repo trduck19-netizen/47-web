@@ -3,6 +3,7 @@ import { verifyToken, hashOtp, isEdgeTokenRevoked } from '../../services/auth_se
 import { extractUserAiKeyFromRequest } from '../../services/user_ai_api_service';
 import { getBrandIdentity, DEFAULT_BRAND_IDENTITY } from '../../services/brand_service';
 import { sendTransactionalEmail } from '../../services/email_service';
+import { timingSafeEqualStr } from '../../services/security_utils';
 
 interface Env {
   DB: D1Database;
@@ -333,7 +334,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       const isExpired = !member.email_verify_expires_at || Date.now() > Number(member.email_verify_expires_at);
       const computedHash = await hashOtp(inputCode, 'email_verify_' + (member.salt || 'wcg_email_salt'));
-      const isInvalid = !member.email_verify_code_hash || computedHash !== member.email_verify_code_hash;
+      const isInvalid =
+        !member.email_verify_code_hash || !timingSafeEqualStr(computedHash, String(member.email_verify_code_hash));
 
       if (isExpired || isInvalid) {
         if (currentAttempts >= 5) {

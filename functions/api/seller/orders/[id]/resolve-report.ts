@@ -3,6 +3,7 @@ import { assertPlatformWalletEnabled, decryptCode, checkAndFreezeBatchIfHighErro
 import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { enforceUserApiPaymentGuard } from '../../../../services/user_ai_api_service';
 import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
+import { secureRandomFloat } from '../../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -337,7 +338,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
 
           if (directSupplierClawback > 0 && supplierIdAff) {
-            const supLedId = `led_sref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const supLedId = `led_sref_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
             directStmts.push(
               env.DB.prepare(`
                 UPDATE sellers
@@ -474,7 +475,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ];
 
           if (resellerClawback > 0) {
-            const ledId = `led_resref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const ledId = `led_resref_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
             escrowStmts.push(
               env.DB.prepare(`
                 UPDATE sellers
@@ -502,7 +503,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
 
           if (supplierClawback > 0 && supplierIdAff) {
-            const supLedId = `led_supref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const supLedId = `led_supref_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
             escrowStmts.push(
               env.DB.prepare(`
                 UPDATE sellers
@@ -530,7 +531,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           }
 
           if (buyerPaidCore > 0) {
-            const buyerTxId = `tx_srep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            const buyerTxId = `tx_srep_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
             escrowStmts.push(
               env.DB.prepare(`
                 UPDATE members

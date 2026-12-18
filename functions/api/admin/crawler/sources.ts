@@ -4,6 +4,7 @@ import {
   buildLegacyPortalGoneResponse,
   isLegacyGamePortalEnabled,
 } from '../../../services/legacy_gate_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 const defaultSources = [
   { id: "src_gamek", name: "GameK Giftcode", url: "https://gamek.vn", game_slug: "*", active: true },
   { id: "src_gameland", name: "Gameland VN", url: "https://gamelandvn.com", game_slug: "*", active: true }
@@ -167,7 +168,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const newSource = {
-      id: body.id ? String(body.id).trim() : `src_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: body.id ? String(body.id).trim() : `src_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`,
       name,
       url,
       type: body.type || 'reputable_web',

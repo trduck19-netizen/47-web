@@ -1,3 +1,4 @@
+import { secureRandomFloat } from './secure_random';
 /**
  * Cloudflare Edge Address Service (Address Book API)
  * Manages user shipping address books in D1 database.
@@ -94,7 +95,7 @@ export async function createAddress(
       await db.prepare('UPDATE user_addresses SET is_default = 0 WHERE user_id = ?').bind(userId).run();
     }
 
-    const id = `addr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const id = `addr_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const fullAddr = buildFullAddress(detail_address, ward, district, province_city);
     const addrType = params.address_type || params.addressType || 'HOME';

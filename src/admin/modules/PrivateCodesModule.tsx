@@ -1513,15 +1513,15 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
               </div>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
-                <table className="w-full text-left text-xs">
+                <table className="table-fixed w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800">
                     <tr>
-                      <th className="p-3">{t('admOpsAExt.pc_colKeyName')}</th>
-                      <th className="p-3">{t('admOpsAExt.pc_colPrefix')}</th>
-                      <th className="p-3">{t('admOpsAExt.pc_colScope')}</th>
-                      <th className="p-3">{t('admOpsAExt.pc_colExpiry')}</th>
-                      <th className="p-3 text-center">{t('admOpsAExt.common_status')}</th>
-                      <th className="p-3 text-right">{t('admOpsAExt.common_actions')}</th>
+                      <th className="w-[26%] p-3 truncate">{t('admOpsAExt.pc_colKeyName')}</th>
+                      <th className="w-[16%] p-3 truncate">{t('admOpsAExt.pc_colPrefix')}</th>
+                      <th className="w-[16%] p-3 truncate">{t('admOpsAExt.pc_colScope')}</th>
+                      <th className="w-[14%] p-3 truncate">{t('admOpsAExt.pc_colExpiry')}</th>
+                      <th className="w-[12%] p-3 text-center truncate">{t('admOpsAExt.common_status')}</th>
+                      <th className="w-[16%] p-3 text-right truncate">{t('admOpsAExt.common_actions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1841,13 +1841,13 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
 
             {/* Endpoints Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
-              <table className="w-full text-left text-xs">
+              <table className="table-fixed w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800">
                   <tr>
-                    <th className="p-3">{t('admOpsAExt.pc_colMethod')}</th>
-                    <th className="p-3">Endpoint URL</th>
-                    <th className="p-3">{t('admOpsAExt.pc_colFuncDesc')}</th>
-                    <th className="p-3">{t('admOpsAExt.pc_colRequiredScope')}</th>
+                    <th className="w-[10%] p-3 truncate">{t('admOpsAExt.pc_colMethod')}</th>
+                    <th className="w-[32%] p-3 truncate">Endpoint URL</th>
+                    <th className="w-[36%] p-3 truncate">{t('admOpsAExt.pc_colFuncDesc')}</th>
+                    <th className="w-[22%] p-3 truncate">{t('admOpsAExt.pc_colRequiredScope')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
@@ -2461,10 +2461,10 @@ async function toggleGiveaway(giveawayId, isActive) {
       {/* Giveaways Table */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900 shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+          <table className="table-fixed w-full text-left text-xs text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider dark:bg-slate-800/60 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="w-10 px-3 py-3 text-center">
+                <th className="w-[5%] px-3 py-3 text-center">
                   <input
                     type="checkbox"
                     checked={displayedGiveaways.length > 0 && displayedGiveaways.every((g) => selectedCampaignIds.has(g.id))}
@@ -2483,11 +2483,11 @@ async function toggleGiveaway(giveawayId, isActive) {
                     title={t('admOpsAExt.pc_selectAllTableTitle')}
                   />
                 </th>
-                <th className="px-4 py-3 min-w-[200px]">{t('admOpsAExt.pc_thCampaignGame')}</th>
-                <th className="px-3.5 py-3 min-w-[160px]">{t('admOpsAExt.pc_thPoolStock')}</th>
-                <th className="px-3 py-3 min-w-[140px]">{t('admOpsAExt.pc_thConditions')}</th>
-                <th className="px-3 py-3 min-w-[130px]">{t('admOpsAExt.common_statusUpper')}</th>
-                <th className="w-[172px] min-w-[172px] px-3 py-3 text-center sticky right-0 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur-xs shadow-[-6px_0_12px_rgba(0,0,0,0.06)] z-10">{t('admOpsAExt.common_actionsUpper')}</th>
+                <th className="w-[31%] px-4 py-3 truncate">{t('admOpsAExt.pc_thCampaignGame')}</th>
+                <th className="w-[18%] px-3.5 py-3 truncate">{t('admOpsAExt.pc_thPoolStock')}</th>
+                <th className="w-[16%] px-3 py-3 truncate">{t('admOpsAExt.pc_thConditions')}</th>
+                <th className="w-[12%] px-3 py-3 truncate">{t('admOpsAExt.common_statusUpper')}</th>
+                <th className="w-[18%] px-3 py-3 text-center sticky right-0 bg-slate-50/95 dark:bg-slate-800/95 backdrop-blur-xs shadow-[-6px_0_12px_rgba(0,0,0,0.06)] z-10">{t('admOpsAExt.common_actionsUpper')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">

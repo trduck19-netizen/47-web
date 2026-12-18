@@ -1,5 +1,6 @@
 import { getSettingD1, setSettingD1, invalidateSettingMemoryCache } from './d1_service';
 import { getRealEventsHub, saveRealEventsHub } from './realEventsHub';
+import { secureRandomFloat } from './secure_random';
 
 /**
  * Pool of 90 standardized FOMO simulation display names (never uses real user account names)
@@ -199,7 +200,7 @@ export async function runGiveawaySimulation(
         (name) => name.toLowerCase() !== currentClaimerName.toLowerCase()
       );
       const chosenPool = eligibleNames.length > 0 ? eligibleNames : PRESET_SIMULATED_NAMES;
-      const simulatedName = chosenPool[Math.floor(Math.random() * chosenPool.length)];
+      const simulatedName = chosenPool[Math.floor(secureRandomFloat() * chosenPool.length)];
 
       const offsetBefore = Number(gw.virtual_claimed_offset) || 0;
       const offsetAfter = offsetBefore + 1;
@@ -238,7 +239,7 @@ export async function runGiveawaySimulation(
 
       // 6.4 Append 1 record to claim_history flagged with is_simulated: true
       const simClaimRecord = {
-        id: `sim_cl_${gw.id}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        id: `sim_cl_${gw.id}_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`,
         user: simulatedName,
         email: '',
         code: '•••••••• (Simulated)',

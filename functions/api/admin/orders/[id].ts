@@ -7,6 +7,7 @@ import {
   resolveSpecificPlatformPaymentMethod,
   resolveSpecificSellerPaymentMethod,
 } from '../../../services/order_status_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -337,7 +338,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
        VALUES (?, ?, ?, 'ADMIN_DELETE_TEST_ORDER', ?, '', ?, 'INFO', ?, ?)`
     )
       .bind(
-        `sec_delord_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        `sec_delord_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`,
         (auth as any).adminName || 'Admin',
         (auth as any).member?.email || '',
         targetId,

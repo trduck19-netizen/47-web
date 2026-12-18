@@ -10,6 +10,7 @@ import {
   assertPlatformWalletEnabled,
   readPlatformWalletEnabledStrict,
 } from '../../services/marketplace_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -366,7 +367,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
       INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
       VALUES (?, ?, ?, '', '', 'MISSION_DELETED', ?, ?, ?)
     `).bind(
-      `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      `log_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`,
       missionId,
       existing.title || '',
       adminActor,

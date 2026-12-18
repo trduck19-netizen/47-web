@@ -8,6 +8,7 @@ import {
   EmailProviderConfig,
   DEFAULT_EMAIL_CONFIG,
 } from '../../notifications/_emailHelper';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -194,7 +195,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 5. Write log entry to email_notification_logs
-    const logId = `em_log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const logId = `em_log_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
     await env.DB.prepare(`
       INSERT INTO email_notification_logs (id, type, title, subject, recipient_count, success_count, status, sent_by, error_message, created_at)

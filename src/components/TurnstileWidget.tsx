@@ -39,7 +39,10 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   loadFailedMsgRef.current = t('sfCoreExt.turnstileLoadFailed');
 
   const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
+  const [serverSecretConfigured, setServerSecretConfigured] = useState<boolean | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
+  const notConfiguredMsgRef = useRef('');
+  notConfiguredMsgRef.current = t('authModal.turnstileNotConfigured');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
 
@@ -69,10 +72,15 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         }
         const effectiveKey = nextRuntimeKey || envSiteKey;
         const enabled = data && typeof data.enabled === 'boolean' ? data.enabled : Boolean(effectiveKey);
+        const secretOk = typeof data?.secretConfigured === 'boolean' ? data.secretConfigured : true;
         setServerEnabled(enabled);
+        setServerSecretConfigured(secretOk);
         onEnabledChangeRef.current?.(enabled);
         if (!enabled) {
           onTokenChangeRef.current('');
+        } else if (!effectiveKey || !secretOk) {
+          onTokenChangeRef.current('');
+          onErrorRef.current?.(notConfiguredMsgRef.current);
         }
       })
       .catch(() => {
@@ -183,9 +191,13 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     return null;
   }
 
-  if (!siteKey) {
+  if (!siteKey || serverSecretConfigured === false) {
     return (
-      <div className={`p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs text-center ${className}`}>
+      <div
+        role="alert"
+        data-testid="turnstile-misconfigured-banner"
+        className={`p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs text-center ${className}`}
+      >
         {t('authModal.turnstileNotConfigured')}
       </div>
     );

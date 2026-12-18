@@ -203,7 +203,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const creds = await resolveShippingCredentials(env);
-    if (!creds.webhookSecret) {
+    // S1.3: a configured-but-weak secret (< 16 chars) is treated as NOT configured (fail-closed).
+    if (!creds.webhookSecret || String(creds.webhookSecret).trim().length < 16) {
       return new Response(
         JSON.stringify({
           success: false,

@@ -15,6 +15,7 @@
 
 import { ensureSchemaUpgrades, syncSettingMemoryCacheAfterConfirmedWrite } from './d1_service';
 import { checkProductTextAgainstScamReports } from './gemini_ai_service';
+import { secureRandomFloat } from './secure_random';
 
 export const PEER_MARKET_CONFIG_KEY = 'wcg_peer_market_config_v1';
 
@@ -373,7 +374,7 @@ function genPeerId(prefix: string): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(secureRandomFloat() * 256);
   }
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${prefix}_${Date.now().toString(36)}_${hex}`;
@@ -384,7 +385,7 @@ function genTradeCode(): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(secureRandomFloat() * 256);
   }
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
   const tail = Date.now().toString().slice(-5);

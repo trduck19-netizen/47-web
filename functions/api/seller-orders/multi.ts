@@ -67,6 +67,7 @@ import {
   ensureBountySchema,
   verifyBountyQuoteToken,
 } from '../../services/buyer_bounty_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -436,8 +437,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     let expiresAt = new Date(expiresAtMs).toISOString();
     const nowIso = new Date(now).toISOString();
 
-    const parentOrderId = `spord_${now}_${Math.random().toString(36).substring(2, 7)}`;
-    const parentOrderCode = `CGM-P-${now.toString().slice(-6)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+    const parentOrderId = `spord_${now}_${secureRandomFloat().toString(36).substring(2, 7)}`;
+    const parentOrderCode = `CGM-P-${now.toString().slice(-6)}-${secureRandomFloat().toString(36).substring(2, 5).toUpperCase()}`;
 
     let totalAmount = 0;
     const childOrdersToInsert: any[] = [];
@@ -1113,8 +1114,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         pickedCodeIdsInRequest.add(availableCode.id);
       }
 
-      const childOrderId = `sord_${now}_${childOrdersToInsert.length}_${Math.random().toString(36).substring(2, 6)}`;
-      const childOrderCode = `ORD-QR-S-${now.toString().slice(-6)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
+      const childOrderId = `sord_${now}_${childOrdersToInsert.length}_${secureRandomFloat().toString(36).substring(2, 6)}`;
+      const childOrderCode = `ORD-QR-S-${now.toString().slice(-6)}-${secureRandomFloat().toString(36).substring(2, 5).toUpperCase()}`;
       let variantResolvedPrice: number | null = null;
       let variantResolvedName: string | undefined = item.variant_name;
       if (!isAffiliate && item.bundle_allocated_price_core === undefined && product.variants_json) {

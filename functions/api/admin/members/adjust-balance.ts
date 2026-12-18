@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1 } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../../services/realEventsHub';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -32,7 +33,7 @@ async function broadcastRealDepositToHub(env: Env, member: any, amount: number):
       ? `${rawMemberName.slice(0, 2)}***${rawMemberName.slice(-1)}`
       : `${rawMemberName.slice(0, 1)}**`;
     hub.events.unshift({
-      id: `dep_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: `dep_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`,
       type: 'DEPOSIT_WALLET',
       title: 'Core wallet credited successfully',
       message: `${maskedName} just received +${amount.toLocaleString('vi-VN')} Core in their wallet`,

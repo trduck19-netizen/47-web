@@ -13,6 +13,7 @@ import { RecentBalanceChangesWidget } from '../components/RecentBalanceChangesWi
 
 const LazyZeroResultDemandCard = React.lazy(() => import('../../components/shared/ZeroResultDemandCard'));
 const LazyAiMarketplaceKpiCard = React.lazy(() => import('../components/AiMarketplaceKpiCard'));
+const LazySystemReadinessCard = React.lazy(() => import('../components/SystemReadinessCard'));
 import { adminDataService } from '../services/adminDataService';
 import { DashboardMetrics, WalletTransaction } from '../types/adminTypes';
 import { AdminModuleTab } from '../components/AdminSidebar';
@@ -406,6 +407,11 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({ onNavigate }) 
       {/* Wave 5.5: Marketplace & AI Ecosystem KPIs + Disputes SLA (React.lazy) */}
       <React.Suspense fallback={null}>
         <LazyAiMarketplaceKpiCard getHeaders={getAdminAuthHeaders} />
+      </React.Suspense>
+
+      {/* Tier 13: SUPER_ADMIN Configuration Activation Readiness (React.lazy, booleans only) */}
+      <React.Suspense fallback={null}>
+        <LazySystemReadinessCard getHeaders={getAdminAuthHeaders} />
       </React.Suspense>
 
       {/* Balanced 2-Column Marketplace Operations: Top Unmet Search Demand & Recent Balance Changes */}

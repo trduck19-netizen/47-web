@@ -1768,6 +1768,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
           }
           const pageParam = url.searchParams.get('page');
           const pageNum = pageParam ? parseInt(pageParam, 10) : 1;
+          // S2.1: cap uncached deep-page renders so rotating ?page=N cannot force unbounded D1 renders.
+          if (pageNum > 50) {
+            return Response.redirect(`${url.origin}/`, 302);
+          }
           if (pageNum > 1) {
             return await renderSeoHtml(request, env, pathname);
           }

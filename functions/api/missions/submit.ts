@@ -6,6 +6,7 @@ import {
   invalidateMissionEdgeCache,
 } from '../../services/mission_service';
 import { assertPlatformWalletEnabled } from '../../services/marketplace_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -296,7 +297,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
           VALUES (?, ?, ?, ?, ?, 'SUBMIT', ?, ?, ?)
         `).bind(
-          `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          `log_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`,
           mission.id,
           mission.title || '',
           existingUserSub.id,
@@ -318,7 +319,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     // 9. Create brand new submission atomically with race-guard invariant
-    const submissionId = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const submissionId = `sub_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
 
     try {
@@ -383,7 +384,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
           VALUES (?, ?, ?, ?, ?, 'SUBMIT', ?, ?, ?)
         `).bind(
-          `log_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          `log_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`,
           mission.id,
           mission.title || '',
           submissionId,

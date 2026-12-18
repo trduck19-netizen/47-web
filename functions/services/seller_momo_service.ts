@@ -16,6 +16,7 @@ import {
   settleDirectGatewayOrders,
   timingSafeEqualStr,
 } from './seller_gateway_shared';
+import { secureRandomFloat } from './secure_random';
 
 export interface SellerMomoConfigRow {
   seller_id: string;
@@ -43,7 +44,27 @@ export interface SellerMomoConfigRow {
   updated_at?: string;
 }
 
+// S6.4: memoize per D1 binding so public/polled paths never re-run 9+ DDL statements per request.
+const _momoSchemaVerifiedDbs = new WeakSet<object>();
+const _momoSchemaInflight = new WeakMap<object, Promise<void>>();
+
 export async function ensureSellerMomoSchema(db: D1Database): Promise<void> {
+  if (!db || typeof db !== 'object') return ensureSellerMomoSchemaUncached(db);
+  if (_momoSchemaVerifiedDbs.has(db)) return;
+  const pending = _momoSchemaInflight.get(db);
+  if (pending) return pending;
+  const run = ensureSellerMomoSchemaUncached(db)
+    .then(() => {
+      _momoSchemaVerifiedDbs.add(db);
+    })
+    .finally(() => {
+      _momoSchemaInflight.delete(db);
+    });
+  _momoSchemaInflight.set(db, run);
+  return run;
+}
+
+async function ensureSellerMomoSchemaUncached(db: D1Database): Promise<void> {
   await ensureMarketplaceSchema(db);
   const ddlStmts = [
     `CREATE TABLE IF NOT EXISTS seller_momo_config (
@@ -284,7 +305,7 @@ export async function refundMomoTransaction(params: {
 
   const accessKey = await decryptGatewaySecret(cfg.access_key_encrypted, secretKeyMaster);
   const secretKey = await decryptGatewaySecret(cfg.secret_key_encrypted, secretKeyMaster);
-  const requestId = params.requestId?.trim() || `MMRF-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const requestId = params.requestId?.trim() || `MMRF-${Date.now()}-${secureRandomFloat().toString(36).slice(2, 7).toUpperCase()}`;
   const cleanDesc = String(description || 'Hoan tien giao dich trung lap').slice(0, 120);
   const numericTransId = /^\d+$/.test(String(transId).trim()) ? Number(String(transId).trim()) : String(transId).trim();
 
@@ -427,7 +448,7 @@ export async function createMomoPaymentSession(params: {
 
   const accessKey = await decryptGatewaySecret(cfg.access_key_encrypted, secretKeyMaster);
   const secretKey = await decryptGatewaySecret(cfg.secret_key_encrypted, secretKeyMaster);
-  const requestId = `MM-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const requestId = `MM-${Date.now()}-${secureRandomFloat().toString(36).slice(2, 7).toUpperCase()}`;
   const requestType = 'captureWallet';
   const extraData = params.extraData || '';
 
@@ -562,7 +583,7 @@ export async function processMomoIpnWebhook(params: {
   const validTransId = rawTransId && rawTransId !== '0' ? rawTransId : '';
   const gatewayTransId =
     validTransId ||
-    (payload.requestId ? `MMREQ_${String(payload.requestId).trim()}` : `MMTX_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+    (payload.requestId ? `MMREQ_${String(payload.requestId).trim()}` : `MMTX_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`);
   const requestId = String(payload.requestId || '').trim();
   const payType = String(payload.payType || 'qr').trim();
   const resultCode = Number(payload.resultCode ?? -1);
@@ -570,7 +591,7 @@ export async function processMomoIpnWebhook(params: {
   const rawPayloadHash = await hashSecretSha256(rawBodyText || JSON.stringify(payload));
 
   // 1. Atomic claim on global UNIQUE gateway_trans_id so concurrent duplicate IPNs never double-settle or double-count fees
-  const claimedTxId = `smmtx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const claimedTxId = `smmtx_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   const claimRes: any = await db
     .prepare(`
       INSERT OR IGNORE INTO seller_momo_transactions (
@@ -701,7 +722,7 @@ export async function processMomoIpnWebhook(params: {
   const buyerId = primaryOrder.buyer_member_id || null;
 
   const logDuplicateRefundRequired = async (noteText: string) => {
-    const logId = `sec_mmdup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const logId = `sec_mmdup_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)

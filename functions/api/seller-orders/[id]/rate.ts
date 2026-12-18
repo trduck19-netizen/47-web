@@ -1,5 +1,6 @@
 import { verifyMemberAuth } from '../../../services/mission_service';
 import { ensureMarketplaceSchema } from '../../../services/d1_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -104,7 +105,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
-    const ratingId = `srat_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const ratingId = `srat_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
     await env.DB

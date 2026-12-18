@@ -2,6 +2,7 @@ import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { verifyTurnstileRequest, isTurnstileCheckEnabled } from '../../services/turnstile_service';
 import { createSignedToken, getSigningSecret, hashPasswordPBKDF2 } from '../../services/auth_service';
 import { provisionDefaultSellerForNewMember } from '../../services/seller_lifecycle_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -209,7 +210,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }).catch(() => {});
 
     // 6. Security Log
-    const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const logId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
     await env.DB.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
       VALUES (?, ?, ?, 'MEMBER_REGISTER', ?, ?, 'INFO', ?, datetime('now'))

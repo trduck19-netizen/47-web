@@ -32,7 +32,7 @@ export const onRequestOptions: PagesFunction = async () =>
  * GET /api/webhooks/alipay/seller/:sellerId
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
+  const { params } = context;
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
@@ -41,25 +41,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
   try {
-    await ensureSellerAlipaySchema(env.DB);
-    const cfg = await env.DB.prepare(
-      'SELECT seller_id, shop_id, provider_mode, environment, is_active, admin_locked, last_webhook_at FROM seller_alipay_config WHERE seller_id = ? LIMIT 1'
-    )
-      .bind(sellerId)
-      .first<Pick<SellerAlipayConfigRow, 'seller_id' | 'shop_id' | 'provider_mode' | 'environment' | 'is_active' | 'admin_locked' | 'last_webhook_at'>>();
-
+    // S4.2: public readiness probe never discloses gateway configuration or lock state.
     return new Response(
       JSON.stringify({
         success: true,
         status: 'ready',
         gateway: 'alipay',
-        provider_mode: cfg ? normalizeAlipayProviderMode(cfg.provider_mode) : 'STRIPE_ALIPAY',
         seller_id: sellerId,
-        configured: Boolean(cfg),
-        active: Number(cfg?.is_active || 0) === 1,
-        admin_locked: Number(cfg?.admin_locked || 0) === 1,
-        environment: cfg?.environment || 'sandbox',
-        last_webhook_at: cfg?.last_webhook_at || null,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -102,20 +90,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const rateLimit = evaluateGatewayRateLimit(cfg);
-    if (rateLimit.blocked) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'RATE_LIMITED',
-          error: 'Exceeded consecutive invalid Alipay signature verification limit. Please try again later.',
-          retry_after_seconds: rateLimit.retryAfterSeconds,
-        }),
-        {
-          status: 429,
-          headers: { ...CORS_HEADERS, 'Retry-After': String(rateLimit.retryAfterSeconds) },
-        }
-      );
-    }
+    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
+    // cannot lock out genuine signed gateway callbacks for this seller.
 
     const rawBodyRes = await readRawTextBodyWithLimit(request, 65536);
     if (!rawBodyRes.ok) {
@@ -147,14 +123,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (!verifyRes.valid) {
-      const failCount = await recordGatewayAuthFailure(env.DB, 'seller_alipay_config', cfg, nowIso);
-      const status = failCount >= 10 ? 429 : 401;
+      const failCount = rateLimit.blocked
+        ? Number(cfg.unauth_fail_count_1h || 0)
+        : await recordGatewayAuthFailure(env.DB, 'seller_alipay_config', cfg, nowIso);
+      const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
         JSON.stringify({
           success: false,
           code: status === 429 ? 'RATE_LIMITED' : verifyRes.reason || 'INVALID_SIGNATURE',
           error: 'Alipay IPN signature is invalid or expired.',
-          fail_count_1h: failCount,
         }),
         {
           status,

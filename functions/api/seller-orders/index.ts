@@ -34,6 +34,7 @@ import {
   ensureBountySchema,
   verifyBountyQuoteToken,
 } from '../../services/buyer_bounty_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -690,9 +691,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const holdHours = mConfig.hold_hours || 168;
     const holdUntil = new Date(Date.now() + holdHours * 3600 * 1000).toISOString();
 
-    const orderId = `sord_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const orderCode = `CGM-${Date.now().toString().slice(-6)}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`;
-    const ledgerId = `ledg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const orderId = `sord_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
+    const orderCode = `CGM-${Date.now().toString().slice(-6)}-${secureRandomFloat().toString(36).substring(2, 5).toUpperCase()}`;
+    const ledgerId = `ledg_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
     const currentHeld = Number(product.pending_balance_core) || 0;

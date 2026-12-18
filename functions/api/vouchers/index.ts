@@ -1,6 +1,7 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
 import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { LEGACY_ARCHIVED_VOUCHER_IDS, getVoucherPolicy } from '../../services/voucher_helper';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -227,7 +228,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const id = `vc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const id = `vc_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
     const minOrderAmount = Math.max(0, Math.round(Number(body.min_order_amount) || 0));
     const maxDiscountAmount =
       body.max_discount_amount !== undefined && body.max_discount_amount !== null && body.max_discount_amount !== ''

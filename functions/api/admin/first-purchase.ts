@@ -4,6 +4,7 @@ import {
   FirstPurchaseConfig,
 } from '../../services/d1_service';
 import { verifyAdminAuth } from '../../services/mission_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -244,7 +245,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       const resetReason = String(reason || 'Administrator reset first-purchase offer to assist customer').trim();
-      const resetId = 'rst_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+      const resetId = 'rst_' + Date.now() + '_' + secureRandomFloat().toString(36).substring(2, 8);
       const nowIso = new Date().toISOString();
       const adminId = auth.user.id || 'admin';
       const adminUsername = auth.user.username || auth.user.display_name || 'Admin';
@@ -256,7 +257,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       `).bind(resetId, targetMember.id, productId, adminId, adminUsername, resetReason, nowIso).run();
 
       // Write audit log to security_logs
-      const logId = 'sec_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+      const logId = 'sec_' + Date.now() + '_' + secureRandomFloat().toString(36).substring(2, 8);
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
         VALUES (?, ?, ?, 'RESET_FIRST_PURCHASE_OFFER', ?, ?, 'WARN', ?, ?)
@@ -373,7 +374,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     `).bind(JSON.stringify(updatedConfig), nowIso).run();
 
     // Write audit log to security_logs
-    const logId = 'sec_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+    const logId = 'sec_' + Date.now() + '_' + secureRandomFloat().toString(36).substring(2, 8);
     await env.DB.prepare(`
       INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
       VALUES (?, ?, ?, 'UPDATE_FIRST_PURCHASE_CONFIG', 'system_settings', ?, 'INFO', ?, ?)

@@ -2348,7 +2348,7 @@ export async function executeBuyerMcpExtendedTool(
       const rows = await db
         .prepare(
           `SELECT id, title, game_slug, game_name, description, rewards,
-                  total_codes, remaining_codes, claimed_codes, status, expires_at
+                  total_codes, remaining_codes, claimed_codes, status, end_time AS expires_at
            FROM giveaways
            WHERE UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
            ORDER BY remaining_codes DESC, created_at DESC LIMIT ?`

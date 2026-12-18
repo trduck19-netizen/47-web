@@ -56,6 +56,7 @@ import {
   generateSecurityIncidentId,
   reportSecurityDefenseEvent,
 } from '../services/active_defense_service';
+import { secureRandomFloat } from '../services/secure_random';
 
 const BUYER_MCP_MAX_DIRECT_ORDER_QTY = 5;
 const BUYER_MCP_MAX_PENDING_CHECKOUTS = 3;
@@ -511,7 +512,7 @@ function generateId(prefix: string): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
-      : Math.random().toString(36).slice(2, 12);
+      : secureRandomFloat().toString(36).slice(2, 12);
   return `${prefix}_${Date.now()}_${rand}`;
 }
 

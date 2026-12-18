@@ -655,6 +655,22 @@ function main() {
       finishedAt: hooks.finishedAt,
     };
 
+    // 5d (Tier 13). Configuration Activation Readiness Guard (.env.example parity, zero static secret fallback, zero backend Math.random)
+    console.log('5d/10 Running check:config-readiness...');
+    const configReadiness = runAndLog({
+      cmd: NPM_CMD,
+      args: ['run', 'check:config-readiness'],
+      logFile: 'config_readiness_check.log',
+      exitLabel: 'CONFIG_READINESS_EXIT',
+    });
+    checks.configReadiness = {
+      status: configReadiness.exitCode === 0 ? 'passed' : 'failed',
+      exitCode: configReadiness.exitCode,
+      logFile: configReadiness.logFile,
+      dirtyFiles: configReadiness.dirtyFilesAfter,
+      finishedAt: configReadiness.finishedAt,
+    };
+
     // 6. Lean budgets check (+ canonical metrics)
     console.log('6/10 Running check:lean...');
     const lean = runAndLog({
@@ -935,6 +951,7 @@ function main() {
     if (noVietnamese.exitCode !== 0) failures.push('noVietnamese');
     if (legalNeutrality.exitCode !== 0) failures.push('legalNeutrality');
     if (hooks.exitCode !== 0) failures.push('hooks');
+    if (configReadiness.exitCode !== 0) failures.push('configReadiness');
     if (lean.exitCode !== 0) failures.push('lean');
     if (checks.fullTestSuite.status === 'failed') failures.push('fullTestSuite');
     if (checks.cartRiskBrowser.status === 'failed') failures.push('cartRiskBrowser');

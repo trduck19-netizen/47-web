@@ -46,6 +46,7 @@ import {
   createSellerVoucherHitlApproval,
   evaluateSellerMcpMutationGuard,
 } from '../services/agent_hitl_service';
+import { secureRandomFloat } from '../services/secure_random';
 
 export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -524,7 +525,7 @@ function generateId(prefix: string): string {
   const rand =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
       ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
-      : Math.random().toString(36).slice(2, 12);
+      : secureRandomFloat().toString(36).slice(2, 12);
   return `${prefix}_${Date.now()}_${rand}`;
 }
 

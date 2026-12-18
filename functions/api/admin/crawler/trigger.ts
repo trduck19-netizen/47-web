@@ -4,6 +4,7 @@ import {
   buildLegacyPortalGoneResponse,
   isLegacyGamePortalEnabled,
 } from '../../../services/legacy_gate_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -62,7 +63,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const target = body.target || 'ALL';
     const specificGameSlug = body.specificGameSlug || null;
-    const jobId = `crawl_job_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const jobId = `crawl_job_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const now = new Date().toISOString();
 
     const triggerRecord = {

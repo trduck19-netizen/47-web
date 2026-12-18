@@ -5,6 +5,7 @@ import {
   computeSha256,
   containsTier0RestrictedScope,
 } from '../../services/mission_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 function hasSuperAdminPrivilege(adminCheck: { adminRole?: string; scope?: string }): boolean {
   return (
@@ -111,7 +112,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const keyPrefix = rawKey.substring(0, 15) + '...';
     const keyHash = await computeSha256(rawKey);
 
-    const id = `ak_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = `ak_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
 
     await env.DB.prepare(`

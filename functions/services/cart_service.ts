@@ -1,3 +1,4 @@
+import { secureRandomFloat } from './secure_random';
 /**
  * Cloudflare Edge Cart Service (Cart Sync API)
  * Multi-device shopping cart service synced via D1 cart_items for Universal Mall Multi-Store.
@@ -987,7 +988,7 @@ function buildMergeItemStatements(
           .bind(item.qty, nowIso, existingId, userId)
       );
     } else {
-      const id = `cart_${nowMs.toString(36)}_${idx}_${Math.random().toString(36).substring(2, 7)}`;
+      const id = `cart_${nowMs.toString(36)}_${idx}_${secureRandomFloat().toString(36).substring(2, 7)}`;
       stmts.push(
         db
           .prepare(
@@ -1288,7 +1289,7 @@ export async function addCartItem(
              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .bind(
-            `cart_${nowMs.toString(36)}_${Math.random().toString(36).substring(2, 7)}`,
+            `cart_${nowMs.toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`,
             userId,
             item.productId,
             sellerId,

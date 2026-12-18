@@ -24,6 +24,7 @@ const MONITORED_EXACT = new Set([
   'legal_neutrality_check.log',
   'no_vietnamese_check.log',
   'hooks_check.log',
+  'config_readiness_check.log',
   'guardrails_check.log',
   'report_integrity_check.log',
   'cart_risk_browser.log',

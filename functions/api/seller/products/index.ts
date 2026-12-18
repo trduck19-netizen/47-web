@@ -42,6 +42,7 @@ import {
   resolveCanonicalDigitalCategory,
   resolveCanonicalProductCategory,
 } from '../../../../src/config/digitalCategories';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -478,7 +479,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const variantsJsonStr = cleanVariants.length > 0 ? JSON.stringify(cleanVariants) : null;
     const imagesJsonStr = JSON.stringify(finalImages);
 
-    const prodId = `sprod_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const prodId = `sprod_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const cleanDesc = body.description ? String(body.description).trim() || null : null;
 

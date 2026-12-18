@@ -32,6 +32,11 @@ export const onRequestGet: PagesFunction<TurnstileEnv & Record<string, any>> = a
   const siteKey = String(
     (context.env as any)?.TURNSTILE_SITE_KEY || (context.env as any)?.VITE_TURNSTILE_SITE_KEY || ''
   ).trim();
+  const secretConfigured = Boolean(
+    String((context.env as any)?.TURNSTILE_SECRET_KEY || (context.env as any)?.CF_TURNSTILE_SECRET || '').trim()
+  );
+  // T13.2: surface explicit misconfiguration when a Turnstile toggle is ON without its keys.
+  const misconfigured = Boolean(enabled && (!secretConfigured || !siteKey));
   const googleClientId = String(
     (context.env as any)?.GOOGLE_CLIENT_ID || (context.env as any)?.VITE_GOOGLE_CLIENT_ID || ''
   ).trim();
@@ -43,6 +48,8 @@ export const onRequestGet: PagesFunction<TurnstileEnv & Record<string, any>> = a
       adminEnabled,
       guestLoginEnabled,
       siteKey,
+      secretConfigured,
+      misconfigured,
       googleClientId,
     }),
     { status: 200, headers: CORS_HEADERS }

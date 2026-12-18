@@ -638,8 +638,8 @@ async function main() {
   });
 
   // 9. HIGH-05: Owner BANNED blocks wcg_sk_*, hdr: device spoof prevented, password change revokes AI keys, Telegram masks secrets & validates webhook URL, Tier-0 = 28
-  await test('9. [HIGH-05] Banned owner blocks wcg_sk_*; hdr: prevents dev_ spoof; password change revokes AI keys; Telegram masks secrets & guards set_webhook; Tier-0=28', async () => {
-    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 28);
+  await test('9. [HIGH-05] Banned owner blocks wcg_sk_*; hdr: prevents dev_ spoof; password change revokes AI keys; Telegram masks secrets & guards set_webhook; Tier-0=29', async () => {
+    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 29);
     assert.equal(TIER0_RESTRICTED_SCOPES.has('SELLER_DISCORD_BOT_MANAGE'), true);
     assert.equal(TIER0_RESTRICTED_SCOPES.has('BUNDLE_FULL_OPERATIONS'), true);
 

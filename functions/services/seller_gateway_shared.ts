@@ -47,6 +47,7 @@ import {
 } from './cache_service';
 import { completeBountyForPaidOrders, revertExpiredBountyOrders } from './buyer_bounty_service';
 import { readWarrantyHoursFromOrderSnapshot } from './contract_sla_service';
+import { secureRandomFloat } from './secure_random';
 
 function generateSettlementLogId(prefix: string): string {
   const bytes = new Uint8Array(8);
@@ -435,20 +436,31 @@ export async function recordGatewayAuthFailure(
 ): Promise<number> {
   const rateState = evaluateGatewayRateLimit(cfg, Date.parse(nowIso));
   const nextCount = rateState.windowActive ? Number(cfg.unauth_fail_count_1h || 0) + 1 : 1;
-  const nextWindowStart = rateState.windowActive
-    ? cfg.unauth_fail_window_started_at || cfg.updated_at || nowIso
-    : nowIso;
-  await db
-    .prepare(`
-      UPDATE ${tableName}
-      SET unauth_fail_count_1h = ?,
-          unauth_fail_window_started_at = ?,
-          updated_at = ?
-      WHERE seller_id = ?
-    `)
-    .bind(nextCount, nextWindowStart, nowIso, cfg.seller_id)
-    .run()
-    .catch(() => {});
+  // S3.7 / S4.2: relative, single-statement increment so concurrent invalid requests never
+  // overwrite each other's count (the JS value above is only the caller-facing estimate).
+  const windowCutoffIso = new Date(Date.parse(nowIso) - SEPAY_WEBHOOK_FAIL_WINDOW_MS).toISOString();
+  try {
+    await db
+      .prepare(`
+        UPDATE ${tableName}
+        SET unauth_fail_count_1h = CASE
+              WHEN unauth_fail_window_started_at IS NOT NULL AND unauth_fail_window_started_at > ?
+                THEN COALESCE(unauth_fail_count_1h, 0) + 1
+              ELSE 1
+            END,
+            unauth_fail_window_started_at = CASE
+              WHEN unauth_fail_window_started_at IS NOT NULL AND unauth_fail_window_started_at > ?
+                THEN unauth_fail_window_started_at
+              ELSE ?
+            END,
+            updated_at = ?
+        WHERE seller_id = ?
+      `)
+      .bind(windowCutoffIso, windowCutoffIso, nowIso, nowIso, cfg.seller_id)
+      .run();
+  } catch (err: any) {
+    console.error(`[Gateway auth-failure counter write failed] ${tableName}`, err?.message || err);
+  }
   return nextCount;
 }
 
@@ -584,7 +596,7 @@ async function triggerSellerDeadStockSoftQuarantine(
     .bind(untilIso, nowIso, sellerId)
     .run()
     .catch(() => {});
-  const secId = `sec_quar_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const secId = `sec_quar_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
   await db
     .prepare(
       `INSERT INTO security_logs (id, actor_name, action, target_id, target_user, severity, details, created_at)
@@ -1550,7 +1562,7 @@ export async function settleDirectGatewayOrders(
               signedReceipt,
             });
             try {
-              const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+              const secId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
               await db
                 .prepare(
                   `INSERT INTO security_logs (id, actor_name, action, target_id, target_user, severity, details, created_at)

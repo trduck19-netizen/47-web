@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades } from './d1_service';
 import { getMarketplaceConfig } from './marketplace_service';
+import { secureRandomFloat } from './secure_random';
 
 export type TrustEntityType = 'SELLER' | 'MEMBER';
 export type TrustTier = 'DIAMOND' | 'TRUSTED' | 'STANDARD' | 'WARNING' | 'HIGH_RISK';
@@ -121,7 +122,7 @@ function makeLogId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `tsl_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
   }
-  return `tsl_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `tsl_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 10)}`;
 }
 
 async function readCurrentEntityScore(

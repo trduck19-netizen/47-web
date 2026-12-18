@@ -4,6 +4,7 @@ import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../../services/seller_affiliate_service';
 import { evaluateDigitalWatchRules } from '../../../../services/digital_watch_service';
 import { notifySellerTelegramRestockWatchers } from '../../../../services/seller_telegram_bot_service';
+import { secureRandomFloat } from '../../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -208,7 +209,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const batchId = `bat_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const batchId = `bat_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
     // Prepare duplicate detection
@@ -253,7 +254,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       const encrypted = await encryptCode(rawCode, codeSecretKey);
-      const codeId = `scd_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      const codeId = `scd_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 9)}`;
 
       insertStatements.push(
         env.DB.prepare(`

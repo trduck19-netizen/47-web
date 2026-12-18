@@ -11,6 +11,7 @@ import {
   isBcryptHash,
   verifyBcryptPassword,
 } from '../../services/auth_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -150,7 +151,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           ).bind(accountRateKey, nowMs),
         ]);
         // Opportunistic indexed sweep (5% traffic) using idx_ip_rate_limits_action_locked
-        if (Math.random() < 0.05) {
+        if (secureRandomFloat() < 0.05) {
           await env.DB.prepare(
             "DELETE FROM ip_rate_limits WHERE action_type IN ('LOGIN', 'LOGIN_ACCT') AND locked_until > 0 AND locked_until <= ?"
           )

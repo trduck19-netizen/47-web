@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades, getSettingD1, setSettingD1, logAdminAudit } from '../../../../services/d1_service';
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { isJunkCode, SQL_JUNK_CODE_CONDITION } from '../../../../../src/utils/codeUtils';
+import { secureRandomFloat } from '../../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -89,7 +90,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       if (isJunkCode(codeValue)) {
         console.warn(`[Junk Code Filter] Skipped junk submission code "${codeValue}" for game "${gameSlug}"`);
       } else {
-        const codeId = `code_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const codeId = `code_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
         await env.DB.prepare(`
           INSERT INTO codes (id, game_slug, code, rewards, status, expires_at, source, created_at)
           VALUES (?, ?, ?, ?, 'active', NULL, 'submission', datetime('now'))

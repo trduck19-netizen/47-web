@@ -2,6 +2,7 @@ import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { getVoucherPolicy, validateHiddenVoucherCode } from '../../../services/voucher_helper';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -218,7 +219,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const voucherId = `svch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const voucherId = `svch_${Date.now().toString(36)}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     const nowIso = new Date().toISOString();
 
     // MANDATORY: All newly created Shop Vouchers start in PENDING status awaiting Admin approval

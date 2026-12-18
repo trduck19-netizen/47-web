@@ -12,6 +12,7 @@ import {
   listSellerAffiliateSettlements,
 } from '../../../services/seller_affiliate_service';
 import { bumpCatalogEpoch, invalidateCatalogEdgeCache } from '../../../services/cache_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -277,7 +278,7 @@ export async function handleAdminAffiliateRequest(
         );
       }
 
-      const partnershipId = existing?.id || `sap_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+      const partnershipId = existing?.id || `sap_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
       const initialStatus = autoApprove ? 'APPROVED' : 'PENDING_ADMIN';
 
       if (!existing) {

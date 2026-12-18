@@ -1477,11 +1477,11 @@ export const MissionsModule: React.FC = () => {
           {/* API Reference Card */}
           <div className="p-5 rounded-2xl bg-slate-900/80 border border-purple-500/30 space-y-3 text-slate-200">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold text-purple-300 uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wider flex items-center gap-2">
                 <Zap className="w-3.5 h-3.5 text-purple-400" />
                 <span>{t('admOpsBExt.ms_apiDocTitle')}</span>
               </h4>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-mono">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-700 dark:text-purple-300 font-mono">
                 Base URL: /api/missions
               </span>
             </div>
@@ -1660,7 +1660,7 @@ export const MissionsModule: React.FC = () => {
                 ) : (
                   <div>
                     <label className="block font-semibold text-muted-foreground mb-1">{t('admOpsBExt.ms_fieldCodeMechanism')}</label>
-                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-700 dark:text-amber-300">
                       {t('admOpsBExt.ms_codeMechanismNote')}
                     </div>
                   </div>

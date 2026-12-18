@@ -10,6 +10,7 @@ import {
   setSettingD1,
   invalidateSettingMemoryCache,
 } from '../../services/d1_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -327,7 +328,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const nowIso = new Date().toISOString();
-    const eventId = String(body.id || '').trim() || `ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const eventId = String(body.id || '').trim() || `ev_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
 
     // Compute start_time and end_time
     let startTime = String(body.start_time || '').trim();

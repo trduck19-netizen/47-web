@@ -22,6 +22,7 @@ import {
 } from './seller_gateway_shared';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
 import { hasSqliteTableStrict } from './voucher_helper';
+import { secureRandomFloat } from './secure_random';
 
 export type CryptoGatewayProvider = 'NOWPAYMENTS' | 'OXAPAY' | 'BINANCE_PAY' | 'X402_DIRECT';
 
@@ -1260,7 +1261,7 @@ export async function processCryptoIpnWebhook(params: {
   const { orderRef, gatewayTransId, normalizedState, paidUsdCents, payCurrency, payAmountCrypto, txHash, rawStatus } = parsed;
   const rawPayloadHash = await hashSecretSha256(rawBodyText || JSON.stringify(payload));
 
-  const claimedTxId = `sctx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const claimedTxId = `sctx_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   const initialTxStatus =
     normalizedState === 'FAILED'
       ? 'FAILED'
@@ -1487,7 +1488,7 @@ export async function processCryptoIpnWebhook(params: {
   }
 
   const logDuplicateRefundRequired = async (noteText: string) => {
-    const logId = `sec_crdup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const logId = `sec_crdup_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)
@@ -2241,7 +2242,7 @@ export async function verifyAndSettleX402DirectPayment(params: {
   const { confirmations, paidUsdCents, receivedRawUnits } = rpcVerify;
 
   // Atomic replay lock inside db.batch() with entry/exit json('{"bad_invariant') guards (ISSUE-419 + P0-05)
-  const txId = `sx402_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const txId = `sx402_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString();
   const gatewayTransId = `${network}:${txHash}`;
   const rawPayloadHash = await hashSecretSha256(`${network}:${txHash}:${parentOrderId}:${receivedRawUnits.toString()}`);

@@ -4,6 +4,7 @@ import { enforceUserApiPaymentGuard, parseUserAiWalletPermissions } from '../../
 import { ensureSellerSepaySchema, SellerSepayConfigRow } from '../../../services/seller_sepay_service';
 import { invalidateCatalogEdgeCache } from '../../../services/cache_service';
 import { assertPlatformWalletEnabled } from '../../../services/marketplace_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -180,7 +181,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const cleanIdemKey = rawIdemStr;
     const auditLogId = cleanIdemKey
       ? `sepay_paydebt_idem_${(await computeSha256(`${seller.id}:${cleanIdemKey}`)).slice(0, 32)}`
-      : `sepay_paydebt_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      : `sepay_paydebt_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 10)}`;
 
     // Stage B: Durable Idempotency Replay via `security_logs.id` primary key (does not re-consume daily quota)
     if (cleanIdemKey) {

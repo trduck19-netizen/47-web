@@ -143,6 +143,7 @@ export type ApiKeyScope =
   | 'HOMEPAGE_SECTIONS_READ'
   | 'SYSTEM_SETTINGS_READ'
   | 'SYSTEM_DIAGNOSTICS_READ'
+  | 'SYSTEM_READINESS_READ'
   | 'SYSTEM_MAINTENANCE_MANAGE'
   | 'D1_GUARD_MANAGE'
   | 'ADMIN_MCP_READ'
@@ -1169,6 +1170,17 @@ export const ALL_API_SCOPES: ScopeOption[] = [
     badgeText: 'text-cyan-500',
     badgeBorder: 'border-cyan-500/20',
     icon: Terminal,
+  },
+  {
+    id: 'SYSTEM_READINESS_READ',
+    name: 'admApiExt.akScope_SYSTEM_READINESS_READ_name',
+    category: 'admApiExt.akCat_security',
+    description: 'admApiExt.akScope_SYSTEM_READINESS_READ_desc',
+    color: 'indigo',
+    badgeBg: 'bg-indigo-500/10',
+    badgeText: 'text-indigo-500',
+    badgeBorder: 'border-indigo-500/20',
+    icon: ShieldCheck,
   },
   {
     id: 'SYSTEM_MAINTENANCE_MANAGE',
@@ -2360,7 +2372,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                     </div>
                   )}
                   {!capabilities.canManageMasterKey && (
-                    <div className="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                    <div className="text-[11px] text-amber-700 dark:text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
                       <Shield className="w-3.5 h-3.5 shrink-0 text-amber-400" />
                       <span>{t('apiKeys.masterSuperAdminOnlyNotice')}</span>
                     </div>
@@ -2924,7 +2936,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-foreground">{t('apiKeys.permissionsBannerTitle')}</h3>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30">
                     {t('apiKeys.scopeCountBadge', { count: ALL_API_SCOPES.length })}
                   </span>
                 </div>
@@ -3090,7 +3102,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
           
           {docCategory === 'store' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs leading-relaxed space-y-2">
+              <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs leading-relaxed space-y-2">
                 <div className="flex items-center gap-2 font-bold text-purple-400 text-sm">
                   <ShoppingBag className="w-4 h-4" />
                   <span>{t('admApiExt.akDocStoreTitle')}</span>
@@ -3099,7 +3111,7 @@ export const ApiKeysModule: React.FC<ApiKeysModuleProps> = ({ onShowToast }) => 
                   {t('admApiExt.akDocStoreDesc')}
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">{t('admApiExt.akDocScopeRequiredStore')}</span>
+                  <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30">{t('admApiExt.akDocScopeRequiredStore')}</span>
                   <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300">Method: GET &amp; POST</span>
                   <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{t('admApiExt.akDocEdgePurgeYes')}</span>
                 </div>
@@ -3750,7 +3762,7 @@ curl -X PUT "https://universal-mall-shop.pages.dev/api/admin/growth" \\
 
           {docCategory === 'telegram' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 text-xs leading-relaxed">
                 <span className="font-bold text-cyan-400">{t('admApiExt.akDocTgBannerTitle')}</span> {t('admApiExt.akDocTgBannerDesc')}
               </div>
 
@@ -3920,7 +3932,7 @@ curl -X POST https://universal-mall-shop.pages.dev/api/telegram/manage \
           {/* Docs: Universal Set Permissions API */}
           {docCategory === 'universal' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs leading-relaxed">
                 <span className="font-bold text-purple-400">{t('admApiExt.akDocUniBannerTitle')}</span> {t('admApiExt.akDocUniBannerDesc')}
               </div>
 
@@ -4033,7 +4045,7 @@ console.log(result);`}
           {/* Docs: Soft-Delete History & Recovery API (HISTORY_FULL) */}
           {docCategory === 'history' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs leading-relaxed">
                 <span className="font-bold text-amber-400">🗂️ {t('apiKeys.historyDocBannerTitle')}</span>{' '}
                 {t('apiKeys.historyDocBannerDesc')}
               </div>
@@ -4093,7 +4105,7 @@ console.log(result);`}
           {/* Docs: Giveaways API (GIVEAWAYS_FULL) */}
           {docCategory === 'giveaways' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-300 text-xs leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-xs leading-relaxed">
                 <span className="font-bold text-purple-400">{t('admApiExt.akDocGiveBannerTitle')}</span> {t('admApiExt.akDocGiveBannerDesc')}
               </div>
 
@@ -4197,7 +4209,7 @@ await fetch('https://universal-mall-shop.pages.dev/api/giveaways/manage', {
           {/* Docs: Event Scheduler API (EVENT_SCHEDULER_FULL) */}
           {docCategory === 'events' && (
             <div className="space-y-4 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs leading-relaxed">
+              <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs leading-relaxed">
                 <span className="font-bold text-amber-400">{t('admApiExt.akDocEvtBannerTitle')}</span> {t('admApiExt.akDocEvtBannerDesc')}
               </div>
 
@@ -4301,7 +4313,7 @@ await fetch('https://universal-mall-shop.pages.dev/api/event-scheduler?id=ev_179
           )}
           {docCategory === 'remote' && (
             <div className="space-y-6 bg-card border border-border p-5 rounded-2xl">
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs leading-relaxed space-y-2">
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs leading-relaxed space-y-2">
                 <div className="flex items-center gap-2 font-bold text-emerald-400 text-sm">
                   <Terminal className="w-4 h-4" />
                   <span>{t('admApiExt.akDocRemoteTitle')}</span>
@@ -5311,7 +5323,7 @@ curl -X POST "https://admin-universal-mall.pages.dev/api/admin/deal-hunter/conve
 
               {(confirmActionModal.type === 'ROTATE_MASTER' || confirmActionModal.type === 'REVOKE_MASTER') &&
                 masterKey?.has_cloudflare_env_key && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs leading-relaxed flex items-start gap-2">
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs leading-relaxed flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <span>{t('apiKeys.confirmMasterEnvStillActiveNotice')}</span>
                   </div>

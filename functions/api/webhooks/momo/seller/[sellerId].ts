@@ -31,7 +31,7 @@ export const onRequestOptions: PagesFunction = async () =>
  * Readiness health-check endpoint for a store's dedicated MoMo Webhook.
  */
 export const onRequestGet: PagesFunction<Env> = async (context) => {
-  const { params, env } = context;
+  const { params } = context;
   const sellerId = String(params?.sellerId || '').trim();
   if (!sellerId) {
     return new Response(
@@ -40,24 +40,13 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     );
   }
   try {
-    await ensureSellerMomoSchema(env.DB);
-    const cfg = await env.DB.prepare(
-      'SELECT seller_id, shop_id, partner_code, environment, is_active, admin_locked, last_webhook_at FROM seller_momo_config WHERE seller_id = ? LIMIT 1'
-    )
-      .bind(sellerId)
-      .first<Pick<SellerMomoConfigRow, 'seller_id' | 'shop_id' | 'partner_code' | 'environment' | 'is_active' | 'admin_locked' | 'last_webhook_at'>>();
-
+    // S4.2: public readiness probe never discloses gateway configuration or lock state.
     return new Response(
       JSON.stringify({
         success: true,
         status: 'ready',
         gateway: 'momo_v2',
         seller_id: sellerId,
-        configured: Boolean(cfg && cfg.partner_code),
-        active: Number(cfg?.is_active || 0) === 1,
-        admin_locked: Number(cfg?.admin_locked || 0) === 1,
-        environment: cfg?.environment || 'sandbox',
-        last_webhook_at: cfg?.last_webhook_at || null,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -102,23 +91,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const rateLimit = evaluateGatewayRateLimit(cfg);
-    if (rateLimit.blocked) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'RATE_LIMITED',
-          error: 'Exceeded consecutive invalid MoMo signature verification limit. Please try again later.',
-          retry_after_seconds: rateLimit.retryAfterSeconds,
-        }),
-        {
-          status: 429,
-          headers: {
-            ...CORS_HEADERS,
-            'Retry-After': String(rateLimit.retryAfterSeconds),
-          },
-        }
-      );
-    }
+    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
+    // cannot lock out genuine signed gateway callbacks for this seller.
 
     const bodyRead = await readJsonBodyWithLimit<Record<string, any>>(request, 65536);
     if (!bodyRead.ok) {
@@ -137,14 +111,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const incomingPartner = String(payload.partnerCode || '').trim();
     if (!cfg.partner_code || (incomingPartner && incomingPartner !== cfg.partner_code.trim())) {
-      const failCount = await recordGatewayAuthFailure(env.DB, 'seller_momo_config', cfg, nowIso);
-      const status = failCount >= 10 ? 429 : 401;
+      const failCount = rateLimit.blocked
+        ? Number(cfg.unauth_fail_count_1h || 0)
+        : await recordGatewayAuthFailure(env.DB, 'seller_momo_config', cfg, nowIso);
+      const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
         JSON.stringify({
           success: false,
           code: 'PARTNER_CODE_MISMATCH',
           error: 'PartnerCode in IPN does not match the store MoMo configuration.',
-          fail_count_1h: failCount,
         }),
         {
           status,
@@ -171,14 +146,15 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     if (!signatureValid) {
-      const failCount = await recordGatewayAuthFailure(env.DB, 'seller_momo_config', cfg, nowIso);
-      const status = failCount >= 10 ? 429 : 401;
+      const failCount = rateLimit.blocked
+        ? Number(cfg.unauth_fail_count_1h || 0)
+        : await recordGatewayAuthFailure(env.DB, 'seller_momo_config', cfg, nowIso);
+      const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
         JSON.stringify({
           success: false,
           code: status === 429 ? 'RATE_LIMITED' : 'INVALID_SIGNATURE',
           error: 'MoMo IPN HMAC-SHA256 signature is invalid or rejected.',
-          fail_count_1h: failCount,
         }),
         {
           status,

@@ -139,6 +139,19 @@ export function extractEdgeApiKeyToken(request: Request): string {
 
 const MINUTE_MS = 60_000;
 
+/**
+ * Cache-bypass hints (`?fresh`, `?nocache`, `?force`, `?_t`) force a D1 render on every request.
+ * Anonymous callers may still send them, but they share a tight dedicated budget (catalog S2.1).
+ */
+export function hasCacheBypassHint(request: Request): boolean {
+  try {
+    const params = new URL(request.url).searchParams;
+    return params.has('fresh') || params.has('nocache') || params.has('force') || params.has('_t');
+  } catch {
+    return false;
+  }
+}
+
 export function matchEdgeRateLimitPolicy(
   pathname: string,
   method: string,
@@ -161,6 +174,18 @@ export function matchEdgeRateLimitPolicy(
   }
 
   // Never rate-limit Admin console APIs, verified webhooks, or non-API static/page routes
+  // EXCEPT anonymous cache-bypass reads, which share one tight budget (catalog S2.1).
+  if (
+    isRead &&
+    !lower.startsWith('/api/admin/') &&
+    lower !== '/api/sync' &&
+    !lower.startsWith('/api/webhooks') &&
+    !lower.startsWith('/assets/') &&
+    hasCacheBypassHint(request)
+  ) {
+    return { bucketName: 'cache_bypass', windowMs: MINUTE_MS, ipLimit: 30, apiKeyLimit: 60 };
+  }
+
   if (
     lower.startsWith('/api/admin/') ||
     lower === '/api/webhooks' ||
@@ -252,6 +277,14 @@ export function matchEdgeRateLimitPolicy(
   }
   if (lower === '/api/vouchers/redeem' && isWrite) {
     return { bucketName: 'vouchers_redeem', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
+  }
+  // Catalog S2.5: anonymous voucher-code oracle must not be brute-forceable.
+  if (lower === '/api/vouchers/verify' && isWrite) {
+    return { bucketName: 'vouchers_verify', windowMs: MINUTE_MS, ipLimit: 10, apiKeyLimit: 20, store: 'auth' };
+  }
+  // Catalog S2.4: public unauthenticated counter writes.
+  if ((lower === '/api/vote' || lower === '/api/track-download') && isWrite) {
+    return { bucketName: 'public_counter_write', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };
   }
   if (lower === '/api/ai' || lower.startsWith('/api/ai/')) {
     return { bucketName: 'ai', windowMs: MINUTE_MS, ipLimit: 20, apiKeyLimit: 40 };

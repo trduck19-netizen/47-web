@@ -1,5 +1,6 @@
 import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
 import { consumeD1RateBucket, resolveRateLimitClientKey } from '../../services/d1_ip_rate_limit';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const PLATFORM_SOLUTIONS_VISIBILITY_KEY = 'platform_solutions_public_enabled';
 
@@ -228,7 +229,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     const nextEnabled: boolean = body.enabled;
     const nextValue = nextEnabled ? 'true' : 'false';
     const nowIso = new Date().toISOString();
-    const auditId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const auditId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
 
     await env.DB.batch([
       env.DB.prepare(

@@ -10,6 +10,7 @@
  */
 
 import { resolveCanonicalDbKey, resolvePrimaryDb } from './d1_read_replica_service';
+import { secureRandomFloat } from './secure_random';
 
 export const CATALOG_EPOCH_SETTING_KEY = 'wcg_catalog_epoch_v1';
 export const CATALOG_EPOCH_MICRO_TTL_MS = 3_000;
@@ -180,7 +181,7 @@ async function persistCatalogEpochToD1(
   reason?: string,
   nowMs?: number
 ): Promise<string> {
-  const rand = Math.random().toString(36).slice(2, 6);
+  const rand = secureRandomFloat().toString(36).slice(2, 6);
   const newEpoch = `${Date.now()}_${rand}`;
   clearGlobalCatalogCaches(newEpoch);
 
@@ -305,7 +306,7 @@ export async function bumpCatalogEpoch(
   options?: { nowMs?: number }
 ): Promise<string> {
   if (!db) {
-    const rand = Math.random().toString(36).slice(2, 6);
+    const rand = secureRandomFloat().toString(36).slice(2, 6);
     const newEpoch = `${Date.now()}_${rand}`;
     clearGlobalCatalogCaches(newEpoch);
     return newEpoch;
@@ -314,7 +315,7 @@ export async function bumpCatalogEpoch(
   try {
     return await persistCatalogEpochToD1(db, reason, options?.nowMs);
   } catch (err: any) {
-    const rand = Math.random().toString(36).slice(2, 6);
+    const rand = secureRandomFloat().toString(36).slice(2, 6);
     const fallbackEpoch = `${Date.now()}_${rand}`;
     console.warn('[CatalogEpoch] Failed to persist epoch in D1:', err?.message || err);
     return fallbackEpoch;

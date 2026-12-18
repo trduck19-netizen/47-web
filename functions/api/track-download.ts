@@ -47,6 +47,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       });
     }
 
+    // Bound inserted values (catalog S2.4): slugs are short lowercase identifiers only.
+    if (!/^[a-z0-9][a-z0-9-]{0,119}$/i.test(gameSlug)) {
+      return new Response(JSON.stringify({ success: false, error: 'Invalid game_slug parameter' }), {
+        status: 400,
+        headers: CORS_HEADERS,
+      });
+    }
+
     const validStores = ['google_play', 'app_store'];
     const validStore = validStores.includes(store) ? store : 'google_play';
 

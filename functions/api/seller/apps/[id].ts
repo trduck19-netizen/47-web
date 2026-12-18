@@ -1,6 +1,7 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { verifyStoreApiAccess, generateAppToken } from '../../../services/store_api_service';
 import { computeSha256 } from '../../../services/mission_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -69,7 +70,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
       if (app) {
         record = {
-          id: `auth_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          id: `auth_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`,
           seller_id: sellerId,
           app_id: app.id,
           app_name: app.app_name,

@@ -1,3 +1,4 @@
+import { secureRandomFloat } from './secure_random';
 /**
  * Cloudflare Edge Wishlist Service (Wishlist Sync API)
  * Manage user wishlists and tracked products in D1 user_wishlist table.
@@ -80,7 +81,7 @@ export async function toggleWishlistItem(
       };
     } else {
       // Not present -> Insert
-      const id = `wl_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+      const id = `wl_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
       const nowIso = new Date().toISOString();
 
       await db
@@ -136,7 +137,7 @@ export async function syncWishlistForUser(
         .first<any>();
 
       if (!existing) {
-        const id = `wl_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+        const id = `wl_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
         await db
           .prepare(`
             INSERT OR IGNORE INTO user_wishlist (

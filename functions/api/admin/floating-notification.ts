@@ -1,4 +1,5 @@
 import { CORS_HEADERS, Env, verifyAdminAuth } from '../../services/mission_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 const CONTENT_SETTING_KEY = 'wcg_admin_content_v4';
 const NO_STORE_HEADERS = {
@@ -136,7 +137,7 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env }) => {
     else items.push(updatedItem);
 
     const serialized = JSON.stringify(items);
-    const auditId = `sec_flt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const auditId = `sec_flt_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
 
     await env.DB.batch([
       env.DB.prepare(

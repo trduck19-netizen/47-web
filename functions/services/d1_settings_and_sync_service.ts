@@ -6,6 +6,7 @@
 import canonicalBackupState from '../data/compact_canonical_state.json';
 import { ensureSchemaUpgrades } from './d1_service';
 import { syncProductStockCounter } from './d1_core_commerce_service';
+import { secureRandomFloat } from './secure_random';
 
 export const INITIAL_SCHEMA_SQL = `
 PRAGMA foreign_keys = ON;
@@ -553,7 +554,18 @@ export async function ensureOrdersSchema(db: D1Database): Promise<void> {
 /**
  * Safe runtime schema upgrades for utilities (first purchase offer flags)
  */
+// S6.4: run the 4 idempotent ALTER TABLE statements at most once per D1 binding per isolate.
+const _utilitiesSchemaVerifiedDbs = new WeakSet<object>();
+
 export async function ensureUtilitiesSchema(db: D1Database): Promise<void> {
+  if (db && typeof db === 'object') {
+    if (_utilitiesSchemaVerifiedDbs.has(db)) return;
+    _utilitiesSchemaVerifiedDbs.add(db);
+  }
+  await ensureUtilitiesSchemaUncached(db);
+}
+
+async function ensureUtilitiesSchemaUncached(db: D1Database): Promise<void> {
   try {
     await db.prepare("ALTER TABLE utilities ADD COLUMN first_purchase_enabled INTEGER DEFAULT 0;").run().catch(() => {});
   } catch {}
@@ -1347,7 +1359,7 @@ export async function syncGiveawaysToD1(db: D1Database, giveaways: any[]): Promi
           const codeStr = slice[sIdx];
           if (!codeStr || !codeStr.trim()) continue;
           const codeVal = codeStr.trim();
-          const codeId = `gwc_${gw.id}_${Date.now()}_${j + sIdx}_${Math.random().toString(36).substring(2, 7)}`;
+          const codeId = `gwc_${gw.id}_${Date.now()}_${j + sIdx}_${secureRandomFloat().toString(36).substring(2, 7)}`;
           codeStmts.push(
             db.prepare(`
               INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)

@@ -814,7 +814,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
 
         {/* Warning if master switch or all notification types are turned off */}
         {!config.isEnabled && (
-          <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs">
+          <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 text-xs">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
             <span>
               <b>{t('admGrowthExt.mktMasterOffNotePrefix')}</b>{t('admGrowthExt.mktMasterOffNoteBody1')}<b>{t('admGrowthExt.mktMasterOffNoteState')}</b>{t('admGrowthExt.mktMasterOffNoteBody2')}
@@ -823,7 +823,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
         )}
 
         {activeTypesCount === 0 && config.isEnabled && (
-          <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs">
+          <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-700 dark:text-rose-300 text-xs">
             <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
             <span>
               <b>{t('admGrowthExt.mktAllOffWarnPrefix')}</b>{t('admGrowthExt.mktAllOffWarnBody')}
@@ -1061,7 +1061,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                         {depositPresets.map((amt) => (
                           <span
                             key={amt}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xs"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 shadow-xs"
                           >
                             <span>{formatCurrency(amt)}</span>
                             <button
@@ -1368,7 +1368,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
 
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono">
             <span className="hidden sm:inline">{t('admGrowthExt.mktMapTotalNote', { total: MARKETING_SUB_TABS.length })}</span>
-            <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold">
+            <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold">
               {t('admGrowthExt.mktMapLastBadge', { total: MARKETING_SUB_TABS.length })}
             </span>
           </div>
@@ -1413,7 +1413,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                           : tab.badgeTone === 'emerald'
                           ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                           : tab.badgeTone === 'amber'
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold'
+                          ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40 font-bold'
                           : tab.badgeTone === 'primary'
                           ? 'bg-primary/15 text-primary-light border-primary/30'
                           : 'bg-muted text-muted-foreground border-border/60'
@@ -1636,7 +1636,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                 />
               </div>
 
-              <div className="col-span-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-300 leading-relaxed">
+              <div className="col-span-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
                 <b>{t('admGrowthExt.mktSpeedTipTitle')}</b>{t('admGrowthExt.mktSpeedTipBody')}
               </div>
             </div>
@@ -1762,14 +1762,14 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     <span>{t('admGrowthExt.mktTimeScale300')}</span>
                     <span>{t('admGrowthExt.mktTimeScale600')}</span>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300/90 space-y-1">
-                    <p className="font-semibold text-emerald-200">
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-700 dark:text-emerald-300/90 space-y-1">
+                    <p className="font-semibold text-emerald-800 dark:text-emerald-200">
                       {t('admGrowthExt.mktTimeRuleHeading')}
                     </p>
                     <p>{t('admGrowthExt.mktTimeRule1')}</p>
                     <p>{t('admGrowthExt.mktTimeRule2')}</p>
                     <p>{t('admGrowthExt.mktTimeRule3')}</p>
-                    <p className="text-amber-300 font-medium pt-0.5">
+                    <p className="text-amber-700 dark:text-amber-300 font-medium pt-0.5">
                       {t('admGrowthExt.mktTimeRuleException')}
                     </p>
                   </div>
@@ -1862,7 +1862,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               </p>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 space-y-1">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 dark:text-amber-200 space-y-1">
               <p className="font-bold flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>{t('admGrowthExt.mktPeakStatusHeading')}</span>
@@ -2737,15 +2737,15 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
 
             {/* Table */}
             <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-left text-xs">
+              <table className="table-fixed w-full text-left text-xs">
                 <thead className="bg-muted/80 text-muted-foreground font-semibold border-b border-border">
                   <tr>
-                    <th className="p-3">{t('admGrowthExt.mktThProduct')}</th>
-                    <th className="p-3 text-center">{t('admGrowthExt.mktThRealStock')}</th>
-                    <th className="p-3">{t('admGrowthExt.mktThPriority')}</th>
-                    <th className="p-3 text-center">{t('admGrowthExt.mktThVirtualBonus')}</th>
-                    <th className="p-3">{t('admGrowthExt.mktThAutoRestock')}</th>
-                    <th className="p-3 text-center">{t('admGrowthExt.mktThMinReal')}</th>
+                    <th className="w-[32%] p-3 truncate">{t('admGrowthExt.mktThProduct')}</th>
+                    <th className="w-[12%] p-3 text-center truncate">{t('admGrowthExt.mktThRealStock')}</th>
+                    <th className="w-[16%] p-3 truncate">{t('admGrowthExt.mktThPriority')}</th>
+                    <th className="w-[14%] p-3 text-center truncate">{t('admGrowthExt.mktThVirtualBonus')}</th>
+                    <th className="w-[14%] p-3 truncate">{t('admGrowthExt.mktThAutoRestock')}</th>
+                    <th className="w-[12%] p-3 text-center truncate">{t('admGrowthExt.mktThMinReal')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -2766,9 +2766,9 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             <span
                               className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                 prod.type === 'giveaway'
-                                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                                  ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30'
                                   : prod.type === 'utility'
-                                  ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30'
+                                  ? 'bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-500/30'
                                   : 'bg-primary/20 text-primary-light border border-primary/30'
                               }`}
                             >
@@ -3077,7 +3077,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     onShowToast(t('admGrowthExt.mktToastSnoozeResetTitle'), t('admGrowthExt.mktToastSnoozeResetDesc'), 'success');
                   } catch {}
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition-all cursor-pointer active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold transition-all cursor-pointer active:scale-95"
                 title={t('admGrowthExt.mktResetSnoozeTitle')}
               >
                 <Zap className="w-3.5 h-3.5 text-amber-400" />
@@ -3090,7 +3090,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('COPY_CODE')}
-              className="p-4 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
@@ -3107,7 +3107,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('BUY_PRODUCT')}
-              className="p-4 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-700 dark:text-indigo-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
@@ -3124,7 +3124,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('BUY_UTILITY')}
-              className="p-4 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
@@ -3141,7 +3141,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('RESTOCK_PRODUCT')}
-              className="p-4 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
@@ -3158,7 +3158,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('CLAIM_GIVEAWAY')}
-              className="p-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
@@ -3175,7 +3175,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('DEPOSIT_WALLET')}
-              className="p-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">
@@ -3192,7 +3192,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
             <button
               type="button"
               onClick={() => handleTestTrigger('STATS_COPY')}
-              className="p-4 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
+              className="p-4 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 text-left transition-all cursor-pointer active:scale-95 space-y-1.5"
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5 font-bold text-xs sm:text-sm">

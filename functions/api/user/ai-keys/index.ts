@@ -9,6 +9,7 @@ import {
   extractUserAiKeyFromRequest,
   parseUserAiWalletPermissions,
 } from '../../../services/user_ai_api_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -240,7 +241,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     // Generate random key
     const { rawKey, keyPrefix, keyHash } = await generateUserAiApiKey(memberId);
-    const keyId = `uak_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const keyId = `uak_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
     const nowIso = new Date().toISOString();
 
     // Save to D1 (STORE HASH ONLY, NEVER STORE RAW KEY)

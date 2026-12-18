@@ -35,6 +35,7 @@ import {
   invalidateSettingMemoryCache,
   splitSqlStatements,
 } from './d1_settings_and_sync_service';
+import { secureRandomFloat } from './secure_random';
 
 export {
   INITIAL_SCHEMA_SQL,
@@ -690,7 +691,7 @@ export async function logAdminAudit(
   ctx?: { waitUntil?: (promise: Promise<any>) => void } | null
 ): Promise<void> {
   try {
-    const id = `sec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const id = `sec_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const detailsStr = typeof params.details === 'string' ? params.details : JSON.stringify(params.details || {});
     const severity = params.severity || 'INFO';
     const insertPromise = Promise.resolve(

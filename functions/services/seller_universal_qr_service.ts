@@ -28,6 +28,7 @@ import {
   timingSafeEqualStr,
 } from './seller_gateway_shared';
 import { isSafeExternalUrl } from './ssrf_service';
+import { secureRandomFloat } from './secure_random';
 
 export type UniversalQrEngineType = 'LOCAL_EMVCO' | 'API_DYNAMIC_QR' | 'BALANCE_WEBHOOK' | 'SLIP_OCR';
 export type UniversalQrMatchMode =
@@ -990,7 +991,7 @@ async function callDynamicQrProviderApi(params: {
     if (!clientId || !apiKey || !checksumKey) {
       throw new SellerGatewayConfigError('PAYOS_CREDS_INCOMPLETE', 'PayOS requires client_id, api_key, and checksum_key.', 400);
     }
-    const numericOrderCode = Number(String(Date.now()).slice(-9)) * 10 + Math.floor(Math.random() * 9);
+    const numericOrderCode = Number(String(Date.now()).slice(-9)) * 10 + Math.floor(secureRandomFloat() * 9);
     const description = memoCode.slice(0, 25);
     const signData = `amount=${amountMinor}&cancelUrl=${returnUrl}&description=${description}&orderCode=${numericOrderCode}&returnUrl=${returnUrl}`;
     const signature = await hmacHex('SHA-256', checksumKey, signData);
@@ -1480,7 +1481,7 @@ export async function createOrReuseUniversalQrIntent(params: {
         : 0;
     const payableMinor = fxConv.amountMinor + uniqueSuffix;
     const memoCode = generateUniversalQrMemoCode();
-    const intentId = `qri_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const intentId = `qri_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
 
     let externalIntentId: string | null = null;
     let qrPayload: string | null = null;
@@ -2464,7 +2465,7 @@ export async function recordUniversalQrEventAtomic(params: {
   rawPayloadForDigest: string;
 }): Promise<{ inserted: boolean; duplicate: boolean; retryablePending?: boolean; eventId: string }> {
   const digest = await hashSecretSha256(params.rawPayloadForDigest || `${params.eventNamespace}:${params.externalTxId}`);
-  const eventId = `qrev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const eventId = `qrev_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
   try {
     await params.db
       .prepare(`

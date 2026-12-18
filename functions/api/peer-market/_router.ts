@@ -25,6 +25,7 @@ import {
   resolveAndValidateHostDns,
   validateImageMagicBytes,
 } from '../../services/ssrf_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export interface PeerMarketEnv {
   DB: D1Database;
@@ -256,7 +257,7 @@ async function handlePeerMediaUpload(request: Request, env: PeerMarketEnv): Prom
     );
   }
 
-  const mediaId = `pmed_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const mediaId = `pmed_${Date.now().toString(36)}_${secureRandomFloat().toString(36).slice(2, 8)}`;
   const nowIso = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO peer_media_assets (id, owner_member_id, sha256_hash, content_type, size_bytes, width, height, image_base64, created_at)

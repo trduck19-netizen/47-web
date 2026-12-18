@@ -44,6 +44,7 @@ import {
   resolveSpecificSellerPaymentMethod,
 } from '../services/order_status_service';
 import { handleSyncRepairAndMaintenancePostActions } from '../services/sync_repair_and_maintenance_service';
+import { secureRandomFloat } from '../services/secure_random';
 
 export const SENSITIVE_SYSTEM_SETTING_KEYS = new Set<string>([
   'wcg_admin_sepay_private_v1',
@@ -1521,7 +1522,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
             responsePayload.transactions = txRows.map((tx: any) => {
               const refId = tx.order_id || tx.orderId || tx.reference_id || tx.referenceId || (tx.id ? `TX-${String(tx.id).slice(-8).toUpperCase()}` : 'GD-VI');
               return {
-                id: String(tx.id || `tx_${Math.random()}`),
+                id: String(tx.id || `tx_${secureRandomFloat()}`),
                 referenceId: String(refId),
                 memberId: String(tx.member_id || tx.memberId || ''),
                 memberEmail: String(tx.member_email || tx.memberEmail || ''),
@@ -2276,7 +2277,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         const codeStmts: D1PreparedStatement[] = [];
         for (let i = 0; i < tnCodes30.length; i++) {
           const codeVal = tnCodes30[i];
-          const codeId = `gwc_${gwId}_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`;
+          const codeId = `gwc_${gwId}_${Date.now()}_${i}_${secureRandomFloat().toString(36).substring(2, 7)}`;
           codeStmts.push(
             env.DB.prepare(`
               INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)

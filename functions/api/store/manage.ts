@@ -19,6 +19,7 @@ import {
 } from '../../services/d1_service';
 import { recordSoftDelete } from '../../services/soft_delete_service';
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -104,7 +105,7 @@ async function logStoreAudit(
 ) {
   if (!db) return;
   try {
-    const id = `store_audit_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = `store_audit_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
     await db
       .prepare(`
@@ -1240,7 +1241,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
 
       // Write immutable audit log entry to security_logs table in D1
-      const secLogId = `sec_rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const secLogId = `sec_rec_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
       const logDetails = JSON.stringify({
         member_id: member.id,
         email: member.email,

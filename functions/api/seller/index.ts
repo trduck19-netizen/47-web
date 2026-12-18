@@ -27,6 +27,7 @@ import {
   BRAND_PRESET_IDS,
   isHolidayOrAutoPresetId,
 } from '../../../src/components/seller/storefrontThemes';
+import { secureRandomFloat } from '../../services/secure_random';
 
 const ALLOWED_BRAND_PRESETS = new Set<string>(BRAND_PRESET_IDS);
 
@@ -526,7 +527,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const isFirstTimeRegistration = !existingOwnShop || isDormantUpgrade;
     const sellerCols = await getSellersColumnsSafe(env.DB);
     const has0089Cols = hasLifecycle0089Columns(sellerCols);
-    const sellerId = existingOwnShop?.id || `sel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const sellerId = existingOwnShop?.id || `sel_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
     const bankAccountKey = cleanBankAccount || '';
 

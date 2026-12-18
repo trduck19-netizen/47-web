@@ -610,7 +610,9 @@
     "supMarkupPercent": "ตามเปอร์เซ็นต์ (%)",
     "supMarkupFixed": "คงที่ (Core)",
     "akScope_SELLER_SOURCING_BOT_MANAGE_name": "จัดการบอทค้นหาสินค้า API และควบคุมเปิดร้านอัตโนมัติ",
-    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "จัดการสวิตช์บอทค้นหาสินค้า API ทั้งระบบ (รออนุมัติ / โพสต์อัตโนมัติ) ล็อกการตั้งค่าต่อร้าน และตรวจสอบบันทึกกันสแปมเปิดร้านอัตโนมัติ"
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "จัดการสวิตช์บอทค้นหาสินค้า API ทั้งระบบ (รออนุมัติ / โพสต์อัตโนมัติ) ล็อกการตั้งค่าต่อร้าน และตรวจสอบบันทึกกันสแปมเปิดร้านอัตโนมัติ",
+    "akScope_SYSTEM_READINESS_READ_name": "ตรวจสอบความพร้อมของระบบ (เฉพาะ SUPER_ADMIN)",
+    "akScope_SYSTEM_READINESS_READ_desc": "อ่านสถานะบูลีนความพร้อมของความลับ การเชื่อมต่อ และไบน์ดิงผ่าน GET /api/admin/system/readiness"
   },
   "admGrowthExt": {
     "vlaServerError": "เซิร์ฟเวอร์ตอบกลับรหัส {status}: {statusText}",

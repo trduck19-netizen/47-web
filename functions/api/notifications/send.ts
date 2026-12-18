@@ -8,6 +8,7 @@ import {
   buildCyberpunkEmailHtml,
   ensureNotificationTablesD1,
 } from './_emailHelper';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB?: any;
@@ -196,7 +197,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     }
 
     // 4. Record send history log
-    const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    const logId = `log_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 8)}`;
     await env.DB.prepare(`
       INSERT INTO email_notification_logs 
       (id, type, title, subject, recipient_count, success_count, status, sent_by, error_message, created_at)

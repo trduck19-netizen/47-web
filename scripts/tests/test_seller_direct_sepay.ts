@@ -969,8 +969,8 @@ async function main() {
     params: { sellerId: 'sel_a' },
     request: new Request('https://example.test/api/webhooks/sepay/seller/sel_a', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Apikey ${rawWhKey}` },
-      body: JSON.stringify({ id: 'tx_rl_valid_while_blocked', transferType: 'in', transferAmount: 10000, content: 'NOOP' }),
+      headers: { 'Content-Type': 'application/json', Authorization: 'Apikey wrong_key_probe_11' },
+      body: JSON.stringify({ id: 'tx_rl_invalid_while_blocked', transferType: 'in', transferAmount: 10000, content: 'NOOP' }),
     }),
     env: { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
   } as any);
@@ -986,6 +986,23 @@ async function main() {
       retryAfterHdr <= 3600,
     true
   );
+
+  // S4.2: a genuine signed callback is NEVER locked out by an attacker's invalid-key flood
+  const validWhileBlockedRes = await sellerWebhookApi.onRequestPost({
+    params: { sellerId: 'sel_a' },
+    request: new Request('https://example.test/api/webhooks/sepay/seller/sel_a', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Apikey ${rawWhKey}` },
+      body: JSON.stringify({ id: 'tx_rl_valid_while_blocked', transferType: 'in', transferAmount: 0, content: 'NOOP_VALID' }),
+    }),
+    env: { DB: db, MARKETPLACE_CODE_KEY: TEST_AES_KEY },
+  } as any);
+  check(
+    'webhook_valid_key_is_never_locked_out_by_invalid_flood',
+    validWhileBlockedRes.status === 200 && cfgA.unauth_fail_count_1h === 0,
+    true
+  );
+  cfgA.unauth_fail_count_1h = 10;
 
   // After 1h window expires, valid key passes (200) and resets unauth_fail_count_1h to 0
   cfgA.unauth_fail_window_started_at = new Date(Date.now() - 3605 * 1000).toISOString();

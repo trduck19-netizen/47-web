@@ -29,6 +29,7 @@ import {
   fetchSepayRecentTransactions,
   maskSecretPrefix,
 } from './seller_sepay_service';
+import { secureRandomFloat } from './secure_random';
 
 export type ProductBillingMode = 'ONE_TIME' | 'PREPAID_CYCLE' | 'POSTPAID_DAILY';
 
@@ -170,7 +171,7 @@ function generateId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
   }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 10)}`;
 }
 
 export function generateCycleMemoCode(): string {
@@ -178,7 +179,7 @@ export function generateCycleMemoCode(): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < 5; i++) bytes[i] = Math.floor(Math.random() * 256);
+    for (let i = 0; i < 5; i++) bytes[i] = Math.floor(secureRandomFloat() * 256);
   }
   const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
   return `SUB-QR-${hex}`;
@@ -1040,7 +1041,7 @@ export async function settleSubscriptionCycleFromX402Direct(
   const nextDueAt = cycle.billing_mode === 'POSTPAID_DAILY' ? addHoursIso(nextPeriodEnd, intervalH) : nextPeriodEnd;
 
   // Atomic cross-endpoint claim: record tx_hash in seller_crypto_transactions + settle billing cycle + subscription in ONE db.batch()
-  const subTxClaimId = `sx402_sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const subTxClaimId = `sx402_sub_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   const subGatewayTransId = `${cfgNetwork}:${txHashClean}`;
   const paidUsdCents = Number(rpcVerify.paidUsdCents || expectedUsdCents || 0);
   const paidCryptoText = (paidUsdCents / 100).toFixed(2);
@@ -1236,7 +1237,7 @@ export async function settleSubscriptionCycleFromSepay(
     .first<any>();
 
   const insertTx = async (status: string, exceptionCode: string | null, note: string, buyerId?: string | null) => {
-    const txId = `ssptx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const txId = `ssptx_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
         INSERT OR IGNORE INTO seller_sepay_transactions (

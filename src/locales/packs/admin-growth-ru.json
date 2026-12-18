@@ -610,7 +610,9 @@
     "supMarkupPercent": "Процент (%)",
     "supMarkupFixed": "Фиксированная (Core)",
     "akScope_SELLER_SOURCING_BOT_MANAGE_name": "Управление ботом API-сорсинга и Auto-Shop",
-    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "Управление глобальными переключателями бота API-сорсинга (ручное одобрение / автопубликация), блокировка конфигураций продавцов и аудит антиспам-логов Auto-Shop."
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "Управление глобальными переключателями бота API-сорсинга (ручное одобрение / автопубликация), блокировка конфигураций продавцов и аудит антиспам-логов Auto-Shop.",
+    "akScope_SYSTEM_READINESS_READ_name": "Проверка готовности системы (только SUPER_ADMIN)",
+    "akScope_SYSTEM_READINESS_READ_desc": "Чтение булевых флагов готовности секретов, интеграций и привязок через GET /api/admin/system/readiness."
   },
   "admGrowthExt": {
     "vlaServerError": "Сервер вернул код {status}: {statusText}",

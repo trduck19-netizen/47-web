@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades, ensureUtilitiesSchema, loadAllUtilitiesD1, getSettingD1, setSettingD1, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -107,7 +108,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const id = String(body.id || `ut_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`).trim();
+    const id = String(body.id || `ut_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`).trim();
     const gameSlug = String(body.game_slug || body.gameSlug || '').trim();
     const gameName = String(body.game_name || body.gameName || '').trim();
     const originalPrice = Math.max(0, Number(body.original_price ?? body.originalPrice ?? 0));

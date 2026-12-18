@@ -610,7 +610,9 @@
     "supMarkupPercent": "Theo phần trăm (%)",
     "supMarkupFixed": "Cố định (Core)",
     "akScope_SELLER_SOURCING_BOT_MANAGE_name": "Quản trị Bot săn nguồn hàng API & Auto-Shop",
-    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "Cấu hình công tắc toàn sàn (Duyệt tay / Tự động đăng), khóa cấu hình Bot săn nguồn hàng API của từng gian hàng và giám sát nhật ký chống spam mở shop tự động."
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "Cấu hình công tắc toàn sàn (Duyệt tay / Tự động đăng), khóa cấu hình Bot săn nguồn hàng API của từng gian hàng và giám sát nhật ký chống spam mở shop tự động.",
+    "akScope_SYSTEM_READINESS_READ_name": "Kiểm tra sẵn sàng hệ thống (Chỉ SUPER_ADMIN)",
+    "akScope_SYSTEM_READINESS_READ_desc": "Đọc trạng thái boolean kích hoạt cấu hình của secret, tích hợp và binding runtime qua GET /api/admin/system/readiness."
   },
   "admGrowthExt": {
     "vlaServerError": "Máy chủ phản hồi mã {status}: {statusText}",

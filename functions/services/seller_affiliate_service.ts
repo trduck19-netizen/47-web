@@ -1,5 +1,6 @@
 import { computeSha256 } from './mission_service';
 import { getMarketplaceConfig } from './marketplace_service';
+import { secureRandomFloat } from './secure_random';
 
 export type AffiliateSettlementMode = 'SUPPLIER_DIRECT' | 'RESELLER_DIRECT';
 export type AffiliateSettlementStatus = 'OWED' | 'MARKED_PAID' | 'CONFIRMED' | 'DISPUTED' | 'VOIDED';
@@ -1159,7 +1160,7 @@ export async function logAffiliateCall(
   }
 ) {
   try {
-    const id = `acl_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const id = `acl_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     await db
       .prepare(`
         INSERT INTO seller_affiliate_call_logs (
@@ -1383,7 +1384,7 @@ export async function syncAffiliatePriceAndStock(
     }
 
     // 2. Record sync audit log (seller_affiliate_sync_logs)
-    const logId = `asl_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const logId = `asl_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     await db
       .prepare(`
         INSERT INTO seller_affiliate_sync_logs (

@@ -88,11 +88,25 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const sellerStatusUpper = String(seller.status || '').toUpperCase().trim();
     const isFraudBanned = Number((seller as any).fraud_banned || 0) === 1;
-    const riskAssessment = await env.DB
-      .prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
-      .bind(seller.id)
-      .first<{ risk_tier?: string }>()
-      .catch(() => null);
+    let riskAssessment: { risk_tier?: string } | null = null;
+    try {
+      riskAssessment = await env.DB
+        .prepare('SELECT risk_tier FROM shop_risk_assessments WHERE seller_id = ? LIMIT 1')
+        .bind(seller.id)
+        .first<{ risk_tier?: string }>();
+    } catch (riskErr: any) {
+      // Fail-closed (catalog S3.7): only a genuinely unprovisioned risk table may default to SAFE.
+      if (!/no such table/i.test(String(riskErr?.message || riskErr || ''))) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'RISK_LOOKUP_UNAVAILABLE',
+            error: 'Risk verification is temporarily unavailable. Please retry your withdrawal shortly.',
+          }),
+          { status: 503, headers: CORS_HEADERS }
+        );
+      }
+    }
     const riskTierUpper = String(riskAssessment?.risk_tier || 'SAFE').toUpperCase().trim();
 
     if (sellerStatusUpper !== 'ACTIVE' || isFraudBanned || riskTierUpper === 'BLOCKED') {

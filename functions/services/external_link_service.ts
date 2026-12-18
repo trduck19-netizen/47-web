@@ -6,6 +6,7 @@ import {
   isOwnPlatformHost,
   type ExternalPlatformCode,
 } from '../../src/utils/externalLinkClassifier';
+import { secureRandomFloat } from './secure_random';
 
 export type DnsValidatorFn = (hostname: string) => Promise<{ ok: boolean; error?: string }>;
 
@@ -75,7 +76,7 @@ async function checkScamDomain(params: ValidateExternalLinkParams, host: string)
        VALUES (?, ?, ?, 'EXTERNAL_LINK_SCAM_DOMAIN_BLOCKED', ?, 'WARN', ?, datetime('now'))`
     )
     .bind(
-      `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`,
       params.actorName || 'Seller',
       params.actorEmail || null,
       params.sellerId || null,

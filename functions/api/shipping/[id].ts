@@ -7,6 +7,7 @@ import {
   SHIP_CREATE_OP_PREFIX,
   ShipmentCallerIdentity,
 } from '../../services/order_shipping_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 async function resolveLegacyShippingCaller(request: Request, env: Env): Promise<ShipmentCallerIdentity> {
   const ipAddress = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '';
@@ -202,7 +203,7 @@ export const onRequestDelete: PagesFunction<Env> = async (context) => {
        VALUES (?, ?, ?, 'ADMIN_DELETE_TEST_SHIPMENT', ?, '', ?, 'INFO', ?, ?)`
     )
       .bind(
-        `sec_delship_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        `sec_delship_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`,
         (adminCheck as any).adminName || 'Admin',
         (adminCheck as any).member?.email || '',
         idOrTracking,

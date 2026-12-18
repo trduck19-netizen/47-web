@@ -1,3 +1,4 @@
+import { secureRandomFloat } from './secure_random';
 export interface ProductReviewRecord {
   id: string;
   product_id: string;
@@ -188,7 +189,7 @@ export async function createProductReview(
     }
 
     // 4. Save review in pending moderation state
-    const reviewId = `rev_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+    const reviewId = `rev_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
 
     await db

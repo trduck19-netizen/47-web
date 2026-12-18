@@ -610,7 +610,9 @@
     "supMarkupPercent": "按百分比 (%)",
     "supMarkupFixed": "固定金额 (Core)",
     "akScope_SELLER_SOURCING_BOT_MANAGE_name": "卖家 API 寻源机器人与自动开店治理",
-    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "管理全平台寻源机器人开关（人工审核/自动上架）、锁定单个卖家 API 寻源配置，并审计自动开店防垃圾注册日志。"
+    "akScope_SELLER_SOURCING_BOT_MANAGE_desc": "管理全平台寻源机器人开关（人工审核/自动上架）、锁定单个卖家 API 寻源配置，并审计自动开店防垃圾注册日志。",
+    "akScope_SYSTEM_READINESS_READ_name": "系统就绪检查（仅限 SUPER_ADMIN）",
+    "akScope_SYSTEM_READINESS_READ_desc": "通过 GET /api/admin/system/readiness 读取密钥、集成和运行时绑定的仅布尔就绪状态。"
   },
   "admGrowthExt": {
     "vlaServerError": "服务器返回状态码 {status}：{statusText}",

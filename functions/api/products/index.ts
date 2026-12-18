@@ -5,6 +5,7 @@ import {
   resolveEffectiveStorefrontPresetId,
 } from '../../services/marketplace_service';
 import { isHolidayPresetId } from '../../../src/components/seller/storefrontThemes';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -328,8 +329,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const id = `prd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const effectiveSlug = slug || `${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.random().toString(36).slice(2, 6)}`;
+    const id = `prd_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
+    const effectiveSlug = slug || `${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${secureRandomFloat().toString(36).slice(2, 6)}`;
     const nowIso = new Date().toISOString();
 
     const imagesJson = typeof images === 'string' ? images : JSON.stringify(images);
@@ -365,8 +366,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     // Insert variants if provided
     if (Array.isArray(variants) && variants.length > 0) {
       for (const v of variants) {
-        const vId = `var_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const sku = v.sku || `SKU_${id}_${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const vId = `var_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
+        const sku = v.sku || `SKU_${id}_${secureRandomFloat().toString(36).slice(2, 6).toUpperCase()}`;
         const attrJson = JSON.stringify(v.attributes || {});
         await env.DB.prepare(`
           INSERT INTO product_variants (

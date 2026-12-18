@@ -18,6 +18,7 @@ import {
   hasLocalPassword,
 } from '../../services/auth_service';
 import { hasSqliteTableStrict } from '../../services/voucher_helper';
+import { secureRandomFloat } from '../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -678,7 +679,7 @@ async function handleUpdateProfile(context: EventContext<Env, any, any>): Promis
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
     if (isPasswordChanged) {
-      const logId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const logId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
       await env.DB.prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
         VALUES (?, ?, ?, 'PASSWORD_CHANGE_SUCCESS', ?, ?, 'WARN', ?, datetime('now'))

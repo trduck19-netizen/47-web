@@ -1,5 +1,6 @@
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../services/d1_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -129,7 +130,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const subId = `sub_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const subId = `sub_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
     await env.DB

@@ -81,6 +81,7 @@ import {
   handleTelegramSlipPhotoUpload,
   selectBestTelegramPhotoForSlip,
 } from './telegram_bot_checkout_wizard';
+import { secureRandomFloat } from './secure_random';
 
 export {
   MAX_PENDING_WIZARD_ORDERS_PER_USER,
@@ -3944,7 +3945,7 @@ export async function processSellerTelegramUpdate(params: {
           .all<{ code_hash: string }>();
         const existingHashSet = new Set((existingHashesRows?.results || []).map((r) => r.code_hash).filter(Boolean));
         const inputHashSet = new Set<string>();
-        const batchId = `tgbat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const batchId = `tgbat_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
 
         let addedCount = 0;
         let duplicateCount = 0;
@@ -3958,7 +3959,7 @@ export async function processSellerTelegramUpdate(params: {
           }
           inputHashSet.add(cHash);
           const encrypted = await encryptCode(rawCode, codeSecretKey);
-          const codeId = `scd_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+          const codeId = `scd_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 9)}`;
           insertStmts.push(
             db
               .prepare(
@@ -4011,7 +4012,7 @@ export async function processSellerTelegramUpdate(params: {
         const newStock = Number(newStockRow?.cnt || 0);
 
         // Audit strictly to real security_logs table (ZERO plaintext codes!)
-        const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const secId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
         await db
           .prepare(
             `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)
@@ -5306,7 +5307,7 @@ export async function processSellerTelegramUpdate(params: {
         await checkAndFreezeBatchIfHighErrorRate(db, row.batch_id).catch(() => {});
       }
 
-      const secId = `sec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const secId = `sec_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
       await db
         .prepare(
           `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, details, created_at)

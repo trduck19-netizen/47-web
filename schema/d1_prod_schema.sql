@@ -1,16 +1,35 @@
 -- ============================================================================
 -- Authoritative Cloudflare D1 Production Schema Snapshot (DDL ONLY — ZERO DATA)
--- Database: 47webdanganh | Tables: 166 | Indexes: 317
+-- Database: 47webdanganh | Tables: 195 | Indexes: 381
 -- Generated via: node scripts/export-d1-schema.mjs
 -- ============================================================================
 PRAGMA foreign_keys = OFF;
 
--- [1] TABLES (166)
+-- [1] TABLES (195)
 CREATE TABLE admin_settings (
           key TEXT PRIMARY KEY,
           value_json TEXT NOT NULL,
           updated_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
+CREATE TABLE agent_action_approvals (
+      id TEXT PRIMARY KEY,
+      actor_type TEXT NOT NULL,
+      owner_member_id TEXT NOT NULL,
+      seller_id TEXT DEFAULT NULL,
+      api_key_id TEXT DEFAULT NULL,
+      action_level INTEGER NOT NULL DEFAULT 3,
+      action_type TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      estimated_amount_core INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      approval_reason TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      decided_by_member_id TEXT DEFAULT NULL,
+      decided_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE ai_automation_logs (
       id TEXT PRIMARY KEY,
       module TEXT NOT NULL,
@@ -45,6 +64,18 @@ CREATE TABLE ai_knowledge_chunks (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+CREATE TABLE auto_shop_onboarding_logs (
+      id TEXT PRIMARY KEY,
+      member_id TEXT NOT NULL,
+      ip_hash TEXT DEFAULT NULL,
+      device_hash TEXT DEFAULT NULL,
+      requested_slug TEXT NOT NULL,
+      risk_score INTEGER NOT NULL DEFAULT 0 CHECK (risk_score >= 0 AND risk_score <= 100),
+      risk_reasons_json TEXT NOT NULL DEFAULT '[]',
+      decision TEXT NOT NULL CHECK (decision IN ('AUTO_APPROVED', 'QUEUED_REVIEW', 'BLOCKED_SPAM')),
+      seller_id TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
 CREATE TABLE bank_alias_map (
       alias TEXT PRIMARY KEY,
       bank_bin TEXT NOT NULL,
@@ -58,6 +89,32 @@ CREATE TABLE billing_sweep_locks (
           expires_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+CREATE TABLE buyer_bounty_proposals (
+      id TEXT PRIMARY KEY,
+      bounty_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      offered_price_core INTEGER NOT NULL,
+      note_clean TEXT,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      created_at TEXT NOT NULL
+    );
+CREATE TABLE buyer_bounty_requests (
+      id TEXT PRIMARY KEY,
+      buyer_member_id TEXT NOT NULL,
+      category_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      requirements_clean TEXT NOT NULL,
+      required_format_hint TEXT,
+      budget_max_core INTEGER NOT NULL,
+      source_zero_query TEXT,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      accepted_proposal_id TEXT,
+      matched_order_id TEXT,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE cart_items (
           id TEXT PRIMARY KEY,
           user_id TEXT NOT NULL,
@@ -76,32 +133,6 @@ CREATE TABLE cart_items (
           updated_at TEXT NOT NULL DEFAULT (datetime('now')),
           UNIQUE(user_id, product_id, variant_id)
         );
-CREATE TABLE buyer_bounty_proposals (
-  id TEXT PRIMARY KEY,
-  bounty_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  product_id TEXT NOT NULL,
-  offered_price_core INTEGER NOT NULL,
-  note_clean TEXT,
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  created_at TEXT NOT NULL
-);
-CREATE TABLE buyer_bounty_requests (
-  id TEXT PRIMARY KEY,
-  buyer_member_id TEXT NOT NULL,
-  category_id TEXT NOT NULL,
-  title TEXT NOT NULL,
-  requirements_clean TEXT NOT NULL,
-  required_format_hint TEXT,
-  budget_max_core INTEGER NOT NULL,
-  source_zero_query TEXT,
-  status TEXT NOT NULL DEFAULT 'OPEN',
-  accepted_proposal_id TEXT,
-  matched_order_id TEXT,
-  expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
 CREATE TABLE categories (
     id TEXT PRIMARY KEY,
     industry_id TEXT NOT NULL,
@@ -339,6 +370,21 @@ CREATE TABLE digital_catalog_items (
       status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED')),
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE digital_file_grants (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      buyer_member_id TEXT NOT NULL,
+      release_id TEXT NOT NULL,
+      updates_policy TEXT NOT NULL DEFAULT 'PINNED_VERSION',
+      max_downloads INTEGER NOT NULL DEFAULT 5,
+      download_count INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      last_downloaded_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
 CREATE TABLE digital_offer_links (
       id TEXT PRIMARY KEY,
@@ -648,6 +694,21 @@ CREATE TABLE inventory_codes (
         sold_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+CREATE TABLE ip_copyright_reports (
+      id TEXT PRIMARY KEY,
+      reporter_member_id TEXT DEFAULT NULL,
+      reporter_email TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      claim_type TEXT NOT NULL DEFAULT 'IP_COPYRIGHT_REPORT',
+      evidence_url TEXT DEFAULT NULL,
+      description TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'OPEN',
+      resolved_by TEXT DEFAULT NULL,
+      resolution_note TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE ip_rate_limits (
         ip_address TEXT NOT NULL,
         action_type TEXT NOT NULL,
@@ -656,6 +717,18 @@ CREATE TABLE ip_rate_limits (
         last_attempt INTEGER NOT NULL,
         PRIMARY KEY (ip_address, action_type)
       );
+CREATE TABLE member_passkeys (
+      id TEXT PRIMARY KEY,
+      member_id TEXT NOT NULL,
+      credential_id TEXT NOT NULL,
+      public_key_spki_b64 TEXT NOT NULL,
+      alg INTEGER NOT NULL DEFAULT -7,
+      sign_count INTEGER NOT NULL DEFAULT 0,
+      transports_json TEXT NOT NULL DEFAULT '[]',
+      label TEXT NOT NULL DEFAULT 'Passkey',
+      last_used_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE members (
     id TEXT PRIMARY KEY,
     email TEXT UNIQUE NOT NULL,
@@ -939,6 +1012,20 @@ CREATE TABLE product_reviews (
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE(product_id, user_id)
           );
+CREATE TABLE product_trial_grants (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      buyer_member_id TEXT NOT NULL,
+      trial_mode TEXT NOT NULL,
+      trial_token TEXT DEFAULT NULL,
+      trial_max_calls INTEGER NOT NULL DEFAULT 3,
+      trial_calls_used INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE product_variants (
     id TEXT PRIMARY KEY,
     product_id TEXT NOT NULL,
@@ -1259,6 +1346,16 @@ CREATE TABLE seller_api_call_logs (
             ip_address TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
+CREATE TABLE seller_api_key_devices (
+      id TEXT PRIMARY KEY,
+      key_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      ip_address TEXT NOT NULL,
+      device_id TEXT NOT NULL DEFAULT '',
+      first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      is_blocked INTEGER NOT NULL DEFAULT 0
+    );
 CREATE TABLE seller_api_keys (
             id TEXT PRIMARY KEY,
             seller_id TEXT NOT NULL,
@@ -1266,7 +1363,6 @@ CREATE TABLE seller_api_keys (
             key_hash TEXT NOT NULL UNIQUE,
             key_prefix TEXT NOT NULL,
             scope TEXT NOT NULL DEFAULT 'FULL',
-            max_devices INTEGER NOT NULL DEFAULT 1,
             is_active INTEGER NOT NULL DEFAULT 1,
             call_count INTEGER NOT NULL DEFAULT 0,
             last_used_at TEXT DEFAULT '',
@@ -1274,84 +1370,7 @@ CREATE TABLE seller_api_keys (
             last_used_ip TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             revoked_at TEXT
-          );
-CREATE TABLE seller_api_key_devices (
-  id TEXT PRIMARY KEY,
-  key_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  ip_address TEXT NOT NULL,
-  device_id TEXT NOT NULL DEFAULT '',
-  first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-  last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
-  is_blocked INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE seller_qr_gateways (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  shop_id TEXT,
-  provider_code TEXT NOT NULL,
-  preset_code TEXT NOT NULL DEFAULT '',
-  engine_type TEXT NOT NULL CHECK (engine_type IN ('LOCAL_EMVCO', 'API_DYNAMIC_QR', 'BALANCE_WEBHOOK', 'SLIP_OCR')),
-  display_label TEXT NOT NULL,
-  settlement_currency TEXT NOT NULL,
-  match_mode TEXT NOT NULL DEFAULT 'MEMO_AND_AMOUNT' CHECK (match_mode IN ('MEMO_AND_AMOUNT', 'EXACT_AMOUNT_ONLY', 'API_ORDER_ID', 'SLIP_OCR_VERIFY', 'MANUAL_CONFIRM')),
-  public_account_json TEXT NOT NULL DEFAULT '{}',
-  credentials_encrypted TEXT,
-  webhook_secret_hash TEXT,
-  is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
-  admin_locked INTEGER NOT NULL DEFAULT 0 CHECK (admin_locked IN (0, 1)),
-  admin_lock_reason TEXT,
-  priority_order INTEGER NOT NULL DEFAULT 100,
-  last_verified_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  CHECK ((provider_code = 'CUSTOM_WEBHOOK' AND length(preset_code) > 0) OR (provider_code <> 'CUSTOM_WEBHOOK' AND preset_code = '')),
-  UNIQUE(seller_id, provider_code, preset_code)
-);
-CREATE TABLE seller_qr_payment_intents (
-  id TEXT PRIMARY KEY,
-  parent_order_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  order_ids_json TEXT NOT NULL,
-  gateway_id TEXT NOT NULL,
-  provider_code TEXT NOT NULL,
-  preset_code TEXT NOT NULL DEFAULT '',
-  engine_type TEXT NOT NULL,
-  match_mode TEXT NOT NULL,
-  amount_core INTEGER NOT NULL CHECK (amount_core > 0),
-  settlement_currency TEXT NOT NULL,
-  currency_exponent INTEGER NOT NULL CHECK (currency_exponent IN (0, 2)),
-  fx_vnd_per_unit_snapshot REAL NOT NULL CHECK (fx_vnd_per_unit_snapshot > 0),
-  fx_spread_pct_snapshot REAL NOT NULL DEFAULT 0,
-  base_minor_amount INTEGER NOT NULL CHECK (base_minor_amount > 0),
-  unique_suffix_minor INTEGER NOT NULL DEFAULT 0 CHECK (unique_suffix_minor >= 0),
-  payable_minor_amount INTEGER NOT NULL CHECK (payable_minor_amount > 0),
-  paid_minor_amount INTEGER NOT NULL DEFAULT 0,
-  payment_memo_code TEXT NOT NULL UNIQUE,
-  external_intent_id TEXT,
-  qr_payload TEXT,
-  qr_image_url TEXT,
-  checkout_url TEXT,
-  buyer_proof_ref TEXT,
-  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'UNDERPAID', 'EXPIRED', 'LATE_PAID_REVIEW', 'CANCELLED', 'MANUAL_REVIEW')),
-  expires_at TEXT NOT NULL,
-  paid_at TEXT,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE TABLE seller_qr_webhook_events (
-  id TEXT PRIMARY KEY,
-  provider_code TEXT NOT NULL,
-  external_tx_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  intent_id TEXT,
-  received_minor_amount INTEGER NOT NULL,
-  currency TEXT NOT NULL,
-  process_result TEXT NOT NULL,
-  payload_digest_sha256 TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  UNIQUE(provider_code, external_tx_id)
-);
+          , max_devices INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE seller_app_authorizations (
             id TEXT PRIMARY KEY,
             seller_id TEXT NOT NULL,
@@ -1513,11 +1532,9 @@ CREATE TABLE seller_crypto_config (
       total_orders INTEGER NOT NULL DEFAULT 0,
       total_volume_vnd INTEGER NOT NULL DEFAULT 0,
       total_fee_vnd INTEGER NOT NULL DEFAULT 0,
-      x402_wallet_address TEXT DEFAULT NULL,
-      x402_network TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+    , x402_wallet_address TEXT DEFAULT NULL, x402_network TEXT DEFAULT NULL);
 CREATE TABLE seller_crypto_payment_sessions (
       session_key TEXT PRIMARY KEY,
       parent_order_id TEXT NOT NULL,
@@ -1561,7 +1578,6 @@ CREATE TABLE seller_crypto_transactions (
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(provider, gateway_trans_id)
     );
-CREATE UNIQUE INDEX idx_sct_currency_tx_hash_unique ON seller_crypto_transactions(pay_currency, tx_hash) WHERE tx_hash IS NOT NULL;
 CREATE TABLE seller_deal_hunter_configs (
     seller_id TEXT PRIMARY KEY,
     enabled INTEGER NOT NULL DEFAULT 0,
@@ -1582,6 +1598,89 @@ CREATE TABLE seller_deal_hunter_configs (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
+CREATE TABLE seller_discord_bot_sessions (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      parent_order_id TEXT NOT NULL,
+      order_id TEXT NOT NULL UNIQUE,
+      order_code TEXT NOT NULL,
+      bot_mode TEXT NOT NULL CHECK (bot_mode IN ('PLATFORM_SHARED', 'BYO_BOT')),
+      application_id TEXT NOT NULL,
+      discord_user_id TEXT NOT NULL,
+      guild_id TEXT DEFAULT NULL,
+      channel_id TEXT DEFAULT NULL,
+      interaction_token_encrypted TEXT DEFAULT NULL,
+      token_expires_at TEXT NOT NULL,
+      x402_pending_tx_hash TEXT DEFAULT NULL,
+      dispute_id TEXT DEFAULT NULL,
+      delivery_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (delivery_status IN ('PENDING', 'DELIVERED_EPHEMERAL', 'DELIVERED_DM', 'EXPIRED_WEB_ONLY', 'CANCELLED_EXPIRED')),
+      delivered_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_discord_bot_updates (
+      bot_scope_key TEXT NOT NULL,
+      interaction_id TEXT NOT NULL,
+      received_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (bot_scope_key, interaction_id)
+    );
+CREATE TABLE seller_discord_bots (
+      seller_id TEXT PRIMARY KEY,
+      mode TEXT NOT NULL DEFAULT 'PLATFORM_SHARED' CHECK (mode IN ('PLATFORM_SHARED', 'BYO_BOT', 'BOTH')),
+      bot_public_id TEXT UNIQUE DEFAULT NULL,
+      application_id TEXT UNIQUE DEFAULT NULL,
+      public_key TEXT UNIQUE DEFAULT NULL,
+      bot_token_encrypted TEXT DEFAULT NULL,
+      bot_token_hash TEXT UNIQUE DEFAULT NULL,
+      bot_token_prefix TEXT DEFAULT NULL,
+      bot_username TEXT DEFAULT NULL,
+      is_enabled INTEGER NOT NULL DEFAULT 1,
+      approval_status TEXT NOT NULL DEFAULT 'APPROVED' CHECK (approval_status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED')),
+      approval_note TEXT DEFAULT NULL,
+      approved_by TEXT DEFAULT NULL,
+      approved_at TEXT DEFAULT NULL,
+      admin_locked INTEGER NOT NULL DEFAULT 0,
+      admin_lock_reason TEXT DEFAULT NULL,
+      admin_locked_by TEXT DEFAULT NULL,
+      admin_locked_at TEXT DEFAULT NULL,
+      default_lang TEXT NOT NULL DEFAULT 'vi' CHECK (default_lang IN ('vi', 'en', 'zh', 'th', 'lo', 'ru')),
+      welcome_message_vi TEXT DEFAULT NULL,
+      welcome_message_en TEXT DEFAULT NULL,
+      support_contact TEXT DEFAULT NULL,
+      owner_webhook_url_encrypted TEXT DEFAULT NULL,
+      owner_webhook_prefix TEXT DEFAULT NULL,
+      notify_new_order INTEGER NOT NULL DEFAULT 1,
+      notify_low_stock INTEGER NOT NULL DEFAULT 1,
+      notify_new_dispute INTEGER NOT NULL DEFAULT 1,
+      commands_synced_at TEXT DEFAULT NULL,
+      last_interaction_at TEXT DEFAULT NULL,
+      last_error TEXT DEFAULT NULL,
+      total_bot_orders INTEGER NOT NULL DEFAULT 0,
+      total_bot_revenue_vnd REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_discord_guild_links (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      guild_id TEXT NOT NULL UNIQUE,
+      guild_name TEXT DEFAULT NULL,
+      channel_id TEXT DEFAULT NULL,
+      panel_message_id TEXT DEFAULT NULL,
+      bot_mode TEXT NOT NULL DEFAULT 'PLATFORM_SHARED' CHECK (bot_mode IN ('PLATFORM_SHARED', 'BYO_BOT')),
+      linked_by_discord_user_id TEXT NOT NULL,
+      linked_at TEXT NOT NULL DEFAULT (datetime('now')),
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+CREATE TABLE seller_discord_link_tokens (
+      token_hash TEXT PRIMARY KEY,
+      token_prefix TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      created_by_member_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT DEFAULT NULL,
+      used_guild_id TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE "seller_disputes" (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -1597,82 +1696,9 @@ CREATE TABLE "seller_disputes" (
             resolution_note TEXT,
             is_flagged_abusive INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
-            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-            seller_sla_deadline_at TEXT DEFAULT NULL,
-            sla_breached_at TEXT DEFAULT NULL,
-            evidence_json TEXT DEFAULT NULL,
-            resolution_action TEXT DEFAULT NULL,
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')), seller_sla_deadline_at TEXT DEFAULT NULL, sla_breached_at TEXT DEFAULT NULL, evidence_json TEXT DEFAULT NULL, resolution_action TEXT DEFAULT NULL,
             UNIQUE(order_id, seller_id)
           );
-CREATE TABLE ip_copyright_reports (
-  id TEXT PRIMARY KEY,
-  reporter_member_id TEXT DEFAULT NULL,
-  reporter_email TEXT NOT NULL,
-  product_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  claim_type TEXT NOT NULL DEFAULT 'IP_COPYRIGHT_REPORT',
-  evidence_url TEXT DEFAULT NULL,
-  description TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'OPEN',
-  resolved_by TEXT DEFAULT NULL,
-  resolution_note TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE zero_result_search_stats (
-  query_hash TEXT PRIMARY KEY,
-  query_clean TEXT NOT NULL,
-  category_hint TEXT DEFAULT NULL,
-  hit_count INTEGER NOT NULL DEFAULT 1,
-  last_searched_at TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE agent_action_approvals (
-  id TEXT PRIMARY KEY,
-  actor_type TEXT NOT NULL,
-  owner_member_id TEXT NOT NULL,
-  seller_id TEXT DEFAULT NULL,
-  api_key_id TEXT DEFAULT NULL,
-  action_level INTEGER NOT NULL DEFAULT 3,
-  action_type TEXT NOT NULL,
-  summary TEXT NOT NULL,
-  payload_json TEXT NOT NULL,
-  estimated_amount_core INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  approval_reason TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  decided_by_member_id TEXT DEFAULT NULL,
-  decided_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE product_trial_grants (
-  id TEXT PRIMARY KEY,
-  product_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  buyer_member_id TEXT NOT NULL,
-  trial_mode TEXT NOT NULL,
-  trial_token TEXT DEFAULT NULL,
-  trial_max_calls INTEGER NOT NULL DEFAULT 3,
-  trial_calls_used INTEGER NOT NULL DEFAULT 0,
-  expires_at TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'ACTIVE',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE user_push_subscriptions (
-  id TEXT PRIMARY KEY,
-  member_id TEXT NOT NULL,
-  platform TEXT NOT NULL DEFAULT 'WEB_PWA',
-  endpoint TEXT NOT NULL,
-  p256dh_b64 TEXT NOT NULL,
-  auth_b64 TEXT NOT NULL,
-  user_agent TEXT DEFAULT NULL,
-  is_active INTEGER NOT NULL DEFAULT 1,
-  last_sent_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
 CREATE TABLE seller_disputes_new (
             id TEXT PRIMARY KEY,
             order_id TEXT NOT NULL,
@@ -1691,6 +1717,33 @@ CREATE TABLE seller_disputes_new (
             updated_at TEXT NOT NULL DEFAULT (datetime('now')),
             UNIQUE(order_id, seller_id)
           );
+CREATE TABLE seller_event_webhook_logs (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      event_id TEXT NOT NULL,
+      http_status INTEGER DEFAULT NULL,
+      duration_ms INTEGER DEFAULT NULL,
+      outcome TEXT NOT NULL,
+      error_summary TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE seller_event_webhooks (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL UNIQUE,
+      target_url TEXT NOT NULL,
+      events_json TEXT NOT NULL DEFAULT '["order.paid"]',
+      signing_secret_enc TEXT NOT NULL,
+      signing_secret_prefix TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      consecutive_failures INTEGER NOT NULL DEFAULT 0,
+      circuit_open_until TEXT DEFAULT NULL,
+      last_status_code INTEGER DEFAULT NULL,
+      last_error TEXT DEFAULT NULL,
+      last_delivered_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
 CREATE TABLE seller_ledger (
         id TEXT PRIMARY KEY,
         seller_id TEXT NOT NULL,
@@ -1704,6 +1757,34 @@ CREATE TABLE seller_ledger (
         reason TEXT NOT NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+CREATE TABLE seller_mcp_call_logs (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      tool_name TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL,
+      order_id TEXT,
+      http_status INTEGER,
+      duration_ms INTEGER NOT NULL,
+      outcome TEXT NOT NULL,
+      error_summary TEXT,
+      created_at TEXT NOT NULL
+    );
+CREATE TABLE seller_mcp_endpoints (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      endpoint_url TEXT NOT NULL,
+      secret_encrypted TEXT NOT NULL,
+      enabled_capabilities TEXT NOT NULL DEFAULT '["INVENTORY","LIVENESS","PROVISION","REVOKE"]',
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      consecutive_failures INTEGER NOT NULL DEFAULT 0,
+      circuit_open_until TEXT,
+      last_verified_at TEXT,
+      last_sync_at TEXT,
+      last_error_code TEXT,
+      last_error_message TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE seller_media_assets (
           id TEXT PRIMARY KEY,
           seller_id TEXT NOT NULL,
@@ -1770,64 +1851,6 @@ CREATE TABLE seller_momo_transactions (
       seller_resolution_note TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     , refund_request_id TEXT DEFAULT NULL);
-CREATE TABLE seller_mcp_endpoints (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  endpoint_url TEXT NOT NULL,
-  secret_encrypted TEXT NOT NULL,
-  enabled_capabilities TEXT NOT NULL DEFAULT '["INVENTORY","LIVENESS","PROVISION","REVOKE"]',
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  consecutive_failures INTEGER NOT NULL DEFAULT 0,
-  circuit_open_until TEXT,
-  last_verified_at TEXT,
-  last_sync_at TEXT,
-  last_error_code TEXT,
-  last_error_message TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE seller_mcp_call_logs (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  tool_name TEXT NOT NULL,
-  idempotency_key TEXT NOT NULL,
-  order_id TEXT,
-  http_status INTEGER,
-  duration_ms INTEGER NOT NULL,
-  outcome TEXT NOT NULL,
-  error_summary TEXT,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE seller_product_releases (
-  id TEXT PRIMARY KEY,
-  product_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  version TEXT NOT NULL,
-  file_name TEXT NOT NULL,
-  r2_key TEXT NOT NULL,
-  content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
-  file_size_bytes INTEGER NOT NULL,
-  sha256_hex TEXT NOT NULL,
-  changelog TEXT DEFAULT NULL,
-  status TEXT NOT NULL DEFAULT 'ACTIVE',
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE digital_file_grants (
-  id TEXT PRIMARY KEY,
-  order_id TEXT NOT NULL,
-  product_id TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  buyer_member_id TEXT NOT NULL,
-  release_id TEXT NOT NULL,
-  updates_policy TEXT NOT NULL DEFAULT 'PINNED_VERSION',
-  max_downloads INTEGER NOT NULL DEFAULT 5,
-  download_count INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'ACTIVE',
-  last_downloaded_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
 CREATE TABLE seller_orders (
         id TEXT PRIMARY KEY,
         order_code TEXT NOT NULL UNIQUE,
@@ -1853,7 +1876,7 @@ CREATE TABLE seller_orders (
         expires_at TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL, bounty_id TEXT DEFAULT NULL, bounty_proposal_id TEXT DEFAULT NULL, contract_snapshot_json TEXT DEFAULT NULL);
+      , parent_order_id TEXT, payment_method TEXT DEFAULT 'CORE', sepay_transaction_id TEXT, hold_until TEXT, released_at TEXT, fee_core REAL DEFAULT 0, refund_core REAL DEFAULT 0, deleted_at TEXT, pending_manual_code INTEGER DEFAULT 0, product_type TEXT DEFAULT 'digital', supplier_seller_id TEXT DEFAULT NULL, is_affiliate_order INTEGER DEFAULT 0, affiliate_breakdown TEXT DEFAULT NULL, payment_channel TEXT DEFAULT 'CORE', shop_qr_group_code TEXT DEFAULT NULL, affiliate_wholesale_reserved_core REAL DEFAULT 0, direct_fee_core REAL DEFAULT 0, selected_variant_json TEXT DEFAULT NULL, buyer_note TEXT DEFAULT NULL, tracking_code TEXT DEFAULT NULL, shipping_carrier TEXT DEFAULT NULL, fulfillment_note TEXT DEFAULT NULL, shipping_address TEXT DEFAULT NULL, voucher_code TEXT DEFAULT NULL, discount_core INTEGER NOT NULL DEFAULT 0, platform_voucher_code TEXT DEFAULT NULL, platform_discount_core INTEGER NOT NULL DEFAULT 0, gateway_fee_core INTEGER NOT NULL DEFAULT 0, gateway_trans_id TEXT DEFAULT NULL, bundle_campaign_id TEXT DEFAULT NULL, bundle_quote_id TEXT DEFAULT NULL, gateway_payee_seller_id TEXT DEFAULT NULL, affiliate_settlement_mode TEXT DEFAULT NULL, affiliate_credit_reserved_vnd INTEGER NOT NULL DEFAULT 0, affiliate_partnership_id TEXT DEFAULT NULL, bounty_id TEXT, bounty_proposal_id TEXT, contract_snapshot_json TEXT DEFAULT NULL);
 CREATE TABLE seller_parent_orders (
         id TEXT PRIMARY KEY,
         parent_order_code TEXT UNIQUE,
@@ -1873,16 +1896,9 @@ CREATE TABLE seller_product_digital_configs (
             delivery_mode TEXT NOT NULL DEFAULT 'INVENTORY',
             webhook_url TEXT,
             warranty_hours INTEGER NOT NULL DEFAULT 24,
-            trial_mode TEXT NOT NULL DEFAULT 'NONE',
-            trial_duration_seconds INTEGER NOT NULL DEFAULT 900,
-            trial_max_calls INTEGER NOT NULL DEFAULT 3,
-            trial_daily_shop_quota INTEGER NOT NULL DEFAULT 20,
-            preview_r2_key TEXT DEFAULT NULL,
-            preview_file_name TEXT DEFAULT NULL,
-            preview_size_bytes INTEGER NOT NULL DEFAULT 0,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-          );
+          , trial_mode TEXT NOT NULL DEFAULT 'NONE', trial_duration_seconds INTEGER NOT NULL DEFAULT 900, trial_max_calls INTEGER NOT NULL DEFAULT 3, trial_daily_shop_quota INTEGER NOT NULL DEFAULT 20, preview_r2_key TEXT DEFAULT NULL, preview_file_name TEXT DEFAULT NULL, preview_size_bytes INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE seller_product_physical_configs (
             product_id TEXT PRIMARY KEY,
             seller_id TEXT NOT NULL,
@@ -1896,6 +1912,21 @@ CREATE TABLE seller_product_physical_configs (
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
+CREATE TABLE seller_product_releases (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      version TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      r2_key TEXT NOT NULL,
+      content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+      file_size_bytes INTEGER NOT NULL,
+      sha256_hex TEXT NOT NULL,
+      changelog TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE seller_products (
         id TEXT PRIMARY KEY,
         seller_id TEXT NOT NULL,
@@ -1960,6 +1991,73 @@ CREATE TABLE seller_promo_submissions (
       audited_at TEXT DEFAULT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+CREATE TABLE seller_qr_gateways (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      shop_id TEXT,
+      provider_code TEXT NOT NULL,
+      preset_code TEXT NOT NULL DEFAULT '',
+      engine_type TEXT NOT NULL CHECK (engine_type IN ('LOCAL_EMVCO', 'API_DYNAMIC_QR', 'BALANCE_WEBHOOK', 'SLIP_OCR')),
+      display_label TEXT NOT NULL,
+      settlement_currency TEXT NOT NULL,
+      match_mode TEXT NOT NULL DEFAULT 'MEMO_AND_AMOUNT' CHECK (match_mode IN ('MEMO_AND_AMOUNT', 'EXACT_AMOUNT_ONLY', 'API_ORDER_ID', 'SLIP_OCR_VERIFY', 'MANUAL_CONFIRM')),
+      public_account_json TEXT NOT NULL DEFAULT '{}',
+      credentials_encrypted TEXT,
+      webhook_secret_hash TEXT,
+      is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+      admin_locked INTEGER NOT NULL DEFAULT 0 CHECK (admin_locked IN (0, 1)),
+      admin_lock_reason TEXT,
+      priority_order INTEGER NOT NULL DEFAULT 100,
+      last_verified_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      CHECK ((provider_code = 'CUSTOM_WEBHOOK' AND length(preset_code) > 0) OR (provider_code <> 'CUSTOM_WEBHOOK' AND preset_code = '')),
+      UNIQUE(seller_id, provider_code, preset_code)
+    );
+CREATE TABLE seller_qr_payment_intents (
+      id TEXT PRIMARY KEY,
+      parent_order_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      order_ids_json TEXT NOT NULL,
+      gateway_id TEXT NOT NULL,
+      provider_code TEXT NOT NULL,
+      preset_code TEXT NOT NULL DEFAULT '',
+      engine_type TEXT NOT NULL,
+      match_mode TEXT NOT NULL,
+      amount_core INTEGER NOT NULL CHECK (amount_core > 0),
+      settlement_currency TEXT NOT NULL,
+      currency_exponent INTEGER NOT NULL CHECK (currency_exponent IN (0, 2)),
+      fx_vnd_per_unit_snapshot REAL NOT NULL CHECK (fx_vnd_per_unit_snapshot > 0),
+      fx_spread_pct_snapshot REAL NOT NULL DEFAULT 0,
+      base_minor_amount INTEGER NOT NULL CHECK (base_minor_amount > 0),
+      unique_suffix_minor INTEGER NOT NULL DEFAULT 0 CHECK (unique_suffix_minor >= 0),
+      payable_minor_amount INTEGER NOT NULL CHECK (payable_minor_amount > 0),
+      paid_minor_amount INTEGER NOT NULL DEFAULT 0,
+      payment_memo_code TEXT NOT NULL UNIQUE,
+      external_intent_id TEXT,
+      qr_payload TEXT,
+      qr_image_url TEXT,
+      checkout_url TEXT,
+      buyer_proof_ref TEXT,
+      status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'UNDERPAID', 'EXPIRED', 'LATE_PAID_REVIEW', 'CANCELLED', 'MANUAL_REVIEW')),
+      expires_at TEXT NOT NULL,
+      paid_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
+CREATE TABLE seller_qr_webhook_events (
+      id TEXT PRIMARY KEY,
+      provider_code TEXT NOT NULL,
+      external_tx_id TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      intent_id TEXT,
+      received_minor_amount INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      process_result TEXT NOT NULL,
+      payload_digest_sha256 TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      UNIQUE(provider_code, external_tx_id)
+    );
 CREATE TABLE seller_ratings (
         id TEXT PRIMARY KEY,
         seller_id TEXT NOT NULL,
@@ -1973,6 +2071,22 @@ CREATE TABLE seller_ratings (
         moderated_by TEXT,
         moderated_at TEXT
       );
+CREATE TABLE seller_saas_invoices (
+      id TEXT PRIMARY KEY,
+      invoice_code TEXT NOT NULL,
+      seller_id TEXT NOT NULL,
+      owner_member_id TEXT NOT NULL,
+      plan_tier TEXT NOT NULL DEFAULT 'PRO',
+      duration_days INTEGER NOT NULL DEFAULT 30,
+      amount_vnd INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      sepay_tx_id TEXT DEFAULT NULL,
+      issued_voucher_code TEXT DEFAULT NULL,
+      paid_at TEXT DEFAULT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE seller_sepay_configs (
         seller_id TEXT PRIMARY KEY,
         is_enabled INTEGER NOT NULL DEFAULT 0,
@@ -2015,6 +2129,57 @@ CREATE TABLE seller_sepay_transactions (
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         UNIQUE(seller_id, sepay_tx_id)
       );
+CREATE TABLE seller_sourcing_candidates (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL,
+      config_id TEXT NOT NULL,
+      external_item_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      cost_core INTEGER NOT NULL CHECK (cost_core >= 0),
+      sell_price_core INTEGER NOT NULL CHECK (sell_price_core >= 1000),
+      stock_codes_encrypted TEXT DEFAULT NULL,
+      stock_count INTEGER NOT NULL DEFAULT 0 CHECK (stock_count >= 0),
+      category TEXT NOT NULL DEFAULT 'digital_service',
+      delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT',
+      external_url TEXT DEFAULT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (status IN ('PENDING_APPROVAL', 'APPROVED_PUBLISHED', 'AUTO_PUBLISHED', 'REJECTED', 'FAILED')),
+      published_product_id TEXT DEFAULT NULL,
+      telegram_chat_id TEXT DEFAULT NULL,
+      telegram_message_id TEXT DEFAULT NULL,
+      decision_by TEXT DEFAULT NULL,
+      decision_at TEXT DEFAULT NULL,
+      error_message TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      UNIQUE(seller_id, config_id, external_item_id)
+    );
+CREATE TABLE seller_sourcing_configs (
+      id TEXT PRIMARY KEY,
+      seller_id TEXT NOT NULL UNIQUE,
+      supplier_id TEXT DEFAULT NULL,
+      source_api_url TEXT NOT NULL,
+      auth_type TEXT NOT NULL DEFAULT 'BEARER' CHECK (auth_type IN ('BEARER', 'API_KEY_HEADER', 'BASIC', 'NONE')),
+      auth_header_name TEXT NOT NULL DEFAULT 'Authorization',
+      credentials_encrypted TEXT DEFAULT NULL,
+      credentials_prefix TEXT DEFAULT NULL,
+      publish_mode TEXT NOT NULL DEFAULT 'APPROVAL_REQUIRED' CHECK (publish_mode IN ('APPROVAL_REQUIRED', 'AUTO_PUBLISH')),
+      markup_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (markup_type IN ('PERCENT', 'FIXED')),
+      markup_value REAL NOT NULL DEFAULT 15 CHECK (markup_value >= 0),
+      min_margin_pct REAL NOT NULL DEFAULT 5 CHECK (min_margin_pct >= 0),
+      max_unit_price_core INTEGER NOT NULL DEFAULT 5000000 CHECK (max_unit_price_core >= 1000),
+      daily_publish_limit INTEGER NOT NULL DEFAULT 20 CHECK (daily_publish_limit >= 1 AND daily_publish_limit <= 200),
+      default_category TEXT NOT NULL DEFAULT 'digital_service',
+      default_delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT' CHECK (default_delivery_type IN ('AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK')),
+      is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+      admin_locked INTEGER NOT NULL DEFAULT 0 CHECK (admin_locked IN (0, 1)),
+      admin_lock_reason TEXT DEFAULT NULL,
+      last_synced_at TEXT DEFAULT NULL,
+      last_sync_status TEXT DEFAULT NULL,
+      last_sync_error TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    );
 CREATE TABLE seller_subaccounts (
         id TEXT PRIMARY KEY,
         seller_id TEXT NOT NULL,
@@ -2078,10 +2243,8 @@ CREATE TABLE seller_telegram_bots (
       total_bot_orders INTEGER NOT NULL DEFAULT 0,
       total_bot_revenue_vnd REAL NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-      lang_code TEXT DEFAULT NULL CHECK (lang_code IS NULL OR lang_code IN ('vi','en','zh','th','lo','ru')),
-      checkout_mode TEXT NOT NULL DEFAULT 'HYBRID_CHAT_FIRST'
-    );
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    , lang_code TEXT DEFAULT NULL CHECK (lang_code IS NULL OR lang_code IN ('vi','en','zh','th','lo','ru')), checkout_mode TEXT NOT NULL DEFAULT 'HYBRID_CHAT_FIRST');
 CREATE TABLE seller_telegram_checkout_sessions (
       seller_id TEXT NOT NULL,
       telegram_chat_id TEXT NOT NULL,
@@ -2328,108 +2491,8 @@ CREATE TABLE sponsored_ad_vouchers (
   is_active INTEGER NOT NULL DEFAULT 1,
   expires_at TEXT,
   created_by TEXT NOT NULL DEFAULT '',
-  target_seller_id TEXT DEFAULT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_saas_invoices (
-  id TEXT PRIMARY KEY,
-  invoice_code TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  owner_member_id TEXT NOT NULL,
-  plan_tier TEXT NOT NULL DEFAULT 'PRO',
-  duration_days INTEGER NOT NULL DEFAULT 30,
-  amount_vnd INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'PENDING',
-  sepay_tx_id TEXT DEFAULT NULL,
-  issued_voucher_code TEXT DEFAULT NULL,
-  paid_at TEXT DEFAULT NULL,
-  expires_at TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-CREATE TABLE seller_discord_bots (
-  seller_id TEXT PRIMARY KEY,
-  mode TEXT NOT NULL DEFAULT 'PLATFORM_SHARED' CHECK (mode IN ('PLATFORM_SHARED', 'BYO_BOT', 'BOTH')),
-  bot_public_id TEXT UNIQUE DEFAULT NULL,
-  application_id TEXT UNIQUE DEFAULT NULL,
-  public_key TEXT UNIQUE DEFAULT NULL,
-  bot_token_encrypted TEXT DEFAULT NULL,
-  bot_token_hash TEXT UNIQUE DEFAULT NULL,
-  bot_token_prefix TEXT DEFAULT NULL,
-  bot_username TEXT DEFAULT NULL,
-  is_enabled INTEGER NOT NULL DEFAULT 1,
-  approval_status TEXT NOT NULL DEFAULT 'APPROVED' CHECK (approval_status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED')),
-  approval_note TEXT DEFAULT NULL,
-  approved_by TEXT DEFAULT NULL,
-  approved_at TEXT DEFAULT NULL,
-  admin_locked INTEGER NOT NULL DEFAULT 0,
-  admin_lock_reason TEXT DEFAULT NULL,
-  admin_locked_by TEXT DEFAULT NULL,
-  admin_locked_at TEXT DEFAULT NULL,
-  default_lang TEXT NOT NULL DEFAULT 'vi' CHECK (default_lang IN ('vi', 'en', 'zh', 'th', 'lo', 'ru')),
-  welcome_message_vi TEXT DEFAULT NULL,
-  welcome_message_en TEXT DEFAULT NULL,
-  support_contact TEXT DEFAULT NULL,
-  owner_webhook_url_encrypted TEXT DEFAULT NULL,
-  owner_webhook_prefix TEXT DEFAULT NULL,
-  notify_new_order INTEGER NOT NULL DEFAULT 1,
-  notify_low_stock INTEGER NOT NULL DEFAULT 1,
-  notify_new_dispute INTEGER NOT NULL DEFAULT 1,
-  commands_synced_at TEXT DEFAULT NULL,
-  last_interaction_at TEXT DEFAULT NULL,
-  last_error TEXT DEFAULT NULL,
-  total_bot_orders INTEGER NOT NULL DEFAULT 0,
-  total_bot_revenue_vnd REAL NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_discord_guild_links (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  guild_id TEXT NOT NULL UNIQUE,
-  guild_name TEXT DEFAULT NULL,
-  channel_id TEXT DEFAULT NULL,
-  panel_message_id TEXT DEFAULT NULL,
-  bot_mode TEXT NOT NULL DEFAULT 'PLATFORM_SHARED' CHECK (bot_mode IN ('PLATFORM_SHARED', 'BYO_BOT')),
-  linked_by_discord_user_id TEXT NOT NULL,
-  linked_at TEXT NOT NULL DEFAULT (datetime('now')),
-  is_active INTEGER NOT NULL DEFAULT 1
-);
-CREATE TABLE seller_discord_link_tokens (
-  token_hash TEXT PRIMARY KEY,
-  token_prefix TEXT NOT NULL,
-  seller_id TEXT NOT NULL,
-  created_by_member_id TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  used_at TEXT DEFAULT NULL,
-  used_guild_id TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_discord_bot_sessions (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  parent_order_id TEXT NOT NULL,
-  order_id TEXT NOT NULL UNIQUE,
-  order_code TEXT NOT NULL,
-  bot_mode TEXT NOT NULL CHECK (bot_mode IN ('PLATFORM_SHARED', 'BYO_BOT')),
-  application_id TEXT NOT NULL,
-  discord_user_id TEXT NOT NULL,
-  guild_id TEXT DEFAULT NULL,
-  channel_id TEXT DEFAULT NULL,
-  interaction_token_encrypted TEXT DEFAULT NULL,
-  token_expires_at TEXT NOT NULL,
-  x402_pending_tx_hash TEXT DEFAULT NULL,
-  dispute_id TEXT DEFAULT NULL,
-  delivery_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (delivery_status IN ('PENDING', 'DELIVERED_EPHEMERAL', 'DELIVERED_DM', 'EXPIRED_WEB_ONLY', 'CANCELLED_EXPIRED')),
-  delivered_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_discord_bot_updates (
-  bot_scope_key TEXT NOT NULL,
-  interaction_id TEXT NOT NULL,
-  received_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (bot_scope_key, interaction_id)
-);
+, target_seller_id TEXT DEFAULT NULL);
 CREATE TABLE sponsored_auction_bids (
   id TEXT PRIMARY KEY,
   auction_date TEXT NOT NULL, -- YYYY-MM-DD (Vietnam UTC+7)
@@ -2762,8 +2825,6 @@ CREATE TABLE user_ai_api_keys (
             daily_withdraw_limit INTEGER NOT NULL DEFAULT 1000000,
             daily_withdrawn_today INTEGER NOT NULL DEFAULT 0,
             max_devices INTEGER NOT NULL DEFAULT 3,
-            min_seller_trust_score INTEGER NOT NULL DEFAULT 0,
-            require_confirm_new_seller INTEGER NOT NULL DEFAULT 1,
             is_active INTEGER NOT NULL DEFAULT 1,
             call_count INTEGER NOT NULL DEFAULT 0,
             expires_at TEXT,
@@ -2773,33 +2834,7 @@ CREATE TABLE user_ai_api_keys (
             last_used_ip TEXT DEFAULT '',
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-          );
-CREATE TABLE member_passkeys (
-  id TEXT PRIMARY KEY,
-  member_id TEXT NOT NULL,
-  credential_id TEXT NOT NULL,
-  public_key_spki_b64 TEXT NOT NULL,
-  alg INTEGER NOT NULL DEFAULT -7,
-  sign_count INTEGER NOT NULL DEFAULT 0,
-  transports_json TEXT NOT NULL DEFAULT '[]',
-  label TEXT NOT NULL DEFAULT 'Passkey',
-  last_used_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE UNIQUE INDEX idx_member_passkeys_cred_unique ON member_passkeys(credential_id);
-CREATE INDEX idx_member_passkeys_member ON member_passkeys(member_id, created_at DESC);
-CREATE TABLE webauthn_challenges (
-  id TEXT PRIMARY KEY,
-  challenge TEXT NOT NULL,
-  member_id TEXT DEFAULT NULL,
-  flow TEXT NOT NULL,
-  rp_id TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  used_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE UNIQUE INDEX idx_webauthn_challenges_value ON webauthn_challenges(challenge);
-CREATE INDEX idx_webauthn_challenges_expires ON webauthn_challenges(expires_at);
+          , min_seller_trust_score INTEGER NOT NULL DEFAULT 0, require_confirm_new_seller INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE user_ai_api_security_alerts (
             id TEXT PRIMARY KEY,
             key_id TEXT NOT NULL,
@@ -2813,6 +2848,19 @@ CREATE TABLE user_ai_api_security_alerts (
             acknowledged_at TEXT,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
+CREATE TABLE user_push_subscriptions (
+      id TEXT PRIMARY KEY,
+      member_id TEXT NOT NULL,
+      platform TEXT NOT NULL DEFAULT 'WEB_PWA',
+      endpoint TEXT NOT NULL,
+      p256dh_b64 TEXT NOT NULL,
+      auth_b64 TEXT NOT NULL,
+      user_agent TEXT DEFAULT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      last_sent_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
 CREATE TABLE user_wishlist (
           id TEXT PRIMARY KEY,
           user_id TEXT NOT NULL,
@@ -2893,42 +2941,40 @@ CREATE TABLE wcg_virtual_events (
         is_simulated INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
-CREATE TABLE seller_event_webhooks (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL UNIQUE,
-  target_url TEXT NOT NULL,
-  events_json TEXT NOT NULL DEFAULT '["order.paid"]',
-  signing_secret_enc TEXT NOT NULL,
-  signing_secret_prefix TEXT NOT NULL,
-  is_active INTEGER NOT NULL DEFAULT 1,
-  consecutive_failures INTEGER NOT NULL DEFAULT 0,
-  circuit_open_until TEXT DEFAULT NULL,
-  last_status_code INTEGER DEFAULT NULL,
-  last_error TEXT DEFAULT NULL,
-  last_delivered_at TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE seller_event_webhook_logs (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  event_type TEXT NOT NULL,
-  event_id TEXT NOT NULL,
-  http_status INTEGER DEFAULT NULL,
-  duration_ms INTEGER DEFAULT NULL,
-  outcome TEXT NOT NULL,
-  error_summary TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
+CREATE TABLE webauthn_challenges (
+      id TEXT PRIMARY KEY,
+      challenge TEXT NOT NULL,
+      member_id TEXT DEFAULT NULL,
+      flow TEXT NOT NULL,
+      rp_id TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+CREATE TABLE zero_result_search_stats (
+      query_hash TEXT PRIMARY KEY,
+      query_clean TEXT NOT NULL,
+      category_hint TEXT DEFAULT NULL,
+      hit_count INTEGER NOT NULL DEFAULT 1,
+      last_searched_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
 
--- [2] INDEXES (317)
+-- [2] INDEXES (381)
+CREATE INDEX idx_aaa_owner_status ON agent_action_approvals(owner_member_id, status, expires_at DESC);
+CREATE INDEX idx_aaa_seller_status ON agent_action_approvals(seller_id, status, expires_at DESC);
 CREATE INDEX idx_ai_kb_active_doc ON ai_knowledge_chunks(is_active, source_doc, priority DESC);
 CREATE INDEX idx_ai_keys_hash ON mission_ai_api_keys(api_key_hash);
 CREATE INDEX idx_ai_logs_module_created ON ai_automation_logs(module, created_at DESC);
 CREATE INDEX idx_ai_logs_routing_tier ON ai_automation_logs(routing_tier, created_at DESC);
 CREATE INDEX idx_ai_logs_target ON ai_automation_logs(target_id, created_at DESC);
 CREATE INDEX idx_ai_logs_trace_id ON ai_automation_logs(trace_id);
+CREATE INDEX idx_auto_shop_logs_device_time ON auto_shop_onboarding_logs(device_hash, created_at);
+CREATE INDEX idx_auto_shop_logs_ip_time ON auto_shop_onboarding_logs(ip_hash, created_at);
 CREATE INDEX idx_bam_bin ON bank_alias_map(bank_bin);
+CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);
+CREATE INDEX idx_buyer_bounty_requests_buyer ON buyer_bounty_requests(buyer_member_id, status);
+CREATE INDEX idx_buyer_bounty_requests_status_cat ON buyer_bounty_requests(status, category_id, created_at DESC);
 CREATE INDEX idx_cart_items_seller ON cart_items(seller_id);
 CREATE INDEX idx_cart_items_user ON cart_items(user_id, updated_at);
 CREATE INDEX idx_categories_industry ON categories(industry_id);
@@ -2953,6 +2999,8 @@ CREATE INDEX idx_del_history_type_slug ON deleted_records_history(record_type, r
 CREATE INDEX idx_del_rec_restored ON deleted_records_history(restored_at);
 CREATE INDEX idx_del_rec_type_id ON deleted_records_history(record_type, record_id);
 CREATE INDEX idx_del_rec_type_slug ON deleted_records_history(record_type, record_slug);
+CREATE INDEX idx_dfg_buyer_status ON digital_file_grants(buyer_member_id, status, created_at DESC);
+CREATE UNIQUE INDEX idx_dfg_order_product_unique ON digital_file_grants(order_id, product_id);
 CREATE INDEX idx_dh_clicks_buyer ON deal_hunter_clicks(buyer_member_id, created_at DESC);
 CREATE INDEX idx_dh_clicks_created ON deal_hunter_clicks(created_at DESC);
 CREATE INDEX idx_dh_clicks_seller ON deal_hunter_clicks(context_seller_id, created_at DESC);
@@ -3006,7 +3054,12 @@ CREATE INDEX idx_gw_codes_status ON giveaway_codes(giveaway_id, status);
 CREATE INDEX idx_inv_order_id ON inventory_codes(order_id);
 CREATE INDEX idx_inv_product_status ON inventory_codes(product_id, status);
 CREATE INDEX idx_inventory_codes_created_at ON inventory_codes(created_at DESC);
+CREATE INDEX idx_ip_copyright_reports_status ON ip_copyright_reports(status, created_at DESC);
+CREATE INDEX idx_ip_rate_limits_action_locked ON ip_rate_limits(action_type, locked_until);
+CREATE INDEX idx_ip_rate_limits_last_attempt ON ip_rate_limits(last_attempt);
 CREATE INDEX idx_leads_code ON platform_leads(lead_code);
+CREATE UNIQUE INDEX idx_member_passkeys_cred_unique ON member_passkeys(credential_id);
+CREATE INDEX idx_member_passkeys_member ON member_passkeys(member_id, created_at DESC);
 CREATE INDEX idx_members_email ON members(email);
 CREATE INDEX idx_members_email_nocase ON members(email COLLATE NOCASE);
 CREATE INDEX idx_members_google_id ON members(google_id);
@@ -3029,6 +3082,8 @@ CREATE UNIQUE INDEX idx_orders_member_idempotency ON orders(member_id, idempoten
 CREATE INDEX idx_orders_member_prod ON orders(member_id, product_id);
 CREATE INDEX idx_orders_payment_method ON orders(payment_method);
 CREATE INDEX idx_orders_payment_status ON orders(payment_status);
+CREATE INDEX idx_orders_payment_status_method_expires ON orders(payment_status, payment_method, expires_at);
+CREATE INDEX idx_orders_pending_expires ON orders(status, payment_method, expires_at);
 CREATE INDEX idx_orders_price_rule ON orders(price_rule);
 CREATE INDEX idx_orders_prod_status_created ON orders(product_id, status, created_at);
 CREATE INDEX idx_orders_tracking ON orders(tracking_code);
@@ -3053,8 +3108,16 @@ CREATE INDEX idx_products_active_category_created ON products(is_active, categor
 CREATE INDEX idx_products_active_industry_created ON products(is_active, industry_id, created_at DESC);
 CREATE INDEX idx_products_industry ON products(industry_id);
 CREATE INDEX idx_products_slug ON products(slug);
+CREATE UNIQUE INDEX idx_ptg_product_buyer_unique ON product_trial_grants(product_id, buyer_member_id);
+CREATE INDEX idx_ptg_seller_created ON product_trial_grants(seller_id, created_at DESC);
 CREATE UNIQUE INDEX idx_pvl_order_voucher ON platform_voucher_ledger(order_id, voucher_code);
 CREATE INDEX idx_pvl_voucher_time ON platform_voucher_ledger(voucher_id, created_at DESC);
+CREATE INDEX idx_qr_intents_expiry ON seller_qr_payment_intents(status, expires_at);
+CREATE INDEX idx_qr_intents_external_id ON seller_qr_payment_intents(seller_id, provider_code, external_intent_id);
+CREATE INDEX idx_qr_intents_memo_lookup ON seller_qr_payment_intents(seller_id, payment_memo_code, status);
+CREATE INDEX idx_qr_intents_parent_payee ON seller_qr_payment_intents(parent_order_id, seller_id, status);
+CREATE UNIQUE INDEX idx_qr_intents_pending_exact_amt ON seller_qr_payment_intents(seller_id, settlement_currency, payable_minor_amount) WHERE status = 'PENDING' AND match_mode = 'EXACT_AMOUNT_ONLY';
+CREATE INDEX idx_qr_webhook_events_seller ON seller_qr_webhook_events(seller_id, created_at);
 CREATE INDEX idx_rao_hash_type ON risk_admin_overrides(id_hash, id_type, action);
 CREATE INDEX idx_rdl_event_created ON risk_decision_logs(event_type, created_at DESC);
 CREATE INDEX idx_rdl_seller_created ON risk_decision_logs(seller_id, created_at DESC);
@@ -3068,6 +3131,8 @@ CREATE INDEX idx_saa_token_hash ON seller_app_authorizations(token_hash);
 CREATE INDEX idx_sacl_key_time ON seller_api_call_logs(key_id, created_at);
 CREATE INDEX idx_sacl_partner ON seller_affiliate_call_logs(partnership_id, created_at);
 CREATE INDEX idx_sacl_seller_time ON seller_api_call_logs(seller_id, created_at);
+CREATE INDEX idx_sak_dev_key ON seller_api_key_devices(key_id);
+CREATE INDEX idx_sak_dev_key_ip_dev ON seller_api_key_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_sak_key_hash ON seller_api_keys(key_hash);
 CREATE INDEX idx_sak_seller_hash ON seller_api_keys(seller_id, key_hash);
 CREATE INDEX idx_sal_partner ON seller_affiliate_listings(partnership_id);
@@ -3088,8 +3153,15 @@ CREATE INDEX idx_sbc_sub_cycle ON seller_billing_cycles(subscription_id, cycle_n
 CREATE INDEX idx_sbs_buyer_status ON seller_billing_subscriptions(buyer_member_id, status, updated_at DESC);
 CREATE INDEX idx_sbs_seller_status_due ON seller_billing_subscriptions(seller_id, status, next_due_at ASC);
 CREATE INDEX idx_scps_expires ON seller_crypto_payment_sessions(expires_at);
+CREATE UNIQUE INDEX idx_sct_currency_tx_hash_unique ON seller_crypto_transactions(pay_currency, tx_hash) WHERE tx_hash IS NOT NULL;
 CREATE INDEX idx_sct_order ON seller_crypto_transactions(order_id);
 CREATE INDEX idx_sct_shop_time ON seller_crypto_transactions(shop_id, created_at DESC);
+CREATE INDEX idx_sdbs_delivery_expires ON seller_discord_bot_sessions(delivery_status, token_expires_at);
+CREATE INDEX idx_sdbs_order_code ON seller_discord_bot_sessions(order_code);
+CREATE INDEX idx_sdbs_parent_order ON seller_discord_bot_sessions(parent_order_id);
+CREATE INDEX idx_sdbs_user_created ON seller_discord_bot_sessions(discord_user_id, created_at DESC);
+CREATE INDEX idx_sdgl_seller_active ON seller_discord_guild_links(seller_id, is_active);
+CREATE INDEX idx_sdlt_seller_expires ON seller_discord_link_tokens(seller_id, expires_at);
 CREATE INDEX idx_security_logs_action_created ON security_logs(action, created_at DESC);
 CREATE INDEX idx_security_logs_created_at ON security_logs(created_at DESC);
 CREATE INDEX idx_security_logs_target_created ON security_logs(target_id, created_at DESC);
@@ -3097,58 +3169,46 @@ CREATE INDEX idx_seller_code_views_code ON seller_code_views(code_id);
 CREATE INDEX idx_seller_code_views_seller ON seller_code_views(seller_id, viewed_at);
 CREATE INDEX idx_seller_codes_batch ON seller_codes(batch_id);
 CREATE INDEX idx_seller_codes_hash ON seller_codes(code_hash);
+CREATE INDEX idx_seller_codes_order_status ON seller_codes(order_id, status);
 CREATE INDEX idx_seller_codes_prod_status ON seller_codes(product_id, status, deleted_at);
 CREATE INDEX idx_seller_codes_seller ON seller_codes(seller_id, status);
 CREATE INDEX idx_seller_disputes_buyer ON seller_disputes(buyer_member_id);
 CREATE INDEX idx_seller_disputes_order ON seller_disputes(order_id);
 CREATE INDEX idx_seller_disputes_seller_status ON seller_disputes(seller_id, status);
+CREATE INDEX idx_seller_disputes_sla_open ON seller_disputes(status, seller_sla_deadline_at);
 CREATE INDEX idx_seller_disputes_status ON seller_disputes(status, created_at);
 CREATE INDEX idx_seller_ledger_order ON seller_ledger(order_id);
 CREATE INDEX idx_seller_ledger_seller ON seller_ledger(seller_id, created_at);
 CREATE INDEX idx_seller_ledger_type ON seller_ledger(type, created_at);
-CREATE INDEX idx_seller_media_seller_hash ON seller_media_assets(seller_id, sha256_hash);
-CREATE UNIQUE INDEX idx_seller_mcp_endpoints_seller_unique ON seller_mcp_endpoints(seller_id);
 CREATE INDEX idx_seller_mcp_call_logs_seller_created ON seller_mcp_call_logs(seller_id, created_at DESC);
 CREATE INDEX idx_seller_mcp_call_logs_seller_idem ON seller_mcp_call_logs(seller_id, idempotency_key);
-CREATE UNIQUE INDEX idx_spr_product_version_unique ON seller_product_releases(product_id, version) WHERE status != 'DELETED';
-CREATE INDEX idx_spr_seller_product ON seller_product_releases(seller_id, product_id, created_at DESC);
-CREATE UNIQUE INDEX idx_dfg_order_product_unique ON digital_file_grants(order_id, product_id);
-CREATE INDEX idx_dfg_buyer_status ON digital_file_grants(buyer_member_id, status, created_at DESC);
-CREATE INDEX idx_seller_disputes_sla_open ON seller_disputes(status, seller_sla_deadline_at);
-CREATE INDEX idx_ip_copyright_reports_status ON ip_copyright_reports(status, created_at DESC);
-CREATE INDEX idx_zrss_hits_recent ON zero_result_search_stats(hit_count DESC, last_searched_at DESC);
-CREATE INDEX idx_aaa_owner_status ON agent_action_approvals(owner_member_id, status, expires_at DESC);
-CREATE INDEX idx_aaa_seller_status ON agent_action_approvals(seller_id, status, expires_at DESC);
-CREATE UNIQUE INDEX idx_ptg_product_buyer_unique ON product_trial_grants(product_id, buyer_member_id);
-CREATE INDEX idx_ptg_seller_created ON product_trial_grants(seller_id, created_at DESC);
-CREATE UNIQUE INDEX idx_ups_member_endpoint_unique ON user_push_subscriptions(member_id, endpoint);
-CREATE INDEX idx_ups_member_active ON user_push_subscriptions(member_id, is_active);
+CREATE UNIQUE INDEX idx_seller_mcp_endpoints_seller_unique ON seller_mcp_endpoints(seller_id);
+CREATE INDEX idx_seller_media_seller_hash ON seller_media_assets(seller_id, sha256_hash);
 CREATE INDEX idx_seller_orders_bounty_id ON seller_orders(bounty_id);
 CREATE INDEX idx_seller_orders_buyer ON seller_orders(buyer_member_id, created_at);
-CREATE UNIQUE INDEX idx_buyer_bounty_proposals_seller_unique ON buyer_bounty_proposals(bounty_id, seller_id);
-CREATE INDEX idx_buyer_bounty_requests_status_cat ON buyer_bounty_requests(status, category_id, created_at DESC);
-CREATE INDEX idx_buyer_bounty_requests_buyer ON buyer_bounty_requests(buyer_member_id, status);
 CREATE INDEX idx_seller_orders_code ON seller_orders(order_code);
 CREATE INDEX idx_seller_orders_deleted_created ON seller_orders(deleted_at, created_at DESC);
+CREATE INDEX idx_seller_orders_escrow_due ON seller_orders(status, hold_until) WHERE deleted_at IS NULL AND released_at IS NULL;
 CREATE INDEX idx_seller_orders_hold ON seller_orders(status, hold_until);
 CREATE INDEX idx_seller_orders_parent ON seller_orders(parent_order_id);
 CREATE INDEX idx_seller_orders_seller ON seller_orders(seller_id, created_at);
 CREATE INDEX idx_seller_orders_supplier_created ON seller_orders(supplier_seller_id, created_at DESC);
 CREATE INDEX idx_seller_parent_orders_buyer ON seller_parent_orders(buyer_member_id, created_at);
 CREATE INDEX idx_seller_parent_orders_status ON seller_parent_orders(status, expires_at);
+CREATE INDEX idx_seller_products_ext_platform_status ON seller_products(external_platform, status);
 CREATE INDEX idx_seller_products_game ON seller_products(game_slug, status);
+CREATE INDEX idx_seller_products_rfq_active ON seller_products(rfq_enabled, status, deleted_at, is_paused, price_core);
 CREATE INDEX idx_seller_products_seller ON seller_products(seller_id, deleted_at);
 CREATE INDEX idx_seller_products_seller_status_del_created ON seller_products(seller_id, status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_products_status ON seller_products(status, deleted_at);
 CREATE INDEX idx_seller_products_status_del_created ON seller_products(status, deleted_at, created_at DESC);
 CREATE INDEX idx_seller_products_storefront_featured_created ON seller_products(seller_id, status, deleted_at, COALESCE(is_featured, 0) DESC, created_at DESC);
-CREATE INDEX idx_seller_products_ext_platform_status ON seller_products(external_platform, status);
-CREATE INDEX idx_seller_products_rfq_active ON seller_products(rfq_enabled, status, deleted_at, is_paused, price_core);
 CREATE INDEX idx_seller_promo_codes_seller ON seller_promo_codes(seller_id, status, expires_at);
 CREATE INDEX idx_seller_promo_sub_audit ON seller_promo_submissions(status, audit_status, audit_due_at);
 CREATE INDEX idx_seller_promo_sub_author ON seller_promo_submissions(author_key_hash, status);
 CREATE INDEX idx_seller_promo_sub_seller ON seller_promo_submissions(seller_id, created_at DESC);
 CREATE UNIQUE INDEX idx_seller_promo_sub_url_unique ON seller_promo_submissions(normalized_url_hash) WHERE status IN ('APPROVED', 'CLAWED_BACK');
+CREATE INDEX idx_seller_qr_gateways_active ON seller_qr_gateways(seller_id, is_enabled, admin_locked, priority_order);
 CREATE INDEX idx_seller_ratings_buyer ON seller_ratings(buyer_member_id);
 CREATE INDEX idx_seller_ratings_order ON seller_ratings(order_id);
 CREATE INDEX idx_seller_ratings_seller_status ON seller_ratings(seller_id, status);
@@ -3158,6 +3218,9 @@ CREATE UNIQUE INDEX idx_seller_sepay_bank_acc
 CREATE INDEX idx_seller_sepay_enabled_seller ON seller_sepay_configs(is_enabled, seller_id);
 CREATE INDEX idx_seller_sepay_tx_seller_status
           ON seller_sepay_transactions(seller_id, status, created_at DESC);
+CREATE INDEX idx_seller_sourcing_candidates_seller_published_day ON seller_sourcing_candidates(seller_id, status, decision_at);
+CREATE INDEX idx_seller_sourcing_candidates_seller_status ON seller_sourcing_candidates(seller_id, status, created_at DESC);
+CREATE INDEX idx_seller_sourcing_configs_enabled ON seller_sourcing_configs(is_enabled, admin_locked, updated_at);
 CREATE INDEX idx_seller_subaccounts_member ON seller_subaccounts(member_id);
 CREATE INDEX idx_seller_subaccounts_seller ON seller_subaccounts(seller_id);
 CREATE INDEX idx_seller_withdrawals_seller ON seller_withdrawals(seller_id, created_at);
@@ -3165,6 +3228,8 @@ CREATE INDEX idx_seller_withdrawals_status ON seller_withdrawals(status, created
 CREATE INDEX idx_sellers_deleted_created ON sellers(deleted_at, created_at DESC);
 CREATE INDEX idx_sellers_mcp_eligible ON sellers(mcp_eligible, status, deleted_at);
 CREATE INDEX idx_sellers_owner ON sellers(owner_member_id);
+CREATE INDEX idx_sellers_payment_country_mode ON sellers(payment_country_mode);
+CREATE INDEX idx_sellers_saas_tier_expires ON sellers(saas_plan_tier, saas_plan_expires_at);
 CREATE INDEX idx_sellers_slug ON sellers(slug);
 CREATE INDEX idx_sellers_status ON sellers(status, deleted_at);
 CREATE INDEX idx_sellers_status_deleted_created ON sellers(status, deleted_at, created_at DESC);
@@ -3173,6 +3238,7 @@ CREATE INDEX idx_sepay_order_id ON sepay_transactions(order_id);
 CREATE INDEX idx_sepay_status ON sepay_transactions(status);
 CREATE INDEX idx_sepay_tx_id ON sepay_transactions(transaction_id);
 CREATE INDEX idx_serj_status_updated ON scam_expire_recompute_jobs(status, updated_at DESC);
+CREATE INDEX idx_sewl_seller_created ON seller_event_webhook_logs (seller_id, created_at DESC);
 CREATE INDEX idx_shipping_tracking ON shipping_orders(tracking_code);
 CREATE INDEX idx_shipping_wh_events_tracking ON shipping_webhook_events(tracking_code, created_at DESC);
 CREATE INDEX idx_sil_hash_active ON shop_identifier_links(id_hash, id_type, is_active);
@@ -3184,6 +3250,7 @@ CREATE UNIQUE INDEX idx_smt_gateway_trans_id ON seller_momo_transactions(gateway
 CREATE INDEX idx_smt_order ON seller_momo_transactions(order_id);
 CREATE INDEX idx_smt_shop_time ON seller_momo_transactions(shop_id, created_at DESC);
 CREATE INDEX idx_so_gateway_payee_status ON seller_orders(gateway_payee_seller_id, status, created_at DESC);
+CREATE INDEX idx_sponsored_ad_vouchers_target_seller ON sponsored_ad_vouchers(target_seller_id);
 CREATE INDEX idx_sponsored_attr_campaign ON sponsored_order_attributions(campaign_id, status);
 CREATE INDEX idx_sponsored_attr_parent ON sponsored_order_attributions(parent_order_id, status);
 CREATE INDEX idx_sponsored_bids_date_zone
@@ -3196,28 +3263,26 @@ CREATE INDEX idx_sponsored_campaigns_owner
   ON sponsored_campaigns(owner_member_id, created_at DESC);
 CREATE INDEX idx_sponsored_campaigns_seller
   ON sponsored_campaigns(seller_id, status);
+CREATE INDEX idx_sponsored_campaigns_status_ends ON sponsored_campaigns(status, ends_at);
 CREATE INDEX idx_sponsored_campaigns_zone_status
   ON sponsored_campaigns(zone_id, status, moderation_status, daily_rate_core DESC);
 CREATE INDEX idx_sponsored_dedup_created
   ON sponsored_click_dedup_logs(created_at);
 CREATE INDEX idx_sponsored_fin_ops_ref ON sponsored_financial_ops(ref_id, op_type);
 CREATE INDEX idx_sponsored_fin_ops_status ON sponsored_financial_ops(status, updated_at DESC);
-CREATE INDEX idx_sponsored_ad_vouchers_target_seller ON sponsored_ad_vouchers(target_seller_id);
-CREATE UNIQUE INDEX idx_ssi_invoice_code_unique ON seller_saas_invoices(invoice_code);
-CREATE INDEX idx_ssi_seller_status ON seller_saas_invoices(seller_id, status, created_at DESC);
-CREATE INDEX idx_sdgl_seller_active ON seller_discord_guild_links(seller_id, is_active);
-CREATE INDEX idx_sdlt_seller_expires ON seller_discord_link_tokens(seller_id, expires_at);
-CREATE INDEX idx_sdbs_parent_order ON seller_discord_bot_sessions(parent_order_id);
-CREATE INDEX idx_sdbs_user_created ON seller_discord_bot_sessions(discord_user_id, created_at DESC);
-CREATE INDEX idx_sdbs_order_code ON seller_discord_bot_sessions(order_code);
 CREATE INDEX idx_sponsored_settlements_date ON sponsored_auction_settlements(auction_date, status);
+CREATE UNIQUE INDEX idx_spr_product_version_unique ON seller_product_releases(product_id, version) WHERE status != 'DELETED';
+CREATE INDEX idx_spr_seller_product ON seller_product_releases(seller_id, product_id, created_at DESC);
 CREATE INDEX idx_sra_appeals_seller ON shop_risk_appeals(seller_id, created_at DESC);
 CREATE INDEX idx_sra_appeals_status ON shop_risk_appeals(status, sla_deadline_at ASC);
 CREATE INDEX idx_sra_tier_assessed ON shop_risk_assessments(risk_tier, assessed_at DESC);
+CREATE UNIQUE INDEX idx_ssi_invoice_code_unique ON seller_saas_invoices(invoice_code);
+CREATE INDEX idx_ssi_seller_status ON seller_saas_invoices(seller_id, status, created_at DESC);
 CREATE INDEX idx_stb_approval_locked ON seller_telegram_bots(approval_status, admin_locked, is_enabled, updated_at DESC);
 CREATE INDEX idx_stbo_parent ON seller_telegram_bot_orders(parent_order_id);
 CREATE INDEX idx_stbo_seller_user ON seller_telegram_bot_orders(seller_id, telegram_user_id, created_at DESC);
 CREATE INDEX idx_stc_seller_member ON seller_telegram_customers(seller_id, linked_member_id);
+CREATE INDEX idx_stcs_expires ON seller_telegram_checkout_sessions (expires_at);
 CREATE INDEX idx_stlt_seller_member ON seller_telegram_link_tokens(seller_id, member_id, expires_at DESC);
 CREATE INDEX idx_store_products_active ON store_products(is_active);
 CREATE INDEX idx_store_products_active_created ON store_products(is_active, created_at DESC);
@@ -3254,16 +3319,6 @@ CREATE INDEX idx_tg_tokens_user ON telegram_link_tokens(user_id);
 CREATE INDEX idx_translations_lookup ON translations(object_type, object_id, language);
 CREATE INDEX idx_tsl_entity_time ON trust_score_logs(entity_type, entity_id, created_at DESC);
 CREATE INDEX idx_tsl_pair_cap ON trust_score_logs(entity_type, entity_id, counterparty_id, reason_code, created_at DESC);
-CREATE INDEX idx_sak_dev_key ON seller_api_key_devices(key_id);
-CREATE INDEX idx_sak_dev_key_ip_dev ON seller_api_key_devices(key_id, ip_address, device_id);
-CREATE INDEX idx_seller_qr_gateways_active ON seller_qr_gateways(seller_id, is_enabled, admin_locked, priority_order);
-CREATE INDEX idx_qr_intents_parent_payee ON seller_qr_payment_intents(parent_order_id, seller_id, status);
-CREATE INDEX idx_qr_intents_memo_lookup ON seller_qr_payment_intents(seller_id, payment_memo_code, status);
-CREATE INDEX idx_qr_intents_external_id ON seller_qr_payment_intents(seller_id, provider_code, external_intent_id);
-CREATE INDEX idx_qr_intents_expiry ON seller_qr_payment_intents(status, expires_at);
-CREATE UNIQUE INDEX idx_qr_intents_pending_exact_amt ON seller_qr_payment_intents(seller_id, settlement_currency, payable_minor_amount) WHERE status = 'PENDING' AND match_mode = 'EXACT_AMOUNT_ONLY';
-CREATE INDEX idx_qr_webhook_events_seller ON seller_qr_webhook_events(seller_id, created_at);
-CREATE INDEX idx_sellers_payment_country_mode ON sellers(payment_country_mode);
 CREATE INDEX idx_uai_dev_ip_dev ON user_ai_api_devices(key_id, ip_address, device_id);
 CREATE INDEX idx_uai_dev_key ON user_ai_api_devices(key_id);
 CREATE INDEX idx_uak_active ON user_ai_api_keys(is_active);
@@ -3273,9 +3328,12 @@ CREATE INDEX idx_uasa_key ON user_ai_api_security_alerts(key_id);
 CREATE INDEX idx_uasa_member_status ON user_ai_api_security_alerts(member_id, status);
 CREATE INDEX idx_ucl_key_time ON user_ai_api_call_logs(key_id, created_at);
 CREATE INDEX idx_ucl_member_time ON user_ai_api_call_logs(member_id, created_at);
+CREATE INDEX idx_ups_member_active ON user_push_subscriptions(member_id, is_active);
+CREATE UNIQUE INDEX idx_ups_member_endpoint_unique ON user_push_subscriptions(member_id, endpoint);
 CREATE INDEX idx_user_addresses_user ON user_addresses(user_id, is_default);
 CREATE INDEX idx_variants_product ON product_variants(product_id);
 CREATE INDEX idx_voucher_redemptions_code ON voucher_redemptions(code);
+CREATE INDEX idx_voucher_redemptions_member_code ON voucher_redemptions(member_id, code);
 CREATE INDEX idx_voucher_redemptions_order ON voucher_redemptions(order_id);
 CREATE INDEX idx_vouchers_code ON vouchers(code);
 CREATE UNIQUE INDEX idx_vr_voucher_member_slot ON voucher_redemptions(voucher_id, member_id, slot_no) WHERE voucher_id IS NOT NULL AND member_id IS NOT NULL;
@@ -3285,92 +3343,15 @@ CREATE INDEX idx_wallet_tx_member_created ON wallet_transactions(member_id, crea
 CREATE INDEX idx_wallet_tx_order_id ON wallet_transactions(order_id);
 CREATE INDEX idx_wallet_tx_type_status_created ON wallet_transactions(type, status, created_at DESC);
 CREATE INDEX idx_wcg_virtual_events_created ON wcg_virtual_events(created_at DESC);
+CREATE INDEX idx_webauthn_challenges_expires ON webauthn_challenges(expires_at);
+CREATE UNIQUE INDEX idx_webauthn_challenges_value ON webauthn_challenges(challenge);
 CREATE INDEX idx_wishlist_item ON user_wishlist(item_type, item_id);
 CREATE INDEX idx_wishlist_user ON user_wishlist(user_id, created_at);
+CREATE INDEX idx_zrss_hits_recent ON zero_result_search_stats(hit_count DESC, last_searched_at DESC);
 CREATE UNIQUE INDEX uq_core_pay_active_parent ON seller_core_payment_attempts(parent_order_id) WHERE status IN ('LOCKED', 'DEBITED', 'FULFILLED', 'COMPENSATING');
-CREATE UNIQUE INDEX uq_sbc_sub_cycle_no ON seller_billing_cycles(subscription_id, cycle_no);
-CREATE TABLE seller_sourcing_configs (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL UNIQUE,
-  supplier_id TEXT DEFAULT NULL,
-  source_api_url TEXT NOT NULL,
-  auth_type TEXT NOT NULL DEFAULT 'BEARER' CHECK (auth_type IN ('BEARER', 'API_KEY_HEADER', 'BASIC', 'NONE')),
-  auth_header_name TEXT NOT NULL DEFAULT 'Authorization',
-  credentials_encrypted TEXT DEFAULT NULL,
-  credentials_prefix TEXT DEFAULT NULL,
-  publish_mode TEXT NOT NULL DEFAULT 'APPROVAL_REQUIRED' CHECK (publish_mode IN ('APPROVAL_REQUIRED', 'AUTO_PUBLISH')),
-  markup_type TEXT NOT NULL DEFAULT 'PERCENT' CHECK (markup_type IN ('PERCENT', 'FIXED')),
-  markup_value REAL NOT NULL DEFAULT 15 CHECK (markup_value >= 0),
-  min_margin_pct REAL NOT NULL DEFAULT 5 CHECK (min_margin_pct >= 0),
-  max_unit_price_core INTEGER NOT NULL DEFAULT 5000000 CHECK (max_unit_price_core >= 1000),
-  daily_publish_limit INTEGER NOT NULL DEFAULT 20 CHECK (daily_publish_limit >= 1 AND daily_publish_limit <= 200),
-  default_category TEXT NOT NULL DEFAULT 'digital_service',
-  default_delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT' CHECK (default_delivery_type IN ('AUTO_VAULT', 'MANUAL_SERVICE', 'EXTERNAL_LINK')),
-  is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
-  admin_locked INTEGER NOT NULL DEFAULT 0 CHECK (admin_locked IN (0, 1)),
-  admin_lock_reason TEXT DEFAULT NULL,
-  last_synced_at TEXT DEFAULT NULL,
-  last_sync_status TEXT DEFAULT NULL,
-  last_sync_error TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE TABLE seller_sourcing_candidates (
-  id TEXT PRIMARY KEY,
-  seller_id TEXT NOT NULL,
-  config_id TEXT NOT NULL,
-  external_item_id TEXT NOT NULL,
-  title TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  cost_core INTEGER NOT NULL CHECK (cost_core >= 0),
-  sell_price_core INTEGER NOT NULL CHECK (sell_price_core >= 1000),
-  stock_codes_encrypted TEXT DEFAULT NULL,
-  stock_count INTEGER NOT NULL DEFAULT 0 CHECK (stock_count >= 0),
-  category TEXT NOT NULL DEFAULT 'digital_service',
-  delivery_type TEXT NOT NULL DEFAULT 'AUTO_VAULT',
-  external_url TEXT DEFAULT NULL,
-  status TEXT NOT NULL DEFAULT 'PENDING_APPROVAL' CHECK (status IN ('PENDING_APPROVAL', 'APPROVED_PUBLISHED', 'AUTO_PUBLISHED', 'REJECTED', 'FAILED')),
-  published_product_id TEXT DEFAULT NULL,
-  telegram_chat_id TEXT DEFAULT NULL,
-  telegram_message_id TEXT DEFAULT NULL,
-  decision_by TEXT DEFAULT NULL,
-  decision_at TEXT DEFAULT NULL,
-  error_message TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  UNIQUE(seller_id, config_id, external_item_id)
-);
-CREATE TABLE auto_shop_onboarding_logs (
-  id TEXT PRIMARY KEY,
-  member_id TEXT NOT NULL,
-  ip_hash TEXT DEFAULT NULL,
-  device_hash TEXT DEFAULT NULL,
-  requested_slug TEXT NOT NULL,
-  risk_score INTEGER NOT NULL DEFAULT 0 CHECK (risk_score >= 0 AND risk_score <= 100),
-  risk_reasons_json TEXT NOT NULL DEFAULT '[]',
-  decision TEXT NOT NULL CHECK (decision IN ('AUTO_APPROVED', 'QUEUED_REVIEW', 'BLOCKED_SPAM')),
-  seller_id TEXT DEFAULT NULL,
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-);
-CREATE INDEX idx_seller_sourcing_configs_enabled ON seller_sourcing_configs(is_enabled, admin_locked, updated_at);
-CREATE INDEX idx_seller_sourcing_candidates_seller_status ON seller_sourcing_candidates(seller_id, status, created_at DESC);
-CREATE INDEX idx_seller_sourcing_candidates_seller_published_day ON seller_sourcing_candidates(seller_id, status, decision_at);
-CREATE INDEX idx_auto_shop_logs_ip_time ON auto_shop_onboarding_logs(ip_hash, created_at);
-CREATE INDEX idx_auto_shop_logs_device_time ON auto_shop_onboarding_logs(device_hash, created_at);
-CREATE UNIQUE INDEX uq_sbc_sub_one_pending ON seller_billing_cycles(subscription_id) WHERE status = 'PENDING';
 CREATE UNIQUE INDEX uq_sbc_matched_tx ON seller_billing_cycles(matched_sepay_tx_id) WHERE matched_sepay_tx_id IS NOT NULL AND matched_sepay_tx_id != '';
-CREATE INDEX idx_seller_codes_order_status ON seller_codes(order_id, status);
-CREATE INDEX idx_ip_rate_limits_action_locked ON ip_rate_limits(action_type, locked_until);
-CREATE INDEX idx_ip_rate_limits_last_attempt ON ip_rate_limits(last_attempt);
-CREATE INDEX idx_seller_orders_escrow_due ON seller_orders(status, hold_until) WHERE deleted_at IS NULL AND released_at IS NULL;
-CREATE INDEX idx_orders_pending_expires ON orders(status, payment_method, expires_at);
-CREATE INDEX idx_orders_payment_status_method_expires ON orders(payment_status, payment_method, expires_at);
-CREATE INDEX idx_sponsored_campaigns_status_ends ON sponsored_campaigns(status, ends_at);
-CREATE INDEX idx_sellers_saas_tier_expires ON sellers(saas_plan_tier, saas_plan_expires_at);
-CREATE INDEX idx_sdbs_delivery_expires ON seller_discord_bot_sessions(delivery_status, token_expires_at);
-CREATE INDEX idx_voucher_redemptions_member_code ON voucher_redemptions(member_id, code);
-CREATE INDEX idx_sewl_seller_created ON seller_event_webhook_logs (seller_id, created_at DESC);
-CREATE INDEX idx_stcs_expires ON seller_telegram_checkout_sessions (expires_at);
+CREATE UNIQUE INDEX uq_sbc_sub_cycle_no ON seller_billing_cycles(subscription_id, cycle_no);
+CREATE UNIQUE INDEX uq_sbc_sub_one_pending ON seller_billing_cycles(subscription_id) WHERE status = 'PENDING';
 
 -- [3] TRIGGERS & VIEWS (1)
 CREATE TRIGGER trg_sellers_clear_suspension_prior_status

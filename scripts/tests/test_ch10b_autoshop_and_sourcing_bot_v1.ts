@@ -813,7 +813,7 @@ async function main() {
     assert.equal(hasScope('READ_ONLY', 'SELLER_SOURCING_BOT_MANAGE'), false);
 
     // Rule 8 registration & Tier-0 pin invariant
-    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 28, 'TIER0_RESTRICTED_SCOPE_LIST must remain pinned at 28');
+    assert.equal(TIER0_RESTRICTED_SCOPE_LIST.length, 29, 'TIER0_RESTRICTED_SCOPE_LIST must remain pinned at 29');
     assert.equal(TIER1_SENSITIVE_SCOPES.has('SELLER_SOURCING_BOT_MANAGE'), true);
     const apiKeysSrc = fs.readFileSync(path.join(ROOT, 'src/admin/modules/ApiKeysModule.tsx'), 'utf8');
     assert.ok(apiKeysSrc.includes("'SELLER_SOURCING_BOT_MANAGE'"), 'Rule 8: ApiKeysModule must register SELLER_SOURCING_BOT_MANAGE');

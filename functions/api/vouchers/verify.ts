@@ -1,6 +1,7 @@
 import { CORS_HEADERS, Env } from '../../services/mission_service';
 import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { validatePlatformVoucher } from '../../services/voucher_helper';
+import { authenticateCaller } from '../../services/auth_service';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -24,7 +25,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSchemaUpgrades(env.DB);
 
     const body: any = await request.json().catch(() => ({}));
-    const { code, order_amount = 0, is_physical = false, product_category, member_id } = body;
+    const { code, order_amount = 0, is_physical = false, product_category } = body;
+
+    // Per-user eligibility is derived ONLY from a verified session (catalog S2.5):
+    // a body-supplied member_id must never let anonymous callers probe another member's usage.
+    let memberId: string | null = null;
+    const bearer = String(request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+    if (bearer) {
+      try {
+        const caller = await authenticateCaller(env.DB, bearer, (env as any).JWT_SECRET);
+        if (caller?.authenticated && caller.member?.id) memberId = String(caller.member.id);
+      } catch {
+        memberId = null;
+      }
+    }
 
     if (!code || typeof code !== 'string') {
       return new Response(
@@ -35,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const result = await validatePlatformVoucher(env.DB, {
       code,
-      memberId: member_id ? String(member_id) : null,
+      memberId,
       grossAmountCore: Number(order_amount) || 0,
       isPhysical: Boolean(is_physical),
       productCategory: product_category ? String(product_category) : null,

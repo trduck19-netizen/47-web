@@ -17,6 +17,7 @@ import * as firstPurchaseAdminApi from '../api/admin/first-purchase';
 import * as adminUtilitiesFirstPurchaseApi from '../api/admin/utilities/first-purchase';
 import * as adminStoreFirstPurchaseApi from '../api/admin/store/first-purchase';
 import * as auditLogAdminApi from '../api/admin/audit-log';
+import * as systemReadinessAdminApi from '../api/admin/system/readiness';
 import * as adminMembersAdjustBalanceApi from '../api/admin/members/adjust-balance';
 import * as escalatingApi from '../api/store/escalating';
 
@@ -168,6 +169,16 @@ export async function handleAdminCoreRoutes(routeCtx: WorkerRouteContext): Promi
   if (pathname === '/api/admin/audit-log') {
     if (method === 'OPTIONS') return await auditLogAdminApi.onRequestOptions(context);
     return await auditLogAdminApi.onRequestGet(context);
+  }
+
+  // 8c-6b. /api/admin/system/readiness (SUPER_ADMIN configuration activation readiness, booleans only)
+  if (pathname === '/api/admin/system/readiness') {
+    if (method === 'OPTIONS') return await systemReadinessAdminApi.onRequestOptions(context);
+    if (method === 'GET') return await systemReadinessAdminApi.onRequestGet(context);
+    return new Response(JSON.stringify({ success: false, error: 'Method not allowed' }), {
+      status: 405,
+      headers: { 'Content-Type': 'application/json', Allow: 'GET, OPTIONS' },
+    });
   }
 
   // 8c-7. /api/admin/members/adjust-balance (Admin Member Balance Adjustment API)

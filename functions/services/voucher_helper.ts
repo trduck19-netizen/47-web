@@ -1,3 +1,4 @@
+import { secureRandomFloat } from './secure_random';
 /**
  * Voucher Helper — Two-Tier Voucher System (Platform & Store Vouchers, Optimized for Digital Goods)
  *
@@ -112,7 +113,7 @@ function randomIdSuffix(): string {
     crypto.getRandomValues(b);
     return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
   }
-  return Math.random().toString(36).slice(2, 10);
+  return secureRandomFloat().toString(36).slice(2, 10);
 }
 
 /**

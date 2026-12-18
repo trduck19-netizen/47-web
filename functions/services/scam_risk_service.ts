@@ -8,6 +8,7 @@
 
 import { getSettingD1, logAdminAudit, setSettingD1 } from './d1_service';
 import { buildOfficialBankAliasRows, normalizeBankAliasKey } from '../data/vietqr_banks_official';
+import { secureRandomFloat } from './secure_random';
 
 export const SCAM_RISK_CONFIG_KEY = 'wcg_scam_risk_config_v1';
 
@@ -843,7 +844,7 @@ export function buildRiskDecisionLogStatement(
   db: D1Database,
   entry: RiskDecisionLogEntry
 ): { id: string; statement: D1PreparedStatement } {
-  const id = entry.id || `rlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const id = entry.id || `rlog_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   const statement = db
     .prepare(`
       INSERT INTO risk_decision_logs (
@@ -1349,7 +1350,7 @@ export async function assessShopRisk(params: {
         totalSnapReports <= Number(latestQueue.report_count_snapshot || 0);
 
       if (!sameResolvedSnapshot) {
-        const qId = `rrq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const qId = `rrq_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
         await params.db
           .prepare(`
             INSERT INTO risk_review_queue (
@@ -1857,7 +1858,7 @@ export async function importScamCsvBatch(params: {
       }
     } else {
       dedupedByKey.set(key, {
-        id: `sir_${Date.now().toString(36)}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+        id: `sir_${Date.now().toString(36)}_${i}_${secureRandomFloat().toString(36).slice(2, 6)}`,
         id_hash: idHash,
         id_type: norm.idType,
         source,
@@ -1895,7 +1896,7 @@ export async function importScamCsvBatch(params: {
   }
 
   // Upsert in batches of 500 via db.batch()
-  const syncRunId = params.syncRunId || `csv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const syncRunId = params.syncRunId || `csv_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   for (let i = 0; i < rowsToWrite.length; i += 500) {
     const batchSlice = rowsToWrite.slice(i, i + 500);
     if (batchSlice.length === 0) continue;
@@ -2689,7 +2690,7 @@ export async function expireScamIdentifierReport(params: {
     throw new ScamRiskConfigError('This risk report record is already EXPIRED.', 409, 'ALREADY_EXPIRED');
   }
 
-  const uniqueSuffix = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+  const uniqueSuffix = `${Date.now().toString(36)}_${secureRandomFloat().toString(36).slice(2, 9)}`;
   const auditLogId = `rlog_exp_${uniqueSuffix}`;
   const jobId = `rxjob_${uniqueSuffix}`;
   const actorId = params.actorId || null;
@@ -3386,7 +3387,9 @@ export async function computeClientIpHash(request: Request, env?: Partial<ScamRi
       request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
       '';
     if (!rawIp) return null;
-    const salt = String(env?.PEPPER_SALT || env?.JWT_SECRET || 'um_ip_hash_salt');
+    const salt = String(env?.PEPPER_SALT || env?.JWT_SECRET || '').trim();
+    // Fail-closed: never hash IPs with a public static salt (catalog S1.3).
+    if (salt.length < 16) return null;
     const bytes = new TextEncoder().encode(`${rawIp}|${salt}`);
     const digest = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -3477,7 +3480,7 @@ export function buildOrderRiskAckStatements(params: {
     const risk = params.risksBySeller[ord.sellerId];
     if (!risk) continue;
     if (risk.risk_tier === 'HIGH') {
-      const ackId = `ora_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const ackId = `ora_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
       stmts.push(
         params.db
           .prepare(`
@@ -3498,7 +3501,7 @@ export function buildOrderRiskAckStatements(params: {
           )
       );
     } else if (risk.risk_tier === 'CAUTION') {
-      const logId = `rlog_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const logId = `rlog_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
       stmts.push(
         params.db
           .prepare(`
@@ -3615,7 +3618,7 @@ export async function processScamRiskQueueBatch(
 
       if (body.type === 'RECOMPUTE_AFTER_CSV' && Array.isArray(body.affectedHashes) && body.affectedHashes.length > 0) {
         const sourceKey = body.sourceKey || 'CSV_IMPORT_SYNC';
-        const runId = body.runId || `qcsv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const runId = body.runId || `qcsv_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
         const startedMs = Date.now();
         await markCronSyncRunning(env.DB, sourceKey, null, nowIso, runId);
 
@@ -3673,7 +3676,7 @@ export async function processScamRiskQueueBatch(
 
       if (body.type === 'REASSESS_BACKFILL_BATCH' || body.type === 'RECOMPUTE_AFTER_CSV') {
         const sourceKey = body.sourceKey || 'QUEUE_RECOMPUTE';
-        const runId = body.runId || `qrun_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const runId = body.runId || `qrun_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
         const depth = Number(body.depth || 0);
         await markCronSyncRunning(env.DB, sourceKey, body.cursor || null, nowIso, runId);
 
@@ -3771,7 +3774,7 @@ export async function runScheduledScamSync(
     }
   }
 
-  const runId = `cron_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const runId = `cron_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   await markCronSyncRunning(env.DB, sourceKey, null, nowIso, runId);
 
   try {
@@ -4077,7 +4080,7 @@ export async function submitSellerRiskAppeal(params: {
       .bind(cleanReason.slice(0, 280), nowIso, queueId)
       .run();
   } else {
-    queueId = `rrq_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    queueId = `rrq_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await params.db
       .prepare(`
         INSERT INTO risk_review_queue (
@@ -4098,7 +4101,7 @@ export async function submitSellerRiskAppeal(params: {
       .run();
   }
 
-  const appealId = `apl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const appealId = `apl_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   await params.db
     .prepare(`
       INSERT INTO shop_risk_appeals (

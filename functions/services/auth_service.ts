@@ -491,7 +491,7 @@ export async function authenticateCaller(
   const isSignedToken = clean.startsWith('pine_edge_tok_') || clean.startsWith('wcg_edge_tok_');
   if (isSignedToken) {
     try {
-      const secret = envSecret || getSigningSecret({});
+      const secret = getSigningSecret({ JWT_SECRET: envSecret }); // S1.3: always enforce >= 16 chars
       const { valid, userId } = await verifyToken(clean, [secret]);
       if (valid && userId) {
         const memberById = await db
@@ -526,7 +526,7 @@ export async function authenticateCaller(
 
   if (!isSignedToken) {
     try {
-      const secret = envSecret || getSigningSecret({});
+      const secret = getSigningSecret({ JWT_SECRET: envSecret }); // S1.3: always enforce >= 16 chars
       const { valid, userId } = await verifyToken(clean, [secret]);
       if (valid && userId) {
         const memberById = await db

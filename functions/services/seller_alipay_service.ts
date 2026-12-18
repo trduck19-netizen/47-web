@@ -20,6 +20,7 @@ import {
   timingSafeEqualStr,
 } from './seller_gateway_shared';
 import { creditOrderSponsoredAttribution, logSponsoredRoasSyncError } from './sponsored_slots_service';
+import { secureRandomFloat } from './secure_random';
 
 export type AlipayProviderMode = 'STRIPE_ALIPAY' | 'ANTOM' | 'ALIPAY_CN';
 
@@ -1123,7 +1124,7 @@ export async function processAlipayIpnWebhook(params: {
   const { orderRef, gatewayTransId, normalizedState, currencyForeign, paidMinorUnits, rawStatus } = parsed;
   const rawPayloadHash = await hashSecretSha256(rawBodyText || JSON.stringify(parsedJson || parsedForm || {}));
 
-  const claimedTxId = `satx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const claimedTxId = `satx_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
   const initialStatus =
     normalizedState === 'FAILED'
       ? 'FAILED'
@@ -1330,7 +1331,7 @@ export async function processAlipayIpnWebhook(params: {
   }
 
   const logDuplicateRefundRequired = async (noteText: string) => {
-    const logId = `sec_apdup_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const logId = `sec_apdup_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, target_user, severity, ip_address, details, created_at)

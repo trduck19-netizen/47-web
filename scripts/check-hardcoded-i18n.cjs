@@ -124,6 +124,7 @@ const IN_SCOPE_UI_FILES = [
   'src/components/seller/SellerR2ReleasesPanel.tsx',
   'src/components/shared/ZeroResultDemandCard.tsx',
   'src/admin/components/AiMarketplaceKpiCard.tsx',
+  'src/admin/components/SystemReadinessCard.tsx',
   'src/components/shared/WebPushToggleCard.tsx',
   'src/components/seller/SellerSaasProCard.tsx',
   // Wave 3 (16/12): 100% 6-language Storefront UI & Modals lock
@@ -282,6 +283,7 @@ const STRICT_NO_TERNARY_FILES = [
   'src/admin/components/AdminTopbar.tsx',
   'src/admin/components/AdminTrustDrawer.tsx',
   'src/admin/components/AiMarketplaceKpiCard.tsx',
+  'src/admin/components/SystemReadinessCard.tsx',
   'src/admin/components/AiTraceLogsModal.tsx',
   'src/admin/components/ErrorBoundary.tsx',
   'src/admin/components/LuckyWheelAdminManager.tsx',

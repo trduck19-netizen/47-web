@@ -2,6 +2,7 @@ import { verifyStoreApiAccess } from '../../../../services/store_api_service';
 import { ensureSchemaUpgrades } from '../../../../services/d1_service';
 import { assertAffiliateOperational, getMarketplaceConfig } from '../../../../services/marketplace_service';
 import { calculate3WaySplit } from '../../../../services/seller_affiliate_service';
+import { secureRandomFloat } from '../../../../services/secure_random';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -236,7 +237,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
 
     // 4. Create product record displayed on Shop B (seller_products)
     // INHERIT 100% OF ORIGINAL METADATA FROM SUPPLIER (Shop B cannot override)
-    const resellerProductId = `prd_aff_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const resellerProductId = `prd_aff_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const nowIso = new Date().toISOString();
 
     await env.DB
@@ -287,7 +288,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
       .run();
 
     // 5. Create affiliate listing link record (seller_affiliate_listings)
-    const listingId = `sal_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const listingId = `sal_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     await env.DB
       .prepare(`
         INSERT INTO seller_affiliate_listings (

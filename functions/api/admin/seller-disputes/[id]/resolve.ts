@@ -3,6 +3,7 @@ import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_
 import { resolveAdminDispute } from '../../../../services/escrow_service';
 import { applyTrustScoreChange, logTrustHookFailure } from '../../../../services/trust_service';
 import { reverseOrderSponsoredAttribution, logSponsoredRoasSyncError } from '../../../../services/sponsored_slots_service';
+import { secureRandomFloat } from '../../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -166,7 +167,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
             .catch(() => {});
         }
       } else {
-        const exId = `ex_viewed_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        const exId = `ex_viewed_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
         await env.DB
           .prepare(`
             INSERT INTO reconciliation_exceptions (

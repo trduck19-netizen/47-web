@@ -1,6 +1,7 @@
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
 import { assertAffiliateOperational, getMarketplaceConfig } from '../../../services/marketplace_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -201,7 +202,7 @@ export async function onRequestPost(context: { request: Request; env: { DB: D1Da
     }
 
     // Create new request
-    const requestId = `sap_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
+    const requestId = `sap_${Date.now().toString(36)}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     await env.DB
       .prepare(`
         INSERT INTO seller_affiliate_partnerships (

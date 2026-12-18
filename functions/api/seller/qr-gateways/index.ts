@@ -16,6 +16,7 @@ import {
 } from '../../../services/seller_universal_qr_service';
 import { invalidateSellerPaymentCountryCache } from '../../../services/payment_country_service';
 import { insertSecurityAuditLog, verifyStoreApiAccess } from '../../../services/store_api_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -205,7 +206,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const sellerId = auth.seller.id;
-    const gwId = `qrgw_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const gwId = `qrgw_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 8)}`;
     const nowIso = new Date().toISOString();
 
     try {

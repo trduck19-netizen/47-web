@@ -15,6 +15,7 @@ import {
 } from '../../services/d1_service';
 import { recordSoftDelete } from '../../services/soft_delete_service';
 import { invalidateCatalogEdgeCache } from '../../services/cache_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -76,7 +77,7 @@ async function logGiveawayAudit(
 ) {
   if (!db) return;
   try {
-    const id = `gw_audit_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const id = `gw_audit_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
     const nowIso = new Date().toISOString();
     await db.prepare(`
       INSERT INTO mission_audit_logs (id, mission_id, mission_title, submission_id, user_id, action, actor, details, created_at)
@@ -604,7 +605,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       for (let j = 0; j < uniqueToAdd.length; j += BATCH_SIZE) {
         const slice = uniqueToAdd.slice(j, j + BATCH_SIZE);
         const stmts: D1PreparedStatement[] = slice.map((codeVal) => {
-          const codeId = `gc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+          const codeId = `gc_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
           return env.DB!.prepare(`
             INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
             VALUES (?, ?, ?, 'AVAILABLE', datetime('now'))
@@ -696,7 +697,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         for (let j = 0; j < dedupedPool.length; j += BATCH_SIZE) {
           const slice = dedupedPool.slice(j, j + BATCH_SIZE);
           const stmts: D1PreparedStatement[] = slice.map((codeVal) => {
-            const codeId = `gc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+            const codeId = `gc_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
             return env.DB!.prepare(`
               INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
               VALUES (?, ?, ?, 'AVAILABLE', datetime('now'))
@@ -756,7 +757,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
           for (let j = 0; j < updatedPool.length; j += BATCH_SIZE) {
             const slice = updatedPool.slice(j, j + BATCH_SIZE);
             const stmts = slice.map((codeVal: string) => {
-              const codeId = `gc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+              const codeId = `gc_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 6)}`;
               return env.DB!.prepare(`
                 INSERT INTO giveaway_codes (id, giveaway_id, code_content, status, created_at)
                 VALUES (?, ?, ?, 'AVAILABLE', datetime('now'))

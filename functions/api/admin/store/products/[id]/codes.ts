@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../../../services/d1_service';
 import { verifyAdminAuth } from '../../../../../services/mission_service';
+import { secureRandomFloat } from '../../../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -226,7 +227,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     for (let i = 0; i < toInsert.length; i += chunkSize) {
       const chunk = toInsert.slice(i, i + chunkSize);
       const statements = chunk.map((code, idx) => {
-        const id = `inv_${Date.now()}_${i + idx}_${Math.random().toString(36).substring(2, 7)}`;
+        const id = `inv_${Date.now()}_${i + idx}_${secureRandomFloat().toString(36).substring(2, 7)}`;
         return env.DB.prepare(`
           INSERT INTO inventory_codes (id, product_id, code_content, status, created_at)
           VALUES (?, ?, ?, 'AVAILABLE', ?)

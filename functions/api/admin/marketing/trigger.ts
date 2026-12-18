@@ -1,5 +1,6 @@
 import { ensureSchemaUpgrades, logAdminAudit } from '../../../services/d1_service';
 import { verifyAdminAuth } from '../../../services/mission_service';
+import { secureRandomFloat } from '../../../services/secure_random';
 
 interface Env {
   DB: D1Database;
@@ -56,7 +57,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const type = String(body.type || 'BUY_PRODUCT').toUpperCase().trim();
-    const eventId = `mkt_ev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const eventId = `mkt_ev_${Date.now()}_${secureRandomFloat().toString(36).substring(2, 7)}`;
     const productId = body.productId ? String(body.productId).trim() : null;
     const now = new Date().toISOString();
 

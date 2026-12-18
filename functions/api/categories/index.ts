@@ -1,5 +1,6 @@
 import { CORS_HEADERS, Env, verifyAdminAuth, verifyAiKeyAuth } from '../../services/mission_service';
 import { ensureSchemaUpgrades } from '../../services/d1_service';
+import { secureRandomFloat } from '../../services/secure_random';
 
 export const onRequestOptions: PagesFunction = async () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -95,8 +96,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const id = `cat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const effectiveSlug = slug || `${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.random().toString(36).slice(2, 5)}`;
+    const id = `cat_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
+    const effectiveSlug = slug || `${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${secureRandomFloat().toString(36).slice(2, 5)}`;
 
     await env.DB.prepare(`
       INSERT INTO categories (id, industry_id, name, slug, icon, description, sort_order, is_active, created_at)

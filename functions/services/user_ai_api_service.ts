@@ -1,5 +1,6 @@
 import { computeSha256 } from './mission_service';
 import { sendTransactionalEmail } from './email_service';
+import { secureRandomFloat } from './secure_random';
 
 export interface UserAiApiKeyRecord {
   id: string;
@@ -474,7 +475,7 @@ export async function verifyUserAiApiAccess(
     const activeDeviceCount = deviceList.filter((d) => Number(d.is_blocked || 0) !== 1).length;
     const rawMax = Number(apiKey.max_devices);
     const maxDevices = Number.isFinite(rawMax) && rawMax >= 1 ? Math.min(50, Math.floor(rawMax)) : 1;
-    const newDevId = `uai_dev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const newDevId = `uai_dev_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
     const insRes: any = await env.DB
       .prepare(
         hasExplicitDeviceId
@@ -691,7 +692,7 @@ export async function logAiCall(
   responseTimeMs = 0
 ): Promise<void> {
   try {
-    const logId = `ucl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const logId = `ucl_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
     await db
       .prepare(`
         INSERT INTO user_ai_api_call_logs (
@@ -1022,7 +1023,7 @@ export async function handleSecurityAlertForDeviceLimit(
 
     if (!existingAlert) {
       // First block event: create new alert record
-      const alertId = `uasa_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const alertId = `uasa_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 7)}`;
       await env.DB
         .prepare(`
           INSERT INTO user_ai_api_security_alerts (
@@ -1072,7 +1073,7 @@ async function sendDeviceAlertNotification(
     const alertMessage = `⚠️ AI KEY SECURITY ALERT: Key '${apiKey.name}' for account ${member?.username || apiKey.member_id} was blocked due to device limit overflow!\n- Unrecognized IP: ${ipAddress}\n- Device ID: ${deviceId || 'Not provided'}\n- Max Devices: ${apiKey.max_devices}\n- Account Email: ${userEmail}\nPlease visit Account Settings to review or increase your device limit.`;
     
     // Write to security_logs matching real D1 schema (severity IN ('INFO', 'WARN', 'CRITICAL'))
-    const secLogId = `sec_ai_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const secLogId = `sec_ai_${Date.now()}_${secureRandomFloat().toString(36).slice(2, 6)}`;
     await env.DB
       .prepare(`
         INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, ip_address, severity, details, created_at)
