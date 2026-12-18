@@ -4,8 +4,8 @@
  * Single source of truth for:
  * - 5 Guide Tracks (`getting-started`, `buyer`, `seller`, `ai-hub`, `trust-support`)
  * - 22 Multilingual Guide Articles (synced 1:1 with `functions/routes/guide_routes.ts` & `src/locales/packs/guide-*.json`)
- * - 16 Live Buyer MCP Tools (`functions/routes/mcp_buyer_routes.ts`)
- * - 18 Live Seller MCP Tools (`functions/routes/mcp_seller_routes.ts`)
+ * - 22 Live Buyer MCP Tools (`functions/routes/mcp_buyer_routes.ts`)
+ * - 22 Live Seller MCP Tools (`functions/routes/mcp_seller_routes.ts`)
  * - 6 Built-in MCP Prompts (3 Buyer + 3 Seller)
  * - 4 Seller Outbound Event Webhook Types (`functions/services/seller_event_webhook_service.ts`)
  * - 6 Deterministic API/MCP Error Recovery Codes
@@ -628,10 +628,46 @@ export const AI_BUYER_MCP_TOOLS: readonly AiMcpToolMeta[] = [
     summaryKey: 'guidePortal.aiHub.buyerTools.list_available_vouchers',
     sampleArgs: { seller_slug: 'pine-game-store', limit: 10 },
   },
+  {
+    name: 'manage_cart_addresses_wishlist',
+    scope: 'shopping | addresses_wishlist',
+    summaryKey: 'guidePortal.aiHub.buyerTools.manage_cart_addresses_wishlist',
+    sampleArgs: { action: 'cart_list' },
+  },
+  {
+    name: 'bounty_board',
+    scope: 'shopping',
+    summaryKey: 'guidePortal.aiHub.buyerTools.bounty_board',
+    sampleArgs: { action: 'list', limit: 10 },
+  },
+  {
+    name: 'compare_and_watch_deals',
+    scope: 'digital | shopping',
+    summaryKey: 'guidePortal.aiHub.buyerTools.compare_and_watch_deals',
+    sampleArgs: { action: 'compare_offers', query: 'annual seat', limit: 10 },
+  },
+  {
+    name: 'shipping_and_disputes',
+    scope: 'shopping | disputes',
+    summaryKey: 'guidePortal.aiHub.buyerTools.shipping_and_disputes',
+    sampleArgs: { action: 'track_shipment', order_code: 'ORD_DEMO_001' },
+  },
+  {
+    name: 'customer_messages',
+    scope: 'messages',
+    summaryKey: 'guidePortal.aiHub.buyerTools.customer_messages',
+    sampleArgs: { action: 'list_conversations', limit: 10 },
+  },
+  {
+    name: 'member_hub_and_policies',
+    scope: 'profile | rewards | notifications | peer_market',
+    summaryKey: 'guidePortal.aiHub.buyerTools.member_hub_and_policies',
+    sampleArgs: { action: 'search_policies_and_guides', query: 'warranty' },
+  },
 ] as const;
 
 /**
- * Exact 18 live Seller MCP tools from `functions/routes/mcp_seller_routes.ts`
+ * Exact 22 live Seller MCP tools from `functions/routes/mcp_seller_routes.ts`
  */
 export const AI_SELLER_MCP_TOOLS: readonly AiMcpToolMeta[] = [
   {
@@ -748,10 +784,35 @@ export const AI_SELLER_MCP_TOOLS: readonly AiMcpToolMeta[] = [
   },
   {
     name: 'manage_vouchers',
-    scope: 'PRODUCTS',
+    scope: 'VOUCHERS',
     hitl: true,
     summaryKey: 'guidePortal.aiHub.sellerTools.manage_vouchers',
     sampleArgs: { action: 'list' },
+  },
+  {
+    name: 'manage_product_and_vault_lifecycle',
+    scope: 'PRODUCTS | CODES | ORDERS',
+    summaryKey: 'guidePortal.aiHub.sellerTools.manage_product_and_vault_lifecycle',
+    sampleArgs: { action: 'list_vault_codes', product_id: 'sprod_demo_001', limit: 20 },
+  },
+  {
+    name: 'manage_digital_bundles',
+    scope: 'BUNDLES',
+    hitl: true,
+    summaryKey: 'guidePortal.aiHub.sellerTools.manage_digital_bundles',
+    sampleArgs: { action: 'list' },
+  },
+  {
+    name: 'seller_bounty_desk',
+    scope: 'BOUNTIES',
+    summaryKey: 'guidePortal.aiHub.sellerTools.seller_bounty_desk',
+    sampleArgs: { action: 'list_feed', limit: 10 },
+  },
+  {
+    name: 'get_shop_intelligence_and_health',
+    scope: 'READ_ONLY',
+    summaryKey: 'guidePortal.aiHub.sellerTools.get_shop_intelligence_and_health',
+    sampleArgs: { demand_limit: 10 },
   },
 ] as const;
 

@@ -98,7 +98,7 @@
     },
     "aiHub": {
       "title": "AI Quick-Execute Hub",
-      "subtitle": "Zero-fluff endpoints, 34 live MCP 2025-03-26 tools, 6 operational prompts, HMAC webhooks, and strict security boundaries for autonomous agents.",
+      "subtitle": "Zero-fluff endpoints, 44 live MCP 2025-03-26 tools, 6 operational prompts, HMAC webhooks, and strict security boundaries for autonomous agents.",
       "badge": "MCP 2025-03-26 · OpenAPI 3.1",
       "quickStartTitle": "60-Second Agent Bootstrap",
       "quickStartDesc": "Fetch /ai.md for compact Markdown instructions or /ai/playbook.json for a deterministic task graph, then verify connectivity with X-Mall-Mode: sandbox before touching live orders.",
@@ -111,16 +111,16 @@
       "openRawEndpoint": "Open raw",
       "epAiMd": "Compact 60-second Markdown quickstart for LLMs",
       "epPlaybook": "Deterministic JSON task graph, workflows & error recovery map",
-      "epBuyerMd": "Complete reference for all 16 Buyer MCP tools & 3 prompts",
-      "epSellerMd": "Complete reference for all 18 Seller MCP tools, HITL & webhooks",
+      "epBuyerMd": "Complete reference for all 22 Buyer MCP tools & 3 prompts",
+      "epSellerMd": "Complete reference for all 22 Seller MCP tools, HITL & webhooks",
       "epLlmsTxt": "Platform discovery index & canonical service links",
       "epUcp": "Universal Commerce Protocol manifest (.well-known/ucp)",
       "epOpenApiBuyer": "Static OpenAPI 3.1 specification for Buyer REST endpoints",
       "epOpenApiSeller": "Static OpenAPI 3.1 specification for Seller REST endpoints",
       "epMcpBuyer": "Buyer JSON-RPC 2.0 MCP endpoint (X-User-AI-Key)",
       "epMcpSeller": "Seller JSON-RPC 2.0 MCP endpoint (X-Store-Key)",
-      "tabBuyerMcp": "Buyer MCP (16)",
-      "tabSellerMcp": "Seller MCP (18)",
+      "tabBuyerMcp": "Buyer MCP (22)",
+      "tabSellerMcp": "Seller MCP (22)",
       "tabPrompts": "Prompts (6)",
       "tabWebhooks": "Webhooks (4)",
       "tabErrors": "Error Recovery (6)",
@@ -184,7 +184,13 @@
         "get_order_download_link": "Generate a fresh 15-minute signed R2 file download URL (download count updates atomically on fetch).",
         "confirm_order_received": "Confirm satisfactory receipt and trigger atomic settlement release for the delivered order.",
         "rate_order": "Submit a verified 1 to 5 star store rating and review on a paid or delivered order.",
-        "list_available_vouchers": "List active public shop vouchers and platform vouchers eligible for checkout stacking."
+        "list_available_vouchers": "List active public shop vouchers and platform vouchers eligible for checkout stacking.",
+        "manage_cart_addresses_wishlist": "Manage shopping cart items, shipping address book entries, and saved wishlist items under explicit account scopes.",
+        "bounty_board": "Browse, post, inspect seller proposals, accept 30-minute quote tokens, or cancel buyer sourcing bounties.",
+        "compare_and_watch_deals": "Compare multi-seller offers, manage restock/price-drop watch rules, verify vouchers, and inspect cashback balances.",
+        "shipping_and_disputes": "Calculate carrier shipping fees, track shipments, open formal order disputes, or submit IP copyright reports.",
+        "customer_messages": "Read buyer conversations with untrusted-data isolation and send shop replies (opt-in messages scope, max 10/min).",
+        "member_hub_and_policies": "Search zero-D1-read policies and guides, view account profile, claim missions, inspect notifications, and browse peer market."
       },
       "sellerTools": {
         "list_my_products": "List products belonging to the authenticated seller store filtered by moderation status.",
@@ -204,7 +210,11 @@
         "reply_customer_message": "Send a concise reply to an active buyer thread owned by the store (rate-limited to 20 replies per minute).",
         "list_disputes": "List open or historical store disputes with buyer text safely isolated as untrusted data.",
         "respond_dispute": "Submit a text response directly, or propose a replacement code routed through Level-4 HITL owner approval.",
-        "manage_vouchers": "List, create, or toggle store vouchers (discounts > 30% or high fixed values trigger Level-4 HITL approval)."
+        "manage_vouchers": "List, create, or toggle store vouchers (discounts > 30% or high fixed values trigger Level-4 HITL approval).",
+        "manage_product_and_vault_lifecycle": "Soft-delete products, list masked vault codes, delete unsold codes, inspect order details, or replace reported faulty codes.",
+        "manage_digital_bundles": "List, create, or toggle Pick-N digital bundle campaigns (effective discounts > 30% route through Level-4 HITL owner approval).",
+        "seller_bounty_desk": "Browse open buyer sourcing requests with untrusted-text isolation and submit eligible store product proposals.",
+        "get_shop_intelligence_and_health": "Read-only store intelligence covering zero-result search demand, watch metrics, non-secret gateway health, finance, and affiliate totals."
       },
       "prompts": {
         "check_my_recent_orders": "Summarize recent buyer orders, tracking details, and R2 download availability before asking to confirm receipt.",

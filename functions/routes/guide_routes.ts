@@ -33,8 +33,8 @@ const GUIDE_META: readonly MetaRow[] = (
   'growth-vouchers-ads-affiliate|s|Vouchers, Ads & Affiliate|/seller#/vouchers\n' +
   'telegram-discord-bots|s|Telegram & Discord Sales Bots|/seller#/telegram-bot\n' +
   'ai-quick-execute-hub|a|AI Quick-Execute Hub|/ai\n' +
-  'ai-buyer-mcp-cookbook|a|Buyer MCP Cookbook (16 Tools)|/account\n' +
-  'ai-seller-mcp-cookbook|a|Seller MCP Cookbook (18 Tools)|/seller#/api-keys\n' +
+  'ai-buyer-mcp-cookbook|a|Buyer MCP Cookbook (22 Tools)|/account\n' +
+  'ai-seller-mcp-cookbook|a|Seller MCP Cookbook (22 Tools)|/seller#/api-keys\n' +
   'webhooks-openapi-automation|a|Outbound Webhooks & OpenAPI 3.1|/seller#/api-keys\n' +
   'trust-safety-legal-overview|t|Trust, Safety & Legal Overview|/terms\n' +
   'troubleshooting-faq|t|Troubleshooting & FAQ|/support'
@@ -228,7 +228,7 @@ export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<R
   const desc = art
     ? `${art[2]} guide for ${brandName} (${art[1]} track).`
     : kind === 'ai'
-      ? `AI Quickstart, Buyer MCP (16), Seller MCP (18), sandbox & webhooks for ${brandName}.`
+      ? `AI Quickstart, Buyer MCP (22), Seller MCP (22), sandbox & webhooks for ${brandName}.`
       : `6-language handbook for Buyers, Sellers & AI Agents on ${brandName}.`;
   const canonUrl = `${GUIDE_CANONICAL_ORIGIN}${canonPath(kind, lang, art?.[0])}`;
   const enUrl = `${GUIDE_CANONICAL_ORIGIN}${canonPath(kind, 'en', art?.[0])}`;

@@ -3,9 +3,9 @@
  *
  * Verifies:
  *  - T1: Catalog & MCP SSOT Parity (5 tracks, 22 guides synced 1:1 with guide_routes.ts,
- *        16 Buyer MCP tools, 18 Seller MCP tools, 6 MCP prompts, 4 outbound webhooks, 6 error codes).
+ *        22 Buyer MCP tools, 22 Seller MCP tools, 6 MCP prompts, 4 outbound webhooks, 6 error codes).
  *  - T2: 6 Full-Language Guide Packs (guide-{en,vi,zh,th,lo,ru}.json: UTF-8 no-BOM, < 300 KiB,
- *        exact 633 leaf & placeholder symmetry, 0 missing guide/track/aiHub keys, 0 legal neutrality
+ *        exact 643 leaf & placeholder symmetry, 0 missing guide/track/aiHub keys, 0 legal neutrality
  *        hits across all 6 packs + 4 public/ai-guide/* artifacts, and Rule 10 placeholder-only secrets).
  *  - T3: Edge Subdomain & AI Machine Endpoints in guide_routes.ts (D1-optional env.DB = undefined
  *        AND live D1 brand injection via real production DDL createProdSchemaD1Harness() closed in finally).
@@ -200,7 +200,7 @@ async function main(): Promise<void> {
   // T1 — Catalog & MCP SSOT Parity
   // -------------------------------------------------------------------------
   await runStep(
-    'T1: Catalog & MCP SSOT Parity (5 tracks, 22 guides, 16 buyer + 18 seller MCP tools, 6 prompts, 4 webhooks, 6 errors)',
+    'T1: Catalog & MCP SSOT Parity (5 tracks, 22 guides, 22 buyer + 22 seller MCP tools, 6 prompts, 4 webhooks, 6 errors)',
     () => {
       assert.equal(GUIDE_CANONICAL_ORIGIN, 'https://guide-universal-mall.pages.dev');
       assert.equal(STOREFRONT_CANONICAL_ORIGIN, 'https://universal-mall-shop.pages.dev');
@@ -248,18 +248,18 @@ async function main(): Promise<void> {
         }
       }
 
-      // 16 Buyer MCP tools 1:1 parity with functions/routes/mcp_buyer_routes.ts
-      assert.equal(AI_BUYER_MCP_TOOLS.length, 16, 'AI_BUYER_MCP_TOOLS must contain 16 tools');
-      assert.equal(BUYER_MCP_TOOLS.length, 16, 'mcp_buyer_routes.ts BUYER_MCP_TOOLS must contain 16 tools');
+      // 22 Buyer MCP tools 1:1 parity with functions/routes/mcp_buyer_routes.ts
+      assert.equal(AI_BUYER_MCP_TOOLS.length, 22, 'AI_BUYER_MCP_TOOLS must contain 22 tools');
+      assert.equal(BUYER_MCP_TOOLS.length, 22, 'mcp_buyer_routes.ts BUYER_MCP_TOOLS must contain 22 tools');
       assert.deepEqual(
         AI_BUYER_MCP_TOOLS.map((t) => t.name),
         BUYER_MCP_TOOLS.map((t) => t.name),
         'AI_BUYER_MCP_TOOLS must match BUYER_MCP_TOOLS 1:1'
       );
 
-      // 18 Seller MCP tools 1:1 parity with functions/routes/mcp_seller_routes.ts
-      assert.equal(AI_SELLER_MCP_TOOLS.length, 18, 'AI_SELLER_MCP_TOOLS must contain 18 tools');
-      assert.equal(SELLER_MCP_TOOLS.length, 18, 'mcp_seller_routes.ts SELLER_MCP_TOOLS must contain 18 tools');
+      // 22 Seller MCP tools 1:1 parity with functions/routes/mcp_seller_routes.ts
+      assert.equal(AI_SELLER_MCP_TOOLS.length, 22, 'AI_SELLER_MCP_TOOLS must contain 22 tools');
+      assert.equal(SELLER_MCP_TOOLS.length, 22, 'mcp_seller_routes.ts SELLER_MCP_TOOLS must contain 22 tools');
       assert.deepEqual(
         AI_SELLER_MCP_TOOLS.map((t) => t.name),
         SELLER_MCP_TOOLS.map((t) => t.name),
@@ -308,7 +308,7 @@ async function main(): Promise<void> {
   // T2 — 6 Full-Language Guide Packs & Guardrails
   // -------------------------------------------------------------------------
   await runStep(
-    'T2: 6 Full-Language Guide Packs (UTF-8 no-BOM, <300 KiB, 633 leaves + placeholders, 0 missing guide keys, 0 legal neutrality / Rule 10 hits)',
+    'T2: 6 Full-Language Guide Packs (UTF-8 no-BOM, <300 KiB, 643 leaves + placeholders, 0 missing guide keys, 0 legal neutrality / Rule 10 hits)',
     () => {
       const langs = ['en', 'vi', 'zh', 'th', 'lo', 'ru'] as const;
       const MAX_PACK_BYTES = 300 * 1024;
@@ -336,7 +336,7 @@ async function main(): Promise<void> {
 
         const leaves = flattenLocaleLeaves(parsed);
         const leafCount = Object.keys(leaves).length;
-        assert.equal(leafCount, 633, `${rel} must contain exactly 633 leaves, got ${leafCount}`);
+        assert.equal(leafCount, 643, `${rel} must contain exactly 643 leaves, got ${leafCount}`);
         leavesByLang[lang] = leaves;
 
         // Legal neutrality check across entire pack
@@ -572,8 +572,8 @@ async function main(): Promise<void> {
           assert.ok(bodyText.trim().length > 100, `${hostOrigin}${epPath} body unexpectedly short`);
           if (epPath === '/ai/playbook.json') {
             const pb = JSON.parse(bodyText);
-            assert.equal(pb.buyer_tools?.length, 16, 'playbook.json must list 16 buyer_tools');
-            assert.equal(pb.seller_tools?.length, 18, 'playbook.json must list 18 seller_tools');
+            assert.equal(pb.buyer_tools?.length, 22, 'playbook.json must list 22 buyer_tools');
+            assert.equal(pb.seller_tools?.length, 22, 'playbook.json must list 22 seller_tools');
             assert.equal(pb.workflows?.length, 6, 'playbook.json must list 6 workflows');
             assert.equal(
               Object.keys(pb.error_recovery || {}).length,

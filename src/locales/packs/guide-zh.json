@@ -98,7 +98,7 @@
     },
     "aiHub": {
       "title": "AI 快速执行中心",
-      "subtitle": "精简无冗余的机器接口、34 个实时 MCP 2025-03-26 工具、6 个内置工作流提示词、HMAC Webhook 与严格安全边界。",
+      "subtitle": "精简无冗余的机器接口、44 个实时 MCP 2025-03-26 工具、6 个内置工作流提示词、HMAC Webhook 与严格安全边界。",
       "badge": "MCP 2025-03-26 · OpenAPI 3.1",
       "quickStartTitle": "60 秒 Agent 快速接入",
       "quickStartDesc": "拉取 /ai.md 获取精简 Markdown 指引，或拉取 /ai/playbook.json 获取确定性任务图，先使用 X-Mall-Mode: sandbox 验证连通性再操作生产订单。",
@@ -111,16 +111,16 @@
       "openRawEndpoint": "打开原始内容",
       "epAiMd": "面向大模型的 60 秒精简 Markdown 快速指引",
       "epPlaybook": "确定性 JSON 任务图、工作流与错误恢复映射",
-      "epBuyerMd": "全部 16 个买家 MCP 工具与 3 个提示词的完整参考",
-      "epSellerMd": "全部 18 个卖家 MCP 工具、HITL 与 Webhook 的完整参考",
+      "epBuyerMd": "全部 22 个买家 MCP 工具与 3 个提示词的完整参考",
+      "epSellerMd": "全部 22 个卖家 MCP 工具、HITL 与 Webhook 的完整参考",
       "epLlmsTxt": "平台服务发现索引与规范地址清单",
       "epUcp": "通用商业协议清单 (.well-known/ucp)",
       "epOpenApiBuyer": "买家 REST 接口的静态 OpenAPI 3.1 规范",
       "epOpenApiSeller": "卖家 REST 接口的静态 OpenAPI 3.1 规范",
       "epMcpBuyer": "买家 JSON-RPC 2.0 MCP 端点 (X-User-AI-Key)",
       "epMcpSeller": "卖家 JSON-RPC 2.0 MCP 端点 (X-Store-Key)",
-      "tabBuyerMcp": "买家 MCP (16)",
-      "tabSellerMcp": "卖家 MCP (18)",
+      "tabBuyerMcp": "买家 MCP (22)",
+      "tabSellerMcp": "卖家 MCP (22)",
       "tabPrompts": "内置提示词 (6)",
       "tabWebhooks": "事件 Webhook (4)",
       "tabErrors": "错误恢复 (6)",
@@ -184,7 +184,13 @@
         "get_order_download_link": "为合格数字订单签发 15 分钟有效 R2 下载链接（实际下载时原子扣减次数）。",
         "confirm_order_received": "确认收货无误并触发已交付订单的原子结算释放。",
         "rate_order": "对已支付或已交付订单提交 1 至 5 星真实店铺评价与评论。",
-        "list_available_vouchers": "列出当前可用于结账叠加的店铺公开优惠券与平台优惠券。"
+        "list_available_vouchers": "列出当前可用于结账叠加的店铺公开优惠券与平台优惠券。",
+        "manage_cart_addresses_wishlist": "在明确授权范围内管理购物车商品、收货地址簿及收藏夹项目。",
+        "bounty_board": "浏览、发布采购悬赏、查看卖家报价、接受 30 分钟锁定报价令牌或取消悬赏。",
+        "compare_and_watch_deals": "对比多店报价、管理补货/降价提醒规则、校验优惠券并查询返现余额。",
+        "shipping_and_disputes": "计算物流运费、追踪包裹物流、发起正式订单争议或提交知识产权举报。",
+        "customer_messages": "以非信任内容隔离模式读取会话并向店铺发消息（需开启 messages 权限，限 10 条/分钟）。",
+        "member_hub_and_policies": "零 D1 读取检索平台政策与指南、查看个人资料、领取任务、查看通知并浏览 P2P 市场。"
       },
       "sellerTools": {
         "list_my_products": "按审核状态列出当前已认证卖家店铺的商品列表。",
@@ -204,7 +210,11 @@
         "reply_customer_message": "向本店买家会话发送简明回复（单店每分钟限流 20 条）。",
         "list_disputes": "列出店铺进行中或历史纠纷，并对买家提交文本进行不可信数据隔离。",
         "respond_dispute": "直接提交文字答复；如附带替换密钥则自动转入 4 级 HITL 店主审批。",
-        "manage_vouchers": "查询、创建或启停店铺优惠券（折扣超 30% 或高额立减需 4 级 HITL 审批）。"
+        "manage_vouchers": "查询、创建或启停店铺优惠券（折扣超 30% 或高额立减需 4 级 HITL 审批）。",
+        "manage_product_and_vault_lifecycle": "软删除商品、列出脱敏卡密库存、删除未售卡密、查看订单详情或替换被反馈异常的卡密。",
+        "manage_digital_bundles": "查看、创建或启停自选数字组合包活动（实际折扣超过 30% 自动进入 4 级 HITL 人工审批）。",
+        "seller_bounty_desk": "以非信任文本隔离方式浏览买家采购悬赏并提交符合条件的店铺商品报价。",
+        "get_shop_intelligence_and_health": "只读店铺运营洞察：零结果搜索需求、降价/补货关注统计、无密钥泄漏的网关健康、财务与分销汇总。"
       },
       "prompts": {
         "check_my_recent_orders": "汇总近期买家订单、物流状态与 R2 下载资格，确认收货前先向用户二次确认。",

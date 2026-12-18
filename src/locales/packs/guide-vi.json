@@ -98,7 +98,7 @@
     },
     "aiHub": {
       "title": "Trung tâm AI thực thi nhanh",
-      "subtitle": "Điểm truy cập gọn nhẹ, 34 công cụ MCP 2025-03-26 hoạt động thực tế, 6 prompt vận hành, webhook HMAC và ranh giới bảo mật rõ ràng cho AI Agent.",
+      "subtitle": "Điểm truy cập gọn nhẹ, 44 công cụ MCP 2025-03-26 hoạt động thực tế, 6 prompt vận hành, webhook HMAC và ranh giới bảo mật rõ ràng cho AI Agent.",
       "badge": "MCP 2025-03-26 · OpenAPI 3.1",
       "quickStartTitle": "Khởi chạy Agent trong 60 giây",
       "quickStartDesc": "Tải /ai.md để đọc chỉ dẫn Markdown ngắn gọn hoặc /ai/playbook.json để lấy đồ thị tác vụ chuẩn xác, sau đó kiểm tra kết nối bằng X-Mall-Mode: sandbox trước khi tạo đơn thật.",
@@ -111,16 +111,16 @@
       "openRawEndpoint": "Mở bản gốc",
       "epAiMd": "Bản hướng dẫn Markdown 60 giây gọn nhẹ dành cho LLM",
       "epPlaybook": "Đồ thị tác vụ JSON xác định, quy trình và bảng khôi phục lỗi",
-      "epBuyerMd": "Tài liệu đầy đủ cho 16 công cụ Buyer MCP và 3 prompt",
-      "epSellerMd": "Tài liệu đầy đủ cho 18 công cụ Seller MCP, HITL và webhook",
+      "epBuyerMd": "Tài liệu đầy đủ cho 22 công cụ Buyer MCP và 3 prompt",
+      "epSellerMd": "Tài liệu đầy đủ cho 22 công cụ Seller MCP, HITL và webhook",
       "epLlmsTxt": "Chỉ mục khám phá nền tảng và liên kết dịch vụ chuẩn",
       "epUcp": "Bản kê khai Universal Commerce Protocol (.well-known/ucp)",
       "epOpenApiBuyer": "Đặc tả tĩnh OpenAPI 3.1 cho các API Người mua",
       "epOpenApiSeller": "Đặc tả tĩnh OpenAPI 3.1 cho các API Người bán",
       "epMcpBuyer": "Điểm cuối Buyer JSON-RPC 2.0 MCP (X-User-AI-Key)",
       "epMcpSeller": "Điểm cuối Seller JSON-RPC 2.0 MCP (X-Store-Key)",
-      "tabBuyerMcp": "Buyer MCP (16)",
-      "tabSellerMcp": "Seller MCP (18)",
+      "tabBuyerMcp": "Buyer MCP (22)",
+      "tabSellerMcp": "Seller MCP (22)",
       "tabPrompts": "Prompt mẫu (6)",
       "tabWebhooks": "Webhook (4)",
       "tabErrors": "Khôi phục lỗi (6)",
@@ -184,7 +184,13 @@
         "get_order_download_link": "Tạo liên kết tải tệp R2 ký số mới có hiệu lực 15 phút (lượt tải được trừ nguyên tử khi tải thật).",
         "confirm_order_received": "Xác nhận đã nhận hàng đạt yêu cầu và kích hoạt giải phóng quyết toán nguyên tử cho đơn hàng.",
         "rate_order": "Gửi đánh giá xác thực từ 1 đến 5 sao và nhận xét cho đơn hàng đã thanh toán hoặc đã giao.",
-        "list_available_vouchers": "Liệt kê các voucher công khai của gian hàng và voucher sàn đủ điều kiện ghép tại bước thanh toán."
+        "list_available_vouchers": "Liệt kê các voucher công khai của gian hàng và voucher sàn đủ điều kiện ghép tại bước thanh toán.",
+        "manage_cart_addresses_wishlist": "Quản lý giỏ hàng, sổ địa chỉ giao nhận và danh sách yêu thích theo đúng quyền đã bật trên khóa AI.",
+        "bounty_board": "Xem, đăng yêu cầu tìm hàng (bounty), kiểm tra báo giá từ shop, chấp nhận mã báo giá 30 phút hoặc hủy yêu cầu.",
+        "compare_and_watch_deals": "So sánh báo giá đa shop, quản lý cảnh báo giảm giá/có hàng, kiểm tra mã giảm giá và xem hoàn tiền.",
+        "shipping_and_disputes": "Tính phí vận chuyển, tra cứu vận đơn, mở khiếu nại đơn hàng hoặc gửi báo cáo bản quyền sở hữu trí tuệ.",
+        "customer_messages": "Đọc hội thoại với lớp cách ly nội dung chưa tin cậy và gửi tin nhắn cho shop (quyền bật thủ công, tối đa 10 tin/phút).",
+        "member_hub_and_policies": "Tra cứu chính sách v3.0 và hướng dẫn không tốn lượt đọc D1, xem hồ sơ, nhiệm vụ, thông báo và chợ P2P."
       },
       "sellerTools": {
         "list_my_products": "Liệt kê sản phẩm thuộc gian hàng đang xác thực theo trạng thái kiểm duyệt.",
@@ -204,7 +210,11 @@
         "reply_customer_message": "Gửi phản hồi ngắn gọn tới hội thoại người mua của gian hàng (giới hạn 20 phản hồi mỗi phút).",
         "list_disputes": "Liệt kê các khiếu nại đang mở hoặc đã lưu của gian hàng với dữ liệu khách hàng được cách ly an toàn.",
         "respond_dispute": "Gửi phản hồi văn bản trực tiếp hoặc đề xuất mã thay thế đi qua quy trình phê duyệt HITL cấp 4.",
-        "manage_vouchers": "Xem, tạo hoặc bật tắt voucher gian hàng (mức giảm > 30% hoặc giá trị cố định lớn cần chủ shop duyệt HITL)."
+        "manage_vouchers": "Xem, tạo hoặc bật tắt voucher gian hàng (mức giảm > 30% hoặc giá trị cố định lớn cần chủ shop duyệt HITL).",
+        "manage_product_and_vault_lifecycle": "Ẩn mềm sản phẩm, xem danh sách mã kho đã che, xóa mã chưa bán, xem chi tiết đơn hoặc thay mã lỗi bị báo cáo.",
+        "manage_digital_bundles": "Xem, tạo hoặc bật/tắt gói combo số chọn nhiều món (mức giảm thực tế > 30% đi qua duyệt HITL cấp 4 trên web).",
+        "seller_bounty_desk": "Xem danh sách yêu cầu tìm hàng từ khách (đã cách ly chuỗi chưa tin cậy) và gửi báo giá sản phẩm phù hợp của shop.",
+        "get_shop_intelligence_and_health": "Báo cáo chỉ đọc về từ khóa tìm kiếm chưa có kết quả, lượt theo dõi giá/kho, sức khỏe cổng thanh toán không lộ bí mật và tài chính."
       },
       "prompts": {
         "check_my_recent_orders": "Tóm tắt các đơn hàng gần đây, mã vận đơn và trạng thái tải tệp R2 trước khi hỏi xác nhận đã nhận hàng.",

@@ -16,8 +16,11 @@
     "receipt_pubkey": "https://universal-mall-shop.pages.dev/.well-known/mall-receipt-pubkey.json",
     "openapi_buyer": "https://universal-mall-shop.pages.dev/openapi/buyer.json",
     "openapi_seller": "https://universal-mall-shop.pages.dev/openapi/seller.json",
+    "openapi_admin": "https://universal-mall-shop.pages.dev/openapi/admin.json",
+    "a2a_agent_card": "https://universal-mall-shop.pages.dev/.well-known/agent.json",
     "mcp_buyer": "https://universal-mall-shop.pages.dev/api/mcp/buyer",
     "mcp_seller": "https://universal-mall-shop.pages.dev/api/mcp/seller",
+    "mcp_admin": "https://universal-mall-shop.pages.dev/api/mcp/admin",
     "mcp_per_shop_template": "https://universal-mall-shop.pages.dev/api/mcp/stores/{slug}",
     "seller_event_webhook": "https://universal-mall-shop.pages.dev/api/seller/event-webhook",
     "user_ai_approvals": "https://universal-mall-shop.pages.dev/api/user/ai-approvals",
@@ -213,6 +216,54 @@
       "required_args": [],
       "optional_args": ["seller_slug", "limit"],
       "description": "List active approved public shop vouchers and platform vouchers available for checkout."
+    },
+    {
+      "name": "manage_cart_addresses_wishlist",
+      "scope": "shopping|addresses_wishlist",
+      "mutates": true,
+      "required_args": ["action"],
+      "optional_args": ["product_id", "quantity", "address_id", "item_id"],
+      "description": "Manage shopping cart (shopping scope), shipping address book, and wishlist (addresses_wishlist scope)."
+    },
+    {
+      "name": "bounty_board",
+      "scope": "shopping",
+      "mutates": true,
+      "required_args": ["action"],
+      "optional_args": ["bounty_id", "proposal_id", "title", "requirements", "budget_max_core"],
+      "description": "Browse, post, inspect proposals, accept a 30-min quote token, or cancel buyer sourcing bounties."
+    },
+    {
+      "name": "compare_and_watch_deals",
+      "scope": "digital|shopping",
+      "mutates": true,
+      "required_args": ["action"],
+      "optional_args": ["query", "product_id", "voucher_code", "order_amount", "rule_id"],
+      "description": "Compare verified offers, manage price/restock watches (digital scope), verify vouchers, and inspect cashback."
+    },
+    {
+      "name": "shipping_and_disputes",
+      "scope": "shopping|disputes",
+      "mutates": true,
+      "required_args": ["action"],
+      "optional_args": ["order_id", "order_code", "carrier", "reason", "detail", "product_id"],
+      "description": "Calculate carrier shipping fees, track shipments (shopping scope), open disputes, or submit IP reports (disputes scope)."
+    },
+    {
+      "name": "customer_messages",
+      "scope": "messages",
+      "mutates": true,
+      "required_args": ["action"],
+      "optional_args": ["conversation_id", "seller_slug", "body", "limit"],
+      "description": "Read buyer conversations/messages (untrusted text wrapped) and send messages to shops (max 10/min)."
+    },
+    {
+      "name": "member_hub_and_policies",
+      "scope": "profile|rewards|notifications|peer_market",
+      "mutates": true,
+      "required_args": ["action"],
+      "optional_args": ["query", "mission_id", "notification_id", "limit"],
+      "description": "Search zero-D1-read policies/guides, read profile, claim missions, inspect notifications/subscriptions, and browse peer market."
     }
   ],
   "seller_tools": [
@@ -371,12 +422,48 @@
     },
     {
       "name": "manage_vouchers",
-      "allowed_scopes": ["READ_ONLY", "PRODUCTS", "CODES", "ORDERS", "FULL"],
+      "allowed_scopes": ["READ_ONLY", "VOUCHERS", "PRODUCTS", "FULL"],
       "mutates": true,
       "hitl": true,
       "required_args": ["action"],
       "optional_args": ["voucher_id", "code", "title", "description", "discount_type", "discount_value", "max_discount_core", "min_order_core", "usage_limit", "is_public", "is_active", "expires_at"],
-      "description": "List (any scope), create, or toggle (PRODUCTS/FULL) store vouchers; PERCENT>30 or FIXED>500000 requires Level-4 HITL."
+      "description": "List (any scope), create, or toggle (VOUCHERS/FULL) store vouchers; PERCENT>30 or FIXED>500000 requires Level-4 HITL."
+    },
+    {
+      "name": "manage_product_and_vault_lifecycle",
+      "allowed_scopes": ["READ_ONLY", "PRODUCTS", "CODES", "ORDERS", "FULL"],
+      "mutates": true,
+      "hitl": false,
+      "required_args": ["action"],
+      "optional_args": ["product_id", "code_id", "order_id", "status", "resolution_type", "note"],
+      "description": "Soft-delete products, list/delete masked vault codes, inspect order detail, or replace reported faulty codes."
+    },
+    {
+      "name": "manage_digital_bundles",
+      "allowed_scopes": ["READ_ONLY", "BUNDLES", "FULL"],
+      "mutates": true,
+      "hitl": true,
+      "required_args": ["action"],
+      "optional_args": ["campaign_id", "title_vi", "required_pick_count", "discount_type", "discount_value", "items"],
+      "description": "List, create (discount >30% routes through Level-4 HITL), or toggle Pick-N digital bundle campaigns."
+    },
+    {
+      "name": "seller_bounty_desk",
+      "allowed_scopes": ["READ_ONLY", "BOUNTIES", "FULL"],
+      "mutates": true,
+      "hitl": false,
+      "required_args": ["action"],
+      "optional_args": ["bounty_id", "product_id", "offered_price_core", "note", "limit"],
+      "description": "Browse open buyer sourcing bounties (untrusted text wrapped) and submit eligible store product proposals."
+    },
+    {
+      "name": "get_shop_intelligence_and_health",
+      "allowed_scopes": ["READ_ONLY", "FULL"],
+      "mutates": false,
+      "hitl": false,
+      "required_args": [],
+      "optional_args": ["demand_limit"],
+      "description": "Read-only store intelligence: zero-result search demand, watch summary, non-secret gateway health, finance & affiliate metrics."
     }
   ],
   "prompts": {
