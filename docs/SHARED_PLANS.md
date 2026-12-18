@@ -29,6 +29,7 @@
 | **`PLAN-07`** | **Seller Telegram Bot Traditional In-Chat Direct Checkout & 6-Language Support (`vi, en, zh, th, lo, ru`)** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `2cb324ee` + `f2a7a905` + `9ed88fb4` (Migration `0114`, Suite `#129`, `130/130` PASS, live `build_id=9ed88fb4`) | `50-80 mins` *(4 Waves)* |
 | **`PLAN-08`** | **Dedicated SEO Product Sales Page (`/san-pham/:id`), Seller Content/Warranty Controls & Default `AUTO_VAULT` Codes** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `d07d5e2e` + `f2a7a905` + `27434b0b` + `9ed88fb4` (Migration `0115`, Suite `#130`, `130/130` PASS, live `build_id=9ed88fb4`) | `60-90 mins` *(4 Waves)* |
 | **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution + Super-Union)** | `[x] COMPLETED (7d041f36)` | Completed all 4 Cloud phases + zero-loss super-union (`42436a1d` Wave A, `0b5cb583` Wave B, `c0a5c9e5` merge, `63b5a732` TS `524 -> 502`, `7d041f36` live via CI Run `50185358317`, `132/132` suites / `18/18` unified Suite `#132`, `0` prod CVEs, `7/7` WebP live QA, report `docs/report_plan09_full_9layer_audit_17_12.md`) | `45-75 mins` *(4 Phases)* |
+| **`PLAN-10`** | **Dedicated 6-Language Guide Subdomain (`guide-universal-mall.pages.dev`, 22 Guides) & AI Quick-Execute Hub (`/ai`)** | `[x] COMPLETED (110a016c)` | Shipped in `110a016c` (`$0 Free` 3rd Pages site auto-created & deployed via CI Run `50229891660`, `133/133` suites incl. Suite `#133`, `144`-URL sitemap, `6` AI endpoints, `6/6` WebP live QA, report `docs/report_plan10_guide_subdomain_6lang_ai_18_12.md`) | `45-75 mins` *(4 Waves)* |
 
 ---
 
@@ -161,9 +162,25 @@
 
 ---
 
-## 8. Previously Completed Major Roadmaps (Quick Reference)
+## 8. Details for `PLAN-10`: Dedicated 6-Language Guide Subdomain (`guide-universal-mall.pages.dev`) & AI Quick-Execute Hub (`/ai`) (`[x] COMPLETED`)
+
+- **Status:** `[x] COMPLETED (110a016c)` *(Standard 6-Item Report: [`docs/report_plan10_guide_subdomain_6lang_ai_18_12.md`](report_plan10_guide_subdomain_6lang_ai_18_12.md); live verification log: [`docs/plan10_live_verify_18_12.log`](plan10_live_verify_18_12.log); visual evidence: [`docs/visual_evidence/plan10_guide_subdomain/`](visual_evidence/plan10_guide_subdomain/); CI Run [`50229891660`](https://github.com/trduck19-netizen/47-web/actions/runs/50229891660))*
+- **Scope Delivered (`110a016c`, `48` files, `0` new D1 migrations [`115/115`], `0` new npm packages, `$0 Free` Cloudflare Pages 3rd site)**:
+  1. **Dedicated 3rd Cloudflare Pages Site (`guide-universal-mall.pages.dev`) & Edge SSR (`functions/routes/guide_routes.ts` `12,055 B` minified)**: Host-aware SSR across all 6 languages (`en, vi, zh, th, lo, ru`), canonical + 7-tag `hreflang`, `TechArticle` + `HowTo` JSON-LD, `1` CSP + `X-Frame-Options: DENY`, `/huong-dan` -> `301 /vi/huong-dan` (`Vary: Accept`), `/admin` -> `302 https://admin-universal-mall.pages.dev/admin`, AI-bot `robots.txt`, `144`-URL `/sitemap.xml`, D1-optional resilience (`env.DB ? ... : DEFAULT_BRAND_IDENTITY`), and Storefront `/llms.txt` & `/.well-known/ucp` cross-links.
+  2. **Machine-Readable AI Endpoints & Content Negotiation (`public/ai-guide/*`)**: Served `/ai.md`, `/ai/buyer-mcp.md`, `/ai/seller-mcp.md`, and `/ai/playbook.json` with `Access-Control-Allow-Origin: *`, plus `Accept: text/markdown` negotiation on guide articles (`200` / `%ZZ -> 400` / unknown slug -> `404`).
+  3. **6-Language 22-Guide Portal & Flagship `/ai` Quick-Execute Hub (`src/guide/*`, `src/locales/packs/guide-*.json` `633x6`, 9th allowlisted VI pack)**: Lazy-loaded `GuidePortalApp` (`88.58 KiB`) covering 22 articles across 5 tracks, interactive `/ai` Hub (34 MCP `2025-03-26` tools, 1-click Master Prompt, Buyer/Seller/Per-Shop MCP JSON generator using `wcg_ai_usr_CHANGE_ME`, `X-Mall-Mode: sandbox` toggle, 6 prompts, webhooks & error matrix), `Ctrl+K` Search Modal (`type="text" inputMode="search"`, single-press `Escape`), mobile drawer, and cross-portal links from Storefront/Seller/Support/Features.
+  4. **3-Site CI Auto-Deploy, Suite `#133` & Live Post-Deploy QA**: Automated `$0 Free` `guide-universal-mall` project creation/deploy/verify/rollback in `.github/workflows/ci-deploy-pages.yml` and `scripts/{deploy-all,verify-pages-release}.mjs`, passed **`133/133` suites**, `PRODUCTION_VERIFY_EXIT = 0` across all 3 origins (`X-Build-Id = 110a016c`), `PROBES_FAILED = 0`, and `6/6` visually inspected WebP screenshots (`77.4–86.5 KB <= 350 KB`, `0` errors, `0px` overflow).
+- **Execution Checklist:**
+  - [x] **Wave 1 (`110a016c`):** Edge Worker `guide_routes.ts`, machine-readable `public/ai-guide/*`, Storefront `llms.txt` & UCP cross-links, and 3-site CI/verification pipeline.
+  - [x] **Wave 2 (`110a016c`):** `GuidePortalApp`, `AiQuickExecuteHub`, `GuideSearchModal`, `guideCatalog`, `guideRouting`, and 6 lazy `guide-*.json` locale packs (`633` keys x 6, 9-file VI allowlist).
+  - [x] **Wave 3 (`110a016c`):** Cross-portal links (`MallFooter`, `SupportCenterView`, `SellerPortalTopbar`, `PlatformFeaturesView`), **Suite `#133`**, and 2-round adversarial critique remediation (`#134`).
+  - [x] **Wave 4 (`110a016c` + CI Run `50229891660`):** 3-site CI auto-deploy (`universal-mall-shop`, `admin-universal-mall`, `guide-universal-mall`), live HTTP/AI/sitemap probes (`PROBES_FAILED = 0`), real Headless Chromium CDP live QA (`6/6` WebP `VISUAL_INSPECTION: PASS`), English report, and memory updates.
+
+---
+
+## 9. Previously Completed Major Roadmaps (Quick Reference)
 - **Master Plan Phases `0 -> 8` (`Migrations 0093..0110`)**: `100%` completed & live.
 - **Consolidated 3-Wave `$0` Roadmap (`Phases 9, 10A, 10B`, `Migration 0111`, `Suites #115–#117`)**: `100%` completed & live.
 - **5-Wave 106-Bug Sitewide Remediation Plan `$0` (`Migration 0112`, `Suites #118–#122`, TS `686 < 700`)**: `100%` completed & live (`docs/bao_cao_sua_106_loi_5_dot_16_12.md`).
 - **4-Wave Legacy Game/News/Giftcode Cleanup (`Suite #123`, `4a5faa09` / `de267803`)**: `100%` completed & live.
-- **Automated Cloud -> Cloudflare Deploy (`CI Test & Deploy Cloudflare Pages`)**: `100%` green since commit `42be63ea` (Skills & Rules synced at `b017085c`).
+- **Automated Cloud -> Cloudflare Deploy (`CI Test & Deploy Cloudflare Pages`)**: `100%` green since commit `42be63ea` (Skills & Rules synced at `b017085c`, 3-site `guide-universal-mall` live since `110a016c`).

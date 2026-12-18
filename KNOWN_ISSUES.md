@@ -2,7 +2,7 @@
 
 > **MANDATORY WARNING FOR AI AGENTS & DEVELOPERS**:
 > 1. **READ SECTION 1 FIRST**: Section 1 distills all non-negotiable engineering invariants across 4 technical domains learned from 390+ real bug fixes.
-> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-434` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-439` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -38,7 +38,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-458 -> ISSUE-439)
+## 2. RECENT ACTIVE ISSUES (ISSUE-459 -> ISSUE-440)
+
+### ISSUE-459: `PLAN-10` Dedicated 6-Language Guide Subdomain (`guide-universal-mall`, `110a016c`, Entry 634, Suite `#133`, CI Run `50229891660`) — Zero `<header>` Inside `<article>`, `type="text" inputMode="search"`, Per-Shop MCP `wcg_ai_usr_*`, 9-File VI Allowlist (`guide-vi.json` `< 300 KiB`) & D1-Optional Subdomain Resilience (2026-12-18)
+- **Root Cause & Mandatory Guardrails**:
+  1. *Global `src/index.css` sticky `header` bleed & `type="search"` double-clear/Escape trap (`GuidePortalApp.tsx`, `GuideSearchModal.tsx`, `AiQuickExecuteHub.tsx`)*: Never render a nested `<header>` inside `<article>` (global `header` sticky rules in `src/index.css` break article stacking — use `<div>` and neutralize sticky top `<header>` with `min-h-0 p-0`); always use `type="text" inputMode="search" autoComplete="off" spellCheck={false}` instead of `type="search"` so Chromium does not render a duplicate native clear `×` or swallow the first `Escape` key press inside `<dialog>`; and always document Per-Shop Buyer MCP (`/api/mcp/stores/:slug`) with `X-User-AI-Key: wcg_ai_usr_CHANGE_ME` (never `wcg_shop_*`, which is exclusively for cross-shop reseller pair keys).
+  2. *9-file VI locale allowlist & D1-optional `guide-universal-mall` resilience (`scripts/check-no-vietnamese.mjs`, `AGENTS.md`, `functions/routes/guide_routes.ts`, `GuidePortalApp.tsx`)*: `src/locales/packs/guide-vi.json` (`633` keys x 6, built chunk `71.48 KiB < 300 KiB`) is permanently registered as the 9th allowlisted user-facing Vietnamese locale pack (`check:no-vietnamese` + `check:locale-parity` + Suite `#125`/`#133`); because the `$0 Free` `guide-universal-mall` Cloudflare Pages project may run without a `DB` binding, `guide_routes.ts` MUST gate D1 reads (`env.DB ? ... : DEFAULT_BRAND_IDENTITY`) while `GuidePortalApp.tsx` fetches live brand identity via an `AbortController` fallback to Storefront `/api/brand` on `isGuideHost()`.
 
 ### ISSUE-458: `PLAN-09` Cloud Super-Union Remediation & Visual Critique Guardrails (`42436a1d` -> `c0a5c9e5` -> `7d041f36`, Entry 633, Suite `#132` `18/18`) — Lock Sensitive `/api/sync` Keys (`401`), Prevent `QuickChatWidget` Mobile FAB CTA Occlusion, Capture `<dialog>` CloseWatcher `Escape` in `CinematicAuthShell` & Never Restock Expired `REMOTE_MCP` Orders (2026-12-17)
 - **Root Cause & Mandatory Guardrails**:
@@ -136,11 +141,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *X402 transfer validation before `eth_getBlockByNumber` & UTC parsing (`seller_crypto_service.ts`, `billing_service.ts`)*: Calling `eth_getBlockByNumber` before `extractErc20TransferAmountToWallet` wastes RPC calls on mismatched transactions and returns `X402_BLOCK_TIMESTAMP_UNAVAILABLE` instead of `X402_WALLET_OR_TOKEN_MISMATCH`. Always validate recipient/token/amount first, then assert `blockTimestamp >= minBlockTimestampSec - 30`, normalizing `'YYYY-MM-DD HH:MM:SS'` to `'YYYY-MM-DDTHH:MM:SSZ'` (`parseUtcTimestampSec`) to prevent `+07:00` local timezone skew on Windows.
   2. *`0107` device limits, `INTERACTIVE_SESSION_REQUIRED` & single-quoted SQLite literals (`store_api_service.ts`, `user_ai_api_service.ts`, `telegram/admin.ts`)*: Blocked keys on sensitive paths (`wcg_sk_*`, `wcg_app_tok_*`, `wcg_ai_usr_*`) MUST return `code: 'INTERACTIVE_SESSION_REQUIRED'`; for fallback device IDs lacking `X-Device-Id` (`dev_<16hex>`), both `NOT EXISTS` and `raceRow` queries must filter `AND ip_address = ?`; always use single-quoted SQL string literals (`!= ''`, never `!= ""`) for `node:sqlite` strict mode.
-
-### ISSUE-439: Leave Unconfigured Shop Policies Blank (`0110`), Mobile `My Store`, Self-Contained AI Hero Copy & Platform Features Page (`d3cacf96`, Entry 613) — Zero Policy Fallbacks, Pack Keys in `src/locales/packs/`, `src/App.tsx <= 1,500` & Accessible Copy Button (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *Never inject default text for 3 unconfigured shop policies (`PublicStoreView.tsx`, `SellerStorefrontStudio.tsx`, `SellerCenterView.tsx`, `functions/api/stores/[slug]/index.ts`, `0110_seller_payment_guarantee_policy_v1.sql`)*: When a seller leaves `warranty_policy`, `refund_policy`, or `payment_guarantee_policy` blank, NEVER fill synthetic fallbacks ("24H Warranty...", "100% Core Refund...", "0s Auto Delivery..."); keep `""` empty and provide `SELECT` fallback for older fixtures missing `payment_guarantee_policy`. Retain legacy locale keys (`publicStore.defaultWarranty`, `mall.mobileNav.cart`, `mall.hero.digitalSide1*`) so Suites `#55`/`#78`/`#104` stay green.
-  2. *Line/chunk budgets, self-contained AI prompt & overriding `.font-mono { word-break: break-all }` (`PlatformFeaturesView.tsx`, `UniversalMallView.tsx`, `public/robots.txt`, `src/index.css:561`)*: Place all new UI keys in `src/locales/packs/{storefront,seller}-*.json` (`+0 B` in `src/locales/*.json`); import `getSellerPortalHref` & `getStorefrontLangPrefix` from `src/i18n/storefrontMultilangText.ts`; keep copy buttons non-`disabled` while showing "Copied", put `<span role="status">` outside `<button>`, include `legacyCopy` + `\u00A0` dedupe; keep the AI prompt self-contained with official summary + real MCP endpoints (`X-User-AI-Key`/`X-Store-Key`/`X-Device-Id`) for mobile AI apps that do not fetch `.pages.dev` URLs; and set `style={{ wordBreak: 'normal', overflowWrap: 'anywhere' }}` on prose `<pre className="font-mono">` blocks on Mobile.
 
 ---
 

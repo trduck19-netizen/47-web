@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-438)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-439)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -10,7 +10,7 @@
 
 ---
 
-## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-438)
+## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-439)
 
 | Issue Range | Domain Focus | Permanent Engineering Invariants Distilled |
 | :--- | :--- | :--- |
@@ -24,6 +24,7 @@
 | **`ISSUE-436`** | 10 SSOT Digital Categories & SVG Payment Country Flags (`0109`, `31c5faf0`) | Shard `?__geo=` across both SSR `cfCache` blocks with `Cache-Control: private, no-cache`; compute payment country flags strictly from `payeeSellerId`; split `sellerProductSanitizers.ts` (`_worker.js <= +15 KiB`); exempt persistent `localStorage` keys from `index.html` `wcg_->pine_` migration loop (or write directly to `pine_*`); keep legacy physical categories out of `other-digital` and use `flex-wrap` filter pills. |
 | **`ISSUE-437`** | Discord Bot Hotfix (`8c2b88de`), `P0.5` Closure & Full `13 P1 + 6 P2` UI-FIX (`26c2faa4`) | Enforce paid status before Discord code decryption, split hold release into 2 `UPDATE`s preserving DM fallback, lock `boundSellerId` & `admin_locked`; keep Storefront `z-index` ladder (`65 < 68 < 70`), override `html.light header` on dark shells, keep compact `LanguageSelector` `whitespace-nowrap shrink-0`, and never synthesize retired `/game_icons/<slug>.webp` fallbacks. |
 | **`ISSUE-438`** | Universal QR `v1.2` Security Hardening & 3 UI Fixes (`6428232d`, Entry 612) | Enforce strict webhook order (`ALREADY_PAID`/`CANCELLED` -> `MISSING_WEBHOOK_CURRENCY` -> `CURRENCY_MISMATCH` -> `GATEWAY_MISMATCH` -> `isLate` -> `UNDERPAID` -> `SETTLED`) without violating `0108` `CHECK`; enforce UTF-8 `65,536 B` cap & sanitized `500`; validate Thai slip currency/timestamps before burning `transRef`; keep `SPEC_LABEL_I18N_MAP` slash-free and clamp SVG chart Bezier control points. |
+| **`ISSUE-439`** | Blank Unconfigured Shop Policies (`0110`), Mobile `My Store`, AI Hero Copy & Platform Features Page (`d3cacf96`, Entry 613) | Keep blank `warranty_policy`/`refund_policy`/`payment_guarantee_policy` empty (`""`, zero synthetic defaults) and preserve legacy locale keys; place new UI keys in `src/locales/packs/`, keep copy buttons non-`disabled` with external `<span role="status">` + `legacyCopy`, keep self-contained AI prompt with real MCP headers, and set `wordBreak: 'normal'` on prose `<pre className="font-mono">` blocks on Mobile. |
 
 ---
 

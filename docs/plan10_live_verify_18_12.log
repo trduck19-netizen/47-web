@@ -1,0 +1,45 @@
+PLAN-10 POST-DEPLOY LIVE VERIFICATION & HEADLESS CHROMIUM CDP VISUAL QA LOG
+VERIFIED_AT_UTC=2026-12-18T05:17:44.570Z
+DEPLOYED_SHA=110a016c
+CI_RUN_ID=50229891660
+CI_RUN_URL=https://github.com/trduck19-netizen/47-web/actions/runs/50229891660
+CI_CONCLUSION=success
+CI_SHOP_PREVIEW_URL=https://b8f32ba2.universal-mall-shop.pages.dev
+CI_ADMIN_PREVIEW_URL=https://f04e5269.admin-universal-mall.pages.dev
+CI_GUIDE_PREVIEW_URL=https://746b187b.guide-universal-mall.pages.dev
+D1_SCHEMA_MIGRATIONS=115
+D1_MIGRATE_VERIFY_EXIT=0
+VERIFY_PAGES_RELEASE_EXIT=0
+SHOP_X_BUILD_ID=110a016c
+ADMIN_X_BUILD_ID=110a016c
+GUIDE_X_BUILD_ID=110a016c
+
+[1] LIVE HTTP / REDIRECT / AI ENDPOINTS / CONTENT-NEGOTIATION / SITEMAP PROBES
+GUIDE_HTML_SSR={"routes":{"/":{"status":200,"buildId":"110a016c","htmlLang":"en","canonical":"https://guide-universal-mall.pages.dev/","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/vi/":{"status":200,"buildId":"110a016c","htmlLang":"vi","canonical":"https://guide-universal-mall.pages.dev/vi/","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/zh/":{"status":200,"buildId":"110a016c","htmlLang":"zh","canonical":"https://guide-universal-mall.pages.dev/zh/","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/th/":{"status":200,"buildId":"110a016c","htmlLang":"th","canonical":"https://guide-universal-mall.pages.dev/th/","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/lo/":{"status":200,"buildId":"110a016c","htmlLang":"lo","canonical":"https://guide-universal-mall.pages.dev/lo/","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/ru/":{"status":200,"buildId":"110a016c","htmlLang":"ru","canonical":"https://guide-universal-mall.pages.dev/ru/","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/ai":{"status":200,"buildId":"110a016c","htmlLang":"en","canonical":"https://guide-universal-mall.pages.dev/ai","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/guide/global-checkout-payments":{"status":200,"buildId":"110a016c","htmlLang":"en","canonical":"https://guide-universal-mall.pages.dev/guide/global-checkout-payments","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true},"/vi/huong-dan/ai-buyer-mcp-cookbook":{"status":200,"buildId":"110a016c","htmlLang":"vi","canonical":"https://guide-universal-mall.pages.dev/vi/huong-dan/ai-buyer-mcp-cookbook","hreflangsCount":7,"cspCount":1,"xfo":"DENY","ok":true}},"pass":true}
+GUIDE_REDIRECTS={"huongDan":{"status":301,"location":"https://guide-universal-mall.pages.dev/vi/huong-dan","vary":"Accept","ok":true},"admin":{"status":302,"location":"https://admin-universal-mall.pages.dev/admin","ok":true},"pass":true}
+GUIDE_AI_ENDPOINTS={"endpoints":{"/ai.md":{"status":200,"ct":"text/markdown; charset=utf-8","acao":"*","bytes":7599,"buildId":"110a016c","ok":true},"/ai/buyer-mcp.md":{"status":200,"ct":"text/markdown; charset=utf-8","acao":"*","bytes":12335,"buildId":"110a016c","ok":true},"/ai/seller-mcp.md":{"status":200,"ct":"text/markdown; charset=utf-8","acao":"*","bytes":15069,"buildId":"110a016c","ok":true},"/ai/playbook.json":{"status":200,"ct":"application/json; charset=utf-8","acao":"*","bytes":25983,"buildId":"110a016c","ok":true},"/llms.txt":{"status":200,"ct":"text/markdown; charset=utf-8","acao":"*","bytes":8182,"buildId":"110a016c","ok":true},"/.well-known/ucp":{"status":200,"ct":"application/json; charset=utf-8","acao":"*","bytes":2852,"buildId":"110a016c","ok":true}},"pass":true}
+GUIDE_CONTENT_NEGOTIATION_AND_ERRORS={"globalCheckoutMd":{"status":200,"ct":"text/markdown; charset=utf-8","vary":"Accept","hasCanonical":true,"hasPortalLink":true,"ok":true},"directGatewaysMd":{"status":200,"ct":"text/markdown; charset=utf-8","vary":"Accept","hasSellerSepay":true,"ok":true},"badEncoding":{"mdStatus":400,"htmlStatus":400,"ok":true},"unknownSlug":{"mdStatus":404,"htmlStatus":200,"htmlRobots":"noindex, follow","ok":true},"pass":true}
+GUIDE_ROBOTS_AND_SITEMAP={"robotsStatus":200,"robotsOk":true,"sitemapStatus":200,"sitemapLocCount":144,"sitemapOk":true,"pass":true}
+SHOP_CROSS_LINKS={"llmsStatus":200,"llmsHasGuideOrigin":true,"llmsHasAiMd":true,"llmsHasPlaybook":true,"ucpStatus":200,"ucpHasGuideOrigin":true,"ucpHasAiMd":true,"ucpHasPlaybook":true,"pass":true}
+
+[2] REAL HEADLESS CHROMIUM CDP LIVE VISUAL QA (Chrome 158.0.8127.36)
+GUIDE_HOME_EN_1366={"lang":"en","isDark":false,"path":"/","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":232,"navClipped":false,"pass":true}
+GUIDE_HOME_VI_1366_F5={"beforeF5":{"lang":"vi","isDark":false,"path":"/vi/","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":163,"navClipped":false},"afterF5":{"lang":"vi","isDark":false,"path":"/vi/","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":163,"navClipped":false},"pass":true}
+GUIDE_RU_1366_NAVBAR={"lang":"ru","isDark":false,"path":"/ru/","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":157,"navClipped":false,"pass":true}
+GUIDE_ARTICLE_EN_1366={"lang":"en","isDark":false,"path":"/guide/global-checkout-payments","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":232,"navClipped":false,"hasNestedHeader":false,"h1BelowBreadcrumb":true,"prereqBelowH1":true,"pass":true}
+GUIDE_SEARCH_CTRL_K_MCP_ESC={"inputType":"text","inputMode":"search","dialogOpen":true,"queryVal":"MCP","resultsCount":24,"closedOnFirstEsc":true,"pass":true}
+GUIDE_AI_HUB_1366_DARK={"lang":"en","isDark":true,"path":"/ai","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":232,"navClipped":false,"perShopHasUsrKey":true,"perShopHasShopKey":false,"sandboxPresentInitially":true,"sandboxRemovedOnUncheck":true,"sandboxRestoredOnRecheck":true,"beforeCopyLabel":"Copy AI Prompt + Link","afterCopyLabel":"Copied","liveRegionText":"Copied","copyLabelChanged":true,"copiedConfirmed":true,"pass":true}
+GUIDE_ARTICLE_VI_390_DARK_DRAWER={"lang":"vi","isDark":true,"path":"/vi/huong-dan/ai-buyer-mcp-cookbook","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":null,"navClipped":false,"hasNestedHeader":false,"drawerOpened":true,"drawerClosedAfterEsc":true,"pass":true}
+GUIDE_AI_HUB_390_LIGHT={"lang":"en","isDark":false,"path":"/ai","overflowPx":0,"visibleImgs":1,"brokenImgs":0,"navGapPx":null,"navClipped":false,"pass":true}
+DIAGNOSTICS=consoleErrors:0 pageErrors:0 badNetworkResponses:0 logoPngRequests:0
+
+[3] CAPTURED WEBP VISUAL EVIDENCE (<= 350 KB EACH)
+WEBP=docs/visual_evidence/plan10_guide_subdomain/guide_home_en_1366.webp bytes=81306 kb=79.4 withinLimit=true
+WEBP=docs/visual_evidence/plan10_guide_subdomain/guide_home_vi_1366.webp bytes=88528 kb=86.5 withinLimit=true
+WEBP=docs/visual_evidence/plan10_guide_subdomain/guide_article_en_1366.webp bytes=79224 kb=77.4 withinLimit=true
+WEBP=docs/visual_evidence/plan10_guide_subdomain/guide_ai_hub_1366_dark.webp bytes=85702 kb=83.7 withinLimit=true
+WEBP=docs/visual_evidence/plan10_guide_subdomain/guide_article_vi_390_dark.webp bytes=79972 kb=78.1 withinLimit=true
+WEBP=docs/visual_evidence/plan10_guide_subdomain/guide_ai_hub_390_light.webp bytes=81910 kb=80 withinLimit=true
+
+PROBES_FAILED=0
+LIVE_HTTP_AND_CDP_QA_STATUS=PASS
