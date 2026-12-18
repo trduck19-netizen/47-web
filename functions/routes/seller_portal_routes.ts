@@ -302,7 +302,7 @@ export async function handleSellerPortalRoutes(routeCtx: WorkerRouteContext): Pr
   if (matchUserAiKeyId) {
     context.params = { ...(context.params || {}), id: matchUserAiKeyId[1] };
     if (method === 'OPTIONS') return await userAiKeysIdApi.onRequestOptions();
-    if (method === 'PUT') return await userAiKeysIdApi.onRequestPut(ctxAny);
+    if (method === 'PUT' || method === 'PATCH') return await userAiKeysIdApi.onRequestPut(ctxAny);
     if (method === 'DELETE') return await userAiKeysIdApi.onRequestDelete(ctxAny);
     return methodNotAllowedText();
   }

@@ -1569,8 +1569,16 @@
     "testPingOk": "MCP 正常 ({ms}ms)",
     "testPingFailed": "Ping 失败: {reason}",
     "quickCreateToastTitle": "Buyer MCP 已就绪",
-    "quickCreateToastDesc": "已创建 shopping/digital/reviews 密钥（钱包关闭，限 1 台设备）并复制 MCP JSON。",
+    "quickCreateToastDesc": "已使用安全默认权限（profile、shopping、digital、sponsored_read；关闭钱包与敏感权限，限 1 台设备）创建密钥并复制 MCP JSON。",
     "copyMcpJsonBtn": "复制 Buyer MCP JSON",
-    "safePresetBadge": "钱包关闭 · 1 台设备 · shopping / digital / reviews"
+    "safePresetBadge": "安全默认 · 钱包关闭 · 1 台设备 · 4/12 权限",
+    "expandPermissionsBtn": "展开精细权限开关",
+    "expandPermissionsDesc": "实时逐项开启或关闭此密钥的权限（仅限网页会话）。消息、争议、评价和店铺等敏感权限默认关闭，需手动开启。",
+    "resetSafeDefaultBtn": "重置为安全默认 (4/12)",
+    "safeDefaultPresetBtn": "安全默认 (4/12)",
+    "badgeSafe": "安全默认",
+    "badgeSensitive": "敏感自选",
+    "scopeToggleSuccessTitle": "权限已更新",
+    "scopeToggleSuccessDesc": "已将 {name} 更新为 {count}/12 项启用权限。"
   }
 }

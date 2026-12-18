@@ -19,7 +19,7 @@ import {
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With',
 };
 
@@ -335,6 +335,14 @@ export async function onRequestPut(context: {
       JSON.stringify({
         success: true,
         message: 'Personal API key settings updated successfully!',
+        scopes: (() => {
+          try {
+            const parsed = JSON.parse(newScopes);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        })(),
         wallet_permissions: nextWallet,
         daily_spend_limit: newDailySpendLimit,
         daily_withdraw_limit: newDailyWithdrawLimit,
@@ -346,6 +354,12 @@ export async function onRequestPut(context: {
     return new Response(JSON.stringify({ success: false, error: String(err?.message || err) }), { status: 500, headers: CORS_HEADERS });
   }
 }
+
+/**
+ * PATCH /api/user/ai-keys/:id
+ * Partial live update (e.g., granular scope toggle switches from web session)
+ */
+export const onRequestPatch = onRequestPut;
 
 /**
  * DELETE /api/user/ai-keys/:id

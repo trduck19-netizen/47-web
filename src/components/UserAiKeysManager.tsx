@@ -18,6 +18,9 @@ import {
   Activity,
   Lock,
   Zap,
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useBrand } from '../context/BrandContext';
@@ -134,7 +137,8 @@ interface ConnectedDevice {
   is_blocked: number;
 }
 
-const BUYER_MCP_QUICK_SCOPES = ['shopping', 'digital', 'reviews'] as const;
+const BUYER_MCP_QUICK_SCOPES = ['profile', 'shopping', 'digital', 'sponsored_read'] as const;
+const BUYER_SAFE_DEFAULT_SCOPE_SET = new Set<string>(BUYER_MCP_QUICK_SCOPES);
 
 function generateUniqueBuyerDeviceId(): string {
   try {
@@ -191,6 +195,8 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
   const [copiedBuyerMcpJson, setCopiedBuyerMcpJson] = useState(false);
   const [isPingingBuyerMcp, setIsPingingBuyerMcp] = useState(false);
   const [buyerPingStatus, setBuyerPingStatus] = useState<{ ok: boolean; latencyMs?: number; error?: string } | null>(null);
+  const [expandedScopesByKey, setExpandedScopesByKey] = useState<Record<string, boolean>>({});
+  const [togglingScopeKey, setTogglingScopeKey] = useState<Record<string, boolean>>({});
 
   // In-app confirm modal (Top-Layer dialog)
   const [confirmState, setConfirmState] = useState<{
@@ -246,6 +252,8 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
         setKeys(
           data.keys.map((k: any) => ({
             ...k,
+            is_active: Boolean(k.is_active),
+            scopes: Array.isArray(k.scopes) ? k.scopes : [],
             wallet_permissions: normalizeWalletPerms(k.wallet_permissions),
           }))
         );
@@ -444,12 +452,58 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
     setFormName(t('aiApiKeys.defaultKeyName'));
     setFormExpiresAt('');
     setFormMaxDevices(1);
-    setFormScopes([...ALL_12_SCOPES]);
+    setFormScopes([...BUYER_MCP_QUICK_SCOPES]);
     setFormWalletPerms({ ...DEFAULT_WALLET_PERMS });
     setFormDailySpendLimit(0);
     setFormDailyWithdrawLimit(0);
     resetStepUpInputs();
     setShowCreateModal(true);
+  };
+
+  const handlePatchKeyScopes = async (key: UserAiKey, nextScopes: string[]) => {
+    const busyKey = key.id;
+    if (togglingScopeKey[busyKey]) return;
+    setTogglingScopeKey((prev) => ({ ...prev, [busyKey]: true }));
+    const prevScopes = Array.isArray(key.scopes) ? key.scopes : [];
+    setKeys((prev) => prev.map((item) => (item.id === key.id ? { ...item, scopes: nextScopes } : item)));
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`/api/user/ai-keys/${key.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ scopes: nextScopes }),
+      });
+      const data: any = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        const canonicalScopes = Array.isArray(data.scopes) ? data.scopes : nextScopes;
+        setKeys((prev) => prev.map((item) => (item.id === key.id ? { ...item, scopes: canonicalScopes } : item)));
+        onShowToast(
+          t('buyerMcpExt.scopeToggleSuccessTitle'),
+          t('buyerMcpExt.scopeToggleSuccessDesc', { name: key.name, count: canonicalScopes.length }),
+          'success'
+        );
+      } else {
+        setKeys((prev) => prev.map((item) => (item.id === key.id ? { ...item, scopes: prevScopes } : item)));
+        onShowToast(t('aiApiKeys.toastError'), data.error || t('aiApiKeys.updateFailed'), 'error');
+      }
+    } catch (e: any) {
+      setKeys((prev) => prev.map((item) => (item.id === key.id ? { ...item, scopes: prevScopes } : item)));
+      onShowToast(t('aiApiKeys.toastNetworkError'), String(e?.message || e), 'error');
+    } finally {
+      setTogglingScopeKey((prev) => ({ ...prev, [busyKey]: false }));
+    }
+  };
+
+  const handleToggleSingleKeyScope = (key: UserAiKey, scopeId: string) => {
+    if (togglingScopeKey[key.id]) return;
+    const current = Array.isArray(key.scopes) ? key.scopes : [];
+    const nextScopes = current.includes(scopeId)
+      ? current.filter((s) => s !== scopeId)
+      : [...current, scopeId];
+    void handlePatchKeyScopes(key, nextScopes);
   };
 
   const handleOpenEdit = (key: UserAiKey, preEnablePayment = false) => {
@@ -815,8 +869,8 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
     { id: 'seller', label: t('aiApiKeys.scopeSeller') },
   ];
 
-  const activeKeysList = keys.filter((k) => k.is_active);
-  const revokedKeysList = keys.filter((k) => !k.is_active);
+  const activeKeysList = keys.filter((k) => Boolean(k.is_active));
+  const revokedKeysList = keys.filter((k) => !Boolean(k.is_active));
 
   return (
     <div className="space-y-4">
@@ -1068,15 +1122,18 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
           </div>
         ) : (
           (activeTab === 'active' ? activeKeysList : revokedKeysList).map((key) => {
+            const isKeyActive = Boolean(key.is_active);
             const isExpired = Boolean(key.expires_at && new Date(key.expires_at).getTime() < Date.now());
             const paymentOn = Boolean(key.wallet_permissions?.payment_enabled);
             const autoApproveOn = Boolean(key.wallet_permissions?.auto_approve_pay);
+            const keyScopes = Array.isArray(key.scopes) ? key.scopes : [];
+            const isScopesExpanded = Boolean(expandedScopesByKey[key.id]);
 
             return (
               <div
                 key={key.id}
                 className={`p-4 rounded-xl border transition-all ${
-                  !key.is_active
+                  !isKeyActive
                     ? 'bg-slate-100/70 dark:bg-slate-950/40 border-slate-200 dark:border-slate-900 opacity-70'
                     : isExpired
                     ? 'bg-amber-50/70 dark:bg-amber-950/15 border-amber-300 dark:border-amber-500/30'
@@ -1087,7 +1144,7 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-slate-900 dark:text-white text-sm truncate">{key.name}</span>
-                      {key.is_active && !isExpired ? (
+                      {isKeyActive && !isExpired ? (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-300/60 dark:border-emerald-500/20">
                           {t('aiApiKeys.statusActive')}
                         </span>
@@ -1257,9 +1314,115 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
                   )}
 
                   <span className="ml-auto text-slate-500 dark:text-slate-400">
-                    {t('aiApiKeys.scopesSelectedCount', { count: key.scopes?.length || 0 })}
+                    {t('aiApiKeys.scopesSelectedCount', { count: keyScopes.length })}
                   </span>
                 </div>
+
+                {/* Expandable Granular 12-Scope Permission Toggles (Web Session PATCH) */}
+                {isKeyActive && !isExpired && (
+                  <div className="mt-3 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        data-testid={`buyer-key-expand-scopes-${key.id}`}
+                        aria-expanded={isScopesExpanded}
+                        onClick={() =>
+                          setExpandedScopesByKey((prev) => ({ ...prev, [key.id]: !Boolean(prev[key.id]) }))
+                        }
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800/80 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                        <span>{t('buyerMcpExt.expandPermissionsBtn')}</span>
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                          {keyScopes.length}/12
+                        </span>
+                        {isScopesExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                      </button>
+
+                      {isScopesExpanded && (
+                        <button
+                          type="button"
+                          disabled={Boolean(togglingScopeKey[key.id])}
+                          onClick={() => handlePatchKeyScopes(key, [...BUYER_MCP_QUICK_SCOPES])}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {t('buyerMcpExt.resetSafeDefaultBtn')}
+                        </button>
+                      )}
+                    </div>
+
+                    {isScopesExpanded && (
+                      <div
+                        data-testid={`buyer-key-scopes-panel-${key.id}`}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-2.5"
+                      >
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                          {t('buyerMcpExt.expandPermissionsDesc')}
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {scopeOptions.map((sc) => {
+                            const isOn = keyScopes.includes(sc.id);
+                            const isSafe = BUYER_SAFE_DEFAULT_SCOPE_SET.has(sc.id);
+                            const isBusy = Boolean(togglingScopeKey[key.id]);
+                            return (
+                              <div
+                                key={sc.id}
+                                className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+                              >
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono text-[11px] font-bold text-slate-900 dark:text-white break-all">
+                                      {sc.id}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                        isSafe
+                                          ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+                                          : 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30'
+                                      }`}
+                                    >
+                                      {isSafe ? t('buyerMcpExt.badgeSafe') : t('buyerMcpExt.badgeSensitive')}
+                                    </span>
+                                  </div>
+                                  <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug">
+                                    {sc.label}
+                                  </p>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={isOn}
+                                  aria-label={`${sc.id} ${sc.label}`}
+                                  data-testid={`buyer-scope-toggle-${key.id}-${sc.id}`}
+                                  disabled={isBusy}
+                                  onClick={() => handleToggleSingleKeyScope(key, sc.id)}
+                                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                                    isOn
+                                      ? isSafe
+                                        ? 'bg-emerald-500'
+                                        : 'bg-indigo-600'
+                                      : 'bg-slate-300 dark:bg-slate-700'
+                                  }`}
+                                >
+                                  <span
+                                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                                      isOn ? 'translate-x-6' : 'translate-x-1'
+                                    }`}
+                                  />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })
@@ -1346,7 +1509,14 @@ export const UserAiKeysManager: React.FC<UserAiKeysManagerProps> = ({
               <span className="font-bold text-slate-900 dark:text-slate-100">
                 {t('aiApiKeys.scopesTitle')} ({formScopes.length}/12)
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setFormScopes([...BUYER_MCP_QUICK_SCOPES])}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold cursor-pointer"
+                >
+                  {t('buyerMcpExt.safeDefaultPresetBtn')}
+                </button>
                 <button
                   type="button"
                   onClick={() => setFormScopes([...ALL_12_SCOPES])}

@@ -1569,8 +1569,16 @@
     "testPingOk": "MCP ปกติ ({ms}ms)",
     "testPingFailed": "Ping ล้มเหลว: {reason}",
     "quickCreateToastTitle": "Buyer MCP พร้อมใช้งาน",
-    "quickCreateToastDesc": "สร้างคีย์สิทธิ์ shopping, digital, reviews (ปิดกระเป๋า, 1 อุปกรณ์) และคัดลอก MCP JSON แล้ว",
+    "quickCreateToastDesc": "สร้างคีย์ค่าเริ่มต้นปลอดภัย (profile, shopping, digital, sponsored_read; ปิดกระเป๋าและสิทธิ์ละเอียดอ่อน, 1 อุปกรณ์) และคัดลอก MCP JSON แล้ว",
     "copyMcpJsonBtn": "คัดลอก Buyer MCP JSON",
-    "safePresetBadge": "ปิดกระเป๋า · 1 อุปกรณ์ · shopping / digital / reviews"
+    "safePresetBadge": "ค่าเริ่มต้นปลอดภัย · ปิดกระเป๋า · 1 อุปกรณ์ · 4/12 สิทธิ์",
+    "expandPermissionsBtn": "ขยายสิทธิ์แบบละเอียด",
+    "expandPermissionsDesc": "เปิดหรือปิดสิทธิ์แต่ละรายการแบบเรียลไทม์สำหรับคีย์นี้ (เฉพาะเซสชันเว็บ) สิทธิ์ละเอียดอ่อน เช่น ข้อความ ข้อพิพาท รีวิว และร้านค้า จะปิดอยู่จนกว่าคุณจะเปิดเอง",
+    "resetSafeDefaultBtn": "รีเซ็ตเป็นค่าเริ่มต้นปลอดภัย (4/12)",
+    "safeDefaultPresetBtn": "ค่าเริ่มต้นปลอดภัย (4/12)",
+    "badgeSafe": "ปลอดภัย",
+    "badgeSensitive": "ละเอียดอ่อน",
+    "scopeToggleSuccessTitle": "อัปเดตสิทธิ์แล้ว",
+    "scopeToggleSuccessDesc": "อัปเดต {name} เป็น {count}/12 สิทธิ์ที่เปิดใช้งานแล้ว"
   }
 }

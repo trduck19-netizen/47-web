@@ -1569,8 +1569,16 @@
     "testPingOk": "MCP OK ({ms}ms)",
     "testPingFailed": "Ping lỗi: {reason}",
     "quickCreateToastTitle": "Buyer MCP đã sẵn sàng",
-    "quickCreateToastDesc": "Đã tạo khóa quyền shopping, digital, reviews (TẮT ví, tối đa 1 thiết bị) và sao chép JSON MCP.",
+    "quickCreateToastDesc": "Đã tạo khóa cấu hình An toàn mặc định (profile, shopping, digital, sponsored_read; TẮT ví & quyền nhạy cảm, tối đa 1 thiết bị) và sao chép JSON MCP.",
     "copyMcpJsonBtn": "Chép Buyer MCP JSON",
-    "safePresetBadge": "Ví TẮT · 1 Thiết bị · shopping / digital / reviews"
+    "safePresetBadge": "An toàn mặc định · Ví TẮT · 1 Thiết bị · 4/12 Quyền",
+    "expandPermissionsBtn": "Mở rộng quyền chi tiết",
+    "expandPermissionsDesc": "Bật hoặc tắt trực tiếp từng quyền cho khóa này (chỉ phiên Web). Các quyền nhạy cảm như tin nhắn, khiếu nại, đánh giá và quản lý shop luôn TẮT cho tới khi bạn chủ động bật.",
+    "resetSafeDefaultBtn": "Đặt lại An toàn mặc định (4/12)",
+    "safeDefaultPresetBtn": "An toàn mặc định (4/12)",
+    "badgeSafe": "An toàn",
+    "badgeSensitive": "Nhạy cảm (Tự chọn)",
+    "scopeToggleSuccessTitle": "Đã cập nhật quyền",
+    "scopeToggleSuccessDesc": "Đã cập nhật {name} còn {count}/12 quyền đang bật."
   }
 }

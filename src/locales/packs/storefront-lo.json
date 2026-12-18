@@ -1569,8 +1569,16 @@
     "testPingOk": "MCP ປົກກະຕິ ({ms}ms)",
     "testPingFailed": "Ping ລົ້ມເຫລວ: {reason}",
     "quickCreateToastTitle": "Buyer MCP ພ້ອມໃຊ້ງານ",
-    "quickCreateToastDesc": "ສ້າງຄີສິດ shopping, digital, reviews (ປິດກະເປົາ, 1 ອຸປະກອນ) ແລະສໍາເນົາ MCP JSON ແລ້ວ.",
+    "quickCreateToastDesc": "ສ້າງຄີຄ່າເລີ່ມຕົ້ນປອດໄພ (profile, shopping, digital, sponsored_read; ປິດກະເປົາ ແລະ ສິດລະອຽດອ່ອນ, 1 ອຸປະກອນ) ແລະສໍາເນົາ MCP JSON ແລ້ວ.",
     "copyMcpJsonBtn": "ສໍາເນົາ Buyer MCP JSON",
-    "safePresetBadge": "ປິດກະເປົາ · 1 ອຸປະກອນ · shopping / digital / reviews"
+    "safePresetBadge": "ປອດໄພເລີ່ມຕົ້ນ · ປິດກະເປົາ · 1 ອຸປະກອນ · 4/12 ສິດ",
+    "expandPermissionsBtn": "ຂະຫຍາຍສິດລະອຽດ",
+    "expandPermissionsDesc": "ເປີດ ຫຼື ປິດແຕ່ລະສິດແບບສົດສໍາລັບຄີນີ້ (ສະເພາະເຊດຊັນເວັບ). ສິດລະອຽດອ່ອນເຊັ່ນ ຂໍ້ຄວາມ, ຂໍ້ຂັດແຍ້ງ, ຣີວິວ ແລະ ຮ້ານຄ້າຈະປິດຢູ່ຈົນກວ່າທ່ານຈະເປີດເອງ.",
+    "resetSafeDefaultBtn": "ຕັ້ງຄ່າປອດໄພເລີ່ມຕົ້ນ (4/12)",
+    "safeDefaultPresetBtn": "ປອດໄພເລີ່ມຕົ້ນ (4/12)",
+    "badgeSafe": "ປອດໄພ",
+    "badgeSensitive": "ລະອຽດອ່ອນ",
+    "scopeToggleSuccessTitle": "ອັບເດດສິດແລ້ວ",
+    "scopeToggleSuccessDesc": "ອັບເດດ {name} ເປັນ {count}/12 ສິດທີ່ເປີດໃຊ້ງານແລ້ວ."
   }
 }

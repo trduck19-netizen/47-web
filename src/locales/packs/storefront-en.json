@@ -1569,8 +1569,16 @@
     "testPingOk": "MCP OK ({ms}ms)",
     "testPingFailed": "Ping failed: {reason}",
     "quickCreateToastTitle": "Buyer MCP Ready",
-    "quickCreateToastDesc": "Key created with shopping, digital, and reviews scopes (wallet OFF, max 1 device) and MCP JSON copied.",
+    "quickCreateToastDesc": "Key created with Safe Default scopes (profile, shopping, digital, sponsored_read; wallet & sensitive scopes OFF, max 1 device) and MCP JSON copied.",
     "copyMcpJsonBtn": "Copy Buyer MCP JSON",
-    "safePresetBadge": "Wallet OFF · 1 Device · shopping / digital / reviews"
+    "safePresetBadge": "Safe Default · Wallet OFF · 1 Device · 4/12 Scopes",
+    "expandPermissionsBtn": "Expand Granular Permissions",
+    "expandPermissionsDesc": "Flip individual permissions ON or OFF live for this key (Web session only). Sensitive scopes like messages, disputes, reviews, and seller stay OFF until you explicitly enable them.",
+    "resetSafeDefaultBtn": "Reset to Safe Default (4/12)",
+    "safeDefaultPresetBtn": "Safe Default (4/12)",
+    "badgeSafe": "Safe Default",
+    "badgeSensitive": "Sensitive Opt-In",
+    "scopeToggleSuccessTitle": "Permissions Updated",
+    "scopeToggleSuccessDesc": "Updated {name} to {count}/12 active permission scopes."
   }
 }

@@ -1569,8 +1569,16 @@
     "testPingOk": "MCP OK ({ms}ms)",
     "testPingFailed": "Ошибка Ping: {reason}",
     "quickCreateToastTitle": "Buyer MCP готов",
-    "quickCreateToastDesc": "Ключ создан с правами shopping, digital, reviews (кошелек выкл, 1 устр-во), MCP JSON скопирован.",
+    "quickCreateToastDesc": "Ключ создан с безопасным пресетом (profile, shopping, digital, sponsored_read; кошелек и чувствительные права выкл., 1 устр-во), MCP JSON скопирован.",
     "copyMcpJsonBtn": "Скопировать Buyer MCP JSON",
-    "safePresetBadge": "Кошелек выкл · 1 устр-во · shopping / digital / reviews"
+    "safePresetBadge": "Безопасный пресет · Кошелек выкл · 1 устр-во · 4/12 прав",
+    "expandPermissionsBtn": "Расширенные права доступа",
+    "expandPermissionsDesc": "Включайте и отключайте отдельные права для этого ключа в реальном времени (только веб-сессия). Чувствительные права (сообщения, споры, отзывы, магазин) отключены по умолчанию.",
+    "resetSafeDefaultBtn": "Сбросить к безопасному (4/12)",
+    "safeDefaultPresetBtn": "Безопасный (4/12)",
+    "badgeSafe": "Безопасно",
+    "badgeSensitive": "Чувствительно",
+    "scopeToggleSuccessTitle": "Права обновлены",
+    "scopeToggleSuccessDesc": "Для {name} активно {count}/12 прав доступа."
   }
 }

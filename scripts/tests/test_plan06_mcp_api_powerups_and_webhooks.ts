@@ -681,16 +681,16 @@ async function main() {
     }
   });
 
-  await runCheck('T4: Buyer MCP exact 16 visible tools (+3 hidden callable aliases, NO send_message_to_shop), orders, R2 download, atomic escrow release (P0 #2), rate_order & vouchers', async () => {
+  await runCheck('T4: Buyer MCP exact 22 visible tools (+3 hidden callable aliases, NO send_message_to_shop), orders, R2 download, atomic escrow release (P0 #2), rate_order & vouchers', async () => {
     const fx = await seedFixture();
     try {
-      assert.equal(BUYER_MCP_VISIBLE_TOOLS.length, 16);
+      assert.equal(BUYER_MCP_VISIBLE_TOOLS.length, 22);
       assert.equal(BUYER_MCP_HIDDEN_ALIAS_NAMES.length, 3);
       assert.equal(BUYER_MCP_PROMPTS.length, 3);
 
       const listRes: any = await (await callBuyerMcp(fx.env, fx.rawBuyerFullKey, { jsonrpc: '2.0', id: 30, method: 'tools/list' })).json();
       const visibleNames: string[] = listRes.result.tools.map((t: any) => t.name);
-      assert.equal(visibleNames.length, 16);
+      assert.equal(visibleNames.length, 22);
       assert.equal(visibleNames.includes('send_message_to_shop'), false, 'STRICTLY NO send_message_to_shop');
       for (const alias of BUYER_MCP_HIDDEN_ALIAS_NAMES) {
         assert.equal(visibleNames.includes(alias), false, `Alias ${alias} must be hidden from tools/list`);
@@ -1200,7 +1200,7 @@ async function main() {
     const buyerUi = readRepo('src/components/UserAiKeysManager.tsx');
     assert.ok(buyerUi.includes('data-testid="buyer-quick-create-copy-mcp-btn"'));
     assert.ok(buyerUi.includes('data-testid="buyer-mcp-test-ping-btn"'));
-    assert.ok(buyerUi.includes("['shopping', 'digital', 'reviews']"));
+    assert.ok(buyerUi.includes("['profile', 'shopping', 'digital', 'sponsored_read']"));
     assert.ok(buyerUi.includes('crypto.getRandomValues'));
     assert.ok(buyerUi.includes('flex flex-col sm:flex-row sm:items-center gap-2 pt-1'));
     assert.equal(/localStorage\.setItem\([^)]*rawKey|sessionStorage\.setItem\([^)]*rawKey/i.test(buyerUi), false);

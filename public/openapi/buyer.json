@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Universal Mall Buyer API & MCP Specification",
-    "version": "1.2.0",
-    "summary": "Buyer catalog discovery, non-custodial checkout, order tracking, R2 digital downloads, escrow confirmation, and MCP 2025-03-26 JSON-RPC 2.0 server.",
-    "description": "Authenticated Personal User AI API Key (wcg_ai_usr_*) or interactive Member session endpoints. Wallet permissions remain OFF by default and require explicit Web step-up authorization."
+    "version": "1.3.0",
+    "summary": "Buyer catalog discovery (22 FX / payment_country), non-custodial direct checkout (VietQR, Universal QR, MoMo, Crypto, Alipay, X402), 2-tier vouchers, order & vault access, R2 digital downloads, escrow confirmation, bounties, messaging, and MCP 2025-03-26 JSON-RPC 2.0 server (22 visible tools, 4 resources, 3 prompts).",
+    "description": "Authenticated Personal User AI API Key (wcg_ai_usr_*) or interactive Member session endpoints. 1-Tap keys default to Safe Default scopes (profile, shopping, digital, sponsored_read); wallet permissions and sensitive scopes (messages, disputes, reviews, addresses_wishlist, rewards, peer_market, notifications, seller) stay OFF by default and can be toggled individually from the web portal via PATCH /api/user/ai-keys/{id}."
   },
   "servers": [
     {
@@ -42,6 +42,8 @@
               "tools/call",
               "prompts/list",
               "prompts/get",
+              "resources/list",
+              "resources/read",
               "notifications/initialized"
             ]
           },
@@ -64,15 +66,96 @@
             }
           }
         }
+      },
+      "SearchProductsArgs": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string" },
+          "category": { "type": "string" },
+          "seller_slug": { "type": "string" },
+          "mcp_only": { "type": "boolean" },
+          "payment_country": {
+            "type": "string",
+            "description": "ISO active payment country filter (VN, US, TH, EU, GLOBAL, etc.) resolved via payeeSellerId live gateways."
+          },
+          "min_price": { "type": "number", "minimum": 0 },
+          "max_price": { "type": "number", "minimum": 0 },
+          "fulfillment_mode": {
+            "type": "string",
+            "enum": ["AUTO_VAULT", "R2_FILE", "REMOTE_MCP", "MANUAL_SERVICE", "SHIPPING", "EXTERNAL_LINK", "WEBHOOK"]
+          },
+          "sort": { "type": "string", "enum": ["newest", "price_asc", "price_desc", "best_selling"] },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "offset": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "CreateDirectOrderArgs": {
+        "type": "object",
+        "required": ["product_id"],
+        "properties": {
+          "product_id": { "type": "string" },
+          "quantity": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "variant_index": { "type": "integer", "minimum": 0 },
+          "variant_label": { "type": "string" },
+          "seller_voucher_code": { "type": "string" },
+          "platform_voucher_code": { "type": "string" },
+          "payment_gateway": {
+            "type": "string",
+            "enum": ["AUTO", "SEPAY", "UNIVERSAL_QR", "MOMO", "CRYPTO", "ALIPAY", "X402"],
+            "description": "Direct gateway preference. AUTO selects DIRECT_UNIVERSAL_QR (EMVCo/QR link/P47 reference/FX minor units) when a shop uses Universal QR without SePay."
+          },
+          "qr_gateway_id": { "type": "string" },
+          "provider_code": { "type": "string" },
+          "max_total_core": { "type": "number", "minimum": 0 },
+          "rfq_quote_token": { "type": "string" },
+          "buyer_note": { "type": "string" },
+          "shipping_address": { "type": "string" }
+        }
       }
     }
+  },
+  "x-mcp-buyer-catalog": {
+    "protocol_version": "2025-03-26",
+    "visible_tool_count": 22,
+    "hidden_callable_aliases": ["search_digital_goods", "get_product_details", "check_seller_trust"],
+    "safe_default_scopes": ["profile", "shopping", "digital", "sponsored_read"],
+    "resources": [
+      "mall://catalog/categories",
+      "mall://guides/ai-quickstart",
+      "mall://policies/terms-v3",
+      "mall://ucp/manifest"
+    ],
+    "tools": [
+      "search_products",
+      "get_product_detail",
+      "get_store_info",
+      "submit_buy_intent",
+      "create_direct_order",
+      "get_order_status",
+      "get_vault_item",
+      "report_order",
+      "request_product_trial",
+      "list_digital_bundles",
+      "create_bundle_direct_order",
+      "list_my_orders",
+      "get_order_download_link",
+      "confirm_order_received",
+      "rate_order",
+      "list_available_vouchers",
+      "manage_cart_addresses_wishlist",
+      "bounty_board",
+      "compare_and_watch_deals",
+      "shipping_and_disputes",
+      "customer_messages",
+      "member_hub_and_policies"
+    ]
   },
   "paths": {
     "/api/mcp/buyer": {
       "post": {
         "operationId": "buyerMcpJsonRpc",
-        "summary": "Buyer MCP 2025-03-26 JSON-RPC 2.0 endpoint (16 visible tools, 3 prompts)",
-        "description": "Exposes 16 buyer tools covering product search, store trust inspection, Auto-RFQ, non-custodial direct orders, bundles, trials, order history, R2 signed download links, atomic 168h escrow receipt confirmation, ratings, and available vouchers. Legacy alias names remain callable in tools/call.",
+        "summary": "Buyer MCP 2025-03-26 JSON-RPC 2.0 endpoint (22 visible tools with annotations, 4 resources, 3 prompts)",
+        "description": "Exposes 22 annotated buyer tools covering catalog search (with payment_country/price/fulfillment/sort filters), store trust inspection, Auto-RFQ, non-custodial direct orders (variants, 2-tier vouchers, VietQR & Universal QR intents), bundles with full payment_instructions, trials, order history, vault items (with R2 download hints and Remote MCP lease info), R2 signed download links, atomic 168h escrow confirmation, ratings, vouchers, cart/addresses/wishlist, bounties, offer comparison & price watches, shipping & disputes/IP reports, rate-limited customer messaging (opt-in messages scope), and member hub/policies/guides. Legacy alias names remain callable in tools/call.",
         "security": [{ "UserAiApiKey": [] }, { "BearerSession": [] }],
         "parameters": [
           {
@@ -127,7 +210,7 @@
     "/api/mcp/stores/{slug}": {
       "post": {
         "operationId": "storeScopedBuyerMcpJsonRpc",
-        "summary": "Per-shop isolated Buyer MCP endpoint",
+        "summary": "Per-shop isolated Buyer MCP endpoint (22 tools + 4 resources)",
         "security": [{ "UserAiApiKey": [] }, { "BearerSession": [] }],
         "parameters": [
           {
@@ -167,6 +250,25 @@
         }
       }
     },
+    "/api/user/ai-keys/{id}": {
+      "patch": {
+        "operationId": "patchUserAiKeyScopes",
+        "summary": "Toggle granular 12-scope permissions on an active Personal User AI Key (interactive Web session only)",
+        "security": [{ "BearerSession": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Updated key scopes and settings" },
+          "403": { "description": "Forbidden for API key self-management or missing step-up auth" }
+        }
+      }
+    },
     "/api/orders/{id}/confirm-received": {
       "post": {
         "operationId": "confirmOrderReceivedRest",
@@ -202,7 +304,7 @@
     "/.well-known/ucp": {
       "get": {
         "operationId": "getUcpManifest",
-        "summary": "Universal Commerce Protocol discovery manifest",
+        "summary": "Universal Commerce Protocol discovery manifest (22 FX currencies)",
         "responses": { "200": { "description": "UCP JSON manifest" } }
       }
     }
