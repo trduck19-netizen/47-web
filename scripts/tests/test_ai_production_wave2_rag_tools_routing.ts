@@ -1483,16 +1483,24 @@ async function run() {
     true
   );
 
-  // Worker Router Wiring Guard: Verify `/api/admin/ai/knowledge` is mounted in `functions/_worker.ts` for OPTIONS/GET/POST/PUT/DELETE
+  // Worker Router Wiring Guard: Verify `/api/admin/ai/knowledge` is mounted via `functions/_worker.ts` -> `functions/routes/admin_core_routes.ts` for OPTIONS/GET/POST/PUT/DELETE
   const workerSrc = fs.readFileSync(path.join(process.cwd(), 'functions', '_worker.ts'), 'utf8');
+  const adminCoreRoutesSrc = fs.readFileSync(
+    path.join(process.cwd(), 'functions', 'routes', 'admin_core_routes.ts'),
+    'utf8'
+  );
+  const combinedAdminRouterSrc = `${workerSrc}\n${adminCoreRoutesSrc}`;
   check(
     'Router Wiring Guard: functions/_worker.ts mounts /api/admin/ai/knowledge with OPTIONS/GET/POST/PUT/DELETE',
-    workerSrc.includes("import * as adminAiKnowledgeApi from './api/admin/ai/knowledge'") &&
-      workerSrc.includes("pathname === '/api/admin/ai/knowledge'") &&
-      workerSrc.includes('adminAiKnowledgeApi.onRequestGet') &&
-      workerSrc.includes('adminAiKnowledgeApi.onRequestPost') &&
-      workerSrc.includes('adminAiKnowledgeApi.onRequestPut') &&
-      workerSrc.includes('adminAiKnowledgeApi.onRequestDelete'),
+    workerSrc.includes('handleAdminCoreRoutes') &&
+      (combinedAdminRouterSrc.includes("import * as adminAiKnowledgeApi from './api/admin/ai/knowledge'") ||
+        combinedAdminRouterSrc.includes("import * as adminAiKnowledgeApi from '../api/admin/ai/knowledge'")) &&
+      combinedAdminRouterSrc.includes("pathname === '/api/admin/ai/knowledge'") &&
+      combinedAdminRouterSrc.includes('adminAiKnowledgeApi.onRequestOptions') &&
+      combinedAdminRouterSrc.includes('adminAiKnowledgeApi.onRequestGet') &&
+      combinedAdminRouterSrc.includes('adminAiKnowledgeApi.onRequestPost') &&
+      combinedAdminRouterSrc.includes('adminAiKnowledgeApi.onRequestPut') &&
+      combinedAdminRouterSrc.includes('adminAiKnowledgeApi.onRequestDelete'),
     true
   );
 
