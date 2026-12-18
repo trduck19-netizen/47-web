@@ -1,0 +1,37 @@
+=== PLAN-11 HEADLESS CHROME CDP 3-PORTAL VISUAL & INTERACTIVE QA (1df9fbda) ===
+TIMESTAMP_UTC=2026-12-18T07:22:05.162Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+GUIDE_ORIGIN=https://guide-universal-mall.pages.dev
+Note: chrome-devtools MCP is not connected in this session; running transparent Headless Chrome CDP fallback per GEMINI.md section 1.
+Scope Part A: Live production universal-mall-shop.pages.dev, admin-universal-mall.pages.dev, guide-universal-mall.pages.dev (X-Build-Id: 1df9fbda).
+Scope Part B: Exact SHA-256 verified dist/ artifact (commit=1df9fbda, digest=d645bbdfae254829, verified=263/263) + read-only fixture API (zero live DB mutations; Pine Game Store untouched).
+[PASS] preflight_dist_sha256_manifest: sha=1df9fbda digest=d645bbdfae254829 files=263/263 mismatches=0
+[PASS] partA_live_build_id_headers_3portals: shop=200(1df9fbda) admin=200(1df9fbda) guide=200(1df9fbda)
+[PASS] partA_live_storefront_vi_webmcp_desktop_light: tools=7[search_digital_goods,get_product_details,check_seller_trust,list_bounties,list_digital_bundles,compare_product_offers,search_platform_policies] dark=false overflow=0 broken=0 errs=0/0/0 shot=01_live_storefront_vi_webmcp_desktop_light.webp(69.7KB)
+[PASS] partA_live_storefront_en_webmcp_desktop_dark_and_f5: lang=en->en dark=true->true tools=7->7 overflow=0/0 broken=0/0 errs=0/0/0 shot=02_live_storefront_en_webmcp_desktop_dark.webp(66KB)
+[PASS] partA_live_guide_ai_hub_desktop_dark_22x22: dark=true buyerRendered=22 sellerRendered=22 tabs=["Buyer MCP (22)","Seller MCP (22)"] overflow=0 broken=0 strayZero=0 errs=0/0/0 shot=03_live_guide_ai_hub_desktop_dark.webp(59KB)
+[PASS] partB_buyer_mcp_and_12scopes_desktop_light: openModals=0 ping="MCP OK (10ms)" switches=12 reviews=false->true badge="Expand Granular Permissions 4/12"->"Expand Granular Permissions 5/12" overlaps=0 clipped=false strayZero=0 overflow=0 errs=0/0/0 shots=04_partB_buyer_mcp_ping_desktop_light.webp(52.6KB),05_partB_buyer_granular_12scopes_desktop_light.webp(70.5KB)
+[PASS] partB_buyer_granular_12scopes_mobile_dark: dark=true switches=12 overlaps=0 clipped=false strayZero=0 overflow=0 errs=0/0/0 shot=06_partB_buyer_granular_mobile_dark.webp(30.8KB)
+[PASS] partB_seller_mcp_and_10scopes_desktop_light: ping="MCP OK (8ms)" switches=10 READ_ONLY=true(locked=true) PRODUCTS=false->true overlaps=0 clipped=false strayZero=0 overflow=0 errs=0/0/0 shots=07_partB_seller_mcp_ping_desktop_light.webp(64.3KB),08_partB_seller_granular_10scopes_desktop_light.webp(88KB)
+[PASS] partB_seller_granular_10scopes_mobile_dark: dark=true switches=10 READ_ONLY=true(locked=true) overlaps=0 clipped=0 strayZero=0 overflow=0 errs=0/0/0 shot=09_partB_seller_granular_mobile_dark.webp(35.1KB)
+[PASS] partB_admin_mcp_7switches_and_table_desktop_light: dark=false ping="MCP OK (4ms)" switches=7 SCAM_RISK_MANAGE=false->true tableFixed=true(overflow=0,inVp=true) overlaps=0 clipped=false strayZero=0 overflow=0 errs=0/0/0 shots=10_partB_admin_mcp_card_and_toggles_desktop_light.webp(87.6KB),11_partB_admin_apikeys_table_desktop_light.webp(75.6KB)
+[PASS] partB_admin_mcp_7switches_and_table_desktop_dark: dark=true cardBg=rgb(15, 23, 42) switches=7 tableOverflow=0 overlaps=0 strayZero=0 overflow=0 errs=0/0/0 shot=12_partB_admin_mcp_card_and_toggles_desktop_dark.webp(87.9KB)
+--- SUMMARY ---
+CHECKS_PASSED=11/11
+CHECKS_FAILED=0
+SCREENSHOTS_WEBP=12
+ALL_WEBP_UNDER_350KB=true (max=88KB)
+SHOT: 01_live_storefront_vi_webmcp_desktop_light.webp (69.7KB, q=82, <=350KB:true)
+SHOT: 02_live_storefront_en_webmcp_desktop_dark.webp (66KB, q=82, <=350KB:true)
+SHOT: 03_live_guide_ai_hub_desktop_dark.webp (59KB, q=82, <=350KB:true)
+SHOT: 04_partB_buyer_mcp_ping_desktop_light.webp (52.6KB, q=82, <=350KB:true)
+SHOT: 05_partB_buyer_granular_12scopes_desktop_light.webp (70.5KB, q=82, <=350KB:true)
+SHOT: 06_partB_buyer_granular_mobile_dark.webp (30.8KB, q=82, <=350KB:true)
+SHOT: 07_partB_seller_mcp_ping_desktop_light.webp (64.3KB, q=82, <=350KB:true)
+SHOT: 08_partB_seller_granular_10scopes_desktop_light.webp (88KB, q=82, <=350KB:true)
+SHOT: 09_partB_seller_granular_mobile_dark.webp (35.1KB, q=82, <=350KB:true)
+SHOT: 10_partB_admin_mcp_card_and_toggles_desktop_light.webp (87.6KB, q=82, <=350KB:true)
+SHOT: 11_partB_admin_apikeys_table_desktop_light.webp (75.6KB, q=82, <=350KB:true)
+SHOT: 12_partB_admin_mcp_card_and_toggles_desktop_dark.webp (87.9KB, q=82, <=350KB:true)
+CDP_VISUAL_QA_EXIT=0

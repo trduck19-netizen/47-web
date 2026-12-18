@@ -5,7 +5,7 @@
 {
   "ok": true,
   "reference": "vi",
-  "referenceLeafCount": 5763,
+  "referenceLeafCount": 5765,
   "checkedLanguages": [
     "vi",
     "en",
@@ -17,7 +17,7 @@
   "results": {
     "vi": {
       "ok": true,
-      "leafCount": 5763,
+      "leafCount": 5765,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -25,7 +25,7 @@
     },
     "en": {
       "ok": true,
-      "leafCount": 5763,
+      "leafCount": 5765,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -34,7 +34,7 @@
     },
     "zh": {
       "ok": true,
-      "leafCount": 5763,
+      "leafCount": 5765,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -42,7 +42,7 @@
     },
     "lo": {
       "ok": true,
-      "leafCount": 5763,
+      "leafCount": 5765,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -50,7 +50,7 @@
     },
     "th": {
       "ok": true,
-      "leafCount": 5763,
+      "leafCount": 5765,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -58,7 +58,7 @@
     },
     "ru": {
       "ok": true,
-      "leafCount": 5763,
+      "leafCount": 5765,
       "missingCount": 0,
       "extraCount": 0,
       "emptyCount": 0,
@@ -67,11 +67,11 @@
   },
   "packsSummary": {
     "storefront": {
-      "referenceLeafCount": 1531,
+      "referenceLeafCount": 1548,
       "results": {
         "vi": {
           "ok": true,
-          "leafCount": 1531,
+          "leafCount": 1548,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -79,7 +79,7 @@
         },
         "en": {
           "ok": true,
-          "leafCount": 1531,
+          "leafCount": 1548,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -87,7 +87,7 @@
         },
         "zh": {
           "ok": true,
-          "leafCount": 1531,
+          "leafCount": 1548,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -95,7 +95,7 @@
         },
         "lo": {
           "ok": true,
-          "leafCount": 1531,
+          "leafCount": 1548,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -103,7 +103,7 @@
         },
         "th": {
           "ok": true,
-          "leafCount": 1531,
+          "leafCount": 1548,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -111,7 +111,7 @@
         },
         "ru": {
           "ok": true,
-          "leafCount": 1531,
+          "leafCount": 1548,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -120,11 +120,11 @@
       }
     },
     "seller": {
-      "referenceLeafCount": 1379,
+      "referenceLeafCount": 1428,
       "results": {
         "vi": {
           "ok": true,
-          "leafCount": 1379,
+          "leafCount": 1428,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -132,7 +132,7 @@
         },
         "en": {
           "ok": true,
-          "leafCount": 1379,
+          "leafCount": 1428,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -140,7 +140,7 @@
         },
         "zh": {
           "ok": true,
-          "leafCount": 1379,
+          "leafCount": 1428,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -148,7 +148,7 @@
         },
         "lo": {
           "ok": true,
-          "leafCount": 1379,
+          "leafCount": 1428,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -156,7 +156,7 @@
         },
         "th": {
           "ok": true,
-          "leafCount": 1379,
+          "leafCount": 1428,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -164,7 +164,60 @@
         },
         "ru": {
           "ok": true,
-          "leafCount": 1379,
+          "leafCount": 1428,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        }
+      }
+    },
+    "guide": {
+      "referenceLeafCount": 643,
+      "results": {
+        "vi": {
+          "ok": true,
+          "leafCount": 643,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "en": {
+          "ok": true,
+          "leafCount": 643,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "zh": {
+          "ok": true,
+          "leafCount": 643,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "lo": {
+          "ok": true,
+          "leafCount": 643,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "th": {
+          "ok": true,
+          "leafCount": 643,
+          "missingCount": 0,
+          "extraCount": 0,
+          "emptyCount": 0,
+          "placeholderMismatchCount": 0
+        },
+        "ru": {
+          "ok": true,
+          "leafCount": 643,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -279,11 +332,11 @@
       }
     },
     "admin-ops": {
-      "referenceLeafCount": 2346,
+      "referenceLeafCount": 2405,
       "results": {
         "vi": {
           "ok": true,
-          "leafCount": 2346,
+          "leafCount": 2405,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -291,7 +344,7 @@
         },
         "en": {
           "ok": true,
-          "leafCount": 2346,
+          "leafCount": 2405,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -299,7 +352,7 @@
         },
         "zh": {
           "ok": true,
-          "leafCount": 2346,
+          "leafCount": 2405,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -307,7 +360,7 @@
         },
         "lo": {
           "ok": true,
-          "leafCount": 2346,
+          "leafCount": 2405,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -315,7 +368,7 @@
         },
         "th": {
           "ok": true,
-          "leafCount": 2346,
+          "leafCount": 2405,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -323,7 +376,7 @@
         },
         "ru": {
           "ok": true,
-          "leafCount": 2346,
+          "leafCount": 2405,
           "missingCount": 0,
           "extraCount": 0,
           "emptyCount": 0,
@@ -441,5 +494,5 @@
 }
 
 ---
-VERIFIED_SHA=9ed88fb4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-17T18:33:27.244Z FINISHED_AT=2026-12-17T18:33:28.014Z
+VERIFIED_SHA=1df9fbda DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T07:05:43.526Z FINISHED_AT=2026-12-18T07:05:44.274Z
 LOCALE_PARITY_EXIT=0

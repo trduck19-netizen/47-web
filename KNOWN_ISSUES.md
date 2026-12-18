@@ -2,7 +2,7 @@
 
 > **MANDATORY WARNING FOR AI AGENTS & DEVELOPERS**:
 > 1. **READ SECTION 1 FIRST**: Section 1 distills all non-negotiable engineering invariants across 4 technical domains learned from 390+ real bug fixes.
-> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-440` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-441` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -38,7 +38,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-460 -> ISSUE-441)
+## 2. RECENT ACTIVE ISSUES (ISSUE-461 -> ISSUE-442)
+
+### ISSUE-461: `PLAN-11` 3-Portal MCP (`22` Buyer / `22` Seller / `12` Admin) & Granular Scope Toggles (`1df9fbda`, Entry 636, Suites `#133`/`#134`) — Atomic Voucher Slot Claims, `is_active` MoMo/Alipay Columns, `FIXED_BUNDLE_PRICE` `maxPickTotal` HITL, ISO `'T'` SLA Datetime, Single-Pass Admin Auth, CSV Seller Scopes & Guide Parity (2026-12-18)
+- **Root Cause & Mandatory Guardrails**:
+  1. *Buyer & Seller MCP real D1 columns & atomic guards (`mcp_buyer_routes.ts`, `mcp_buyer_extended_tools.ts`, `mcp_seller_extended_tools.ts`, `store_api_service.ts`)*: In `create_direct_order`, always claim `slot_no` rows inside `seller_voucher_redemptions` & `voucher_redemptions` inside the same `db.batch()` while checking `UPPER(admin_status) = 'APPROVED'` and `(usage_limit IS NULL OR usage_limit = 0 OR used_count < usage_limit)`; query `seller_momo_config.is_active` and `seller_alipay_config.is_active` (NOT `is_enabled`); evaluate `FIXED_BUNDLE_PRICE` Level-4 HITL `>30%` on `maxPickTotal` (most expensive pick combination); read `query_clean`/`hit_count` from `listTopZeroResultDemand` and filter `resolved_at IS NULL` on `seller_crypto_transactions`/`seller_alipay_transactions`; and normalize granular Seller key scopes via `normalizeSellerKeyScopeInput` to CSV (`'READ_ONLY,PRODUCTS'`) so single-token `'PRODUCTS'`/`'ORDERS'` legacy expansion never escalates `VOUCHERS`/`BUNDLES`/`DISPUTES`/`MESSAGES`.
+  2. *Admin MCP ISO `'T'` SLA comparison, single-pass auth & Guide Portal `22+22` parity (`mcp_admin_routes.ts`, `mission_service.ts`, `guideCatalog.ts`, `public/ai-guide/playbook.json`, `guide-*.json`)*: Compare ISO-8601 `'T'` `seller_sla_deadline_at` values via `datetime(sd.seller_sla_deadline_at) < datetime('now')` (never raw lexicographic `< datetime('now')` where `'T' > ' '` breaks same-day breaches); authenticate `/api/mcp/admin` in a single pass via `verifyAdminAuthAnyScope` (preserving `X-Admin-Key` in CORS and `403 PROTECTED_STORE` for `pine-game-store` across all 4 shop-targeting tools); and whenever Buyer or Seller MCP tool counts change, update `src/guide/guideCatalog.ts`, `public/ai-guide/playbook.json`, `functions/routes/guide_routes.ts`, all 6 `src/locales/packs/guide-*.json` (`643` leaves), and Suite `#133` in lockstep.
 
 ### ISSUE-460: WebAuthn Discoverable Passkey (`residentKey: 'required'`, `404` + Signal API) & Single-Viewport Register Auth Panel (`Entry 635`, Suites `#89`/`#124`) (2026-12-18)
 - **Root Cause & Mandatory Guardrails**:
@@ -136,11 +141,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *PA1 `action === 'test'` & Global CORS `_worker.ts:678` (`admin/suppliers/[id].ts`, `_worker.ts`)*: `EXTERNAL_SUPPLIER_SAFE_SELECT` intentionally omits `encrypted_api_key` from shared Admin JSON responses; for connection testing (`action === 'test'`), execute an internal `SELECT encrypted_api_key FROM external_suppliers WHERE id = ?` strictly to build outbound headers via `buildSupplierAuthHeaders()` (never serialize into JSON). Any custom MCP/Portal header (`MCP-Protocol-Version`, `X-Seller-Id`) MUST be whitelisted in `Access-Control-Allow-Headers` of the global `OPTIONS` handler in `functions/_worker.ts:678`, which intercepts requests before sub-routers.
   2. *X402 network enums & WebAuthn `authenticatorData` (`ch5_ch7_routes.ts`, `webauthn_service.ts`, `passkey_routes.ts`)*: `verifyX402OnchainPayment()` accepts only `'BASE_USDC' | 'ARB_USDC' | 'BSC_USDT'` (NOT `'BASE'`) and verifies `eth_chainId` + `eth_blockNumber` + `eth_getBlockByNumber`; `verifyPasskeyRegistration` enforces valid `authenticatorData` (RP ID SHA-256 hash + `UP` + `AT` flags), so WebAuthn test fixtures must pass real `authenticatorData`.
-
-### ISSUE-441: Wave P1 Pre-Activation 15/18 Items (`6d818d97`, Entry 615) — Exempt VMQ `GET` Before `POST` Gate, Exact `downgradedCount` & Legacy Fixture Tolerance in `billing-sweep`, Preserve `IS_GOOGLE_OAUTH_ENABLED` (Suite `#71`) & Space-Free Windows Worktree Deploy (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *Method ordering in `isKillSwitchExemptWebhookRoute` & `billing-sweep.ts` return shape*: Rejecting `upperMethod !== 'POST'` up front starved VMQ `GET` (`?payId=...&sign=...`) exemptions; handle signed `upperMethod === 'GET'` exclusively for `/api/webhooks/qr/vmq/seller/*` before gating `POST`. In `billing-sweep.ts` Phase 11, `downgradeExpiredProSellers` returns `{ downgradedCount, cutoffIso }` (not `downgraded`) and must gracefully skip `/no such (column|table)/i` on legacy minimal SQLite fixtures lacking `saas_plan_tier`.
-  2. *Preserve `IS_GOOGLE_OAUTH_ENABLED` & avoid Windows `dist` junctions*: `Suite #71` checks statically for identifier `IS_GOOGLE_OAUTH_ENABLED` in `AuthModal.tsx` (keep the name even when derived from `runtimeGoogleClientId || ENV_GOOGLE_CLIENT_ID`). On Windows clean-worktree deploys, NEVER create a directory junction from a spaced path into `%TEMP%` (breaks esbuild paths); use a short space-free directory with a real `robocopy dist` copy.
 
 ---
 

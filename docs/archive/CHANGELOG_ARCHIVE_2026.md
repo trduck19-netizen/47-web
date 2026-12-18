@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #615)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #616)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -34,6 +34,7 @@
 | **Release `#613` (`d3cacf96 -> 7ee4fc42`)** | Dec 16, 2026 | Unconfigured blank shop policies (`Migration 0110`), mobile bottom nav `My Store`, self-contained 6-language AI Hero playbook card, Platform Features page (`/features` & `/vi/tinh-nang-san`), AI crawlers allowed in `robots.txt`, Suite `#111` (`8/8`, `111/111` PASS, `docs/bao_cao_chinh_sach_shop_my_store_va_trang_tinh_nang_ai_16_12.md`). |
 | **Release `#614` (`b14c209f`)** | Dec 16, 2026 | Wave P0 Emergency Sitewide Security Remediation (`CRITICAL-01..09`, `HIGH-01..05`): locked `sync-bridge`/Unsubscribe/Google Pre-ATO, `DIRECT_UNIVERSAL_QR` & Voucher/Affiliate/VietQR BIN/OpenPix/X402/SePay hardening, Subaccount RBAC & atomic MCP/HITL/device caps, Suite `#112` (`9/9`, `112/112` PASS, `docs/bao_cao_va_bao_mat_dot_p0_16_12.md`). |
 | **Release `#615` (`6d818d97`)** | Dec 16, 2026 | Wave P1 Pre-Activation Key-Ready Closure (`15/18` items): Admin Turnstile/OAuth runtime IDs, subaccount `DORMANT` shop switcher, R2 `pay-core` grants, Seller Pro SaaS QR + cron downgrade, 8 EMVCo QR standards + Thai Slip OCR + signed VMQ `GET`, Telegram/Discord/Gemini 3.1/MCP 202, Suite `#113` (`10/10`, `113/113` PASS, `docs/bao_cao_va_bao_mat_dot_p1_16_12.md`). |
+| **Release `#616` (`2b967c6c`)** | Dec 16, 2026 | Wave P2 Security Hardening & Pre-Activation Closure (`18/18` Part II + `100%` Part I): 2-layer SSRF & OCR slip guard (`HIGH-06`), global MCP CORS (`MCP-Protocol-Version`/`X-Seller-Id`), dynamic GHN/VTP shipping, RFC 8291 Web Push, PA1 test auth & X402 renewal, `MEDIUM #16` hardening, Suite `#114` (`114/114` PASS, `docs/bao_cao_va_bao_mat_toan_san_16_12.md`). |
 
 ---
 

@@ -1,0 +1,15 @@
+# PLAN-11 Live Production Probes (SHA=1df9fbda)
+TIMESTAMP_UTC=2026-12-18T07:13:42.567Z
+PASS | GET /.well-known/ucp | status=200 currencies=22 admin_endpoint=https://universal-mall-shop.pages.dev/api/mcp/admin a2a_agent_card=https://universal-mall-shop.pages.dev/.well-known/agent.json
+PASS | GET /.well-known/agent.json | status=200 name=Universal Mall Commerce Agent protocolVersion=0.2.1
+PASS | GET /openapi/buyer.json | status=200 openapi=3.1.0 paths=6
+PASS | GET /openapi/seller.json | status=200 openapi=3.1.0 paths=8
+PASS | GET /openapi/admin.json | status=200 openapi=3.1.0 paths=2
+PASS | OPTIONS /api/mcp/admin | status=204 allow_headers_has_x_admin_key=true
+PASS | POST /api/mcp/admin (unauth) | status=401
+PASS | POST /api/mcp/admin (wcg_ai_usr_*) | status=403
+PASS | POST /api/mcp/buyer (unauth) | status=401
+PASS | POST /api/mcp/seller (unauth) | status=401
+PASS | GET /llms.txt | status=200 bytes=9393 has_openapi_admin=true has_agent_json=true
+PLAN11_LIVE_PROBES_SUMMARY=11/11 PASS
+EXIT_CODE=0

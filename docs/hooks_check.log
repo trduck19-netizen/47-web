@@ -1,0 +1,9 @@
+
+> universal-commerce-platform@1.0.0 check:hooks
+> node scripts/check-react-hooks-order.mjs
+
+HOOK_AFTER_RETURN_COUNT=0
+
+---
+VERIFIED_SHA=1df9fbda DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T07:05:46.941Z FINISHED_AT=2026-12-18T07:05:48.857Z
+HOOKS_EXIT=0

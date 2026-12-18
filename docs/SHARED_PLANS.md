@@ -30,6 +30,7 @@
 | **`PLAN-08`** | **Dedicated SEO Product Sales Page (`/san-pham/:id`), Seller Content/Warranty Controls & Default `AUTO_VAULT` Codes** | `[x] COMPLETED (9ed88fb4)` | Shipped in `149292ab` + `d07d5e2e` + `f2a7a905` + `27434b0b` + `9ed88fb4` (Migration `0115`, Suite `#130`, `130/130` PASS, live `build_id=9ed88fb4`) | `60-90 mins` *(4 Waves)* |
 | **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution + Super-Union)** | `[x] COMPLETED (7d041f36)` | Completed all 4 Cloud phases + zero-loss super-union (`42436a1d` Wave A, `0b5cb583` Wave B, `c0a5c9e5` merge, `63b5a732` TS `524 -> 502`, `7d041f36` live via CI Run `50185358317`, `132/132` suites / `18/18` unified Suite `#132`, `0` prod CVEs, `7/7` WebP live QA, report `docs/report_plan09_full_9layer_audit_17_12.md`) | `45-75 mins` *(4 Phases)* |
 | **`PLAN-10`** | **Dedicated 6-Language Guide Subdomain (`guide-universal-mall.pages.dev`, 22 Guides) & AI Quick-Execute Hub (`/ai`)** | `[x] COMPLETED (110a016c)` | Shipped in `110a016c` (`$0 Free` 3rd Pages site auto-created & deployed via CI Run `50229891660`, `133/133` suites incl. Suite `#133`, `144`-URL sitemap, `6` AI endpoints, `6/6` WebP live QA, report `docs/report_plan10_guide_subdomain_6lang_ai_18_12.md`) | `45-75 mins` *(4 Waves)* |
+| **`PLAN-11`** | **Full 3-Portal MCP/API Coverage (`22` Buyer / `22` Seller / `12` Admin Tools), Shared Resources, A2A Card, 7 WebMCP Tools & Granular Scope Toggles** | `[x] COMPLETED (1df9fbda)` | Shipped in `2e670c2c` -> `cbfa7056` -> `57d3ada7` -> `f169f429` -> `95dde1ed` -> `1df9fbda` (`$0 Free`, `0` new D1 migrations [`115/115`], `134/134` suites incl. Suite `#134`, `14/14` clean-worktree gates, Build-Once 3-origin deploy, `12/12` WebP Visual QA PASS, report `docs/report_plan11_full_3portal_mcp_and_toggles_18_12.md`) | `45-75 mins` *(4 Lanes)* |
 
 ---
 
@@ -178,7 +179,18 @@
 
 ---
 
-## 9. Previously Completed Major Roadmaps (Quick Reference)
+## 9. Details for `PLAN-11`: Full 3-Portal MCP/API Coverage & Granular Scope Toggle UX (`[x] COMPLETED`)
+
+- **Status:** `[x] COMPLETED (1df9fbda)` *(Commits: `2e670c2c` Lane 1 Core, `cbfa7056` Lane 3 Seller MCP, `57d3ada7` Lane 4 Admin MCP, `f169f429` Lane 2 Buyer MCP, `95dde1ed` unified Suite `#134`, `1df9fbda` Guide Portal 22+22 parity; Standard 6-Item Report: [`docs/report_plan11_full_3portal_mcp_and_toggles_18_12.md`](report_plan11_full_3portal_mcp_and_toggles_18_12.md); machine metrics: [`docs/release_metrics_1df9fbda.json`](release_metrics_1df9fbda.json); visual evidence: [`docs/visual_evidence/plan11_mcp_3portal_18_12/`](visual_evidence/plan11_mcp_3portal_18_12/))*
+- **Scope Delivered (`0` new D1 migrations [`115/115`], `0` new npm packages, `$0 Free`, `Pine Game Store` untouched `ACTIVE`):**
+  1. **Lane 1 (`2e670c2c`):** MCP `2025-03-26` `annotations` across all 3 portals, 4 shared zero-D1-read `resources/list` + `resources/read` URIs (`-32002` unknown), `/.well-known/ucp` (`22` FX currencies + `admin_endpoint` + `a2a_agent_card`), `public/.well-known/agent.json`, `public/openapi/admin.json` (`3.1.0`), 7 read-only `WebMCP` tools, and hardened `resolveUserAiEndpointPolicy`.
+  2. **Lane 2 (`f169f429`):** Buyer MCP expanded to `22` annotated tools (`+6` multi-action tools), safe 4-scope default (`profile`, `shopping`, `digital`, `sponsored_read`), web-only `PATCH /api/user/ai-keys/:id`, expandable 12-scope toggle grid (`UserAiKeysManager.tsx`), `payment_country` search, variant + atomic 2-tier voucher `per_user_limit`/`usage_limit=0` + `DIRECT_UNIVERSAL_QR`/`MOMO`/`ALIPAY` checkout, `get_vault_item` `REFUNDED` mask + `R2_FILE`/`REMOTE_MCP`, `bounty_board`, and `customer_messages` 10/min cap.
+  3. **Lane 3 (`cbfa7056`):** Seller MCP expanded to `22` annotated tools (`+4` multi-action tools), 10 granular CSV scopes (`READ_ONLY` safe default, `normalizeSellerKeyScopeInput` preventing single-token `PRODUCTS`/`ORDERS` escalation), web-only `MEMBER_SESSION` `PATCH /api/seller/api-keys/:id`, `FIXED_BUNDLE_PRICE` `maxPickTotal >30%` Level-4 HITL `SELLER_DEEP_BUNDLE_CREATE` + atomic web approval, masked `list_vault_codes`, `SellerApiKeyScopeToggles.tsx`, and `bulk_update_products` strictly absent.
+  4. **Lane 4 (`57d3ada7`), Suite `#134` (`95dde1ed`) & Guide Parity (`1df9fbda`):** Admin MCP server (`/api/mcp/admin`, 6 read-only triage + 6 opt-in moderation tools, ISO `'T'` SLA breach detection, single-pass `verifyAdminAuthAnyScope`, `X-Admin-Key` CORS, `pine-game-store` `403 PROTECTED_STORE` across all 4 shop-targeting tools, zero wallet-adjust/payout tools), `ADMIN_MCP_READ` + Rule 8 `ALL_API_SCOPES` parity (`TIER0=28`), `AdminMcpQuickConnectCard.tsx`, unified **Suite `#134`** (`134/134` PASS), and Guide Portal `22+22` parity (`Suite #133` `6/6` PASS).
+
+---
+
+## 10. Previously Completed Major Roadmaps (Quick Reference)
 - **Master Plan Phases `0 -> 8` (`Migrations 0093..0110`)**: `100%` completed & live.
 - **Consolidated 3-Wave `$0` Roadmap (`Phases 9, 10A, 10B`, `Migration 0111`, `Suites #115–#117`)**: `100%` completed & live.
 - **5-Wave 106-Bug Sitewide Remediation Plan `$0` (`Migration 0112`, `Suites #118–#122`, TS `686 < 700`)**: `100%` completed & live (`docs/bao_cao_sua_106_loi_5_dot_16_12.md`).
