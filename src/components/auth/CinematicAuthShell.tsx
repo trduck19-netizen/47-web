@@ -33,6 +33,8 @@ export interface CinematicAuthShellProps {
   heading?: string;
   subtitle?: string;
   badgeText?: string;
+  compact?: boolean;
+  panelAccentMode?: 'login' | 'register' | 'forgot' | 'admin';
   onClose?: () => void;
   closeLabel?: string;
   onPrimaryNavAction?: () => void;
@@ -68,6 +70,8 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
   heading,
   subtitle,
   badgeText,
+  compact = false,
+  panelAccentMode,
   onClose,
   closeLabel,
   onPrimaryNavAction,
@@ -366,7 +370,11 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
 
       {/* Main Content Stage */}
       <main className="cinematic-auth-main">
-        <section className="cinematic-auth-panel">
+        <section
+          className="cinematic-auth-panel"
+          data-compact={compact ? 'true' : 'false'}
+          data-panel-mode={panelAccentMode || mode}
+        >
           {badgeText && <div className="cinematic-auth-chip">{badgeText}</div>}
           <h1
             id={titleId}
@@ -377,7 +385,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
           </h1>
           {defaultSubtitle && <p className="cinematic-auth-subtitle">{defaultSubtitle}</p>}
 
-          <div className="mt-5">{children}</div>
+          <div className="cinematic-auth-content">{children}</div>
         </section>
       </main>
 

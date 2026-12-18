@@ -2,7 +2,7 @@
 
 > **MANDATORY WARNING FOR AI AGENTS & DEVELOPERS**:
 > 1. **READ SECTION 1 FIRST**: Section 1 distills all non-negotiable engineering invariants across 4 technical domains learned from 390+ real bug fixes.
-> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-439` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
+> 2. **LEAN BUDGET (`<= 20` active issues, `<= 350` lines per `AGENTS.md`)**: Section 2 retains only the 18–20 most recent active `ISSUE-*` entries so the entire file fits in a single read (`<= 800` lines). Full historical archive for `ISSUE-440` and earlier is preserved in [`docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`](docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md).
 
 ---
 
@@ -38,7 +38,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-459 -> ISSUE-440)
+## 2. RECENT ACTIVE ISSUES (ISSUE-460 -> ISSUE-441)
+
+### ISSUE-460: WebAuthn Discoverable Passkey (`residentKey: 'required'`, `404` + Signal API) & Single-Viewport Register Auth Panel (`Entry 635`, Suites `#89`/`#124`) (2026-12-18)
+- **Root Cause & Mandatory Guardrails**:
+  1. *Discoverable Passkey pairing (`passkey_routes.ts`, `webauthnClient.ts`, `AuthModal.tsx`, `PasskeySecurityCard.tsx`)*: Because `POST /api/auth/passkey/login/options` intentionally sends `allowCredentials: []` (anti-enumeration), registration options MUST specify `{ residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' }` (never `'preferred'`) so authenticators always create discoverable credentials. Return HTTP `404 PASSKEY_NOT_FOUND` on unknown login credentials and invoke feature-detected `PublicKeyCredential.signalUnknownCredential({ rpId, credentialId })` strictly with the server-provided `rpId` (never `window.location.hostname`), map WebAuthn DOMExceptions into localized 6-language `passkeyUi.err*` hints, and keep `autoComplete="username webauthn"` on the login identifier field.
+  2. *Single-viewport Register frame & zero outer scrollbar (`CinematicAuthShell.tsx`, `cinematicAuth.css`, `AuthModal.tsx`)*: Keep `.cinematic-auth-panel` `max-height: calc(100dvh - 120px)` (avoiding `100dvh + 6px` outer dialog scrollbar/footer clipping at `1366x620`), preserve Suite `#124` CSS tokens (`min(34vw, 620px)`, `border-radius: 0`, `clamp(16px,`), and keep `compact={tab === 'register'}` + 2-column desktop register inputs so the Register heading and submit CTA render together inside a single desktop viewport with `panelOverflowY = 0`.
 
 ### ISSUE-459: `PLAN-10` Dedicated 6-Language Guide Subdomain (`guide-universal-mall`, `110a016c`, Entry 634, Suite `#133`, CI Run `50229891660`) — Zero `<header>` Inside `<article>`, `type="text" inputMode="search"`, Per-Shop MCP `wcg_ai_usr_*`, 9-File VI Allowlist (`guide-vi.json` `< 300 KiB`) & D1-Optional Subdomain Resilience (2026-12-18)
 - **Root Cause & Mandatory Guardrails**:
@@ -136,11 +141,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *Method ordering in `isKillSwitchExemptWebhookRoute` & `billing-sweep.ts` return shape*: Rejecting `upperMethod !== 'POST'` up front starved VMQ `GET` (`?payId=...&sign=...`) exemptions; handle signed `upperMethod === 'GET'` exclusively for `/api/webhooks/qr/vmq/seller/*` before gating `POST`. In `billing-sweep.ts` Phase 11, `downgradeExpiredProSellers` returns `{ downgradedCount, cutoffIso }` (not `downgraded`) and must gracefully skip `/no such (column|table)/i` on legacy minimal SQLite fixtures lacking `saas_plan_tier`.
   2. *Preserve `IS_GOOGLE_OAUTH_ENABLED` & avoid Windows `dist` junctions*: `Suite #71` checks statically for identifier `IS_GOOGLE_OAUTH_ENABLED` in `AuthModal.tsx` (keep the name even when derived from `runtimeGoogleClientId || ENV_GOOGLE_CLIENT_ID`). On Windows clean-worktree deploys, NEVER create a directory junction from a spaced path into `%TEMP%` (breaks esbuild paths); use a short space-free directory with a real `robocopy dist` copy.
-
-### ISSUE-440: Wave P0 Emergency Security Remediation (`b14c209f`, Entry 614) — Check X402 Transfer Receipt Before `eth_getBlockByNumber`, `INTERACTIVE_SESSION_REQUIRED` for `wcg_ai_usr_*`, Fallback Device `(device_id, ip_address)` Guard & Strict Single-Quoted SQLite Literals (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *X402 transfer validation before `eth_getBlockByNumber` & UTC parsing (`seller_crypto_service.ts`, `billing_service.ts`)*: Calling `eth_getBlockByNumber` before `extractErc20TransferAmountToWallet` wastes RPC calls on mismatched transactions and returns `X402_BLOCK_TIMESTAMP_UNAVAILABLE` instead of `X402_WALLET_OR_TOKEN_MISMATCH`. Always validate recipient/token/amount first, then assert `blockTimestamp >= minBlockTimestampSec - 30`, normalizing `'YYYY-MM-DD HH:MM:SS'` to `'YYYY-MM-DDTHH:MM:SSZ'` (`parseUtcTimestampSec`) to prevent `+07:00` local timezone skew on Windows.
-  2. *`0107` device limits, `INTERACTIVE_SESSION_REQUIRED` & single-quoted SQLite literals (`store_api_service.ts`, `user_ai_api_service.ts`, `telegram/admin.ts`)*: Blocked keys on sensitive paths (`wcg_sk_*`, `wcg_app_tok_*`, `wcg_ai_usr_*`) MUST return `code: 'INTERACTIVE_SESSION_REQUIRED'`; for fallback device IDs lacking `X-Device-Id` (`dev_<16hex>`), both `NOT EXISTS` and `raceRow` queries must filter `AND ip_address = ?`; always use single-quoted SQL string literals (`!= ''`, never `!= ""`) for `node:sqlite` strict mode.
 
 ---
 

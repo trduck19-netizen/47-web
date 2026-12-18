@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Fingerprint, Plus, Trash2, RefreshCw } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
-import { isWebAuthnSupported, registerPasskeyFlow } from '../../utils/webauthnClient';
+import { isWebAuthnSupported, registerPasskeyFlow, type PasskeyErrorCode } from '../../utils/webauthnClient';
 
 interface PasskeyItem {
   id: string;
@@ -55,6 +55,23 @@ export const PasskeySecurityCard: React.FC<PasskeySecurityCardProps> = ({ onShow
     void loadPasskeys();
   }, [loadPasskeys]);
 
+  const mapRegisterError = (code?: PasskeyErrorCode, fallback?: string): string => {
+    switch (code) {
+      case 'INVALID_STATE':
+        return t('passkeyUi.errAlreadyRegistered');
+      case 'ADMIN_FORBIDDEN':
+        return t('passkeyUi.errAdminForbidden');
+      case 'SECURITY_ERROR':
+        return t('passkeyUi.errSecurityContext');
+      case 'UNSUPPORTED':
+        return t('passkeyUi.unsupported');
+      case 'CANCELLED_OR_NOT_FOUND':
+        return t('passkeyUi.addError');
+      default:
+        return fallback || t('passkeyUi.addError');
+    }
+  };
+
   const handleRegister = async () => {
     const token = getToken();
     if (!token) return;
@@ -63,14 +80,14 @@ export const PasskeySecurityCard: React.FC<PasskeySecurityCardProps> = ({ onShow
     try {
       const res = await registerPasskeyFlow(token, labelInput.trim() || 'Passkey');
       if (!res.success) {
-        setErrorMsg(res.error || t('passkeyUi.addError'));
+        setErrorMsg(mapRegisterError(res.errorCode, res.error));
         return;
       }
       setLabelInput('');
       if (onShowToast) onShowToast(t('passkeyUi.cardTitle'), t('passkeyUi.addedSuccess'), 'success');
       await loadPasskeys();
-    } catch (err: any) {
-      setErrorMsg(err?.message || t('passkeyUi.addError'));
+    } catch {
+      setErrorMsg(t('passkeyUi.addError'));
     } finally {
       setAdding(false);
     }

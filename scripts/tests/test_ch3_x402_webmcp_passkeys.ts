@@ -349,6 +349,8 @@ async function main() {
       } as any);
       assert.equal(regOptRes?.status, 200);
       const regOpt: any = await regOptRes!.json();
+      assert.equal(regOpt.options.authenticatorSelection?.residentKey, 'required');
+      assert.equal(regOpt.options.authenticatorSelection?.requireResidentKey, true);
 
       // Generate real ECDSA P-256 keypair via Web Crypto
       const kp = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
@@ -442,6 +444,26 @@ async function main() {
         method: 'POST',
       } as any);
       assert.equal(replayLoginRes?.status, 401);
+
+      // Unknown credential ID MUST return HTTP 404 PASSKEY_NOT_FOUND (for WebAuthn Signal API cleanup)
+      const unknownCredRes = await handlePasskeyRoutes({
+        request: new Request(`${origin}/api/auth/passkey/login/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            credential_id: 'cred_nonexistent_404',
+            clientDataJSON: base64UrlEncode(loginClientBytes),
+            authenticatorData: base64UrlEncode(authData),
+            signature: base64UrlEncode(sigRaw),
+          }),
+        }),
+        env: { DB: db, JWT_SECRET } as any,
+        pathname: '/api/auth/passkey/login/verify',
+        method: 'POST',
+      } as any);
+      assert.equal(unknownCredRes?.status, 404);
+      const unknownCredJson: any = await unknownCredRes!.json();
+      assert.equal(unknownCredJson.code, 'PASSKEY_NOT_FOUND');
     });
 
     await test('6. agent_consumables industry, 6-locale parity & WebMCP registration source contracts', () => {

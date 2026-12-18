@@ -146,6 +146,24 @@ runCheck('T4: AuthModal & AdminLoginGuard wrap CinematicAuthShell while preservi
   assert.ok(authSrc.includes('isTurnstileConfigLoading'), 'AuthModal must gate submit on Turnstile config load');
   assert.ok(authSrc.includes('IS_GOOGLE_OAUTH_ENABLED'), 'AuthModal must preserve Google OAuth gate');
   assert.ok(authSrc.includes('passkeySupported'), 'AuthModal must preserve WebAuthn Passkey login');
+  assert.ok(
+    authSrc.includes('autoComplete="username webauthn"'),
+    'AuthModal login identifier must annotate webauthn autocomplete token'
+  );
+  assert.ok(
+    authSrc.includes("compact={tab === 'register'}") && authSrc.includes('panelAccentMode={tab}'),
+    'AuthModal must enable compact single-viewport register layout and highlighted panel mode'
+  );
+
+  const webauthnSrc = readRepo('src/utils/webauthnClient.ts');
+  assert.ok(
+    webauthnSrc.includes("residentKey: 'required'") && webauthnSrc.includes('requireResidentKey: true'),
+    'webauthnClient must request discoverable resident keys'
+  );
+  assert.ok(
+    webauthnSrc.includes('signalUnknownCredential'),
+    'webauthnClient must feature-detect WebAuthn Signal API cleanup'
+  );
 
   const adminSrc = readRepo('src/admin/components/AdminLoginGuard.tsx');
   assert.ok(adminSrc.includes('<CinematicAuthShell'), 'AdminLoginGuard must render CinematicAuthShell');
@@ -201,6 +219,25 @@ runCheck('T6: 6-language parity for cinematicAuth namespace across all 12 storef
           `${rel} missing non-empty key cinematicAuth.${k}`
         );
       }
+    }
+  }
+
+  for (const lang of langs) {
+    const rel = `src/locales/packs/storefront-${lang}.json`;
+    const data = JSON.parse(readRepo(rel)) as Record<string, unknown>;
+    const passkeyUi = data.passkeyUi as Record<string, string> | undefined;
+    assert.ok(passkeyUi && typeof passkeyUi === 'object', `${rel} missing passkeyUi object`);
+    for (const k of [
+      'errCancelledOrEmpty',
+      'errNotFoundOnServer',
+      'errAdminForbidden',
+      'errAlreadyRegistered',
+      'errSecurityContext',
+    ]) {
+      assert.ok(
+        typeof passkeyUi[k] === 'string' && passkeyUi[k].trim().length > 0,
+        `${rel} missing non-empty key passkeyUi.${k}`
+      );
     }
   }
 });

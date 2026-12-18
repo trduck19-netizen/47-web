@@ -1516,7 +1516,12 @@
     "deletedSuccess": "Đã xóa Passkey khỏi tài khoản.",
     "addError": "Không thể đăng ký Passkey trên thiết bị này.",
     "lastUsedLabel": "Dùng gần nhất",
-    "neverUsed": "Chưa sử dụng"
+    "neverUsed": "Chưa sử dụng",
+    "errCancelledOrEmpty": "Chưa tìm thấy Passkey trên thiết bị này hoặc bạn đã hủy xác thực. Hãy đăng nhập mật khẩu → Hồ sơ → Bảo mật để thêm Passkey trước.",
+    "errNotFoundOnServer": "Passkey này không còn hiệu lực trên hệ thống (đã bị xóa hoặc bạn vừa đổi mật khẩu). Vui lòng đăng nhập mật khẩu và đăng ký Passkey mới.",
+    "errAdminForbidden": "Tài khoản Quản trị viên (Admin) không hỗ trợ Passkey — vui lòng đăng nhập bằng mật khẩu.",
+    "errAlreadyRegistered": "Thiết bị này đã được đăng ký Passkey cho tài khoản của bạn rồi.",
+    "errSecurityContext": "Trình duyệt chặn Passkey do ngữ cảnh bảo mật (cần truy cập trực tiếp bằng HTTPS)."
   },
   "voucherManualErr": {
     "wrongShop": "Mã giảm giá này chỉ áp dụng cho gian hàng khác.",

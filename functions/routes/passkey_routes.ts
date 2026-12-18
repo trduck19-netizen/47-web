@@ -103,7 +103,7 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
       .bind(credentialId)
       .first<MemberPasskeyRow>();
     if (!passkey) {
-      return jsonRes({ success: false, code: 'PASSKEY_NOT_FOUND', error: 'Passkey not found.' }, 401);
+      return jsonRes({ success: false, code: 'PASSKEY_NOT_FOUND', error: 'Passkey not found.' }, 404);
     }
 
     const member = await db.prepare('SELECT * FROM members WHERE id = ? LIMIT 1')
@@ -242,7 +242,11 @@ export async function handlePasskeyRoutes(routeCtx: WorkerRouteContext): Promise
         ],
         timeout: 60000,
         excludeCredentials: (existing.results || []).map((r) => ({ id: r.credential_id, type: 'public-key' })),
-        authenticatorSelection: { residentKey: 'preferred', userVerification: 'preferred' },
+        authenticatorSelection: {
+          residentKey: 'required',
+          requireResidentKey: true,
+          userVerification: 'preferred',
+        },
       },
       expires_at: issued.expiresAt,
     });

@@ -1516,7 +1516,12 @@
     "deletedSuccess": "Passkey removed from your account.",
     "addError": "Could not register a Passkey on this device.",
     "lastUsedLabel": "Last used",
-    "neverUsed": "Never used"
+    "neverUsed": "Never used",
+    "errCancelledOrEmpty": "No Passkey was found on this device or verification was cancelled. Sign in with your password first, then add a Passkey in Profile → Security.",
+    "errNotFoundOnServer": "This Passkey is no longer valid on the server (it may have been removed or cleared after a password change). Sign in with password to register a new one.",
+    "errAdminForbidden": "Admin accounts do not support Passkeys — please sign in with your password.",
+    "errAlreadyRegistered": "A Passkey is already registered on this device for your account.",
+    "errSecurityContext": "Passkey was blocked by browser security policy (direct HTTPS origin required)."
   },
   "voucherManualErr": {
     "wrongShop": "This voucher belongs to a different store.",

@@ -1516,7 +1516,12 @@
     "deletedSuccess": "已从账户中删除该通行密钥。",
     "addError": "无法在此设备上注册通行密钥。",
     "lastUsedLabel": "最近使用",
-    "neverUsed": "从未使用"
+    "neverUsed": "从未使用",
+    "errCancelledOrEmpty": "此设备未找到通行密钥或验证已取消。请先使用密码登录，然后在个人资料 → 安全中心添加通行密钥。",
+    "errNotFoundOnServer": "此通行密钥已在服务器端失效（可能已被删除或修改密码后已重置）。请使用密码登录并重新注册。",
+    "errAdminForbidden": "管理员账户不支持通行密钥登录，请使用密码登录。",
+    "errAlreadyRegistered": "此设备已为您的账户注册过通行密钥。",
+    "errSecurityContext": "浏览器安全策略阻止了通行密钥（需要直接通过 HTTPS 访问）。"
   },
   "voucherManualErr": {
     "wrongShop": "此优惠券仅适用于其他店铺。",

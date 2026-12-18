@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { authService } from '../services/authService';
-import { isWebAuthnSupported, loginWithPasskeyFlow } from '../utils/webauthnClient';
+import { isWebAuthnSupported, loginWithPasskeyFlow, type PasskeyErrorCode } from '../utils/webauthnClient';
 import { calculatePasswordStrength, isValidUsername, isValidEmail } from '../utils/cryptoUtils';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
@@ -187,8 +187,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const googleLoginBtnRef = useRef<HTMLDivElement | null>(null);
   const googleRegBtnRef = useRef<HTMLDivElement | null>(null);
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
   const passkeySupported = isWebAuthnSupported();
+
+  useEffect(() => {
+    if (errorMessage && errorBannerRef.current) {
+      errorBannerRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [errorMessage]);
+
+  const mapPasskeyLoginError = (code?: PasskeyErrorCode, fallback?: string): string => {
+    switch (code) {
+      case 'CANCELLED_OR_NOT_FOUND':
+        return t('passkeyUi.errCancelledOrEmpty');
+      case 'NOT_FOUND_ON_SERVER':
+        return t('passkeyUi.errNotFoundOnServer');
+      case 'ADMIN_FORBIDDEN':
+        return t('passkeyUi.errAdminForbidden');
+      case 'SECURITY_ERROR':
+        return t('passkeyUi.errSecurityContext');
+      case 'UNSUPPORTED':
+        return t('passkeyUi.unsupported');
+      default:
+        return fallback || t('passkeyUi.loginFailed');
+    }
+  };
 
   const handlePasskeyLogin = async () => {
     setIsPasskeyLoading(true);
@@ -196,7 +220,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await loginWithPasskeyFlow(loginIdentifier.trim() || undefined);
       if (!res.success || !res.token) {
-        setErrorMessage(res.error || t('passkeyUi.loginFailed'));
+        setErrorMessage(mapPasskeyLoginError(res.errorCode, res.error));
         return;
       }
       const meRes = await fetch('/api/auth/me', {
@@ -221,8 +245,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       onShowToast(t('passkeyUi.loginSuccessTitle'), t('passkeyUi.loginSuccessDesc'), 'success');
       onSuccess(finalUser);
       onClose('success');
-    } catch (err: any) {
-      setErrorMessage(err?.message || t('passkeyUi.loginFailed'));
+    } catch {
+      setErrorMessage(t('passkeyUi.errCancelledOrEmpty'));
     } finally {
       setIsPasskeyLoading(false);
     }
@@ -641,6 +665,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         badgeText={t('cinematicAuth.memberGateChip')}
         heading={shellHeading}
         subtitle={shellSubtitle}
+        compact={tab === 'register'}
+        panelAccentMode={tab}
         onClose={() => onClose('cancel')}
         closeLabel={t('authStrict.k35')}
       >
@@ -676,16 +702,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Error Notification Banner */}
         {errorMessage && (
-          <div className="mb-4 p-3 bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs flex items-center justify-between gap-2 animate-fade-in">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
-              <span>{errorMessage}</span>
+          <div
+            ref={errorBannerRef}
+            role="alert"
+            aria-live="assertive"
+            className="mb-3 p-3 bg-rose-950/75 border border-rose-500/60 text-rose-100 text-xs flex items-start justify-between gap-2 animate-fade-in"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" aria-hidden="true" />
+              <span className="leading-relaxed">{errorMessage}</span>
             </div>
             <button
               type="button"
               onClick={() => setErrorMessage(null)}
               aria-label={t('authStrict.k35')}
-              className="text-white/60 hover:text-rose-300 cursor-pointer"
+              className="text-white/60 hover:text-rose-300 cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
@@ -694,14 +725,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* ==================== TAB 1: LOGIN ==================== */}
         {tab === 'login' && (
-          <form onSubmit={handleLoginSubmit} className="space-y-4 animate-fade-in">
+          <form onSubmit={handleLoginSubmit} className="space-y-3 animate-fade-in">
             {/* Identifier Input */}
             <div>
               <label htmlFor="storefront-login-identifier" className="cinematic-auth-label">
                 {t('authStrict.k39')} <span className="text-[var(--brand-accent)]">*</span>
               </label>
               <div className="relative">
-                <User className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <User className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-white/55 pointer-events-none" aria-hidden="true" />
                 <input
                   id="storefront-login-identifier"
                   type="text"
@@ -709,7 +740,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onChange={(e) => setLoginIdentifier(e.target.value)}
                   placeholder={t('authStrict.k40')}
                   required
-                  autoComplete="username"
+                  autoComplete="username webauthn"
                   className="cinematic-auth-input"
                 />
               </div>
@@ -847,15 +878,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* ==================== TAB 2: REGISTER ==================== */}
         {tab === 'register' && (
-          <form onSubmit={handleRegisterSubmit} className="space-y-3.5 animate-fade-in">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <form onSubmit={handleRegisterSubmit} className="space-y-2.5 animate-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
               {/* Username */}
               <div>
                 <label htmlFor="storefront-reg-username" className="cinematic-auth-label">
                   {t('authStrict.k47')} <span className="text-[var(--brand-accent)]">*</span>
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                  <User className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-white/55 pointer-events-none" aria-hidden="true" />
                   <input
                     id="storefront-reg-username"
                     type="text"
@@ -891,7 +922,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {t('auth.emailLabel')} <span className="text-[var(--brand-accent)]">*</span>
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
+                <Mail className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-white/55 pointer-events-none" aria-hidden="true" />
                 <input
                   id="storefront-reg-email"
                   type="email"
@@ -899,96 +930,98 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onChange={(e) => setRegEmail(e.target.value)}
                   placeholder={t('auth.emailPlaceholder')}
                   required
+                  autoComplete="email"
                   className="cinematic-auth-input"
                 />
               </div>
             </div>
 
-            {/* Password */}
-            <div>
-              <label htmlFor="storefront-reg-password" className="cinematic-auth-label">
-                {t('authStrict.k51')} <span className="text-[var(--brand-accent)]">*</span>
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
-                <input
-                  id="storefront-reg-password"
-                  type={showRegPassword ? 'text' : 'password'}
-                  value={regPassword}
-                  onChange={(e) => setRegPassword(e.target.value)}
-                  placeholder={t('authStrict.k52')}
-                  required
-                  autoComplete="new-password"
-                  className="cinematic-auth-input pr-12"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowRegPassword(!showRegPassword)}
-                  aria-label={t('authStrict.k51')}
-                  aria-pressed={showRegPassword}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
-                >
-                  {showRegPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
-                </button>
-              </div>
-
-              {/* Password Strength Meter */}
-              {regPassword && (
-                <div className="space-y-1 pt-1.5">
-                  <div className="flex items-center justify-between text-[10px] font-mono">
-                    <span className="text-white/60">{t('authStrict.k53')}</span>
-                    <span className={`font-bold ${passwordStrength.color.split(' ')[1] || 'text-white'}`}>
-                      {localizedStrengthLabel}
-                    </span>
-                  </div>
-                  <div className="w-full h-1 bg-white/15 overflow-hidden">
-                    <div
-                      className={`h-full ${passwordStrength.color.split(' ')[0]} transition-all duration-300`}
-                      style={{ width: passwordStrength.barWidth }}
-                    />
-                  </div>
+            {/* Password & Confirm Password (2-column compact desktop grid so submit stays in single viewport) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2.5">
+              <div>
+                <label htmlFor="storefront-reg-password" className="cinematic-auth-label">
+                  {t('authStrict.k51')} <span className="text-[var(--brand-accent)]">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-white/55 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="storefront-reg-password"
+                    type={showRegPassword ? 'text' : 'password'}
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder={t('authStrict.k52')}
+                    required
+                    autoComplete="new-password"
+                    className="cinematic-auth-input pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRegPassword(!showRegPassword)}
+                    aria-label={t('authStrict.k51')}
+                    aria-pressed={showRegPassword}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 min-w-[38px] min-h-[38px] flex items-center justify-center text-white/60 hover:text-white cursor-pointer"
+                  >
+                    {showRegPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                  </button>
                 </div>
-              )}
-            </div>
+              </div>
 
-            {/* Confirm Password */}
-            <div>
-              <label htmlFor="storefront-reg-confirm" className="cinematic-auth-label">
-                {t('authStrict.k54')} <span className="text-[var(--brand-accent)]">*</span>
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 absolute left-1.5 top-1/2 -translate-y-1/2 text-white/50 pointer-events-none" aria-hidden="true" />
-                <input
-                  id="storefront-reg-confirm"
-                  type={showRegPassword ? 'text' : 'password'}
-                  value={regConfirmPassword}
-                  onChange={(e) => setRegConfirmPassword(e.target.value)}
-                  placeholder={t('authStrict.k55')}
-                  required
-                  autoComplete="new-password"
-                  className="cinematic-auth-input pr-10"
-                />
-                {regConfirmPassword && (
-                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
-                    {isConfirmPasswordMatch ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 text-rose-400" aria-hidden="true" />
-                    )}
-                  </div>
-                )}
+              <div>
+                <label htmlFor="storefront-reg-confirm" className="cinematic-auth-label">
+                  {t('authStrict.k54')} <span className="text-[var(--brand-accent)]">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-white/55 pointer-events-none" aria-hidden="true" />
+                  <input
+                    id="storefront-reg-confirm"
+                    type={showRegPassword ? 'text' : 'password'}
+                    value={regConfirmPassword}
+                    onChange={(e) => setRegConfirmPassword(e.target.value)}
+                    placeholder={t('authStrict.k55')}
+                    required
+                    autoComplete="new-password"
+                    className="cinematic-auth-input pr-9"
+                  />
+                  {regConfirmPassword && (
+                    <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                      {isConfirmPasswordMatch ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 text-rose-400" aria-hidden="true" />
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
+
+            {/* Password Strength Meter (shown compactly once typing starts) */}
+            {regPassword && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[10px] font-mono">
+                  <span className="text-white/65">{t('authStrict.k53')}</span>
+                  <span className={`font-bold ${passwordStrength.color.split(' ')[1] || 'text-white'}`}>
+                    {localizedStrengthLabel}
+                  </span>
+                </div>
+                <div className="w-full h-1 bg-white/15 overflow-hidden">
+                  <div
+                    className={`h-full ${passwordStrength.color.split(' ')[0]} transition-all duration-300`}
+                    style={{ width: passwordStrength.barWidth }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Terms Checkbox */}
-            <label className="flex items-start gap-2 pt-1 cursor-pointer select-none text-white/75">
+            <label className="flex items-center gap-2 pt-0.5 cursor-pointer select-none text-white/80">
               <input
                 type="checkbox"
                 checked={agreeTerms}
                 onChange={(e) => setAgreeTerms(e.target.checked)}
-                className="w-4 h-4 mt-0.5 border-white/40 bg-transparent accent-[var(--brand-accent)]"
+                className="w-4 h-4 shrink-0 border-white/40 bg-transparent accent-[var(--brand-accent)]"
               />
-              <span className="text-xs leading-relaxed">
+              <span className="text-[11px] leading-snug">
                 {t('authStrict.k56')}
                 <a
                   href={`${getStorefrontLangPrefix(language)}/dieu-khoan`}
@@ -1005,11 +1038,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {/* Turnstile Security Widget */}
             {isRegisterTurnstileEnabled && (turnstileSiteKey ? (
-              <div className="flex justify-center my-2 min-h-[65px]">
+              <div className="flex justify-center my-1 min-h-[65px]">
                 <div id="turnstile-register-container"></div>
               </div>
             ) : (
-              <div className="p-3 bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs text-center">
+              <div className="p-2.5 bg-amber-950/50 border border-amber-500/40 text-amber-200 text-xs text-center">
                 {t('auth.turnstileRegisterNotConfigured')}
               </div>
             ))}
@@ -1018,7 +1051,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={isLoading || isTurnstileConfigLoading || !isConfirmPasswordMatch || !agreeTerms || (isRegisterTurnstileEnabled ? (turnstileSiteKey ? !regTurnstileToken : true) : false)}
-              className="cinematic-auth-primary-btn mt-2"
+              className="cinematic-auth-primary-btn mt-1"
             >
               {isLoading ? (
                 <>
