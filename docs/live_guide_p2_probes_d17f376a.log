@@ -1,0 +1,9 @@
+GUIDE_P2_LIVE_PROBES SHA=d17f376a PASS=8/8
+PASS en_status_200
+PASS en_build_id
+PASS en_sla_48_168
+PASS en_no_stale_24h
+PASS vi_status_200
+PASS vi_build_id
+PASS ai_status_200
+PASS ai_build_id

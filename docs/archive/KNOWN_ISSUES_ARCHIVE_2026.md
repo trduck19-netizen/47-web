@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-441)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-442)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -10,7 +10,7 @@
 
 ---
 
-## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-441)
+## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-442)
 
 | Issue Range | Domain Focus | Permanent Engineering Invariants Distilled |
 | :--- | :--- | :--- |
@@ -27,6 +27,7 @@
 | **`ISSUE-439`** | Blank Unconfigured Shop Policies (`0110`), Mobile `My Store`, AI Hero Copy & Platform Features Page (`d3cacf96`, Entry 613) | Keep blank `warranty_policy`/`refund_policy`/`payment_guarantee_policy` empty (`""`, zero synthetic defaults) and preserve legacy locale keys; place new UI keys in `src/locales/packs/`, keep copy buttons non-`disabled` with external `<span role="status">` + `legacyCopy`, keep self-contained AI prompt with real MCP headers, and set `wordBreak: 'normal'` on prose `<pre className="font-mono">` blocks on Mobile. |
 | **`ISSUE-440`** | Wave P0 Emergency Security Remediation (`b14c209f`, Entry 614) | Validate X402 transfer receipt before `eth_getBlockByNumber` and parse UTC timestamps explicitly (`parseUtcTimestampSec`); return `INTERACTIVE_SESSION_REQUIRED` on blocked API key paths, scope fallback `dev_*` device limits by `ip_address`, and use single-quoted SQLite literals (`!= ''`). |
 | **`ISSUE-441`** | Wave P1 Pre-Activation 15/18 Items (`6d818d97`, Entry 615) | Exempt signed VMQ `GET` before gating `POST` in `isKillSwitchExemptWebhookRoute`; return `{ downgradedCount, cutoffIso }` in `downgradeExpiredProSellers` tolerating minimal SQLite fixtures; preserve `IS_GOOGLE_OAUTH_ENABLED` identifier in `AuthModal.tsx` (Suite `#71`); copy space-free `dist` via `robocopy` on Windows instead of `%TEMP%` junctions. |
+| **`ISSUE-442`** | Wave P2 Hardening & Pre-Activation (`2b967c6c`, Entry 616) | Fetch `encrypted_api_key` via dedicated internal query in PA1 `action === 'test'` (never expose in shared JSON); whitelist custom MCP/Portal headers in global `OPTIONS` CORS (`functions/_worker.ts`); enforce normalized X402 enums (`BASE_USDC`/`ARB_USDC`/`BSC_USDT`) and real WebAuthn `authenticatorData`. |
 
 ---
 

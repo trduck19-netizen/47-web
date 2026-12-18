@@ -1,0 +1,8 @@
+CDP_VISUAL_QA SHA=d17f376a PASSED=7/7 UTC=2026-12-18T08:18:15.418Z
+PASS shop_vi_desktop size=62.1KB lang=vi overflow=0px imgs=6 broken=0 consoleErr=0 netErr=0 has44Mcp=false stale34=false hasGoogle=false
+PASS shop_vi_mobile size=35.3KB lang=vi overflow=0px imgs=6 broken=0 consoleErr=0 netErr=0 has44Mcp=false stale34=false hasGoogle=false
+PASS shop_en_desktop size=61.2KB lang=en overflow=0px imgs=6 broken=0 consoleErr=0 netErr=0 has44Mcp=false stale34=false hasGoogle=false
+PASS shop_en_mobile size=33.7KB lang=en overflow=0px imgs=6 broken=0 consoleErr=0 netErr=0 has44Mcp=false stale34=false hasGoogle=false
+PASS login_vi_desktop size=33KB lang=vi overflow=0px imgs=7 broken=0 consoleErr=0 netErr=0 has44Mcp=false stale34=false hasGoogle=false
+PASS guide_vi_warranty_desktop size=77.4KB lang=vi overflow=0px imgs=1 broken=0 consoleErr=0 netErr=0 has44Mcp=true stale34=false hasGoogle=false
+PASS guide_vi_warranty_mobile size=37.5KB lang=vi overflow=0px imgs=1 broken=0 consoleErr=0 netErr=0 has44Mcp=false stale34=false hasGoogle=false

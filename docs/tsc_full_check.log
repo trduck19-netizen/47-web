@@ -222,21 +222,21 @@ src/admin/modules/MissionsModule.tsx(25,3): error TS6133: 'Layers' is declared b
 src/admin/modules/MissionsModule.tsx(26,3): error TS6133: 'HelpCircle' is declared but its value is never read.
 src/admin/modules/MissionsModule.tsx(82,10): error TS6133: 'copiedEndpoint' is declared but its value is never read.
 src/admin/modules/MissionsModule.tsx(82,26): error TS6133: 'setCopiedEndpoint' is declared but its value is never read.
-src/admin/modules/MissionsModule.tsx(294,17): error TS2345: Argument of type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 24 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to parameter of type 'SetStateAction<Mission[]>'.
-  Type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 24 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type '(prevState: Mission[]) => Mission[]'.
-    Type '(Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 23 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type 'Mission[]'.
-      Type 'Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 23 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; }' is not assignable to type 'Mission'.
-        Type '{ status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 23 more ...; user_submission?: MissionSubmission | null; }' is not assignable to type 'Mission'.
+src/admin/modules/MissionsModule.tsx(294,17): error TS2345: Argument of type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 27 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to parameter of type 'SetStateAction<Mission[]>'.
+  Type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 27 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type '(prevState: Mission[]) => Mission[]'.
+    Type '(Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 26 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type 'Mission[]'.
+      Type 'Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 26 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; }' is not assignable to type 'Mission'.
+        Type '{ status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 26 more ...; user_submission?: MissionSubmission | null; }' is not assignable to type 'Mission'.
           Types of property 'status' are incompatible.
             Type '"ACTIVE" | "CLOSED"' is not assignable to type 'MissionStatus'.
               Type '"CLOSED"' is not assignable to type 'MissionStatus'.
 src/admin/modules/MissionsModule.tsx(299,68): error TS2322: Type '"ACTIVE" | "CLOSED"' is not assignable to type 'MissionStatus | undefined'.
   Type '"CLOSED"' is not assignable to type 'MissionStatus | undefined'.
-src/admin/modules/MissionsModule.tsx(361,17): error TS2345: Argument of type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 24 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to parameter of type 'SetStateAction<Mission[]>'.
-  Type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 24 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type '(prevState: Mission[]) => Mission[]'.
-    Type '(Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 23 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type 'Mission[]'.
-      Type 'Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 23 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; }' is not assignable to type 'Mission'.
-        Type '{ status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 23 more ...; user_submission?: MissionSubmission | null; }' is not assignable to type 'Mission'.
+src/admin/modules/MissionsModule.tsx(361,17): error TS2345: Argument of type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 27 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to parameter of type 'SetStateAction<Mission[]>'.
+  Type '(prev: Mission[]) => (Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; ... 27 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type '(prevState: Mission[]) => Mission[]'.
+    Type '(Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 26 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; })[]' is not assignable to type 'Mission[]'.
+      Type 'Mission | { status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 26 more ...; user_submission?: MissionSubmission | ... 1 more ... | undefined; }' is not assignable to type 'Mission'.
+        Type '{ status: "ACTIVE" | "CLOSED"; id: string; title: string; description: string; task_type: MissionTaskType; target_channel_name: string; target_channel_url: string; ... 26 more ...; user_submission?: MissionSubmission | null; }' is not assignable to type 'Mission'.
           Types of property 'status' are incompatible.
             Type '"ACTIVE" | "CLOSED"' is not assignable to type 'MissionStatus'.
               Type '"CLOSED"' is not assignable to type 'MissionStatus'.
@@ -303,20 +303,6 @@ src/admin/modules/WalletModule.tsx(13,3): error TS6133: 'Wallet' is declared but
 src/admin/modules/WalletModule.tsx(16,3): error TS6133: 'Check' is declared but its value is never read.
 src/admin/modules/WalletModule.tsx(22,1): error TS6133: 'ConfirmModal' is declared but its value is never read.
 src/admin/modules/WalletModule.tsx(27,79): error TS6133: 'normalizeVietnamese' is declared but its value is never read.
-src/admin/services/adminDataService.ts(28,135): error TS6196: 'ProductCategoryItem' is declared but never used.
-src/admin/services/adminDataService.ts(31,38): error TS6133: 'INDUSTRY_PRESETS' is declared but its value is never read.
-src/admin/services/adminDataService.ts(32,10): error TS6133: 'DEFAULT_STORE_PRODUCTS' is declared but its value is never read.
-src/admin/services/adminDataService.ts(1304,32): error TS2367: This comparison appears to be unintentional because the types '"AVAILABLE" | "SOLD" | "RESERVED"' and '"HOLD"' have no overlap.
-src/admin/services/adminDataService.ts(1451,69): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
-src/admin/services/adminDataService.ts(1451,95): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
-src/admin/services/adminDataService.ts(4578,7): error TS2561: Object literal may only specify known properties, but 'createdAt' does not exist in type 'GiveawayCampaign'. Did you mean to write 'created_at'?
-src/admin/services/adminDataService.ts(4647,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4671,12): error TS2339: Property 'clear_pool' does not exist on type 'GiveawayCampaign'.
-src/admin/services/adminDataService.ts(4724,7): error TS2561: Object literal may only specify known properties, but 'createdAt' does not exist in type 'StoreProduct'. Did you mean to write 'created_at'?
-src/admin/services/adminDataService.ts(4871,7): error TS2561: Object literal may only specify known properties, but 'createdAt' does not exist in type 'UtilityProduct'. Did you mean to write 'created_at'?
-src/admin/services/adminDataService.ts(5161,51): error TS2367: This comparison appears to be unintentional because the types '"AVAILABLE" | "SOLD" | "RESERVED"' and '"HOLD"' have no overlap.
-src/admin/services/adminDataService.ts(5170,11): error TS2322: Type '"HOLD"' is not assignable to type '"AVAILABLE" | "SOLD" | "RESERVED"'.
-src/admin/services/adminDataService.ts(5630,42): error TS6133: 'forceReset' is declared but its value is never read.
 src/components/AuthModal.tsx(26,49): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/components/AuthModal.tsx(80,43): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
 src/components/DownloadAppModal.tsx(13,3): error TS6133: 'ChevronRight' is declared but its value is never read.
@@ -324,30 +310,6 @@ src/components/ErrorBoundary.tsx(100,11): error TS6133: 'handleReset' is declare
 src/components/FloatingAnnouncement.tsx(10,3): error TS6133: 'Palette' is declared but its value is never read.
 src/components/FloatingAnnouncement.tsx(11,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/FloatingAnnouncement.tsx(18,3): error TS6133: 'DEFAULT_FLOATING_NOTIFICATION' is declared but its value is never read.
-src/components/GiveawaysView.tsx(23,3): error TS6133: 'ChevronRight' is declared but its value is never read.
-src/components/GiveawaysView.tsx(44,65): error TS6196: 'GiveawayRewardPackage' is declared but never used.
-src/components/GiveawaysView.tsx(49,1): error TS6133: 'eventSchedulerService' is declared but its value is never read.
-src/components/GiveawaysView.tsx(680,35): error TS18048: 'campaign.global_cooldown_seconds' is possibly 'undefined'.
-src/components/GiveawaysView.tsx(681,76): error TS18048: 'campaign.global_cooldown_seconds' is possibly 'undefined'.
-src/components/GiveawaysView.tsx(1343,18): error TS2339: Property 'alreadyClaimed' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1348,32): error TS2339: Property 'isAdminBypass' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1359,17): error TS2339: Property 'isNewCode' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1359,35): error TS2339: Property 'alreadyClaimed' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1377,32): error TS2339: Property 'isAdminBypass' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1381,17): error TS2339: Property 'isAdminBypass' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1393,32): error TS2339: Property 'isAdminBypass' does not exist on type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/components/GiveawaysView.tsx(1528,11): error TS2367: This comparison appears to be unintentional because the types '"all" | "hot" | "mine"' and '"out_of_stock"' have no overlap.
-src/components/GiveawaysView.tsx(1669,52): error TS2345: Argument of type '"out_of_stock"' is not assignable to parameter of type 'SetStateAction<"all" | "hot" | "available" | "mine">'.
-src/components/GiveawaysView.tsx(1671,21): error TS2367: This comparison appears to be unintentional because the types '"all" | "hot" | "available" | "mine"' and '"out_of_stock"' have no overlap.
-src/components/GiveawaysView.tsx(1748,23): error TS6133: 'poolCount' is declared but its value is never read.
-src/components/GiveawaysView.tsx(2017,45): error TS18048: 'campaign.global_cooldown_seconds' is possibly 'undefined'.
-src/components/GiveawaysView.tsx(2018,83): error TS18048: 'campaign.global_cooldown_seconds' is possibly 'undefined'.
-src/components/GiveawaysView.tsx(2314,11): error TS2820: Type '"giveaways"' is not assignable to type '"giveaway" | "utilities" | undefined'. Did you mean '"giveaway"'?
-src/components/GiveawaysView.tsx(2868,11): error TS2322: Type '((campaign: GiveawayCampaign, e: MouseEvent<Element, MouseEvent>) => void) | undefined' is not assignable to type '((campaign: GiveawayCampaign, e?: MouseEvent<Element, MouseEvent> | undefined) => void) | undefined'.
-  Type '(campaign: GiveawayCampaign, e: MouseEvent<Element, MouseEvent>) => void' is not assignable to type '(campaign: GiveawayCampaign, e?: MouseEvent<Element, MouseEvent> | undefined) => void'.
-    Types of parameters 'e' and 'e' are incompatible.
-      Type 'MouseEvent<Element, MouseEvent> | undefined' is not assignable to type 'MouseEvent<Element, MouseEvent>'.
-        Type 'undefined' is not assignable to type 'MouseEvent<Element, MouseEvent>'.
 src/components/GrowthCenterModal.tsx(17,3): error TS6133: 'Share2' is declared but its value is never read.
 src/components/GrowthCenterModal.tsx(18,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/GrowthCenterModal.tsx(20,3): error TS6133: 'ChevronRight' is declared but its value is never read.
@@ -360,42 +322,11 @@ src/components/LuckyWheelSection.tsx(13,3): error TS6133: 'AlertCircle' is decla
 src/components/LuckyWheelSection.tsx(14,3): error TS6133: 'HelpCircle' is declared but its value is never read.
 src/components/LuckyWheelSection.tsx(15,3): error TS6133: 'Flame' is declared but its value is never read.
 src/components/LuckyWheelSection.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(11,31): error TS6133: 'Plus' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(347,3): error TS6133: 'onOpenSubmitCode' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(361,9): error TS6133: 'activeStorefrontLang' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(693,9): error TS6133: 'handleToggleBookmark' is declared but its value is never read.
-src/components/mall/UniversalMallView.tsx(3379,35): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(3379,50): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(3379,71): error TS2339: Property 'review_count' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(3382,74): error TS2339: Property 'rating' does not exist on type 'StoreProduct'.
-src/components/mall/UniversalMallView.tsx(3740,59): error TS2339: Property 'name' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(4534,33): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(4536,40): error TS2339: Property 'avatar' does not exist on type 'UserProfile'.
-src/components/mall/UniversalMallView.tsx(4549,65): error TS2339: Property 'name' does not exist on type 'UserProfile'.
 src/components/MarketingNotificationToast.tsx(346,13): error TS6133: 'slotHideTimeMs' is declared but its value is never read.
 src/components/MissionsView.tsx(12,3): error TS6133: 'ShieldCheck' is declared but its value is never read.
-src/components/notification/EmailSubscriptionModal.tsx(17,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/notification/EmailSubscriptionModal.tsx(19,3): error TS6133: 'Clock' is declared but its value is never read.
-src/components/notification/EmailSubscriptionModal.tsx(21,3): error TS6133: 'ChevronRight' is declared but its value is never read.
-src/components/notification/EmailSubscriptionModal.tsx(23,3): error TS6133: 'Sliders' is declared but its value is never read.
-src/components/notification/EmailSubscriptionModal.tsx(70,3): error TS6133: 'bookmarkedGames' is declared but its value is never read.
-src/components/notification/EmailSubscriptionModal.tsx(162,26): error TS2339: Property 'is_hot' does not exist on type 'GiftCode'.
-src/components/notification/EmailSubscriptionModal.tsx(169,20): error TS2339: Property 'is_hot' does not exist on type 'GiftCode'.
-src/components/notification/EmailSubscriptionModal.tsx(194,9): error TS2322: Type 'string | null | undefined' is not assignable to type 'string | undefined'.
-  Type 'null' is not assignable to type 'string | undefined'.
 src/components/ProductCheckoutModal.tsx(709,9): error TS6133: 'effectiveOriginalPrice' is declared but its value is never read.
 src/components/ProductCheckoutModal.tsx(784,23): error TS2339: Property 'max_original_price' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; escalating?: any; }'.
 src/components/ProductCheckoutModal.tsx(2285,9): error TS2353: Object literal may only specify known properties, and 'productFallback' does not exist in type '{ expectedPrice?: number | undefined; expectedTotalPrice?: number | undefined; paymentMethod?: "wallet" | "vietqr" | undefined; orderType?: "digital" | "physical" | undefined; shippingInfo?: { ...; } | undefined; ... 7 more ...; voucherDiscount?: number | undefined; }'.
-src/components/ProductDetailModal.tsx(753,101): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(755,33): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(785,5): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(791,29): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1187,9): error TS2353: Object literal may only specify known properties, and 'isFirstPurchaseOffer' does not exist in type 'ProductPackageVariant'.
-src/components/ProductDetailModal.tsx(1670,133): error TS2339: Property 'require_verified_email' does not exist on type '{ enabled: boolean; offer_price: number; }'.
-src/components/ProductDetailModal.tsx(1909,99): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1910,51): error TS2339: Property 'escalating' does not exist on type '{ eligible: boolean; offer_price: number; discount_amount: number; reason: string | null; }'.
-src/components/ProductDetailModal.tsx(1932,25): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/components/ProductDetailModal.tsx(1938,49): error TS2339: Property 'max_original_price' does not exist on type '{ enabled: boolean; offer_price: number; }'.
 src/components/ProductModal.tsx(2,39): error TS6133: 'RotateCcw' is declared but its value is never read.
 src/components/ProductModal.tsx(2,70): error TS6133: 'Zap' is declared but its value is never read.
 src/components/ProductReviewsSection.tsx(2,70): error TS6133: 'ThumbsUp' is declared but its value is never read.
@@ -407,18 +338,6 @@ src/components/seller/PublicStoreView.tsx(108,68): error TS18048: 'u' is possibl
 src/components/ShareModal.tsx(88,9): error TS6133: 'success' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(2,1): error TS6133: 'getActiveBrandIdentity' is declared but its value is never read.
 src/components/shipping/ShippingTrackingModal.tsx(12,3): error TS6133: 'CheckCircle2' is declared but its value is never read.
-src/components/showcase/PlatformSolutionsView.tsx(6,3): error TS6133: 'Globe' is declared but its value is never read.
-src/components/showcase/PlatformSolutionsView.tsx(13,3): error TS6133: 'Phone' is declared but its value is never read.
-src/components/showcase/PlatformSolutionsView.tsx(18,3): error TS6133: 'Server' is declared but its value is never read.
-src/components/showcase/PlatformSolutionsView.tsx(21,3): error TS6133: 'Star' is declared but its value is never read.
-src/components/showcase/PlatformSolutionsView.tsx(22,3): error TS6133: 'Clock' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(3,32): error TS6133: 'ShieldCheck' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(4,3): error TS6133: 'Zap' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(4,8): error TS6133: 'Globe' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(4,15): error TS6133: 'Server' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(4,23): error TS6133: 'Rocket' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(4,31): error TS6133: 'PhoneCall' is declared but its value is never read.
-src/components/solutions/PlatformSolutionsView.tsx(4,42): error TS6133: 'Mail' is declared but its value is never read.
 src/components/StorefrontView.tsx(4,10): error TS6133: 'ArrowRight' is declared but its value is never read.
 src/components/StorefrontView.tsx(4,22): error TS6133: 'Zap' is declared but its value is never read.
 src/components/StorefrontView.tsx(7,10): error TS2305: Module '"../data/industryPresets"' has no exported member 'INDUSTRY_CONFIGS'.
@@ -440,52 +359,10 @@ src/components/TelegramView.tsx(71,31): error TS2551: Property 'getAuthToken' do
 src/components/TelegramView.tsx(100,9): error TS6133: 'botUrl' is declared but its value is never read.
 src/components/Toast.tsx(99,50): error TS2550: Property 'hasOwn' does not exist on type 'ObjectConstructor'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2022' or later.
 src/components/TurnstileWidget.tsx(35,34): error TS2339: Property 'env' does not exist on type 'ImportMeta'.
-src/components/UserProfileModal.tsx(168,27): error TS2339: Property 'category' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(173,56): error TS2339: Property 'max_participants' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(177,14): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET"' have no overlap.
-src/components/UserProfileModal.tsx(177,44): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
-src/components/UserProfileModal.tsx(180,42): error TS2367: This comparison appears to be unintentional because the types '"WALLET_BALANCE"' and '"GIFTCODE"' have no overlap.
-src/components/UserProfileModal.tsx(334,11): error TS2353: Object literal may only specify known properties, and 'link_url' does not exist in type '{ token: string; bot_username: string; expires_in: number; deep_link: string; } | ((prevState: { token: string; bot_username: string; expires_in: number; deep_link: string; } | null) => { ...; } | null)'.
-src/components/UserProfileModal.tsx(507,9): error TS2722: Cannot invoke an object which is possibly 'undefined'.
-src/components/UserProfileModal.tsx(1278,38): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET"' have no overlap.
-src/components/UserProfileModal.tsx(1278,68): error TS2367: This comparison appears to be unintentional because the types 'MissionRewardType' and '"WALLET_CORE"' have no overlap.
-src/components/UserProfileModal.tsx(1290,47): error TS2339: Property 'reward_amount' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1299,36): error TS2339: Property 'category' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1317,111): error TS2339: Property 'max_participants' does not exist on type 'Mission'.
-src/components/UserProfileModal.tsx(1539,78): error TS2339: Property 'link_url' does not exist on type '{ token: string; bot_username: string; expires_in: number; deep_link: string; }'.
-src/components/UserProfileModal.tsx(1730,44): error TS2339: Property 'is_expired' does not exist on type 'GiftCode'.
-src/components/UserProfileModal.tsx(1731,46): error TS2339: Property 'date' does not exist on type 'GiftCode'.
 src/components/UserWalletModal.tsx(16,3): error TS6133: 'Plus' is declared but its value is never read.
 src/components/UserWalletModal.tsx(198,9): error TS6133: 'rawUserId' is declared but its value is never read.
 src/components/UserWalletModal.tsx(655,86): error TS2322: Type '{ className: string; title: string; }' is not assignable to type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
   Property 'title' does not exist on type 'IntrinsicAttributes & Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>'.
-src/components/UtilitiesView.tsx(7,3): error TS6133: 'LogIn' is declared but its value is never read.
-src/components/UtilitiesView.tsx(9,3): error TS6133: 'ChevronLeft' is declared but its value is never read.
-src/components/UtilitiesView.tsx(10,3): error TS6133: 'ChevronDown' is declared but its value is never read.
-src/components/UtilitiesView.tsx(11,3): error TS6133: 'ChevronUp' is declared but its value is never read.
-src/components/UtilitiesView.tsx(12,3): error TS6133: 'ZoomIn' is declared but its value is never read.
-src/components/UtilitiesView.tsx(33,3): error TS6133: 'BookOpen' is declared but its value is never read.
-src/components/UtilitiesView.tsx(34,3): error TS6133: 'ExternalLink' is declared but its value is never read.
-src/components/UtilitiesView.tsx(45,10): error TS6133: 'getProductPackages' is declared but its value is never read.
-src/components/UtilitiesView.tsx(45,30): error TS6133: 'getProductMinPrice' is declared but its value is never read.
-src/components/UtilitiesView.tsx(49,1): error TS6133: 'useLockBodyScroll' is declared but its value is never read.
-src/components/UtilitiesView.tsx(121,10): error TS6133: 'activeDetailImageIdx' is declared but its value is never read.
-src/components/UtilitiesView.tsx(122,10): error TS6133: 'isDetailZoomed' is declared but its value is never read.
-src/components/UtilitiesView.tsx(123,10): error TS6133: 'isDescExpanded' is declared but its value is never read.
-src/components/UtilitiesView.tsx(288,9): error TS6133: 'effectiveOriginalPrice' is declared but its value is never read.
-src/components/UtilitiesView.tsx(420,105): error TS2304: Cannot find name 'activeUser'.
-src/components/UtilitiesView.tsx(429,112): error TS2304: Cannot find name 'activeUser'.
-src/components/UtilitiesView.tsx(448,36): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
-src/components/UtilitiesView.tsx(519,9): error TS6133: 'detailImages' is declared but its value is never read.
-src/components/UtilitiesView.tsx(584,11): error TS2322: Type 'UserProfile | null | undefined' is not assignable to type 'UserProfile | null'.
-  Type 'undefined' is not assignable to type 'UserProfile | null'.
-src/components/UtilitiesView.tsx(585,11): error TS2322: Type '(() => void) | undefined' is not assignable to type '() => void'.
-  Type 'undefined' is not assignable to type '() => void'.
-src/components/UtilitiesView.tsx(691,19): error TS6133: 'displayStock' is declared but its value is never read.
-src/components/UtilitiesView.tsx(733,70): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
-src/components/UtilitiesView.tsx(742,70): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
-src/components/UtilitiesView.tsx(872,76): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
-src/components/UtilitiesView.tsx(881,76): error TS2339: Property 'getUtilities' does not exist on type 'DataService'.
 src/components/wishlist/WishlistDrawerModal.tsx(9,3): error TS6133: 'ExternalLink' is declared but its value is never read.
 src/components/wishlist/WishlistDrawerModal.tsx(11,3): error TS6133: 'Sparkles' is declared but its value is never read.
 src/services/authService.ts(3,3): error TS6133: 'generateSessionToken' is declared but its value is never read.
@@ -503,62 +380,13 @@ src/services/dataService.ts(1819,66): error TS2353: Object literal may only spec
 src/services/dataService.ts(1857,85): error TS2339: Property 'is_partial_preview' does not exist on type 'GameItem'.
 src/services/dataService.ts(2030,9): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
 src/services/dataService.ts(2031,9): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
-src/services/dataService.ts(2180,9): error TS2353: Object literal may only specify known properties, and 'alreadyClaimed' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2237,13): error TS2353: Object literal may only specify known properties, and 'errorCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2361,13): error TS2353: Object literal may only specify known properties, and 'isNewCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(2391,13): error TS2353: Object literal may only specify known properties, and 'errorCode' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; }'.
-src/services/dataService.ts(3009,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
+src/services/dataService.ts(2373,13): error TS2353: Object literal may only specify known properties, and 'userClaimsCount' does not exist in type '{ success: boolean; code?: string | undefined; message?: string | undefined; errorCode?: string | undefined; remainingSeconds?: number | undefined; alreadyClaimed?: boolean | undefined; isAdminBypass?: boolean | undefined; isNewCode?: boolean | undefined; }'.
+src/services/dataService.ts(3018,38): error TS2339: Property 'orderCode' does not exist on type 'OrderRecord'.
 src/services/growthService.ts(6,3): error TS6196: 'MilestoneTier' is declared but never used.
 src/services/growthService.ts(232,9): error TS2322: Type 'GrowthConfig | null' is not assignable to type 'GrowthConfig'.
   Type 'null' is not assignable to type 'GrowthConfig'.
 src/services/growthService.ts(515,21): error TS2551: Property 'saveClaimedCode' does not exist on type 'DataService'. Did you mean 'getClaimedCodes'?
 src/services/growthService.ts(533,21): error TS2551: Property 'saveClaimedCode' does not exist on type 'DataService'. Did you mean 'getClaimedCodes'?
-src/services/marketingService.ts(16,1): error TS6192: All imports in import declaration are unused.
-src/services/marketingService.ts(26,7): error TS6133: 'MARKETING_VIRTUAL_STOCK_TIMESTAMPS_KEY' is declared but its value is never read.
-src/services/marketingService.ts(166,10): error TS6133: 'stringHash' is declared but its value is never read.
-src/services/marketingService.ts(178,11): error TS6133: 'realClicksOffset' is declared but its value is never read.
-src/services/marketingService.ts(203,20): error TS6133: 'RING_BUFFER_SIZE' is declared but its value is never read.
-src/services/marketingService.ts(209,11): error TS6133: 'sessionStartTime' is declared but its value is never read.
-src/services/marketingService.ts(218,11): error TS6133: 'lastRealCopyToastTime' is declared but its value is never read.
-src/services/marketingService.ts(219,20): error TS6133: 'REAL_COPY_TOAST_COOLDOWN_MS' is declared but its value is never read.
-src/services/marketingService.ts(230,11): error TS6133: 'peakReportTimer' is declared but its value is never read.
-src/services/marketingService.ts(231,11): error TS6133: 'lastPeakReportSentTime' is declared but its value is never read.
-src/services/marketingService.ts(240,11): error TS6133: 'dailyMaxCopyCount' is declared but its value is never read.
-src/services/marketingService.ts(253,11): error TS6133: 'masterCopyAnchorTime' is declared but its value is never read.
-src/services/marketingService.ts(254,11): error TS6133: 'masterCopyAnchorCount' is declared but its value is never read.
-src/services/marketingService.ts(255,11): error TS6133: 'localSessionCopyClicks' is declared but its value is never read.
-src/services/marketingService.ts(256,11): error TS6133: 'lastToastFiredTime' is declared but its value is never read.
-src/services/marketingService.ts(286,11): error TS6133: 'lastLedgerSyncTime' is declared but its value is never read.
-src/services/marketingService.ts(743,29): error TS6133: 'immediate' is declared but its value is never read.
-src/services/marketingService.ts(831,11): error TS6133: 'saveDailyMaxCopyCount' is declared but its value is never read.
-src/services/marketingService.ts(1478,84): error TS2367: This comparison appears to be unintentional because the types '"normal" | "high" | "low"' and '"off"' have no overlap.
-src/services/marketingService.ts(1867,27): error TS6133: 'timestampMs' is declared but its value is never read.
-src/services/marketingService.ts(2331,11): error TS6133: 'getInitialCalculatedStock' is declared but its value is never read.
-src/services/marketingService.ts(2344,65): error TS6133: 'timestampMs' is declared but its value is never read.
-src/services/marketingService.ts(2407,7): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'number' have no overlap.
-src/services/marketingService.ts(2408,7): error TS2367: This comparison appears to be unintentional because the types 'boolean | undefined' and 'string' have no overlap.
-src/services/marketingService.ts(2451,26): error TS6133: 'id' is declared but its value is never read.
-src/services/marketingService.ts(2451,38): error TS6133: 'createdAt' is declared but its value is never read.
-src/services/marketingService.ts(2451,58): error TS6133: 'priority' is declared but its value is never read.
-src/services/marketingService.ts(2451,77): error TS6133: 'anchorTime' is declared but its value is never read.
-src/services/marketingService.ts(2455,31): error TS6133: 'id' is declared but its value is never read.
-src/services/marketingService.ts(2455,43): error TS6133: 'createdAt' is declared but its value is never read.
-src/services/marketingService.ts(2455,63): error TS6133: 'priority' is declared but its value is never read.
-src/services/marketingService.ts(2455,82): error TS6133: 'anchorTime' is declared but its value is never read.
-src/services/marketingService.ts(2690,136): error TS6133: 'anchorTime' is declared but its value is never read.
-src/services/marketingService.ts(3563,5): error TS6133: 'peakProductSoldCounts' is declared but its value is never read.
-src/services/marketingService.ts(3564,5): error TS6133: 'peakGiveawayClaimedCounts' is declared but its value is never read.
-src/services/marketingService.ts(3914,11): error TS2353: Object literal may only specify known properties, and 'targetId' does not exist in type 'MarketingNotification'.
-src/services/marketingService.ts(3922,37): error TS18047: 'event' is possibly 'null'.
-src/services/marketingService.ts(3923,36): error TS18047: 'event' is possibly 'null'.
-src/services/marketingService.ts(3926,28): error TS2345: Argument of type 'MarketingNotification | null' is not assignable to parameter of type 'MarketingNotification'.
-  Type 'null' is not assignable to type 'MarketingNotification'.
-src/services/marketingService.ts(3969,7): error TS2353: Object literal may only specify known properties, and 'targetId' does not exist in type 'MarketingNotification'.
-src/services/marketingService.ts(4014,7): error TS2353: Object literal may only specify known properties, and 'targetId' does not exist in type 'MarketingNotification'.
-src/services/marketingService.ts(4046,7): error TS2353: Object literal may only specify known properties, and 'targetId' does not exist in type 'MarketingNotification'.
-src/services/marketingService.ts(4124,5): error TS6133: 'inventory' is declared but its value is never read.
-src/services/marketingService.ts(4575,30): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'number' have no overlap.
-src/services/marketingService.ts(4575,76): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
 src/services/templateService.ts(290,13): error TS2322: Type 'UniversalTemplatesConfig | null' is not assignable to type 'UniversalTemplatesConfig'.
   Type 'null' is not assignable to type 'UniversalTemplatesConfig'.
 src/shared/deterministicEngine.ts(83,7): error TS6133: 'ANCHOR_MS' is declared but its value is never read.
@@ -582,6 +410,6 @@ src/utils/productPackageUtils.ts(570,58): error TS2367: This comparison appears 
 src/utils/productPackageUtils.ts(570,82): error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
 
 ---
-VERIFIED_SHA=1df9fbda DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T07:05:14.863Z FINISHED_AT=2026-12-18T07:05:40.861Z
+VERIFIED_SHA=d17f376a DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T08:08:11.981Z FINISHED_AT=2026-12-18T08:08:38.217Z
 PASS2_EXIT=2
-TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":502,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-1099,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-1110,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["src/services/marketingService.ts",45],["src/components/UtilitiesView.tsx",25],["src/components/GiveawaysView.tsx",20],["src/components/UserProfileModal.tsx",15],["src/admin/services/adminDataService.ts",14],["functions/api/sync.ts",12],["src/admin/modules/EventSchedulerModule.tsx",12],["src/admin/modules/FloatingNotificationModule.tsx",12],["src/admin/modules/PrivateCodesModule.tsx",12],["src/components/mall/UniversalMallView.tsx",12]],"topCodes":[["TS6133",269],["TS2339",89],["TS2367",27],["TS2322",23],["TS2353",17],["TS18048",16],["TS2345",15],["TS2304",7],["TS7006",5],["TS18046",5]],"perFileRatchet":{"effectiveMaxTotal":502,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"c0a5c9e5","scopeLimited":false,"checkedChangedTsFiles":48,"checkedChangedTsFileList":["functions/_worker.ts","functions/api/seller/api-keys/[id].ts","functions/api/seller/api-keys/index.ts","functions/api/user/ai-keys/[id].ts","functions/routes/agent_protocol_routes.ts","functions/routes/guide_routes.ts","functions/routes/mcp_admin_routes.ts","functions/routes/mcp_buyer_routes.ts","functions/routes/mcp_seller_routes.ts","functions/routes/passkey_routes.ts","functions/routes/seller_portal_routes.ts","functions/services/agent_hitl_service.ts","functions/services/digital_bundle_service.ts","functions/services/edge_rate_limit_service.ts","functions/services/mcp_buyer_extended_tools.ts","functions/services/mcp_rpc_service.ts","functions/services/mcp_seller_extended_tools.ts","functions/services/mission_service.ts","functions/services/store_api_service.ts","functions/services/user_ai_api_service.ts","scripts/tests/test_ch3_x402_webmcp_passkeys.ts","scripts/tests/test_full_site_6_lang_i18n_16_12.ts","scripts/tests/test_plan01_english_first_guard.ts","scripts/tests/test_plan02_cinematic_auth_shell.ts","scripts/tests/test_plan06_mcp_api_powerups_and_webhooks.ts","scripts/tests/test_plan10_guide_subdomain_6lang_ai.ts","scripts/tests/test_plan11_full_mcp_api_coverage_and_granular_toggles.ts","src/App.tsx","src/admin/components/AdminMcpQuickConnectCard.tsx","src/admin/modules/ApiKeysModule.tsx","src/components/AuthModal.tsx","src/components/UserAiKeysManager.tsx","src/components/auth/CinematicAuthShell.tsx","src/components/auth/PasskeySecurityCard.tsx","src/components/legal/SupportCenterView.tsx","src/components/mall/MallFooter.tsx","src/components/seller/SellerApiKeyScopeToggles.tsx","src/components/seller/SellerCenterView.tsx","src/components/seller/SellerPortalTopbar.tsx","src/components/showcase/PlatformFeaturesView.tsx","src/context/LanguageContext.tsx","src/guide/AiQuickExecuteHub.tsx","src/guide/GuidePortalApp.tsx","src/guide/GuideSearchModal.tsx","src/guide/guideCatalog.ts","src/guide/guideRouting.ts","src/utils/webMcpRegistration.ts","src/utils/webauthnClient.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}
+TSC_FULL_SUMMARY={"tscFullExitCode":2,"totalErrors":338,"baselineCurrent":1601,"baselineCurrentSha":"4b4e86c","deltaVsCurrentBaseline":-1263,"baselineGatePassed":true,"baselineA3f59aa":1612,"deltaVsA3f59aa":-1274,"ts7016Migration0073":0,"ts2339CodeInventory":0,"topFiles":[["functions/api/sync.ts",12],["src/admin/modules/EventSchedulerModule.tsx",12],["src/admin/modules/FloatingNotificationModule.tsx",12],["src/admin/modules/PrivateCodesModule.tsx",12],["src/admin/modules/SellerModerationModule.tsx",11],["src/shared/deterministicEngine.ts",11],["src/admin/components/LuckyWheelAdminManager.tsx",10],["src/admin/modules/MissionsModule.tsx",10],["src/admin/modules/SePayModule.tsx",10],["functions/services/virtualLayerService.ts",9]],"topCodes":[["TS6133",194],["TS2339",51],["TS2322",18],["TS2345",13],["TS18048",12],["TS2353",8],["TS2367",8],["TS7006",5],["TS2304",5],["TS18046",5]],"perFileRatchet":{"effectiveMaxTotal":338,"totalCeilingPassed":true,"diffBaseMode":"baselineSha","diffBaseSha":"b7148e07","scopeLimited":false,"checkedChangedTsFiles":20,"checkedChangedTsFileList":["functions/routes/guide_routes.ts","scripts/tests/test_plan10_guide_subdomain_6lang_ai.ts","src/admin/services/adminDataService.ts","src/admin/types/adminTypes.ts","src/components/GiveawaysView.tsx","src/components/ProductDetailModal.tsx","src/components/UserProfileModal.tsx","src/components/UtilitiesView.tsx","src/components/mall/UniversalMallView.tsx","src/components/notification/EmailSubscriptionModal.tsx","src/components/showcase/PlatformSolutionsView.tsx","src/components/solutions/PlatformSolutionsView.tsx","src/guide/GuidePortalApp.tsx","src/guide/guideRouting.ts","src/services/dataService.ts","src/services/marketingService.ts","src/services/offerService.ts","src/types/game.ts","src/types/marketing.ts","src/types/mission.ts"],"perFileDiffZeroPassed":true,"perFileRegressions":[],"ratchetGatePassed":true,"canRatchetDown":false}}

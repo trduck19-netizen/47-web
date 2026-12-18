@@ -536,13 +536,13 @@ SUMMARY: 32/32 checks passed.
 
 ▶ [17/134] test:auth-admin-reset (node --import tsx --test scripts/tests/test_admin_reset_password.ts)
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (22.8515ms)
-  ✔ reports no successful write for an absent member (0.4557ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.6576ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.5523ms)
-  ✔ only authorized operators see no-store deployment fingerprints (8.0668ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (28.6844ms)
-✔ admin password reset and storefront login with shared configuration (110.9976ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.7536ms)
+  ✔ reports no successful write for an absent member (0.456ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.6843ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.2817ms)
+  ✔ only authorized operators see no-store deployment fingerprints (7.5995ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (28.1105ms)
+✔ admin password reset and storefront login with shared configuration (108.2084ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -550,7 +550,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 748.2979
+ℹ duration_ms 722.4087
 
 ▶ [18/134] test:scam-risk (node --import tsx scripts/tests/test_scam_risk_dot1.ts)
 ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
@@ -2257,7 +2257,7 @@ Suite #130 summary: 7 passed, 0 failed
 Suite #131/#132 Summary: 18 passed, 0 failed
 
 ▶ [131/134] test:e2e-wrangler-messages (node scripts/tests/e2e_wrangler_messages.mjs)
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-18T07:09:29.937Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-18T08:12:26.948Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -2282,7 +2282,7 @@ PASS | admin_replies_to_buyer_support
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 
 ▶ [132/134] test:e2e-wrangler-trust (node scripts/tests/e2e_wrangler_trust_visual.mjs)
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-18T07:09:56.968Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-18T08:12:54.912Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2331,7 +2331,7 @@ Suite #133 summary: 6 passed, 0 failed (total 6)
   PASS: L4.3: Opt-in scopes unlock all 6 moderation tools & pine-game-store returns 403 PROTECTED_STORE across all 4 shop-targeting tools
   PASS: L4.4: Repo architectural ceilings (src/App.tsx <= 1350, functions/_worker.ts <= 3600, ALL_SELLER_TABS === 17)
 Suite #134 summary: 13 passed, 0 failed
-SMART_TEST_SUMMARY mode=all suites=134/134 totalPlan=134 failed=0 elapsedMs=285118 SMART_TEST_EXIT=0
+SMART_TEST_SUMMARY mode=all suites=134/134 totalPlan=134 failed=0 elapsedMs=286297 SMART_TEST_EXIT=0
 [SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 [SellerProducts risk screening unavailable] LOOKUP_FAILED
 [Heal order error] table orders has no column named product_id
@@ -2498,7 +2498,7 @@ SMART_TEST_SUMMARY mode=all suites=134/134 totalPlan=134 failed=0 elapsedMs=2851
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797577594124
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797581371509
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:5552:10)
@@ -2670,7 +2670,7 @@ SMART_TEST_SUMMARY mode=all suites=134/134 totalPlan=134 failed=0 elapsedMs=2851
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797577604905_70a63567043e5cef WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797581381734_be28bfd1b0140024 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2719,14 +2719,14 @@ SMART_TEST_SUMMARY mode=all suites=134/134 totalPlan=134 failed=0 elapsedMs=2851
 DataService processing error: ReferenceError: localStorage is not defined
     at DataService.processData (<CLEAN_WORKTREE>\src\services\dataService.ts:1211:26)
     at new DataService (<CLEAN_WORKTREE>\src\services\dataService.ts:134:10)
-    at <anonymous> (<CLEAN_WORKTREE>\src\services\dataService.ts:4805:28)
+    at <anonymous> (<CLEAN_WORKTREE>\src\services\dataService.ts:4814:28)
     at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
     at async node:internal/modules/esm/loader:639:26
     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
 Error initializing AdminDataService: ReferenceError: localStorage is not defined
     at AdminDataService.init (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:364:29)
     at new AdminDataService (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:268:10)
-    at <anonymous> (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:6847:33)
+    at <anonymous> (<CLEAN_WORKTREE>\src\admin\services\adminDataService.ts:6848:33)
     at ModuleJob.run (node:internal/modules/esm/module_job:437:25)
     at async node:internal/modules/esm/loader:639:26
     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
@@ -2789,5 +2789,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_plan09_full_audit_remediation.ts:4983:3)
 
 ---
-VERIFIED_SHA=1df9fbda DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T07:05:49.478Z FINISHED_AT=2026-12-18T07:10:34.733Z
+VERIFIED_SHA=d17f376a DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T08:08:46.311Z FINISHED_AT=2026-12-18T08:13:32.761Z
 FULL_SUITE_EXIT=0

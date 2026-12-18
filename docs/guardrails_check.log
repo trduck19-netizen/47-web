@@ -2,8 +2,8 @@
 > universal-commerce-platform@1.0.0 check:guardrails
 > node scripts/pre-commit-guard.mjs
 
-[Pre-Commit Guard] PASS {"changelogEntries":20,"knownIssuesLines":152,"knownIssuesSplitLines":152,"knownIssuesNewlinesWcL":151,"knownIssuesEntries":20,"AGENTS.mdBytes":9332,"GEMINI.mdBytes":3404,"combinedRuleBytes":12736,"checkedDocsLogs":581,"coldReviewsChecked":16,"liveProbeClaimsChecked":27,"noVietnameseGuard":"PASS","legalNeutralityGuard":"PASS"}
+[Pre-Commit Guard] PASS {"changelogEntries":20,"knownIssuesLines":152,"knownIssuesSplitLines":152,"knownIssuesNewlinesWcL":151,"knownIssuesEntries":20,"AGENTS.mdBytes":9332,"GEMINI.mdBytes":3404,"combinedRuleBytes":12736,"checkedDocsLogs":590,"coldReviewsChecked":16,"liveProbeClaimsChecked":28,"noVietnameseGuard":"PASS","legalNeutralityGuard":"PASS"}
 
 ---
-VERIFIED_SHA=1df9fbda DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T07:10:42.697Z FINISHED_AT=2026-12-18T07:10:46.598Z
+VERIFIED_SHA=d17f376a DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T08:13:50.746Z FINISHED_AT=2026-12-18T08:13:54.113Z
 GUARDRAILS_EXIT=0
