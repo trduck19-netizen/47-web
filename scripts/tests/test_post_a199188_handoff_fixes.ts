@@ -171,10 +171,33 @@ function runNodeCli(scriptRel: string, args: string[]) {
   };
 }
 
+function findPersistedD1Sqlite(persistDir: string): string | null {
+  const d1Dir = path.join(persistDir, 'v3', 'd1', 'miniflare-D1DatabaseObject');
+  if (!fs.existsSync(d1Dir)) return null;
+  const match = fs
+    .readdirSync(d1Dir)
+    .find((name) => name.endsWith('.sqlite') && name !== 'metadata.sqlite');
+  return match ? path.join(d1Dir, match) : null;
+}
+
 function runLocalD1Sql(persistDir: string, sql: string) {
-  const env = { ...process.env };
-  delete env.CLOUDFLARE_API_TOKEN;
   const singleLine = sql.replace(/\s+/g, ' ').trim();
+  const persistedSqlite = findPersistedD1Sqlite(persistDir);
+  if (persistedSqlite) {
+    const db = new DatabaseSync(persistedSqlite);
+    try {
+      if (/^\s*SELECT\b/i.test(singleLine) && !singleLine.replace(/;+$/, '').includes(';')) {
+        return db.prepare(singleLine).all();
+      }
+      db.exec(singleLine);
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      return [];
+    } finally {
+      db.close();
+    }
+  }
+  const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_UPDATE_NOTIFIER: '1' };
+  delete env.CLOUDFLARE_API_TOKEN;
   const localWranglerBin = path.join(REPO_ROOT, 'node_modules/wrangler/bin/wrangler.js');
   const subArgs = ['d1', 'execute', '47webdanganh', '--local', `--persist-to=${persistDir}`, '-y', '--json', `--command=${singleLine}`];
   const res = fs.existsSync(localWranglerBin)

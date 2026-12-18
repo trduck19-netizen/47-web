@@ -405,7 +405,7 @@ function buildTargetArgs(targetSpec) {
 }
 
 function invokeWranglerCli(wranglerSubArgs) {
-  const env = { ...process.env };
+  const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', NO_UPDATE_NOTIFIER: '1' };
   delete env.CLOUDFLARE_API_TOKEN;
   const localWranglerBin = path.resolve(process.cwd(), 'node_modules/wrangler/bin/wrangler.js');
   const res = fs.existsSync(localWranglerBin)
@@ -464,10 +464,11 @@ function runDryRunPreview(targetSpec, logFileOut) {
   const q3 = `SELECT s.updated_at AS snapshot_updated_at, json_extract(j.value, '$.id') AS id, json_extract(j.value, '$.seller_id') AS seller_id, json_extract(j.value, '$.description') AS description, json_extract(j.value, '$.price_core') AS price_core, json_extract(j.value, '$.original_price_core') AS original_price_core FROM system_settings s, json_each(s.value) j WHERE s.key = ${sqlLiteral(K2_SNAPSHOT_KEY)} AND json_extract(j.value, '$.id') IN (${idsSql})`;
   const q4 = `SELECT key, value, updated_at FROM system_settings WHERE key = ${sqlLiteral(K2_CATALOG_EPOCH_KEY)} LIMIT 1`;
 
-  const r1 = runWranglerD1Command(q1, targetSpec)[0]?.results || [];
-  const r2 = runWranglerD1Command(q2, targetSpec)[0]?.results || [];
-  const r3 = runWranglerD1Command(q3, targetSpec)[0]?.results || [];
-  const r4 = runWranglerD1Command(q4, targetSpec)[0]?.results || [];
+  const batchResults = runWranglerD1Command(`${q1}; ${q2}; ${q3}; ${q4}`, targetSpec);
+  const r1 = batchResults[0]?.results || [];
+  const r2 = batchResults[1]?.results || [];
+  const r3 = batchResults[2]?.results || [];
+  const r4 = batchResults[3]?.results || [];
 
   const spMap = new Map(r1.map((x) => [x.id, x]));
   const stMap = new Map(r2.map((x) => [x.id, x]));
@@ -552,13 +553,12 @@ function runCliRetryCache(targetSpec, logFileOut) {
 function runCliAtomicMutation(mode, targetSpec, opts, logFileOut) {
   const nowIso = new Date().toISOString();
   const idsSql = K2_DEFAULT_PROPOSALS.map((p) => sqlLiteral(p.id)).join(', ');
-  const stRows =
-    runWranglerD1Command(`SELECT id, seller_id FROM store_products WHERE id IN (${idsSql})`, targetSpec)[0]?.results || [];
-  const snapRows =
-    runWranglerD1Command(
-      `SELECT value, updated_at FROM system_settings WHERE key = ${sqlLiteral(K2_SNAPSHOT_KEY)} LIMIT 1`,
-      targetSpec
-    )[0]?.results || [];
+  const preReadResults = runWranglerD1Command(
+    `SELECT id, seller_id FROM store_products WHERE id IN (${idsSql}); SELECT value, updated_at FROM system_settings WHERE key = ${sqlLiteral(K2_SNAPSHOT_KEY)} LIMIT 1`,
+    targetSpec
+  );
+  const stRows = preReadResults[0]?.results || [];
+  const snapRows = preReadResults[1]?.results || [];
 
   if (!snapRows[0] || typeof snapRows[0].value !== 'string') {
     const out = {
