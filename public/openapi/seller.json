@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Universal Mall Seller API & MCP Specification",
-    "version": "1.1.0",
-    "summary": "Seller store management, AUTO_VAULT stock sync, outbound event webhooks, and MCP 2025-03-26 JSON-RPC 2.0 server.",
-    "description": "Authenticated Store API Key (wcg_sk_*) or interactive Seller web session endpoints. Sensitive security routes (payout gateways, API keys, outbound event webhooks, HITL approvals) strictly require an interactive web session."
+    "version": "1.2.0",
+    "summary": "Seller store management, granular 10-scope CSV API keys, AUTO_VAULT stock sync, outbound event webhooks, and MCP 2025-03-26 JSON-RPC 2.0 server (22 tools, 3 prompts, 4 resources).",
+    "description": "Authenticated Store API Key (wcg_sk_*) or interactive Seller web session endpoints. Store API keys support granular CSV scopes (READ_ONLY, PRODUCTS, CODES, ORDERS, VOUCHERS, BUNDLES, DISPUTES, MESSAGES, BOUNTIES, AFFILIATE_MARKETING, or legacy FULL). Sensitive security routes (payout withdrawals, payment gateway secrets, API keys, outbound event webhooks, bots, HITL approvals) strictly require an interactive web session."
   },
   "servers": [
     {
@@ -42,6 +42,8 @@
               "tools/call",
               "prompts/list",
               "prompts/get",
+              "resources/list",
+              "resources/read",
               "notifications/initialized"
             ]
           },
@@ -85,6 +87,38 @@
           "is_active": { "type": "boolean", "default": true },
           "rotate_secret": { "type": "boolean", "default": false }
         }
+      },
+      "SellerGranularScope": {
+        "type": "string",
+        "enum": [
+          "READ_ONLY",
+          "PRODUCTS",
+          "CODES",
+          "ORDERS",
+          "VOUCHERS",
+          "BUNDLES",
+          "DISPUTES",
+          "MESSAGES",
+          "BOUNTIES",
+          "AFFILIATE_MARKETING",
+          "FULL"
+        ]
+      },
+      "SellerApiKeyPatchInput": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+          "max_devices": { "type": "integer", "minimum": 1, "maximum": 50 },
+          "scope": {
+            "type": "string",
+            "description": "Legacy single scope token or comma-separated CSV of granular scopes (e.g. READ_ONLY,PRODUCTS,BUNDLES,BOUNTIES)."
+          },
+          "scopes": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SellerGranularScope" },
+            "description": "Granular scope list toggled individually from the Seller Center UI."
+          }
+        }
       }
     }
   },
@@ -92,8 +126,8 @@
     "/api/mcp/seller": {
       "post": {
         "operationId": "sellerMcpJsonRpc",
-        "summary": "Seller MCP 2025-03-26 JSON-RPC 2.0 endpoint (18 tools, 3 prompts)",
-        "description": "Exposes 18 scoped seller tools (catalog, vault codes, orders, dashboard summary, customer messages, disputes with Level-4 HITL for replacement codes, and vouchers with Level-4 HITL for deep discounts) plus 3 operational prompts. Supports X-Mall-Mode: sandbox.",
+        "summary": "Seller MCP 2025-03-26 JSON-RPC 2.0 endpoint (22 tools with annotations, 3 prompts, 4 resources)",
+        "description": "Exposes 22 granularly scoped seller tools with MCP annotations (catalog & product/vault lifecycle, masked vault codes, orders & faulty-code replacement, dashboard summary, shop intelligence & gateway health, customer messages, disputes with Level-4 HITL for replacement codes, vouchers with Level-4 HITL for deep discounts, digital bundles with Level-4 HITL for >30% discounts, and buyer bounty desk — strictly excluding bulk_update_products), 3 operational prompts, and 4 zero-D1-cost shared platform resources (mall://catalog/categories, mall://guides/ai-quickstart, mall://policies/terms-v3, mall://ucp/manifest). Supports X-Mall-Mode: sandbox.",
         "security": [{ "StoreApiKey": [] }, { "BearerSession": [] }],
         "parameters": [
           {
@@ -188,6 +222,93 @@
         "security": [{ "BearerSession": [] }],
         "responses": {
           "200": { "description": "Webhook deleted" },
+          "403": { "description": "INTERACTIVE_SESSION_REQUIRED" }
+        }
+      }
+    },
+    "/api/seller/api-keys": {
+      "get": {
+        "operationId": "listSellerApiKeys",
+        "summary": "List store API keys with granular parsed scopes and recent call logs (Web session only)",
+        "security": [{ "BearerSession": [] }],
+        "responses": {
+          "200": { "description": "Masked API keys list with scope/parsed_scopes and logs" },
+          "403": { "description": "INTERACTIVE_SESSION_REQUIRED when called with Store API key" }
+        }
+      },
+      "post": {
+        "operationId": "createSellerApiKey",
+        "summary": "Create a new store API key with granular CSV scope or scopes[] (Web session only)",
+        "security": [{ "BearerSession": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "scope": { "type": "string" },
+                  "scopes": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/SellerGranularScope" }
+                  },
+                  "max_devices": { "type": "integer", "minimum": 1, "maximum": 50, "default": 1 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created key (raw_key returned once only)" },
+          "400": { "description": "Invalid key name or scope" },
+          "403": { "description": "INTERACTIVE_SESSION_REQUIRED" }
+        }
+      }
+    },
+    "/api/seller/api-keys/{id}": {
+      "patch": {
+        "operationId": "patchSellerApiKey",
+        "summary": "Update store API key granular scopes (scope or scopes[]), max_devices (1..50), or label (Web session only)",
+        "security": [{ "BearerSession": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SellerApiKeyPatchInput" }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Updated key with normalized CSV scope and parsed_scopes" },
+          "400": { "description": "Invalid scope or max_devices out of 1..50" },
+          "403": { "description": "INTERACTIVE_SESSION_REQUIRED when called with Store API key" },
+          "404": { "description": "API key not found" }
+        }
+      },
+      "delete": {
+        "operationId": "revokeSellerApiKey",
+        "summary": "Revoke a store API key immediately (Web session only)",
+        "security": [{ "BearerSession": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Key revoked" },
           "403": { "description": "INTERACTIVE_SESSION_REQUIRED" }
         }
       }

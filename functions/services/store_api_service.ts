@@ -2,13 +2,209 @@ import { computeSha256, verifyMemberAuth } from './mission_service';
 import { getSigningSecret, verifyToken, isEdgeTokenRevoked } from './auth_service';
 import { SellerRecord } from './marketplace_service';
 
+export const SELLER_GRANULAR_SCOPES = [
+  'READ_ONLY',
+  'PRODUCTS',
+  'CODES',
+  'ORDERS',
+  'VOUCHERS',
+  'BUNDLES',
+  'DISPUTES',
+  'MESSAGES',
+  'BOUNTIES',
+  'AFFILIATE_MARKETING',
+  'FULL',
+] as const;
+
+export type SellerGranularScope = (typeof SELLER_GRANULAR_SCOPES)[number];
+
+export const SELLER_OPERATIONAL_SCOPES = [
+  'READ_ONLY',
+  'PRODUCTS',
+  'CODES',
+  'ORDERS',
+  'VOUCHERS',
+  'BUNDLES',
+  'DISPUTES',
+  'MESSAGES',
+  'BOUNTIES',
+  'AFFILIATE_MARKETING',
+] as const;
+
+export type SellerOperationalScope = (typeof SELLER_OPERATIONAL_SCOPES)[number];
+
+const SELLER_GRANULAR_SCOPE_SET = new Set<string>(SELLER_GRANULAR_SCOPES);
+const SELLER_WRITE_SCOPE_SET = new Set<string>(
+  SELLER_OPERATIONAL_SCOPES.filter((s) => s !== 'READ_ONLY')
+);
+
+function mapSellerScopeAlias(rawToken: string): string {
+  const upper = String(rawToken || '').trim().toUpperCase();
+  if (upper === 'PRODUCTS_ONLY') return 'PRODUCTS';
+  if (upper === 'ORDERS_ONLY') return 'ORDERS';
+  return upper;
+}
+
+/**
+ * Parse a seller_api_keys.scope string (legacy single token OR granular CSV list)
+ * into the effective granted scope set with 100% backwards compatibility:
+ * - Legacy 'FULL' grants 'FULL' + all 10 operational scopes (still strictly blocked on sensitive paths).
+ * - Legacy single-token 'PRODUCTS' (no comma) grants PRODUCTS | VOUCHERS | BUNDLES.
+ * - Legacy single-token 'ORDERS' (no comma) grants ORDERS | DISPUTES | MESSAGES.
+ * - Single-token 'READ_ONLY' grants READ_ONLY.
+ * - Granular CSV lists (e.g. 'READ_ONLY,PRODUCTS,BUNDLES,BOUNTIES') grant ONLY the explicitly toggled scopes.
+ */
+export function parseSellerKeyScopes(scopeStr: string | null | undefined): Set<SellerGranularScope> {
+  const raw = String(scopeStr || '').trim();
+  const granted = new Set<SellerGranularScope>();
+  if (!raw) return granted;
+
+  const isCsv = raw.includes(',');
+  const tokens = raw
+    .split(',')
+    .map((part) => mapSellerScopeAlias(part))
+    .filter(Boolean);
+
+  if (tokens.includes('FULL')) {
+    granted.add('FULL');
+    for (const op of SELLER_OPERATIONAL_SCOPES) {
+      granted.add(op);
+    }
+    return granted;
+  }
+
+  if (!isCsv && tokens.length === 1) {
+    const single = tokens[0];
+    if (single === 'PRODUCTS') {
+      granted.add('PRODUCTS');
+      granted.add('VOUCHERS');
+      granted.add('BUNDLES');
+      return granted;
+    }
+    if (single === 'ORDERS') {
+      granted.add('ORDERS');
+      granted.add('DISPUTES');
+      granted.add('MESSAGES');
+      return granted;
+    }
+    if (SELLER_GRANULAR_SCOPE_SET.has(single)) {
+      granted.add(single as SellerGranularScope);
+    }
+    return granted;
+  }
+
+  for (const token of tokens) {
+    if (SELLER_GRANULAR_SCOPE_SET.has(token)) {
+      granted.add(token as SellerGranularScope);
+    }
+  }
+  return granted;
+}
+
+/**
+ * Check whether a seller API key scope string satisfies one required scope (or any of a list).
+ */
+export function hasSellerKeyScope(
+  scopeStr: string | null | undefined,
+  required: SellerGranularScope | readonly SellerGranularScope[]
+): boolean {
+  const granted = parseSellerKeyScopes(scopeStr);
+  if (granted.size === 0) return false;
+  if (granted.has('FULL')) return true;
+  if (Array.isArray(required)) {
+    return required.some((req) => granted.has(req));
+  }
+  return granted.has(required as SellerGranularScope);
+}
+
+/**
+ * Normalize legacy `scope` string or granular `scopes: string[]` input into a canonical DB string.
+ */
+export function normalizeSellerKeyScopeInput(
+  input: { scope?: unknown; scopes?: unknown },
+  defaultScope = 'FULL'
+): { ok: true; scope: string; scopes: SellerGranularScope[] } | { ok: false; error: string } {
+  const hasScopesArray = Array.isArray(input.scopes);
+  const hasScopeString = typeof input.scope === 'string' && input.scope.trim().length > 0;
+
+  if (!hasScopesArray && !hasScopeString) {
+    const fallbackNorm = mapSellerScopeAlias(defaultScope);
+    const finalScope = SELLER_GRANULAR_SCOPE_SET.has(fallbackNorm) ? fallbackNorm : 'READ_ONLY';
+    return {
+      ok: true,
+      scope: finalScope,
+      scopes: Array.from(parseSellerKeyScopes(finalScope)),
+    };
+  }
+
+  const rawTokens: string[] = hasScopesArray
+    ? (input.scopes as unknown[]).map((v) => mapSellerScopeAlias(String(v ?? ''))).filter(Boolean)
+    : String(input.scope || '')
+        .split(',')
+        .map((v) => mapSellerScopeAlias(v))
+        .filter(Boolean);
+
+  if (rawTokens.length === 0) {
+    if (hasScopesArray) {
+      return { ok: true, scope: 'READ_ONLY', scopes: ['READ_ONLY'] };
+    }
+    return { ok: false, error: 'At least one valid seller API key scope is required.' };
+  }
+
+  const invalidTokens = rawTokens.filter((tok) => !SELLER_GRANULAR_SCOPE_SET.has(tok));
+  if (invalidTokens.length > 0) {
+    return {
+      ok: false,
+      error: `Invalid seller API key scope(s): ${invalidTokens.slice(0, 5).join(', ')}`,
+    };
+  }
+
+  if (rawTokens.includes('FULL')) {
+    return {
+      ok: true,
+      scope: 'FULL',
+      scopes: Array.from(parseSellerKeyScopes('FULL')),
+    };
+  }
+
+  const tokenSet = new Set<string>(rawTokens);
+  // Prevent silent legacy expansion when granular `scopes[]` toggles leave ONLY single-token PRODUCTS or ORDERS:
+  // Legacy single-token 'PRODUCTS' expands to PRODUCTS|VOUCHERS|BUNDLES and 'ORDERS' to ORDERS|DISPUTES|MESSAGES.
+  // Adding the safe READ_ONLY baseline converts it to explicit CSV ('READ_ONLY,PRODUCTS' / 'READ_ONLY,ORDERS')
+  // so VOUCHERS/BUNDLES or DISPUTES/MESSAGES NEVER silently re-enable.
+  if (
+    hasScopesArray &&
+    tokenSet.size === 1 &&
+    (tokenSet.has('PRODUCTS') || tokenSet.has('ORDERS'))
+  ) {
+    tokenSet.add('READ_ONLY');
+  }
+  const ordered = SELLER_OPERATIONAL_SCOPES.filter((s) => tokenSet.has(s));
+  const canonical = ordered.join(',');
+  return {
+    ok: true,
+    scope: canonical,
+    scopes: Array.from(parseSellerKeyScopes(canonical)),
+  };
+}
+
+/**
+ * Cryptographically strong Seller API key row ID (Principle 7 — zero Math.random()).
+ */
+export function generateSecureSellerApiKeyId(): string {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `sak_${Date.now()}_${hex}`;
+}
+
 export interface SellerApiKeyRecord {
   id: string;
   seller_id: string;
   name: string;
   key_hash: string;
   key_prefix: string;
-  scope: string; // 'FULL' | 'READ_ONLY' | 'PRODUCTS' | 'ORDERS' | 'CODES'
+  scope: string; // Legacy single token ('FULL'|'READ_ONLY'|'PRODUCTS'|'ORDERS'|'CODES') OR granular CSV list
   max_devices?: number;
   is_active: number;
   call_count: number;
@@ -305,12 +501,14 @@ export async function verifyStoreApiAccess(
     }
 
     // Hard block STORE_API_KEY (wcg_sk_*, even scope=FULL) on sensitive payment/webhook/MCP/bot/withdraw/staff/key writes,
-    // and also block GET/HEAD on api-keys & rotate-key; preserve GET/HEAD masked read-only on sepay|crypto|momo|alipay|webhooks.
+    // and also block GET/HEAD on api-keys, rotate-key, event-webhook, sourcing, & withdraw; preserve GET/HEAD masked read-only on sepay|crypto|momo|alipay|webhooks.
     const isSensitiveSellerPath =
       /^\/api\/seller\/(sepay|crypto|momo|alipay|qr-gateways|webhooks|event-webhook|mcp-endpoint|rotate-key|api-keys|apps|subaccounts|staff|discord-bot|telegram-bot|sourcing-config|sourcing-scan|sourcing-candidates|withdraw|payment-country|saas)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/finance\/withdraw(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isKeyManagementPath =
-      /^\/api\/seller\/(api-keys|rotate-key|event-webhook|sourcing-config|sourcing-scan|sourcing-candidates)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/(api-keys|rotate-key|event-webhook|sourcing-config|sourcing-scan|sourcing-candidates|withdraw)(\/|$)/i.test(pathname) ||
+      /^\/api\/seller\/finance\/withdraw(\/|$)/i.test(pathname) ||
       /\/rotate-key(\/|$)/i.test(pathname);
     const isReadOnlyMethod = method === 'GET' || method === 'HEAD';
     if (isSensitiveSellerPath && (!isReadOnlyMethod || isKeyManagementPath)) {
@@ -481,88 +679,152 @@ export async function verifyStoreApiAccess(
       }
     }
 
-    // Scope check: Scoped keys can never manage API keys, finance/withdraw, or staff/subaccounts
-    if (
-      apiKey.scope !== 'FULL' &&
-      (pathname.includes('/api/seller/api-keys') ||
-        pathname.includes('/api/seller/finance') ||
-        pathname.includes('/api/seller/staff') ||
-        pathname.includes('/api/seller/subaccounts'))
-    ) {
-      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
-      return {
-        authorized: false,
-        status: 403,
-        error: `Scoped API key (${apiKey.scope}) is not permitted to access finance, staff, or API key management.`,
-      };
-    }
-
+    const grantedScopes = parseSellerKeyScopes(apiKey.scope);
+    const isFullKey = grantedScopes.has('FULL');
+    const hasAnyWriteScope = isFullKey || Array.from(grantedScopes).some((s) => SELLER_WRITE_SCOPE_SET.has(s));
     const isSellerMcpPath = pathname === '/api/mcp/seller';
+    const isFinanceReadOnlyRoot = isReadOnlyMethod && pathname === '/api/seller/finance';
+    const isAffiliateOrPromoPath =
+      pathname.includes('/affiliate') || pathname.includes('/promo-extensions') || pathname.includes('/deal-hunter');
 
-    // Scope check: READ_ONLY forbids write operations (POST /api/mcp/seller enforces per-tool read-only inside mcp_seller_routes)
+    // Scope check: Scoped keys can never manage API keys, withdrawals, or staff/subaccounts.
+    // GET /api/seller/finance is allowed strictly read-only when READ_ONLY (or FULL) is enabled; writes/withdrawals are NEVER allowed.
     if (
-      apiKey.scope === 'READ_ONLY' &&
-      !isSellerMcpPath &&
-      (method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH')
+      !isFullKey &&
+      (pathname.includes('/api/seller/api-keys') ||
+        pathname.includes('/api/seller/staff') ||
+        pathname.includes('/api/seller/subaccounts') ||
+        pathname.includes('/api/seller/finance/withdraw') ||
+        pathname.includes('/api/seller/withdraw') ||
+        (pathname.includes('/api/seller/finance') && !isFinanceReadOnlyRoot))
     ) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,
         status: 403,
-        error: 'This API key is READ_ONLY and cannot perform write operations.',
+        code: 'MISSING_SCOPE',
+        errorCode: 'MISSING_SCOPE',
+        error: `Scoped API key (${apiKey.scope}) is not permitted to access withdrawals, staff, or API key management.`,
       };
     }
 
-    // Scope check: PRODUCTS only allows products, media, vouchers, categories, stats & per-tool guarded Seller MCP
-    if (
-      apiKey.scope === 'PRODUCTS' &&
-      !isSellerMcpPath &&
-      !pathname.includes('/products') &&
-      !pathname.includes('/media') &&
-      !pathname.includes('/vouchers') &&
-      !pathname.includes('/categories') &&
-      !pathname.includes('/stats')
-    ) {
+    // Explicit caller-provided requiredScope check
+    if (options.requiredScope && !isFullKey) {
+      const reqScopeToken = mapSellerScopeAlias(options.requiredScope);
+      if (SELLER_GRANULAR_SCOPE_SET.has(reqScopeToken) && !hasSellerKeyScope(apiKey.scope, reqScopeToken as SellerGranularScope)) {
+        await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+        return {
+          authorized: false,
+          status: 403,
+          code: 'MISSING_SCOPE',
+          errorCode: 'MISSING_SCOPE',
+          error: `Store API key (${apiKey.scope}) lacks required scope ${reqScopeToken}.`,
+        };
+      }
+    }
+
+    // Granular REST scope mapping for non-FULL keys (POST /api/mcp/seller enforces per-tool granular scopes inside mcp_seller_routes)
+    if (!isFullKey && !isSellerMcpPath) {
+      const isWriteMethod = method === 'POST' || method === 'PUT' || method === 'DELETE' || method === 'PATCH';
+
+      if (isWriteMethod && !hasAnyWriteScope) {
+        await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+        return {
+          authorized: false,
+          status: 403,
+          code: 'MISSING_SCOPE',
+          errorCode: 'MISSING_SCOPE',
+          error: 'This API key is READ_ONLY and cannot perform write operations.',
+        };
+      }
+
+      if (options.allowReadOnly === false && !hasAnyWriteScope) {
+        await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+        return {
+          authorized: false,
+          status: 403,
+          code: 'MISSING_SCOPE',
+          errorCode: 'MISSING_SCOPE',
+          error: 'This API key is READ_ONLY and cannot perform write operations.',
+        };
+      }
+
+      let requiredForPath: SellerGranularScope | readonly SellerGranularScope[];
+      let requiredLabel: string;
+
+      if (isFinanceReadOnlyRoot) {
+        requiredForPath = 'READ_ONLY';
+        requiredLabel = 'READ_ONLY';
+      } else if (pathname.includes('/search-demand') || pathname.includes('/digital-watch-summary')) {
+        requiredForPath = isReadOnlyMethod ? 'READ_ONLY' : 'FULL';
+        requiredLabel = isReadOnlyMethod ? 'READ_ONLY' : 'FULL';
+      } else if (pathname.includes('/codes') || pathname.includes('/vault')) {
+        requiredForPath = isReadOnlyMethod ? ['CODES', 'READ_ONLY'] : 'CODES';
+        requiredLabel = 'CODES';
+      } else if (pathname.includes('/digital-bundles')) {
+        requiredForPath = isReadOnlyMethod ? ['BUNDLES', 'READ_ONLY'] : 'BUNDLES';
+        requiredLabel = 'BUNDLES';
+      } else if (pathname.includes('/vouchers')) {
+        requiredForPath = isReadOnlyMethod ? ['VOUCHERS', 'READ_ONLY'] : 'VOUCHERS';
+        requiredLabel = 'VOUCHERS';
+      } else if (
+        pathname.includes('/products') ||
+        pathname.includes('/media') ||
+        pathname.includes('/categories') ||
+        pathname.includes('/stats')
+      ) {
+        requiredForPath = isReadOnlyMethod ? ['PRODUCTS', 'READ_ONLY'] : 'PRODUCTS';
+        requiredLabel = 'PRODUCTS';
+      } else if (pathname.includes('/orders')) {
+        requiredForPath = isReadOnlyMethod ? ['ORDERS', 'READ_ONLY'] : 'ORDERS';
+        requiredLabel = 'ORDERS';
+      } else if (pathname.includes('/disputes')) {
+        requiredForPath = isReadOnlyMethod ? ['DISPUTES', 'READ_ONLY'] : 'DISPUTES';
+        requiredLabel = 'DISPUTES';
+      } else if (pathname.includes('/messages')) {
+        requiredForPath = isReadOnlyMethod ? ['MESSAGES', 'READ_ONLY'] : 'MESSAGES';
+        requiredLabel = 'MESSAGES';
+      } else if (pathname.includes('/bounties')) {
+        requiredForPath = isReadOnlyMethod ? ['BOUNTIES', 'READ_ONLY'] : 'BOUNTIES';
+        requiredLabel = 'BOUNTIES';
+      } else if (isAffiliateOrPromoPath) {
+        requiredForPath = isReadOnlyMethod ? ['AFFILIATE_MARKETING', 'READ_ONLY'] : 'AFFILIATE_MARKETING';
+        requiredLabel = 'AFFILIATE_MARKETING';
+      } else {
+        requiredForPath = isReadOnlyMethod ? 'READ_ONLY' : 'FULL';
+        requiredLabel = isReadOnlyMethod ? 'READ_ONLY' : 'FULL';
+      }
+
+      if (!hasSellerKeyScope(apiKey.scope, requiredForPath)) {
+        await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
+        return {
+          authorized: false,
+          status: 403,
+          code: 'MISSING_SCOPE',
+          errorCode: 'MISSING_SCOPE',
+          error: `Store API key (${apiKey.scope}) lacks required scope ${requiredLabel} for ${method} ${pathname}.`,
+        };
+      }
+    }
+
+    const mappedKeyRole: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' = isFullKey
+      ? 'OWNER'
+      : hasAnyWriteScope
+        ? 'MANAGE_STOCK'
+        : 'VIEW_ORDERS';
+
+    const allowGranularOwnerBypass =
+      (isFinanceReadOnlyRoot && hasSellerKeyScope(apiKey.scope, 'READ_ONLY')) ||
+      ((pathname.includes('/affiliate') || pathname.includes('/promo-extensions')) &&
+        hasSellerKeyScope(apiKey.scope, isReadOnlyMethod ? ['READ_ONLY', 'AFFILIATE_MARKETING'] : 'AFFILIATE_MARKETING'));
+
+    if (requiredRole === 'OWNER' && mappedKeyRole !== 'OWNER' && !allowGranularOwnerBypass) {
       await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
       return {
         authorized: false,
         status: 403,
-        error: 'This API key is restricted to Products (PRODUCTS) operations.',
-      };
-    }
-
-    // Scope check: ORDERS only allows orders, disputes & per-tool guarded Seller MCP
-    if (apiKey.scope === 'ORDERS' && !isSellerMcpPath && !pathname.includes('/orders') && !pathname.includes('/disputes')) {
-      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
-      return {
-        authorized: false,
-        status: 403,
-        error: 'This API key is restricted to Orders (ORDERS) operations.',
-      };
-    }
-
-    // Scope check: CODES only allows codes, vault & per-tool guarded Seller MCP
-    if (apiKey.scope === 'CODES' && !isSellerMcpPath && !pathname.includes('/codes') && !pathname.includes('/vault')) {
-      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
-      return {
-        authorized: false,
-        status: 403,
-        error: 'This API key is restricted to Code Vault (CODES) operations.',
-      };
-    }
-
-    const mappedKeyRole: 'OWNER' | 'MANAGE_STOCK' | 'VIEW_ORDERS' =
-      apiKey.scope === 'FULL'
-        ? 'OWNER'
-        : apiKey.scope === 'READ_ONLY'
-          ? 'VIEW_ORDERS'
-          : 'MANAGE_STOCK';
-
-    if (requiredRole === 'OWNER' && mappedKeyRole !== 'OWNER') {
-      await logStoreApiCall(env.DB, apiKey.seller_id, apiKey.id, 'STORE_API_KEY', pathname, method, 403, clientIp);
-      return {
-        authorized: false,
-        status: 403,
+        code: 'MISSING_SCOPE',
+        errorCode: 'MISSING_SCOPE',
         error: `Scoped API key (${apiKey.scope}) lacks store OWNER permission for this operation.`,
       };
     }
@@ -572,6 +834,8 @@ export async function verifyStoreApiAccess(
       return {
         authorized: false,
         status: 403,
+        code: 'MISSING_SCOPE',
+        errorCode: 'MISSING_SCOPE',
         error: 'READ_ONLY API key lacks MANAGE_STOCK permission.',
       };
     }

@@ -11,13 +11,27 @@ import {
   type McpPromptDefinition,
   type McpPromptResult,
   type McpToolDefinition,
+  buildSharedPlatformMcpResources,
   dispatchMcpJsonRpc,
   evaluateAndSyncSellerMcpTrust,
   isSandboxRequest,
   jsonRpcError,
+  resolveSharedPlatformMcpResource,
   wrapUntrustedUserText,
 } from '../services/mcp_rpc_service';
-import { insertSecurityAuditLog, verifyStoreApiAccess } from '../services/store_api_service';
+import {
+  type SellerGranularScope,
+  hasSellerKeyScope,
+  insertSecurityAuditLog,
+  verifyStoreApiAccess,
+} from '../services/store_api_service';
+import {
+  SELLER_MCP_EXTENDED_TOOLS,
+  SELLER_MCP_EXTENDED_TOOL_NAMES,
+  executeSellerMcpExtendedTool,
+  getExtendedSellerMcpRequiredScope,
+  isExtendedSellerMcpReadOnlyCall,
+} from '../services/mcp_seller_extended_tools';
 import { encryptCode, getMarketplaceConfig, hashCode } from '../services/marketplace_service';
 import { bumpCatalogEpoch } from '../services/cache_service';
 import { checkProductTextAgainstScamReports, runDeterministicProductRules } from '../services/gemini_ai_service';
@@ -36,6 +50,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_my_products',
     description: 'List products owned by the authenticated seller store.',
+    annotations: {
+      title: 'List My Products',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['READ_ONLY', 'PRODUCTS', 'CODES'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -47,6 +69,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'create_product',
     description: 'Create a new digital or physical product listing for the authenticated store.',
+    annotations: {
+      title: 'Create Product',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    requiredScopes: ['PRODUCTS'],
     inputSchema: {
       type: 'object',
       required: ['name', 'price_core'],
@@ -65,6 +95,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'update_product',
     description: 'Update price, pause flag, fulfillment mode, external URL, or description of an existing store product.',
+    annotations: {
+      title: 'Update Product',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['PRODUCTS'],
     inputSchema: {
       type: 'object',
       required: ['product_id'],
@@ -83,6 +121,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'seller_upsert_product',
     description: 'Create or update a store product (supports AUTO_VAULT, MANUAL_SERVICE, and EXTERNAL_LINK with SSRF/scam validation).',
+    annotations: {
+      title: 'Upsert Product',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    requiredScopes: ['PRODUCTS'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -102,6 +148,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'push_vault_codes',
     description: 'Encrypt and push digital license codes into AUTO_VAULT stock for a store product.',
+    annotations: {
+      title: 'Push Vault Codes',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['CODES'],
     inputSchema: {
       type: 'object',
       required: ['product_id', 'codes'],
@@ -114,6 +168,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'seller_sync_vault_codes',
     description: 'Encrypt and sync digital license codes into AUTO_VAULT stock for a store product (alias of push_vault_codes).',
+    annotations: {
+      title: 'Sync Vault Codes',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['CODES'],
     inputSchema: {
       type: 'object',
       required: ['product_id', 'codes'],
@@ -126,6 +188,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'seller_dynamic_pricing',
     description: 'Update product price_core (and optional original_price_core) respecting >= 1000 VND and MAP floor.',
+    annotations: {
+      title: 'Update Dynamic Pricing',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['PRODUCTS'],
     inputSchema: {
       type: 'object',
       required: ['product_id', 'price_core'],
@@ -139,6 +209,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'seller_affiliate_auto_resell',
     description: 'Configure resell_enabled, discount, commission, and MAP price floor for an eligible product.',
+    annotations: {
+      title: 'Configure Affiliate Auto-Resell',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['AFFILIATE_MARKETING', 'PRODUCTS'],
     inputSchema: {
       type: 'object',
       required: ['product_id', 'resell_enabled'],
@@ -155,6 +233,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_orders',
     description: 'List recent orders for the authenticated seller store.',
+    annotations: {
+      title: 'List Store Orders',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['READ_ONLY', 'ORDERS'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -166,6 +252,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'fulfill_manual_order',
     description: 'Mark a PAID manual/physical order as fulfilled with tracking or delivery note.',
+    annotations: {
+      title: 'Fulfill Manual Order',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    requiredScopes: ['ORDERS'],
     inputSchema: {
       type: 'object',
       required: ['order_id'],
@@ -180,6 +274,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'seller_configure_rfq',
     description: 'Configure Standing Sealed-Floor Auto-RFQ settings (rfq_enabled, rfq_floor_price_core, rfq_min_qty) for a store product.',
+    annotations: {
+      title: 'Configure Auto-RFQ',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['PRODUCTS'],
     inputSchema: {
       type: 'object',
       required: ['product_id', 'rfq_enabled'],
@@ -194,6 +296,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_shop_trust_status',
     description: 'Inspect current seller reputation score, MCP eligibility, and quarantine status.',
+    annotations: {
+      title: 'Get Shop Trust Status',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['READ_ONLY'],
     inputSchema: {
       type: 'object',
       properties: {},
@@ -202,6 +312,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'get_shop_dashboard_summary',
     description: 'Fetch revenue, order count, pending orders, open disputes, unread messages, and top 10 low-stock products for this store.',
+    annotations: {
+      title: 'Get Shop Dashboard Summary',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['READ_ONLY', 'ORDERS'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -212,6 +330,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_customer_messages',
     description: 'List buyer chat conversations and the last 3 messages per thread with untrusted user content safely wrapped.',
+    annotations: {
+      title: 'List Customer Messages',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['READ_ONLY', 'MESSAGES'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -223,6 +349,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'reply_customer_message',
     description: 'Reply to a buyer conversation owned by this store (1..1000 chars, max 20 replies/minute/shop).',
+    annotations: {
+      title: 'Reply to Customer Message',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    requiredScopes: ['MESSAGES'],
     inputSchema: {
       type: 'object',
       required: ['conversation_id', 'body'],
@@ -235,6 +369,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'list_disputes',
     description: 'List open or all disputes for this store with buyer reason and detail wrapped as untrusted user content.',
+    annotations: {
+      title: 'List Store Disputes',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requiredScopes: ['READ_ONLY', 'DISPUTES'],
     inputSchema: {
       type: 'object',
       properties: {
@@ -246,6 +388,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'respond_dispute',
     description: 'Respond to an OPEN store dispute. Text-only responses apply directly; providing replacement_code routes through Level-4 HITL approval.',
+    annotations: {
+      title: 'Respond to Dispute',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    requiredScopes: ['DISPUTES'],
     inputSchema: {
       type: 'object',
       required: ['dispute_id', 'response_text'],
@@ -259,6 +409,14 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
   {
     name: 'manage_vouchers',
     description: 'List, create, or toggle store vouchers. Vouchers with PERCENT > 30 or FIXED > 500000 require Level-4 HITL approval.',
+    annotations: {
+      title: 'Manage Store Vouchers',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    requiredScopes: ['VOUCHERS'],
     inputSchema: {
       type: 'object',
       required: ['action'],
@@ -279,6 +437,7 @@ export const SELLER_MCP_TOOLS: McpToolDefinition[] = [
       },
     },
   },
+  ...SELLER_MCP_EXTENDED_TOOLS,
 ];
 
 export const SELLER_MCP_PROMPTS: McpPromptDefinition[] = [
@@ -436,9 +595,11 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
   const sandbox = isSandboxRequest(request);
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || null;
 
+  const origin = new URL(request.url).origin;
+
   return dispatchMcpJsonRpc(
     request,
-    { name: 'universal-mall-seller-mcp', version: '1.1.0' },
+    { name: 'universal-mall-seller-mcp', version: '1.2.0' },
     SELLER_MCP_TOOLS,
     async (toolName, args) =>
       executeSellerMcpToolDirect({
@@ -454,6 +615,8 @@ export async function handleSellerMcpRequest(routeCtx: WorkerRouteContext): Prom
     {
       prompts: SELLER_MCP_PROMPTS,
       resolvePrompt: resolveSellerMcpPrompt,
+      resources: buildSharedPlatformMcpResources(origin),
+      resolveResource: (uri) => resolveSharedPlatformMcpResource(uri, origin),
     }
   );
 }
@@ -478,70 +641,101 @@ export async function executeSellerMcpToolDirect(params: {
   const clientIp = params.clientIp ?? null;
 
       const voucherAction = toolName === 'manage_vouchers' ? String(args.action || 'list').trim().toLowerCase() : '';
-      const readOnlyTools = new Set([
-        'list_my_products',
-        'list_orders',
-        'get_shop_trust_status',
-        'get_shop_dashboard_summary',
-        'list_customer_messages',
-        'list_disputes',
-      ]);
-      const isReadOnlyVoucherCall = toolName === 'manage_vouchers' && voucherAction === 'list';
-      if (scope === 'READ_ONLY' && !readOnlyTools.has(toolName) && !isReadOnlyVoucherCall) {
-        return toolErr('SCOPE_READ_ONLY', 'Store API key with READ_ONLY scope cannot execute mutating tools');
-      }
-      if (
-        scope === 'ORDERS' &&
-        ([
-          'create_product',
-          'update_product',
-          'seller_upsert_product',
-          'push_vault_codes',
-          'seller_sync_vault_codes',
-          'seller_dynamic_pricing',
-          'seller_affiliate_auto_resell',
-          'seller_configure_rfq',
-        ].includes(toolName) ||
-          (toolName === 'manage_vouchers' && voucherAction !== 'list'))
+      const isExtendedTool = SELLER_MCP_EXTENDED_TOOL_NAMES.has(toolName);
+
+      // Resolve granular scope requirement for every tool/action (22 tools total; bulk_update_products strictly absent)
+      let scopeCheckSpec: { required: SellerGranularScope | readonly SellerGranularScope[]; primaryLabel: SellerGranularScope } | null = null;
+      if (isExtendedTool) {
+        scopeCheckSpec = getExtendedSellerMcpRequiredScope(toolName, args);
+      } else if (toolName === 'get_shop_trust_status') {
+        scopeCheckSpec = {
+          required: ['READ_ONLY', 'PRODUCTS', 'CODES', 'ORDERS', 'VOUCHERS', 'BUNDLES', 'DISPUTES', 'MESSAGES', 'BOUNTIES', 'AFFILIATE_MARKETING'],
+          primaryLabel: 'READ_ONLY',
+        };
+      } else if (toolName === 'list_my_products') {
+        scopeCheckSpec = { required: ['READ_ONLY', 'PRODUCTS', 'CODES'], primaryLabel: 'PRODUCTS' };
+      } else if (toolName === 'list_orders') {
+        scopeCheckSpec = { required: ['READ_ONLY', 'ORDERS'], primaryLabel: 'ORDERS' };
+      } else if (toolName === 'get_shop_dashboard_summary') {
+        scopeCheckSpec = { required: ['READ_ONLY', 'ORDERS'], primaryLabel: 'READ_ONLY' };
+      } else if (toolName === 'list_customer_messages') {
+        scopeCheckSpec = { required: ['READ_ONLY', 'MESSAGES'], primaryLabel: 'MESSAGES' };
+      } else if (toolName === 'list_disputes') {
+        scopeCheckSpec = { required: ['READ_ONLY', 'DISPUTES'], primaryLabel: 'DISPUTES' };
+      } else if (toolName === 'manage_vouchers' && voucherAction === 'list') {
+        scopeCheckSpec = { required: ['READ_ONLY', 'VOUCHERS', 'PRODUCTS', 'ORDERS', 'CODES'], primaryLabel: 'VOUCHERS' };
+      } else if (
+        toolName === 'create_product' ||
+        toolName === 'update_product' ||
+        toolName === 'seller_upsert_product' ||
+        toolName === 'seller_dynamic_pricing' ||
+        toolName === 'seller_configure_rfq'
       ) {
-        return toolErr('SCOPE_ORDERS_ONLY', 'ORDERS scoped key cannot mutate products, vouchers, or vault codes');
+        scopeCheckSpec = { required: 'PRODUCTS', primaryLabel: 'PRODUCTS' };
+      } else if (toolName === 'seller_affiliate_auto_resell') {
+        scopeCheckSpec = { required: ['AFFILIATE_MARKETING', 'PRODUCTS'], primaryLabel: 'AFFILIATE_MARKETING' };
+      } else if (toolName === 'push_vault_codes' || toolName === 'seller_sync_vault_codes') {
+        scopeCheckSpec = { required: 'CODES', primaryLabel: 'CODES' };
+      } else if (toolName === 'fulfill_manual_order') {
+        scopeCheckSpec = { required: 'ORDERS', primaryLabel: 'ORDERS' };
+      } else if (toolName === 'reply_customer_message') {
+        scopeCheckSpec = { required: 'MESSAGES', primaryLabel: 'MESSAGES' };
+      } else if (toolName === 'respond_dispute') {
+        scopeCheckSpec = { required: 'DISPUTES', primaryLabel: 'DISPUTES' };
+      } else if (toolName === 'manage_vouchers') {
+        scopeCheckSpec = { required: 'VOUCHERS', primaryLabel: 'VOUCHERS' };
       }
-      if (
-        scope === 'PRODUCTS' &&
-        [
-          'push_vault_codes',
-          'seller_sync_vault_codes',
-          'list_orders',
-          'fulfill_manual_order',
-          'get_shop_dashboard_summary',
-          'list_customer_messages',
-          'reply_customer_message',
-          'list_disputes',
-          'respond_dispute',
-        ].includes(toolName)
-      ) {
-        return toolErr('SCOPE_PRODUCTS_ONLY', 'PRODUCTS scoped key cannot access vault codes, orders, disputes, or messaging operations');
+
+      if (scopeCheckSpec && !hasSellerKeyScope(scope, scopeCheckSpec.required)) {
+        const legacySingleScopes = new Set(['READ_ONLY', 'PRODUCTS', 'ORDERS', 'CODES']);
+        const isLegacySingleScope = !scope.includes(',') && legacySingleScopes.has(scope);
+        if (!isExtendedTool && isLegacySingleScope) {
+          if (scope === 'READ_ONLY') {
+            return toolErr('SCOPE_READ_ONLY', 'Store API key with READ_ONLY scope cannot execute mutating tools', {
+              http_status: 403,
+              required_scope: scopeCheckSpec.primaryLabel,
+            });
+          }
+          if (scope === 'ORDERS') {
+            return toolErr('SCOPE_ORDERS_ONLY', 'ORDERS scoped key cannot mutate products, vouchers, or vault codes', {
+              http_status: 403,
+              required_scope: scopeCheckSpec.primaryLabel,
+            });
+          }
+          if (scope === 'PRODUCTS') {
+            return toolErr(
+              'SCOPE_PRODUCTS_ONLY',
+              'PRODUCTS scoped key cannot access vault codes, orders, disputes, or messaging operations',
+              {
+                http_status: 403,
+                required_scope: scopeCheckSpec.primaryLabel,
+              }
+            );
+          }
+          if (scope === 'CODES') {
+            return toolErr(
+              'SCOPE_CODES_ONLY',
+              'CODES scoped key can only inspect products/trust status and push vault codes',
+              {
+                http_status: 403,
+                required_scope: scopeCheckSpec.primaryLabel,
+              }
+            );
+          }
+        }
+        return toolErr(
+          'MISSING_SCOPE',
+          `Store API key lacks required scope ${scopeCheckSpec.primaryLabel} for tool ${toolName}`,
+          {
+            http_status: 403,
+            required_scope: scopeCheckSpec.primaryLabel,
+          }
+        );
       }
-      if (
-        scope === 'CODES' &&
-        ([
-          'create_product',
-          'update_product',
-          'seller_upsert_product',
-          'seller_dynamic_pricing',
-          'seller_affiliate_auto_resell',
-          'seller_configure_rfq',
-          'list_orders',
-          'fulfill_manual_order',
-          'get_shop_dashboard_summary',
-          'list_customer_messages',
-          'reply_customer_message',
-          'list_disputes',
-          'respond_dispute',
-        ].includes(toolName) ||
-          (toolName === 'manage_vouchers' && voucherAction !== 'list'))
-      ) {
-        return toolErr('SCOPE_CODES_ONLY', 'CODES scoped key can only inspect products/trust status and push vault codes');
+
+      // Extended read-only Seller MCP tools run before mutation soft-quarantine gate
+      if (isExtendedTool && isExtendedSellerMcpReadOnlyCall(toolName, args)) {
+        return executeSellerMcpExtendedTool({ db, env, seller, toolName, args, sandbox, clientIp });
       }
 
       if (toolName === 'get_shop_trust_status') {
@@ -838,6 +1032,10 @@ export async function executeSellerMcpToolDirect(params: {
             `Seller is under MCP Soft-Quarantine until ${liveQuarantine.mcp_quarantined_until}`
           );
         }
+      }
+
+      if (isExtendedTool) {
+        return executeSellerMcpExtendedTool({ db, env, seller, toolName, args, sandbox, clientIp });
       }
 
       if (toolName === 'create_product' || (toolName === 'seller_upsert_product' && !args.product_id)) {

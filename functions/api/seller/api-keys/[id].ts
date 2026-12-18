@@ -1,5 +1,11 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
-import { verifyStoreApiAccess, generateStoreApiKey } from '../../../services/store_api_service';
+import {
+  verifyStoreApiAccess,
+  generateStoreApiKey,
+  generateSecureSellerApiKeyId,
+  normalizeSellerKeyScopeInput,
+  parseSellerKeyScopes,
+} from '../../../services/store_api_service';
 import { computeSha256 } from '../../../services/mission_service';
 
 interface Env {
@@ -126,7 +132,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       .run();
 
     // 2. Issue new key inheriting the same name, scopes, and max_devices
-    const newKeyId = `sak_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const newKeyId = generateSecureSellerApiKeyId();
     const { rawKey, keyPrefix } = generateStoreApiKey(sellerId);
     const newKeyHash = await computeSha256(rawKey);
     const rawOldMax = Number(oldKey.max_devices);
@@ -147,6 +153,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       key_prefix: keyPrefix,
       raw_key: rawKey,
       scope: oldKey.scope,
+      scopes: Array.from(parseSellerKeyScopes(oldKey.scope)),
+      parsed_scopes: Array.from(parseSellerKeyScopes(oldKey.scope)),
       max_devices: inheritedMaxDevices,
       connected_devices: 0,
       created_at: nowIso,
@@ -171,7 +179,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
   }
 };
 
-// PATCH: Update device limit (max_devices: 1..50) or API key name (Store Owner web session ONLY)
+// PATCH: Update device limit (max_devices: 1..50), granular scope/scopes, or API key name (Store Owner web session ONLY)
 export const onRequestPatch: PagesFunction<Env> = async (context) => {
   const { request, env, params } = context;
   try {
@@ -193,7 +201,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
         JSON.stringify({
           success: false,
           code: 'INTERACTIVE_SESSION_REQUIRED',
-          error: 'INTERACTIVE_SESSION_REQUIRED: Only the store owner interactive web session can update API key device limits.',
+          error: 'INTERACTIVE_SESSION_REQUIRED: Only the store owner interactive web session can update API key device limits or permissions.',
         }),
         { status: 403, headers: CORS_HEADERS }
       );
@@ -231,20 +239,39 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
       nextName = body.name.trim().slice(0, 80);
     }
 
+    let nextScope = String(existing.scope || 'READ_ONLY');
+    if (body.scope !== undefined || body.scopes !== undefined) {
+      const scopeNorm = normalizeSellerKeyScopeInput(
+        { scope: body.scope, scopes: body.scopes },
+        String(existing.scope || 'READ_ONLY')
+      );
+      if (!scopeNorm.ok) {
+        return new Response(
+          JSON.stringify({ success: false, code: 'INVALID_SCOPE', error: scopeNorm.error }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextScope = scopeNorm.scope;
+    }
+
     await env.DB
-      .prepare('UPDATE seller_api_keys SET max_devices = ?, name = ? WHERE id = ? AND seller_id = ?')
-      .bind(nextMaxDevices, nextName, keyId, sellerId)
+      .prepare('UPDATE seller_api_keys SET max_devices = ?, name = ?, scope = ? WHERE id = ? AND seller_id = ?')
+      .bind(nextMaxDevices, nextName, nextScope, keyId, sellerId)
       .run();
+
+    const parsedScopes = Array.from(parseSellerKeyScopes(nextScope));
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: 'Device limit settings updated for the store API key.',
+        message: 'Store API key settings updated successfully.',
         key: {
           id: existing.id,
           name: nextName,
           key_prefix: existing.key_prefix,
-          scope: existing.scope,
+          scope: nextScope,
+          scopes: parsedScopes,
+          parsed_scopes: parsedScopes,
           max_devices: nextMaxDevices,
           is_active: existing.is_active,
         },

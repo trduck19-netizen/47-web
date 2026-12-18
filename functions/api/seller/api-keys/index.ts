@@ -1,5 +1,11 @@
 import { ensureSchemaUpgrades } from '../../../services/d1_service';
-import { verifyStoreApiAccess, generateStoreApiKey } from '../../../services/store_api_service';
+import {
+  verifyStoreApiAccess,
+  generateStoreApiKey,
+  generateSecureSellerApiKeyId,
+  normalizeSellerKeyScopeInput,
+  parseSellerKeyScopes,
+} from '../../../services/store_api_service';
 import { computeSha256 } from '../../../services/mission_service';
 
 interface Env {
@@ -73,7 +79,10 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           name: auth.seller.name,
           slug: auth.seller.slug,
         },
-        keys: keysRes.results || [],
+        keys: (keysRes.results || []).map((k: any) => ({
+          ...k,
+          parsed_scopes: Array.from(parseSellerKeyScopes(k.scope)),
+        })),
         logs: logsRes.results || [],
       }),
       { status: 200, headers: CORS_HEADERS }
@@ -118,10 +127,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const sellerId = auth.seller.id;
     const body = (await request.json().catch(() => ({}))) as any;
     const keyName = String(body.name || '').trim();
-    const rawScopeInput = String(body.scope || 'FULL').toUpperCase().trim();
-    const normalizedScope =
-      rawScopeInput === 'PRODUCTS_ONLY' ? 'PRODUCTS' : rawScopeInput === 'ORDERS_ONLY' ? 'ORDERS' : rawScopeInput;
-    const scope = ['FULL', 'READ_ONLY', 'PRODUCTS', 'ORDERS', 'CODES'].includes(normalizedScope) ? normalizedScope : 'FULL';
+    const scopeNorm = normalizeSellerKeyScopeInput({ scope: body.scope, scopes: body.scopes }, 'FULL');
+    if (!scopeNorm.ok) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'INVALID_SCOPE', error: scopeNorm.error }),
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+    const scope = scopeNorm.scope;
     const parsedMaxDevices = parseInt(String(body.max_devices ?? ''), 10);
     const maxDevices = Number.isFinite(parsedMaxDevices) && parsedMaxDevices >= 1 ? Math.min(50, parsedMaxDevices) : 1;
 
@@ -132,7 +145,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
 
-    const keyId = `sak_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const keyId = generateSecureSellerApiKeyId();
     const { rawKey, keyPrefix } = generateStoreApiKey(sellerId);
     const keyHash = await computeSha256(rawKey);
     const nowIso = new Date().toISOString();
@@ -158,6 +171,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           key_prefix: keyPrefix,
           raw_key: rawKey,
           scope,
+          scopes: scopeNorm.scopes,
+          parsed_scopes: scopeNorm.scopes,
           max_devices: maxDevices,
           connected_devices: 0,
           created_at: nowIso,

@@ -59,6 +59,7 @@ import { SellerSepayManager } from './SellerSepayManager';
 import { SellerStorefrontStudio } from './SellerStorefrontStudio';
 import { SellerProductEditorModal } from './SellerProductEditorModal';
 import { SellerVouchersManager } from './SellerVouchersManager';
+import { SellerApiKeyScopeToggles } from './SellerApiKeyScopeToggles';
 import { AccessibleModalShell } from '../ui/AccessibleModalShell';
 const SellerSponsoredManager = lazyWithRetry(() => import('./SellerSponsoredManager'));
 const SellerDigitalBundlesPanel = lazyWithRetry(() =>
@@ -275,7 +276,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
   const [loadingApps, setLoadingApps] = useState<boolean>(false);
   const [showCreateKeyModal, setShowCreateKeyModal] = useState<boolean>(false);
   const [newKeyName, setNewKeyName] = useState<string>('');
-  const [newKeyScope, setNewKeyScope] = useState<'FULL' | 'READ_ONLY' | 'PRODUCTS' | 'ORDERS' | 'CODES'>('FULL');
+  const [newKeyScope, setNewKeyScope] = useState<string>('READ_ONLY');
   const [newKeyMaxDevices, setNewKeyMaxDevices] = useState<number>(1);
   const [isCreatingKey, setIsCreatingKey] = useState<boolean>(false);
   const [generatedRawKeyData, setGeneratedRawKeyData] = useState<{ rawKey: string; name: string } | null>(null);
@@ -1394,7 +1395,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       const res = await fetch('/api/seller/api-keys', {
         method: 'POST',
         headers: getHeaders(),
-        body: JSON.stringify({ name: autoName, scope: 'FULL', max_devices: 1 }),
+        body: JSON.stringify({ name: autoName, scope: 'READ_ONLY', max_devices: 1 }),
       });
       const data = await res.json().catch(() => ({}));
       const rawKey = String(data?.key?.raw_key || data?.raw_key || '').trim();
@@ -1547,7 +1548,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
         setGeneratedRawKeyData({ rawKey, name: keyDisplayName });
         setShowCreateKeyModal(false);
         setNewKeyName('');
-        setNewKeyScope('FULL');
+        setNewKeyScope('READ_ONLY');
         setNewKeyMaxDevices(1);
         fetchApiKeys();
       } else {
@@ -3997,6 +3998,10 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   {t('sellerApiKeys.tabDesc')}
                 </p>
+                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('sellerApiKeysExt.safeReadOnlyDefaultHint')}</span>
+                </p>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto shrink-0">
                 <button
@@ -4380,19 +4385,47 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           </code>
                         </td>
                         <td className="py-3 px-3 overflow-hidden">
-                          <span className={`inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded text-[10px] font-semibold ${
-                            k.scope === 'FULL' ? 'bg-primary/10 text-primary border border-primary/20' :
-                            k.scope === 'READ_ONLY' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
-                            k.scope === 'PRODUCTS' || k.scope === 'PRODUCTS_ONLY' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20' :
-                            k.scope === 'CODES' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' :
-                            'bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20'
-                          }`}>
-                            {k.scope === 'FULL' ? t('sellerApiKeys.scopeFull') :
-                             k.scope === 'READ_ONLY' ? t('sellerApiKeys.scopeReadOnly') :
-                             k.scope === 'PRODUCTS' || k.scope === 'PRODUCTS_ONLY' ? t('sellerApiKeys.scopeProducts') :
-                             k.scope === 'CODES' ? t('sellerApiKeysExt.scopeCodes') :
-                             t('sellerApiKeys.scopeOrders')}
-                          </span>
+                          {(() => {
+                            const scopeStr = String(k.scope || 'READ_ONLY').toUpperCase();
+                            const isCsvScope = scopeStr.includes(',');
+                            const csvCount = isCsvScope
+                              ? scopeStr.split(',').map((s: string) => s.trim()).filter(Boolean).length
+                              : 1;
+                            const badgeCls =
+                              scopeStr === 'FULL'
+                                ? 'bg-primary/10 text-primary border border-primary/20'
+                                : scopeStr === 'READ_ONLY'
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
+                                  : isCsvScope
+                                    ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20'
+                                    : scopeStr === 'PRODUCTS' || scopeStr === 'PRODUCTS_ONLY'
+                                      ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'
+                                      : scopeStr === 'CODES'
+                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
+                                        : 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20';
+                            const badgeLabel =
+                              scopeStr === 'FULL'
+                                ? t('sellerApiKeys.scopeFull')
+                                : scopeStr === 'READ_ONLY'
+                                  ? t('sellerApiKeys.scopeReadOnly')
+                                  : isCsvScope
+                                    ? t('sellerApiKeysExt.granularActiveCountBadge', { count: csvCount })
+                                    : scopeStr === 'PRODUCTS' || scopeStr === 'PRODUCTS_ONLY'
+                                      ? t('sellerApiKeys.scopeProducts')
+                                      : scopeStr === 'CODES'
+                                        ? t('sellerApiKeysExt.scopeCodes')
+                                        : scopeStr === 'ORDERS' || scopeStr === 'ORDERS_ONLY'
+                                          ? t('sellerApiKeys.scopeOrders')
+                                          : scopeStr;
+                            return (
+                              <span
+                                title={scopeStr}
+                                className={`inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded text-[10px] font-semibold ${badgeCls}`}
+                              >
+                                {badgeLabel}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3 px-3 overflow-hidden text-center font-mono font-bold text-slate-900 dark:text-white">
                           <button
@@ -4415,7 +4448,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           </div>
                         </td>
                         <td className="py-3 px-3 overflow-hidden text-center">
-                          {k.is_active ? (
+                          {Boolean(k.is_active) ? (
                             <span className="inline-block max-w-full truncate align-bottom px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 text-[10px] font-bold">
                               {t('sellerApiKeys.statusActive')}
                             </span>
@@ -4426,7 +4459,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                           )}
                         </td>
                         <td className="py-3 px-3 overflow-hidden text-right">
-                          {k.is_active ? (
+                          {Boolean(k.is_active) ? (
                             <div className="flex items-center justify-end gap-1.5 flex-wrap">
                               <button
                                 type="button"
@@ -4467,6 +4500,51 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {/* Granular Per-Key 10-Scope Toggle Cards (Active Keys Only, Mobile 390px Safe) */}
+            {apiKeys.some((k) => Boolean(k.is_active)) && (
+              <div
+                data-testid="seller-active-keys-granular-permissions"
+                className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 min-w-0"
+              >
+                <div className="space-y-0.5">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sliders className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span>{t('sellerApiKeysExt.granularSectionTitle')}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {t('sellerApiKeysExt.granularSectionDesc')}
+                  </p>
+                </div>
+                <div className="space-y-2.5">
+                  {apiKeys
+                    .filter((k) => Boolean(k.is_active))
+                    .map((k) => (
+                      <SellerApiKeyScopeToggles
+                        key={`scope-toggles-${k.id}`}
+                        apiKey={k}
+                        getHeaders={getHeaders}
+                        onUpdated={(updated) => {
+                          setApiKeys((prev) =>
+                            prev.map((row) =>
+                              row.id === updated.id
+                                ? { ...row, scope: updated.scope, parsed_scopes: updated.parsed_scopes }
+                                : row
+                            )
+                          );
+                        }}
+                        onNotify={(type, msg) => {
+                          if (type === 'success') {
+                            setSuccessMsg(msg);
+                          } else {
+                            setErrorMsg(msg);
+                          }
+                        }}
+                      />
+                    ))}
+                </div>
               </div>
             )}
           </div>
@@ -5202,11 +5280,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               onChange={(e: any) => setNewKeyScope(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:border-primary text-xs font-medium"
             >
-              <option value="FULL">{t('sellerApiKeys.scopeFull')}</option>
-              <option value="READ_ONLY">{t('sellerApiKeys.scopeReadOnly')}</option>
+              <option value="READ_ONLY">{t('sellerApiKeysExt.scopeOptReadOnly')}</option>
               <option value="PRODUCTS">{t('sellerApiKeys.scopeProducts')}</option>
-              <option value="ORDERS">{t('sellerApiKeys.scopeOrders')}</option>
               <option value="CODES">{t('sellerApiKeysExt.scopeCodes')}</option>
+              <option value="ORDERS">{t('sellerApiKeys.scopeOrders')}</option>
+              <option value="VOUCHERS">{t('sellerApiKeysExt.scopeOptVouchers')}</option>
+              <option value="BUNDLES">{t('sellerApiKeysExt.scopeOptBundles')}</option>
+              <option value="DISPUTES">{t('sellerApiKeysExt.scopeOptDisputes')}</option>
+              <option value="MESSAGES">{t('sellerApiKeysExt.scopeOptMessages')}</option>
+              <option value="BOUNTIES">{t('sellerApiKeysExt.scopeOptBounties')}</option>
+              <option value="AFFILIATE_MARKETING">{t('sellerApiKeysExt.scopeOptAffiliate')}</option>
+              <option value="FULL">{t('sellerApiKeys.scopeFull')}</option>
             </select>
           </div>
 

@@ -161,7 +161,7 @@ export function allocateBundlePrices(
   };
 }
 
-async function validateBundleItemsOwnership(
+export async function validateBundleItemsOwnership(
   db: D1Database,
   sellerId: string,
   items: any[],

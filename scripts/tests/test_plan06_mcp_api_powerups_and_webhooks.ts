@@ -414,14 +414,14 @@ async function main() {
     }
   });
 
-  await runCheck('T2: Seller MCP exact 18 tools (NO bulk_update_products), dashboard, messages + anti-IDOR + 20/min rate limit', async () => {
+  await runCheck('T2: Seller MCP exact 22 tools (NO bulk_update_products), dashboard, messages + anti-IDOR + 20/min rate limit', async () => {
     const fx = await seedFixture();
     try {
-      assert.equal(SELLER_MCP_TOOLS.length, 18);
+      assert.equal(SELLER_MCP_TOOLS.length, 22);
       assert.equal(SELLER_MCP_PROMPTS.length, 3);
       const listRes: any = await (await callSellerMcp(fx.env, fx.rawSellerReadKey, { jsonrpc: '2.0', id: 10, method: 'tools/list' })).json();
       const names: string[] = listRes.result.tools.map((t: any) => t.name);
-      assert.equal(names.length, 18);
+      assert.equal(names.length, 22);
       assert.equal(names.includes('bulk_update_products'), false, 'STRICTLY NO bulk_update_products');
 
       // Calling bulk_update_products must fail -32602

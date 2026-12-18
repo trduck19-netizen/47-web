@@ -14,6 +14,8 @@
  * - `/api/user/ai-approvals/*` is strictly Web-session-only (rejects `wcg_ai_usr_*` & `wcg_sk_*` with 403).
  */
 import { bumpCatalogEpoch } from './cache_service';
+import { validateBundleItemsOwnership } from './digital_bundle_service';
+import { requireDigitalFeatureEnabled } from './digital_feature_service';
 import { decryptCode, encryptCode } from './marketplace_service';
 import { verifyMemberAuth } from './mission_service';
 import { extractUserAiKeyFromRequest, parseUserAiWalletPermissions } from './user_ai_api_service';
@@ -354,7 +356,7 @@ export interface SellerHitlApprovalCreated {
   approval_id: string;
   approval_url: string;
   action_level: 4;
-  action_type: 'SELLER_DEEP_VOUCHER_CREATE' | 'SELLER_DISPUTE_REPLACEMENT_CODE';
+  action_type: 'SELLER_DEEP_VOUCHER_CREATE' | 'SELLER_DISPUTE_REPLACEMENT_CODE' | 'SELLER_DEEP_BUNDLE_CREATE';
   approval_reason: string;
   expires_at: string;
 }
@@ -491,6 +493,84 @@ export async function createSellerDisputeCodeHitlApproval(params: {
     approval_url: `/seller#/approvals/${approvalId}`,
     action_level: 4,
     action_type: 'SELLER_DISPUTE_REPLACEMENT_CODE',
+    approval_reason: reason,
+    expires_at: expiresAt,
+  };
+}
+
+/**
+ * Creates a structured Level-4 HITL approval for Seller MCP digital bundle creation
+ * when the effective bundle discount exceeds 30%. Executed atomically on Web-session approval.
+ */
+export async function createSellerBundleHitlApproval(params: {
+  db: D1Database;
+  sellerId: string;
+  ownerMemberId: string;
+  bundlePayload: {
+    title_vi: string;
+    title_en: string;
+    description_vi?: string;
+    description_en?: string;
+    required_pick_count: number;
+    discount_type: 'PERCENT' | 'FIXED_CORE' | 'FIXED_BUNDLE_PRICE';
+    discount_value: number;
+    effective_discount_pct?: number;
+    allow_voucher_stacking?: boolean;
+    max_uses_per_buyer?: number;
+    total_quota?: number | null;
+    starts_at?: string | null;
+    ends_at?: string | null;
+    status?: string;
+    items: Array<{
+      product_id: string;
+      variant_key?: string;
+      max_qty_per_bundle?: number;
+      sort_order?: number;
+    }>;
+  };
+  nowMs?: number;
+}): Promise<SellerHitlApprovalCreated> {
+  const nowMs = params.nowMs ?? Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + HITL_APPROVAL_TTL_MS).toISOString();
+  const approvalId = generateApprovalId();
+  const bp = params.bundlePayload;
+  const reason = 'BUNDLE_DISCOUNT_OVER_30_PCT';
+  const pctLabel =
+    typeof bp.effective_discount_pct === 'number' && Number.isFinite(bp.effective_discount_pct)
+      ? `${Math.round(bp.effective_discount_pct)}%`
+      : `${bp.discount_type} ${bp.discount_value}`;
+  const summary = `Seller MCP bundle "${String(bp.title_en || bp.title_vi || 'Bundle').slice(0, 60)}": ${pctLabel} (${bp.required_pick_count} picks)`;
+  const estimatedCore = bp.discount_type === 'FIXED_CORE' ? Math.max(0, Math.round(bp.discount_value)) : 0;
+
+  await params.db
+    .prepare(
+      `INSERT INTO agent_action_approvals (
+         id, actor_type, owner_member_id, seller_id, api_key_id,
+         action_level, action_type, summary, payload_json, estimated_amount_core,
+         status, approval_reason, expires_at, created_at, updated_at
+       ) VALUES (?, 'SELLER_MCP_KEY', ?, ?, NULL, 4, 'SELLER_DEEP_BUNDLE_CREATE', ?, ?, ?, 'PENDING', ?, ?, ?, ?)`
+    )
+    .bind(
+      approvalId,
+      params.ownerMemberId,
+      params.sellerId,
+      summary,
+      JSON.stringify({ seller_id: params.sellerId, ...bp }),
+      estimatedCore,
+      reason,
+      expiresAt,
+      nowIso,
+      nowIso
+    )
+    .run();
+
+  return {
+    status: 'AWAITING_HUMAN_APPROVAL',
+    approval_id: approvalId,
+    approval_url: `/seller#/approvals/${approvalId}`,
+    action_level: 4,
+    action_type: 'SELLER_DEEP_BUNDLE_CREATE',
     approval_reason: reason,
     expires_at: expiresAt,
   };
@@ -725,6 +805,159 @@ export async function handleUserAiApprovalsRoute(
         applied_draft: true,
         voucher_id: voucherId,
         voucher_code: cleanCode,
+        decided_at: nowIso,
+      });
+    }
+
+    if (
+      nextStatus === 'APPROVED' &&
+      row.actor_type === 'SELLER_MCP_KEY' &&
+      row.seller_id &&
+      row.action_type === 'SELLER_DEEP_BUNDLE_CREATE'
+    ) {
+      let draft: any = {};
+      try {
+        draft = JSON.parse(row.payload_json || '{}');
+      } catch {
+        return jsonRes({ success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Malformed bundle draft payload.' }, 400);
+      }
+
+      const gate = await requireDigitalFeatureEnabled(db, 'pick_bundle');
+      if (!gate.enabled) {
+        return jsonRes(
+          { success: false, code: 'FEATURE_DISABLED', error: gate.error_en || gate.error_vi || 'Digital bundles feature is disabled.' },
+          403
+        );
+      }
+
+      const titleVi = String(draft.title_vi || draft.title_en || draft.title || '').trim().slice(0, 120);
+      const titleEn = String(draft.title_en || titleVi).trim().slice(0, 120);
+      const requiredPickCount = Math.round(Number(draft.required_pick_count || 0));
+      const rawDiscType = String(draft.discount_type || '').trim().toUpperCase();
+      const discountValue = Math.round(Number(draft.discount_value || 0));
+
+      if (
+        !titleVi ||
+        !Number.isFinite(requiredPickCount) ||
+        requiredPickCount < 2 ||
+        requiredPickCount > 10 ||
+        !['PERCENT', 'FIXED_CORE', 'FIXED_BUNDLE_PRICE'].includes(rawDiscType) ||
+        !Number.isFinite(discountValue) ||
+        discountValue <= 0 ||
+        (rawDiscType === 'PERCENT' && discountValue > 90)
+      ) {
+        return jsonRes(
+          { success: false, code: 'INVALID_APPROVAL_PAYLOAD', error: 'Invalid digital bundle parameters in approval payload.' },
+          400
+        );
+      }
+
+      const itemsCheck = await validateBundleItemsOwnership(
+        db,
+        String(row.seller_id),
+        Array.isArray(draft.items) ? draft.items : [],
+        requiredPickCount
+      );
+      if (!itemsCheck.ok || !itemsCheck.normalized) {
+        return jsonRes(
+          {
+            success: false,
+            code: itemsCheck.code || 'INVALID_BUNDLE_ITEMS',
+            error: itemsCheck.error || 'Bundle items failed ownership/eligibility validation.',
+          },
+          400
+        );
+      }
+
+      const rawStatus = String(draft.status || 'ACTIVE').trim().toUpperCase();
+      const bundleStatus = ['DRAFT', 'ACTIVE', 'PAUSED'].includes(rawStatus) ? rawStatus : 'ACTIVE';
+      const maxUsesPerBuyer = Math.max(1, Math.min(50, Math.round(Number(draft.max_uses_per_buyer || 5))));
+      const totalQuota =
+        draft.total_quota !== undefined && draft.total_quota !== null && String(draft.total_quota).trim() !== ''
+          ? Math.max(1, Math.round(Number(draft.total_quota)))
+          : null;
+      const startsAt = typeof draft.starts_at === 'string' && draft.starts_at.trim() ? draft.starts_at.trim().slice(0, 40) : null;
+      const endsAt = typeof draft.ends_at === 'string' && draft.ends_at.trim() ? draft.ends_at.trim().slice(0, 40) : null;
+      const allowStacking = Boolean(gate.config?.allow_voucher_stacking) && Boolean(draft.allow_voucher_stacking) ? 1 : 0;
+      const campaignId = generateSecureId('dbnd');
+
+      const batchStmts: D1PreparedStatement[] = [
+        db
+          .prepare(
+            `UPDATE agent_action_approvals
+             SET status = 'APPROVED', decided_by_member_id = ?, decided_at = ?, updated_at = ?
+             WHERE id = ? AND owner_member_id = ? AND status = 'PENDING' AND expires_at > ?`
+          )
+          .bind(memberId, nowIso, nowIso, approvalId, memberId, nowIso),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_approval_conflict') END`),
+        db
+          .prepare(
+            `INSERT INTO digital_bundle_campaigns (
+               id, seller_id, title_vi, title_en, description_vi, description_en,
+               required_pick_count, discount_type, discount_value, allow_voucher_stacking,
+               max_uses_per_buyer, total_quota, used_count, starts_at, ends_at,
+               status, version, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, ?, ?)`
+          )
+          .bind(
+            campaignId,
+            String(row.seller_id),
+            titleVi,
+            titleEn,
+            String(draft.description_vi || '').trim().slice(0, 300),
+            String(draft.description_en || draft.description_vi || '').trim().slice(0, 300),
+            requiredPickCount,
+            rawDiscType,
+            discountValue,
+            allowStacking,
+            maxUsesPerBuyer,
+            totalQuota,
+            startsAt,
+            endsAt,
+            bundleStatus,
+            nowIso,
+            nowIso
+          ),
+        db.prepare(`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_bundle_insert') END`),
+      ];
+
+      for (const item of itemsCheck.normalized) {
+        batchStmts.push(
+          db
+            .prepare(
+              `INSERT INTO digital_bundle_items (
+                 id, campaign_id, seller_id, product_id, variant_key, max_qty_per_bundle, sort_order, is_active, created_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
+            )
+            .bind(
+              generateSecureId('dbi'),
+              campaignId,
+              String(row.seller_id),
+              item.product_id,
+              item.variant_key,
+              item.max_qty_per_bundle,
+              item.sort_order,
+              nowIso
+            )
+        );
+      }
+
+      try {
+        await db.batch(batchStmts);
+      } catch {
+        return jsonRes(
+          { success: false, code: 'APPROVAL_CONFLICT', error: 'Approval or bundle state changed concurrently.' },
+          409
+        );
+      }
+
+      await bumpCatalogEpoch(db, 'hitl_seller_bundle_approved').catch(() => {});
+      return jsonRes({
+        success: true,
+        approval_id: approvalId,
+        status: nextStatus,
+        applied_draft: true,
+        campaign_id: campaignId,
         decided_at: nowIso,
       });
     }
