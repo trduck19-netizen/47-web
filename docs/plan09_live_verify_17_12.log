@@ -1,0 +1,45 @@
+PLAN-09 POST-DEPLOY LIVE VERIFICATION & HEADLESS CHROMIUM CDP VISUAL QA LOG
+VERIFIED_AT_UTC=2026-12-17T23:57:22.578Z
+DEPLOYED_SHA=7d041f36
+CI_RUN_ID=50185358317
+CI_RUN_URL=https://github.com/trduck19-netizen/47-web/actions/runs/50185358317
+CI_CONCLUSION=success
+CI_SHOP_PREVIEW_URL=https://37abfdb9.universal-mall-shop.pages.dev
+CI_ADMIN_PREVIEW_URL=https://640bc4a2.admin-universal-mall.pages.dev
+D1_SCHEMA_MIGRATIONS=115
+D1_MIGRATE_VERIFY_EXIT=0
+VERIFY_PAGES_RELEASE_EXIT=0
+VERIFY_POLICY_LINKS_RESULT=36/36 HTTP 200 OK (failures=0)
+
+[1] LIVE HTTP / SECURITY / SEO / PERF GROUND-TRUTH PROBES (ALL PASS)
+HEALTH={"shopStatus":200,"shopBuild":"7d041f36","shopOk":true,"shopD1Ok":true,"adminStatus":200,"adminBuild":"7d041f36","adminOk":true,"adminD1Ok":true,"pass":true}
+SYNC_SECURITY={"getSyncStatus":200,"getSyncSecretLeak":false,"sensitiveKeyProbes":{"wcg_crawler_api_config_v1":{"status":401,"secretLeak":false,"bytes":137},"wcg_admin_sepay_v4":{"status":401,"secretLeak":false,"bytes":137},"pine_admin_sepay_v4":{"status":401,"secretLeak":false,"bytes":137}},"unauthPostStatus":401,"pass":true}
+OPENAPI={"/openapi/buyer.json":{"status":200,"acao":"*","cacheControl":"public, max-age=300","openapi":"3.1.0"},"/openapi/seller.json":{"status":200,"acao":"*","cacheControl":"public, max-age=300","openapi":"3.1.0"},"pass":true}
+SITEMAP={"status":200,"totalLocs":83,"canonicalProductUrls":3,"legacyStorePkgCount":0,"retiredGameNewsCount":0,"selectedLiveProductId":"sprod_1796904711186_hy6mi","pass":true}
+PRODUCT_API_ETAG={"liveId":"sprod_1796904711186_hy6mi","productName":"","status200":200,"etag":"W/\"product-sprod_1796904711186_hy6mi-1797551846180_uckk\"","cacheControl":"public, max-age=15, stale-while-revalidate=60","status304":304,"xCacheStatus304":"NOT-MODIFIED","pass":true}
+PRODUCT_SSR={"en_product":{"status":200,"canonical":"https://universal-mall-shop.pages.dev/product/sprod_1796904711186_hy6mi","hreflangs":["en","zh","th","vi","lo","ru","x-default"],"headLogoPngCount":0,"assetLogoPngCount":0,"titleBrandCount":1,"title":"Test ? 2,000 Core | Pine Universal Mall"},"vi_san_pham":{"status":200,"canonical":"https://universal-mall-shop.pages.dev/vi/san-pham/sprod_1796904711186_hy6mi","hreflangs":["en","zh","th","vi","lo","ru","x-default"],"headLogoPngCount":0,"assetLogoPngCount":0,"titleBrandCount":1,"title":"Test ? 2.000 Core | Pine Universal Mall"},"pass":true}
+RETIRED_NEWS={"status":410,"pass":true}
+TERMS_SSR={"/en/terms":{"status":200,"vnStatuteHits":0},"/vi/dieu-khoan":{"status":200,"vnStatuteHits":0},"pass":true}
+
+[2] REAL HEADLESS CHROMIUM CDP LIVE VISUAL QA (ALL PASS)
+STOREFRONT_VI_1366_F5={"initial":{"lang":"vi","overflowPx":0,"visibleImgs":5,"brokenImgs":0},"afterF5":{"lang":"vi","overflowPx":0,"brokenImgs":0},"pass":true}
+STOREFRONT_EN_1366={"lang":"en","overflowPx":0,"visibleImgs":6,"brokenImgs":0,"pass":true}
+PRODUCT_DESKTOP_1366_LIGHT={"liveId":"sprod_1796904711186_hy6mi","lang":"en","isDark":false,"overflowPx":0,"canonical":"https://universal-mall-shop.pages.dev/product/sprod_1796904711186_hy6mi","visibleImgs":6,"brokenImgs":0,"title":"Test | Pine Universal Mall","pass":true}
+PRODUCT_VI_DESKTOP_1366_F5={"liveId":"sprod_1796904711186_hy6mi","beforeF5":{"lang":"vi","overflowPx":0,"brokenImgs":0},"afterF5":{"lang":"vi","overflowPx":0,"brokenImgs":0},"pass":true}
+TERMS_EN_1366={"lang":"en","overflowPx":0,"hasV30":true,"hasForbiddenVnStatute":false,"pass":true}
+PRODUCT_MOBILE_390_LIGHT={"lang":"vi","isDark":false,"overflowPx":0,"hasCtaBar":true,"ctaBottom":785,"navTop":785,"overlapPx":0,"quickChatFabVisible":false,"brokenImgs":0,"pass":true}
+PRODUCT_MOBILE_390_DARK={"lang":"vi","isDark":true,"overflowPx":0,"hasCtaBar":true,"ctaBottom":785,"navTop":785,"overlapPx":0,"quickChatFabVisible":false,"brokenImgs":0,"pass":true}
+LOGIN_MOBILE_390_ESCAPE={"initial":{"overflowPx":0,"hasDrawer":true,"hasHamburger":true,"hasOpenDialog":true,"initialDataOpen":"false","initialVisibility":"hidden","initialInert":true},"afterOpen":{"dataOpen":"true","visibility":"visible","inert":false},"afterEscape":{"drawerStillMounted":true,"enclosingDialogPresent":true,"enclosingDialogStillOpen":true,"dataOpen":"false","visibility":"hidden","inert":true,"focusedIsHamburger":true,"activeTag":"BUTTON"},"pass":true}
+ADMIN_LOGIN_1366={"url":"https://admin-universal-mall.pages.dev/admin#/dashboard","overflowPx":0,"logoWebpCount":1,"logoWebpNaturalWidths":[128],"logoPngImgCount":0,"brokenImgs":0,"pass":true}
+DIAGNOSTICS=consoleErrors:0 pageErrors:0 badNetworkResponses:0 logoPngRequests:0
+
+[3] CAPTURED WEBP VISUAL EVIDENCE (<= 350 KB EACH)
+WEBP=docs/visual_evidence/plan09_audit_17_12/storefront_vi_1366.webp bytes=71358 kb=69.7
+WEBP=docs/visual_evidence/plan09_audit_17_12/storefront_en_1366.webp bytes=75286 kb=73.5
+WEBP=docs/visual_evidence/plan09_audit_17_12/product_desktop_1366_light.webp bytes=61854 kb=60.4
+WEBP=docs/visual_evidence/plan09_audit_17_12/product_mobile_390_light.webp bytes=73482 kb=71.8
+WEBP=docs/visual_evidence/plan09_audit_17_12/product_mobile_390_dark.webp bytes=70546 kb=68.9
+WEBP=docs/visual_evidence/plan09_audit_17_12/login_mobile_390.webp bytes=34432 kb=33.6
+WEBP=docs/visual_evidence/plan09_audit_17_12/admin_login_1366.webp bytes=37868 kb=37
+
+LIVE_HTTP_AND_CDP_QA_STATUS=PASS

@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-437)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-438)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -10,7 +10,7 @@
 
 ---
 
-## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-437)
+## Historical Issue Clusters & Permanent Lessons (ISSUE-001 – ISSUE-438)
 
 | Issue Range | Domain Focus | Permanent Engineering Invariants Distilled |
 | :--- | :--- | :--- |
@@ -23,6 +23,7 @@
 | **`ISSUE-435`** | Wave P0 Device Limit (`0107`) & Phase 8 Universal QR (`0108`) | Keep `\/?$` on `sepay\|momo\|crypto\|alipay` (preserving `POST /api/seller/sepay/pay-debt` for `USER_API_KEY`) and apply `(\/\|$)` only to `qr-gateways`; exempt `POST /api/mcp/seller` from raw REST path checks; include `universal_qr_gateways` across `multi.ts`/Topbar/Checkout/CartDrawer when Platform Wallet is OFF; use global `'THAI_SLIP_OCR'` anti-replay namespace and keep `0108` `CHECK` + partial unique index `idx_qr_intents_pending_exact_amt`. |
 | **`ISSUE-436`** | 10 SSOT Digital Categories & SVG Payment Country Flags (`0109`, `31c5faf0`) | Shard `?__geo=` across both SSR `cfCache` blocks with `Cache-Control: private, no-cache`; compute payment country flags strictly from `payeeSellerId`; split `sellerProductSanitizers.ts` (`_worker.js <= +15 KiB`); exempt persistent `localStorage` keys from `index.html` `wcg_->pine_` migration loop (or write directly to `pine_*`); keep legacy physical categories out of `other-digital` and use `flex-wrap` filter pills. |
 | **`ISSUE-437`** | Discord Bot Hotfix (`8c2b88de`), `P0.5` Closure & Full `13 P1 + 6 P2` UI-FIX (`26c2faa4`) | Enforce paid status before Discord code decryption, split hold release into 2 `UPDATE`s preserving DM fallback, lock `boundSellerId` & `admin_locked`; keep Storefront `z-index` ladder (`65 < 68 < 70`), override `html.light header` on dark shells, keep compact `LanguageSelector` `whitespace-nowrap shrink-0`, and never synthesize retired `/game_icons/<slug>.webp` fallbacks. |
+| **`ISSUE-438`** | Universal QR `v1.2` Security Hardening & 3 UI Fixes (`6428232d`, Entry 612) | Enforce strict webhook order (`ALREADY_PAID`/`CANCELLED` -> `MISSING_WEBHOOK_CURRENCY` -> `CURRENCY_MISMATCH` -> `GATEWAY_MISMATCH` -> `isLate` -> `UNDERPAID` -> `SETTLED`) without violating `0108` `CHECK`; enforce UTF-8 `65,536 B` cap & sanitized `500`; validate Thai slip currency/timestamps before burning `transRef`; keep `SPEC_LABEL_I18N_MAP` slash-free and clamp SVG chart Bezier control points. |
 
 ---
 
