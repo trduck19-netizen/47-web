@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #617)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #618)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -36,6 +36,7 @@
 | **Release `#615` (`6d818d97`)** | Dec 16, 2026 | Wave P1 Pre-Activation Key-Ready Closure (`15/18` items): Admin Turnstile/OAuth runtime IDs, subaccount `DORMANT` shop switcher, R2 `pay-core` grants, Seller Pro SaaS QR + cron downgrade, 8 EMVCo QR standards + Thai Slip OCR + signed VMQ `GET`, Telegram/Discord/Gemini 3.1/MCP 202, Suite `#113` (`10/10`, `113/113` PASS, `docs/bao_cao_va_bao_mat_dot_p1_16_12.md`). |
 | **Release `#616` (`2b967c6c`)** | Dec 16, 2026 | Wave P2 Security Hardening & Pre-Activation Closure (`18/18` Part II + `100%` Part I): 2-layer SSRF & OCR slip guard (`HIGH-06`), global MCP CORS (`MCP-Protocol-Version`/`X-Seller-Id`), dynamic GHN/VTP shipping, RFC 8291 Web Push, PA1 test auth & X402 renewal, `MEDIUM #16` hardening, Suite `#114` (`114/114` PASS, `docs/bao_cao_va_bao_mat_toan_san_16_12.md`). |
 | **Release `#617` (`Wave 1`)** | Dec 16, 2026 | Phase 9 CI/CD Auto-Rollback, relieving 5 ceilings (`App.tsx`, `_worker.ts`, `th/lo` locales, `CHANGELOG`/`KNOWN_ISSUES`), cutting TS debt `1,222 -> 869` (`-353`), fail-closed `hasSqliteTableStrict`, Suite `#115` (`115/115` PASS). |
+| **Release `#618` (`Wave 2`)** | Dec 16, 2026 | Phase 10A Strangler-Facade splitting (`d1_service`, `sync`, `CrawlerModule`), fail-closed financial error handling, Universal QR Phase 2 (`LOCAL_LAOQR`, `AIRWALLEX`, `ABA_PAYWAY`, `SETU_UPI`), TS ratchet `869 -> 814`, Suite `#116` (`116/116` PASS). |
 
 ---
 

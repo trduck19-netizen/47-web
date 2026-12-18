@@ -38,7 +38,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-462 -> ISSUE-443)
+## 2. RECENT ACTIVE ISSUES (ISSUE-463 -> ISSUE-444)
+
+### ISSUE-463: Full-Site Visual QA Remediation (`6bb1c1a4`, Entry 638) — Legacy `/logo.webp` Brand Swap, `390x844` Mobile Header Clipping, `Utilities`/`Giveaways` Hero Contrast, `guide-*.json` `44/22/22` MCP Parity & `PLAN-01` Vietnamese Data Leak Tracking (2026-12-18)
+- **Root Cause & Mandatory Guardrails**:
+  1. *Default `/mall-logo.svg` emblem & `390x844` mobile header clearances (`CinematicAuthShell.tsx`, `cinematicAuth.css`, `GuidePortalApp.tsx`, `SellerOnboardingLanding.tsx`)*: Default `brand.logoUrl = '/logo.webp'` still pointed to a legacy cartoon `"CODE GAME"` emblem — always map default `/logo.png` and `/logo.webp` to `/mall-logo.svg` at render time (preserving `/logo.webp` strictly as `onerror` fallback where asserted by Suite `#133`), apply `color-scheme: dark` on full-screen dark shells and dark `<pre>` blocks so Windows does not render stark white native scrollbars, hide desktop `Ctrl K` badges on `<sm` touch viewports, and keep `<sm` topbar labels compact so mobile `390px` never clips brand titles or right-edge toggle icons.
+  2. *Storefront Light/Dark hero tokens & `.ts` Vietnamese i18n debt (`UtilitiesView.tsx`, `GiveawaysView.tsx`, `MarketingNotificationToast.tsx`, `supportCenterData.ts`, `storefrontMultilangText.ts`)*: Never use muddy `from-card via-card-hover to-card` or translucent `bg-card/95` on Storefront heroes/toasts — always use explicit `bg-white dark:bg-slate-900` & `text-slate-900 dark:text-white`; never leave Vietnamese user-facing UI strings inside `.ts` files (where `check:no-vietnamese` forces English fallback, as uncovered in `supportCenterData.ts` and `storefrontMultilangText.ts` on `/vi/ho-tro` & `/vi/tai-khoan`) — migrate them into the 6 lazy `src/locales/packs/storefront-*.json` packs.
 
 ### ISSUE-462: TS Debt Wave 1 (`502 -> 338`, Top 10 -> `0`, `d17f376a`, Entry 637) & Guide P2 Hardening — Anchored `isGuideHost()` Anti-Spoof, `UtilitiesView` Runtime Bugs (`activeUser` / `getUtilities`), `48h/168h` SLA Parity & `44 MCP Tools` (2026-12-18)
 - **Root Cause & Mandatory Guardrails**:
@@ -135,12 +140,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *Static-grep anchors when splitting monoliths (`d1_service.ts`, `sync.ts`, `CrawlerModule.tsx`)*: 9 test suites inspect `d1_service.ts` source directly for migration markers (`0029`..`0073`) and `seller_momo_available`, while Suites `#30`/`#51` assert `>= 4` `<table className="table-fixed w-full`, `localStorage.getItem('pine_auth_token')`, and `if (!hasSyncCredentials()) return;` inside `CrawlerModule.tsx`. **Rule**: Keep core schema anchors and full re-exports intact when decomposing via Strangler-Facade, and run `tsc:ratchet --verify-only` immediately after splitting (cutting TS `869 -> 814`).
   2. *Universal QR Phase 2 & D1 Kill Switch (`fx_rate_service.ts`, `seller_universal_qr_service.ts`, `d1_billing_guard_service.ts`)*: Adding `LAK` expands `SUPPORTED_FX_CURRENCIES` (`21 -> 22`, update Suite `#108`); every new Engine 2 provider (`AIRWALLEX`, `ABA_PAYWAY`, `SETU_UPI`) MUST declare separate production vs sandbox hosts (`ALLOWED_UNIVERSAL_QR_HOSTS` vs `SANDBOX_UNIVERSAL_QR_HOSTS`), settle solely on terminal success events (`payment_intent.succeeded`, `status=0`, `PAYMENT_SUCCESSFUL`), enforce `+/-300s` replay windows on `x-timestamp`, and register signature headers (`x-signature`, `x-setu-signature`, `x-aba-signature`, `x-payway-signature`) in `isKillSwitchExemptWebhookRoute`.
-
-### ISSUE-443: Wave 1 — Phase 9 CI/CD Auto-Rollback, Relieving 5 Hard Ceilings (`App.tsx`/`_worker.ts`/`th-*.js`), Cutting TS `1,222 -> 869` & `hasSqliteTableStrict` (Entry 617, Suite `#115`) (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *Suite `#58` `?pkg=` static-grep contract when slimming `src/App.tsx`*: `test_post_dc76f1f_8_fixes.ts:203` checks directly for `prefetchShopRisk('', pkgIdParam)`, `prefetchShopRisk(foundSellerId)`, and `setSelectedPackageIdParam(matchedPkg.id)` inside `src/App.tsx`. Keep the `?pkg=` branch inline via callback `onHandlePkgIdParam` when delegating routing to `useAppRouteAndProductActions.ts` so `App.tsx <= 1,350` lines while Suite `#58` stays `8/8 PASS`.
-  2. *Leaf-key floor in `src/locales/*.json` (`>= 5,618`) & dot-notation safety when moving packs*: `test_storefront_6_languages.ts:219` enforces `>= 5,618` leaf keys in base locales and `LanguageContext.tsx` defines `TranslationDict = typeof enLocale`. Before moving any namespace to `src/locales/packs/{seller,admin-ops}-*.json`, verify zero `t.<ns>` dot-notation lookups and zero storefront usages; migrating 11 pure Seller/Admin namespaces (`969` leaves, leaving `5,760 >= 5,618`) cut `th-*.js` from `648.49 -> 554.61 KiB`.
-  3. *`X-Build-Id` `7–8` char matching & fail-closed `hasSqliteTableStrict`*: Never hard-truncate `.slice(0, 7)` in `verify-pages-release.mjs` (use `isBuildIdMatch` for 7/8/40-char SHAs + CDN retries); never swallow `sqlite_master` errors with `.catch(() => null)` (`voucher_helper.ts`) — `hasSqliteTableStrict()` returns `false` only on missing table/`no such table` and rethrows all D1 IO errors.
 
 ---
 

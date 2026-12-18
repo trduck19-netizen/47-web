@@ -1,0 +1,8 @@
+CDP_POSTFIX_VISUAL_QA SHA=6bb1c1a4 PASSED=7/7 UTC=2026-12-18T08:58:44.050Z
+PASS postfix_login_vi_d size=31.2KB ov=0px broken=0 consoleErr=0 mallSvg=true has44=false stale34=false stale16=false themeClip=false
+PASS postfix_admin_login_m size=19KB ov=0px broken=0 consoleErr=0 mallSvg=true has44=false stale34=false stale16=false themeClip=false
+PASS postfix_seller_landing_m size=33KB ov=0px broken=0 consoleErr=0 mallSvg=false has44=false stale34=false stale16=false themeClip=false
+PASS postfix_guide_home_vi_m size=34.5KB ov=0px broken=0 consoleErr=0 mallSvg=true has44=true stale34=false stale16=false themeClip=false
+PASS postfix_guide_buyer_ru_d size=66.8KB ov=0px broken=0 consoleErr=0 mallSvg=true has44=true stale34=false stale16=false themeClip=false
+PASS postfix_utilities_vi_d size=56.3KB ov=0px broken=0 consoleErr=0 mallSvg=true has44=false stale34=false stale16=false themeClip=false
+PASS postfix_giveaways_vi_d size=40.6KB ov=0px broken=0 consoleErr=0 mallSvg=true has44=false stale34=false stale16=false themeClip=false

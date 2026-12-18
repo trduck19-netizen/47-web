@@ -2,8 +2,8 @@
 > universal-commerce-platform@1.0.0 check:no-vietnamese
 > node scripts/check-no-vietnamese.mjs
 
-[check:no-vietnamese] PASS scannedFiles=2135 violatingFiles=0 violatingLines=0 allowlistedViLocalePacks=9
+[check:no-vietnamese] PASS scannedFiles=2144 violatingFiles=0 violatingLines=0 allowlistedViLocalePacks=9
 
 ---
-VERIFIED_SHA=d17f376a DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T08:08:41.641Z FINISHED_AT=2026-12-18T08:08:43.125Z
+VERIFIED_SHA=6bb1c1a4 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T08:50:49.606Z FINISHED_AT=2026-12-18T08:50:51.067Z
 NO_VIETNAMESE_EXIT=0
