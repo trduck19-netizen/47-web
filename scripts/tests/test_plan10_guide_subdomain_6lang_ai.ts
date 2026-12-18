@@ -308,7 +308,7 @@ async function main(): Promise<void> {
   // T2 — 6 Full-Language Guide Packs & Guardrails
   // -------------------------------------------------------------------------
   await runStep(
-    'T2: 6 Full-Language Guide Packs (UTF-8 no-BOM, <300 KiB, 643 leaves + placeholders, 0 missing guide keys, 0 legal neutrality / Rule 10 hits)',
+    'T2: 6 Full-Language Guide Packs (UTF-8 no-BOM, <300 KiB, 646 leaves + placeholders, 0 missing guide keys, 0 legal neutrality / Rule 10 hits)',
     () => {
       const langs = ['en', 'vi', 'zh', 'th', 'lo', 'ru'] as const;
       const MAX_PACK_BYTES = 300 * 1024;
@@ -336,7 +336,7 @@ async function main(): Promise<void> {
 
         const leaves = flattenLocaleLeaves(parsed);
         const leafCount = Object.keys(leaves).length;
-        assert.equal(leafCount, 643, `${rel} must contain exactly 643 leaves, got ${leafCount}`);
+        assert.equal(leafCount, 646, `${rel} must contain exactly 646 leaves, got ${leafCount}`);
         leavesByLang[lang] = leaves;
 
         // Legal neutrality check across entire pack
@@ -488,8 +488,9 @@ async function main(): Promise<void> {
       }
       const guideRoutesMetaSrc = readRepoFile('functions/routes/guide_routes.ts');
       assert.ok(
-        guideRoutesMetaSrc.includes('warranty-disputes-reviews|b|Warranty, 48h/168h Protection & Disputes|'),
-        'guide_routes.ts warranty-disputes-reviews title must align with 48h/168h escrow protection'
+        guideRoutesMetaSrc.includes('warranty-disputes-reviews|b|Warranty, Claims & Disputes|') &&
+          guideRoutesMetaSrc.includes('resolveGuideArticleTitle'),
+        'guide_routes.ts warranty-disputes-reviews must default to digital-first Warranty, Claims & Disputes and support dynamic protection toggle'
       );
       assert.ok(
         !guideRoutesMetaSrc.includes('Warranty, 24h Disputes & Reviews'),

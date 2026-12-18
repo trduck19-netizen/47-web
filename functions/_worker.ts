@@ -102,6 +102,7 @@ import {
   buildPlatformSaasEdgeAuthErrorResponse,
 } from './services/d1_billing_guard_service';
 import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
+import { evaluateEdgeActiveDefense, reportSecurityDefenseEvent } from './services/active_defense_service';
 import { buildWcgGeoInlineScript, resolveEdgeGeoLanguageRedirect, resolveSafeGeoCountry } from './services/geo_language_service';
 import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, requireAuthBeforeLegacyGone } from './services/legacy_gate_service';
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
@@ -491,28 +492,10 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     const pathname = url.pathname.replace(/\/{2,}/g, '/').replace(/\/+$/, '') || '/';
     const method = request.method.toUpperCase();
 
-    // Block sensitive dotfiles and configuration probe attacks (.env, .git, .aws, etc.)
+    // Edge Active Security Defense: dotfiles (404), CMS scanners (403), internal canaries (403 + 30m soft-ban + cooldown TG)
     const lowerPath = pathname.toLowerCase();
-    if (
-      lowerPath.startsWith('/.env') ||
-      lowerPath.startsWith('/.git') ||
-      lowerPath.startsWith('/.svn') ||
-      lowerPath.startsWith('/.hg') ||
-      lowerPath.startsWith('/.bzr') ||
-      lowerPath.startsWith('/.aws') ||
-      lowerPath.startsWith('/.ssh') ||
-      lowerPath.startsWith('/.wrangler') ||
-      lowerPath === '/.ds_store' ||
-      lowerPath === '/thumbs.db'
-    ) {
-      return new Response('Not Found', {
-        status: 404,
-        headers: {
-          'Content-Type': 'text/plain; charset=utf-8',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
-    }
+    const activeDefenseRes = await evaluateEdgeActiveDefense(request, env as any, ctx, pathname, method);
+    if (activeDefenseRes) return activeDefenseRes;
 
     // Route handler for mobile APK download: redirect to official GitHub Release
     if (
@@ -545,6 +528,14 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
     if (method === 'POST' && normalizeGuardPathname(pathname).toLowerCase() === '/api/webhooks/sepay/platform-saas') {
       const saasEdgeAuth = evaluatePlatformSaasWebhookEdgeAuth(request.headers, env as any);
       if (!saasEdgeAuth.ok) {
+        reportSecurityDefenseEvent(env as any, ctx, request, {
+          category: 'WEBHOOK_SIGNATURE_PROBE',
+          severity: 'HIGH',
+          pathname,
+          detail: `Platform SaaS SePay webhook rejected at edge (${saasEdgeAuth.code})`,
+          threshold: 3,
+          zeroDb: true,
+        });
         return buildPlatformSaasEdgeAuthErrorResponse(saasEdgeAuth);
       }
     }

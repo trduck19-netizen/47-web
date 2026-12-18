@@ -178,6 +178,35 @@ export const GuidePortalApp: React.FC = () => {
   // Accessible copy feedback (non-disabled buttons + outside live region)
   const [copiedSlot, setCopiedSlot] = useState<string | null>(null);
   const [copyStatusText, setCopyStatusText] = useState<string>('');
+  const [guideProtectionCfg, setGuideProtectionCfg] = useState<{
+    protectionWindowEnabled: boolean;
+    digitalProtectionHours: number;
+    physicalProtectionHours: number;
+  }>(() => {
+    if (typeof window !== 'undefined') {
+      const injected = (window as unknown as {
+        __WCG_GUIDE_CONFIG__?: {
+          protectionWindowEnabled?: boolean;
+          digitalProtectionHours?: number;
+          physicalProtectionHours?: number;
+        };
+      }).__WCG_GUIDE_CONFIG__;
+      if (injected && typeof injected === 'object') {
+        return {
+          protectionWindowEnabled: injected.protectionWindowEnabled === true,
+          digitalProtectionHours:
+            typeof injected.digitalProtectionHours === 'number' && Number.isFinite(injected.digitalProtectionHours)
+              ? Math.max(0, Math.min(720, Math.round(injected.digitalProtectionHours)))
+              : 48,
+          physicalProtectionHours:
+            typeof injected.physicalProtectionHours === 'number' && Number.isFinite(injected.physicalProtectionHours)
+              ? Math.max(0, Math.min(720, Math.round(injected.physicalProtectionHours)))
+              : 168,
+        };
+      }
+    }
+    return { protectionWindowEnabled: false, digitalProtectionHours: 48, physicalProtectionHours: 168 };
+  });
   const lastCopyStatusRef = useRef<string>('');
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -187,22 +216,44 @@ export const GuidePortalApp: React.FC = () => {
     };
   }, []);
 
-  // Optional non-blocking brand sync from Storefront when Guide subdomain has D1 DB unbound
+  // Non-blocking sync of brand identity & Guide protection toggle from `/api/brand` (with Storefront fallback when Guide DB is unbound)
   useEffect(() => {
-    if (typeof window === 'undefined' || !isGuideHost(window.location.hostname)) return;
+    if (typeof window === 'undefined') return;
     const controller = new AbortController();
     let active = true;
+    const applyBrandFeatures = (payload: any) => {
+      const f = payload?.features;
+      if (!f || typeof f !== 'object') return;
+      if (typeof f.guide_protection_window_enabled === 'boolean') {
+        setGuideProtectionCfg({
+          protectionWindowEnabled: f.guide_protection_window_enabled === true,
+          digitalProtectionHours:
+            typeof f.guide_digital_protection_hours === 'number' && Number.isFinite(f.guide_digital_protection_hours)
+              ? Math.max(0, Math.min(720, Math.round(f.guide_digital_protection_hours)))
+              : 48,
+          physicalProtectionHours:
+            typeof f.guide_physical_protection_hours === 'number' && Number.isFinite(f.guide_physical_protection_hours)
+              ? Math.max(0, Math.min(720, Math.round(f.guide_physical_protection_hours)))
+              : 168,
+        });
+      }
+    };
     const brandQuery = language === 'vi' ? '?lang=vi' : '';
+    const onGuideOrigin = isGuideHost(window.location.hostname);
     void fetch(`/api/brand${brandQuery}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((localData: any) => {
-        if (!active || !localData || String(localData.catalogEpoch ?? '') !== '0') return;
+        if (!active || !localData) return;
+        applyBrandFeatures(localData);
+        if (!onGuideOrigin || String(localData.catalogEpoch ?? '') !== '0') return;
         return fetch(`${STOREFRONT_CANONICAL_ORIGIN}/api/brand${brandQuery}`, { signal: controller.signal })
           .then((r) => (r.ok ? r.json() : null))
           .then((remoteData: any) => {
-            if (active && remoteData?.success && remoteData?.brand) {
+            if (!active || !remoteData?.success) return;
+            if (remoteData.brand) {
               updateBrandLocal(remoteData.brand, false);
             }
+            applyBrandFeatures(remoteData);
           });
       })
       .catch(() => {});
@@ -1206,6 +1257,36 @@ export const GuidePortalApp: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              {/* Optional Admin-Controlled Protection Window Callout (OFF by default — digital-first) */}
+              {guideProtectionCfg.protectionWindowEnabled &&
+                (activeArticle.slug === 'warranty-disputes-reviews' ||
+                  activeArticle.slug === 'trust-safety-legal-overview' ||
+                  activeArticle.slug === 'global-checkout-payments' ||
+                  activeArticle.slug === 'order-history-instant-delivery') && (
+                  <section
+                    data-testid="guide-protection-window-callout"
+                    className="rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-700/60 p-4 sm:p-5 space-y-2 min-w-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="m-0 text-xs font-extrabold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                        {t('guidePortal.ui.protectionWindowTitle')}
+                      </h2>
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600 text-white">
+                        {t('guidePortal.ui.protectionWindowBadge', {
+                          digitalHours: guideProtectionCfg.digitalProtectionHours,
+                          physicalHours: guideProtectionCfg.physicalProtectionHours,
+                        })}
+                      </span>
+                    </div>
+                    <p className="m-0 text-xs sm:text-sm text-emerald-950 dark:text-emerald-100 leading-relaxed break-words">
+                      {t('guidePortal.ui.protectionWindowDesc', {
+                        digitalHours: guideProtectionCfg.digitalProtectionHours,
+                        physicalHours: guideProtectionCfg.physicalProtectionHours,
+                      })}
+                    </p>
+                  </section>
+                )}
 
               {/* Prerequisites Callout */}
               <section

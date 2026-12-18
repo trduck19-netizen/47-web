@@ -3,6 +3,7 @@
  */
 import type { WorkerRouteContext } from './route_types';
 import { DEFAULT_BRAND_IDENTITY, getBrandIdentity, serializeBrandForInlineScript } from '../services/brand_service';
+import { DEFAULT_MARKETPLACE_CONFIG, getMarketplaceConfig } from '../services/marketplace_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { applyHtmlSecurityHeaders } from '../services/html_security_headers';
 import { type ActiveSsrLang, getBcp47ForLang, isAdminRoutePath } from '../services/ssr_i18n_service';
@@ -24,7 +25,7 @@ const GUIDE_META: readonly MetaRow[] = (
   'vouchers-deal-hunter-missions|b|Vouchers, Deal Hunter & Missions|/deal-hunter\n' +
   'global-checkout-payments|b|Global Direct Checkout & Payments|/store\n' +
   'order-history-instant-delivery|b|Order History & 0s Delivery|/account\n' +
-  'warranty-disputes-reviews|b|Warranty, 48h/168h Protection & Disputes|/account\n' +
+  'warranty-disputes-reviews|b|Warranty, Claims & Disputes|/account\n' +
   'bounties-p2p-chat-bots|b|Bounties, P2P, Chat & Bots|/peer-market\n' +
   'open-shop-studio-policies|s|Open Shop & Studio Policies|/seller\n' +
   'products-vault-r2-mcp|s|Products, AUTO_VAULT, R2 & MCP|/seller#/products\n' +
@@ -146,6 +147,23 @@ function parseTarget(pathname: string, guideHost: boolean): { kind: 'home' | 'ai
 const setHead = (html: string, re: RegExp, rep: string): string =>
   re.test(html) ? html.replace(re, () => rep) : html.includes('</head>') ? html.replace('</head>', () => `  ${rep}\n</head>`) : html;
 
+export interface GuideProtectionRuntimeConfig {
+  protectionWindowEnabled: boolean;
+  digitalProtectionHours: number;
+  physicalProtectionHours: number;
+}
+
+function resolveGuideArticleTitle(
+  slug: string,
+  baseTitle: string,
+  guideCfg: GuideProtectionRuntimeConfig
+): string {
+  if (slug === 'warranty-disputes-reviews' && guideCfg.protectionWindowEnabled) {
+    return `Warranty, ${guideCfg.digitalProtectionHours}h/${guideCfg.physicalProtectionHours}h Protection & Disputes`;
+  }
+  return baseTitle;
+}
+
 export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<Response | null> {
   const { request, env, url, pathname, method } = routeCtx;
   const lp = pathname.toLowerCase();
@@ -185,13 +203,23 @@ export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<R
   if (EXT_RE.test(pathname) || (!guideHost && !isGuideRoutePath(pathname)) || !isGetHead) return null;
 
   const target = parseTarget(pathname, guideHost);
+  const mpCfg = env.DB
+    ? await getMarketplaceConfig(env.DB).catch(() => DEFAULT_MARKETPLACE_CONFIG)
+    : DEFAULT_MARKETPLACE_CONFIG;
+  const guideCfg: GuideProtectionRuntimeConfig = {
+    protectionWindowEnabled: mpCfg.guide_protection_window_enabled === true,
+    digitalProtectionHours: mpCfg.guide_digital_protection_hours,
+    physicalProtectionHours: mpCfg.guide_physical_protection_hours,
+  };
+
   if ((request.headers.get('Accept') || '').toLowerCase().includes('text/markdown')) {
     const ex = { 'Access-Control-Allow-Origin': '*', Vary: 'Accept' };
     if (target.kind === 'bad-encoding') return txtRes('# 400 Invalid Guide Slug\n', 400, MD_CT, 'no-store', isHead, ex);
     if (target.kind === 'not-found') return txtRes(`# 404 Guide Not Found\n\n\`${String(target.raw || '').replace(/[`\r\n]/g, '')}\` not found.\n`, 404, MD_CT, 'public, max-age=60', isHead, ex);
     if (target.kind === 'article' && target.slug) {
-      const [slug, track, title, deep] = META_MAP.get(target.slug)!;
-      return txtRes(`# ${title}\n- Slug: \`${slug}\`\n- Track: \`${track}\`\n- Canonical: ${GUIDE_CANONICAL_ORIGIN}${canonPath('article', target.lang, slug)}\n- Portal: ${deepUrl(deep)}\n- AI: ${GUIDE_CANONICAL_ORIGIN}/ai.md\n`, 200, MD_CT, C300, isHead, ex);
+      const [slug, track, baseTitle, deep] = META_MAP.get(target.slug)!;
+      const resolvedTitle = resolveGuideArticleTitle(slug, baseTitle, guideCfg);
+      return txtRes(`# ${resolvedTitle}\n- Slug: \`${slug}\`\n- Track: \`${track}\`\n- Canonical: ${GUIDE_CANONICAL_ORIGIN}${canonPath('article', target.lang, slug)}\n- Portal: ${deepUrl(deep)}\n- AI: ${GUIDE_CANONICAL_ORIGIN}/ai.md\n`, 200, MD_CT, C300, isHead, ex);
     }
     return serveAiAsset(request, env, '/ai-guide/quickstart.md', MD_CT, isHead, true);
   }
@@ -225,12 +253,13 @@ export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<R
   const [homeT, aiT, sfx] = PORTAL_COPY[lang] || PORTAL_COPY.en;
   const bcp47 = getBcp47ForLang(lang);
   const art = target.kind === 'article' && target.slug ? META_MAP.get(target.slug) : undefined;
+  const artTitle = art ? resolveGuideArticleTitle(art[0], art[2], guideCfg) : '';
   const kind: 'home' | 'ai' | 'article' = art ? 'article' : target.kind === 'ai' ? 'ai' : 'home';
   const isMissing = target.kind === 'not-found' || target.kind === 'bad-encoding';
 
-  const title = isMissing ? `Guide Not Found | ${brandName}` : art ? `${art[2]} — ${sfx} | ${brandName}` : `${kind === 'ai' ? aiT : homeT} | ${brandName}`;
+  const title = isMissing ? `Guide Not Found | ${brandName}` : art ? `${artTitle} — ${sfx} | ${brandName}` : `${kind === 'ai' ? aiT : homeT} | ${brandName}`;
   const desc = art
-    ? `${art[2]} guide for ${brandName} (${art[1]} track).`
+    ? `${artTitle} guide for ${brandName} (${art[1]} track).`
     : kind === 'ai'
       ? `AI Quickstart, Buyer MCP (22), Seller MCP (22), sandbox & webhooks for ${brandName}.`
       : `6-language handbook for Buyers, Sellers & AI Agents on ${brandName}.`;
@@ -247,8 +276,8 @@ export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<R
   const pub = { '@type': 'Organization', name: brandName, url: STOREFRONT_CANONICAL_ORIGIN };
   const graph = art
     ? [
-        { '@type': 'TechArticle', headline: art[2], description: desc, url: canonUrl, inLanguage: bcp47, dateModified: LASTMOD, mainEntityOfPage: canonUrl, publisher: pub },
-        { '@type': 'HowTo', name: art[2], description: desc, inLanguage: bcp47, url: canonUrl, step: [{ '@type': 'HowToStep', name: 'Open portal', url: deepUrl(art[3]) }] },
+        { '@type': 'TechArticle', headline: artTitle, description: desc, url: canonUrl, inLanguage: bcp47, dateModified: LASTMOD, mainEntityOfPage: canonUrl, publisher: pub },
+        { '@type': 'HowTo', name: artTitle, description: desc, inLanguage: bcp47, url: canonUrl, step: [{ '@type': 'HowToStep', name: 'Open portal', url: deepUrl(art[3]) }] },
       ]
     : [{ '@type': kind === 'ai' ? 'TechArticle' : 'WebSite', name: title, headline: title, description: desc, url: canonUrl, inLanguage: bcp47, dateModified: LASTMOD, publisher: pub }];
 
@@ -277,7 +306,8 @@ export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<R
     html = setHead(html, new RegExp(`<meta\\s+${a}="${k}"\\s+content=".*?"\\s*\\/?>`, 'i'), `<meta ${a}="${k}" content="${v}" />`);
   }
   if (html.includes('</head>')) {
-    html = html.replace('</head>', () => `  <script type="application/ld+json">${ld}</script>\n  <script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand, { includeVi: lang === 'vi' })};</script>\n</head>`);
+    const safeGuideCfgJson = JSON.stringify(guideCfg).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+    html = html.replace('</head>', () => `  <script type="application/ld+json">${ld}</script>\n  <script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand, { includeVi: lang === 'vi' })};window.__WCG_GUIDE_CONFIG__=${safeGuideCfgJson};</script>\n</head>`);
   }
 
   const headers = new Headers({

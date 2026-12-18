@@ -52,6 +52,14 @@ import {
   resolveDirectGatewayPlan,
   resolveProductPaymentCountryMap,
 } from '../services/mcp_buyer_extended_tools';
+import {
+  generateSecurityIncidentId,
+  reportSecurityDefenseEvent,
+} from '../services/active_defense_service';
+
+const BUYER_MCP_MAX_DIRECT_ORDER_QTY = 5;
+const BUYER_MCP_MAX_PENDING_CHECKOUTS = 3;
+const BUYER_MCP_MAX_PENDING_UNITS = 10;
 
 export const BUYER_MCP_HIDDEN_ALIAS_NAMES = [
   'search_digital_goods',
@@ -168,7 +176,7 @@ export const BUYER_MCP_VISIBLE_TOOLS: McpToolDefinition[] = [
       required: ['product_id'],
       properties: {
         product_id: { type: 'string' },
-        quantity: { type: 'integer', minimum: 1, maximum: 20 },
+        quantity: { type: 'integer', minimum: 1, maximum: 5 },
         variant_index: { type: 'integer', minimum: 0 },
         variant_label: { type: 'string' },
         seller_voucher_code: { type: 'string' },
@@ -691,6 +699,62 @@ export async function handleBuyerMcpRequest(
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || null;
   const origin = new URL(request.url).origin;
 
+  const checkBuyerPendingOrderQuota = async (
+    requestedUnits: number,
+    nowIso: string,
+    toolLabel: string
+  ): Promise<Record<string, unknown> | null> => {
+    let pendingRow: { pending_checkouts?: number; pending_units?: number } | null;
+    try {
+      pendingRow = await db
+        .prepare(
+          `SELECT COUNT(DISTINCT COALESCE(parent_order_id, id)) AS pending_checkouts,
+                  COUNT(*) AS pending_units
+           FROM seller_orders
+           WHERE buyer_member_id = ?
+             AND status = 'PENDING_PAYMENT'
+             AND deleted_at IS NULL
+             AND (expires_at IS NULL OR expires_at > ?)`
+        )
+        .bind(member.id, nowIso)
+        .first<{ pending_checkouts?: number; pending_units?: number }>();
+    } catch {
+      return toolErr('PENDING_ORDER_CHECK_UNAVAILABLE', 'Unable to verify active pending checkout quota', {
+        http_status: 503,
+      });
+    }
+    const pendingCheckouts = Number(pendingRow?.pending_checkouts || 0);
+    const pendingUnits = Number(pendingRow?.pending_units || 0);
+    if (
+      pendingCheckouts >= BUYER_MCP_MAX_PENDING_CHECKOUTS ||
+      pendingUnits + requestedUnits > BUYER_MCP_MAX_PENDING_UNITS
+    ) {
+      const incidentId = generateSecurityIncidentId();
+      reportSecurityDefenseEvent(env as any, ctx, request, {
+        category: 'BUYER_MCP_STOCK_ABUSE',
+        severity: 'HIGH',
+        pathname: '/api/mcp/buyer',
+        detail: `${toolLabel} blocked by pending cap (member=${member.id}, checkouts=${pendingCheckouts}, pending_units=${pendingUnits}, req=${requestedUnits})`,
+        incidentId,
+        threshold: 5,
+      });
+      return toolErr(
+        'TOO_MANY_PENDING_ORDERS',
+        `Maximum ${BUYER_MCP_MAX_PENDING_CHECKOUTS} active pending checkouts and ${BUYER_MCP_MAX_PENDING_UNITS} unpaid reserved units allowed per buyer. Please complete or cancel an existing order first.`,
+        {
+          http_status: 429,
+          incident_id: incidentId,
+          action_required: 'COMPLETE_OR_CANCEL_EXISTING_ORDERS',
+          pending_checkouts: pendingCheckouts,
+          max_pending_checkouts: BUYER_MCP_MAX_PENDING_CHECKOUTS,
+          pending_units: pendingUnits,
+          max_pending_units: BUYER_MCP_MAX_PENDING_UNITS,
+        }
+      );
+    }
+    return null;
+  };
+
   return dispatchMcpJsonRpc(
     request,
     {
@@ -1013,7 +1077,27 @@ export async function handleBuyerMcpRequest(
       // 4. create_direct_order (Non-custodial PENDING_PAYMENT; does NOT require wallet_permissions.payment_enabled)
       if (toolName === 'create_direct_order') {
         const productId = String(args.product_id || '').trim();
-        const quantity = Math.max(1, Math.min(20, Math.floor(Number(args.quantity) || 1)));
+        const rawQuantity =
+          args.quantity === undefined || args.quantity === null || String(args.quantity).trim() === ''
+            ? 1
+            : Math.floor(Number(args.quantity));
+        if (!Number.isFinite(rawQuantity) || rawQuantity < 1) {
+          return toolErr('INVALID_QUANTITY', 'quantity must be an integer between 1 and 5', { http_status: 400 });
+        }
+        if (rawQuantity > BUYER_MCP_MAX_DIRECT_ORDER_QTY) {
+          const incidentId = generateSecurityIncidentId();
+          return toolErr(
+            'TOO_MANY_PENDING_ORDERS',
+            `Maximum ${BUYER_MCP_MAX_DIRECT_ORDER_QTY} units allowed per unpaid direct order via MCP. Please reduce quantity or complete payment first.`,
+            {
+              http_status: 429,
+              incident_id: incidentId,
+              action_required: 'REDUCE_QUANTITY_TO_5_OR_LESS',
+              max_quantity: BUYER_MCP_MAX_DIRECT_ORDER_QTY,
+            }
+          );
+        }
+        const quantity = rawQuantity;
         const maxTotalCore =
           args.max_total_core !== undefined && args.max_total_core !== null
             ? Number(args.max_total_core)
@@ -1305,31 +1389,10 @@ export async function handleBuyerMcpRequest(
           );
         }
 
-        // Per-buyer pending checkout cap (fail-closed anti-DoS stock-lock guard)
+        // Per-buyer pending checkout & reserved unit cap (fail-closed anti-DoS stock-lock guard)
         const nowIso = new Date().toISOString();
-        let pendingCheckoutsRow: { cnt?: number } | null;
-        try {
-          pendingCheckoutsRow = await db
-            .prepare(
-              `SELECT COUNT(DISTINCT COALESCE(parent_order_id, id)) AS cnt
-               FROM seller_orders
-               WHERE buyer_member_id = ?
-                 AND status = 'PENDING_PAYMENT'
-                 AND deleted_at IS NULL
-                 AND (expires_at IS NULL OR expires_at > ?)`
-            )
-            .bind(member.id, nowIso)
-            .first<{ cnt?: number }>();
-        } catch {
-          return toolErr('PENDING_ORDER_CHECK_UNAVAILABLE', 'Unable to verify active pending checkout quota', { http_status: 503 });
-        }
-        if (Number(pendingCheckoutsRow?.cnt || 0) >= 5) {
-          return toolErr(
-            'TOO_MANY_PENDING_ORDERS',
-            'Maximum 5 active pending checkouts allowed per buyer. Please complete or cancel an existing order first.',
-            { http_status: 429 }
-          );
-        }
+        const pendingQuotaErr = await checkBuyerPendingOrderQuota(quantity, nowIso, 'create_direct_order');
+        if (pendingQuotaErr) return pendingQuotaErr;
 
         // Stock check: AUTO_VAULT counts strictly from seller_codes (origin_product_id fallback, never Math.max with cached stock_quantity)
         const isAutoVaultDigital =
@@ -2219,6 +2282,14 @@ export async function handleBuyerMcpRequest(
           );
         }
 
+        const nowIso = new Date().toISOString();
+        const bundlePendingErr = await checkBuyerPendingOrderQuota(
+          Math.max(1, lines.length),
+          nowIso,
+          'create_bundle_direct_order'
+        );
+        if (bundlePendingErr) return bundlePendingErr;
+
         const bundleGwResolve = await resolveDirectGatewayPlan({
           db,
           sellerId: String(q.seller_id),
@@ -2241,7 +2312,6 @@ export async function handleBuyerMcpRequest(
         const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
         const bundleShopQrGroupCode = generateShopQrGroupCode();
         const parentCode = `PB${Date.now().toString().slice(-6)}${randHex}`;
-        const nowIso = new Date().toISOString();
         const expIso = new Date(Date.now() + 30 * 60 * 1000).toISOString();
         const stmts: D1PreparedStatement[] = [];
         if (consumedBundleApprovalId) {

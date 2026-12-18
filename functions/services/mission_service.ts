@@ -1,6 +1,7 @@
 import { authenticateCaller } from './auth_service';
 import { TIER0_RESTRICTED_SCOPES, TIER0_RESTRICTED_SCOPE_LIST } from '../../src/shared/tier0Scopes';
 import { readPlatformWalletEnabledStrict } from './marketplace_service';
+import { timingSafeEqualStr } from './security_utils';
 
 export { TIER0_RESTRICTED_SCOPES, TIER0_RESTRICTED_SCOPE_LIST };
 
@@ -633,7 +634,7 @@ export async function verifyAiKeyAuth(
   ].filter(Boolean) as string[];
 
   for (const token of allTokens) {
-    if (candidateMasterSecrets.includes(token)) {
+    if (candidateMasterSecrets.some((secret) => timingSafeEqualStr(secret, token))) {
       return {
         authorized: true,
         keyRecord: { id: 'api_master', key_name: 'Master System API Key', scope: 'FULL' },
@@ -820,7 +821,7 @@ export async function verifyAdminAuth(
   ].filter((s) => s.length >= 16);
 
   for (const token of allTokens) {
-    if (candidateMasterSecrets.includes(token)) {
+    if (candidateMasterSecrets.some((secret) => timingSafeEqualStr(secret, token))) {
       return {
         authorized: true,
         adminId: 'api_master',
@@ -999,7 +1000,7 @@ export async function verifyAdminAuthAnyScope(
   ].filter((s) => s.length >= 16);
 
   for (const token of allTokens) {
-    if (candidateMasterSecrets.includes(token)) {
+    if (candidateMasterSecrets.some((secret) => timingSafeEqualStr(secret, token))) {
       return {
         authorized: true,
         adminId: 'api_master',

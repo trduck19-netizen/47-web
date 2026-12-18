@@ -373,6 +373,19 @@ export async function enhanceSearchResultsWithHybridRrf(params: {
   };
 }
 
+const SYNTHETIC_PROBE_QUERY_RE =
+  /^(?:probe_|zzz_|xyz_|__test_verify__|test_verify_|audit_probe_)/i;
+
+/**
+ * Detects synthetic automated audit / smoke-probe queries so they never pollute
+ * zero-result search demand analytics for Admins or Sellers.
+ */
+export function isSyntheticProbeQuery(rawQuery: string): boolean {
+  const normalized = String(rawQuery || '').trim().toLowerCase();
+  if (!normalized) return true;
+  return SYNTHETIC_PROBE_QUERY_RE.test(normalized);
+}
+
 /**
  * Records a PII-scrubbed zero-result search query into `zero_result_search_stats`.
  */
@@ -382,7 +395,7 @@ export async function recordZeroResultSearch(
   categoryHint?: string | null
 ): Promise<{ recorded: boolean; queryClean?: string }> {
   const clean = scrubSearchQueryForDemandStats(rawQuery);
-  if (!clean) return { recorded: false };
+  if (!clean || isSyntheticProbeQuery(clean)) return { recorded: false };
   const normalizedKey = clean.toLowerCase();
   const queryHash = await sha256Hex(normalizedKey);
   const nowIso = new Date().toISOString();
@@ -411,13 +424,19 @@ export async function listTopZeroResultDemand(
     .prepare(
       `SELECT query_hash, query_clean, category_hint, hit_count, last_searched_at
        FROM zero_result_search_stats
+       WHERE LOWER(TRIM(query_clean)) NOT LIKE 'probe\\_%' ESCAPE '\\'
+         AND LOWER(TRIM(query_clean)) NOT LIKE 'zzz\\_%' ESCAPE '\\'
+         AND LOWER(TRIM(query_clean)) NOT LIKE 'xyz\\_%' ESCAPE '\\'
+         AND LOWER(TRIM(query_clean)) NOT LIKE '\\_\\_test\\_verify\\_\\_%' ESCAPE '\\'
+         AND LOWER(TRIM(query_clean)) NOT LIKE 'test\\_verify\\_%' ESCAPE '\\'
+         AND LOWER(TRIM(query_clean)) NOT LIKE 'audit\\_probe\\_%' ESCAPE '\\'
        ORDER BY hit_count DESC, last_searched_at DESC
        LIMIT ?`
     )
     .bind(safeLimit)
     .all<any>()
     .catch(() => ({ results: [] }));
-  return res?.results || [];
+  return (res?.results || []).filter((row) => !isSyntheticProbeQuery(String(row?.query_clean || '')));
 }
 
 /**

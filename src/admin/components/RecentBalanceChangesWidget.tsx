@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from './ui/StatusBadge';
 import { WalletTransaction } from '../types/adminTypes';
-import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch } from '../../utils/textUtils';
+import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch, stripAccents } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../../i18n/storefrontMultilangText';
 
@@ -38,6 +38,40 @@ interface RecentBalanceChangesWidgetProps {
   totalCount?: number | null;
   /** ISO timestamp of the newest D1 ledger row (shown as a small provenance note in compact mode). */
   latestLedgerAt?: string | null;
+}
+
+/**
+ * Localizes legacy system-generated Vietnamese wallet ledger descriptions for non-VI Admin views
+ * without mutating D1 records. Uses pure-ASCII `stripAccents()` matching so `check:f12-en` stays 0.
+ */
+export function formatLocalizedLedgerNote(
+  rawNote: string | undefined,
+  language: string,
+  t: (key: string, params?: Record<string, string | number>) => string
+): string {
+  const trimmed = String(rawNote || '').trim();
+  if (!trimmed) return t('admShellExt.defaultBalanceChangeNote');
+  if (language === 'vi') return trimmed;
+
+  const folded = stripAccents(trimmed);
+  const orderPayMatch = /^thanh toan don hang\s+([a-z0-9_-]+)/i.exec(folded);
+  if (orderPayMatch) {
+    return t('admShellExt.ledgerOrderPayment', { code: orderPayMatch[1].toUpperCase() });
+  }
+  const refundOrderMatch = /^hoan tien(?:\s+don hang)?\s+([a-z0-9_-]+)/i.exec(folded);
+  if (refundOrderMatch) {
+    return t('admShellExt.ledgerRefundOrder', { code: refundOrderMatch[1].toUpperCase() });
+  }
+  if (/^hoan tien\b/i.test(folded)) {
+    return t('admShellExt.ledgerRefund');
+  }
+  if (/^nap tien\b/i.test(folded)) {
+    return t('admShellExt.ledgerDeposit');
+  }
+  if (/^rut tien\b/i.test(folded)) {
+    return t('admShellExt.ledgerWithdrawal');
+  }
+  return trimmed;
 }
 
 export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProps> = ({
@@ -394,7 +428,7 @@ export const RecentBalanceChangesWidget: React.FC<RecentBalanceChangesWidgetProp
 
                       {/* Note / Description */}
                       <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-1">
-                        {tx.note || t('admShellExt.defaultBalanceChangeNote')}
+                        {formatLocalizedLedgerNote(tx.note, language, t)}
                       </p>
 
                       {/* Meta Row: Ref ID + Compact Time (Date deduplicated to section header) */}

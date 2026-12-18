@@ -1,6 +1,6 @@
 import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch, matchesIfNoneMatch } from '../services/cache_service';
-import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
+import { DEFAULT_MARKETPLACE_CONFIG, getMarketplaceConfigStrict } from '../services/marketplace_service';
 import {
   isVerifiedAdminBilingualScope,
   resolvePublicApiLang,
@@ -35,19 +35,31 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const bypass = url.searchParams.has('fresh') || url.searchParams.has('nocache');
 
   try {
-    const [epoch, walletGate] = await Promise.all([
+    const [epoch, cfgRead] = await Promise.all([
       env.DB ? getCatalogEpoch(env.DB) : Promise.resolve('0'),
-      readPlatformWalletEnabledStrict(env.DB),
+      env.DB
+        ? getMarketplaceConfigStrict(env.DB)
+        : Promise.resolve({ ok: false as const, status: 'READ_ERROR' as const, error: 'DB unbound' }),
     ]);
     const apiLang = resolvePublicApiLang(request);
     const allowBilingual = apiLang === 'vi' || (await isVerifiedAdminBilingualScope(request, env));
     const langSuffix = allowBilingual ? '-vi' : '';
-    const platformWalletEnabled = walletGate.enabled;
+    const platformWalletEnabled =
+      cfgRead.ok && cfgRead.status === 'OK' && cfgRead.config.platform_wallet_enabled === true;
+    const guideProtectionEnabled =
+      cfgRead.ok && cfgRead.status === 'OK' && cfgRead.config.guide_protection_window_enabled === true;
+    const guideDigitalHours = cfgRead.ok
+      ? cfgRead.config.guide_digital_protection_hours
+      : DEFAULT_MARKETPLACE_CONFIG.guide_digital_protection_hours;
+    const guidePhysicalHours = cfgRead.ok
+      ? cfgRead.config.guide_physical_protection_hours
+      : DEFAULT_MARKETPLACE_CONFIG.guide_physical_protection_hours;
     const walletTag = platformWalletEnabled ? '1' : '0';
+    const guideTag = guideProtectionEnabled ? `1-${guideDigitalHours}-${guidePhysicalHours}` : '0';
     const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
     const etag = buildTag
-      ? `W/"brand-${buildTag}-${epoch}-w${walletTag}${langSuffix}"`
-      : `W/"brand-${epoch}-w${walletTag}${langSuffix}"`;
+      ? `W/"brand-${buildTag}-${epoch}-w${walletTag}-gp${guideTag}${langSuffix}"`
+      : `W/"brand-${epoch}-w${walletTag}-gp${guideTag}${langSuffix}"`;
 
     if (!bypass && matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
       return new Response(null, {
@@ -71,6 +83,9 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         brand,
         features: {
           platform_wallet_enabled: platformWalletEnabled,
+          guide_protection_window_enabled: guideProtectionEnabled,
+          guide_digital_protection_hours: guideDigitalHours,
+          guide_physical_protection_hours: guidePhysicalHours,
         },
       }),
       {

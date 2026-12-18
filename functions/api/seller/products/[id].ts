@@ -2,6 +2,7 @@ import { ensureMarketplaceSchema } from '../../../services/d1_service';
 import { getMarketplaceConfig } from '../../../services/marketplace_service';
 import { verifyStoreApiAccess } from '../../../services/store_api_service';
 import { syncAffiliatePriceAndStock } from '../../../services/seller_affiliate_service';
+import { pauseExceedingBundlesOnProductPriceChange } from '../../../services/digital_bundle_service';
 import { evaluateDigitalWatchRules } from '../../../services/digital_watch_service';
 import { bumpCatalogEpoch } from '../../../services/cache_service';
 import { validateProductBillingConfig } from '../../../services/billing_service';
@@ -887,6 +888,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     if (newPrice !== product.price_core) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'PRICE_CHANGE', { newBasePrice: newPrice });
+      await pauseExceedingBundlesOnProductPriceChange(env.DB, sellerId, productId, 'rest_product_put');
     }
     if (
       resolvedProductType === 'physical' &&
@@ -1215,6 +1217,7 @@ export const onRequestPatch: PagesFunction<Env> = async (context) => {
     }
     if (nextPrice !== Number(product.price_core)) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'PRICE_CHANGE', { newBasePrice: nextPrice });
+      await pauseExceedingBundlesOnProductPriceChange(env.DB, sellerId, productId, 'rest_product_patch');
     }
     if (!isStockManagedBySystem && nextStock !== Number(product.stock_quantity || 0)) {
       await syncAffiliatePriceAndStock(env.DB, productId, 'STOCK_CHANGE', { newStock: nextStock });

@@ -82,6 +82,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         holiday_gate: holidayGate,
         can_manage_auto_approve_seller: isSuperAdminActor,
         can_manage_platform_wallet: isSuperAdminActor,
+        can_manage_security_toggles: isSuperAdminActor,
       }),
       { status: 200, headers: CORS_HEADERS }
     );
@@ -178,6 +179,80 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         );
       }
       nextAutoApproveTarget = normalizedTarget;
+    }
+
+    const touchesAdminMcpWrite = Object.prototype.hasOwnProperty.call(body, 'admin_mcp_write_enabled');
+    if (touchesAdminMcpWrite && !isSuperAdminActor) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SUPER_ADMIN_REQUIRED',
+          error: 'Only SUPER_ADMIN or OWNER_MASTER may change Admin MCP write kill-switch status.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+    let nextAdminMcpWriteEnabled: boolean | undefined;
+    if (touchesAdminMcpWrite) {
+      if (typeof body.admin_mcp_write_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_ADMIN_MCP_WRITE_ENABLED',
+            error: 'admin_mcp_write_enabled must be a boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextAdminMcpWriteEnabled = body.admin_mcp_write_enabled;
+    }
+
+    const touchesActiveDefenseAlerts = Object.prototype.hasOwnProperty.call(
+      body,
+      'active_defense_telegram_alerts_enabled'
+    );
+    if (touchesActiveDefenseAlerts && !isSuperAdminActor) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          code: 'SUPER_ADMIN_REQUIRED',
+          error: 'Only SUPER_ADMIN or OWNER_MASTER may change Active Defense Telegram alert settings.',
+        }),
+        { status: 403, headers: CORS_HEADERS }
+      );
+    }
+    let nextActiveDefenseAlertsEnabled: boolean | undefined;
+    if (touchesActiveDefenseAlerts) {
+      if (typeof body.active_defense_telegram_alerts_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_ACTIVE_DEFENSE_ALERTS_ENABLED',
+            error: 'active_defense_telegram_alerts_enabled must be a boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextActiveDefenseAlertsEnabled = body.active_defense_telegram_alerts_enabled;
+    }
+
+    const touchesGuideProtectionEnabled = Object.prototype.hasOwnProperty.call(
+      body,
+      'guide_protection_window_enabled'
+    );
+    let nextGuideProtectionEnabled: boolean | undefined;
+    if (touchesGuideProtectionEnabled) {
+      if (typeof body.guide_protection_window_enabled !== 'boolean') {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            code: 'INVALID_GUIDE_PROTECTION_ENABLED',
+            error: 'guide_protection_window_enabled must be a boolean.',
+          }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      nextGuideProtectionEnabled = body.guide_protection_window_enabled;
     }
 
     const touchesDirectAffiliate = Object.prototype.hasOwnProperty.call(body, 'affiliate_direct_settlement_enabled');
@@ -401,6 +476,28 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         typeof nextAffiliateDirectSettlementEnabled === 'boolean'
           ? nextAffiliateDirectSettlementEnabled
           : currentDirectSettlementEnabled,
+      guide_protection_window_enabled:
+        typeof nextGuideProtectionEnabled === 'boolean'
+          ? nextGuideProtectionEnabled
+          : currentConfig.guide_protection_window_enabled,
+      guide_digital_protection_hours:
+        typeof body.guide_digital_protection_hours !== 'undefined' &&
+        Number.isFinite(Number(body.guide_digital_protection_hours))
+          ? Math.min(720, Math.max(0, Math.round(Number(body.guide_digital_protection_hours))))
+          : currentConfig.guide_digital_protection_hours,
+      guide_physical_protection_hours:
+        typeof body.guide_physical_protection_hours !== 'undefined' &&
+        Number.isFinite(Number(body.guide_physical_protection_hours))
+          ? Math.min(720, Math.max(0, Math.round(Number(body.guide_physical_protection_hours))))
+          : currentConfig.guide_physical_protection_hours,
+      admin_mcp_write_enabled:
+        isSuperAdminActor && typeof nextAdminMcpWriteEnabled === 'boolean'
+          ? nextAdminMcpWriteEnabled
+          : currentConfig.admin_mcp_write_enabled,
+      active_defense_telegram_alerts_enabled:
+        isSuperAdminActor && typeof nextActiveDefenseAlertsEnabled === 'boolean'
+          ? nextActiveDefenseAlertsEnabled
+          : currentConfig.active_defense_telegram_alerts_enabled,
     };
 
     if (newConfig.holiday_schedule_mode === 'scheduled') {
@@ -481,6 +578,40 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       });
     }
 
+    if (
+      isSuperAdminActor &&
+      newConfig.admin_mcp_write_enabled !== currentConfig.admin_mcp_write_enabled
+    ) {
+      await logAdminAudit(env.DB, {
+        actorName: auth.adminName || 'SUPER_ADMIN',
+        action: 'ADMIN_MCP_WRITE_TOGGLE',
+        targetId: 'wcg_marketplace_config_v1',
+        severity: 'CRITICAL',
+        details: {
+          previous_enabled: currentConfig.admin_mcp_write_enabled,
+          next_enabled: newConfig.admin_mcp_write_enabled,
+          actor_role: auth.adminRole || 'SUPER_ADMIN',
+        },
+      });
+    }
+
+    if (
+      isSuperAdminActor &&
+      newConfig.active_defense_telegram_alerts_enabled !== currentConfig.active_defense_telegram_alerts_enabled
+    ) {
+      await logAdminAudit(env.DB, {
+        actorName: auth.adminName || 'SUPER_ADMIN',
+        action: 'ACTIVE_DEFENSE_ALERTS_TOGGLE',
+        targetId: 'wcg_marketplace_config_v1',
+        severity: 'CRITICAL',
+        details: {
+          previous_enabled: currentConfig.active_defense_telegram_alerts_enabled,
+          next_enabled: newConfig.active_defense_telegram_alerts_enabled,
+          actor_role: auth.adminRole || 'SUPER_ADMIN',
+        },
+      });
+    }
+
     const holidayGate = evaluateAdminHolidayGate(newConfig);
 
     return new Response(
@@ -492,6 +623,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
         holiday_gate: holidayGate,
         can_manage_auto_approve_seller: isSuperAdminActor,
         can_manage_platform_wallet: isSuperAdminActor,
+        can_manage_security_toggles: isSuperAdminActor,
       }),
       { status: 200, headers: CORS_HEADERS }
     );

@@ -45,6 +45,18 @@ const DOC_KEY_MAP: Record<string, string> = {
   service_restrictions: 'policy_restrictions',
 };
 
+const DEFAULT_EN_DOC_TITLES: Record<string, string> = {
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy & Data Security',
+  seller_rules: 'Seller Standards & Rules',
+  support: 'Help & Support Center',
+  pricing: 'Pricing & Fee Policy',
+  payment: 'Payment Methods & Direct Checkout Policy',
+  delivery_refund: 'Delivery, Warranty & Refund Policy',
+  complaint: 'Dispute Resolution & Complaint Policy',
+  service_restrictions: 'Prohibited & Restricted Items Policy',
+};
+
 export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
@@ -159,8 +171,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   let responseData: Record<string, string> = fallback;
   if (!allowBilingual) {
     responseData = stripViFieldsDeep(fallback);
-    if (containsVietnameseDiacritics(responseData.title)) {
-      responseData.title = '';
+    if (!responseData.title || containsVietnameseDiacritics(responseData.title)) {
+      responseData.title = DEFAULT_EN_DOC_TITLES[docParam] || 'Terms of Service';
     }
     if (containsVietnameseDiacritics(responseData.content)) {
       responseData.content = '';

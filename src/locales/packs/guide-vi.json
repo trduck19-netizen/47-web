@@ -67,7 +67,10 @@
       "audienceBuyer": "Người mua",
       "audienceSeller": "Người bán",
       "audienceAi": "AI / Lập trình viên",
-      "canonicalBanner": "Tài liệu chính thức lưu trữ tại {guideOrigin}"
+      "canonicalBanner": "Tài liệu chính thức lưu trữ tại {guideOrigin}",
+      "protectionWindowTitle": "Khung Thời Gian Bảo Vệ & Ký Quỹ Sàn",
+      "protectionWindowBadge": "{digitalHours} giờ Số · {physicalHours} giờ Vật lý",
+      "protectionWindowDesc": "Các đơn hàng đủ điều kiện được áp dụng khung bảo vệ của sàn ({digitalHours} giờ cho sản phẩm số, {physicalHours} giờ cho hàng vật lý) song song với số giờ bảo hành (warranty_hours) của từng sản phẩm."
     },
     "tracks": {
       "getting-started": {
@@ -93,7 +96,7 @@
       "trust-support": {
         "title": "An toàn, Pháp lý & Hỗ trợ",
         "shortTitle": "An toàn",
-        "desc": "Tìm hiểu cơ chế bảo vệ 168 giờ, tiêu chuẩn pháp lý toàn cầu trung lập và cách khắc phục lỗi thường gặp."
+        "desc": "Tìm hiểu quy tắc bảo hành sản phẩm số, tiêu chuẩn pháp lý toàn cầu trung lập và cách khắc phục lỗi thường gặp."
       }
     },
     "aiHub": {
@@ -256,7 +259,7 @@
         "step2Title": "Chuyển ngôn ngữ & giao diện bất kỳ lúc nào",
         "step2Desc": "Dùng bộ chọn ngôn ngữ trên thanh tiêu đề để chuyển mượt qua 6 ngôn ngữ (EN, VI, ZH, TH, LO, RU) theo tiền tố URL, đồng thời đổi chế độ Sáng, Tối hoặc giao diện đặc trưng.",
         "step3Title": "Hiểu cơ chế thanh toán trực tiếp không lưu ký",
-        "step3Desc": "Quy trình thanh toán kết nối người mua trực tiếp tới cổng thanh toán của người bán với 9 chuẩn QR toàn cầu và 22 loại tiền tệ, đi kèm cơ chế bảo vệ minh bạch 168 giờ.",
+        "step3Desc": "Quy trình thanh toán kết nối người mua trực tiếp tới cổng thanh toán của người bán với 9 chuẩn QR toàn cầu và 22 loại tiền tệ, đi kèm chính sách bảo hành minh bạch theo từng sản phẩm.",
         "step4Title": "Mở Kênh Người Bán & Tự động hóa AI",
         "step4Desc": "Thành viên đã đăng nhập có thể mở Kênh Người Bán (/seller) chỉ với một chạm để quản lý kho và bot, hoặc vào Trung tâm AI (/ai) để kết nối MCP Agent.",
         "tip": "Hãy lưu dấu trang tên miền phụ Hướng dẫn để tra cứu nhanh — mỗi bài đều gắn nút đi thẳng tới màn hình tương ứng trên sàn.",
@@ -408,7 +411,7 @@
         "step4Title": "Theo dõi vận đơn giao hàng vật lý",
         "step4Desc": "Với hàng vật lý, mở Theo dõi vận chuyển trên thẻ đơn để xem đơn vị giao hàng, mã vận đơn và tiến trình giao nhận mới nhất.",
         "step5Title": "Xác nhận đã nhận hàng khi hài lòng",
-        "step5Desc": "Sau khi kiểm tra mã bản quyền, tệp tải hoặc kiện hàng hoạt động đúng mô tả, nhấn Đã nhận hàng để hoàn tất cửa sổ 168 giờ và gửi đánh giá.",
+        "step5Desc": "Sau khi kiểm tra mã bản quyền, tệp tải hoặc dịch vụ số hoạt động đúng mô tả, nhấn Đã nhận hàng để hoàn tất đơn và gửi đánh giá.",
         "tip": "Hãy lưu hoặc kích hoạt mã bản quyền ngay sau khi nhận và đọc thẻ Hướng dẫn sử dụng của người bán trên trang sản phẩm.",
         "faq1Q": "Vì sao liên kết tải tệp R2 của tôi bị hết hạn?",
         "faq1A": "Liên kết tải ký số tự hết hạn sau 15 phút để đảm bảo an toàn. Chỉ cần nhấn Tải tệp lại trong Lịch sử đơn hàng để tạo liên kết mới.",
@@ -417,10 +420,10 @@
         "ctaLabel": "Xem Lịch sử đơn hàng"
       },
       "warrantyDisputesReviews": {
-        "title": "Bảo hành, Khiếu nại 168 giờ & Đánh giá xác thực",
+        "title": "Bảo hành, Khiếu nại & Đánh giá xác thực",
         "summary": "Gửi yêu cầu khiếu nại đúng quy chuẩn trong thời hạn bảo vệ, theo dõi SLA phản hồi của shop, nhận mã thay thế hoặc hoàn tiền và chấm sao.",
-        "keywords": "bao hanh khieu nai bao loi hoan tien doi ma sla 168 gio danh gia sao",
-        "prereq": "Đơn hàng đã thanh toán hoặc đã giao còn nằm trong số giờ bảo hành hoặc cửa sổ bảo vệ 168 giờ.",
+        "keywords": "bao hanh khieu nai bao loi hoan tien doi ma sla warranty_hours danh gia sao",
+        "prereq": "Đơn hàng đã thanh toán hoặc đã giao còn nằm trong thời gian bảo hành (warranty_hours) của sản phẩm.",
         "step1Title": "Kiểm tra điều khoản bảo hành & hướng dẫn kích hoạt",
         "step1Desc": "Xem lại hướng dẫn sử dụng trên trang sản phẩm và đối chiếu xem đơn hàng còn nằm trong số giờ bảo hành đã công bố hay không.",
         "step2Title": "Mở yêu cầu báo lỗi từ Lịch sử đơn hàng",
@@ -625,7 +628,7 @@
         "step4Desc": "Kết hợp search_products -> get_product_detail -> list_available_vouchers -> create_direct_order, sau đó gọi get_vault_item hoặc get_order_download_link khi thanh toán xong.",
         "step5Title": "Khóa phạm vi vào một gian hàng tin cậy",
         "step5Desc": "Trỏ agent tới /api/mcp/stores/:slug khi bạn muốn toàn bộ 22 công cụ Buyer MCP chỉ làm việc trong đúng một gian hàng duy nhất.",
-        "tip": "Luôn hỏi xác nhận rõ ràng của người mua trước khi gọi confirm_order_received để không đóng sớm cửa sổ bảo vệ 168 giờ.",
+        "tip": "Luôn hỏi xác nhận rõ ràng của người mua trước khi gọi confirm_order_received để không đóng sớm thời gian bảo hành và khiếu nại của đơn hàng.",
         "faq1Q": "Vì sao gọi rate_order bị báo lỗi MISSING_SCOPE?",
         "faq1A": "Gửi đánh giá sao yêu cầu User AI Key phải được cấp thêm quyền reviews bên cạnh quyền shopping.",
         "faq2Q": "Agent nên xử lý phản hồi cần duyệt HITL trên create_direct_order ra sao?",
@@ -677,15 +680,15 @@
         "ctaLabel": "Cấu hình Webhook & Khóa"
       },
       "trustSafetyLegalOverview": {
-        "title": "An toàn, Bảo vệ 168 giờ & Tổng quan Pháp lý toàn cầu",
+        "title": "An toàn, Bảo hành & Tổng quan Pháp lý toàn cầu",
         "summary": "Hiểu rõ bộ chuẩn pháp lý trung lập toàn cầu v3.0, bảo vệ dữ liệu tối giản, danh mục cấm, minh bạch thuật toán và kiểm soát chống lừa đảo.",
-        "keywords": "an toan phap ly dieu khoan bao mat hang cam 168 gio chong lua dao toan cau",
+        "keywords": "an toan phap ly dieu khoan bao mat hang cam bao hanh chong lua dao toan cau",
         "prereq": "Toàn bộ tài liệu pháp lý đều mở công khai với 6 ngôn ngữ mà không cần đăng nhập.",
         "step1Title": "Đọc Điều khoản dịch vụ & Chính sách bảo mật (v3.0)",
         "step1Desc": "Mở /terms và /privacy từ chân trang để xem điều khoản trung lập toàn cầu, nguyên tắc tối giản dữ liệu và quyền người dùng theo pháp luật hiện hành tại địa phương.",
         "step2Title": "Kiểm tra Danh mục cấm & Quy định Người bán",
         "step2Desc": "Đọc kỹ danh mục sản phẩm cấm và Quy định Người bán (/rules) trước khi đăng bán. Mọi mặt hàng phi pháp, đánh cắp, mã độc hay trái phép đều bị gỡ vĩnh viễn.",
-        "step3Title": "Hiểu cơ chế Bảo vệ 168 giờ & kiểm soát tranh chấp",
+        "step3Title": "Hiểu cơ chế Bảo hành & kiểm soát tranh chấp",
         "step3Desc": "Các đơn đủ điều kiện được bảo vệ qua xác minh giao hàng minh bạch, SLA xử lý khiếu nại, thu hồi mã nguyên tử khi hoàn tiền và chấm điểm uy tín khách quan.",
         "step4Title": "Nắm rõ các lớp phòng thủ chống lừa đảo & giới hạn tốc độ",
         "step4Desc": "Hệ thống tự quét liên kết ngoài chống SSRF/lừa đảo, áp giới hạn tốc độ hai trục và tự động cách ly các gian hàng có tỷ lệ khiếu nại xác thực cao khỏi MCP.",

@@ -201,6 +201,12 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
   const [autoApproveSellerEnabled, setAutoApproveSellerEnabled] = useState<boolean>(false);
   const [autoApproveSellerTargetStatus, setAutoApproveSellerTargetStatus] = useState<'TRIAL' | 'ACTIVE'>('TRIAL');
   const [canManageAutoApproveSeller, setCanManageAutoApproveSeller] = useState<boolean>(false);
+  const [canManageSecurityToggles, setCanManageSecurityToggles] = useState<boolean>(false);
+  const [guideProtectionWindowEnabled, setGuideProtectionWindowEnabled] = useState<boolean>(false);
+  const [guideDigitalProtectionHours, setGuideDigitalProtectionHours] = useState<number>(48);
+  const [guidePhysicalProtectionHours, setGuidePhysicalProtectionHours] = useState<number>(168);
+  const [adminMcpWriteEnabled, setAdminMcpWriteEnabled] = useState<boolean>(true);
+  const [activeDefenseTelegramAlertsEnabled, setActiveDefenseTelegramAlertsEnabled] = useState<boolean>(true);
   const [savedConfigSnapshot, setSavedConfigSnapshot] = useState<MarketplaceConfigValues>({
     trialProductLimit: 5,
     trialMaxImages: 4,
@@ -240,6 +246,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     holidayAllowedPresets: defaultHolidayPresets,
     autoApproveSellerEnabled: false,
     autoApproveSellerTargetStatus: 'TRIAL',
+    guideProtectionWindowEnabled: false,
+    guideDigitalProtectionHours: 48,
+    guidePhysicalProtectionHours: 168,
+    adminMcpWriteEnabled: true,
+    activeDefenseTelegramAlertsEnabled: true,
   });
   const [savingConfig, setSavingConfig] = useState<boolean>(false);
 
@@ -548,8 +559,22 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             String(data.config.auto_approve_seller_target_status || '').toUpperCase() === 'ACTIVE'
               ? 'ACTIVE'
               : 'TRIAL',
+          guideProtectionWindowEnabled: data.config.guide_protection_window_enabled === true,
+          guideDigitalProtectionHours:
+            typeof data.config.guide_digital_protection_hours === 'number'
+              ? data.config.guide_digital_protection_hours
+              : 48,
+          guidePhysicalProtectionHours:
+            typeof data.config.guide_physical_protection_hours === 'number'
+              ? data.config.guide_physical_protection_hours
+              : 168,
+          adminMcpWriteEnabled: data.config.admin_mcp_write_enabled !== false,
+          activeDefenseTelegramAlertsEnabled: data.config.active_defense_telegram_alerts_enabled !== false,
         };
         setCanManageAutoApproveSeller(Boolean(data.can_manage_auto_approve_seller));
+        setCanManageSecurityToggles(
+          Boolean(data.can_manage_security_toggles ?? data.can_manage_auto_approve_seller)
+        );
         setTrialProductLimit(nextSnapshot.trialProductLimit);
         setTrialMaxImages(nextSnapshot.trialMaxImages);
         setTrialOrderMax(nextSnapshot.trialOrderMax);
@@ -588,6 +613,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
         setHolidayAllowedPresets(nextSnapshot.holidayAllowedPresets);
         setAutoApproveSellerEnabled(nextSnapshot.autoApproveSellerEnabled);
         setAutoApproveSellerTargetStatus(nextSnapshot.autoApproveSellerTargetStatus);
+        setGuideProtectionWindowEnabled(nextSnapshot.guideProtectionWindowEnabled);
+        setGuideDigitalProtectionHours(nextSnapshot.guideDigitalProtectionHours);
+        setGuidePhysicalProtectionHours(nextSnapshot.guidePhysicalProtectionHours);
+        setAdminMcpWriteEnabled(nextSnapshot.adminMcpWriteEnabled);
+        setActiveDefenseTelegramAlertsEnabled(nextSnapshot.activeDefenseTelegramAlertsEnabled);
         setSavedConfigSnapshot(nextSnapshot);
       }
     } catch (err) {
@@ -1207,6 +1237,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     holidayAllowedPresets,
     autoApproveSellerEnabled,
     autoApproveSellerTargetStatus,
+    guideProtectionWindowEnabled,
+    guideDigitalProtectionHours,
+    guidePhysicalProtectionHours,
+    adminMcpWriteEnabled,
+    activeDefenseTelegramAlertsEnabled,
   };
 
   const updateConfigField = <K extends keyof MarketplaceConfigValues>(
@@ -1252,6 +1287,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
       case 'holidayAllowedPresets': setHolidayAllowedPresets(value as HolidayBannerPresetId[]); break;
       case 'autoApproveSellerEnabled': setAutoApproveSellerEnabled(value as boolean); break;
       case 'autoApproveSellerTargetStatus': setAutoApproveSellerTargetStatus(value as 'TRIAL' | 'ACTIVE'); break;
+      case 'guideProtectionWindowEnabled': setGuideProtectionWindowEnabled(value as boolean); break;
+      case 'guideDigitalProtectionHours': setGuideDigitalProtectionHours(value as number); break;
+      case 'guidePhysicalProtectionHours': setGuidePhysicalProtectionHours(value as number); break;
+      case 'adminMcpWriteEnabled': setAdminMcpWriteEnabled(value as boolean); break;
+      case 'activeDefenseTelegramAlertsEnabled': setActiveDefenseTelegramAlertsEnabled(value as boolean); break;
     }
   };
 
@@ -1294,6 +1334,11 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
     setHolidayAllowedPresets(savedConfigSnapshot.holidayAllowedPresets);
     setAutoApproveSellerEnabled(savedConfigSnapshot.autoApproveSellerEnabled);
     setAutoApproveSellerTargetStatus(savedConfigSnapshot.autoApproveSellerTargetStatus);
+    setGuideProtectionWindowEnabled(savedConfigSnapshot.guideProtectionWindowEnabled);
+    setGuideDigitalProtectionHours(savedConfigSnapshot.guideDigitalProtectionHours);
+    setGuidePhysicalProtectionHours(savedConfigSnapshot.guidePhysicalProtectionHours);
+    setAdminMcpWriteEnabled(savedConfigSnapshot.adminMcpWriteEnabled);
+    setActiveDefenseTelegramAlertsEnabled(savedConfigSnapshot.activeDefenseTelegramAlertsEnabled);
   };
 
   // Save Config
@@ -1343,10 +1388,19 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
           holiday_active_from: datetimeLocalToIso(holidayActiveFrom),
           holiday_active_until: datetimeLocalToIso(holidayActiveUntil),
           holiday_allowed_presets: holidayAllowedPresets,
+          guide_protection_window_enabled: guideProtectionWindowEnabled,
+          guide_digital_protection_hours: guideDigitalProtectionHours,
+          guide_physical_protection_hours: guidePhysicalProtectionHours,
           ...(canManageAutoApproveSeller
             ? {
                 auto_approve_seller_enabled: autoApproveSellerEnabled,
                 auto_approve_seller_target_status: autoApproveSellerTargetStatus,
+              }
+            : {}),
+          ...(canManageSecurityToggles
+            ? {
+                admin_mcp_write_enabled: adminMcpWriteEnabled,
+                active_defense_telegram_alerts_enabled: activeDefenseTelegramAlertsEnabled,
               }
             : {}),
         }),
@@ -3081,6 +3135,7 @@ export const SellerModerationModule: React.FC<SellerModerationModuleProps> = ({ 
             savedSnapshot={savedConfigSnapshot}
             savingConfig={savingConfig}
             canManageAutoApproveSeller={canManageAutoApproveSeller}
+            canManageSecurityToggles={canManageSecurityToggles}
             onUpdateField={updateConfigField}
             onResetToSaved={resetConfigToSaved}
             onSubmitConfig={handleSaveConfig}

@@ -33,6 +33,7 @@ import {
   isExtendedSellerMcpReadOnlyCall,
 } from '../services/mcp_seller_extended_tools';
 import { encryptCode, getMarketplaceConfig, hashCode } from '../services/marketplace_service';
+import { pauseExceedingBundlesOnProductPriceChange } from '../services/digital_bundle_service';
 import { bumpCatalogEpoch } from '../services/cache_service';
 import { checkProductTextAgainstScamReports, runDeterministicProductRules } from '../services/gemini_ai_service';
 import { enforceSellerNotExpired, resolveSellerEffectiveQuotas } from '../services/seller_lifecycle_service';
@@ -1533,6 +1534,9 @@ export async function executeSellerMcpToolDirect(params: {
             .run()
             .catch(() => {});
         }
+        if (nextPrice !== Number(existing.price_core)) {
+          await pauseExceedingBundlesOnProductPriceChange(db, String(seller.id), productId, 'seller_mcp_update_product');
+        }
         await bumpCatalogEpoch(db, '/api/mcp/seller:update_product').catch(() => {});
 
         return {
@@ -1635,6 +1639,9 @@ export async function executeSellerMcpToolDirect(params: {
           )
           .bind(nextPrice, nextOriginalPrice ?? null, nextPricingStatus, productId, seller.id)
           .run();
+        if (nextPrice !== Number(existing.price_core)) {
+          await pauseExceedingBundlesOnProductPriceChange(db, String(seller.id), productId, 'seller_mcp_dynamic_pricing');
+        }
         await bumpCatalogEpoch(db, '/api/mcp/seller:seller_dynamic_pricing').catch(() => {});
         return {
           sandbox: false,

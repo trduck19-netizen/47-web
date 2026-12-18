@@ -11,6 +11,9 @@ import { bumpCatalogEpoch } from './cache_service';
 import { checkAndFreezeBatchIfHighErrorRate, decryptCode } from './marketplace_service';
 import { syncAffiliatePriceAndStock } from './seller_affiliate_service';
 import {
+  BUNDLE_HITL_MAX_EFFECTIVE_DISCOUNT_PCT,
+  computeBundleEffectiveDiscountPct,
+  computeCampaignEffectiveDiscountPct,
   createSellerDigitalBundle,
   listSellerDigitalBundles,
   updateSellerDigitalBundle,
@@ -905,6 +908,21 @@ export async function executeSellerMcpExtendedTool(params: {
               ? 'PAUSED'
               : 'ACTIVE';
 
+      if (nextStatus === 'ACTIVE') {
+        const pctEval = await computeCampaignEffectiveDiscountPct(db, sellerId, campaignId);
+        if (pctEval.ok && pctEval.effectiveDiscountPct > BUNDLE_HITL_MAX_EFFECTIVE_DISCOUNT_PCT) {
+          return toolErr(
+            'SELLER_DEEP_BUNDLE_HITL_REQUIRED',
+            `Cannot activate bundle via MCP: effective discount (${pctEval.effectiveDiscountPct}%) exceeds the ${BUNDLE_HITL_MAX_EFFECTIVE_DISCOUNT_PCT}% Level-4 HITL threshold. Adjust prices/discount or approve via Seller Web Portal.`,
+            {
+              http_status: 403,
+              action_level: 4,
+              effective_discount_pct: pctEval.effectiveDiscountPct,
+            }
+          );
+        }
+      }
+
       if (sandbox) {
         return { sandbox: true, action: 'toggle', campaign_id: campaignId, status: nextStatus };
       }
@@ -970,21 +988,15 @@ export async function executeSellerMcpExtendedTool(params: {
         for (const p of priceRes?.results || []) {
           priceMap.set(String(p.id), Math.max(0, Number(p.price_core || 0)));
         }
-        const unitPrices: number[] = [];
-        for (const it of itemsCheck.normalized) {
-          const p = priceMap.get(it.product_id) || 0;
-          for (let q = 0; q < it.max_qty_per_bundle; q++) unitPrices.push(p);
-        }
-        unitPrices.sort((a, b) => a - b);
-        const minPickTotal = unitPrices.slice(0, requiredPickCount).reduce((sum, v) => sum + v, 0);
-        const maxPickTotal = unitPrices.slice(-requiredPickCount).reduce((sum, v) => sum + v, 0);
-        if (discountType === 'FIXED_CORE') {
-          // FIXED_CORE discount % is maximized on the cheapest possible pick combination
-          effectiveDiscountPct = minPickTotal > 0 ? (discountValue / minPickTotal) * 100 : 100;
-        } else {
-          // FIXED_BUNDLE_PRICE discount % = (subtotal - fixedPrice) / subtotal is maximized on the most expensive pick combination
-          effectiveDiscountPct = maxPickTotal > 0 ? ((maxPickTotal - discountValue) / maxPickTotal) * 100 : 100;
-        }
+        effectiveDiscountPct = computeBundleEffectiveDiscountPct({
+          discountType,
+          discountValue,
+          requiredPickCount,
+          items: itemsCheck.normalized.map((it) => ({
+            price_core: priceMap.get(it.product_id) || 0,
+            max_qty_per_bundle: it.max_qty_per_bundle,
+          })),
+        });
       }
 
       const normalizedPayload = {

@@ -67,7 +67,10 @@
       "audienceBuyer": "Buyer",
       "audienceSeller": "Seller",
       "audienceAi": "AI / Developer",
-      "canonicalBanner": "Official documentation hosted at {guideOrigin}"
+      "canonicalBanner": "Official documentation hosted at {guideOrigin}",
+      "protectionWindowTitle": "Platform Protection & Escrow Window",
+      "protectionWindowBadge": "{digitalHours}h Digital · {physicalHours}h Physical",
+      "protectionWindowDesc": "Eligible orders are backed by an active platform protection window ({digitalHours} hours for digital goods, {physicalHours} hours for physical shipments) alongside each listing's stated warranty_hours."
     },
     "tracks": {
       "getting-started": {
@@ -93,7 +96,7 @@
       "trust-support": {
         "title": "Trust, Safety & Support",
         "shortTitle": "Trust",
-        "desc": "Review 168-hour protection rules, global legal neutrality standards, and fast fixes for common issues."
+        "desc": "Review digital warranty rules, global legal neutrality standards, and fast fixes for common issues."
       }
     },
     "aiHub": {
@@ -256,7 +259,7 @@
         "step2Title": "Switch Languages & Themes Anytime",
         "step2Desc": "Use the header language selector to switch cleanly across 6 languages (EN, VI, ZH, TH, LO, RU) via URL prefixes, and toggle Light, Dark, or signature Storefront themes.",
         "step3Title": "Understand Direct Non-Custodial Payments",
-        "step3Desc": "Checkout connects buyers directly to seller-configured payment gateways across 9 global QR standards and 22 currencies, paired with transparent 168-hour platform protection.",
+        "step3Desc": "Checkout connects buyers directly to seller-configured payment gateways across 9 global QR standards and 22 currencies, paired with transparent per-product warranty terms.",
         "step4Title": "Access Seller Portal & AI Automation",
         "step4Desc": "Signed-in members can open Seller Portal (/seller) in one click to manage inventory and bots, or open the AI Quick-Execute Hub (/ai) to connect MCP agents.",
         "tip": "Bookmark the dedicated Guide subdomain for quick reference — every guide includes a direct deep link back to the matching screen on the Storefront or Seller Portal.",
@@ -408,7 +411,7 @@
         "step4Title": "Track Physical Carrier Shipments",
         "step4Desc": "For physical orders, open Track Shipment on the order card to inspect live carrier status, tracking number, and delivery updates.",
         "step5Title": "Confirm Receipt When Satisfied",
-        "step5Desc": "Once you verify your license key, file, or parcel works as described, click Confirm Received to close the 168-hour window and leave a verified rating.",
+        "step5Desc": "Once you verify your license key, file, or digital delivery works as described, click Confirm Received to complete the order and leave a verified rating.",
         "tip": "Save or activate your digital keys promptly after delivery and check the seller's Usage Guide tab on the product page for exact activation steps.",
         "faq1Q": "Why did my R2 download link expire?",
         "faq1A": "Signed download URLs expire after 15 minutes for security. Click Download File again in Order History to mint a fresh signed link.",
@@ -419,8 +422,8 @@
       "warrantyDisputesReviews": {
         "title": "Warranty Claims, Disputes & Verified Reviews",
         "summary": "File a structured dispute within the protection window, track seller SLA responses, receive replacement keys or refunds, and publish reviews.",
-        "keywords": "warranty dispute report refund replacement sla 168h review stars",
-        "prereq": "A paid or delivered order within its stated warranty hours or 168-hour protection window.",
+        "keywords": "warranty dispute report refund replacement sla warranty_hours review stars",
+        "prereq": "A paid or delivered order within its stated warranty_hours window.",
         "step1Title": "Check Warranty Terms & Usage Guide First",
         "step1Desc": "Verify activation instructions on the product page and confirm your order is within the listed warranty_hours or protection window.",
         "step2Title": "Open a Report from Order History",
@@ -625,7 +628,7 @@
         "step4Desc": "Chain search_products -> get_product_detail -> list_available_vouchers -> create_direct_order, then call get_vault_item or get_order_download_link after settlement.",
         "step5Title": "Scope to a Single Trusted Store",
         "step5Desc": "Point your agent to /api/mcp/stores/:slug when you want all 16 Buyer MCP tools locked strictly to one verified merchant.",
-        "tip": "Always ask the human buyer for explicit confirmation before calling confirm_order_received so the 168-hour protection window is never closed prematurely.",
+        "tip": "Always ask the human buyer for explicit confirmation before calling confirm_order_received so the order's active warranty and dispute window is never closed prematurely.",
         "faq1Q": "Why did rate_order fail with MISSING_SCOPE?",
         "faq1A": "Submitting ratings requires the explicit reviews scope on your User AI Key in addition to shopping.",
         "faq2Q": "How does my agent handle an HITL approval response on create_direct_order?",
@@ -677,15 +680,15 @@
         "ctaLabel": "Configure Webhooks & Keys"
       },
       "trustSafetyLegalOverview": {
-        "title": "Trust, Safety, 168h Protection & Global Legal Overview",
+        "title": "Trust, Safety, Warranty & Global Legal Overview",
         "summary": "Understand global legal neutrality v3.0, privacy-by-design data handling, prohibited items, algorithmic transparency, and anti-scam risk controls.",
-        "keywords": "trust safety legal terms privacy prohibited items 168h escrow compliance global",
+        "keywords": "trust safety legal terms privacy prohibited items warranty escrow compliance global",
         "prereq": "All legal documents are publicly readable in 6 languages without signing in.",
         "step1Title": "Review Terms of Service & Privacy Policy (v3.0)",
         "step1Desc": "Open /terms and /privacy from any footer to read our globally neutral platform terms, data-minimization standards, and user rights under applicable local law.",
         "step2Title": "Check Prohibited & Restricted Item Rules",
         "step2Desc": "Review the Prohibited Items schedule and Seller Rules (/rules) before listing any product. Illegal, stolen, malware, or unauthorized listings are permanently removed.",
-        "step3Title": "Understand 168-Hour Protection & Escrow Controls",
+        "step3Title": "Understand Warranty Terms & Dispute Controls",
         "step3Desc": "Eligible orders benefit from transparent delivery verification, tracked dispute SLAs, atomic refund code revocation, and deterministic seller trust scoring.",
         "step4Title": "Know How Anti-Scam & Rate-Limit Guards Work",
         "step4Desc": "Automated risk checks inspect external links for SSRF/phishing, enforce dual-axis rate limits, and quarantine stores with high verified dispute rates from MCP discovery.",

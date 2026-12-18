@@ -43,6 +43,7 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
   const [userInteracted, setUserInteracted] = useState(false);
+  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState<boolean>(true);
   const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
@@ -597,6 +598,54 @@ export const FloatingAnnouncement: React.FC<FloatingAnnouncementProps> = ({ onNa
 
   // Position 4 & 5: BOTTOM RIGHT or BOTTOM LEFT FLOATING CARDS (non-blocking)
   const isLeft = effectivePosition === 'bottom_left';
+  const showDesktopPill = !isCompactViewport && isDesktopCollapsed;
+
+  if (showDesktopPill) {
+    return (
+      <div
+        data-testid="floating-announcement-card"
+        data-collapsed-pill="true"
+        onPointerEnter={() => setUserInteracted(true)}
+        onFocusCapture={() => setUserInteracted(true)}
+        className={`fixed z-[90] transition-all duration-300 sm:w-auto ${
+          isLeft ? 'sm:left-4 sm:right-auto' : 'sm:left-auto sm:right-4'
+        } sm:bottom-[72px] sm:mb-1.5 animate-in fade-in duration-300`}
+      >
+        <div
+          className={`inline-flex items-center gap-1.5 rounded-full pl-2.5 pr-1.5 py-1.5 border backdrop-blur-xl shadow-lg ${themeStyles.card}`}
+        >
+          <button
+            type="button"
+            data-testid="floating-announcement-expand-pill"
+            onClick={() => {
+              setUserInteracted(true);
+              setIsDesktopCollapsed(false);
+            }}
+            className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer pr-1 focus:outline-none"
+            title={localized.title || t('floatingAnnouncement.newNoticeBadge')}
+            aria-label={localized.title || t('floatingAnnouncement.newNoticeBadge')}
+          >
+            <span className={`p-1 rounded-full border shrink-0 ${themeStyles.iconBox}`}>
+              {renderIcon(config.iconType, config.customIconUrl, 'w-3.5 h-3.5')}
+            </span>
+            <span className={`whitespace-nowrap ${themeStyles.title}`}>
+              {t('floatingAnnouncement.newNoticeBadge')}
+            </span>
+            <ChevronRight className="w-3.5 h-3.5 opacity-75 shrink-0" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDismiss()}
+            className={`min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full transition-colors cursor-pointer ${themeStyles.closeBtn}`}
+            title={t('floatingAnnouncement.closeTitle')}
+            aria-label={t('floatingAnnouncement.closeTitle')}
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

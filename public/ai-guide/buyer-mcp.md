@@ -240,7 +240,7 @@ Generate a fresh 15-minute signed Cloudflare R2 download link for an eligible pa
 ```
 
 ### 14) `confirm_order_received`
-Confirm receipt of a delivered order and trigger atomic 168-hour escrow or direct settlement release to the seller. Always ask the buyer for explicit confirmation before invoking.
+Confirm receipt of a delivered order and trigger atomic settlement completion to the seller. Always ask the buyer for explicit confirmation before invoking.
 - **Scope:** `shopping` (mutates)
 - **Input Schema:**
 ```json

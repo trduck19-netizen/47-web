@@ -22,7 +22,11 @@ import {
 import { hasScope, verifyAdminAuthAnyScope } from '../services/mission_service';
 import { logAdminAudit } from '../services/d1_service';
 import { bumpCatalogEpoch } from '../services/cache_service';
-import { getMarketplaceConfig } from '../services/marketplace_service';
+import { getMarketplaceConfig, readAdminMcpWriteEnabledStrict } from '../services/marketplace_service';
+import {
+  generateSecurityIncidentId,
+  reportSecurityDefenseEvent,
+} from '../services/active_defense_service';
 import { approveReview, rejectReview } from '../services/review_service';
 import { resolveReviewQueueItem, ScamRiskConfigError } from '../services/scam_risk_service';
 import {
@@ -32,6 +36,14 @@ import {
 
 const CONTENT_SETTING_KEY = 'wcg_admin_content_v4';
 const PROTECTED_SHOP_SLUGS = new Set(['pine-game-store']);
+const ADMIN_MCP_WRITE_TOOL_NAMES = new Set<string>([
+  'moderate_seller_shop',
+  'moderate_product_listing',
+  'moderate_vouchers_and_reviews',
+  'triage_dispute_note',
+  'moderate_scam_risk_queue',
+  'manage_platform_announcement',
+]);
 
 const ADMIN_MCP_CORS_HEADERS: Record<string, string> = {
   ...MCP_CORS_HEADERS,
@@ -538,23 +550,49 @@ export async function handleAdminMcpRoute(routeCtx: WorkerRouteContext): Promise
   if (
     suppliedTokens.some((tok) => tok.startsWith('wcg_ai_usr_') || tok.startsWith('wcg_uak_'))
   ) {
+    const incidentId = generateSecurityIncidentId();
+    reportSecurityDefenseEvent(env as any, ctx, request, {
+      category: 'ADMIN_MCP_ABUSE',
+      severity: 'HIGH',
+      pathname: '/api/mcp/admin',
+      detail: 'Personal User AI Key attempted to call /api/mcp/admin',
+      incidentId,
+      threshold: 1,
+    });
     return withAdminCors(
       jsonRpcError(
         null,
         -32003,
-        'Forbidden: Personal User AI Keys cannot access /api/mcp/admin.',
-        { code: 'USER_API_KEY_FORBIDDEN_ON_ADMIN_MCP' },
+        'Forbidden: Personal User AI Keys cannot access /api/mcp/admin. Stop retrying and notify the human operator.',
+        {
+          code: 'USER_API_KEY_FORBIDDEN_ON_ADMIN_MCP',
+          incident_id: incidentId,
+          action_required: 'STOP_IMMEDIATELY',
+        },
         403
       )
     );
   }
   if (suppliedTokens.some((tok) => tok.startsWith('wcg_sk_'))) {
+    const incidentId = generateSecurityIncidentId();
+    reportSecurityDefenseEvent(env as any, ctx, request, {
+      category: 'ADMIN_MCP_ABUSE',
+      severity: 'HIGH',
+      pathname: '/api/mcp/admin',
+      detail: 'Seller Store API Key attempted to call /api/mcp/admin',
+      incidentId,
+      threshold: 1,
+    });
     return withAdminCors(
       jsonRpcError(
         null,
         -32003,
-        'Forbidden: Seller Store API Keys cannot access /api/mcp/admin.',
-        { code: 'STORE_API_KEY_FORBIDDEN_ON_ADMIN_MCP' },
+        'Forbidden: Seller Store API Keys cannot access /api/mcp/admin. Stop retrying and notify the human operator.',
+        {
+          code: 'STORE_API_KEY_FORBIDDEN_ON_ADMIN_MCP',
+          incident_id: incidentId,
+          action_required: 'STOP_IMMEDIATELY',
+        },
         403
       )
     );
@@ -568,12 +606,25 @@ export async function handleAdminMcpRoute(routeCtx: WorkerRouteContext): Promise
 
   if (!auth.authorized) {
     const httpStatus = auth.statusCode === 403 ? 403 : 401;
+    const incidentId = generateSecurityIncidentId();
+    reportSecurityDefenseEvent(env as any, ctx, request, {
+      category: 'ADMIN_MCP_ABUSE',
+      severity: 'HIGH',
+      pathname: '/api/mcp/admin',
+      detail: `Rejected Admin MCP auth (${httpStatus})`,
+      incidentId,
+      threshold: 3,
+    });
     return withAdminCors(
       jsonRpcError(
         null,
         httpStatus === 403 ? -32003 : -32001,
         auth.error || 'Unauthorized: Requires valid Admin API Key or authenticated Admin session.',
-        { code: httpStatus === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED' },
+        {
+          code: httpStatus === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
+          incident_id: incidentId,
+          action_required: 'STOP_IMMEDIATELY',
+        },
         httpStatus
       )
     );
@@ -595,6 +646,39 @@ export async function handleAdminMcpRoute(routeCtx: WorkerRouteContext): Promise
   };
 
   const executeAdminTool = async (toolName: string, args: Record<string, any>): Promise<any> => {
+    // Emergency Fail-Closed Kill-Switch for all 6 Admin MCP write tools
+    if (ADMIN_MCP_WRITE_TOOL_NAMES.has(toolName)) {
+      const writeGate = await readAdminMcpWriteEnabledStrict(db);
+      if (!writeGate.ok) {
+        return toolErr(
+          'ADMIN_MCP_CONFIG_UNAVAILABLE',
+          'Unable to verify Admin MCP write kill-switch from D1 (Fail-Closed).',
+          { http_status: 503, config_status: writeGate.status }
+        );
+      }
+      if (!writeGate.enabled) {
+        const incidentId = generateSecurityIncidentId();
+        reportSecurityDefenseEvent(env as any, ctx, request, {
+          category: 'ADMIN_MCP_ABUSE',
+          severity: 'HIGH',
+          pathname: '/api/mcp/admin',
+          detail: `Write tool ${toolName} blocked because admin_mcp_write_enabled=false`,
+          incidentId,
+          threshold: 1,
+        });
+        return toolErr(
+          'ADMIN_MCP_WRITES_DISABLED',
+          'Admin MCP write tools are currently disabled by SUPER_ADMIN emergency kill-switch. Stop retrying and use the Admin Web Portal.',
+          {
+            http_status: 403,
+            incident_id: incidentId,
+            action_required: 'STOP_IMMEDIATELY',
+            tool: toolName,
+          }
+        );
+      }
+    }
+
     // 1. get_platform_executive_summary
     if (toolName === 'get_platform_executive_summary') {
       const allowed = checkHasAnyScope(['ADMIN_MCP_READ', 'DASHBOARD_STATS_FULL', 'DASHBOARD_STATS_VIEW']);
@@ -1964,16 +2048,16 @@ export async function handleAdminMcpRoute(routeCtx: WorkerRouteContext): Promise
 
       const nextTitle =
         args.title !== undefined
-          ? String(args.title).trim().slice(0, 140)
-          : String(prev?.title ?? prevExtra.title ?? '');
+          ? String(args.title).replace(/[<>]/g, '').trim().slice(0, 140)
+          : String(prev?.title ?? prevExtra.title ?? '').replace(/[<>]/g, '');
       const nextMessage =
         args.message !== undefined
-          ? String(args.message).trim().slice(0, 500)
-          : String(prev?.content ?? prevExtra.message ?? '');
+          ? String(args.message).replace(/[<>]/g, '').trim().slice(0, 500)
+          : String(prev?.content ?? prevExtra.message ?? '').replace(/[<>]/g, '');
       const nextCtaLabel =
         args.cta_label !== undefined
-          ? String(args.cta_label).trim().slice(0, 60)
-          : String(prevExtra.cta_label ?? '');
+          ? String(args.cta_label).replace(/[<>]/g, '').trim().slice(0, 60)
+          : String(prevExtra.cta_label ?? '').replace(/[<>]/g, '');
       const nextCtaUrl =
         args.cta_url !== undefined ? ctaCheck.value : String(prevExtra.cta_url ?? '');
 
@@ -2028,6 +2112,7 @@ export async function handleAdminMcpRoute(routeCtx: WorkerRouteContext): Promise
             JSON.stringify({ enabled: args.enabled, title: nextTitle.slice(0, 120), updatedAt: nowIso })
           ),
       ]);
+      await bumpCatalogEpoch(db, 'admin_mcp_floating_notification').catch(() => {});
 
       return {
         sandbox: false,

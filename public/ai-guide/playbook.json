@@ -199,7 +199,7 @@
       "mutates": true,
       "required_args": [],
       "optional_args": ["order_id", "order_code"],
-      "description": "Confirm receipt of a delivered order and trigger atomic 168h escrow/direct settlement release."
+      "description": "Confirm receipt of a delivered order and trigger atomic direct/escrow settlement completion."
     },
     {
       "name": "rate_order",
@@ -560,7 +560,7 @@
         { "step": 2, "action": "tool:get_vault_item", "notes": "Retrieve AUTO_VAULT delivered license code for digital key orders." },
         { "step": 3, "action": "tool:get_order_download_link", "notes": "If has_r2_download is true, issue a 15-minute signed R2 URL." },
         { "step": 4, "action": "human:confirm", "notes": "Confirm with the buyer that the delivered code or file works as expected." },
-        { "step": 5, "action": "tool:confirm_order_received", "notes": "Release 168h escrow/direct settlement atomically, then optionally call rate_order." }
+        { "step": 5, "action": "tool:confirm_order_received", "notes": "Complete delivery receipt settlement atomically, then optionally call rate_order." }
       ]
     },
     {

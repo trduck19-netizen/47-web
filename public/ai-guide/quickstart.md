@@ -20,7 +20,7 @@
 - **Non-Custodial Direct Payments (100% Direct to Verified Seller Gateway):**
   - **Universal QR Payment Core:** 9 international EMVCo/QR standards (VietQR, PromptPay, SGQR/PayNow, KHQR, LAOQR, Pix BR Code, UPI, SEPA EPC, Swiss QR-bill) across 22 settlement currencies with deterministic BigInt FX conversion.
   - **Direct Gateways:** Direct SePay, Direct MoMo, Direct Crypto (`X402_DIRECT` on `BASE_USDC` / `ARB_USDC` / `BSC_USDT`, NowPayments, Binance Pay), and Direct Alipay.
-  - **Buyer Protection:** Transparent 24-hour seller dispute SLA, honest warranty terms (including explicit `0H` / `NONE`), 168-hour escrow/direct receipt confirmation, and stackable Platform + Shop vouchers.
+  - **Buyer Protection:** Transparent 24-hour seller dispute SLA, honest per-product warranty terms (including explicit `0H` / `NONE`), direct receipt confirmation, and stackable Platform + Shop vouchers.
 
 ## 2. Discovery & Machine-Readable Endpoints
 

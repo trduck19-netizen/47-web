@@ -1175,3 +1175,157 @@ export async function validateDigitalBundleQuoteForOrder(
     allowVoucherStacking: allowStacking,
   };
 }
+
+export const BUNDLE_HITL_MAX_EFFECTIVE_DISCOUNT_PCT = 30;
+
+/**
+ * Computes the worst-case effective discount percentage for a digital bundle campaign across
+ * all 3 pricing modes (PERCENT, FIXED_CORE on cheapest pick combo, FIXED_BUNDLE_PRICE on most expensive pick combo).
+ */
+export function computeBundleEffectiveDiscountPct(params: {
+  discountType: BundleDiscountType;
+  discountValue: number;
+  requiredPickCount: number;
+  items: Array<{ price_core: number; max_qty_per_bundle: number }>;
+}): number {
+  const { discountType, discountValue, requiredPickCount, items } = params;
+  if (discountType === 'PERCENT') {
+    return Number.isFinite(discountValue) ? discountValue : 0;
+  }
+  const unitPrices: number[] = [];
+  for (const it of items) {
+    const p = Math.max(0, Number(it.price_core || 0));
+    const maxQ = Math.max(1, Math.round(Number(it.max_qty_per_bundle || 1)));
+    for (let q = 0; q < maxQ; q++) unitPrices.push(p);
+  }
+  unitPrices.sort((a, b) => a - b);
+  const pickN = Math.max(1, Math.round(Number(requiredPickCount || 1)));
+  if (unitPrices.length < pickN) return 100;
+  const minPickTotal = unitPrices.slice(0, pickN).reduce((sum, v) => sum + v, 0);
+  const maxPickTotal = unitPrices.slice(-pickN).reduce((sum, v) => sum + v, 0);
+  if (discountType === 'FIXED_CORE') {
+    return minPickTotal > 0 ? (discountValue / minPickTotal) * 100 : 100;
+  }
+  return maxPickTotal > 0 ? ((maxPickTotal - discountValue) / maxPickTotal) * 100 : 100;
+}
+
+/**
+ * Recomputes live effective discount % for a persisted bundle campaign using current `seller_products.price_core`.
+ */
+export async function computeCampaignEffectiveDiscountPct(
+  db: D1Database,
+  sellerId: string,
+  campaignId: string
+): Promise<{ ok: boolean; effectiveDiscountPct: number; campaign?: any }> {
+  const camp = await db
+    .prepare(
+      `SELECT id, seller_id, status, required_pick_count, discount_type, discount_value
+       FROM digital_bundle_campaigns
+       WHERE id = ? AND seller_id = ? LIMIT 1`
+    )
+    .bind(campaignId, sellerId)
+    .first<any>();
+  if (!camp) return { ok: false, effectiveDiscountPct: 0 };
+
+  const itemsRes = await db
+    .prepare(
+      `SELECT bi.product_id, bi.max_qty_per_bundle, sp.price_core
+       FROM digital_bundle_items bi
+       INNER JOIN seller_products sp ON sp.id = bi.product_id AND sp.seller_id = bi.seller_id
+       WHERE bi.campaign_id = ? AND bi.is_active = 1 AND sp.deleted_at IS NULL`
+    )
+    .bind(campaignId)
+    .all<{ product_id: string; max_qty_per_bundle: number; price_core: number }>();
+
+  const pct = computeBundleEffectiveDiscountPct({
+    discountType: String(camp.discount_type || 'PERCENT').toUpperCase() as BundleDiscountType,
+    discountValue: Number(camp.discount_value || 0),
+    requiredPickCount: Number(camp.required_pick_count || 2),
+    items: (itemsRes?.results || []).map((r) => ({
+      price_core: Number(r.price_core || 0),
+      max_qty_per_bundle: Number(r.max_qty_per_bundle || 1),
+    })),
+  });
+  return { ok: true, effectiveDiscountPct: Math.round(pct * 100) / 100, campaign: camp };
+}
+
+/**
+ * Anti-HITL-bypass guard: whenever a product's `price_core` changes (increase OR decrease),
+ * re-evaluates every ACTIVE bundle containing that product. Any campaign whose effective discount
+ * now exceeds 30% (e.g. FIXED_BUNDLE_PRICE after price increase or FIXED_CORE after price decrease)
+ * is automatically PAUSED with an audit log entry in `security_logs`.
+ */
+export async function pauseExceedingBundlesOnProductPriceChange(
+  db: D1Database,
+  sellerId: string,
+  productId: string,
+  actorLabel = 'seller_price_change'
+): Promise<{ pausedCampaignIds: string[] }> {
+  let campRows: Array<{ id: string; discount_type: string; discount_value: number; required_pick_count: number }> = [];
+  try {
+    const res = await db
+      .prepare(
+        `SELECT DISTINCT c.id, c.discount_type, c.discount_value, c.required_pick_count
+         FROM digital_bundle_campaigns c
+         INNER JOIN digital_bundle_items bi ON bi.campaign_id = c.id
+         WHERE c.seller_id = ? AND c.status = 'ACTIVE'
+           AND bi.product_id = ? AND bi.is_active = 1`
+      )
+      .bind(sellerId, productId)
+      .all<{ id: string; discount_type: string; discount_value: number; required_pick_count: number }>();
+    campRows = res?.results || [];
+  } catch (err: unknown) {
+    const msg = String(err instanceof Error ? err.message : err || '');
+    if (/no such table/i.test(msg)) {
+      return { pausedCampaignIds: [] };
+    }
+    throw err;
+  }
+
+  if (campRows.length === 0) return { pausedCampaignIds: [] };
+
+  const pausedCampaignIds: string[] = [];
+  const nowIso = new Date().toISOString();
+
+  for (const camp of campRows) {
+    const evalRes = await computeCampaignEffectiveDiscountPct(db, sellerId, String(camp.id));
+    if (!evalRes.ok || evalRes.effectiveDiscountPct <= BUNDLE_HITL_MAX_EFFECTIVE_DISCOUNT_PCT) {
+      continue;
+    }
+
+    const auditId = genId('sec_bnd');
+    const details = JSON.stringify({
+      seller_id: sellerId,
+      product_id: productId,
+      campaign_id: camp.id,
+      discount_type: camp.discount_type,
+      discount_value: camp.discount_value,
+      required_pick_count: camp.required_pick_count,
+      effective_discount_pct: evalRes.effectiveDiscountPct,
+      threshold_pct: BUNDLE_HITL_MAX_EFFECTIVE_DISCOUNT_PCT,
+      actor: actorLabel,
+    });
+
+    await db
+      .prepare(
+        `UPDATE digital_bundle_campaigns
+         SET status = 'PAUSED', version = version + 1, updated_at = ?
+         WHERE id = ? AND seller_id = ? AND status = 'ACTIVE'`
+      )
+      .bind(nowIso, camp.id, sellerId)
+      .run();
+
+    await db
+      .prepare(
+        `INSERT INTO security_logs (id, actor_name, actor_email, action, target_id, severity, ip_address, details, created_at)
+         VALUES (?, ?, '', 'BUNDLE_AUTO_PAUSED_HITL_PRICE_DRIFT', ?, 'WARN', 'internal', ?, datetime('now'))`
+      )
+      .bind(auditId, actorLabel, String(camp.id), details)
+      .run()
+      .catch(() => {});
+
+    pausedCampaignIds.push(String(camp.id));
+  }
+
+  return { pausedCampaignIds };
+}

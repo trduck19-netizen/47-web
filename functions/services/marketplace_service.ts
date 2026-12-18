@@ -359,6 +359,14 @@ export interface MarketplaceConfig {
   platform_wallet_enabled: boolean;
   // Direct Cross-Shop Affiliate Settlement 0% platform fee (default ON when Platform Wallet is OFF)
   affiliate_direct_settlement_enabled?: boolean;
+  // Guide Portal Protection Window callout & hour limits (default OFF — digital-first)
+  guide_protection_window_enabled: boolean;
+  guide_digital_protection_hours: number;
+  guide_physical_protection_hours: number;
+  // Admin MCP 6 write tools emergency kill-switch (SUPER_ADMIN only — default ON)
+  admin_mcp_write_enabled: boolean;
+  // Edge Active Defense cooldown-gated Telegram Admin alert toggle (SUPER_ADMIN only — default ON)
+  active_defense_telegram_alerts_enabled: boolean;
 }
 
 export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
@@ -418,6 +426,11 @@ export const DEFAULT_MARKETPLACE_CONFIG: MarketplaceConfig = {
   auto_approve_seller_target_status: 'TRIAL',
   platform_wallet_enabled: false,
   affiliate_direct_settlement_enabled: true,
+  guide_protection_window_enabled: false,
+  guide_digital_protection_hours: 48,
+  guide_physical_protection_hours: 168,
+  admin_mcp_write_enabled: true,
+  active_defense_telegram_alerts_enabled: true,
 };
 
 // Phase 2 entity interfaces
@@ -674,6 +687,23 @@ function normalizeMarketplaceConfigObject(parsed: any): MarketplaceConfig {
       typeof parsed.affiliate_direct_settlement_enabled === 'boolean'
         ? parsed.affiliate_direct_settlement_enabled
         : true,
+    guide_protection_window_enabled: parsed.guide_protection_window_enabled === true,
+    guide_digital_protection_hours:
+      parsed.guide_digital_protection_hours !== undefined && Number.isFinite(Number(parsed.guide_digital_protection_hours))
+        ? Math.min(720, Math.max(0, Math.round(Number(parsed.guide_digital_protection_hours))))
+        : DEFAULT_MARKETPLACE_CONFIG.guide_digital_protection_hours,
+    guide_physical_protection_hours:
+      parsed.guide_physical_protection_hours !== undefined && Number.isFinite(Number(parsed.guide_physical_protection_hours))
+        ? Math.min(720, Math.max(0, Math.round(Number(parsed.guide_physical_protection_hours))))
+        : DEFAULT_MARKETPLACE_CONFIG.guide_physical_protection_hours,
+    admin_mcp_write_enabled:
+      typeof parsed.admin_mcp_write_enabled === 'boolean'
+        ? parsed.admin_mcp_write_enabled
+        : DEFAULT_MARKETPLACE_CONFIG.admin_mcp_write_enabled,
+    active_defense_telegram_alerts_enabled:
+      typeof parsed.active_defense_telegram_alerts_enabled === 'boolean'
+        ? parsed.active_defense_telegram_alerts_enabled
+        : DEFAULT_MARKETPLACE_CONFIG.active_defense_telegram_alerts_enabled,
   };
 }
 
@@ -781,6 +811,51 @@ export async function readPlatformWalletEnabledStrict(
     ok: true,
     status: 'OK',
     enabled: res.config.platform_wallet_enabled === true,
+  };
+}
+
+/**
+ * Reads Admin MCP write kill-switch (`admin_mcp_write_enabled`) in Fail-Closed mode directly from D1.
+ * - READ_ERROR / CORRUPT_DATA / missing DB -> ok: false, enabled: false (caller returns 503 fail-closed).
+ * - UNINITIALIZED -> ok: true, enabled: true (default ON on fresh DB).
+ * - OK -> enabled only when `config.admin_mcp_write_enabled !== false`.
+ */
+export async function readAdminMcpWriteEnabledStrict(
+  db: D1Database | undefined | null
+): Promise<{
+  ok: boolean;
+  status: 'OK' | 'UNINITIALIZED' | 'CORRUPT_DATA' | 'READ_ERROR';
+  enabled: boolean;
+  error?: string;
+}> {
+  if (!db) {
+    return {
+      ok: false,
+      status: 'READ_ERROR',
+      enabled: false,
+      error: 'D1 Database is not configured.',
+    };
+  }
+  const res = await getMarketplaceConfigStrict(db);
+  if (!res.ok) {
+    return {
+      ok: false,
+      status: res.status,
+      enabled: false,
+      error: res.error,
+    };
+  }
+  if (res.status !== 'OK') {
+    return {
+      ok: true,
+      status: res.status,
+      enabled: true,
+    };
+  }
+  return {
+    ok: true,
+    status: 'OK',
+    enabled: res.config.admin_mcp_write_enabled !== false,
   };
 }
 

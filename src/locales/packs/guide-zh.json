@@ -67,7 +67,10 @@
       "audienceBuyer": "买家",
       "audienceSeller": "卖家",
       "audienceAi": "AI / 开发者",
-      "canonicalBanner": "官方文档托管于 {guideOrigin}"
+      "canonicalBanner": "官方文档托管于 {guideOrigin}",
+      "protectionWindowTitle": "平台保障与托管窗口",
+      "protectionWindowBadge": "数字商品 {digitalHours} 小时 · 实物 {physicalHours} 小时",
+      "protectionWindowDesc": "符合条件的订单享有平台保障窗口（数字商品 {digitalHours} 小时，实物商品 {physicalHours} 小时），并与各商品标明的 warranty_hours 质保时长并行生效。"
     },
     "tracks": {
       "getting-started": {
@@ -93,7 +96,7 @@
       "trust-support": {
         "title": "信任、安全与支持",
         "shortTitle": "安全",
-        "desc": "查阅 168 小时交易保障规则、全球中立合规标准及常见问题的快速排查方法。"
+        "desc": "查阅数字商品质保规则、全球中立合规标准及常见问题的快速排查方法。"
       }
     },
     "aiHub": {
@@ -256,7 +259,7 @@
         "step2Title": "随时切换 6 种语言与主题",
         "step2Desc": "通过顶部语言切换器按 URL 前缀无刷新切换 6 种语言（EN、VI、ZH、TH、LO、RU），并自由切换浅色、深色或招牌商城主题。",
         "step3Title": "理解非托管直连支付模式",
-        "step3Desc": "结账直接对接卖家配置的收款网关，覆盖 9 种全球二维码标准与 22 种货币，同时配合透明的 168 小时平台保障机制。",
+        "step3Desc": "结账直接对接卖家配置的收款网关，覆盖 9 种全球二维码标准与 22 种货币，同时配合透明的商品质保规则。",
         "step4Title": "进入卖家中心与 AI 自动化",
         "step4Desc": "已登录会员可一键进入卖家中心 (/seller) 管理商品与机器人，或前往 AI 快速执行中心 (/ai) 接入 MCP 代理。",
         "tip": "建议收藏独立指南子域名以便随时查阅——每篇指南底部都配有直达商城或卖家中心对应页面的快捷按钮。",
@@ -408,7 +411,7 @@
         "step4Title": "追踪实物快递物流",
         "step4Desc": "购买实物商品时，点击“追踪物流”即可查看承运商名称、运单号以及最新派送轨迹。",
         "step5Title": "验收无误后确认收货",
-        "step5Desc": "确认密钥、文件或包裹完全符合描述后，点击“确认收货”结束 168 小时保障期并发表真实评价。",
+        "step5Desc": "确认密钥、文件或数字交付完全符合描述后，点击“确认收货”完成订单并发表真实评价。",
         "tip": "收到数字密钥后请尽快保存或激活，并结合商品页的“使用指南”标签完成配置。",
         "faq1Q": "为什么我的 R2 下载链接失效了？",
         "faq1A": "出于防盗链安全考虑，签名下载链接有效期为 15 分钟。在历史订单中重新点击“下载文件”即可获取新链接。",
@@ -417,10 +420,10 @@
         "ctaLabel": "查看历史订单"
       },
       "warrantyDisputesReviews": {
-        "title": "质保申诉、168 小时纠纷与真实评价",
+        "title": "质保申诉、纠纷处理与真实评价",
         "summary": "在保障期内发起结构化纠纷、追踪卖家 SLA 响应倒计时、获取换码或退款并发布星级评价。",
-        "keywords": "质保 纠纷 申诉 退款 换码 sla 168小时 评价 星级",
-        "prereq": "一笔处于标明质保时长或 168 小时平台保障期内的已支付或已交付订单。",
+        "keywords": "质保 纠纷 申诉 退款 换码 sla warranty_hours 评价 星级",
+        "prereq": "一笔处于商品标明质保时长 (warranty_hours) 内的已支付或已交付订单。",
         "step1Title": "先核对质保条款与使用指南",
         "step1Desc": "先对照商品页的使用步骤排查操作问题，并确认订单仍在公示的质保小时数或保障期内。",
         "step2Title": "在历史订单发起问题报告",
@@ -625,7 +628,7 @@
         "step4Desc": "依次调用 search_products -> get_product_detail -> list_available_vouchers -> create_direct_order，结算后再调用 get_vault_item 或 get_order_download_link。",
         "step5Title": "锁定单个可信店铺范围",
         "step5Desc": "如需将全部 22 个买家 MCP 工具严格限定于某一家认证店铺，请直接连接 /api/mcp/stores/:slug。",
-        "tip": "调用 confirm_order_received 前请务必先获得买家的明确确认，避免过早关闭 168 小时交易保障窗口。",
+        "tip": "调用 confirm_order_received 前请务必先获得买家的明确确认，避免过早关闭订单质保与申诉窗口。",
         "faq1Q": "为什么调用 rate_order 返回 MISSING_SCOPE？",
         "faq1A": "提交订单评价除 shopping 外还需在个人买家 AI 密钥上显式授予 reviews 权限。",
         "faq2Q": "当 create_direct_order 返回需要 HITL 审批时代理该如何处理？",
@@ -677,15 +680,15 @@
         "ctaLabel": "配置 Webhook 与密钥"
       },
       "trustSafetyLegalOverview": {
-        "title": "信任、安全、168 小时保障与全球合规总览",
+        "title": "信任、安全、质保与全球合规总览",
         "summary": "了解 v3.0 全球法律中立标准、隐私优先数据保护、禁售清单、算法透明与反欺诈风控体系。",
-        "keywords": "信任 安全 合规 服务条款 隐私政策 禁售品 168小时 保障 全球",
+        "keywords": "信任 安全 合规 服务条款 隐私政策 禁售品 质保 保障 全球",
         "prereq": "所有法律与合规文档均支持 6 种语言公开查阅，无需登录。",
         "step1Title": "查阅服务条款与隐私政策 (v3.0)",
         "step1Desc": "在任意页面底部打开 /terms 与 /privacy，了解全球中立平台条款、数据最小化原则以及适用当地法律下的用户权利。",
         "step2Title": "核查禁售与限售商品规则",
         "step2Desc": "上架前请阅读禁售商品清单与卖家规则 (/rules)。任何非法、盗窃、恶意软件或未授权商品将被永久下架。",
-        "step3Title": "了解 168 小时保障与纠纷机制",
+        "step3Title": "了解质保条款与纠纷控制机制",
         "step3Desc": "合规订单享有透明的交付核验、受监控的纠纷 SLA、退款时原子撤销密钥以及确定性的卖家信誉评分。",
         "step4Title": "熟悉反欺诈与限流防护机制",
         "step4Desc": "自动风控系统会检测外部链接的 SSRF 与钓鱼风险、执行双轴频率限制，并将高核实纠纷率店铺自动移出 MCP 发现列表。",

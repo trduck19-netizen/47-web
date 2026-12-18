@@ -1019,7 +1019,7 @@ async function main() {
       assert.equal(ord4Momo.data.total_core, 110000);
       assert.equal(ord4Momo.data.payment_instructions?.channel, 'DIRECT_MOMO');
 
-      // Order 5: ALIPAY -> DIRECT_ALIPAY
+      // Order 5: ALIPAY -> DIRECT_ALIPAY (reaches the 3 active pending checkout cap)
       const ord5Alipay = parseToolPayload(
         await rpcCall(handleBuyerMcpRequest, '/api/mcp/buyer', env, { 'X-User-AI-Key': buyerRawKey }, 'tools/call', {
           name: 'create_direct_order',
@@ -1028,6 +1028,30 @@ async function main() {
       );
       assert.equal(ord5Alipay.isError, false, `Expected ALIPAY PASS: ${JSON.stringify(ord5Alipay.data)}`);
       assert.equal(ord5Alipay.data.payment_instructions?.channel, 'DIRECT_ALIPAY');
+
+      // 4th unpaid checkout (bundle) must be blocked by the shared <=3 pending checkout cap
+      const bundleBlocked = parseToolPayload(
+        await rpcCall(handleBuyerMcpRequest, '/api/mcp/buyer', env, { 'X-User-AI-Key': buyerRawKey }, 'tools/call', {
+          name: 'create_bundle_direct_order',
+          arguments: {
+            campaign_id: 'dbnd_th_active',
+            selections: [
+              { product_id: 'sp_th_1', quantity: 1 },
+              { product_id: 'sp_th_2', quantity: 1 },
+            ],
+            payment_gateway: 'UNIVERSAL_QR',
+          },
+        })
+      );
+      assert.equal(bundleBlocked.isError, true, '4th pending checkout via create_bundle_direct_order must be blocked');
+      assert.equal(bundleBlocked.data.code, 'TOO_MANY_PENDING_ORDERS');
+      assert.equal(bundleBlocked.data.http_status, 429);
+
+      // Cancel ord5Alipay to free 1 slot, then verify create_bundle_direct_order succeeds with payment_instructions
+      await env.DB
+        .prepare("UPDATE seller_orders SET status = 'CANCELLED' WHERE id = ?")
+        .bind(ord5Alipay.data.order_id)
+        .run();
 
       // Bundle direct order returns payment_instructions
       const bundleOrd = parseToolPayload(

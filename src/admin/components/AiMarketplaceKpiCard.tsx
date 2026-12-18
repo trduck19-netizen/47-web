@@ -102,9 +102,9 @@ export const AiMarketplaceKpiCard: React.FC<AiMarketplaceKpiCardProps> = ({ getH
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3">
-            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-500" />
-              <span className="truncate">{t('aiKpis.disputeSla')}</span>
+            <div className="flex items-start gap-1.5 text-slate-500 dark:text-slate-400 font-semibold">
+              <ShieldAlert className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <span className="leading-tight">{t('aiKpis.disputeSla')}</span>
             </div>
             <p className="mt-1 text-lg font-black">
               {formatNumber(kpis.open_disputes)} ({formatNumber(kpis.sla_breached_disputes)} SLA)
