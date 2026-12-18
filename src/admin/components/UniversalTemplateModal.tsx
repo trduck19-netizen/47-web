@@ -14,16 +14,7 @@ import {
   Search,
   Wrench,
   ShoppingBag,
-  CheckCircle2,
-  HelpCircle,
-  ExternalLink,
-  Users,
-  MessageSquare,
-  Copy,
-  ChevronRight,
-  Database,
   ArrowRight,
-  RefreshCw,
 } from 'lucide-react';
 import { templateService } from '../../services/templateService';
 import type {

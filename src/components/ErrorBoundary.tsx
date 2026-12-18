@@ -97,13 +97,6 @@ export class ErrorBoundary extends Component<Props, State> {
     } catch {}
   }
 
-  private handleReset = () => {
-    this.setState({ hasError: false, error: null });
-    if (this.props.onReset) {
-      this.props.onReset();
-    }
-  };
-
   private handleGoHome = () => {
     this.setState({ hasError: false, error: null });
     if (typeof window !== 'undefined') {

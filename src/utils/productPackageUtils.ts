@@ -248,7 +248,7 @@ export function getGiveawayPackages(
       claimed_codes: campaign.claimed_codes || 0,
       remaining_codes: poolCount,
       codes_pool: campaign.codes_pool || [],
-      is_active: !(campaign.is_active === false || campaign.is_active === 0 || campaign.is_active === '0' || campaign.status === 'PAUSED'),
+      is_active: !((v: unknown) => v === false || v === 0 || v === '0')(campaign.is_active) && campaign.status !== 'PAUSED',
       note: pkgText('forAllMembers', undefined, langOverride),
     },
   ];
@@ -355,7 +355,7 @@ export function groupStoreProductsByGame(
         packages,
       };
       if (newestCreatedMs > 0 && newestCreatedRaw !== null) {
-        (parentProduct as StoreProduct & ProductTimestampLike).created_at = newestCreatedRaw;
+        (parentProduct as StoreProduct & ProductTimestampLike).created_at = String(newestCreatedRaw);
       }
 
       results.push(parentProduct);
@@ -560,14 +560,14 @@ export function groupGiveawaysByGame(campaigns: GiveawayCampaign[]): GiveawayCam
             ? item.codes_pool.length
             : (typeof item.remaining_codes === 'number' ? item.remaining_codes : 0),
         codes_pool: item.codes_pool || [],
-        is_active: !(item.is_active === false || item.is_active === 0 || item.is_active === '0' || item.status === 'PAUSED'),
+        is_active: !((v: unknown) => v === false || v === 0 || v === '0')(item.is_active) && item.status !== 'PAUSED',
         note: pkgText('forMembers'),
       }));
 
       const totalPool = packages.reduce((sum, p) => sum + (Number(p.remaining_codes) || 0), 0);
       const totalClaimed = packages.reduce((sum, p) => sum + (Number(p.claimed_codes) || 0), 0);
       const totalVirtualClaimed = list.reduce((sum, p) => sum + (Number(p.virtual_claimed_offset) || 0), 0);
-      const isLeadActive = !(lead.is_active === false || lead.is_active === 0 || lead.is_active === '0' || lead.status === 'PAUSED');
+      const isLeadActive = !((v: unknown) => v === false || v === 0 || v === '0')(lead.is_active) && lead.status !== 'PAUSED';
       const anyPkgActive = packages.some((p) => p.is_active);
       const isGroupActive = isLeadActive && anyPkgActive;
 

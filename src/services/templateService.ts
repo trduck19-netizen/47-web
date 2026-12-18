@@ -287,7 +287,7 @@ class TemplateService {
           const json = await res.json();
           if (json && json.success && json.data) {
             this.setTemplates(json.data as UniversalTemplatesConfig);
-            return this.templates;
+            return this.getTemplates();
           }
         }
       } catch {}

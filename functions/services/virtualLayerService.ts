@@ -20,13 +20,8 @@
  */
 
 import {
-  loadVirtualAggregatesD1,
-  batchFlushVirtualLayerD1,
   getSettingD1,
-  VirtualAggregateRow,
   VirtualEventRow,
-  isD1CircuitBreakerActive,
-  recordD1Read,
   withD1Timeout,
 } from './d1_service';
 import { getRealEventsHub, maskServerName } from './realEventsHub';
@@ -339,7 +334,11 @@ export async function initializeVirtualLayer(env: any, forceRefresh: boolean = f
         1000,
         { results: [] as any[] }
       ),
-      getRealEventsHub(env).catch(() => ({ masterCopyClicks: 0, realProductSoldCounts: {}, realGiveawayClaimedCounts: {} })),
+      getRealEventsHub(env).catch(() => ({
+        masterCopyClicks: 0,
+        realProductSoldCounts: {} as Record<string, number>,
+        realGiveawayClaimedCounts: {} as Record<string, number>,
+      })),
     ]);
 
     // 3. Populate Products State
@@ -711,7 +710,7 @@ export function processCurrentTimeSlot(state: VirtualLayerState, nowMs: number =
  * REQUIREMENT 2A: Simulated events (is_simulated = 1) and virtual aggregates are 100% in-memory.
  * D1 strictly stores REAL data only. Zero simulated writes to D1.
  */
-export async function maybeFlushVirtualLayerToD1(env: any, waitUntil?: (promise: Promise<any>) => void): Promise<void> {
+export async function maybeFlushVirtualLayerToD1(_env: unknown, _waitUntil?: (promise: Promise<unknown>) => void): Promise<void> {
   const state = getLayerState();
   // Clear dirty in-memory structures without writing simulated events to D1
   state.dirtyAggregateIds.clear();

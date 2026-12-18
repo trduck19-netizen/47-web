@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Star, MessageSquare, CheckCircle, ShieldAlert, Send, LogIn, ThumbsUp, RefreshCw } from 'lucide-react';
+import { Star, MessageSquare, CheckCircle, ShieldAlert, Send, LogIn, RefreshCw } from 'lucide-react';
 import type { UserProfile } from '../types/game';
 import { useLanguage } from '../context/LanguageContext';
 import { getStorefrontLocaleTag } from '../i18n/storefrontMultilangText';
@@ -189,7 +189,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         body: JSON.stringify({
           rating: ratingInput,
           comment: commentInput.trim(),
-          userName: currentUser?.name || currentUser?.email?.split('@')[0] || t('productReviews.customerDefaultName'),
+          userName: currentUser?.displayName || currentUser?.full_name || currentUser?.username || currentUser?.email?.split('@')[0] || t('productReviews.customerDefaultName'),
         }),
       });
 
@@ -284,7 +284,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
               {/* Average Score */}
               <div className="text-center sm:border-r border-border/60 sm:pr-4 min-w-[110px]">
                 <div className="text-3xl font-extrabold text-amber-400 font-mono flex items-center justify-center gap-1">
-                  <span>{averageRating.toFixed(1)}</span>
+                  <span>{Number(averageRating ?? 0).toFixed(1)}</span>
                   <span className="text-sm text-muted-foreground font-normal">/ 5</span>
                 </div>
                 <div className="flex justify-center gap-0.5 my-1">
@@ -292,7 +292,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                     <Star
                       key={star}
                       className={`w-3.5 h-3.5 ${
-                        star <= Math.round(averageRating)
+                        star <= Math.round(Number(averageRating ?? 0))
                           ? 'text-amber-400 fill-amber-400'
                           : 'text-slate-600'
                       }`}

@@ -20,7 +20,8 @@ export type SoftDeleteRecordType =
   | 'mission'
   | 'news'
   | 'upcoming_game'
-  | 'utility';
+  | 'utility'
+  | 'store_product';
 
 export interface SoftDeleteRecord {
   id: string;

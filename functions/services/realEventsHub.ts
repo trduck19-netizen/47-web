@@ -242,16 +242,18 @@ export async function getRealEventsHub(env: any, force: boolean = false): Promis
               }
             }
             if (cachedJson.lowestProductStock && typeof cachedJson.lowestProductStock === 'object') {
+              const prodStock = hub.lowestProductStock || (hub.lowestProductStock = {});
               for (const [k, v] of Object.entries(cachedJson.lowestProductStock)) {
-                if (hub.lowestProductStock[k] === undefined) {
-                  hub.lowestProductStock[k] = Number(v);
+                if (prodStock[k] === undefined) {
+                  prodStock[k] = Number(v);
                 }
               }
             }
             if (cachedJson.lowestGiveawayRemaining && typeof cachedJson.lowestGiveawayRemaining === 'object') {
+              const gwRemaining = hub.lowestGiveawayRemaining || (hub.lowestGiveawayRemaining = {});
               for (const [k, v] of Object.entries(cachedJson.lowestGiveawayRemaining)) {
-                if (hub.lowestGiveawayRemaining[k] === undefined) {
-                  hub.lowestGiveawayRemaining[k] = Number(v);
+                if (gwRemaining[k] === undefined) {
+                  gwRemaining[k] = Number(v);
                 }
               }
             }
@@ -305,16 +307,18 @@ export async function getRealEventsHub(env: any, force: boolean = false): Promis
         }
       }
       if (memHub.lowestProductStock && typeof memHub.lowestProductStock === 'object') {
+        const prodStock = hub.lowestProductStock || (hub.lowestProductStock = {});
         for (const [k, v] of Object.entries(memHub.lowestProductStock)) {
-          if (hub.lowestProductStock[k] === undefined) {
-            hub.lowestProductStock[k] = Number(v);
+          if (prodStock[k] === undefined) {
+            prodStock[k] = Number(v);
           }
         }
       }
       if (memHub.lowestGiveawayRemaining && typeof memHub.lowestGiveawayRemaining === 'object') {
+        const gwRemaining = hub.lowestGiveawayRemaining || (hub.lowestGiveawayRemaining = {});
         for (const [k, v] of Object.entries(memHub.lowestGiveawayRemaining)) {
-          if (hub.lowestGiveawayRemaining[k] === undefined) {
-            hub.lowestGiveawayRemaining[k] = Number(v);
+          if (gwRemaining[k] === undefined) {
+            gwRemaining[k] = Number(v);
           }
         }
       }

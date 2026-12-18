@@ -7,9 +7,7 @@ import {
   Users,
   History,
   CheckCircle2,
-  XCircle,
   AlertCircle,
-  ShieldCheck,
   Search,
   Trash2,
   Eye,
@@ -19,8 +17,6 @@ import {
   Flame,
   Gamepad2,
   Sparkles,
-  ExternalLink,
-  Download,
   X,
 } from 'lucide-react';
 import { buildCyberpunkEmailHtml, EmailProviderConfig, DEFAULT_EMAIL_CONFIG } from '../../../functions/api/notifications/_emailHelper';

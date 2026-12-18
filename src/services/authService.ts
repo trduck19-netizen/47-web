@@ -1,6 +1,5 @@
 import type { UserProfile } from '../types/game';
 import {
-  generateSessionToken,
   generateAvatarUrl,
   isValidUsername,
   isValidEmail,
@@ -29,9 +28,11 @@ export interface LoginPayload {
 export interface AuthResponse {
   success: boolean;
   message?: string;
+  error?: string;
   user?: UserProfile;
   member?: any;
   token?: string;
+  syncKey?: string;
   otpPreview?: string;
 }
 
@@ -386,12 +387,10 @@ class AuthService {
           email: data.member.email,
           role: data.member.role || 'MEMBER',
           avatar_url: data.member.avatar_url,
-          avatar: data.member.avatar_url,
           wallet_balance: Number(data.member.balance) || 0,
-          total_spent: Number(data.member.total_spent) || 0,
           session_token: data.token,
-          createdAt: data.member.created_at || new Date().toISOString(),
-          lastLogin: new Date().toISOString(),
+          created_at: data.member.created_at || new Date().toISOString(),
+          last_login: new Date().toISOString(),
         };
 
         this.saveSession(userObj, data.token || '', true);

@@ -1,4 +1,4 @@
-import { decode, Image } from 'imagescript';
+import { decode } from 'imagescript';
 
 export interface WebpConvertResult {
   success: boolean;

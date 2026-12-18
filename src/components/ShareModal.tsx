@@ -85,16 +85,14 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   };
 
   const handleCopyLink = () => {
-    let success = false;
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(shareUrl).then(() => {
         // clipboard write succeeded
       }).catch(() => {
         fallbackCopyText(shareUrl);
       });
-      success = true;
     } else {
-      success = fallbackCopyText(shareUrl);
+      fallbackCopyText(shareUrl);
     }
     setCopied(true);
     onShowToast(t('sfModulesExt.sh_copiedToastTitle'), shareUrl, 'success');

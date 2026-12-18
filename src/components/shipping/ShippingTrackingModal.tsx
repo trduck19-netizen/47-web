@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { getActiveBrandIdentity } from '../../utils/brandRuntime';
 import {
   X,
   Truck,
@@ -9,7 +8,6 @@ import {
   PhoneCall,
   Clock,
   MapPin,
-  CheckCircle2,
   Printer,
   ShieldCheck,
   AlertCircle,

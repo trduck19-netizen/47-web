@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Filter,
   Search,
-  ShieldCheck,
   RefreshCw,
   Award,
 } from 'lucide-react';

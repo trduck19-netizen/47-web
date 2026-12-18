@@ -3,15 +3,11 @@ import {
   Send,
   Users,
   Bell,
-  Sparkles,
   ExternalLink,
   ShieldCheck,
   CheckCircle2,
   Terminal,
-  Zap,
-  Gift,
   ArrowRight,
-  MessageSquare,
 } from 'lucide-react';
 import { telegramService, TelegramPublicConfig } from '../services/telegramService';
 import { authService } from '../services/authService';
@@ -38,7 +34,6 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
     bot_username: null,
     group_link: null,
   });
-  const [isLoading, setIsLoading] = useState(true);
   const [isLinking, setIsLinking] = useState(false);
 
   useEffect(() => {
@@ -46,7 +41,6 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
     telegramService.getConfig().then((cfg) => {
       if (mounted) {
         setConfig(cfg);
-        setIsLoading(false);
       }
     });
     return () => {
@@ -68,7 +62,7 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
       return;
     }
 
-    const token = authService.getAuthToken();
+    const token = authService.getToken();
     if (!token) {
       if (onOpenProfile) onOpenProfile();
       return;
@@ -97,7 +91,6 @@ export const TelegramView: React.FC<TelegramViewProps> = ({
   const groupUrl = [config.group_link, brand.telegramUrl]
     .map((u) => String(u || '').trim())
     .find((u) => Boolean(u) && !/webcodegame_vn/i.test(u)) || '';
-  const botUrl = config.bot_username ? `https://t.me/${config.bot_username}` : null;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 py-10 px-4 sm:px-6 lg:px-8 animate-in fade-in duration-300">

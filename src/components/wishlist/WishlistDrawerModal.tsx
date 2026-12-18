@@ -6,9 +6,7 @@ import {
   X,
   Trash2,
   ShoppingCart,
-  ExternalLink,
   ShoppingBag,
-  Sparkles,
   BellRing,
 } from 'lucide-react';
 import { wishlistService, type WishlistRecord } from '../../services/wishlistService';

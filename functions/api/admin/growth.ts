@@ -115,7 +115,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       ...(typeof currentConfig === 'object' ? currentConfig : {}),
       ...payload,
       updated_at: new Date().toISOString(),
-      updated_by: auth.adminName || auth.keyName || 'Admin',
+      updated_by: auth.adminName || 'Admin',
     };
 
     await setSettingD1(env.DB, 'wcg_growth_config_v1', mergedConfig);
@@ -123,7 +123,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     await logAdminAudit(env.DB, {
       action: 'UPDATE_GROWTH_CONFIG',
       targetId: 'wcg_growth_config_v1',
-      actor: auth.adminName || auth.keyName || 'Admin',
+      actorName: auth.adminName || 'Admin',
       actorEmail: auth.adminId || 'admin@codegame.shop',
       severity: 'INFO',
       details: {

@@ -15,7 +15,6 @@ import {
   Tag,
   Layers,
   Link2,
-  ExternalLink,
   ShieldCheck,
   Sparkles,
   Eye,
@@ -31,12 +30,9 @@ import { FormModal } from '../components/ui/FormModal';
 import { getAdminAuthHeaders } from '../utils/adminAuthHeaders';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { DuplicateCodesModal, DuplicateCodeItem } from '../components/ui/DuplicateCodesModal';
-import { ImageUploadInput } from '../components/ui/ImageUploadInput';
 import { ProductGalleryUpload } from '../components/ui/ProductGalleryUpload';
 import { SearchableGameSelect } from '../components/ui/SearchableGameSelect';
 import { QuickFomoAdjustModal } from '../components/ui/QuickFomoAdjustModal';
-import { PackageManagerSection } from '../components/ui/PackageManagerSection';
-import type { ProductPackageVariant } from '../../types/game';
 import { groupStoreProductsByGame, getProductPackages } from '../../utils/productPackageUtils';
 import { adminDataService } from '../services/adminDataService';
 import { marketingService } from '../../services/marketingService';
@@ -574,8 +570,8 @@ export const CodeInventoryModule: React.FC<CodeInventoryModuleProps> = ({ onShow
       product_images: finalImages.length > 0 ? finalImages : (coverImg ? [coverImg] : []),
       is_active: productForm.is_active,
       sale_mode: isEscalating ? 'escalating' : 'normal',
-      escalating_base_price: isEscalating ? escalatingBase : null,
-      escalating_step: isEscalating ? escalatingStep : null,
+      escalating_base_price: isEscalating ? escalatingBase : undefined,
+      escalating_step: isEscalating ? escalatingStep : undefined,
       escalating_max_price: isEscalating ? escalatingMax : null,
       first_purchase_enabled: firstPurchaseEnabled,
       first_purchase_price: firstPurchasePrice,

@@ -331,7 +331,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           { status: 400, headers: CORS_HEADERS }
         );
       }
-      const nowIso = new Date().toISOString();
       const adminActor = `ADMIN:${adminCheck.adminName || adminCheck.adminId || 'Admin'}`;
       let deletedCount = 0;
       const skippedIds: string[] = [];

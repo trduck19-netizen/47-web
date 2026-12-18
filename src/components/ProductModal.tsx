@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Star, ShieldCheck, Truck, RotateCcw, Check, ShoppingBag, Zap } from 'lucide-react';
+import { X, Star, ShieldCheck, Truck, Check, ShoppingBag } from 'lucide-react';
 import type { UniversalProduct, ProductVariant } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 

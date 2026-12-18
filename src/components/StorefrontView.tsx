@@ -1,10 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { 
   Sparkles, Flame, Clock, Tag, ShieldCheck, 
-  Truck, ArrowRight, Zap, Filter 
+  Truck, Filter 
 } from 'lucide-react';
 import type { UniversalProduct } from '../types';
-import { INDUSTRY_CONFIGS } from '../data/industryPresets';
+import { INDUSTRY_PRESETS } from '../data/industryPresets';
 import { UNIVERSAL_PRODUCTS } from '../data/universalProducts';
 import { ProductCard } from './ProductCard';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,7 +27,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const { t, formatNumber } = useLanguage();
   const [selectedSubCategory, setSelectedSubCategory] = useState<string>('all');
 
-  const industryConfig = INDUSTRY_CONFIGS[currentIndustry] || INDUSTRY_CONFIGS['fashion'];
+  const industryConfig = INDUSTRY_PRESETS[currentIndustry] || INDUSTRY_PRESETS['universal'] || Object.values(INDUSTRY_PRESETS)[0];
 
   // Filtered products
   const filteredProducts = useMemo(() => {
@@ -74,11 +74,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-              {industryConfig.bannerTitle}
+              {industryConfig.defaultShopName}
             </h1>
 
             <p className="text-orange-100 text-xs sm:text-sm leading-relaxed">
-              {industryConfig.bannerSubtitle}
+              {industryConfig.defaultSlogan}
             </p>
 
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2 text-xs">
@@ -99,7 +99,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
           {/* Quick industry buttons cards */}
           <div className="grid grid-cols-2 gap-2.5 w-full md:w-auto shrink-0">
-            {Object.values(INDUSTRY_CONFIGS).map((ind) => (
+            {Object.values(INDUSTRY_PRESETS).map((ind) => (
               <button
                 key={ind.id}
                 onClick={() => {

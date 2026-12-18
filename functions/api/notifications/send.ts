@@ -75,7 +75,7 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     if (type === 'BROADCAST') {
       const recentBroadcast = await env.DB.prepare(
         "SELECT created_at FROM email_notification_logs WHERE type = 'BROADCAST' AND created_at >= datetime('now', '-60 seconds') LIMIT 1"
-      ).first<any>().catch(() => null);
+      ).first().catch(() => null);
       if (recentBroadcast) {
         return new Response(
           JSON.stringify({ success: false, message: 'A broadcast email campaign was just sent. Please wait 60 seconds before sending another.' }),

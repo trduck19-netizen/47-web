@@ -4,7 +4,7 @@ export type MissionRewardType = 'CODE' | 'WALLET_BALANCE' | 'WALLET' | 'WALLET_C
 
 export type MissionReviewMode = 'MANUAL' | 'AI_AUTO' | 'AI_ASSISTED';
 
-export type MissionStatus = 'ACTIVE' | 'PAUSED' | 'ENDED' | 'DRAFT';
+export type MissionStatus = 'ACTIVE' | 'PAUSED' | 'ENDED' | 'DRAFT' | 'CLOSED';
 
 export type MissionRecurrenceType = 'ONCE' | 'DAILY' | 'WEEKLY';
 

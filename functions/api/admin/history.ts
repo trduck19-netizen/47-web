@@ -4,7 +4,7 @@
  */
 
 import { listDeletedRecords, restoreSoftDeletedRecord, recordSoftDelete, getActiveTombstonesMap, SoftDeleteRecordType } from '../../services/soft_delete_service';
-import { verifyToken, authenticateAdmin } from '../../services/auth_service';
+import { authenticateAdmin } from '../../services/auth_service';
 import { computeSha256, hasScope } from '../../services/mission_service';
 import { getSettingD1 } from '../../services/d1_service';
 

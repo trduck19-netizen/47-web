@@ -162,7 +162,12 @@ async function syncPublicStoreState(env: Env, context: any): Promise<void> {
     invalidateSettingMemoryCache('wcg_master_state_v4');
 
     // Purge Edge Cache on Cloudflare CDN
-    invalidateCatalogEdgeCache(context, env, 'https://universal-mall-shop.pages.dev/api/sync');
+    invalidateCatalogEdgeCache(
+      context,
+      new Request('https://universal-mall-shop.pages.dev/api/sync'),
+      env,
+      ['https://universal-mall-shop.pages.dev/api/sync']
+    );
   } catch {}
 }
 

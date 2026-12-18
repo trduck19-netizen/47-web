@@ -1,6 +1,6 @@
 import { ensureSchemaUpgrades } from '../../services/d1_service';
 import { verifyTurnstileRequest, isTurnstileCheckEnabled } from '../../services/turnstile_service';
-import { createSignedToken, getSigningSecret, computeHash, hashPasswordPBKDF2 } from '../../services/auth_service';
+import { createSignedToken, getSigningSecret, hashPasswordPBKDF2 } from '../../services/auth_service';
 import { provisionDefaultSellerForNewMember } from '../../services/seller_lifecycle_service';
 
 interface Env {

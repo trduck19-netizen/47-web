@@ -80,6 +80,7 @@ export interface GameAdminRecord {
   release_date: string;
   status: 'ACTIVE' | 'HOT' | 'INACTIVE' | 'PENDING' | 'HIDDEN' | 'UNPUBLISHED' | 'DELETED' | string;
   is_active?: boolean;
+  is_hot?: boolean;
   redeem_url?: string;
   codes_count?: number;
   active_codes_count?: number;
@@ -263,6 +264,8 @@ export interface SePayWebhookLog {
   accountNumber: string;
   status: 'SUCCESS' | 'FAILED';
   errorMessage?: string;
+  note?: string;
+  orderId?: string;
   processedAt: string;
 }
 

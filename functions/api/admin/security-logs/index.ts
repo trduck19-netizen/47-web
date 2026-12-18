@@ -176,7 +176,16 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    const body = await request.json<any>().catch(() => ({}));
+    const body = (await request.json().catch(() => ({}))) as {
+      action?: unknown;
+      actor_name?: unknown;
+      actor_email?: unknown;
+      target_id?: unknown;
+      target_user?: unknown;
+      ip_address?: unknown;
+      severity?: unknown;
+      details?: unknown;
+    };
     if (!body.action) {
       return new Response(
         JSON.stringify({ success: false, message: 'Missing action field.' }),
@@ -185,8 +194,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     }
 
     const id = `sec_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
-    const actorName = String(body.actor_name || (authCheck.keyRecord as any)?.name || 'Remote Agent').trim();
-    const actorEmail = String(body.actor_email || (authCheck.keyRecord as any)?.actor_email || 'admin@codegame.shop').trim();
+    const actorName = String(body.actor_name || authCheck.adminName || 'Remote Agent').trim();
+    const actorEmail = String(body.actor_email || authCheck.adminId || 'admin@codegame.shop').trim();
     const action = String(body.action).trim().toUpperCase();
     const targetId = body.target_id ? String(body.target_id).trim() : null;
     const targetUser = body.target_user ? String(body.target_user).trim() : null;

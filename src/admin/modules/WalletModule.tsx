@@ -10,21 +10,18 @@ import {
   Search,
   X,
   User,
-  Wallet,
   AlertCircle,
   AlertTriangle,
-  Check,
 } from 'lucide-react';
 import { DataTable, Column } from '../components/ui/DataTable';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { StatCard } from '../components/ui/StatCard';
 import { FormModal } from '../components/ui/FormModal';
-import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { Step2VerificationModal } from '../components/ui/Step2VerificationModal';
 import { RecentBalanceChangesWidget } from '../components/RecentBalanceChangesWidget';
 import { adminDataService } from '../services/adminDataService';
 import { WalletTransaction, MemberRecord } from '../types/adminTypes';
-import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch, normalizeVietnamese } from '../../utils/textUtils';
+import { formatCore, formatFullDateTime, formatTimeAgo, smartVietnameseMatch } from '../../utils/textUtils';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 

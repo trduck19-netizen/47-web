@@ -141,31 +141,32 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const clientIp = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '127.0.0.1';
 
     // 1 & 2 & 3. Fetch User Orders, Transactions and Giveaway Claims in parallel with strict timeout + graceful fallback
-    const emptyRows: { results: any[] } = { results: [] };
+    type RowsResult = { results?: Record<string, unknown>[] };
+    const emptyRows: RowsResult = { results: [] };
     const [d1OrdersRes, d1TxRes, d1ClaimsRes] = await Promise.all([
-      withD1Timeout<{ results: any[] }>(
+      withD1Timeout<RowsResult>(
         env.DB.prepare(`
           SELECT id, product_id, product_title, quantity, unit_price, total_amount, delivered_codes, status, created_at
           FROM orders
           WHERE member_id = ? OR buyer_email = ?
           ORDER BY created_at DESC LIMIT 50
-        `).bind(member.id, member.email || '').all<any>().catch(() => emptyRows),
+        `).bind(member.id, member.email || '').all<Record<string, unknown>>().catch(() => emptyRows),
         4000,
         emptyRows
       ),
       canViewWalletHistory
-        ? withD1Timeout<{ results: any[] }>(
+        ? withD1Timeout<RowsResult>(
             env.DB.prepare(`
               SELECT id, type, amount, balance_before, balance_after, description, status, created_at
               FROM wallet_transactions
               WHERE member_id = ? OR member_email = ?
               ORDER BY replace(created_at, ' ', 'T') DESC, id DESC LIMIT 50
-            `).bind(member.id, member.email || '').all<any>().catch(() => emptyRows),
+            `).bind(member.id, member.email || '').all<Record<string, unknown>>().catch(() => emptyRows),
             4000,
             emptyRows
           )
         : Promise.resolve(emptyRows),
-      withD1Timeout<{ results: any[] }>(
+      withD1Timeout<RowsResult>(
         env.DB.prepare(`
           SELECT
             cl.id,
@@ -182,7 +183,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
           WHERE cl.member_id = ?
           ORDER BY cl.claimed_at DESC
           LIMIT 100
-        `).bind(member.id).all<any>().catch(() => emptyRows),
+        `).bind(member.id).all<Record<string, unknown>>().catch(() => emptyRows),
         4000,
         emptyRows
       ),

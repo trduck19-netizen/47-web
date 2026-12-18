@@ -23,7 +23,6 @@ import {
   Search,
   RefreshCw,
   SlidersHorizontal,
-  Bell,
   BellOff,
   Check,
   Gauge,
@@ -59,7 +58,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import type { StoreProduct, UtilityProduct, GiveawayCampaign } from '../../types/game';
 
 interface MarketingModuleProps {
-  onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
+  onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast }) => {
@@ -1127,7 +1126,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                             }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
-                                if (e.isComposing || e.keyCode === 229) return;
+                                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                                 e.preventDefault();
                                 handleAddDepositPreset(customDepositInput);
                               }

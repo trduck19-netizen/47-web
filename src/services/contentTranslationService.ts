@@ -242,7 +242,6 @@ const INITIAL_CONTENT_TRANSLATIONS: ContentTranslationRecord[] = [
 
 class ContentTranslationService {
   private translations: ContentTranslationRecord[] = [];
-  private isLoaded: boolean = false;
 
   constructor() {
     this.init();
@@ -264,7 +263,6 @@ class ContentTranslationService {
               }
             }
             this.translations = merged;
-            this.isLoaded = true;
             return;
           }
         }
@@ -274,7 +272,6 @@ class ContentTranslationService {
     // Initialize from seed translations
     this.translations = [...INITIAL_CONTENT_TRANSLATIONS];
     this.saveLocal();
-    this.isLoaded = true;
   }
 
   private saveLocal() {

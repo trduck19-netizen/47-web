@@ -65,16 +65,6 @@ function isValidApiKey(str?: string | null): boolean {
   return true;
 }
 
-async function readSystemSettingJson(db: D1Database, key: string): Promise<any> {
-  try {
-    const row = await db.prepare('SELECT value FROM system_settings WHERE key = ? LIMIT 1').bind(key).first<any>();
-    if (row?.value) {
-      return typeof row.value === 'string' ? JSON.parse(row.value) : row.value;
-    }
-  } catch {}
-  return null;
-}
-
 /**
  * GET /api/admin/automation/status
  * Retrieve overall health and configuration status of the 6 core integration channels

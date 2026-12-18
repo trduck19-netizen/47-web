@@ -121,7 +121,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
 
     await ensureSchemaUpgrades(env.DB);
 
-    const body = await request.json<any>().catch(() => ({}));
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 
     // Read current settings
     const row = await env.DB.prepare(
@@ -170,8 +170,8 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
       VALUES (?, ?, ?, 'SYSTEM_SETTINGS_UPDATE', 'system_settings', 'WARN', ?, ?)
     `).bind(
       `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      (authCheck.keyRecord as any)?.name || 'Admin API',
-      (authCheck.keyRecord as any)?.actor_email || 'admin@codegame.shop',
+      authCheck.adminName || 'Admin API',
+      authCheck.adminId || 'admin@codegame.shop',
       JSON.stringify({
         maintenance_mode: updated.maintenance_mode,
         deposit_bonus_percent: updated.deposit_bonus_percent,

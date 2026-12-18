@@ -8,11 +8,9 @@ import {
   Trash2,
   CheckCircle2,
   XCircle,
-  Clock,
   ExternalLink,
   Gift,
   Wallet,
-  Bot,
   Key,
   FileText,
   AlertTriangle,
@@ -21,9 +19,6 @@ import {
   Check,
   Copy,
   Zap,
-  Shield,
-  Layers,
-  HelpCircle,
   Eye,
   EyeOff,
   Users,
@@ -79,7 +74,6 @@ export const MissionsModule: React.FC = () => {
   const [aiKeys, setAiKeys] = useState<MissionAiApiKey[]>([]);
   const [newKeyName, setNewKeyName] = useState<string>('');
   const [newKeyScope, setNewKeyScope] = useState<'FULL' | 'REVIEW_ONLY'>('FULL');
-  const [copiedEndpoint, setCopiedEndpoint] = useState<string | null>(null);
   const [generatedRawKey, setGeneratedRawKey] = useState<string | null>(null);
   const [auditLogs, setAuditLogs] = useState<MissionAuditLog[]>([]);
   const [isCopiedKey, setIsCopiedKey] = useState(false);

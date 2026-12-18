@@ -11,7 +11,6 @@ import {
   Search,
   Upload,
   X,
-  Power,
   PowerOff,
   Play,
   CheckCircle2,
@@ -22,7 +21,6 @@ import {
   EyeOff,
   Clock,
   Users,
-  Bell,
   MessageSquare,
   ExternalLink,
   Dices,
@@ -37,13 +35,8 @@ import {
   Code2,
   Terminal,
   Shield,
-  CheckCheck,
-  Layers,
-  Lock,
   AlertCircle,
-  Server,
   CheckSquare,
-  Square,
 } from 'lucide-react';
 import { LuckyWheelAdminManager } from '../components/LuckyWheelAdminManager';
 import { FormModal } from '../components/ui/FormModal';
@@ -723,8 +716,8 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         custom_banner_link: formData.custom_banner_link ? formData.custom_banner_link.trim() : '',
         show_claimed_count: formData.show_claimed_count,
         virtual_claimed_offset: Number(formData.virtual_claimed_offset) || 0,
-        start_time: formData.start_time ? formData.start_time : null,
-        end_time: formData.end_time ? formData.end_time : null,
+        start_time: formData.start_time || '',
+        end_time: formData.end_time || '',
         created_at: editingItem?.created_at || (editingItem as any)?.createdAt || new Date().toISOString(),
         is_active: formData.is_active,
         packages: formData.packages || editingItem?.packages || [],
@@ -888,7 +881,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
     if (!gw || !Array.isArray(gw.codes_pool) || gw.codes_pool.length === 0) return;
     setIsSavingPool(true);
     try {
-      const res = await fetch('/api/giveaways/manage', {
+      await fetch('/api/giveaways/manage', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...getAdminHeaders() },
         body: JSON.stringify({
@@ -2709,7 +2702,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                           <Calendar className="w-2.5 h-2.5 shrink-0 text-slate-400" />
                           <span>{t('admOpsAExt.pc_expiryPrefix')} <strong className="text-slate-700 dark:text-slate-300">{gw.end_time ? (gw.end_time.includes('T') ? gw.end_time.substring(0, 10) : gw.end_time) : t('admOpsAExt.pc_untilOutOfStock')}</strong></span>
                         </div>
-                        {Boolean(gw.global_cooldown_seconds && gw.global_cooldown_seconds > 0) && (
+                        {typeof gw.global_cooldown_seconds === 'number' && gw.global_cooldown_seconds > 0 && (
                           <div className="flex items-center gap-1 text-[10px] text-purple-600 dark:text-purple-400 font-semibold pt-0.5">
                             <Clock className="w-2.5 h-2.5 shrink-0" />
                             <span>

@@ -1,6 +1,5 @@
 import { verifyAdminAuth } from '../../../../services/mission_service';
 import { ensureMarketplaceSchema, logAdminAudit } from '../../../../services/d1_service';
-import { recordLedgerTransaction } from '../../../../services/marketplace_service';
 
 interface Env {
   DB: D1Database;

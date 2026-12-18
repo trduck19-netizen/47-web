@@ -60,7 +60,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     // Build scope filter conditions
     let whereClause = '';
-    const bindings: any[] = [];
 
     if (scopeParam === 'first-purchase') {
       whereClause = "WHERE action LIKE '%FIRST_PURCHASE%'";

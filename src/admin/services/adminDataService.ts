@@ -975,7 +975,7 @@ class AdminDataService {
     return headers;
   }
 
-  private async syncToCloudflareKV(key: string, data: any) {
+  public async syncToCloudflareKV(key: string, data: unknown) {
     if (!this.hasActiveAdminCredentials()) return;
     const endpoints = ['/api/sync'];
 

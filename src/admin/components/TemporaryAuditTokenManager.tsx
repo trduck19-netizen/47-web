@@ -1,14 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   KeyRound,
-  ShieldCheck,
   Clock,
   Copy,
   Check,
   RefreshCw,
   Trash2,
   Terminal,
-  AlertTriangle,
   Eye,
   EyeOff,
   Sparkles,

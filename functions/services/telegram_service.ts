@@ -17,6 +17,7 @@ export interface TelegramConfig {
 export interface NotifyCodeItem {
   code: string;
   rewards?: string;
+  expiry?: string;
 }
 
 export interface NotifyPayload {

@@ -67,7 +67,9 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     
     let subscribedGames: string[] = [];
     if (Array.isArray(body.subscribedGames)) {
-      subscribedGames = Array.from(new Set(body.subscribedGames.map(String).map((s) => s.trim()))).filter(Boolean);
+      subscribedGames = Array.from(
+        new Set(body.subscribedGames.map((item: unknown) => String(item).trim()).filter(Boolean))
+      );
     }
 
     const nowIso = new Date().toISOString();

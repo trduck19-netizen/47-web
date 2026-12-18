@@ -129,6 +129,7 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
     eligible: boolean;
     offer_price: number;
     discount_amount: number;
+    max_original_price?: number;
     escalating?: any;
   } | null>(() => {
     const targetId = selectedPackage?.id || liveProduct?.id;
@@ -706,9 +707,6 @@ export const ProductCheckoutModal: React.FC<ProductCheckoutModalProps> = ({
       ? (Number(selectedPackage.price) + Number(selectedPackage.discountAmount || 0))
       : (selectedPackage?.price ?? liveProduct?.current_price ?? 0)
   );
-  const effectiveOriginalPrice = (typeof selectedPackage?.original_price === 'number' && selectedPackage.original_price > 0)
-    ? selectedPackage.original_price
-    : (selectedPackage?.price ?? liveProduct?.original_price ?? 0);
   const effectiveTitle = selectedPackage && selectedPackage.name && selectedPackage.name !== liveProduct?.title
     ? `${liveProduct?.title || ''} - ${selectedPackage.name}`
     : (liveProduct?.title || '');

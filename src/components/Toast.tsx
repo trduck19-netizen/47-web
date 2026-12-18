@@ -96,7 +96,7 @@ export const ToastContainer: React.FC<ToastProps> = ({
   const { t } = useLanguage();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const supportsPopover =
-    typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
+    typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
 
   // Take at most maxVisible latest toasts to prevent flooding
   const visibleToasts = toasts.slice(-maxVisible);

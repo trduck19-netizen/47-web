@@ -173,7 +173,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     const rewards = String(body.rewards || '').trim();
     const expiresAt = body.expires_at || body.expiresAt || null;
     const status = String(body.status || 'active').toLowerCase().trim();
-    const isHot = body.is_hot === true || body.isHot === true ? 1 : 0;
 
     if (!code || !gameSlug) {
       return new Response(

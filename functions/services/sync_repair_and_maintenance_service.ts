@@ -19,7 +19,15 @@ export interface SyncPostActionContext {
   env: { DB?: D1Database; [k: string]: any };
   request: Request;
   body: any;
-  authResult: { authorized: boolean; actor: string; method: string; scopes: string[]; isSuperAdmin?: boolean };
+  authResult: {
+    authorized: boolean;
+    status?: 200 | 401 | 403 | 500;
+    error?: string;
+    actor?: string;
+    method?: string;
+    scopes?: string[];
+    isSuperAdmin?: boolean;
+  };
   authorized: boolean;
   timestamp: string;
   CORS_HEADERS: Record<string, string>;

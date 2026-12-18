@@ -14,22 +14,17 @@ import {
   Dices,
   Copy,
   Check,
-  Share2,
-  ExternalLink,
   Coins,
-  ChevronRight,
   Flame,
   Award,
   Zap,
   CheckCircle2,
   Lock,
-  ArrowRight,
-  ShieldCheck,
   Percent,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { growthService, DEFAULT_WHEEL_SLICES } from '../services/growthService';
-import { formatCore, formatVnd } from '../utils/textUtils';
+import { formatCore } from '../utils/textUtils';
 import type { UserProfile } from '../types/game';
 import type { WheelSlice } from '../types/growth';
 import { useModalEscape } from '../hooks/useModalEscape';
@@ -182,7 +177,6 @@ export const GrowthCenterModal: React.FC<GrowthCenterModalProps> = ({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const currentUserId = currentUser?.id || 'guest_user';
   const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://universal-mall-shop.pages.dev';
   const referralCode = growthData.referralCode;
   const referralLink = `${siteUrl}?ref=${referralCode}`;

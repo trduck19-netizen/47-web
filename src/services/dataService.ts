@@ -13,7 +13,6 @@ import type {
   StoreCategory,
   UpcomingGame,
   ProductCategoriesConfig,
-  ProductCategoryItem,
   TenantLeadRecord,
   ClaimedCodeRecord,
 } from '../types/game';
@@ -21,10 +20,10 @@ import { setActiveBrandIdentity, getActiveBrandIdentity } from '../utils/brandRu
 import { isSellerPortalPathname } from '../components/seller/sellerPortalTheme';
 import { syncLitePollerGate, balancePollerGate } from '../utils/pollerBackoff';
 import { broadcastCrossTabEvent } from '../utils/crossTabSync';
-import { getDefaultCategoriesConfig, INDUSTRY_PRESETS } from '../data/industryPresets';
+import { getDefaultCategoriesConfig } from '../data/industryPresets';
 import { getIndustryPresetProducts, INDUSTRY_PRESET_PRODUCTS } from '../data/industryPresetProducts';
 import { smartVietnameseMatch, calculateGameSearchScore, matchGameSearch } from '../utils/textUtils';
-import { isCodeExpired, parseExpirationDate } from '../utils/codeUtils';
+import { isCodeExpired } from '../utils/codeUtils';
 import { resolveProductCoverImage, safeGameIconUrl, sanitizeImageUrl } from '../utils/safeImageUrl';
 
 import { DEFAULT_STORE_PRODUCTS, DEFAULT_UTILITY_PRODUCTS, DEFAULT_GIVEAWAYS } from '../data/seedData';
@@ -2032,12 +2031,14 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
 
     // Return giveaways with formatted attributes and prioritized in-stock first
     return list.map((gw) => {
+      const rawActive: unknown = gw.is_active;
+      const rawIsActiveCamel: unknown = gw.isActive;
       const active = !(
-        gw.is_active === false ||
-        gw.is_active === 0 ||
-        gw.is_active === '0' ||
-        (gw as any).isActive === false ||
-        (gw as any).isActive === 0 ||
+        rawActive === false ||
+        rawActive === 0 ||
+        rawActive === '0' ||
+        rawIsActiveCamel === false ||
+        rawIsActiveCamel === 0 ||
         gw.status === 'PAUSED' ||
         gw.status === 'CLOSED' ||
         gw.status === 'ENDED'
@@ -2118,6 +2119,9 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     alreadyClaimed?: boolean;
     isAdminBypass?: boolean;
     isNewCode?: boolean;
+    userClaimsCount?: number;
+    last_global_claim_at?: string;
+    last_claimer_name?: string;
   }> {
     const giveaways = this.getGiveaways();
     const campaign = giveaways.find((c) => c.id === campaignId);
@@ -2437,6 +2441,41 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
     };
     this.saveCurrentUser(guestUser);
     return guestUser;
+  }
+
+  saveClaimedCode(entry: {
+    campaignId: string;
+    campaignTitle?: string;
+    gameName: string;
+    gameSlug: string;
+    gameIconUrl?: string;
+    code: string;
+    rewards: string;
+    claimedAt?: string;
+    isUsed?: boolean;
+  }): ClaimedCodeRecord {
+    const record: ClaimedCodeRecord = {
+      id: `claimed_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      campaign_id: entry.campaignId,
+      game_name: entry.gameName || entry.campaignTitle || 'Universal Mall',
+      game_slug: entry.gameSlug || 'universal-mall',
+      ...(entry.gameIconUrl ? { game_icon_url: entry.gameIconUrl } : {}),
+      code_value: entry.code,
+      rewards: entry.rewards,
+      claimed_at: entry.claimedAt || new Date().toISOString(),
+    };
+    try {
+      const existing = this.getClaimedCodes();
+      const duplicate = existing.some(
+        (item) => item.campaign_id === record.campaign_id && item.code_value === record.code_value
+      );
+      if (!duplicate) {
+        const updated = [record, ...existing];
+        localStorage.setItem(this.CLAIMED_CODES_KEY, JSON.stringify(updated));
+        this.notifyListeners();
+      }
+    } catch {}
+    return record;
   }
 
   getClaimedCodes(): ClaimedCodeRecord[] {
@@ -2825,6 +2864,7 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
       estimatedDelivery?: string;
       voucherCode?: string;
       voucherDiscount?: number;
+      productFallback?: StoreProduct;
     }
   ): Promise<{ success: boolean; order?: OrderRecord; message?: string; newBalance?: number; remainingBalance?: number; code?: string; old_price?: number; new_price?: number }> {
     const products = this.getStoreProducts();
@@ -2838,8 +2878,8 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         }
       }
     }
-    if (!prod && (options as any)?.productFallback) {
-      prod = (options as any).productFallback;
+    if (!prod && options?.productFallback) {
+      prod = options.productFallback;
     }
     if (!prod) return { success: false, message: 'Product does not exist.' };
 

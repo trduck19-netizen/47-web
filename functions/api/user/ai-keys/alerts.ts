@@ -1,5 +1,5 @@
 import { authenticateCaller } from '../../../services/auth_service';
-import { UserAiSecurityAlertRecord, extractUserAiKeyFromRequest } from '../../../services/user_ai_api_service';
+import { extractUserAiKeyFromRequest } from '../../../services/user_ai_api_service';
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  Plus, Search, Edit2, Trash2, Tag, Truck, Zap, Star,
+  Plus, Search, Edit2, Trash2, Truck, Zap,
   RefreshCw, AlertCircle, CheckCircle2, X, Package, Image as ImageIcon,
-  DollarSign, Layers, Check, ShoppingBag, Eye,
+  Check,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useModalEscape } from '../../hooks/useModalEscape';

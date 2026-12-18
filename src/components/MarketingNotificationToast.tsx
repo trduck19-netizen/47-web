@@ -343,7 +343,6 @@ export const MarketingNotificationToast: React.FC<MarketingNotificationToastProp
       const slotStartMs = dayStartMs + currentSlotIndex * slotDurationMs;
       const slotEndMs = slotStartMs + slotDurationMs;
       const slotFireTimeMs = slotStartMs + 1500; // 1.5s mark within the slot
-      const slotHideTimeMs = slotFireTimeMs + displayDurationMs; // 5.5s mark (4s duration)
 
       // Case A: This slot was ALREADY DISPLAYED on this browser
       if (lastDisplayedSlotRef.current === currentSlotIndex) {

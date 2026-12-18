@@ -31,6 +31,7 @@
 | **`PLAN-09`** | **Full-Repository 9-Layer Code Audit & Remediation (Autonomous Cloud Execution + Super-Union)** | `[x] COMPLETED (7d041f36)` | Completed all 4 Cloud phases + zero-loss super-union (`42436a1d` Wave A, `0b5cb583` Wave B, `c0a5c9e5` merge, `63b5a732` TS `524 -> 502`, `7d041f36` live via CI Run `50185358317`, `132/132` suites / `18/18` unified Suite `#132`, `0` prod CVEs, `7/7` WebP live QA, report `docs/report_plan09_full_9layer_audit_17_12.md`) | `45-75 mins` *(4 Phases)* |
 | **`PLAN-10`** | **Dedicated 6-Language Guide Subdomain (`guide-universal-mall.pages.dev`, 22 Guides) & AI Quick-Execute Hub (`/ai`)** | `[x] COMPLETED (110a016c)` | Shipped in `110a016c` (`$0 Free` 3rd Pages site auto-created & deployed via CI Run `50229891660`, `133/133` suites incl. Suite `#133`, `144`-URL sitemap, `6` AI endpoints, `6/6` WebP live QA, report `docs/report_plan10_guide_subdomain_6lang_ai_18_12.md`) | `45-75 mins` *(4 Waves)* |
 | **`PLAN-11`** | **Full 3-Portal MCP/API Coverage (`22` Buyer / `22` Seller / `12` Admin Tools), Shared Resources, A2A Card, 7 WebMCP Tools & Granular Scope Toggles** | `[x] COMPLETED (1df9fbda)` | Shipped in `2e670c2c` -> `cbfa7056` -> `57d3ada7` -> `f169f429` -> `95dde1ed` -> `1df9fbda` (`$0 Free`, `0` new D1 migrations [`115/115`], `134/134` suites incl. Suite `#134`, `14/14` clean-worktree gates, Build-Once 3-origin deploy, `12/12` WebP Visual QA PASS, report `docs/report_plan11_full_3portal_mcp_and_toggles_18_12.md`) | `45-75 mins` *(4 Lanes)* |
+| **`PLAN-12`** | **Complete TypeScript Debt Zero Closure (`338 -> 0` Across `992` Files, `0` Cheats, `tsc-baseline.json = 0`) & Hidden Runtime Bug Remediation** | `[x] COMPLETED` | Executed on top of `1d3752db` (`0` new D1 migrations [`115/115`], `$0 Free`, Google OAuth kept OFF, `338 -> 0` TS errors across `87 -> 0` files with `0` cheats, `scripts/tsc-baseline.json` locked at `0`, `136/136` suites PASS, report `docs/report_ts_debt_zero_closure_18_12.md`) | `20-35 mins` *(6 Steps)* |
 
 ---
 
@@ -190,7 +191,16 @@
 
 ---
 
-## 10. Previously Completed Major Roadmaps (Quick Reference)
+## 10. Details for `PLAN-12`: TypeScript Debt Zero Closure (`338 -> 0`) & Hidden Runtime Bug Fixes (`[x] COMPLETED`)
+- **Objective:** Drive remaining TypeScript debt from `338` errors (`87` files on `1d3752db`) down to **`0`** across the full repository (`992` files) without disabling checks or introducing `@ts-ignore`/`@ts-expect-error`/new `: any`/`as any`/`as unknown as`, while fixing every real hidden bug exposed during type resolution and keeping Google OAuth OFF and `PLAN-03` paused.
+- **Delivered Scope (`0` new D1 migrations [`115/115`], `0` new npm packages, `$0 Free`):**
+  1. **Zero Errors & Baseline Lock:** `tsc --noEmit` exited `0` (`0` errors across `992` files / `665,865` lines) and `scripts/tsc-baseline.json` ratcheted to `"maxTotalErrors": 0, "filesWithDebtCount": 0, "byFile": {}`.
+  2. **Hidden Runtime Bugs Fixed:** Fixed positional `invalidateCatalogEdgeCache` args (`functions/api/store/manage.ts`), `logAdminAudit` `actorName`/`adminId`/`adminName` keys across admin/store APIs, missing `dataService.saveClaimedCode()` for Lucky Wheel drops, `TelegramHomeBanner`/`TelegramView` `authService.getToken()` & `dataService.getCurrentUser()` auth lookups, `FloatingNotificationModule` Event Spotlight entity field mappings, ES2020 `Object.prototype.hasOwnProperty` in `Toast.tsx`, `StorefrontView.tsx` `INDUSTRY_PRESETS`, and admin modal/card props (`maxWidth`, `variant`, `subtext`, `color="sky"`).
+  3. **Full Verification:** `136/136` regression suites PASS (`failed = 0`), `check:i18n = 0/0`, `check:locale-parity = 0`, `check:no-vietnamese = 0`, `check:legal-neutrality = 0`, `check:hooks = 0`, `check:rule10 = 0`, `check:f12-en = PASS (210/210)`, and Lean Guard build PASS (`AdminApp = 224.12 KiB`, `dist/_worker.js = 6.37 MiB`).
+
+---
+
+## 11. Previously Completed Major Roadmaps (Quick Reference)
 - **Master Plan Phases `0 -> 8` (`Migrations 0093..0110`)**: `100%` completed & live.
 - **Consolidated 3-Wave `$0` Roadmap (`Phases 9, 10A, 10B`, `Migration 0111`, `Suites #115–#117`)**: `100%` completed & live.
 - **5-Wave 106-Bug Sitewide Remediation Plan `$0` (`Migration 0112`, `Suites #118–#122`, TS `686 < 700`)**: `100%` completed & live (`docs/bao_cao_sua_106_loi_5_dot_16_12.md`).

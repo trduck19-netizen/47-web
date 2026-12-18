@@ -8,12 +8,10 @@ import {
   CheckCircle2,
   AlertTriangle,
   ShieldAlert,
-  ArrowRight,
   Package,
   Sparkles,
   ShoppingBag,
   Gift,
-  Clock,
   History,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -88,7 +86,6 @@ export const VirtualLayerAnalytics: React.FC = () => {
 
   const [products, setProducts] = useState<Product3ColItem[]>([]);
   const [giveaways, setGiveaways] = useState<Giveaway3ColItem[]>([]);
-  const [masterCopy, setMasterCopy] = useState({ real_clicks: 0, virtual_copy: 0, total_display: 0 });
   const [d1Quota, setD1Quota] = useState<D1QuotaInfo | null>(null);
   const [paginatedEvents, setPaginatedEvents] = useState<PaginatedEventsData>({
     events: [],
@@ -122,7 +119,6 @@ export const VirtualLayerAnalytics: React.FC = () => {
       if (data && data.success) {
         setProducts(data.products || []);
         setGiveaways(data.giveaways || []);
-        if (data.master_copy) setMasterCopy(data.master_copy);
         if (data.d1_quota) setD1Quota(data.d1_quota);
         if (data.paginated_events) setPaginatedEvents(data.paginated_events);
       } else {

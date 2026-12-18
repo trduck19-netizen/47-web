@@ -141,7 +141,7 @@ async function fetchSafeExternalImage(
 
 // Compute SHA-256 hash using native WebCrypto on Cloudflare Workers
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const hashBuffer = await crypto.subtle.digest('SHA-256', bytes);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', bytes.slice().buffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -359,7 +359,7 @@ async function compressWithTinyPng(
         Authorization: authHeader,
         'User-Agent': 'UniversalMall-ImageOptimizer/1.0',
       },
-      body: bytes,
+      body: bytes.slice().buffer,
       signal: AbortSignal.timeout(8000),
     });
 

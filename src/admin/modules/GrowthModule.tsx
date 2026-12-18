@@ -8,15 +8,8 @@ import {
   Calendar,
   Trophy,
   Save,
-  CheckCircle2,
   RefreshCw,
-  Sparkles,
   Percent,
-  Coins,
-  ShieldCheck,
-  Plus,
-  Trash2,
-  AlertTriangle,
 } from 'lucide-react';
 import { StatCard } from '../components/ui/StatCard';
 import { growthService, DEFAULT_GROWTH_CONFIG } from '../../services/growthService';

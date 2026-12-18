@@ -79,8 +79,6 @@ export function stringHash(str: string): number {
 }
 
 const ONE_HOUR_MS = 3600000;
-// Baseline anchor: 2026-01-01T00:00:00Z
-const ANCHOR_MS = 1767225600000;
 
 /**
  * Deterministic Live Copy Counter calculation (Reset to 0 at 00:00:00 UTC+7 daily)
@@ -130,8 +128,8 @@ export function calculateDeterministicCopyCount(timestampMs: number, realClicks:
  * once stock hits real inventory (bonus drops to 0), automatically trigger the configured virtual restock.
  */
 export function calculateDeterministicVirtualBonus(
-  id: string,
-  timestampMs: number,
+  _id: string,
+  _timestampMs: number,
   baseBonus: number = 25,
   threshold: number = 1,
   restockAmount: number = 20,
@@ -156,9 +154,9 @@ export function calculateDeterministicVirtualBonus(
  * CRITICAL BUSINESS RULE: Out of real stock = Out of displayed stock (realStock <= 0 => 0)
  */
 export function calculateDeterministicStock(
-  productId: string,
+  _productId: string,
   realStock: number,
-  timestampMs: number,
+  _timestampMs: number,
   virtualBonusConfig: number = 20,
   threshold: number = 1,
   restockAmount: number = 20,
@@ -188,14 +186,13 @@ export function calculateDeterministicStock(
  */
 export function calculateHourlyGrowth(
   id: string,
-  createdAt?: string,
+  _createdAt?: string,
   timestampMs: number = Date.now(),
   priority: string = 'normal',
   customConfig?: { enabled?: boolean; mode?: string; intervalMinutes?: number; incrementStep?: number; maxCatchUpUnits?: number },
   anchorTime?: string
 ): number {
   if (!id || priority === 'off') return 0;
-  const defaultAnchor = timestampMs;
 
   let parsedAnchorMs: number | null = null;
   if (anchorTime) {
@@ -240,7 +237,7 @@ export function calculateInHourProgression(
   id: string,
   timestampMs: number = Date.now(),
   priority: string = 'normal',
-  createdAt?: string,
+  _createdAt?: string,
   anchorTime?: string
 ): number {
   if (!id || priority === 'off') return 0;
@@ -297,7 +294,7 @@ export function calculateDeterministicSold(
   customConfig?: { enabled?: boolean; mode?: string; intervalMinutes?: number; incrementStep?: number; maxCatchUpUnits?: number; outOfStockEnabled?: boolean; outOfStockMaxUnits?: number },
   realStock?: number,
   anchorTime?: string,
-  virtualBonusStock?: number
+  _virtualBonusStock?: number
 ): number {
   const real = Math.max(0, Number(realSold) || 0);
   if (priority === 'off') return real;
@@ -437,15 +434,6 @@ export function calculateGlobalSnapshot(
           virtualBonusConfig
         );
 
-    // Preserve cumulative sold peak (Monotonic Progression): reached peaks are retained permanently
-    // Automatically purge ghost inflated peaks exceeding the safe cap or when Admin resets virtual counts
-    const peakSold = Number(data.peakProductSoldCounts?.[prod.id]) || 0;
-    const baseTarget = Number(prod.virtual_sold_count || 0);
-    const maxAllowedPeak = baseTarget > 0 ? (effectiveRealSold + baseTarget + 2000) : Math.max(effectiveRealSold, 2000);
-    // Strict monotonicity: never roll back the sold peak during normal growth
-    const effectivePeakSold = (peakSold > maxAllowedPeak || peakSold < (effectiveRealSold + baseTarget))
-      ? rawDisplaySold
-      : peakSold;
     // Two-Layer SSOT: display_sold = real_sold + virtual_sold
     const displaySold = rawDisplaySold;
 
@@ -542,15 +530,6 @@ export function calculateGlobalSnapshot(
           virtualBonusConfig
         );
 
-    // Preserve cumulative claimed peak (Monotonic Progression): reached peaks are retained permanently
-    // Automatically purge ghost inflated peaks exceeding the safe cap or when Admin resets virtual counts
-    const peakClaimed = Number(data.peakGiveawayClaimedCounts?.[gw.id]) || 0;
-    const baseTargetGw = Number(gw.virtual_claimed_offset || 0);
-    const maxAllowedPeakGw = baseTargetGw > 0 ? (effectiveRealClaimed + baseTargetGw + 2000) : Math.max(effectiveRealClaimed, 2000);
-    // Strict monotonicity: never roll back the claimed peak during normal growth
-    const effectivePeakClaimed = (peakClaimed > maxAllowedPeakGw || peakClaimed < (effectiveRealClaimed + baseTargetGw))
-      ? rawDisplayClaimed
-      : peakClaimed;
     // Two-Layer SSOT: display_claimed = real_claimed + virtual_claimed
     const displayClaimed = rawDisplayClaimed;
 

@@ -1,5 +1,5 @@
 import { claimGiveawayD1, getSettingD1, setSettingD1 } from '../../services/d1_service';
-import { verifyToken, authenticateCaller } from '../../services/auth_service';
+import { authenticateCaller } from '../../services/auth_service';
 import { getRealEventsHub, saveRealEventsHub } from '../../services/realEventsHub';
 import { invalidateCatalogEdgeCache, wasEpochBumpedForRequest } from '../../services/cache_service';
 

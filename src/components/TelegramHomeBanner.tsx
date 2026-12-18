@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Send, Users, Bell, ExternalLink, ArrowRight } from 'lucide-react';
+import { Send, Users, Bell, ExternalLink } from 'lucide-react';
 import { telegramService, TelegramPublicConfig } from '../services/telegramService';
 import { authService } from '../services/authService';
+import { dataService } from '../services/dataService';
 import { useBrand } from '../context/BrandContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -32,12 +33,12 @@ export const TelegramHomeBanner: React.FC<TelegramHomeBannerProps> = ({
   }, []);
 
   const handleLinkBot = async () => {
-    const user = authService.getCurrentUser();
+    const user = dataService.getCurrentUser();
     if (!user) {
       if (onOpenAuth) onOpenAuth();
       return;
     }
-    const token = authService.getAuthToken();
+    const token = authService.getToken();
     if (!token) {
       if (onOpenProfile) onOpenProfile();
       return;

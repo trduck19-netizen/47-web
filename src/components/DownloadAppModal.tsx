@@ -10,7 +10,6 @@ import {
   Zap,
   Bell,
   ShieldCheck,
-  ChevronRight,
   ExternalLink,
 } from 'lucide-react';
 import { pwaService } from '../services/pwaService';

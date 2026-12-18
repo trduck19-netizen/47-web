@@ -20,7 +20,6 @@ import {
   Tag,
   Sparkles,
   Link2,
-  ExternalLink,
   ShieldCheck,
   Eye,
   EyeOff,
@@ -30,11 +29,8 @@ import { LuckyWheelAdminManager } from '../components/LuckyWheelAdminManager';
 import { FormModal } from '../components/ui/FormModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { DuplicateCodesModal, DuplicateCodeItem } from '../components/ui/DuplicateCodesModal';
-import { ImageUploadInput } from '../components/ui/ImageUploadInput';
 import { ProductGalleryUpload } from '../components/ui/ProductGalleryUpload';
 import { QuickFomoAdjustModal } from '../components/ui/QuickFomoAdjustModal';
-import { PackageManagerSection } from '../components/ui/PackageManagerSection';
-import type { ProductPackageVariant } from '../../types/game';
 import { groupUtilitiesByTheme, getProductPackages } from '../../utils/productPackageUtils';
 import { adminDataService } from '../services/adminDataService';
 import { marketingService } from '../../services/marketingService';

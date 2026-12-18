@@ -44,7 +44,7 @@ import { FloatingNotificationModule } from './FloatingNotificationModule';
 import { useLanguage } from '../../context/LanguageContext';
 import { setActiveBrandIdentity } from '../../utils/brandRuntime';
 import type { ProductCategoriesConfig, ProductCategoryItem, IndustryPreset } from '../../types/game';
-import { getDefaultCategoriesConfig, INDUSTRY_PRESETS, INDUSTRY_PRESETS_LIST } from '../../data/industryPresets';
+import { getDefaultCategoriesConfig, INDUSTRY_PRESETS_LIST } from '../../data/industryPresets';
 
 interface ContentCMSModuleProps {
   onShowToast: (title: string, desc?: string, type?: 'success' | 'error' | 'info') => void;

@@ -7,23 +7,17 @@ import {
   Trash2,
   Edit2,
   Check,
-  Flame,
-  Sparkles,
   Zap,
   Tag,
   Gift,
   ShoppingBag,
   Megaphone,
   CheckCircle2,
-  XCircle,
   Eye,
-  Sliders,
   AlertCircle,
   Search,
-  Filter,
   Save,
   X,
-  ExternalLink,
   KeyRound,
   Key,
   RefreshCw,
@@ -31,8 +25,6 @@ import {
   Code2,
   Copy,
   Shield,
-  ShieldCheck,
-  Power,
   Play,
 } from 'lucide-react';
 import { eventSchedulerService } from '../../services/eventSchedulerService';
@@ -41,7 +33,6 @@ import {
   ScheduledEventRecord,
   ScheduledEventType,
   ScheduledEventTheme,
-  ScheduledEventStatus,
 } from '../../types/eventScheduler';
 import { FormModal } from '../components/ui/FormModal';
 import { ConfirmModal } from '../components/ui/ConfirmModal';
@@ -273,7 +264,6 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
       const ut = utilities.find((u) => u.id === targetId);
       if (ut) {
         const origPrice = ut.original_price || ut.current_price;
-        const discount = prevDiscountOrCalc(origPrice, ut.current_price);
         setFormData((prev) => ({
           ...prev,
           target_id: ut.id,
@@ -286,11 +276,6 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         }));
       }
     }
-  };
-
-  const prevDiscountOrCalc = (orig: number, cur: number) => {
-    if (orig <= 0 || cur >= orig) return 20;
-    return Math.round(((orig - cur) / orig) * 100);
   };
 
   // Submit Form
@@ -1596,7 +1581,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         title={editingItem ? t('admOpsBExt.es_modalEditTitle') : t('admOpsBExt.es_modalCreateTitle')}
-        size="lg"
+        maxWidth="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Event Type */}
@@ -1971,7 +1956,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
         title={t('admOpsBExt.es_delModalTitle')}
         message={t('admOpsBExt.es_delModalMsg', { title: deletingItem?.title || '' })}
         confirmText={t('admOpsBExt.es_delModalTitle')}
-        confirmVariant="danger"
+        variant="danger"
       />
     </div>
   );

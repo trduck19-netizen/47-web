@@ -139,7 +139,7 @@ export const onRequestPut: PagesFunction<Env> = async (context) => {
     await logAdminAudit(env.DB, {
       action: 'UPDATE_UTILITY_STOCK',
       targetId,
-      actor: auth.adminName || auth.keyName || 'Admin',
+      actorName: auth.adminName || 'Admin',
       actorEmail: auth.adminId || 'admin@codegame.shop',
       severity: 'INFO',
       details: {

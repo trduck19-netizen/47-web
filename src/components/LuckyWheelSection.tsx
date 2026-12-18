@@ -10,11 +10,7 @@ import {
   Wallet,
   Clock,
   Trophy,
-  AlertCircle,
-  HelpCircle,
-  Flame,
   CheckCircle2,
-  ExternalLink,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { growthService, DEFAULT_WHEEL_SLICES } from '../services/growthService';

@@ -8,6 +8,7 @@ export interface GiftCode {
   source?: string;
   added_at?: string;
   date?: string;
+  description?: string;
   is_hot?: boolean;
   is_expired?: boolean;
   votes_up?: number;
@@ -52,6 +53,7 @@ export interface GameItem {
   expired_codes_count?: number;
   total_codes_count?: number;
   free_codes_count?: number;
+  is_partial_preview?: boolean;
   codes?: GiftCode[];
 }
 
@@ -110,6 +112,7 @@ export interface GiveawayCampaign {
   start_time: string;
   end_time: string;
   is_active: boolean;
+  isActive?: boolean | number;
   cover_image_url?: string;
   packages?: GiveawayRewardPackage[];
   requires_auth?: boolean;
@@ -358,6 +361,7 @@ export interface IndustryPreset {
 // Order & Received Code
 export interface OrderRecord {
   id: string;
+  orderCode?: string;
   product_id: string;
   product_title: string;
   game_name: string;

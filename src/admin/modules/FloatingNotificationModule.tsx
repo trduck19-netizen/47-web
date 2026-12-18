@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { appConfirm } from '../../utils/appDialog';
 import {
-  Bell,
   BellRing,
   CheckCircle2,
   Save,
@@ -19,8 +18,6 @@ import {
   Palette,
   Layers,
   X,
-  AlertCircle,
-  HelpCircle,
   Smartphone,
   Monitor,
   Link2,
@@ -39,7 +36,10 @@ import {
   FloatingNotificationFrequency,
   FloatingNotificationTheme,
   FloatingNotificationIconType,
+  EventSpotlightType,
+  FloatingEventSpotlight,
 } from '../../types/floatingNotification';
+import type { GiveawayCampaign, StoreProduct, UtilityProduct } from '../../types/game';
 
 interface FloatingNotificationModuleProps {
   onShowToast: (title: string, message?: string, type?: 'success' | 'error' | 'info') => void;
@@ -156,7 +156,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
             ? t('admGrowthExt.fnSpGwSubtitleGame', { game: found.game_name, stock })
             : t('admGrowthExt.fnSpGwSubtitleNoGame', { stock }),
           badgeText: t('admGrowthExt.fnSpDefaultBadge'),
-          imageUrl: found.banner_url || found.image_url || '',
+          imageUrl: found.cover_image_url || found.game_icon_url || '',
           remainingCodes: stock,
           ctaText: t('admGrowthExt.fnSpGwCta'),
           ctaLink: `#giveaways?gw=${found.id}`,
@@ -170,10 +170,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     } else if (type === 'store_discount') {
       const found = storeProducts.find((p) => p.id === itemId);
       if (!found) return;
-      const hasDiscount = found.original_price && found.original_price > found.price;
+      const hasDiscount = found.original_price && found.original_price > found.current_price;
       const percent = hasDiscount
-        ? Math.round(((found.original_price - found.price) / found.original_price) * 100)
-        : found.discount_percentage || 0;
+        ? Math.round(((found.original_price - found.current_price) / found.original_price) * 100)
+        : found.discount_percent || 0;
 
       setConfig({
         ...config,
@@ -183,14 +183,14 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           targetId: found.id,
           title: found.title,
           subtitle: percent > 0
-            ? t('admGrowthExt.fnSpStoreSubtitleDiscount', { percent, price: formatCore(found.price, language) })
-            : t('admGrowthExt.fnSpStoreSubtitleNoDiscount', { price: formatCore(found.price, language) }),
+            ? t('admGrowthExt.fnSpStoreSubtitleDiscount', { percent, price: formatCore(found.current_price, language) })
+            : t('admGrowthExt.fnSpStoreSubtitleNoDiscount', { price: formatCore(found.current_price, language) }),
           badgeText: percent > 0
             ? t('admGrowthExt.fnSpStoreBadgeDiscount', { percent })
             : t('admGrowthExt.fnSpStoreBadgeFlash'),
-          imageUrl: found.cover_image_url || found.icon_url || '',
+          imageUrl: found.cover_image_url || found.game_icon_url || '',
           originalPrice: found.original_price,
-          discountPrice: found.price,
+          discountPrice: found.current_price,
           ctaText: t('admGrowthExt.fnSpDefaultCta'),
           ctaLink: `#store?product=${found.id}`,
         },
@@ -203,7 +203,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     } else if (type === 'utility_hot') {
       const found = utilities.find((u) => u.id === itemId);
       if (!found) return;
-      const price = found.current_price || found.price || 0;
+      const price = found.current_price || 0;
 
       setConfig({
         ...config,
@@ -211,7 +211,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
           enabled: true,
           type: 'utility_hot',
           targetId: found.id,
-          title: found.name,
+          title: found.title,
           subtitle: t('admGrowthExt.fnSpUtilitySubtitle', { price: formatCore(price, language) }),
           badgeText: t('admGrowthExt.fnSpUtilityBadge'),
           imageUrl: found.cover_image_url || found.icon_url || '',
@@ -221,7 +221,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
       });
       onShowToast(
         t('admGrowthExt.fnToastUtilitySelectedTitle'),
-        t('admGrowthExt.fnToastUtilitySelectedDesc', { name: found.name }),
+        t('admGrowthExt.fnToastUtilitySelectedDesc', { name: found.title }),
         'info'
       );
     }
@@ -256,7 +256,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
     onShowToast(t('admGrowthExt.fnToastAppliedTitle'), t('admGrowthExt.fnToastAppliedDesc'), 'success');
   };
 
-  const handleUpdateSpotlightField = (field, value) => {
+  const handleUpdateSpotlightField = <K extends keyof FloatingEventSpotlight>(field: K, value: FloatingEventSpotlight[K]) => {
     const currentSp = config.eventSpotlight || {
       enabled: true,
       type: 'giveaway',
@@ -660,7 +660,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                         className="w-full bg-zinc-900 border border-zinc-700/80 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-400"
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
-                            if (e.isComposing || e.keyCode === 229) return;
+                            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                             e.preventDefault();
                             handleInsertLink();
                           }
@@ -840,12 +840,14 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
               <div className="space-y-4 animate-in fade-in duration-200">
                 {/* Event source selection tabs */}
                 <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
-                  {[
-                    { id: 'giveaway', label: t('admGrowthExt.fnTabGiveaway'), count: giveaways.length },
-                    { id: 'store_discount', label: t('admGrowthExt.fnTabStoreDiscount'), count: storeProducts.length },
-                    { id: 'utility_hot', label: t('admGrowthExt.fnTabUtilityHot'), count: utilities.length },
-                    { id: 'custom', label: t('admGrowthExt.fnTabCustom') },
-                  ].map((tab) => (
+                  {(
+                    [
+                      { id: 'giveaway', label: t('admGrowthExt.fnTabGiveaway'), count: giveaways.length },
+                      { id: 'store_discount', label: t('admGrowthExt.fnTabStoreDiscount'), count: storeProducts.length },
+                      { id: 'utility_hot', label: t('admGrowthExt.fnTabUtilityHot'), count: utilities.length },
+                      { id: 'custom', label: t('admGrowthExt.fnTabCustom') },
+                    ] satisfies Array<{ id: EventSpotlightType; label: string; count?: number }>
+                  ).map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
@@ -901,10 +903,10 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                     >
                       <option value="">{t('admGrowthExt.fnSelectStorePlaceholder')}</option>
                       {storeProducts.map((sp) => {
-                        const hasDiscount = sp.original_price && sp.original_price > sp.price;
+                        const hasDiscount = sp.original_price && sp.original_price > sp.current_price;
                         return (
                           <option key={sp.id} value={sp.id}>
-                            {sp.title} - {formatCore(sp.price, language)} {hasDiscount ? t('admGrowthExt.fnStoreOriginalPrice', { price: formatCore(sp.original_price, language) }) : ''}
+                            {sp.title} - {formatCore(sp.current_price, language)} {hasDiscount ? t('admGrowthExt.fnStoreOriginalPrice', { price: formatCore(sp.original_price, language) }) : ''}
                           </option>
                         );
                       })}
@@ -925,7 +927,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                       <option value="">{t('admGrowthExt.fnSelectUtilityPlaceholder')}</option>
                       {utilities.map((ut) => (
                         <option key={ut.id} value={ut.id}>
-                          {ut.name} - {formatCore(ut.current_price || ut.price, language)}
+                          {ut.title} - {formatCore(ut.current_price || 0, language)}
                         </option>
                       ))}
                     </select>
@@ -941,7 +943,7 @@ export const FloatingNotificationModule: React.FC<FloatingNotificationModuleProp
                           src={config.eventSpotlight.imageUrl}
                           alt="event"
                           className="w-10 h-10 rounded-lg object-cover border border-amber-500/40 shrink-0"
-                          onError={(e) => { e.target.style.display = 'none'; }}
+                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
                         />
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-black/40 border border-amber-500/40 flex items-center justify-center shrink-0">

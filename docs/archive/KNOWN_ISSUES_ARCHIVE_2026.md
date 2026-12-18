@@ -53,6 +53,9 @@
 ### ISSUE-445: Wave 3 — Phase 10B Auto-Shop Anti-Spam & Telegram API Sourcing Bot (`0111`, Suite `#117`)
 - **Resolution**: Enforce `auth.authType === 'MEMBER_SESSION'` on sensitive Seller sourcing routes (blocking `wcg_sk_*`), use real D1 columns (`mission_ai_api_keys.scope`, `seller_subaccounts`, `seller_telegram_bots.seller_id`), preserve acyclic DAG imports and `WHERE status = 'PENDING_APPROVAL'` CAS locks.
 
+### ISSUE-446: Wave 1/5 — Fixing 16 Sitewide P0 Bugs (Entry 620, Suite `#118`)
+- **Resolution**: Use dynamic `node:crypto` imports for `esbuild` Edge compatibility and fixed-length/multipart R2 streams in `workerd`; align queries with `seller_orders` real columns (`released_at`, `reported_at`), record X402 cross-table claims atomically inside `db.batch()`, isolate multi-recipient emails, and restore stock atomically on order expiration.
+
 ---
 
 *For complete per-issue details across all 452 historical entries (`ISSUE-001` – `ISSUE-433`), inspect `git show de267803:docs/archive/KNOWN_ISSUES_ARCHIVE_2026.md`.*

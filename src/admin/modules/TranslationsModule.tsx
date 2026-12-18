@@ -3,19 +3,13 @@ import { appConfirm } from '../../utils/appDialog';
 import {
   Globe,
   Search,
-  Plus,
   Edit,
   Trash2,
   CheckCircle2,
   AlertCircle,
   X,
-  FileText,
   ShieldCheck,
   Check,
-  Layers,
-  Sparkles,
-  RefreshCw,
-  Info,
 } from 'lucide-react';
 import { contentTranslationService, type ContentTranslationRecord } from '../../services/contentTranslationService';
 import { useModalEscape } from '../../hooks/useModalEscape';

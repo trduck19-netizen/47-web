@@ -1,4 +1,3 @@
-import { parseExpirationDate, isCodeExpired, decodeHtmlEntities } from '../../src/utils/codeUtils';
 import { getRealEventsHub, saveRealEventsHub } from '../services/realEventsHub';
 import {
   getSettingD1,
@@ -22,13 +21,12 @@ import {
   resetAllWalletsAndRevenueD1,
   invalidateSettingMemoryCache,
   deduplicatePoolCodes,
-  logAdminAudit,
 } from '../services/d1_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 import { isLegacyGamePortalEnabled } from '../services/legacy_gate_service';
-import { verifyToken, computeHash, verifyTemporaryAuditToken, isEdgeTokenRevoked } from '../services/auth_service';
+import { verifyToken, verifyTemporaryAuditToken, isEdgeTokenRevoked } from '../services/auth_service';
 import { invalidateCatalogEdgeCache } from '../services/cache_service';
-import { recordSoftDelete, isRecordTombstoned, getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
+import { getActiveTombstonesMap, filterOutTombstones } from '../services/soft_delete_service';
 import fallbackUtilitiesData from '../../src/data/utilities.json';
 import fallbackGiveawaysData from '../../src/data/giveaways.json';
 import fallbackStoreProductsData from '../../src/data/storeProducts.json';
@@ -2191,7 +2189,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
           await env.DB.prepare("UPDATE giveaways SET remaining_codes = (SELECT COUNT(*) FROM giveaway_codes WHERE giveaway_id = 'gw_1791639381997_w49' AND status = 'AVAILABLE') WHERE id = 'gw_1791639381997_w49'").run().catch(() => null);
         }
 
-        const masterRaw = await getSettingD1(env.DB, 'wcg_master_state_v4', {}).catch(() => ({}));
+        const masterRaw = await getSettingD1<Record<string, unknown>>(env.DB, 'wcg_master_state_v4', {}).catch(
+          () => ({}) as Record<string, unknown>
+        );
         if (masterRaw && Array.isArray(masterRaw.giveaways)) {
           masterRaw.giveaways = masterRaw.giveaways.map((gw: any) => {
             if (gw.id === 'gw_1791639381997_w49') {
@@ -2324,7 +2324,9 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         }
 
         // 4. Update wcg_master_state_v4
-        const masterRaw = await getSettingD1(env.DB, 'wcg_master_state_v4', {}).catch(() => ({}));
+        const masterRaw = await getSettingD1<Record<string, unknown>>(env.DB, 'wcg_master_state_v4', {}).catch(
+          () => ({}) as Record<string, unknown>
+        );
         if (masterRaw && Array.isArray(masterRaw.giveaways)) {
           masterRaw.giveaways = masterRaw.giveaways.map((gw: any) => {
             if (gw.id === gwId) {

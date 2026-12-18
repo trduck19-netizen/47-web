@@ -5,18 +5,10 @@ import {
   Save,
   Plus,
   Trash2,
-  Copy,
   Check,
-  RotateCw,
-  Coins,
-  Gift,
   Boxes,
-  HelpCircle,
   AlertCircle,
-  Sparkles,
-  CheckCircle2,
   X,
-  ListPlus,
   Percent,
   Trophy,
 } from 'lucide-react';
@@ -43,7 +35,6 @@ export const LuckyWheelAdminManager: React.FC<LuckyWheelAdminManagerProps> = ({
   const [editingSliceCodesIdx, setEditingSliceCodesIdx] = useState<number | null>(null);
   useModalEscape(editingSliceCodesIdx !== null, () => setEditingSliceCodesIdx(null));
   const [bulkCodesInput, setBulkCodesInput] = useState('');
-  const [copiedCodeIdx, setCopiedCodeIdx] = useState<number | null>(null);
 
   useEffect(() => {
     const handleConfigUpdate = (e?: any) => {

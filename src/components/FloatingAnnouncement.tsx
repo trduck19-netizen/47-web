@@ -7,15 +7,12 @@ import {
   Sparkles,
   Star,
   Shield,
-  Palette,
-  ExternalLink,
   ChevronRight,
   Square,
 } from 'lucide-react';
 import { dataService } from '../services/dataService';
 import {
   FloatingNotificationConfig,
-  DEFAULT_FLOATING_NOTIFICATION,
   FloatingNotificationIconType,
   FloatingNotificationTheme,
   resolveLocalizedFloatingNotification,

@@ -226,8 +226,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const result = await resetEscalatingPriceD1(env.DB, {
       productId,
-      adminId: adminCheck.user?.id || 'admin',
-      adminName: adminCheck.user?.displayName || adminCheck.user?.username || 'Administrator',
+      adminId: adminCheck.adminId || 'admin',
+      adminName: adminCheck.adminName || 'Administrator',
       reason: (reason || '').trim() || 'Administrator reset package escalating pricing to initial tier',
     });
 

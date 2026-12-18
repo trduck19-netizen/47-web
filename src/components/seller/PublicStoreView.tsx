@@ -105,7 +105,7 @@ function extractProductGallery(p: any): string[] {
     : parseSafeJsonArray<string>(p?.images_json);
   const cleaned = rawArr
     .map((u: unknown) => sanitizeImageUrl(typeof u === 'string' ? u : ''))
-    .filter((u: string | undefined): u is string => Boolean(u) && !u.includes('test-game.webp'));
+    .filter((u: unknown): u is string => typeof u === 'string' && u.length > 0 && !u.includes('test-game.webp'));
   if (cleaned.length > 0) {
     return cleaned.slice(0, 10);
   }

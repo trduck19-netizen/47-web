@@ -9,7 +9,6 @@ import { getSettingD1 } from './d1_service';
 import { getRealEventsHub, maskServerName } from './realEventsHub';
 import { verifyTemporaryAuditToken } from './auth_service';
 import { verifyAdminAuth } from './mission_service';
-import { getOrRefreshSnapshot } from './snapshotService';
 import { PRESET_VIRTUAL_ACCOUNTS } from '../../src/services/marketingService';
 
 export const CANONICAL_TYPE_WEIGHTS = {

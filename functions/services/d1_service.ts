@@ -6095,10 +6095,22 @@ export async function loadAllGiveawaysD1(db: D1Database, includeCodes: boolean =
   try {
     await ensureGiveawaySchema(db);
     await ensureSchemaUpgrades(db);
-    const metaSetting = await getSettingD1(db, 'wcg_admin_giveaways_v4', null, forceFresh).catch(() => null);
-    const metaMap = new Map<string, any>();
+    type GiveawaySettingRow = {
+      id?: string;
+      codes_pool?: unknown[];
+      is_active?: boolean | number | string;
+      status?: string;
+      [k: string]: unknown;
+    };
+    const metaSetting = await getSettingD1<GiveawaySettingRow[] | null>(
+      db,
+      'wcg_admin_giveaways_v4',
+      null,
+      forceFresh
+    ).catch(() => null);
+    const metaMap = new Map<string, GiveawaySettingRow>();
     if (Array.isArray(metaSetting)) {
-      metaSetting.forEach((m: any) => {
+      metaSetting.forEach((m) => {
         if (m && m.id) metaMap.set(m.id, m);
       });
     }

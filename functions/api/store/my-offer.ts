@@ -1,7 +1,6 @@
 import {
   ensureSchemaUpgrades,
   getFirstPurchaseConfigD1,
-  isProductExcludedFromFirstPurchase,
   getProductFirstPurchaseOffer,
   isMemberEmailVerified,
   getEscalatingPriceD1,

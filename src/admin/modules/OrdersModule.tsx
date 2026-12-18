@@ -225,15 +225,6 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({ onShowToast }) => {
     }
   }, []);
 
-  const loadOrders = () => {
-    if (serverPageMode) {
-      void fetchServerOrdersPage(serverPage, serverSearchQuery);
-      return;
-    }
-    applyOrderFilters();
-    setIsLoading(false);
-  };
-
   // Initial sync from Cloudflare D1 runs ONCE on mount (prevents 0 flash & unnecessary KV refetch on filter change)
   useEffect(() => {
     let isMounted = true;

@@ -3,7 +3,6 @@ import type {
   UserGrowthData,
   WheelSlice,
   LeaderboardEntry,
-  MilestoneTier,
 } from '../types/growth';
 import { dataService } from './dataService';
 import { getActiveBrandIdentity } from '../utils/brandRuntime';
@@ -224,12 +223,13 @@ class GrowthService {
       const raw = localStorage.getItem(GROWTH_CONFIG_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        this.config = {
+        const merged: GrowthConfig = {
           ...DEFAULT_GROWTH_CONFIG,
           ...parsed,
           slices: parsed.slices && parsed.slices.length === 8 ? parsed.slices : DEFAULT_WHEEL_SLICES,
         };
-        return this.config;
+        this.config = merged;
+        return merged;
       }
     } catch {}
 
@@ -511,18 +511,20 @@ class GrowthService {
       }
 
       // Automatically save to the user's "Claimed Codes" inventory
-      try {
-        dataService.saveClaimedCode({
-          campaignId: `wheel_${wonSlice.id}`,
-          campaignTitle: `Lucky Wheel - ${wonSlice.label}`,
-          gameName: 'Lucky Wheel',
-          gameSlug: 'vong-quay-may-man',
-          code: awardedCode,
-          rewards: wonSlice.sublabel || wonSlice.label,
-          claimedAt: new Date().toISOString(),
-          isUsed: false,
-        });
-      } catch {}
+      if (awardedCode) {
+        try {
+          dataService.saveClaimedCode({
+            campaignId: `wheel_${wonSlice.id}`,
+            campaignTitle: `Lucky Wheel - ${wonSlice.label}`,
+            gameName: 'Lucky Wheel',
+            gameSlug: 'vong-quay-may-man',
+            code: awardedCode,
+            rewards: wonSlice.sublabel || wonSlice.label,
+            claimedAt: new Date().toISOString(),
+            isUsed: false,
+          });
+        } catch {}
+      }
     } else if (wonSlice.type === 'CORE' && typeof wonSlice.value === 'number' && wonSlice.value > 0) {
       dataService.topupWallet(wonSlice.value);
     } else if (wonSlice.type === 'SPIN' && typeof wonSlice.value === 'number') {

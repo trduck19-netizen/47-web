@@ -38,7 +38,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-465 -> ISSUE-446)
+## 2. RECENT ACTIVE ISSUES (ISSUE-466 -> ISSUE-447)
+
+### ISSUE-466: TypeScript Debt Zero Closure (`338 -> 0` Across `992` Files, `0` Cheats, `136/136` Suites PASS) & Hidden Runtime Bug Invariants (2026-12-18)
+- **Root Cause & Mandatory Guardrails**:
+  1. *Zero-Suppression TypeScript Closure (`scripts/tsc-baseline.json` locked at `0`)*: Closing the remaining `338` TS errors cleanly without `tsconfig` edits or `@ts-ignore`/`@ts-expect-error`/new `: any`/`as any`/`as unknown as` surfaced silent runtime defects across Edge/Client boundaries: wrong positional arguments in `invalidateCatalogEdgeCache(context, Request, env, [...])` (`store/manage.ts`), mismatched `logAdminAudit` `actorName` / `adminName` / `adminId` keys, missing `dataService.saveClaimedCode()` silently dropping Lucky Wheel wins (`growthService.ts`), nonexistent `authService.getCurrentUser()`/`getAuthToken()` calls (`TelegramHomeBanner.tsx`, `TelegramView.tsx`), wrong `EventSpotlight` entity properties (`FloatingNotificationModule.tsx`), and mismatched admin UI prop names (`FormModal.maxWidth`, `ConfirmModal.variant`, `StatCard.subtext`/`color="sky"`).
+  2. *Permanent Debt-Zero Enforcement (`tsc:ratchet`)*: Keep `scripts/tsc-baseline.json` at `maxTotalErrors: 0` (`filesWithDebtCount: 0`), maintain `src/vite-env.d.ts`, preserve `StorefrontView.tsx` in `IN_SCOPE_UI_FILES`, use ES2020 `Object.prototype.hasOwnProperty` (`tsconfig` `target: "ES2020"`), and pass `unknown` instead of `: any` across admin/worker boundaries.
 
 ### ISSUE-465: F12 English-Clean Level 1 (`853dde1f` -> `a83b4904`, Entry 640, Suite `#136`) — Built-Dist Escape Leaks, Language-Scoped Public API Caches, Preserving Static ETag/Route Test Contracts & Live D1 Platform JSON Sanitization (2026-12-18)
 - **Root Cause & Mandatory Guardrails**:
@@ -135,11 +140,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *Fail-closed signed tokens & real signature `createSignedToken(userId: string, secret: string)` (`auth_service.ts`)*: Once `pine_edge_tok_`/`wcg_edge_tok_` tokens stopped falling back to `WHERE session_token = ?`, 6 older suites (`#38`, `#39`, `#40`, `#41`, `#109`, `#113`, `#114`) that had passed `{ id }` objects or 4 args into `createSignedToken` immediately failed with `401` — proving the old fallback masked broken signatures. Always pass `(memberId: string, jwtSecret: string)` and never reopen `session_token` fallback for signed prefixes.
   2. *Check `is_enabled` after webhook auth & disambiguate `malformed JSON` (`webhooks/sepay/seller/[sellerId].ts`, `seller-orders/index.ts`)*: On seller SePay webhooks, `evaluateSepayWebhookRateLimit` and `webhook_key_hash` verification MUST run before `if (Number(cfg.is_enabled) !== 1)` so unauthenticated attackers cannot probe gateway enablement and still receive `401`/`429`. Inside multi-guard `db.batch()` blocks using `SELECT CASE WHEN changes() = 1 THEN 1 ELSE json('{"bad_*') END`, SQLite throws a generic `"malformed JSON"` error, so `catch` MUST re-read real balance to distinguish `BALANCE_RACE_CONFLICT` from `BOUNTY_ALREADY_MATCHED` / `STOCK_RACE_CONFLICT`.
-
-### ISSUE-446: Wave 1/5 — Fixing 16 Sitewide P0 Bugs (Entry 620, Suite `#118`) — `esbuild` Rejects Static `import('node:crypto')`, `seller_orders` Has No `paid_at`, X402 Cross-Table Claim & `workerd` R2 Known-Length Streams (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *Dynamic `node:crypto` import & `workerd` R2 streaming (`r2_digital_delivery_service.ts`)*: On real Cloudflare Workers (`workerd`), `R2Bucket.put()` rejects unknown-length `ReadableStream` bodies (use `FixedLengthStream(contentLength)` when `Content-Length` is known, `bucket.createMultipartUpload()` with 5 MiB parts when chunked, or `Uint8Array` for small files); Node test fallbacks MUST use a dynamic specifier (`const nodeModName = 'node:' + 'crypto'; await import(/* @vite-ignore */ nodeModName)`) because static `import('node:crypto')` breaks `esbuild` bundling for `dist/_worker.js`.
-  2. *MCP `report_order` status gate, Email PII isolation & Atomic Financial Guards (`mcp_buyer_routes.ts`, `billing_service.ts`, `pay-core.ts`, `d1_core_commerce_service.ts`)*: `seller_orders` in `schema/d1_prod_schema.sql` has NO `paid_at` column — block 0 VND MCP lockouts via `UPPER(status) IN ('PAID','PROCESSING','SHIPPING','DELIVERED') AND released_at IS NULL AND reported_at IS NULL` plus `UPPER(status) IN ('REPORTED','DISPUTED') AND price_core > 0` in `evaluateAndSyncSellerMcpTrust`. X402 subscription payments MUST record a cross-table claim in `seller_crypto_transactions` inside the same `db.batch()`; emails with `> 1` recipient MUST dispatch per-recipient; and `checkAndExpireSellerOrdersD1` MUST read live `affiliate_wholesale_reserved_core` and restore stock inside the same `db.batch()` as `UPDATE status = 'EXPIRED'`.
 
 ---
 

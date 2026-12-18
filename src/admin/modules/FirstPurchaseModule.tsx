@@ -6,7 +6,6 @@ import {
   RotateCcw,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
   ShieldCheck,
   DollarSign,
   Users,
@@ -344,28 +343,28 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
         <StatCard
           title={t('admGrowthExt.fpKpiUsedTitle')}
           value={formatNumber(metrics.total_used_count)}
-          subValue={t('admGrowthExt.fpKpiUsedSub')}
+          subtext={t('admGrowthExt.fpKpiUsedSub')}
           icon={Tag}
           color="rose"
         />
         <StatCard
           title={t('admGrowthExt.fpKpiDiscountTitle')}
           value={`${formatNumber(metrics.total_discount_core)} Core`}
-          subValue={t('admGrowthExt.fpKpiDiscountSub')}
+          subtext={t('admGrowthExt.fpKpiDiscountSub')}
           icon={DollarSign}
           color="emerald"
         />
         <StatCard
           title={t('admGrowthExt.fpKpiTodayTitle')}
           value={formatNumber(metrics.today_used_count)}
-          subValue={t('admGrowthExt.fpKpiTodaySub')}
+          subtext={t('admGrowthExt.fpKpiTodaySub')}
           icon={Clock}
-          color="blue"
+          color="sky"
         />
         <StatCard
           title={t('admGrowthExt.fpKpiNewRatioTitle')}
           value={`${metrics.new_members_ratio_percent}%`}
-          subValue={t('admGrowthExt.fpKpiNewRatioSub')}
+          subtext={t('admGrowthExt.fpKpiNewRatioSub')}
           icon={Users}
           color="amber"
         />

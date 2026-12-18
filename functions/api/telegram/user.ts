@@ -8,7 +8,7 @@
  */
 
 import { ensureTelegramSchema, getEffectiveTelegramConfig } from '../../services/telegram_service';
-import { verifyToken, authenticateCaller } from '../../services/auth_service';
+import { authenticateCaller } from '../../services/auth_service';
 
 interface Env {
   DB?: D1Database;

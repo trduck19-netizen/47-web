@@ -177,7 +177,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     } else if (typeof body.codes === 'string') {
       rawCodes = body.codes
         .split(/[\r\n,]+/)
-        .map((s) => s.trim())
+        .map((s: string) => s.trim())
         .filter(Boolean);
     }
 

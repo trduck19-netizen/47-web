@@ -13,7 +13,6 @@ import {
   Zap,
   SlidersHorizontal,
   AlertCircle,
-  Plus,
   ArrowRight,
   History,
   ArrowDownLeft,
@@ -195,7 +194,6 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
 
   const isLoggedIn = Boolean(user && user.id && !user.id.startsWith('guest_') && user.role !== 'guest');
   const currentBalance = user?.wallet_balance || 0;
-  const rawUserId = user?.id || '';
   const cleanId = (user?.id || user?.username || 'member').trim();
 
   const memberCode = (user?.id || user?.username || '').trim();
@@ -652,7 +650,9 @@ export const UserWalletModal: React.FC<UserWalletModalProps> = ({
                             className="text-muted-foreground text-[11px] font-medium shrink-0 pl-1 cursor-pointer flex items-center gap-1"
                           >
                             <span>{st(language, 'walletEnterAmountLabel')}</span>
-                            <SlidersHorizontal className="w-3 h-3 text-amber-400/80" title={st(language, 'walletEnterAmountTitle')} />
+                            <span title={st(language, 'walletEnterAmountTitle')} className="inline-flex">
+                              <SlidersHorizontal className="w-3 h-3 text-amber-400/80" aria-hidden="true" />
+                            </span>
                           </label>
                           <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
                             <div className="flex items-center gap-1 min-w-0 max-w-[160px] sm:max-w-[185px]">

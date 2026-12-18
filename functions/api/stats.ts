@@ -78,12 +78,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
         // Count completed orders per item directly from D1 SQLite
         const orderCounts: Record<string, number> = {};
-        const d1OrderCounts = await withD1Timeout(
+        const d1OrderCounts = await withD1Timeout<{ results?: Array<Record<string, unknown>> }>(
           env.DB.prepare(
             "SELECT product_id, SUM(quantity) as total_sold FROM orders WHERE status = 'COMPLETED' GROUP BY product_id"
-          ).all(),
+          ).all<Record<string, unknown>>(),
           1000,
-          { results: [] as any[] }
+          { results: [] }
         );
         if (d1OrderCounts && d1OrderCounts.results) {
           for (const r of d1OrderCounts.results as any[]) {
