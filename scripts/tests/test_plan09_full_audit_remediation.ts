@@ -3243,8 +3243,10 @@ async function runT9(): Promise<void> {
         'ProductDetailModal mobile sticky CTA bar must sit at z-[38] (below QuickChatWidget z-40 & overlays z-50)'
       );
       assert.ok(
-        prodModalSrc.includes('bottom-[calc(53px+max(0.375rem,env(safe-area-inset-bottom,0px)))]'),
-        'ProductDetailModal mobile sticky CTA bar must align flush above mobile bottom nav with safe-area-inset-bottom'
+        prodModalSrc.includes('fixed bottom-0 inset-x-0 z-[38]') &&
+          prodModalSrc.includes('safe-area-inset-bottom') &&
+          prodModalSrc.includes("hideMobileBottomNav = 'true'"),
+        'ProductDetailModal mobile sticky CTA bar must dock cleanly at bottom-0 with safe-area-inset-bottom while hiding global mobile bottom nav'
       );
       assert.equal(
         /document\.title\s*=/.test(prodModalSrc),

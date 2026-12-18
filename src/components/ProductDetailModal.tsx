@@ -1524,7 +1524,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             {/* BLOCK 2: Sticky Buy Box (tightened desktop rhythm so Add to Cart + Buy Now sit above the 1366x768 fold) */}
             <div
               data-testid="product-detail-purchase-panel"
-              className={`order-2 lg:col-span-7 space-y-3 lg:sticky ${isPageMode ? 'lg:top-[104px]' : 'lg:top-4'}`}
+              className={`order-2 lg:col-span-7 space-y-3 lg:sticky ${isPageMode ? 'lg:top-[116px]' : 'lg:top-4'}`}
             >
               <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-3 sm:p-4 shadow-sm space-y-2.5 sm:space-y-3">
                 {/* 1. Selected Package Header + Price / Discount / Flash Sale / Escalating Ladder + Rating/Sold */}
@@ -2953,7 +2953,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           data-testid="mobile-sticky-cta-bar"
           className={
             isPageMode
-              ? 'fixed bottom-0 inset-x-0 z-[45] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
+              ? 'fixed bottom-0 inset-x-0 z-[38] lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
               : 'lg:hidden shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md pt-2 mobile-sticky-cta-bar shadow-[0_-4px_16px_rgba(15,23,42,0.08)]'
           }
         >

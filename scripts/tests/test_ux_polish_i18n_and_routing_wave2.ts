@@ -81,7 +81,7 @@ async function main() {
     const cssSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/index.css'), 'utf8');
     assert.ok(pdmSrc.includes("document.body.dataset.hideMobileBottomNav = 'true'"), 'ProductDetailModal must set hideMobileBottomNav in page mode');
     assert.ok(pdmSrc.includes('delete document.body.dataset.hideMobileBottomNav'), 'ProductDetailModal must clean up hideMobileBottomNav on unmount');
-    assert.ok(pdmSrc.includes('fixed bottom-0 inset-x-0 z-[45] lg:hidden'), 'Mobile sticky CTA bar must dock cleanly at bottom-0');
+    assert.ok(pdmSrc.includes('fixed bottom-0 inset-x-0 z-[38] lg:hidden'), 'Mobile sticky CTA bar must dock cleanly at bottom-0 with z-[38]');
     assert.ok(cssSrc.includes('body[data-hide-mobile-bottom-nav="true"] .mall-mobile-bottom-nav'), 'index.css must hide mobile bottom nav when flag is active');
   });
 
