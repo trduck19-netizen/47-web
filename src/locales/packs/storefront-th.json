@@ -1342,7 +1342,11 @@
     "psVoucherDiscountLabel": "ส่วนลดคูปอง",
     "psTotalLabel": "ยอดชำระทั้งหมด",
     "psPaymentMethodsLabel": "ช่องทางการชำระเงินที่รองรับ",
-    "psCompatibilityTagsLabel": "ความเข้ากันได้"
+    "psCompatibilityTagsLabel": "ความเข้ากันได้",
+    "guidePortalLink": "คู่มือการใช้งาน (6 ภาษา)",
+    "guidePortalDesc": "คู่มือทีละขั้นสำหรับผู้ซื้อ ผู้ขาย และการชำระเงินทั่วโลก",
+    "aiGuideHubLink": "ศูนย์ปฏิบัติการ AI (/ai)",
+    "aiGuideHubDesc": "เครื่องมือ MCP 2025-03-26, คู่มือ /ai.md, OpenAPI 3.1 และเว็บฮุก"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "ภาพประกอบบทความ",

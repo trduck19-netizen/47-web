@@ -1342,7 +1342,11 @@
     "psVoucherDiscountLabel": "Скидка по купону",
     "psTotalLabel": "Итого",
     "psPaymentMethodsLabel": "Доступные способы оплаты",
-    "psCompatibilityTagsLabel": "Совместимость"
+    "psCompatibilityTagsLabel": "Совместимость",
+    "guidePortalLink": "Руководство пользователя (6 языков)",
+    "guidePortalDesc": "Пошаговые инструкции для покупателей, продавцов и глобальных платежей.",
+    "aiGuideHubLink": "Центр быстрого запуска ИИ (/ai)",
+    "aiGuideHubDesc": "Инструменты MCP 2025-03-26, /ai.md, OpenAPI 3.1 и вебхуки."
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "Иллюстрация к статье",

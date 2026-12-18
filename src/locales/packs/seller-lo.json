@@ -1418,5 +1418,11 @@
     "reasonMiniAppOnlyMode": "ບັອດຕັ້ງເປັນໂໝດສະເພາະ Mini App",
     "reasonExternalLink": "ລິ້ງພາຍນອກ — ສົ່ງຕໍ່ເທົ່ານັ້ນ",
     "sixLangAutoDetectHint": "ກວດຈັບ 6 ພາສາອັດຕະໂນມັດ (EN/VI/ZH/TH/LO/RU) ເມື່ອກົດ /start; ປ່ຽນໄດ້ທຸກເວລາຜ່ານ /lang."
+  },
+  "sellerPortal": {
+    "topbar": {
+      "guideLink": "ຄູ່ມື",
+      "guideLinkAria": "ເປີດຄູ່ມືຜູ້ຂາຍ ແລະ ເອກະສານ AI MCP ໃນແຖບໃໝ່"
+    }
   }
 }

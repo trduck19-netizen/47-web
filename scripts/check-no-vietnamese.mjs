@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Repository guard: enforces English-first codebase with zero Vietnamese diacritics
- * outside the 8 user-facing Vietnamese locale pack files (PLAN-01 v2 Option Pa A + PLAN-07 backend Telegram bot).
+ * outside the 9 user-facing Vietnamese locale pack files (PLAN-01 v2 Option Pa A + PLAN-07 + PLAN-10).
  *
  * Usage:
  *   node scripts/check-no-vietnamese.mjs
@@ -75,11 +75,12 @@ const BINARY_EXTS = new Set([
   '.avif',
 ]);
 
-// Option Pa A + PLAN-07 allowlist: 8 user-facing Vietnamese locale packs preserved for /vi/ storefront, portals & Telegram Bot.
+// Option Pa A + PLAN-07 + PLAN-10 allowlist: 9 user-facing Vietnamese locale packs preserved for /vi/ storefront, portals, Guide Portal & Telegram Bot.
 const ALLOWED_VI_LOCALE_FILES = new Set([
   'src/locales/vi.json',
   'src/locales/packs/storefront-vi.json',
   'src/locales/packs/seller-vi.json',
+  'src/locales/packs/guide-vi.json',
   'src/locales/packs/admin-core-vi.json',
   'src/locales/packs/admin-growth-vi.json',
   'src/locales/packs/admin-ops-vi.json',

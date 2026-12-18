@@ -1418,5 +1418,11 @@
     "reasonMiniAppOnlyMode": "Бот настроен на режим Только Mini App",
     "reasonExternalLink": "Внешняя ссылка — только переход",
     "sixLangAutoDetectHint": "Автоопределение 6 языков (EN/VI/ZH/TH/LO/RU) при /start; смена в любой момент через /lang."
+  },
+  "sellerPortal": {
+    "topbar": {
+      "guideLink": "Справка",
+      "guideLinkAria": "Открыть руководство продавца и документацию AI MCP в новой вкладке"
+    }
   }
 }

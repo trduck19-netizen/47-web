@@ -52,7 +52,7 @@ Before modifying any file in the `47-web` (`Universal Mall`) workspace, you **MU
 
 ### 12. Full Bilingual/Multilingual UI & English-First Codebase (`check:i18n` & `check:no-vietnamese`)
 - Every new UI feature across both Storefront (`/`, `/en/`, `/vi/`, ...) and Admin Portal must declare symmetric keys in `src/locales/vi.json` & `src/locales/en.json` (and relevant lazy locale packs under `src/locales/packs/`) via `useLanguage()`, achieving `0` violations on `npm run check:i18n` (avoid bare `isEn ?` ternaries in scanned files).
-- **English-First Codebase Standard (`npm run check:no-vietnamese`)**: All code, comments, tests, scripts, workflows, and engineering documentation must be written in clear English with **zero Vietnamese diacritics** outside the 8 allowlisted user-facing Vietnamese locale pack files (`src/locales/vi.json`, `src/locales/packs/*-vi.json`, and `functions/locales/telegram-bot-vi.json`).
+- **English-First Codebase Standard (`npm run check:no-vietnamese`)**: All code, comments, tests, scripts, workflows, and engineering documentation must be written in clear English with **zero Vietnamese diacritics** outside the 9 allowlisted user-facing Vietnamese locale pack files (`src/locales/vi.json`, `src/locales/packs/*-vi.json` including `src/locales/packs/guide-vi.json`, and `functions/locales/telegram-bot-vi.json`).
 
 ### 13. Stay Focused on Current Request & Prevent Context Drift
 - Focus 100% on the current `<USER_REQUEST>`; ignore stale attachments carried over after context compaction if unrelated to the active request.

@@ -29,7 +29,7 @@ import {
 
 const ROOT = process.cwd();
 const LANGS = ['en', 'zh', 'th', 'vi', 'lo', 'ru'] as const;
-const PACKS = ['storefront', 'seller', 'admin-core', 'admin-growth', 'admin-ops', 'admin-ops-b'] as const;
+const PACKS = ['storefront', 'seller', 'guide', 'admin-core', 'admin-growth', 'admin-ops', 'admin-ops-b'] as const;
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -39,7 +39,7 @@ async function check(name: string, fn: () => void | Promise<void>) {
 }
 
 async function main() {
-  console.log('=== Suite #104: Full-Site 6-Language Localization (Waves 1-4A, 16/12) ===');
+  console.log('=== Suite #104: Full-Site 6-Language Localization (Waves 1-4A + PLAN-10 Guide, 16/12) ===');
 
   await check('i18n-baseline.json is ratcheted to 0 violations & 0 debt files across entire repo', () => {
     const baseline = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/i18n-baseline.json'), 'utf8'));
@@ -48,7 +48,7 @@ async function main() {
     assert.equal(Object.keys(baseline.byFile || {}).length, 0, 'byFile debt map must be empty');
   });
 
-  await check('All 6 lazy domain packs x 6 languages exist, are UTF-8 no-BOM, and stay < 300 KiB each', () => {
+  await check('All 7 lazy domain packs x 6 languages exist, are UTF-8 no-BOM, and stay < 300 KiB each', () => {
     assert.deepEqual([...ALL_LOCALE_DOMAIN_PACKS], [...PACKS]);
     const packsDir = path.join(ROOT, 'src/locales/packs');
     let totalKeysAcrossPacks = 0;
@@ -71,10 +71,10 @@ async function main() {
         assert.equal(countLeaves(parsed), refCount, `${pack}-${lang}.json leaf parity mismatch`);
       }
     }
-    assert.ok(totalKeysAcrossPacks >= 8500, `Expected >= 8,500 domain-pack keys, got ${totalKeysAcrossPacks}`);
+    assert.ok(totalKeysAcrossPacks >= 9100, `Expected >= 9,100 domain-pack keys, got ${totalKeysAcrossPacks}`);
   });
 
-  await check('resolveRequiredDomainPacks routes Storefront, Seller, and Admin packs cleanly', () => {
+  await check('resolveRequiredDomainPacks routes Storefront, Seller, Guide, and Admin packs cleanly', () => {
     assert.deepEqual(resolveRequiredDomainPacks('/', 'universal-mall-shop.pages.dev'), ['storefront']);
     assert.deepEqual(resolveRequiredDomainPacks('/th/gian-hang/pine-game-store', 'universal-mall-shop.pages.dev'), [
       'storefront',
@@ -82,6 +82,18 @@ async function main() {
     assert.deepEqual(resolveRequiredDomainPacks('/zh/seller', 'universal-mall-shop.pages.dev'), [
       'storefront',
       'seller',
+    ]);
+    assert.deepEqual(resolveRequiredDomainPacks('/', 'guide-universal-mall.pages.dev'), [
+      'storefront',
+      'guide',
+    ]);
+    assert.deepEqual(resolveRequiredDomainPacks('/vi/huong-dan', 'universal-mall-shop.pages.dev'), [
+      'storefront',
+      'guide',
+    ]);
+    assert.deepEqual(resolveRequiredDomainPacks('/ai', 'universal-mall-shop.pages.dev'), [
+      'storefront',
+      'guide',
     ]);
     assert.deepEqual(resolveRequiredDomainPacks('/ru/admin', 'universal-mall-shop.pages.dev'), [
       'storefront',
@@ -99,15 +111,19 @@ async function main() {
     ]);
   });
 
-  await check('translateForLanguage resolves keys across ALL 6 domain packs in all 6 languages with native scripts', () => {
+  await check('translateForLanguage resolves keys across ALL 7 domain packs in all 6 languages with native scripts', () => {
     const sampleKeys = [
       'storefrontThemes.lunar_tet',
       'sfViewsExt.common_close',
       'sfModulesExt.sc_errMissingRequired',
+      'sfModulesExt.guidePortalLink',
       'sfCoreExt.articleIllustrationAlt',
       'sellerCenterExt.defaultWarrantyPolicy',
+      'sellerPortal.topbar.guideLink',
       'sellerDealExt.errLoadConfigTitle',
       'sellerPanelsExt.sessionExpiredError',
+      'guidePortal.ui.heroTitle',
+      'guidePortal.aiHub.title',
       'admShellExt.adminConsoleSuffix',
       'admCommExt.commonSuccess',
       'admApiExt.dhErrLoadSettings',

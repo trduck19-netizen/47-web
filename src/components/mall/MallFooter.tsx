@@ -6,6 +6,7 @@ import { LanguageSelector } from '../LanguageSelector';
 import { getSellerPortalHref, getStorefrontLangPrefix, pickCmsLocaleOverride } from '../../i18n/storefrontMultilangText';
 import type { CommercePolicyType } from '../../data/commercePoliciesData';
 import { LegalEntityIdentityBlock } from '../legal/LegalEntityIdentityBlock';
+import { buildExternalGuideUrl } from '../../guide/guideRouting';
 
 export interface MallFooterBrandInfo {
   name: string;
@@ -366,6 +367,28 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                   className={linkClass}
                 >
                   {t('mall.footer.supportCenterLink')}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={buildExternalGuideUrl({ kind: 'home' }, language)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="footer-guide-portal-link"
+                  className={linkClass}
+                >
+                  {t('sfModulesExt.guidePortalLink')}
+                </a>
+              </li>
+              <li>
+                <a
+                  href={buildExternalGuideUrl({ kind: 'ai' }, language)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="footer-ai-guide-hub-link"
+                  className={linkClass}
+                >
+                  {t('sfModulesExt.aiGuideHubLink')}
                 </a>
               </li>
               <li>

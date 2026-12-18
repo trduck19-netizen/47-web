@@ -1418,5 +1418,11 @@
     "reasonMiniAppOnlyMode": "Bot is set to Mini App Only mode",
     "reasonExternalLink": "External marketplace redirect only",
     "sixLangAutoDetectHint": "Auto-detects buyer language (EN/VI/ZH/TH/LO/RU) on /start; buyers can switch anytime via /lang."
+  },
+  "sellerPortal": {
+    "topbar": {
+      "guideLink": "Guide",
+      "guideLinkAria": "Open Seller Guide & AI MCP documentation in a new tab"
+    }
   }
 }

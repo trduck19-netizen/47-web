@@ -2,11 +2,11 @@
  * Suite #125 — PLAN-01 v2: 100% English-First Codebase Guard & ASCII Normalization
  *
  * Verifies:
- * 1. Repo-wide `scripts/check-no-vietnamese.mjs` passes with 0 violating files (preserving 8 VI packs).
+ * 1. Repo-wide `scripts/check-no-vietnamese.mjs` passes with 0 violating files (preserving 9 VI packs).
  * 2. Fail-closed detection catches synthetic Vietnamese diacritics in isolated temp files.
  * 3. `src/utils/asciiNormalize.ts` accurately folds accented Vietnamese inputs to ASCII lowercase.
  * 4. Both `scripts/pre-commit-guard.mjs` and `.github/workflows/ci-deploy-pages.yml` enforce the gate.
- * 5. All 8 user-facing Vietnamese locale packs remain intact under Option Pa A + PLAN-07.
+ * 5. All 9 user-facing Vietnamese locale packs remain intact under Option Pa A + PLAN-07 + PLAN-10.
  * 6. `docs/SHARED_PLANS.md` accurately marks PLAN-02 and PLAN-01 v2 completed while keeping PLAN-03 paused ($0).
  */
 import assert from 'node:assert/strict';
@@ -36,7 +36,7 @@ function runCheck(name: string, fn: () => void): void {
 
 console.log('=== Suite #125: PLAN-01 v2 English-First Codebase Guard ===');
 
-runCheck('T1: Repo-wide scripts/check-no-vietnamese.mjs passes with 0 violating files & 8 allowlisted VI packs', () => {
+runCheck('T1: Repo-wide scripts/check-no-vietnamese.mjs passes with 0 violating files & 9 allowlisted VI packs', () => {
   const res = spawnSync(process.execPath, ['scripts/check-no-vietnamese.mjs', '--json'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
@@ -52,7 +52,7 @@ runCheck('T1: Repo-wide scripts/check-no-vietnamese.mjs passes with 0 violating 
   assert.equal(report.ok, true);
   assert.equal(report.violatingFiles, 0, `Expected 0 violating files, found ${report.violatingFiles}`);
   assert.equal(report.violatingLines, 0, `Expected 0 violating lines, found ${report.violatingLines}`);
-  assert.equal(report.allowlistedViLocalePacks, 8);
+  assert.equal(report.allowlistedViLocalePacks, 9);
 });
 
 runCheck('T2: check-no-vietnamese.mjs fails closed on synthetic Vietnamese diacritics in temp file', () => {
@@ -128,11 +128,12 @@ runCheck('T4: pre-commit-guard.mjs and ci-deploy-pages.yml enforce check-no-viet
   assert.ok(pkgSrc.includes('"check:no-vietnamese": "node scripts/check-no-vietnamese.mjs"'), 'package.json must register check:no-vietnamese');
 });
 
-runCheck('T5: Option Pa A + PLAN-07 preserves all 8 user-facing Vietnamese locale packs intact', () => {
+runCheck('T5: Option Pa A + PLAN-07 + PLAN-10 preserves all 9 user-facing Vietnamese locale packs intact', () => {
   const viPacks = [
     'src/locales/vi.json',
     'src/locales/packs/storefront-vi.json',
     'src/locales/packs/seller-vi.json',
+    'src/locales/packs/guide-vi.json',
     'src/locales/packs/admin-core-vi.json',
     'src/locales/packs/admin-growth-vi.json',
     'src/locales/packs/admin-ops-vi.json',

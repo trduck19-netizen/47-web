@@ -1418,5 +1418,11 @@
     "reasonMiniAppOnlyMode": "Bot đang ở chế độ Chỉ mở Mini App",
     "reasonExternalLink": "Sản phẩm liên kết ngoài — chỉ chuyển hướng",
     "sixLangAutoDetectHint": "Tự nhận diện 6 ngôn ngữ (EN/VI/ZH/TH/LO/RU) theo Telegram của khách khi bấm /start; đổi bất cứ lúc nào bằng /lang."
+  },
+  "sellerPortal": {
+    "topbar": {
+      "guideLink": "Hướng dẫn",
+      "guideLinkAria": "Mở tài liệu Hướng dẫn Người bán và AI MCP trong thẻ mới"
+    }
   }
 }

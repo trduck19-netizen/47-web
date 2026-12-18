@@ -105,6 +105,7 @@ import { enforceEdgeRateLimit } from './services/edge_rate_limit_service';
 import { buildWcgGeoInlineScript, resolveEdgeGeoLanguageRedirect, resolveSafeGeoCountry } from './services/geo_language_service';
 import { buildLegacyPortalGoneResponse, handleLegacyUiCutover, requireAuthBeforeLegacyGone } from './services/legacy_gate_service';
 import { handleAgentProtocolRoutes } from './routes/agent_protocol_routes';
+import { handleGuideRoutes } from './routes/guide_routes';
 import { handleCh5Ch7Routes } from './routes/ch5_ch7_routes';
 import { handleTrustBadgeRequest } from './routes/trust_badge_routes';
 
@@ -571,6 +572,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         },
       });
     }
+
+    const guideRes = await handleGuideRoutes({ request, env, ctx, context: undefined as any, url, pathname, method });
+    if (guideRes) return guideRes;
 
     // Dynamic /robots.txt: Admin host returns Disallow: / + X-Robots-Tag: noindex, nofollow; Shop host serves public/robots.txt
     const isAdminHost = url.hostname.includes('admin-universal-mall') || url.hostname.includes('admin-code-game-shop') || url.hostname.includes('admin-test-code-game-shop') || url.hostname.startsWith('admin.');

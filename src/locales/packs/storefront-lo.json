@@ -1342,7 +1342,11 @@
     "psVoucherDiscountLabel": "ສ່ວນຫຼຸດ",
     "psTotalLabel": "ລວມທັງໝົດ",
     "psPaymentMethodsLabel": "ຊ່ອງທາງຊຳລະເງິນທີ່ມີ",
-    "psCompatibilityTagsLabel": "ຄວາມເຂົ້າກັນໄດ້"
+    "psCompatibilityTagsLabel": "ຄວາມເຂົ້າກັນໄດ້",
+    "guidePortalLink": "ຄູ່ມືການໃຊ້ງານ (6 ພາສາ)",
+    "guidePortalDesc": "ຄູ່ມືແຕ່ລະຂັ້ນຕອນສຳລັບຜູ້ຊື້ ຜູ້ຂາຍ ແລະ ການຊຳລະເງິນທົ່ວໂລກ",
+    "aiGuideHubLink": "ສູນປະຕິບັດການ AI (/ai)",
+    "aiGuideHubDesc": "ເຄື່ອງມື MCP 2025-03-26, ຄູ່ມື /ai.md, OpenAPI 3.1 ແລະ webhook"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "ຮູບປະກອບບົດຄວາມ",

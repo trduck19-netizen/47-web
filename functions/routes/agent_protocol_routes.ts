@@ -10,6 +10,11 @@ import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch } from '../services/cache_service';
 import { getReceiptPublicKeyJwkDocument } from '../services/receipt_signing_service';
 import { normalizeWarrantyHours } from '../services/contract_sla_service';
+import {
+  GUIDE_CANONICAL_ORIGIN,
+  STOREFRONT_CANONICAL_ORIGIN,
+  isGuideHost,
+} from './guide_routes';
 
 const SUPPORTED_LANG_PREFIX_RE = /^\/(vi|en|zh|th|lo|ru)(\/gian-hang\/([^/]+))$/i;
 
@@ -174,7 +179,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
   if (!isHeadOrGet(method)) return null;
 
   const isHead = method === 'HEAD';
-  const origin = url.origin;
+  const origin = isGuideHost(url.hostname) ? STOREFRONT_CANONICAL_ORIGIN : url.origin;
   const lowerPath = pathname.toLowerCase();
   const acceptHeader = (request.headers.get('Accept') || '').toLowerCase();
   const wantsMarkdown = acceptHeader.includes('text/markdown');
@@ -262,6 +267,9 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
           name: brandName,
           url: origin,
           llms_txt: `${origin}/llms.txt`,
+          docs_url: GUIDE_CANONICAL_ORIGIN,
+          ai_playbook_url: `${GUIDE_CANONICAL_ORIGIN}/ai/playbook.json`,
+          ai_quickstart_url: `${GUIDE_CANONICAL_ORIGIN}/ai.md`,
         },
         services: {
           'dev.ucp.shopping': {
@@ -401,6 +409,9 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       '',
       `## 4. Agent Discovery, Human Feature Pages & APIs`,
       '',
+      `- [Guide Portal (6 Languages)](${GUIDE_CANONICAL_ORIGIN}): Step-by-step interactive documentation for Buyers, Sellers, and AI Operators across EN, VI, ZH, TH, LO, and RU.`,
+      `- [AI Quick-Read & Execute Playbook](${GUIDE_CANONICAL_ORIGIN}/ai.md): Zero-fluff 60-second Markdown bootstrap with Buyer/Seller MCP setup, sandbox testing, and Web-only security boundaries.`,
+      `- [Deterministic AI Task Graph](${GUIDE_CANONICAL_ORIGIN}/ai/playbook.json): Machine-executable JSON playbook covering all 16 Buyer MCP tools, 18 Seller MCP tools, 6 workflows, webhook specs, and error recovery rules.`,
       `- [Full Features & AI Onboarding Page (EN)](${origin}/en/features): Interactive human-readable guide covering all platform features and 1-click MCP copy snippets.`,
       `- [Full Platform Features Guide (VI)](${origin}/vi/tinh-nang-san): Vietnamese platform feature overview & AI integration guide.`,
       `- [Universal Commerce Protocol Manifest](${origin}/.well-known/ucp): Machine-readable UCP capabilities, payment handlers, and MCP endpoints.`,

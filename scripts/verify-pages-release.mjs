@@ -14,6 +14,7 @@ export function parseVerifyCliArgs(argv = []) {
   let logFileArg = null;
   let retries = 1;
   let retryDelayMs = 5000;
+  let skipGuide = false;
   const positional = [];
 
   for (let i = 0; i < rawArgs.length; i += 1) {
@@ -34,6 +35,8 @@ export function parseVerifyCliArgs(argv = []) {
     } else if (a.startsWith('--retry-delay-ms=')) {
       const parsed = Number(a.slice('--retry-delay-ms='.length));
       if (Number.isFinite(parsed)) retryDelayMs = Math.max(0, Math.min(30_000, Math.trunc(parsed)));
+    } else if (a === '--skip-guide') {
+      skipGuide = true;
     } else if (!a.startsWith('--')) {
       positional.push(a);
     }
@@ -43,6 +46,7 @@ export function parseVerifyCliArgs(argv = []) {
     logFileArg,
     retries,
     retryDelayMs,
+    skipGuide,
     expectedBuildRaw: positional[0]?.trim().toLowerCase() || '',
   };
 }
@@ -88,7 +92,7 @@ function sleepMs(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForEdgePropagation(expectedHeader, retries, retryDelayMs) {
+async function waitForEdgePropagation(expectedHeader, retries, retryDelayMs, { skipGuide = false } = {}) {
   if (retries <= 1) return;
   const targets = [
     'https://universal-mall-shop.pages.dev/api/brand',
@@ -96,6 +100,9 @@ async function waitForEdgePropagation(expectedHeader, retries, retryDelayMs) {
     'https://admin-universal-mall.pages.dev/api/brand',
     'https://admin-universal-mall.pages.dev/api/health',
   ];
+  if (!skipGuide) {
+    targets.push('https://guide-universal-mall.pages.dev/api/brand');
+  }
   const maxAttempts = Math.max(retries + 2, 4);
   let consecutiveClean = 0;
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -132,16 +139,16 @@ async function waitForEdgePropagation(expectedHeader, retries, retryDelayMs) {
 }
 
 export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
-  const { logFileArg, retries, retryDelayMs, expectedBuildRaw } = parseVerifyCliArgs(argv);
+  const { logFileArg, retries, retryDelayMs, skipGuide, expectedBuildRaw } = parseVerifyCliArgs(argv);
   const expectedHeader = normalizeExpectedBuildId(expectedBuildRaw);
 
   if (!/^[0-9a-f]{7,40}$/.test(expectedHeader ?? '')) {
-    console.error('Usage: node scripts/verify-pages-release.mjs [expected-git-commit] [--retries=6] [--retry-delay-ms=5000] [--log-file=path]');
+    console.error('Usage: node scripts/verify-pages-release.mjs [expected-git-commit] [--retries=6] [--retry-delay-ms=5000] [--skip-guide] [--log-file=path]');
     process.exitCode = 2;
     return 2;
   }
 
-  await waitForEdgePropagation(expectedHeader, retries, retryDelayMs);
+  await waitForEdgePropagation(expectedHeader, retries, retryDelayMs, { skipGuide });
 
   const pageTargets = [
     { url: 'https://universal-mall-shop.pages.dev/', allowed: [200], expectedLang: 'en' },
@@ -149,6 +156,13 @@ export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
     { url: 'https://universal-mall-shop.pages.dev/en/', allowed: [200], expectedLang: 'en' },
     { url: 'https://admin-universal-mall.pages.dev/', allowed: [200, 301, 302, 303, 307, 308], expectedLang: null },
   ];
+  if (!skipGuide) {
+    pageTargets.push(
+      { url: 'https://guide-universal-mall.pages.dev/', allowed: [200], expectedLang: 'en' },
+      { url: 'https://guide-universal-mall.pages.dev/vi/', allowed: [200], expectedLang: 'vi' },
+      { url: 'https://guide-universal-mall.pages.dev/ai', allowed: [200], expectedLang: 'en' }
+    );
+  }
 
   const healthTargets = [
     { name: 'shop_health', url: 'https://universal-mall-shop.pages.dev/api/health' },
@@ -206,6 +220,54 @@ export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
       },
     },
   ];
+
+  if (!skipGuide) {
+    extraContracts.push(
+      {
+        name: 'guide_ai_md',
+        url: 'https://guide-universal-mall.pages.dev/ai.md',
+        method: 'GET',
+        expectedHttp: 200,
+        expectBuild: true,
+        checkFn: (res, body) =>
+          (res.headers.get('content-type') || '').toLowerCase().includes('text/markdown') &&
+          body.trim().length > 0,
+      },
+      {
+        name: 'guide_ai_playbook',
+        url: 'https://guide-universal-mall.pages.dev/ai/playbook.json',
+        method: 'GET',
+        expectedHttp: 200,
+        expectBuild: true,
+        checkFn: (res, body) => {
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          if (!ct.includes('json')) return false;
+          try {
+            const parsed = JSON.parse(body);
+            return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
+          } catch {
+            return false;
+          }
+        },
+      },
+      {
+        name: 'guide_sitemap',
+        url: 'https://guide-universal-mall.pages.dev/sitemap.xml',
+        method: 'GET',
+        expectedHttp: 200,
+        expectBuild: true,
+        checkFn: (_res, body) => body.includes('<urlset'),
+      },
+      {
+        name: 'guide_robots',
+        url: 'https://guide-universal-mall.pages.dev/robots.txt',
+        method: 'GET',
+        expectedHttp: 200,
+        expectBuild: true,
+        checkFn: (_res, body) => /user-agent:/i.test(body) && /sitemap:/i.test(body),
+      }
+    );
+  }
 
   async function executeVerificationSweep() {
     let hasNonBuildFailure = false;
@@ -376,6 +438,7 @@ export async function runVerifyPagesReleaseCli(argv = process.argv.slice(2)) {
     admin_d1_ms_min: adminSummary?.d1_ms_min ?? null,
     admin_d1_ms_max: adminSummary?.d1_ms_max ?? null,
     admin_d1_ms_samples: (adminSummary?.samples || []).map((s) => s.d1_ms),
+    guide_verified: !skipGuide,
   };
   outLines.push(`VERIFY_PAGES_CANONICAL_METRICS=${JSON.stringify(canonicalMetrics)}`);
   outLines.push(`VERIFIED_AT_UTC=${verifiedAtUtc}`);

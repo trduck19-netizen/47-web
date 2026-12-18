@@ -1418,5 +1418,11 @@
     "reasonMiniAppOnlyMode": "บอทตั้งค่าเป็นโหมดเฉพาะ Mini App",
     "reasonExternalLink": "ลิงก์ภายนอก — เปลี่ยนเส้นทางเท่านั้น",
     "sixLangAutoDetectHint": "ตรวจจับภาษาผู้ซื้ออัตโนมัติ (EN/VI/ZH/TH/LO/RU) เมื่อกด /start และเปลี่ยนได้ตลอดด้วย /lang"
+  },
+  "sellerPortal": {
+    "topbar": {
+      "guideLink": "คู่มือ",
+      "guideLinkAria": "เปิดคู่มือผู้ขายและเอกสาร AI MCP ในแท็บใหม่"
+    }
   }
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Unified Dual-Pages Deployment Runner (`npm run deploy:all`)
+ * Unified Multi-Pages Deployment Runner (`npm run deploy:all`)
+ * Deploys universal-mall-shop, admin-universal-mall, and guide-universal-mall from the same verified `dist/` bundle.
  *
  * Guarantees verbatim machine-printed markers in every UTF-8 deploy log:
  *   DIRTY_PRE=<n>
@@ -10,6 +11,7 @@
  *   DIRTY_WARNINGS=<n>
  *   DEPLOY_SHOP_UPLOADED=<n|unknown>
  *   DEPLOY_ADMIN_UPLOADED=<n|unknown>
+ *   DEPLOY_GUIDE_UPLOADED=<n|unknown|skipped>
  *   DIRTY_POST=<n>
  *   DEPLOY_ALL_EXIT=<code>
  *
@@ -19,6 +21,7 @@
  *   --manifest <path>           : Path to full every-file SHA-256 manifest stored OUTSIDE `dist/`.
  *   --verify-manifest-only      : Verify `--use-verified-dist` against `--manifest` (and HEAD SHA unless `--skip-sha-check`) and exit without uploading.
  *   --skip-sha-check            : For isolated fixture testing only (skips git HEAD SHA check on manifest).
+ *   --skip-guide                : Deploy only Shop + Admin (skip the 3rd `guide-universal-mall` subdomain).
  *   --log-file <path>           : Write full stdout+stderr directly as UTF-8 AFTER `DIRTY_POST` measurement.
  */
 import fs from 'node:fs';
@@ -123,6 +126,7 @@ function main() {
   const checkDirtyOnly = args.has('--check-dirty-only');
   const verifyManifestOnly = args.has('--verify-manifest-only');
   const skipShaCheck = args.has('--skip-sha-check');
+  const skipGuide = args.has('--skip-guide');
   const logFileArg = parseFlagValue(argv, '--log-file') || process.env.DEPLOY_LOG_PATH || null;
   const verifiedDistArg = parseFlagValue(argv, '--use-verified-dist');
   const manifestArg = parseFlagValue(argv, '--manifest');
@@ -148,6 +152,7 @@ function main() {
   let totalDirtyWarnings = 0;
   let shopUploaded = 'unknown';
   let adminUploaded = 'unknown';
+  let guideUploaded = skipGuide ? 'skipped' : 'unknown';
   let manifestVerified = 'skipped';
   let manifestDigest = 'none';
   let canonicalLeanJson = null;
@@ -254,6 +259,14 @@ function main() {
       }
     );
 
+    if (!skipGuide) {
+      steps.push({
+        key: 'guide',
+        label: 'Deploy guide-universal-mall (6-Language Guide & AI Hub Subdomain)',
+        cmd: `npx wrangler pages deploy ${wranglerDistArg} --project-name=guide-universal-mall --branch=main`,
+      });
+    }
+
     for (const step of steps) {
       const res = runShellStep(step.label, step.cmd);
       totalDirtyWarnings += countDirtyWarnings(res.combined);
@@ -267,6 +280,9 @@ function main() {
       } else if (step.key === 'admin') {
         const parsed = parseWranglerUploadedCount(res.combined);
         if (parsed !== null) adminUploaded = String(parsed);
+      } else if (step.key === 'guide') {
+        const parsed = parseWranglerUploadedCount(res.combined);
+        if (parsed !== null) guideUploaded = String(parsed);
       }
 
       if (res.status !== 0) {
@@ -287,6 +303,7 @@ function main() {
     writeOut(`DIRTY_WARNINGS=${totalDirtyWarnings}\n`);
     writeOut(`DEPLOY_SHOP_UPLOADED=${shopUploaded}\n`);
     writeOut(`DEPLOY_ADMIN_UPLOADED=${adminUploaded}\n`);
+    writeOut(`DEPLOY_GUIDE_UPLOADED=${guideUploaded}\n`);
     writeOut(`DIRTY_POST=${postGit.count}\n`);
     // Check deploy log hygiene BEFORE stamping DEPLOY_ALL_EXIT so exitCode and log marker always agree
     let sanitizedBody = sanitizeLogText(logChunks.join(''), { repoRoot: process.cwd() });

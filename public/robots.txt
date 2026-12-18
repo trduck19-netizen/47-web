@@ -2,6 +2,10 @@ User-agent: *
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Allow: /features
 Allow: /vi/tinh-nang-san
 Disallow: /admin
@@ -12,6 +16,10 @@ User-agent: Google-Extended
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Allow: /features
 Allow: /vi/tinh-nang-san
 Disallow: /admin
@@ -21,6 +29,10 @@ User-agent: GPTBot
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -28,6 +40,10 @@ User-agent: ChatGPT-User
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -35,6 +51,10 @@ User-agent: OAI-SearchBot
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -42,6 +62,10 @@ User-agent: ClaudeBot
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -49,6 +73,10 @@ User-agent: PerplexityBot
 Allow: /
 Allow: /llms.txt
 Allow: /.well-known/ucp
+Allow: /ai.md
+Allow: /ai/playbook.json
+Allow: /guide
+Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 

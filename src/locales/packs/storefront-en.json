@@ -1342,7 +1342,11 @@
     "psVoucherDiscountLabel": "Voucher Discount",
     "psTotalLabel": "Total",
     "psPaymentMethodsLabel": "Available Payment Gateways",
-    "psCompatibilityTagsLabel": "Compatibility"
+    "psCompatibilityTagsLabel": "Compatibility",
+    "guidePortalLink": "User Guide (6 Languages)",
+    "guidePortalDesc": "Step-by-step manuals for Buyers, Sellers, and global payments.",
+    "aiGuideHubLink": "AI Quick-Execute Hub (/ai)",
+    "aiGuideHubDesc": "MCP 2025-03-26 tools, /ai.md quickstart, OpenAPI 3.1 & webhooks."
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "Article illustration",

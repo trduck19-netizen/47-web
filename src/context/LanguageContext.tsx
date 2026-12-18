@@ -11,6 +11,7 @@ import {
   BRAND_UPDATED_EVENT,
   getBrandInterpolationParams,
 } from '../utils/brandRuntime';
+import { isGuideHost, isGuidePathname } from '../guide/guideRouting';
 
 export type TranslationDict = typeof enLocale;
 
@@ -46,10 +47,11 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 const LANGUAGE_STORAGE_KEY = 'pine_language';
 
 // Internal locale dictionaries ('en' is statically bundled at 0ms for '/'; other languages and domain packs load as lazy chunks <= 650 KB)
-export type LocaleDomainPack = 'storefront' | 'seller' | 'admin-core' | 'admin-growth' | 'admin-ops' | 'admin-ops-b';
+export type LocaleDomainPack = 'storefront' | 'seller' | 'guide' | 'admin-core' | 'admin-growth' | 'admin-ops' | 'admin-ops-b';
 export const ALL_LOCALE_DOMAIN_PACKS: readonly LocaleDomainPack[] = [
   'storefront',
   'seller',
+  'guide',
   'admin-core',
   'admin-growth',
   'admin-ops',
@@ -112,7 +114,7 @@ for (const [globPath, loader] of Object.entries(localeModules)) {
 
 const PACK_LOADERS: Record<string, () => Promise<any>> = {};
 for (const [globPath, loader] of Object.entries(packModules)) {
-  const m = /\/(storefront|seller|admin-core|admin-growth|admin-ops-b|admin-ops)-([a-z]{2,5})\.json$/i.exec(globPath);
+  const m = /\/(storefront|seller|guide|admin-core|admin-growth|admin-ops-b|admin-ops)-([a-z]{2,5})\.json$/i.exec(globPath);
   if (m && typeof loader === 'function') {
     PACK_LOADERS[`${m[1].toLowerCase()}:${m[2].toLowerCase()}`] = loader;
   }
@@ -124,6 +126,9 @@ export function resolveRequiredDomainPacks(pathname?: string, hostname?: string)
   const packs: LocaleDomainPack[] = ['storefront'];
   if (/^\/(?:(?:vi|en|zh|lo|th|ru)\/)?(?:seller|ban-hang|seller-center)(?:\/|$)/i.test(p)) {
     packs.push('seller');
+  }
+  if (isGuideHost(h) || isGuidePathname(p)) {
+    packs.push('guide');
   }
   if (
     h.includes('admin-universal-mall') ||
@@ -339,10 +344,10 @@ export const IN_APP_LOCALE_SWITCH_TIMEOUT_MS = 8000;
  */
 export async function ensureInitialLocaleReady(
   timeoutMs = 3500,
-  overrides?: { pathname?: string; search?: string }
+  overrides?: { pathname?: string; search?: string; hostname?: string }
 ): Promise<boolean> {
   const targetLang = detectInitialLanguage(overrides);
-  const reqPacks = resolveRequiredDomainPacks(overrides?.pathname);
+  const reqPacks = resolveRequiredDomainPacks(overrides?.pathname, overrides?.hostname);
   const markSettled = () => {
     if (!overrides) {
       initialLocaleBootSettled = true;

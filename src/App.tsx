@@ -19,6 +19,7 @@ import {
   isExtraLangAdminPathname,
   isSellerPortalPathname,
 } from './components/seller/sellerPortalTheme';
+import { isGuideHost, isGuidePathname } from './guide/guideRouting';
 import {
   applyStorefrontThemeToDocument,
   readStorefrontThemePreference,
@@ -73,6 +74,7 @@ import { getProductPackages } from './utils/productPackageUtils';
 // Core Code-Split Views & Primary Commerce Modals
 const AdminApp = lazyWithRetry(() => import('./admin/AdminApp'));
 const SellerPortalApp = lazyWithRetry(() => import('./components/seller/SellerPortalApp'));
+const GuidePortalApp = lazyWithRetry(() => import('./guide/GuidePortalApp'));
 const UniversalMallView = lazyWithRetry(() =>
   import('./components/mall/UniversalMallView').then((m) => ({ default: m.UniversalMallView }))
 );
@@ -188,7 +190,11 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
   return 'home';
 };
 
-export const App: React.FC = () => {
+export const App: React.FC = () =>
+  typeof window !== 'undefined' && (isGuideHost(window.location.hostname) || isGuidePathname(window.location.pathname)) ? (
+    <Suspense fallback={<div className="min-h-dvh bg-white dark:bg-slate-950" />}><GuidePortalApp /></Suspense>
+  ) : <AppMain />;
+const AppMain: React.FC = () => {
   const { language, syncLanguageFromUrl, localeRenderNonce, isLocaleReady, t } = useLanguage();
   const { brand, platformWalletEnabled } = useBrand();
   const syncLanguageFromUrlRef = useRef(syncLanguageFromUrl);

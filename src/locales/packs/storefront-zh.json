@@ -1342,7 +1342,11 @@
     "psVoucherDiscountLabel": "优惠折扣",
     "psTotalLabel": "合计",
     "psPaymentMethodsLabel": "可用支付方式",
-    "psCompatibilityTagsLabel": "兼容性"
+    "psCompatibilityTagsLabel": "兼容性",
+    "guidePortalLink": "使用指南（6 种语言）",
+    "guidePortalDesc": "面向买家、卖家与全球支付的分步操作手册。",
+    "aiGuideHubLink": "AI 快速执行中心 (/ai)",
+    "aiGuideHubDesc": "MCP 2025-03-26 工具、/ai.md 快速指引、OpenAPI 3.1 与 Webhook。"
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "文章配图",

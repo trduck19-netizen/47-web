@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   Bot,
   Check,
   Code2,
@@ -24,6 +25,7 @@ import {
 import { useLanguage } from '../../context/LanguageContext';
 import { getActiveBrandIdentity } from '../../utils/brandRuntime';
 import { getSellerPortalHref, getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
+import { buildExternalGuideUrl } from '../../guide/guideRouting';
 
 interface PlatformFeaturesViewProps {
   onNavigateBack: () => void;
@@ -303,8 +305,62 @@ export const PlatformFeaturesView: React.FC<PlatformFeaturesViewProps> = ({
                 <span>/.well-known/ucp</span>
                 <ExternalLink className="w-3 h-3" aria-hidden="true" />
               </a>
+              <a
+                href={buildExternalGuideUrl({ kind: 'ai' }, language)}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="pf-ai-hub-link"
+                className="inline-flex items-center gap-1 text-emerald-300 hover:underline font-mono font-bold"
+              >
+                <span>{t('sfModulesExt.aiGuideHubLink')}</span>
+                <ExternalLink className="w-3 h-3" aria-hidden="true" />
+              </a>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* 1.5 COMPLETE 22-GUIDE PORTAL & /ai QUICK-EXECUTE HUB BANNER */}
+      <section
+        data-testid="pf-guide-portal-banner"
+        className="rounded-2xl bg-gradient-to-r from-sky-50 via-white to-violet-50 dark:from-sky-950/35 dark:via-slate-900 dark:to-violet-950/35 border border-sky-200 dark:border-slate-800 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs"
+      >
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-sky-100 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <h2 className="m-0 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white break-words">
+              {t('sfModulesExt.guidePortalLink')}
+            </h2>
+            <p className="m-0 text-xs text-slate-600 dark:text-slate-300 leading-relaxed break-words">
+              {t('sfModulesExt.guidePortalDesc')} {t('sfModulesExt.aiGuideHubDesc')}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <a
+            href={buildExternalGuideUrl({ kind: 'home' }, language)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="pf-guide-subdomain-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 text-xs font-extrabold transition shadow-2xs"
+          >
+            <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('sfModulesExt.guidePortalLink')}</span>
+            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+          </a>
+          <a
+            href={buildExternalGuideUrl({ kind: 'ai' }, language)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="pf-ai-hub-btn"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold transition shadow-2xs"
+          >
+            <Bot className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{t('sfModulesExt.aiGuideHubLink')}</span>
+            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+          </a>
         </div>
       </section>
 

@@ -223,6 +223,10 @@ jobs:
                   `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}`,
                   { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
                 );
+                if (projRes.status === 404) {
+                  console.log(`Pages project ${project} does not exist yet (HTTP 404); skipping previous deployment ID capture.`);
+                  return "";
+                }
                 const projJson = await projRes.json().catch(() => ({}));
                 const canonicalId = String(projJson?.result?.canonical_deployment?.id || "").trim();
                 if (projRes.ok && projJson?.success && canonicalId) {
@@ -232,6 +236,10 @@ jobs:
                   `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}/deployments?env=production&per_page=10`,
                   { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
                 );
+                if (res.status === 404) {
+                  console.log(`Pages project ${project} has no deployments yet (HTTP 404).`);
+                  return "";
+                }
                 const json = await res.json().catch(() => ({}));
                 if (!res.ok || !json?.success || !Array.isArray(json?.result)) {
                   console.log(`::warning::Could not fetch previous deployment ID for ${project} (http=${res.status})`);
@@ -247,9 +255,10 @@ jobs:
             (async () => {
               const shopPrevId = await fetchLatestProdId("universal-mall-shop");
               const adminPrevId = await fetchLatestProdId("admin-universal-mall");
-              console.log(`Recorded previous production deployments: shop=${shopPrevId || "<none>"} admin=${adminPrevId || "<none>"}`);
+              const guidePrevId = await fetchLatestProdId("guide-universal-mall");
+              console.log(`Recorded previous production deployments: shop=${shopPrevId || "<none>"} admin=${adminPrevId || "<none>"} guide=${guidePrevId || "<none>"}`);
               if (outFile) {
-                fs.appendFileSync(outFile, `shop_prev_id=${shopPrevId}\nadmin_prev_id=${adminPrevId}\n`, "utf8");
+                fs.appendFileSync(outFile, `shop_prev_id=${shopPrevId}\nadmin_prev_id=${adminPrevId}\nguide_prev_id=${guidePrevId}\n`, "utf8");
               }
             })();
           '
@@ -278,7 +287,86 @@ jobs:
             --commit-hash="${{ github.sha }}" \
             --commit-dirty=false
 
-      - name: Verify live X-Build-Id, HTML Security Headers & Read-Only APIs on both Pages sites
+      - name: Ensure guide-universal-mall Cloudflare Pages project exists ($0 Free)
+        id: ensure_guide_project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node -e '
+            const { spawnSync } = require("node:child_process");
+            const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+            const token = process.env.CLOUDFLARE_API_TOKEN || "";
+            const project = "guide-universal-mall";
+            const redact = (s) =>
+              String(s || "")
+                .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+                .replace(/wcg_[a-z]+_[0-9a-f]{16,}/gi, "wcg_[REDACTED]");
+
+            (async () => {
+              const checkRes = await fetch(
+                `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}`,
+                { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) }
+              );
+              if (checkRes.ok) {
+                console.log(`[Pages Ensure] Project "${project}" already exists (HTTP ${checkRes.status}).`);
+                return;
+              }
+              if (checkRes.status === 404) {
+                console.log(`[Pages Ensure] Project "${project}" not found (HTTP 404). Creating ($0 Free Cloudflare Pages)...`);
+                const createRes = await fetch(
+                  `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects`,
+                  {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ name: project, production_branch: "main" }),
+                    signal: AbortSignal.timeout(15000),
+                  }
+                );
+                const createJson = await createRes.json().catch(() => ({}));
+                if ((createRes.ok && createJson?.success) || createRes.status === 409) {
+                  console.log(`[Pages Ensure] Project "${project}" created/ready (HTTP ${createRes.status}).`);
+                  await new Promise((r) => setTimeout(r, 2000));
+                  return;
+                }
+                const errCodes = Array.isArray(createJson?.errors)
+                  ? createJson.errors.map((e) => e?.code).filter(Boolean).join(",")
+                  : "";
+                console.log(`::warning::Cloudflare API create returned HTTP ${createRes.status} (codes=${errCodes || "none"}); falling back to wrangler pages project create.`);
+                const wr = spawnSync("npx", ["wrangler", "pages", "project", "create", project, "--production-branch=main"], {
+                  encoding: "utf8",
+                  timeout: 30000,
+                });
+                const combined = redact(`${wr.stdout || ""}\n${wr.stderr || ""}`);
+                if (wr.status === 0 || /already exists/i.test(combined)) {
+                  console.log(`[Pages Ensure] Wrangler ensured project "${project}" exists.`);
+                  await new Promise((r) => setTimeout(r, 2000));
+                  return;
+                }
+                console.error(`::error::Failed to create Cloudflare Pages project "${project}" (api_http=${createRes.status}, wrangler_exit=${wr.status}): ${combined.slice(0, 500)}`);
+                process.exit(1);
+              }
+              console.error(`::error::Unexpected HTTP ${checkRes.status} while checking Cloudflare Pages project "${project}".`);
+              process.exit(1);
+            })().catch((err) => {
+              console.error(`::error::Failed ensuring Cloudflare Pages project "${project}": ${redact(err?.message || err)}`);
+              process.exit(1);
+            });
+          '
+
+      - name: Deploy guide-universal-mall (6-Language Guide & AI Hub Subdomain)
+        id: deploy_guide
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler pages deploy dist \
+            --project-name=guide-universal-mall \
+            --branch=main \
+            --commit-hash="${{ github.sha }}" \
+            --commit-dirty=false
+
+      - name: Verify live X-Build-Id, HTML Security Headers & Read-Only APIs on all 3 Pages sites
         env:
           EXPECTED_BUILD_ID: ${{ needs.test-and-build.outputs.build_id }}
         run: |
@@ -286,15 +374,16 @@ jobs:
 
           verify_site() {
             local origin="$1"
+            local max_attempts="${2:-6}"
             local matched=0
             local actual=""
             local status_line=""
 
-            for attempt in 1 2 3 4 5 6; do
+            for attempt in $(seq 1 "$max_attempts"); do
               headers=$(curl -fsSL -D - -o /dev/null --max-time 15 --connect-timeout 5 "${origin}/api/brand?_ci_verify=${attempt}&_sha=${EXPECTED_BUILD_ID}") || headers=""
               status_line=$(printf '%s\n' "$headers" | tr -d '\r' | awk '/^HTTP\//{s=$0} END{print s}')
               actual=$(printf '%s\n' "$headers" | tr -d '\r' | awk 'tolower($1) == "x-build-id:" { v=$2 } END { print v }')
-              echo "[Attempt ${attempt}/6] ${origin}/api/brand | ${status_line:-<no-response>} | X-Build-Id=${actual:-<missing>} (expected=${EXPECTED_BUILD_ID})"
+              echo "[Attempt ${attempt}/${max_attempts}] ${origin}/api/brand | ${status_line:-<no-response>} | X-Build-Id=${actual:-<missing>} (expected=${EXPECTED_BUILD_ID})"
               if [ "$actual" = "$EXPECTED_BUILD_ID" ]; then
                 matched=1
                 break
@@ -344,8 +433,9 @@ jobs:
 
           verify_site "https://universal-mall-shop.pages.dev"
           verify_site "https://admin-universal-mall.pages.dev"
+          verify_site "https://guide-universal-mall.pages.dev" 12
 
-          # Official post-release verification gate (2-sweep edge drain across /api/brand + /api/health, 401 auth_me_unauth, 405 upload, sitemaps, 5x D1 /api/health, X-Build-Id parity)
+          # Official post-release verification gate (2-sweep edge drain across all 3 origins, 401 auth_me_unauth, 405 upload, sitemaps, robots, Guide AI endpoints, 5x D1 /api/health, X-Build-Id parity)
           # Run BEFORE single-shot HTML header & /api/news?status=DRAFT probes so Cloudflare edge isolates finish draining first (CI-06).
           node scripts/verify-pages-release.mjs "${EXPECTED_BUILD_ID}" --retries=6 --retry-delay-ms=5000
 
@@ -353,6 +443,47 @@ jobs:
           verify_html_headers "https://universal-mall-shop.pages.dev/en/" "standard"
           verify_html_headers "https://admin-universal-mall.pages.dev/admin" "standard"
           verify_html_headers "https://universal-mall-shop.pages.dev/sync-bridge" "bridge"
+          verify_html_headers "https://guide-universal-mall.pages.dev/" "standard"
+
+          # Guide & AI Hub machine-readable endpoints (3-attempt retry loop)
+          ai_md_ok=0
+          ai_md_status="000"
+          ai_md_ct=""
+          for attempt in 1 2 3; do
+            rm -f /tmp/guide_ai_md.hdr /tmp/guide_ai_md.body
+            ai_md_status=$(curl -sS -D /tmp/guide_ai_md.hdr -o /tmp/guide_ai_md.body -w '%{http_code}' --max-time 15 --connect-timeout 5 "https://guide-universal-mall.pages.dev/ai.md?_ci_verify=${attempt}&_sha=${EXPECTED_BUILD_ID}") || ai_md_status="000"
+            ai_md_ct=""
+            if [ -f /tmp/guide_ai_md.hdr ]; then
+              ai_md_ct=$(tr -d '\r' < /tmp/guide_ai_md.hdr | awk '/^HTTP\//{ v="" } tolower($1) == "content-type:" { $1=""; sub(/^ /,""); v=tolower($0) } END { print v }')
+            fi
+            echo "[Guide AI Markdown Attempt ${attempt}/3] GET /ai.md -> HTTP ${ai_md_status} | Content-Type=${ai_md_ct:-<missing>}"
+            if [ "$ai_md_status" = "200" ] && printf '%s' "$ai_md_ct" | grep -qi 'text/markdown' && [ -s /tmp/guide_ai_md.body ]; then
+              ai_md_ok=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ai_md_ok" -ne 1 ]; then
+            echo "::error::Expected HTTP 200 with Content-Type text/markdown on https://guide-universal-mall.pages.dev/ai.md (status=${ai_md_status}, ct=${ai_md_ct:-<missing>})"
+            exit 1
+          fi
+
+          ai_playbook_ok=0
+          ai_pb_status="000"
+          for attempt in 1 2 3; do
+            rm -f /tmp/guide_playbook.json
+            ai_pb_status=$(curl -sS -o /tmp/guide_playbook.json -w '%{http_code}' --max-time 15 --connect-timeout 5 "https://guide-universal-mall.pages.dev/ai/playbook.json?_ci_verify=${attempt}&_sha=${EXPECTED_BUILD_ID}") || ai_pb_status="000"
+            echo "[Guide AI Playbook Attempt ${attempt}/3] GET /ai/playbook.json -> HTTP ${ai_pb_status}"
+            if [ "$ai_pb_status" = "200" ] && node -e 'const fs=require("node:fs"); const j=JSON.parse(fs.readFileSync(process.argv[1],"utf8")); if (!j || typeof j !== "object" || Array.isArray(j)) process.exit(1);' /tmp/guide_playbook.json; then
+              ai_playbook_ok=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ai_playbook_ok" -ne 1 ]; then
+            echo "::error::Expected HTTP 200 valid JSON on https://guide-universal-mall.pages.dev/ai/playbook.json (status=${ai_pb_status})"
+            exit 1
+          fi
 
           # Read-only API check: retired /api/news?status=DRAFT must return HTTP 410 Gone (never exposing DRAFT articles)
           draft_status=""
@@ -369,17 +500,19 @@ jobs:
             exit 1
           fi
 
-          echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID}, verify-pages-release, HTML security headers, and read-only API checks verified on both domains."
+          echo "PASS: X-Build-Id=${EXPECTED_BUILD_ID}, verify-pages-release, HTML security headers, Guide AI endpoints, and read-only API checks verified on all 3 domains."
 
       - name: Auto-Rollback Cloudflare Pages on post-deploy verification failure
-        if: failure() && (steps.deploy_shop.outcome == 'success' || steps.deploy_admin.outcome == 'success')
+        if: failure() && (steps.deploy_shop.outcome == 'success' || steps.deploy_admin.outcome == 'success' || steps.deploy_guide.outcome == 'success')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SHOP_DEPLOYED: ${{ steps.deploy_shop.outcome }}
           ADMIN_DEPLOYED: ${{ steps.deploy_admin.outcome }}
+          GUIDE_DEPLOYED: ${{ steps.deploy_guide.outcome }}
           SHOP_PREV_ID: ${{ steps.prev_deployments.outputs.shop_prev_id }}
           ADMIN_PREV_ID: ${{ steps.prev_deployments.outputs.admin_prev_id }}
+          GUIDE_PREV_ID: ${{ steps.prev_deployments.outputs.guide_prev_id }}
         run: |
           node -e '
             const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || "";
@@ -390,6 +523,9 @@ jobs:
             }
             if (process.env.ADMIN_DEPLOYED === "success" && process.env.ADMIN_PREV_ID) {
               targets.push({ project: "admin-universal-mall", deploymentId: process.env.ADMIN_PREV_ID });
+            }
+            if (process.env.GUIDE_DEPLOYED === "success" && process.env.GUIDE_PREV_ID) {
+              targets.push({ project: "guide-universal-mall", deploymentId: process.env.GUIDE_PREV_ID });
             }
             if (targets.length === 0) {
               console.log("::warning::Auto-Rollback skipped: no previous production deployment ID was captured.");

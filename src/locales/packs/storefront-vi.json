@@ -1342,7 +1342,11 @@
     "psVoucherDiscountLabel": "Giảm giá ưu đãi",
     "psTotalLabel": "Tổng thanh toán",
     "psPaymentMethodsLabel": "Cổng thanh toán khả dụng",
-    "psCompatibilityTagsLabel": "Tương thích"
+    "psCompatibilityTagsLabel": "Tương thích",
+    "guidePortalLink": "Hướng dẫn sử dụng (6 ngôn ngữ)",
+    "guidePortalDesc": "Cẩm nang từng bước cho Người mua, Người bán và thanh toán toàn cầu.",
+    "aiGuideHubLink": "Trung tâm AI thực thi nhanh (/ai)",
+    "aiGuideHubDesc": "Công cụ MCP 2025-03-26, sổ tay /ai.md, OpenAPI 3.1 và webhook."
   },
   "sfCoreExt": {
     "articleIllustrationAlt": "Ảnh minh họa bài viết",

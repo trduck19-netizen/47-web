@@ -1418,5 +1418,11 @@
     "reasonMiniAppOnlyMode": "机器人已设为仅 Mini App 模式",
     "reasonExternalLink": "外部链接商品 — 仅支持跳转",
     "sixLangAutoDetectHint": "首次 /start 自动识别买家 6 种语言（EN/VI/ZH/TH/LO/RU），随时可通过 /lang 切换。"
+  },
+  "sellerPortal": {
+    "topbar": {
+      "guideLink": "指南",
+      "guideLinkAria": "在新标签页打开卖家指南与 AI MCP 文档"
+    }
   }
 }

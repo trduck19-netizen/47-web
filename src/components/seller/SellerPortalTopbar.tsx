@@ -12,11 +12,13 @@ import {
   UserCog,
   LogOut,
   AlertTriangle,
+  BookOpen,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useBrand } from '../../context/BrandContext';
 import { LanguageSelector } from '../LanguageSelector';
 import { getStorefrontLangPrefix } from '../../i18n/storefrontMultilangText';
+import { buildExternalGuideUrl } from '../../guide/guideRouting';
 import { formatCore } from '../../utils/textUtils';
 import {
   type SellerSubRole,
@@ -261,6 +263,20 @@ export const SellerPortalTopbar: React.FC<SellerPortalTopbarProps> = ({
             <span>{t('sellerPortal.topbar.viewPublicStore')}</span>
           </a>
         )}
+
+        {/* Seller Guide & AI MCP Docs link */}
+        <a
+          href={buildExternalGuideUrl({ kind: 'article', slug: 'open-shop-studio-policies' }, language)}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={t('sellerPortal.topbar.guideLinkAria')}
+          aria-label={t('sellerPortal.topbar.guideLinkAria')}
+          data-testid="seller-topbar-guide-link"
+          className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 border border-indigo-200 dark:border-indigo-500/30 transition shrink-0"
+        >
+          <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">{t('sellerPortal.topbar.guideLink')}</span>
+        </a>
 
         {/* 6-Language Switcher (en, zh, th, vi, lo, ru) */}
         <LanguageSelector variant="compact" />
