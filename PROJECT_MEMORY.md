@@ -14,13 +14,15 @@
     - `https://admin-universal-mall.pages.dev/admin` (Cloudflare Pages Project: `admin-universal-mall`)
   - **Client Storefront Portal**:
     - `https://universal-mall-shop.pages.dev/` (Cloudflare Pages Project: `universal-mall-shop`)
+  - **Dedicated 6-Language Guide & AI Hub Portal**:
+    - `https://guide-universal-mall.pages.dev/` (Cloudflare Pages Project: `guide-universal-mall`, 22 guides across 6 languages `en, vi, zh, th, lo, ru` + `/ai` Quick-Execute Hub)
   - **Dedicated Seller Portal (Lazy-Loaded Same-Domain)**:
     - `https://universal-mall-shop.pages.dev/seller` & `/en/seller` (supports deep links `#/dashboard`..`#/settings`, `301` redirects from `/ban-hang*` & `/seller-center*`, opens in a new tab from the Storefront, shares login session and Core Wallet state via `crossTabSync`).
 - **Cloudflare D1 Database**:
   - Database Name: `47webdanganh`
   - UUID: `f1c32d22-9ad3-41a7-93a4-e9025240c6b2`
   - Cloudflare Pages Binding Name: `DB`
-  - Schema Evolution: **91 tables at `8130471` -> 94 tables after `0055`–`0056`** (expanding to **140+ production tables** across Migrations `0057`–`0112`, authoritatively captured in `schema/d1_prod_schema.sql`). Counting convention at `0056`: `94` including `sqlite_sequence`, `93` excluding internal `sqlite_%` tables (54 core tables + 15 auxiliary tables [`6` `telegram_*`, `2` `email_*`, `_cf_KV`, `sqlite_sequence`, `products`, `product_variants`, `platform_leads`, `shipping_orders`, `vouchers`] + 7 intermediate migration tables + 4 User AI API Key tables `user_ai_api_*` + 4 Cross-Shop Reseller tables `seller_affiliate_*` + 5 External Supplier & Webhook tables `external_supplier*` / `supplier_fulfillment_*` + 2 Seller SePay Gateway tables `seller_sepay_configs`, `seller_sepay_transactions` + 2 Migration `0055` tables `seller_media_assets`, `seller_vouchers` + 1 Migration `0056` table `uploaded_game_icons`).
+  - Schema Evolution: **91 tables at `8130471` -> 94 tables after `0055`–`0056`** (expanding to **145+ production tables** across **115 migrations `0001`–`0115`**, authoritatively captured in `schema/d1_prod_schema.sql`). Counting convention at `0056`: `94` including `sqlite_sequence`, `93` excluding internal `sqlite_%` tables (54 core tables + 15 auxiliary tables [`6` `telegram_*`, `2` `email_*`, `_cf_KV`, `sqlite_sequence`, `products`, `product_variants`, `platform_leads`, `shipping_orders`, `vouchers`] + 7 intermediate migration tables + 4 User AI API Key tables `user_ai_api_*` + 4 Cross-Shop Reseller tables `seller_affiliate_*` + 5 External Supplier & Webhook tables `external_supplier*` / `supplier_fulfillment_*` + 2 Seller SePay Gateway tables `seller_sepay_configs`, `seller_sepay_transactions` + 2 Migration `0055` tables `seller_media_assets`, `seller_vouchers` + 1 Migration `0056` table `uploaded_game_icons`).
 - **RESTRICTED ZONES (STRICTLY FORBIDDEN)**:
   - **NEVER MODIFY** the legacy project directory `13 web code game`.
   - **NEVER TOUCH** the legacy directory `3 Codegame store` (`codegame.store`).
@@ -32,20 +34,22 @@
 
 1. **Default Homepage (`/`)**:
    - Directly renders the multi-industry Universal Mall storefront (`UniversalMallView` / `ShopeeTestView`).
-   - Features the 168-Hour Platform Protection carousel banner, countdown Flash Sale slots, 10 SSOT digital category grid, payment country filter bar, and Orange / Light / Dark theme switcher.
+   - Features digital-first Storefront navigation, Admin-controlled optional Protection Window callout (default OFF on Guide Portal via `guide_protection_window_enabled`), countdown Flash Sale slots, 10 SSOT digital category grid, payment country filter bar, Edge Active Security Defense (`active_defense_service.ts`), and Orange / Light / Dark theme switcher.
 2. **Legacy Game & Giftcode Routes**:
    - Legacy game news, game events, crawlers, and game giftcode routes have been permanently retired (`410 Gone` + `X-Robots-Tag: noindex, nofollow`), retaining only commercial store assets (`Pine Game Store`, Lucky Wheel, and commercial giveaway framework).
 3. **Admin Portal**:
    - Opens automatically on `admin-universal-mall.pages.dev` or `/admin`, protected by Admin Console v4.0 Secure.
-   - Contains **31 lazy-loaded Admin Modules**: Orders, Code Vault, Members, Revenue, VietQR / SePay / Universal QR Gateways, Multi-Tier Vouchers, Shipping, API Keys, RBAC Permissions, Scam Risk, Bots, etc.
+   - Contains **38 lazy-loaded Admin Modules**: Orders, Code Vault, Members, Revenue, VietQR / SePay / Universal QR Gateways, Multi-Tier Vouchers, Shipping, API Keys, RBAC Permissions, Scam Risk, Bots, AI Control Center, Digital Features, Sponsored Slots, Deal Hunter, etc.
+4. **Quality Baseline (`2026-12-18`)**:
+   - TypeScript debt closed to **`0` errors** (`tsc --noEmit = 0`, `scripts/tsc-baseline.json` locked at `0`), **`138` automated regression suites**, **`0` `npm audit` vulnerabilities** (prod + dev, Vite `6.4.6`), `src/App.tsx <= 1,150` lines (ceiling `1,350`), `functions/_worker.ts <= 2,850` lines (ceiling `3,200`).
 
 ---
 
 ## 3. TECH STACK & BUILD / DEPLOY WORKFLOW
 
-- **Frontend**: React 18.3.1, TypeScript 5.6.3, Vite 5.4.10, Tailwind CSS 3.4.14, Lucide Icons.
+- **Frontend**: React 18.3.1, TypeScript 5.6.3, Vite 6.4.6 (`@vitejs/plugin-react` 4.7.0), Tailwind CSS 3.4.14, Lucide Icons.
 - **Backend & Serverless Edge**: Cloudflare Pages Functions & Edge Worker (`dist/_worker.js`).
-- **Database**: Cloudflare D1 SQL (`47webdanganh`).
+- **Database**: Cloudflare D1 SQL (`47webdanganh`, `115` migrations).
 - **Full Production Build Pipeline**:
   - Command: `node scripts/build.cjs` (or `npm run build`)
   - Step 0: Hardcoded Vietnamese UI string scan (`check-hardcoded-i18n.cjs`)
@@ -56,7 +60,7 @@
   - Step 3: Copy `public/_routes.json` into `dist/_routes.json`
   - Step 4: Post-build Lean Guard Scanner (`check-lean-budgets.cjs --stage=post`, verifying JS chunks, `AdminApp <= 600 KB`, `_worker.js <= 10 MB`, `dist <= 85 MB`)
 - **Deploy Pipeline**:
-  - `npm run deploy:all` (Build-once verified deployment to both `universal-mall-shop` and `admin-universal-mall`).
+  - `npm run deploy:all` (Build-once verified deployment to all 3 Cloudflare Pages origins: `universal-mall-shop`, `admin-universal-mall`, and `guide-universal-mall`).
 - **Lean System Framework**:
   - Operations manual: [`docs/HUONG_DAN_VAN_HANH_TINH_GON.md`](docs/HUONG_DAN_VAN_HANH_TINH_GON.md).
   - Standalone budget check: `npm run check:lean`.

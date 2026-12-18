@@ -14,6 +14,8 @@ const VIETNAMESE_ACCENT_REGEX = /[\u00c0-\u00c3\u00c8-\u00ca\u00cc-\u00cd\u00d2-
 const IN_SCOPE_UI_FILES = [
   'src/App.tsx',
   'src/components/app/AppSecondaryModals.tsx',
+  'src/components/app/AppPrimaryCommerceModals.tsx',
+  'src/components/app/AppPortalShells.tsx',
   'src/components/FloatingAnnouncement.tsx',
   'src/components/MarketingNotificationToast.tsx',
   'src/components/mall/UniversalMallView.tsx',

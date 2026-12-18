@@ -7,8 +7,7 @@ import { CyberLoader } from './components/CyberLoader';
 import { ToastContainer, type ToastMessage } from './components/Toast';
 import { AppDialogHost } from './components/ui/AppDialogHost';
 import { LanguageSeoHead } from './components/seo/LanguageSeoHead';
-import { detectExplicitLanguageFromUrl, useLanguage } from './context/LanguageContext';
-import { DEFAULT_LANGUAGE } from './i18n/config';
+import { useLanguage } from './context/LanguageContext';
 import { useBrand } from './context/BrandContext';
 import { getActivePlatformWalletEnabled } from './utils/brandRuntime';
 import { registerStorefrontWebMcp } from './utils/webMcpRegistration';
@@ -36,18 +35,18 @@ import {
   useAppProductPageNavigation,
   useAppProductSelector,
 } from './hooks/useAppRouteAndProductActions';
+import { useAppPopStateSync } from './hooks/useAppPopStateSync';
 import {
   AppSecondaryModals,
-  SellerPortalSecondaryModals,
   type ReceivedCodesTab,
 } from './components/app/AppSecondaryModals';
+import { AppPrimaryCommerceModals } from './components/app/AppPrimaryCommerceModals';
+import { AdminPortalShell, SellerPortalShell } from './components/app/AppPortalShells';
 import {
   clearProductModalHistoryUrl,
-  extractGameFromUrl,
   extractGiveawayFromUrl,
   extractMissionIdFromUrl,
   extractNewsSlugFromUrl,
-  extractProductFromUrl,
   extractProductPageIdFromUrl,
   extractStoreSlugFromUrl,
   fetchPublicProductById,
@@ -71,21 +70,10 @@ import type {
 } from './types/game';
 import { getProductPackages } from './utils/productPackageUtils';
 
-// Core Code-Split Views & Primary Commerce Modals
-const AdminApp = lazyWithRetry(() => import('./admin/AdminApp'));
-const SellerPortalApp = lazyWithRetry(() => import('./components/seller/SellerPortalApp'));
+// Core Code-Split Views (AdminApp, SellerPortalApp & Commerce Modals are lazy-loaded inside AppPortalShells / AppPrimaryCommerceModals)
 const GuidePortalApp = lazyWithRetry(() => import('./guide/GuidePortalApp'));
 const UniversalMallView = lazyWithRetry(() =>
   import('./components/mall/UniversalMallView').then((m) => ({ default: m.UniversalMallView }))
-);
-const ProductDetailModal = lazyWithRetry(() =>
-  import('./components/ProductDetailModal').then((m) => ({ default: m.ProductDetailModal }))
-);
-const SimilarProductsModal = lazyWithRetry(() =>
-  import('./components/mall/SimilarProductsModal').then((m) => ({ default: m.SimilarProductsModal }))
-);
-const ProductCheckoutModal = lazyWithRetry(() =>
-  import('./components/ProductCheckoutModal').then((m) => ({ default: m.ProductCheckoutModal }))
 );
 
 // Admin & Seller Portal only support EN/VI: normalize /{zh,lo,th,ru}/admin|seller* early
@@ -708,160 +696,32 @@ const AppMain: React.FC = () => {
     });
   }, [currentTab, mallSubView, currentStoreSlug, isInitialLoadDone, isLocaleReady, language, getPathForMallSubView, t]);
 
-  // Handle browser popstate and hashchange navigation (Back / Forward buttons & anchors)
-  useEffect(() => {
-    const handlePopState = () => {
-      const popSeq = ++popStateSeqRef.current;
-      pendingModalBackRef.current = false;
-      syncLanguageFromUrlRef.current();
-      const rawPath = window.location.pathname;
-      const path = rawPath.toLowerCase();
-      const cleanPath = stripLangPrefix(rawPath);
-      const cleanPathLower = cleanPath.toLowerCase();
-      const hash = window.location.hash.toLowerCase();
-      const host = window.location.hostname.toLowerCase();
-      const popLang = detectExplicitLanguageFromUrl(rawPath, window.location.search) || DEFAULT_LANGUAGE;
-
-      setCheckoutProduct(null);
-      setCheckoutPackage(null);
-      setSimilarSourceProduct(null);
-
-      const isAdminDomain = host.includes('admin-universal-mall') || host.startsWith('admin.');
-      const isAdminPath =
-        path.startsWith('/admin') ||
-        path.startsWith('/en/admin') ||
-        path.startsWith('/vi/admin') ||
-        isExtraLangAdminPathname(path);
-      canonicalizeExtraLangPortalUrl();
-      if (!isAdminDomain && isSellerPortalPathname(path)) {
-        setSelectedProduct(null);
-        setSelectedProductDescExpanded(false);
-        setSelectedPackageIdParam(null);
-        setCurrentTab('seller');
-        return;
-      }
-      const isAdminHash = ADMIN_HASH_PREFIXES.some((p) => hash.startsWith(p));
-      const isBlockedWalletHash =
-        !isAdminDomain &&
-        !isAdminPath &&
-        !getActivePlatformWalletEnabled() &&
-        (hash === '#/wallet' || hash.startsWith('#/wallet/') || hash.startsWith('#/wallet?'));
-      if ((isAdminDomain || isAdminPath || isAdminHash) && !isBlockedWalletHash) {
-        setSelectedProduct(null);
-        setSelectedProductDescExpanded(false);
-        setSelectedPackageIdParam(null);
-        setCurrentTab('admin');
-        return;
-      }
-      if (isBlockedWalletHash || (!getActivePlatformWalletEnabled() && (hash === '#wallet' || cleanPathLower === '/wallet'))) {
-        window.history.replaceState(null, '', withLangPrefix('/', popLang));
-        setIsWalletModalOpen(false);
-        setCurrentTab('mall');
-        setMallSubView('home');
-        return;
-      }
-
-      const resolvedSub = resolveRouteToMallSubView(rawPath, hash);
-      const isRootOrCart =
-        cleanPathLower === '/' || cleanPathLower === '' || cleanPathLower === '/gio-hang' || cleanPathLower === '/cart';
-      if (
-        cleanPathLower.startsWith('/game/') ||
-        cleanPathLower.startsWith('/g/') ||
-        hash === '#catalog' ||
-        hash.startsWith('#catalog') ||
-        (resolvedSub === 'home' && !isRootOrCart)
-      ) {
-        window.history.replaceState(null, '', withLangPrefix('/', popLang));
-        setSelectedProduct(null);
-        setSelectedProductDescExpanded(false);
-        setSelectedPackageIdParam(null);
-        setCurrentTab('mall');
-        setMallSubView('home');
-        return;
-      }
-
-      if (hash === '#cart' || hash === '#gio-hang' || cleanPathLower === '/gio-hang' || cleanPathLower === '/cart') {
-        setIsCartOpen(true);
-      }
-      if (cleanPathLower.startsWith('/account/ai-approvals') || cleanPathLower.startsWith('/tai-khoan/ai-approvals')) {
-        setProfileInitialTab('ai_keys');
-        setIsProfileModalOpen(true);
-      }
-
-      setCurrentTab('mall');
-      setMallSubView(resolvedSub);
-
-      const popGame = extractGameFromUrl(window.location.search, window.location.hash);
-      const popPkg = extractProductFromUrl(window.location.search, window.location.hash);
-
-      if (resolvedSub === 'news') {
-        setSelectedProduct(null);
-        setSelectedProductDescExpanded(false);
-        setSelectedPackageIdParam(null);
-        const nSlug =
-          cleanPathLower.startsWith('/news/') || cleanPathLower.startsWith('/tin-tuc/')
-            ? cleanPath.replace(/^\/(?:news|tin-tuc)\//i, '').replace(/\/$/, '').trim()
-            : null;
-        setInitialNewsSlug(nSlug || null);
-      } else if (resolvedSub === 'giveaways') {
-        setSelectedProduct(null);
-        setSelectedProductDescExpanded(false);
-        setSelectedPackageIdParam(null);
-        const popGwId = extractGiveawayFromUrl(rawPath, window.location.hash, window.location.search);
-        if (popGwId) setInitialGiveawayId(popGwId);
-      } else if ((resolvedSub === 'store' || resolvedSub === 'home' || resolvedSub === 'store-detail') && (popGame || popPkg)) {
-        const storeProducts = dataService.getStoreProducts();
-        const found = findStoreProductByQuery(storeProducts, popPkg, popGame, popLang);
-        if (found) {
-          const openPopProduct = () => {
-            if (popSeq !== popStateSeqRef.current) return;
-            setSelectedProduct(found);
-            if (popPkg) {
-              const allPkgs = getProductPackages(found, popLang);
-              const matchedPkg = allPkgs.find((pkg) => pkg.id.toLowerCase() === popPkg.toLowerCase());
-              if (matchedPkg) {
-                setSelectedPackageIdParam(matchedPkg.id);
-              } else {
-                setSelectedPackageIdParam(null);
-                showToast(tRef.current('toast.noticeTitle'), tRef.current('toast.packageUnavailableDesc'), 'info');
-              }
-            } else {
-              setSelectedPackageIdParam(null);
-            }
-          };
-          const popSellerId = String((found as any).seller_id || (found as any).sellerId || '').trim();
-          if (popSellerId && popSellerId !== 'admin_store' && !getCachedShopRisk(popSellerId)) {
-            prefetchShopRisk(popSellerId);
-            void waitBounded(fetchShopRiskBatches({ sellerKey: popSellerId }), 600).then(openPopProduct);
-          } else {
-            openPopProduct();
-          }
-        } else {
-          setSelectedProduct(null);
-          setSelectedProductDescExpanded(false);
-          setSelectedPackageIdParam(null);
-        }
-      } else {
-        setSelectedProduct(null);
-        setSelectedProductDescExpanded(false);
-        setSelectedPackageIdParam(null);
-        if (resolvedSub === 'store-detail') {
-          const sSlug = extractStoreSlugFromUrl(rawPath);
-          if (sSlug) setCurrentStoreSlug(sSlug);
-        } else if (resolvedSub === 'product-detail') {
-          const pid = extractProductPageIdFromUrl(rawPath);
-          if (pid) void loadProductForPage(pid);
-        }
-      }
-    };
-    window.addEventListener('popstate', handlePopState);
-    window.addEventListener('hashchange', handlePopState);
-    return () => {
-      popStateSeqRef.current += 1;
-      window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('hashchange', handlePopState);
-    };
-  }, [showToast, loadProductForPage]);
+  // Handle browser popstate and hashchange navigation (delegated to useAppPopStateSync)
+  useAppPopStateSync({
+    adminHashPrefixes: ADMIN_HASH_PREFIXES,
+    resolveRouteToMallSubView,
+    popStateSeqRef,
+    pendingModalBackRef,
+    syncLanguageFromUrlRef,
+    tRef,
+    showToast,
+    loadProductForPage,
+    setCurrentTab,
+    setMallSubView,
+    setSelectedProduct,
+    setSelectedProductDescExpanded,
+    setSelectedPackageIdParam,
+    setCheckoutProduct,
+    setCheckoutPackage,
+    setSimilarSourceProduct,
+    setIsWalletModalOpen,
+    setIsCartOpen,
+    setProfileInitialTab,
+    setIsProfileModalOpen,
+    setInitialNewsSlug,
+    setInitialGiveawayId,
+    setCurrentStoreSlug,
+  });
 
   const handleExploreOrSubmitSearch = useCallback(() => {
     handleSelectMallView('home');
@@ -924,74 +784,27 @@ const AppMain: React.FC = () => {
 
   if (currentTab === 'seller') {
     return (
-      <>
-        <React.Suspense
-          fallback={
-            <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center gap-3 text-slate-800 dark:text-slate-100">
-              <div className="w-9 h-9 rounded-full border-4 border-[#ee4d2d] border-t-transparent animate-spin" />
-              <p className="text-sm font-semibold">{t('sellerPortal.loadingPortal')}</p>
-            </div>
-          }
-        >
-          <SellerPortalApp
-            currentUser={currentUser}
-            games={allGamesList}
-            onOpenLogin={() => setIsAuthModalOpen(true)}
-            onOpenWallet={openWalletSafe}
-            onLogout={handleLogout}
-            onShowToast={showToast}
-          />
-          <SellerPortalSecondaryModals
-            isAuthModalOpen={isAuthModalOpen}
-            onCloseAuth={() => setIsAuthModalOpen(false)}
-            isWalletModalOpen={isWalletModalOpen}
-            platformWalletEnabled={platformWalletEnabled}
-            onCloseWallet={() => setIsWalletModalOpen(false)}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
-            currentUser={currentUser}
-            onUpdateUser={handleUpdateUser}
-            showToast={showToast}
-          />
-        </React.Suspense>
-
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} maxVisible={3} />
-        <AppDialogHost />
-      </>
+      <SellerPortalShell
+        currentUser={currentUser}
+        allGamesList={allGamesList}
+        isAuthModalOpen={isAuthModalOpen}
+        isWalletModalOpen={isWalletModalOpen}
+        platformWalletEnabled={platformWalletEnabled}
+        toasts={toasts}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onCloseAuth={() => setIsAuthModalOpen(false)}
+        onOpenWallet={openWalletSafe}
+        onCloseWallet={() => setIsWalletModalOpen(false)}
+        onLogout={handleLogout}
+        onUpdateUser={handleUpdateUser}
+        onShowToast={showToast}
+        onDismissToast={dismissToast}
+      />
     );
   }
 
   if (currentTab === 'admin') {
-    return (
-      <React.Suspense
-        fallback={
-          <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center gap-3 text-white">
-            <div className="w-10 h-10 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin" />
-            <p className="text-sm font-medium">{t('common.loadingAdminPanel')}</p>
-          </div>
-        }
-      >
-        <AdminApp
-          onBackToClient={() => {
-            const targetPath = withLangPrefix('/', language);
-            const host = typeof window !== 'undefined' ? window.location.hostname : '';
-            if (host.includes('admin-universal-mall') || host.startsWith('admin.')) {
-              const target = `https://universal-mall-shop.pages.dev${targetPath}`;
-              const newWin = window.open(target, '_blank');
-              if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
-                window.location.href = target;
-              }
-              return;
-            }
-            const curPath = window.location.pathname.toLowerCase();
-            if (curPath.startsWith('/admin') || /^\/(en|vi|zh|lo|th|ru)\/admin(?=\/|$)/.test(curPath)) {
-              window.location.href = targetPath;
-            } else {
-              handleSelectMallView('store');
-            }
-          }}
-        />
-      </React.Suspense>
-    );
+    return <AdminPortalShell onSelectMallView={handleSelectMallView} />;
   }
 
   const seoProduct: any = mallSubView === 'product-detail' ? pageProduct : selectedProduct;
@@ -1172,105 +985,36 @@ const AppMain: React.FC = () => {
         </main>
       </div>
 
-      {/* Primary Product Commerce Modals (Isolated Suspense boundaries) */}
-      {selectedProduct && (
-        <Suspense fallback={null}>
-          <ProductDetailModal
-            product={selectedProduct}
-            initialPackageId={selectedPackageIdParam || undefined}
-            initialDescExpanded={selectedProductDescExpanded}
-            currentUser={currentUser}
-            onOpenAuth={openAuthModalFromProduct}
-            restoreFocusRequest={productRestoreFocusReq}
-            onRestoreFocusApplied={() => setProductRestoreFocusReq(null)}
-            onOpenShare={handleOpenShareProduct}
-            onFindSimilar={(prod: StoreProduct) => setSimilarSourceProduct(prod)}
-            onSelectRelatedProduct={(prod: StoreProduct) => {
-              setProductRestoreFocusReq(null);
-              setSelectedProductDescExpanded(false);
-              setSelectedPackageIdParam(null);
-              setSelectedProduct(prod);
-              pushProductModalHistory(prod.id, { replace: true });
-            }}
-            onClose={() => {
-              setProductRestoreFocusReq(null);
-              setSelectedProduct(null);
-              setSelectedPackageIdParam(null);
-              setSelectedProductDescExpanded(false);
-              clearProductModalUrlParam({ preferHistoryBack: true });
-            }}
-            onShowToast={showToast}
-            onBuyNow={(prod: StoreProduct, pkg?: ProductPackageVariant | null, qty?: number) => {
-              if (!currentUser) {
-                openAuthModalFromProduct({
-                  product: prod,
-                  packageId: pkg?.id || null,
-                  triggerSlot: 'desktop-buy',
-                });
-              } else {
-                setProductRestoreFocusReq(null);
-                setSelectedProduct(null);
-                setSelectedPackageIdParam(null);
-                setSelectedProductDescExpanded(false);
-                clearProductModalUrlParam();
-                setCheckoutProduct(prod);
-                setCheckoutPackage(pkg || null);
-                setCheckoutQuantity(qty || 1);
-              }
-            }}
-          />
-        </Suspense>
-      )}
-
-      {similarSourceProduct && (
-        <Suspense fallback={null}>
-          <SimilarProductsModal
-            sourceProduct={similarSourceProduct}
-            onClose={() => setSimilarSourceProduct(null)}
-            onSelectProduct={(prod: StoreProduct) => {
-              const replacingOpenProduct = Boolean(selectedProduct);
-              setSimilarSourceProduct(null);
-              setProductRestoreFocusReq(null);
-              setSelectedProductDescExpanded(false);
-              setSelectedPackageIdParam(null);
-              setSelectedProduct(prod);
-              pushProductModalHistory(prod.id, { replace: replacingOpenProduct });
-            }}
-            onExploreCategory={(prod: StoreProduct) => {
-              const targetCategory = String(prod.category || prod.game_slug || 'all').trim() || 'all';
-              setSimilarSourceProduct(null);
-              setSelectedProduct(null);
-              setSelectedPackageIdParam(null);
-              setSelectedProductDescExpanded(false);
-              clearProductModalUrlParam();
-              setStoreCategoryFilter(targetCategory);
-              handleSelectMallView('store', { storeCategory: targetCategory });
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onShowToast={showToast}
-          />
-        </Suspense>
-      )}
-
-      {checkoutProduct && (
-        <Suspense fallback={null}>
-          <ProductCheckoutModal
-            product={checkoutProduct}
-            selectedPackage={checkoutPackage}
-            initialQuantity={checkoutQuantity}
-            currentUser={currentUser}
-            onUpdateUser={handleUpdateUser}
-            onOpenAuth={openAuthModalStandalone}
-            onOpenWallet={openWalletSafe}
-            onClose={() => {
-              setCheckoutProduct(null);
-              setCheckoutPackage(null);
-              clearProductModalUrlParam();
-            }}
-            onShowToast={showToast}
-          />
-        </Suspense>
-      )}
+      {/* Primary Product Commerce Modals (delegated to AppPrimaryCommerceModals) */}
+      <AppPrimaryCommerceModals
+        selectedProduct={selectedProduct}
+        selectedPackageIdParam={selectedPackageIdParam}
+        selectedProductDescExpanded={selectedProductDescExpanded}
+        productRestoreFocusReq={productRestoreFocusReq}
+        similarSourceProduct={similarSourceProduct}
+        checkoutProduct={checkoutProduct}
+        checkoutPackage={checkoutPackage}
+        checkoutQuantity={checkoutQuantity}
+        currentUser={currentUser}
+        setSelectedProduct={setSelectedProduct}
+        setSelectedPackageIdParam={setSelectedPackageIdParam}
+        setSelectedProductDescExpanded={setSelectedProductDescExpanded}
+        setProductRestoreFocusReq={setProductRestoreFocusReq}
+        setSimilarSourceProduct={setSimilarSourceProduct}
+        setCheckoutProduct={setCheckoutProduct}
+        setCheckoutPackage={setCheckoutPackage}
+        setCheckoutQuantity={setCheckoutQuantity}
+        setStoreCategoryFilter={setStoreCategoryFilter}
+        openAuthModalFromProduct={openAuthModalFromProduct}
+        openAuthModalStandalone={openAuthModalStandalone}
+        openWalletSafe={openWalletSafe}
+        handleUpdateUser={handleUpdateUser}
+        handleOpenShareProduct={handleOpenShareProduct}
+        pushProductModalHistory={pushProductModalHistory}
+        clearProductModalUrlParam={clearProductModalUrlParam}
+        handleSelectMallView={handleSelectMallView}
+        showToast={showToast}
+      />
 
       <AppSecondaryModals
         currentTab={currentTab}

@@ -73,10 +73,15 @@ async function run() {
     );
 
     const appSrc = readRepo('src/App.tsx');
-    const detailIdx = appSrc.indexOf('<ProductDetailModal');
-    const similarIdx = appSrc.indexOf('<SimilarProductsModal');
-    assert.ok(detailIdx > 0 && similarIdx > detailIdx, 'ProductDetailModal and SimilarProductsModal must exist in App.tsx');
-    const between = appSrc.slice(detailIdx, similarIdx);
+    assert.ok(appSrc.includes('<AppPrimaryCommerceModals'), 'App.tsx must mount AppPrimaryCommerceModals');
+    const commerceModalsSrc = readRepo('src/components/app/AppPrimaryCommerceModals.tsx');
+    const detailIdx = commerceModalsSrc.indexOf('<ProductDetailModal');
+    const similarIdx = commerceModalsSrc.indexOf('<SimilarProductsModal');
+    assert.ok(
+      detailIdx > 0 && similarIdx > detailIdx,
+      'ProductDetailModal and SimilarProductsModal must exist in AppPrimaryCommerceModals.tsx'
+    );
+    const between = commerceModalsSrc.slice(detailIdx, similarIdx);
     assert.ok(
       between.includes('</Suspense>') && between.includes('<Suspense fallback={null}>'),
       'ProductDetailModal and SimilarProductsModal must be wrapped in separate <Suspense> boundaries'

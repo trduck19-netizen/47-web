@@ -149,6 +149,7 @@ async function main() {
     }
 
     const appSrc = readRepoUtf8('src/App.tsx');
+    const portalShellsSrc = readRepoUtf8('src/components/app/AppPortalShells.tsx');
     for (const appWiringRef of [
       './utils/appRoutingHelpers',
       './hooks/useAppDataBootstrap',
@@ -157,13 +158,17 @@ async function main() {
       'useAppDataBootstrap(',
       'useAppShareAndBookmarks(',
       '<AppSecondaryModals',
-      '<SellerPortalSecondaryModals',
+      '<SellerPortalShell',
     ]) {
       assert.ok(
         appSrc.includes(appWiringRef),
         `src/App.tsx missing modular wiring reference: ${appWiringRef}`
       );
     }
+    assert.ok(
+      portalShellsSrc.includes('<SellerPortalSecondaryModals'),
+      'src/components/app/AppPortalShells.tsx missing modular wiring reference: <SellerPortalSecondaryModals'
+    );
 
     assert.match(
       appSrc,
