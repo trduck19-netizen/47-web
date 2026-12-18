@@ -375,7 +375,7 @@ export const PlatformLeadsModule: React.FC<PlatformLeadsModuleProps> = ({ onShow
             <>
               {publicEnabled && visStatus === 'ready' && (
                 <a
-                  href={`https://universal-mall-shop.pages.dev${getStorefrontLangPrefix(language)}/giai-phap-san`}
+                  href={`https://universal-mall-shop.pages.dev${getStorefrontLangPrefix(language)}${language === 'vi' ? '/giai-phap-san' : '/platform-solutions'}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"

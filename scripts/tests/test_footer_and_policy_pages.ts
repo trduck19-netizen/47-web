@@ -252,8 +252,20 @@ async function main() {
 
     const db = createMockD1(sqlite);
 
-    const rulesRes = await legalConfigGet({
+    const rulesEnRes = await legalConfigGet({
       request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config?doc=seller_rules'),
+      env: { DB: db },
+    } as any);
+    assert.equal(rulesEnRes.status, 200);
+    const rulesEnBody: any = await rulesEnRes.json();
+    assert.equal(rulesEnBody.doc, 'seller_rules');
+    assert.equal(rulesEnBody.data.version, 'v2.2');
+    assert.equal(rulesEnBody.data.legalEntityNameVi, undefined, 'Default EN response must omit legalEntityNameVi');
+    assert.equal(rulesEnBody.data.legalEntityNameEn, 'Sample Operator');
+    assert.ok(!String(rulesEnBody.data.title || '').includes('<'));
+
+    const rulesRes = await legalConfigGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config?doc=seller_rules&lang=vi'),
       env: { DB: db },
     } as any);
     assert.equal(rulesRes.status, 200);
@@ -350,10 +362,10 @@ async function main() {
     assert.ok(footerSrc.includes('aria-label={t(\'mall.footer.shoppingNavAria\')}'));
     assert.ok(footerSrc.includes('aria-label={t(\'mall.footer.sellersNavAria\')}'));
     assert.ok(footerSrc.includes('aria-label={t(\'mall.footer.supportNavAria\')}'));
-    assert.ok(footerSrc.includes('href={`${langPrefix}/quy-dinh-nguoi-ban`}'));
-    assert.ok(footerSrc.includes('href={`${langPrefix}/dieu-khoan#san-pham-cam-ban`}'));
-    assert.ok(footerSrc.includes('href={`${langPrefix}/ho-tro`}'));
-    assert.ok(footerSrc.includes('href={`${langPrefix}/bao-mat`}'));
+    assert.ok(footerSrc.includes("language === 'vi' ? '/quy-dinh-nguoi-ban' : '/rules'"));
+    assert.ok(footerSrc.includes("language === 'vi' ? '/dieu-khoan#san-pham-cam-ban' : '/prohibited-items'"));
+    assert.ok(footerSrc.includes("language === 'vi' ? '/ho-tro' : '/support'"));
+    assert.ok(footerSrc.includes("language === 'vi' ? '/bao-mat' : '/privacy'"));
     assert.ok(footerSrc.includes('{showPeerMarketNav && ('));
     assert.ok(footerSrc.includes("t('mall.footer.legalResponsibility')"));
 

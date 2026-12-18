@@ -1021,13 +1021,13 @@ export const AdminDealHunterModule: React.FC<AdminDealHunterModuleProps> = ({ on
 
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href={`${getStorefrontLangPrefix(language)}/san-gia`}
+              href={`${getStorefrontLangPrefix(language)}${language === 'vi' ? '/san-gia' : '/deals'}`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 inline-flex items-center gap-1.5"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>/san-gia</span>
+              <span>{language === 'vi' ? '/san-gia' : '/deals'}</span>
             </a>
             <button
               type="button"

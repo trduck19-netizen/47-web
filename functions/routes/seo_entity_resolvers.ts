@@ -1208,10 +1208,11 @@ export async function resolveSeoEntityMetadata(params: SeoResolveParams): Promis
     return { title, description, canonicalPath: canonPath, ogImage: '/og-image.jpg', extraLdJson: schema };
   }
 
-  if (/^\/(?:(vi|en|zh|lo|th|ru)\/)?san-gia\/?$/i.test(pathname)) {
-    const dhMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?san-gia\/?$/i.exec(pathname);
+  if (/^\/(?:(vi|en|zh|lo|th|ru)\/)?(?:san-gia|deals|deal-hunter)\/?$/i.test(pathname)) {
+    const dhMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?(san-gia|deals|deal-hunter)\/?$/i.exec(pathname);
     const dhLang = (dhMatch?.[1] || 'en').toLowerCase();
-    const canonicalDhPath = dhMatch?.[1] ? `/${dhLang}/san-gia` : '/san-gia';
+    const dhSeg = (dhMatch?.[2] || (dhLang === 'vi' ? 'san-gia' : 'deals')).toLowerCase();
+    const canonicalDhPath = dhMatch?.[1] ? `/${dhLang}/${dhSeg}` : `/${dhSeg}`;
     const homeHref = dhMatch?.[1] ? `${origin}/${dhLang}/` : `${origin}/`;
     const DEAL_HUNTER_SSR_COPY: Record<
       string,

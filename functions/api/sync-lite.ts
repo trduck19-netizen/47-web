@@ -9,6 +9,13 @@ import { getActiveTombstonesMap } from '../services/soft_delete_service';
 import { projectGiveawayList } from '../services/giveaway_projection_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
 import { resolveCanonicalProductCategory } from '../../src/config/digitalCategories';
+import {
+  isVerifiedAdminBilingualScope,
+  resolvePublicApiLang,
+  sanitizeMarketingConfigForNonVi,
+  sanitizePublicCmsContentForNonVi,
+  stripViFieldsDeep,
+} from '../services/f12_locale_filter_service';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -109,10 +116,14 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   const legacyEtagPart = '';
   const currentEpoch = readDb ? await getCatalogEpoch(readDb, isNoCache ? { bypassMicroCache: true } : undefined) : '0';
   const epochMs = Date.now() - epochStart;
+  const apiLang = resolvePublicApiLang(request);
+  const allowBilingual = apiLang === 'vi' || (await isVerifiedAdminBilingualScope(request, env));
+  const langTag = allowBilingual ? 'vi' : 'en';
+  const langEtagPart = allowBilingual ? '-vi' : '';
   const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
-  const etag = buildTag ? `W/"sync-lite-${buildTag}-${currentEpoch}${legacyEtagPart}"` : `W/"sync-lite-${currentEpoch}${legacyEtagPart}"`;
+  const etag = buildTag ? `W/"sync-lite-${buildTag}-${currentEpoch}${legacyEtagPart}${langEtagPart}"` : `W/"sync-lite-${currentEpoch}${legacyEtagPart}${langEtagPart}"`;
   const epochCacheKey = new Request(
-    `${url.origin}${url.pathname}?_epoch=${encodeURIComponent(currentEpoch)}${buildTag ? `&_b=${encodeURIComponent(buildTag)}` : ''}&lg=${legacySuffix}`,
+    `${url.origin}${url.pathname}?_epoch=${encodeURIComponent(currentEpoch)}${buildTag ? `&_b=${encodeURIComponent(buildTag)}` : ''}&lg=${legacySuffix}&_lang=${langTag}`,
     {
       method: 'GET',
     }
@@ -138,14 +149,21 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  // 1. In-Memory Isolate Cache (ONLY HIT when epoch + legacy flag match 100% within 5-minute safety window)
-  if (!isNoCache && globalScope.__wcg_sync_lite_cache) {
+  // 1. In-Memory Isolate Cache (ONLY HIT when epoch + legacy flag + lang match 100% within 5-minute safety window)
+  const isolateCacheKey = `${currentEpoch}:lg${legacySuffix}:${langTag}`;
+  const isolateBucket =
+    globalScope.__wcg_sync_lite_cache &&
+    typeof globalScope.__wcg_sync_lite_cache === 'object' &&
+    globalScope.__wcg_sync_lite_cache.byLang
+      ? globalScope.__wcg_sync_lite_cache.byLang[langTag]
+      : null;
+  if (!isNoCache && isolateBucket) {
     if (
-      globalScope.__wcg_sync_lite_cache.epoch === `${currentEpoch}:lg${legacySuffix}` &&
-      nowMs - globalScope.__wcg_sync_lite_cache.cachedAt < 300000
+      isolateBucket.epoch === isolateCacheKey &&
+      nowMs - isolateBucket.cachedAt < 300000
     ) {
       const totalMs = Date.now() - reqStart;
-      return new Response(globalScope.__wcg_sync_lite_cache.bodyStr, {
+      return new Response(isolateBucket.bodyStr, {
         headers: {
           ...CORS_HEADERS,
           'Cache-Control': 'public, max-age=0, must-revalidate',
@@ -398,6 +416,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     const deletedStoreProducts = Array.from(delStoreSet);
 
     const serverTimeIso = new Date().toISOString();
+    const outGiveaways = allowBilingual ? giveaways : stripViFieldsDeep(giveaways);
+    const outContent = allowBilingual ? content : sanitizePublicCmsContentForNonVi(content);
+    const outBrandIdentity = allowBilingual ? brandIdentity : stripViFieldsDeep(brandIdentity);
+    const outMarketingConfig = allowBilingual ? marketingConfig : sanitizeMarketingConfigForNonVi(marketingConfig);
+    const outGrowthConfig = allowBilingual ? growthConfig : stripViFieldsDeep(growthConfig);
+    const outStoreCategories = allowBilingual ? storeCategories : stripViFieldsDeep(storeCategories);
     const payload = {
       success: true,
       catalogEpoch: currentEpoch,
@@ -411,15 +435,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       totalGames: liteGames.length,
       upcomingGames,
       gameEvents,
-      giveaways,
+      giveaways: outGiveaways,
       newsArticles,
-      content,
-      brandIdentity,
-      marketingConfig,
-      growthConfig,
+      content: outContent,
+      brandIdentity: outBrandIdentity,
+      marketingConfig: outMarketingConfig,
+      growthConfig: outGrowthConfig,
       masterCopyClicks,
       storeProducts,
-      storeCategories,
+      storeCategories: outStoreCategories,
       deletedStoreProducts,
     };
 
@@ -439,7 +463,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
     if (!isNoCache) {
       const flightMap = getInFlightSyncLiteMap(readDb);
-      const flightKey = `${currentEpoch}:${buildTag}:lg${legacySuffix}`;
+      const flightKey = `${currentEpoch}:${buildTag}:lg${legacySuffix}:${langTag}`;
       const existingFlight = flightMap.get(flightKey);
       if (existingFlight) {
         isSingleFlightWaiter = true;
@@ -452,8 +476,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         result = await flightPromise;
       }
 
-      globalScope.__wcg_sync_lite_cache = {
-        epoch: `${currentEpoch}:lg${legacySuffix}`,
+      if (
+        !globalScope.__wcg_sync_lite_cache ||
+        typeof globalScope.__wcg_sync_lite_cache !== 'object' ||
+        !globalScope.__wcg_sync_lite_cache.byLang
+      ) {
+        globalScope.__wcg_sync_lite_cache = { byLang: {} };
+      }
+      globalScope.__wcg_sync_lite_cache.byLang[langTag] = {
+        epoch: isolateCacheKey,
         bodyStr: result.bodyStr,
         cachedAt: Date.now(),
       };

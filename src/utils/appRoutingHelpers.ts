@@ -39,6 +39,9 @@ export function extractStoreSlugFromUrl(pathnameInput: string): string {
   if (cleanPath.toLowerCase().startsWith('/gian-hang/')) {
     return cleanPath.replace(/^\/gian-hang\//i, '').replace(/\/$/, '').trim();
   }
+  if (cleanPath.toLowerCase().startsWith('/shop/')) {
+    return cleanPath.replace(/^\/shop\//i, '').replace(/\/$/, '').trim();
+  }
   return '';
 }
 
@@ -312,7 +315,7 @@ export function resolvePathForMallSubView(
     case 'seller':
       return withLangPrefix('/seller', language);
     case 'store-detail':
-      return withLangPrefix(`/gian-hang/${storeSlugOverride || currentStoreSlug}`, language);
+      return withLangPrefix(`${language === 'vi' ? '/gian-hang' : '/shop'}/${storeSlugOverride || currentStoreSlug}`, language);
     case 'product-detail': {
       const curPid =
         typeof window !== 'undefined' ? extractProductPageIdFromUrl(window.location.pathname) : null;
@@ -323,7 +326,7 @@ export function resolvePathForMallSubView(
     case 'peer-market':
       return withLangPrefix('/peer-market', language);
     case 'missions':
-      return withLangPrefix('/nhiem-vu', language);
+      return withLangPrefix(language === 'vi' ? '/nhiem-vu' : '/missions', language);
     case 'today-codes':
       return withLangPrefix('/ma-hom-nay', language);
     case 'events':
@@ -333,31 +336,31 @@ export function resolvePathForMallSubView(
     case 'platform-features':
       return withLangPrefix(language === 'vi' ? '/tinh-nang-san' : '/features', language);
     case 'deal-hunter':
-      return withLangPrefix('/san-gia', language);
+      return withLangPrefix(language === 'vi' ? '/san-gia' : '/deals', language);
     case 'account':
-      return withLangPrefix('/tai-khoan', language);
+      return withLangPrefix(language === 'vi' ? '/tai-khoan' : '/account', language);
     case 'a-z':
       return withLangPrefix('/a-z', language);
     case 'upcoming':
       return withLangPrefix('/sap-ra-mat', language);
     case 'terms':
-      return withLangPrefix('/dieu-khoan', language);
+      return withLangPrefix(language === 'vi' ? '/dieu-khoan' : '/terms', language);
     case 'seller-rules':
-      return withLangPrefix('/quy-dinh-nguoi-ban', language);
+      return withLangPrefix(language === 'vi' ? '/quy-dinh-nguoi-ban' : '/rules', language);
     case 'support':
-      return withLangPrefix('/ho-tro', language);
+      return withLangPrefix(language === 'vi' ? '/ho-tro' : '/support', language);
     case 'privacy':
-      return withLangPrefix('/bao-mat', language);
+      return withLangPrefix(language === 'vi' ? '/bao-mat' : '/privacy', language);
     case 'policy-pricing':
-      return withLangPrefix('/chinh-sach-gia', language);
+      return withLangPrefix(language === 'vi' ? '/chinh-sach-gia' : '/pricing-policy', language);
     case 'policy-payment':
-      return withLangPrefix('/chinh-sach-thanh-toan', language);
+      return withLangPrefix(language === 'vi' ? '/chinh-sach-thanh-toan' : '/payment-policy', language);
     case 'policy-delivery-refund':
-      return withLangPrefix('/chinh-sach-cung-cap-hoan-tien', language);
+      return withLangPrefix(language === 'vi' ? '/chinh-sach-cung-cap-hoan-tien' : '/delivery-refund-policy', language);
     case 'policy-complaint':
-      return withLangPrefix('/chinh-sach-khieu-nai', language);
+      return withLangPrefix(language === 'vi' ? '/chinh-sach-khieu-nai' : '/complaint-policy', language);
     case 'policy-restrictions':
-      return withLangPrefix('/dieu-kien-han-che-cung-cap', language);
+      return withLangPrefix(language === 'vi' ? '/dieu-kien-han-che-cung-cap' : '/service-restrictions', language);
     case 'sponsored-ads':
       return withLangPrefix(pickCmsLocaleOverride(language, '/quang-cao', '/ads') || '/ads', language);
     case 'news':
@@ -563,9 +566,9 @@ export function syncDocumentTitleAndUrl(params: {
     const baseMissionPath =
       cleanCurPathLower.startsWith('/nhiem-vu/') || cleanCurPathLower.startsWith('/missions/')
         ? cleanCurPath.replace(/\/$/, '')
-        : cleanCurPathLower === '/missions'
-        ? '/missions'
-        : '/nhiem-vu';
+        : language === 'vi'
+        ? '/nhiem-vu'
+        : '/missions';
     const expectedPath = withLangPrefix(baseMissionPath, language);
     if (window.location.pathname !== expectedPath || window.location.hash) {
       window.history.replaceState(null, '', expectedPath);
@@ -578,14 +581,14 @@ export function syncDocumentTitleAndUrl(params: {
     }
   } else if (mallSubView === 'seller') {
     document.title = t('mall.pageTitles.seller');
-    const expectedSellerPath = withLangPrefix('/ban-hang', language);
+    const expectedSellerPath = withLangPrefix(language === 'vi' ? '/ban-hang' : '/seller', language);
     if (window.location.pathname !== expectedSellerPath || window.location.hash) {
       window.history.replaceState(null, '', expectedSellerPath);
     }
   } else if (mallSubView === 'store-detail') {
     document.title = t('mall.pageTitles.storeDetail');
     if (currentStoreSlug) {
-      const expectedStoreDetailPath = withLangPrefix(`/gian-hang/${currentStoreSlug}`, language);
+      const expectedStoreDetailPath = withLangPrefix(`${language === 'vi' ? '/gian-hang' : '/shop'}/${currentStoreSlug}`, language);
       if (window.location.pathname !== expectedStoreDetailPath || window.location.hash) {
         window.history.replaceState(null, '', expectedStoreDetailPath);
       }
@@ -618,7 +621,7 @@ export function syncDocumentTitleAndUrl(params: {
     }
   } else if (mallSubView === 'deal-hunter') {
     document.title = t('dealHunter.seoTitle');
-    const expectedDealHunterPath = withLangPrefix('/san-gia', language);
+    const expectedDealHunterPath = withLangPrefix(language === 'vi' ? '/san-gia' : '/deals', language);
     if (window.location.pathname !== expectedDealHunterPath || window.location.hash) {
       window.history.replaceState(null, '', expectedDealHunterPath);
     }
@@ -655,8 +658,8 @@ export function syncDocumentTitleAndUrl(params: {
     document.title = policyBrowserTitles.support || t('supportCenterPage.browserTitle');
     const baseSupportPath =
       cleanCurPathLower === '/ho-tro-truc-tuyen' || cleanCurPathLower === '/online-support'
-        ? '/ho-tro-truc-tuyen'
-        : '/ho-tro';
+        ? language === 'vi' ? '/ho-tro-truc-tuyen' : '/online-support'
+        : language === 'vi' ? '/ho-tro' : '/support';
     const expectedSupportPath = withLangPrefix(baseSupportPath, language);
     if (window.location.pathname !== expectedSupportPath || window.location.hash) {
       window.history.replaceState(null, '', expectedSupportPath);

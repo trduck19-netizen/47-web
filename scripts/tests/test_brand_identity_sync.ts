@@ -220,9 +220,14 @@ test('buildDynamicManifestJson & serializeBrandForInlineScript reflect new brand
   assert.ok(manifest.name.startsWith('Nova Market'));
   assert.equal(manifest.shortcuts[2].name, 'Nova Seller Center');
 
-  const serialized = serializeBrandForInlineScript({ ...b, taglineVi: 'Test </script> & >' });
-  assert.ok(!serialized.includes('</script>'), 'Must escape < to prevent script breakout');
-  assert.ok(serialized.includes('\\u003c/script\\u003e'));
+  const serializedDefault = serializeBrandForInlineScript({ ...b, taglineEn: 'Test </script> & >', taglineVi: 'VI </script>' });
+  assert.ok(!serializedDefault.includes('</script>'), 'Must escape < to prevent script breakout');
+  assert.ok(serializedDefault.includes('\\u003c/script\\u003e'), 'Must escape HTML in taglineEn');
+  assert.ok(!serializedDefault.includes('taglineVi'), 'Default English inline brand script must omit taglineVi');
+
+  const serializedVi = serializeBrandForInlineScript({ ...b, taglineVi: 'Test </script> & >' }, { includeVi: true });
+  assert.ok(!serializedVi.includes('</script>'), 'Must escape < in VI mode to prevent script breakout');
+  assert.ok(serializedVi.includes('taglineVi') && serializedVi.includes('\\u003c/script\\u003e'));
 });
 
 // 6. RBAC Scope & Cache Epoch Rules (Rule 8)

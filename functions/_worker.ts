@@ -631,9 +631,9 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
             env.DB ? getCatalogEpoch(env.DB) : Promise.resolve('0'),
             readPlatformWalletEnabledForBootstrap(env.DB),
           ]);
-          const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
-          let adminHtml = await res.text();
           const adminLang = extractRequestLang(pathname);
+          const brandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand, { includeVi: adminLang === 'vi' })};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};</script>`;
+          let adminHtml = await res.text();
           adminHtml = adminHtml.replace(/<html([^>]*?)lang=["'][^"']*["']/i, `<html$1lang="${adminLang}"`);
           adminHtml = adminHtml
             .replace(/<title>.*?<\/title>/i, `<title>${getAdminPortalSsrTitle(adminLang, brand.adminPortalName)}</title>`)
@@ -2402,10 +2402,8 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/en/quang-cao/' ||
         pathname === '/en/ads' ||
         pathname === '/en/ads/' ||
-        pathname === '/san-gia' ||
-        pathname === '/san-gia/' ||
-        pathname === '/en/san-gia' ||
-        pathname === '/en/san-gia/' ||
+        pathname === '/san-gia' || pathname === '/san-gia/' || pathname === '/deals' || pathname === '/deals/' || pathname === '/deal-hunter' || pathname === '/deal-hunter/' ||
+        pathname === '/en/san-gia' || pathname === '/en/san-gia/' || pathname === '/en/deals' || pathname === '/en/deal-hunter' ||
         pathname === '/store' ||
         pathname === '/store/' ||
         pathname === '/features' ||
@@ -2424,7 +2422,7 @@ async function handleWorkerRequest(request: Request, env: Env, ctx: ExecutionCon
         pathname === '/telegram/' ||
         (pathname.startsWith('/san-pham/') && pathname.length > '/san-pham/'.length) ||
         (pathname.startsWith('/product/') && pathname.length > '/product/'.length) ||
-        pathname.startsWith('/gian-hang/') ||
+        pathname.startsWith('/gian-hang/') || pathname.startsWith('/shop/') ||
         pathname === '/en/store' ||
         pathname === '/en' ||
         (pathname.startsWith('/en/') &&
@@ -2936,7 +2934,7 @@ async function renderSeoHtml(
   }
 
   const safeGeo = resolveSafeGeoCountry(request);
-  const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};${buildWcgGeoInlineScript(safeGeo)}</script>`;
+  const inlineBrandScript = `<script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand, { includeVi: targetHtmlLang === 'vi' })};window.__WCG_FEATURES__=${JSON.stringify({ platformWalletEnabled: Boolean(platformWalletEnabled) })};${buildWcgGeoInlineScript(safeGeo)}</script>`;
   if (html.includes('</head>')) {
     html = html.replace('</head>', `    ${inlineBrandScript}\n  </head>`);
   }
@@ -3102,14 +3100,13 @@ async function renderSeoHtml(
   };
 
   let storefrontPathOverride: StorefrontPathOverride | undefined;
-  const storePathMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?gian-hang\/(.+)$/i.exec(pathname);
+  const storePathMatch = /^\/(?:(vi|en|zh|lo|th|ru)\/)?(?:gian-hang\/|shop\/)(.+)$/i.exec(pathname);
   if (storePathMatch) {
     const storeLangPrefix = storePathMatch[1] ? storePathMatch[1].toLowerCase() : '';
     const isViStore = storeLangPrefix === 'vi';
+    const storeSeg = /\/gian-hang\//i.test(pathname) ? 'gian-hang' : 'shop';
     const rawStoreSlug = storePathMatch[2].replace(/\/+$/, '').trim().toLowerCase();
-    const canonicalStorePath = storeLangPrefix
-      ? `/${storeLangPrefix}/gian-hang/${rawStoreSlug}`
-      : `/gian-hang/${rawStoreSlug}`;
+    const canonicalStorePath = storeLangPrefix ? `/${storeLangPrefix}/${storeSeg}/${rawStoreSlug}` : `/${storeSeg}/${rawStoreSlug}`;
     storefrontPathOverride = { canonicalStorePath, isViStore, rawStoreSlug };
   }
 

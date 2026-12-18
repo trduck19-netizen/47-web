@@ -17,7 +17,7 @@ import {
   isGuideHost,
 } from './guide_routes';
 
-const SUPPORTED_LANG_PREFIX_RE = /^\/(vi|en|zh|th|lo|ru)(\/gian-hang\/([^/]+))$/i;
+const SUPPORTED_LANG_PREFIX_RE = /^\/(vi|en|zh|th|lo|ru)(\/(?:gian-hang|shop)\/([^/]+))$/i;
 
 function isHeadOrGet(method: string): boolean {
   return method === 'GET' || method === 'HEAD';
@@ -104,7 +104,7 @@ async function renderStoreMarkdown(
   const lines: string[] = [];
   lines.push(`# ${safeExcerpt(store.name, 140) || store.slug} — ${safeExcerpt(brandName, 100) || 'Universal Mall'}`);
   lines.push('');
-  lines.push(`- **Storefront URL:** ${origin}/gian-hang/${encodeURIComponent(store.slug)}`);
+  lines.push(`- **Storefront URL:** ${origin}/shop/${encodeURIComponent(store.slug)}`);
   lines.push(`- **Store Slug:** \`${store.slug}\``);
   lines.push(`- **Status:** ${store.is_vacation ? 'VACATION' : store.status}`);
   lines.push(`- **Reputation Score:** ${Number(store.reputation_score ?? 75)}/100`);
@@ -189,9 +189,9 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
   const isUcpManifest = lowerPath === '/.well-known/ucp';
   const isReceiptPubKey = lowerPath === '/.well-known/mall-receipt-pubkey.json';
   const isRootLlms = lowerPath === '/llms.txt';
-  const storeLlmsMatch = pathname.match(/^\/(?:stores|gian-hang)\/([^/]+)\/llms\.txt$/i);
+  const storeLlmsMatch = pathname.match(/^\/(?:stores|shop|gian-hang)\/([^/]+)\/llms\.txt$/i);
   const storeMarkdownMatch =
-    pathname.match(/^\/gian-hang\/([^/]+)$/i) || pathname.match(SUPPORTED_LANG_PREFIX_RE);
+    pathname.match(/^\/(?:shop|gian-hang)\/([^/]+)$/i) || pathname.match(SUPPORTED_LANG_PREFIX_RE);
 
   const isStoreMarkdownReq = Boolean(storeMarkdownMatch && wantsMarkdown);
   if (!isUcpManifest && !isReceiptPubKey && !isRootLlms && !storeLlmsMatch && !isStoreMarkdownReq) {
@@ -422,7 +422,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       `- [AI Quick-Read & Execute Playbook](${GUIDE_CANONICAL_ORIGIN}/ai.md): Zero-fluff 60-second Markdown bootstrap with Buyer/Seller MCP setup, sandbox testing, and Web-only security boundaries.`,
       `- [Deterministic AI Task Graph](${GUIDE_CANONICAL_ORIGIN}/ai/playbook.json): Machine-executable JSON playbook covering all 16 Buyer MCP tools, 18 Seller MCP tools, 6 workflows, webhook specs, and error recovery rules.`,
       `- [Full Features & AI Onboarding Page (EN)](${origin}/en/features): Interactive human-readable guide covering all platform features and 1-click MCP copy snippets.`,
-      `- [Full Platform Features Guide (VI)](${origin}/vi/tinh-nang-san): Vietnamese platform feature overview & AI integration guide.`,
+      `- [Full Platform Features Guide (Canonical)](${origin}/features): Default global platform feature overview & AI integration guide.`,
       `- [Universal Commerce Protocol Manifest](${origin}/.well-known/ucp): Machine-readable UCP capabilities, 22 settlement currencies, payment handlers, and MCP endpoints.`,
       `- [Google A2A Agent Card](${origin}/.well-known/agent.json): Agent-to-Agent discovery card referencing UCP, OpenAPI 3.1 specs, Guide Portal, and Buyer/Seller/Admin MCP servers.`,
       `- [Buyer MCP Server (JSON-RPC 2.0)](${origin}/api/mcp/buyer): Search verified products, inspect stores, and create non-custodial direct orders (\`X-User-AI-Key\`).`,
@@ -432,7 +432,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
       `- [Seller OpenAPI 3.1 Spec](${origin}/openapi/seller.json): Machine-readable OpenAPI 3.1.0 specification for Seller MCP, Outbound Event Webhooks, and REST endpoints.`,
       `- [Admin OpenAPI 3.1 Spec](${origin}/openapi/admin.json): Machine-readable OpenAPI 3.1.0 specification for Admin MCP (\`/api/mcp/admin\`) and Admin API key scope toggles (\`/api/api-keys/set-permissions\`).`,
       `- **Per-Shop MCP Gateway:** \`${origin}/api/mcp/stores/{slug}\` exposes shop-scoped catalog & fulfillment tools directly per store.`,
-      `- **Markdown Negotiation:** Send \`Accept: text/markdown\` to \`${origin}/gian-hang/:slug\` for compact AI-readable store catalogs.`,
+      `- **Markdown Negotiation:** Send \`Accept: text/markdown\` to \`${origin}/shop/:slug\` for compact AI-readable store catalogs.`,
       '',
       `## 5. Active Verified Stores (${activeStores.length})`,
       '',
@@ -440,7 +440,7 @@ export async function handleAgentProtocolRoutes(routeCtx: WorkerRouteContext): P
     for (const s of activeStores) {
       const badge = Number(s.mcp_eligible || 0) === 1 ? 'MCP-Verified' : 'Standard';
       lines.push(
-        `- [${safeExcerpt(s.name, 120) || s.slug}](${origin}/gian-hang/${encodeURIComponent(s.slug)}/llms.txt) — Rep: ${Number(s.reputation_score ?? 75)}/100 (${badge})`
+        `- [${safeExcerpt(s.name, 120) || s.slug}](${origin}/shop/${encodeURIComponent(s.slug)}/llms.txt) — Rep: ${Number(s.reputation_score ?? 75)}/100 (${badge})`
       );
     }
     lines.push('');

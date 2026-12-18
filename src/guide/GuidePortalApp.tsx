@@ -192,11 +192,12 @@ export const GuidePortalApp: React.FC = () => {
     if (typeof window === 'undefined' || !isGuideHost(window.location.hostname)) return;
     const controller = new AbortController();
     let active = true;
-    void fetch('/api/brand', { signal: controller.signal })
+    const brandQuery = language === 'vi' ? '?lang=vi' : '';
+    void fetch(`/api/brand${brandQuery}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((localData: any) => {
         if (!active || !localData || String(localData.catalogEpoch ?? '') !== '0') return;
-        return fetch(`${STOREFRONT_CANONICAL_ORIGIN}/api/brand`, { signal: controller.signal })
+        return fetch(`${STOREFRONT_CANONICAL_ORIGIN}/api/brand${brandQuery}`, { signal: controller.signal })
           .then((r) => (r.ok ? r.json() : null))
           .then((remoteData: any) => {
             if (active && remoteData?.success && remoteData?.brand) {
@@ -209,7 +210,7 @@ export const GuidePortalApp: React.FC = () => {
       active = false;
       controller.abort();
     };
-  }, [updateBrandLocal]);
+  }, [updateBrandLocal, language]);
 
   // Ensure lazy `guide` & `storefront` domain packs are loaded cleanly without key flicker
   useEffect(() => {

@@ -171,7 +171,8 @@ async function run() {
       assert.ok(md.includes('## 3. Step-by-Step Guide: Connect Your AI'));
       assert.ok(md.includes('/api/mcp/buyer') && md.includes('/api/mcp/seller'));
       assert.ok(md.includes('wcg_ai_usr_CHANGE_ME') && md.includes('wcg_sk_CHANGE_ME'));
-      assert.ok(md.includes('/en/features') && md.includes('/vi/tinh-nang-san'));
+      assert.ok(md.includes('/en/features') && md.includes('/features'));
+      assert.ok(!md.includes('/vi/tinh-nang-san'), 'English /llms.txt must not leak Vietnamese route slugs');
       assert.equal(/wcg_[a-z]+_[0-9a-f]{32}/.test(md), false, 'llms.txt must NEVER contain real API keys');
     });
 
@@ -207,7 +208,6 @@ async function run() {
         'Allow: /llms.txt',
         'Allow: /.well-known/ucp',
         'Allow: /features',
-        'Allow: /vi/tinh-nang-san',
         'User-agent: Google-Extended',
         'User-agent: GPTBot',
         'User-agent: ChatGPT-User',
@@ -219,6 +219,7 @@ async function run() {
       ]) {
         assert.ok(robotsTxt.includes(requiredLine), `public/robots.txt missing "${requiredLine}"`);
       }
+      assert.ok(!robotsTxt.includes('/vi/tinh-nang-san') && !robotsTxt.includes('/vi/huong-dan'), 'public/robots.txt must stay English-only');
 
       const mallSrc = fs.readFileSync(path.resolve('src/components/mall/UniversalMallView.tsx'), 'utf8');
       const pfSrc = fs.readFileSync(path.resolve('src/components/showcase/PlatformFeaturesView.tsx'), 'utf8');

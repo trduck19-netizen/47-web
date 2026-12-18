@@ -1,3 +1,10 @@
+import {
+  containsVietnameseDiacritics,
+  isVerifiedAdminBilingualScope,
+  resolvePublicApiLang,
+  stripViFieldsDeep,
+} from '../../services/f12_locale_filter_service';
+
 interface Env {
   DB?: D1Database;
 }
@@ -147,11 +154,24 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     }
   }
 
+  const apiLang = resolvePublicApiLang(request);
+  const allowBilingual = apiLang === 'vi' || (await isVerifiedAdminBilingualScope(request, env));
+  let responseData: Record<string, string> = fallback;
+  if (!allowBilingual) {
+    responseData = stripViFieldsDeep(fallback);
+    if (containsVietnameseDiacritics(responseData.title)) {
+      responseData.title = '';
+    }
+    if (containsVietnameseDiacritics(responseData.content)) {
+      responseData.content = '';
+    }
+  }
+
   return new Response(
     JSON.stringify({
       success: true,
       doc: docParam,
-      data: fallback,
+      data: responseData,
     }),
     {
       status: 200,

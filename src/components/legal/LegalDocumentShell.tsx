@@ -232,10 +232,13 @@ export const LegalDocumentShell: React.FC<LegalDocumentShellProps> = ({
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+    const langParam = language === 'vi' ? 'lang=vi' : '';
     const endpoint =
       docType === 'terms'
-        ? '/api/legal/terms-config'
-        : `/api/legal/terms-config?doc=${encodeURIComponent(docType)}`;
+        ? langParam
+          ? `/api/legal/terms-config?${langParam}`
+          : '/api/legal/terms-config'
+        : `/api/legal/terms-config?doc=${encodeURIComponent(docType)}${langParam ? `&${langParam}` : ''}`;
     fetch(endpoint, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: any) => {

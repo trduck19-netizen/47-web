@@ -1,6 +1,11 @@
 import { getBrandIdentity } from '../services/brand_service';
 import { getCatalogEpoch, matchesIfNoneMatch } from '../services/cache_service';
 import { readPlatformWalletEnabledStrict } from '../services/marketplace_service';
+import {
+  isVerifiedAdminBilingualScope,
+  resolvePublicApiLang,
+  stripViFieldsDeep,
+} from '../services/f12_locale_filter_service';
 
 declare const __BUILD_ID__: string | undefined;
 
@@ -34,12 +39,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       env.DB ? getCatalogEpoch(env.DB) : Promise.resolve('0'),
       readPlatformWalletEnabledStrict(env.DB),
     ]);
+    const apiLang = resolvePublicApiLang(request);
+    const allowBilingual = apiLang === 'vi' || (await isVerifiedAdminBilingualScope(request, env));
+    const langSuffix = allowBilingual ? '-vi' : '';
     const platformWalletEnabled = walletGate.enabled;
     const walletTag = platformWalletEnabled ? '1' : '0';
     const buildTag = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : '';
     const etag = buildTag
-      ? `W/"brand-${buildTag}-${epoch}-w${walletTag}"`
-      : `W/"brand-${epoch}-w${walletTag}"`;
+      ? `W/"brand-${buildTag}-${epoch}-w${walletTag}${langSuffix}"`
+      : `W/"brand-${epoch}-w${walletTag}${langSuffix}"`;
 
     if (!bypass && matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
       return new Response(null, {
@@ -54,7 +62,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       });
     }
 
-    const brand = await getBrandIdentity(env.DB, { bypassCache: bypass });
+    const rawBrand = await getBrandIdentity(env.DB, { bypassCache: bypass });
+    const brand = allowBilingual ? rawBrand : stripViFieldsDeep(rawBrand);
     return new Response(
       JSON.stringify({
         success: true,

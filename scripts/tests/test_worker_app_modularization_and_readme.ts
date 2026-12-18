@@ -182,7 +182,7 @@ async function main() {
     assert.equal(withLangPrefix('/store', 'vi'), '/vi/store');
     assert.equal(withLangPrefix('/vi/store', 'en'), '/store');
     assert.equal(extractStoreSlugFromUrl('/en/gian-hang/pine-store/'), 'pine-store');
-    assert.equal(resolvePathForMallSubView('deal-hunter', 'en', ''), '/san-gia');
+    assert.equal(resolvePathForMallSubView('deal-hunter', 'en', ''), '/deals');
     assert.equal(resolvePathForMallSubView('deal-hunter', 'vi', ''), '/vi/san-gia');
     assert.equal(mapLegacyTabToMallSubView('seller-center'), 'seller');
     assert.equal(mapLegacyTabToMallSubView('deal-hunter'), 'deal-hunter');

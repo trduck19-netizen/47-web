@@ -131,12 +131,12 @@ const resolveRouteToMallSubView = (pathnameInput: string, hashInput: string): Ma
     path === '/giai-phap-san' || path.startsWith('/giai-phap-san/') || path === '/platform-solutions' || path.startsWith('/platform-solutions/') ||
     path === '/ban-web' || path.startsWith('/ban-web/') || path === '/cho-thue-web' || path.startsWith('/cho-thue-web/')
   ) return 'platform-solutions';
-  if (hash.includes('san-gia') || hash.includes('deal-hunter') || path === '/san-gia' || path.startsWith('/san-gia/') || path === '/deal-hunter' || path.startsWith('/deal-hunter/')) return 'deal-hunter';
+  if (hash.includes('san-gia') || hash.includes('deal-hunter') || path === '/san-gia' || path.startsWith('/san-gia/') || path === '/deal-hunter' || path.startsWith('/deal-hunter/') || path === '/deals' || path.startsWith('/deals/')) return 'deal-hunter';
 
   if (isSellerPortalPathname(path) || hash.includes('ban-hang')) return 'seller';
   if (path === '/messages' || path.startsWith('/messages/') || hash === '#messages' || hash.startsWith('#/messages')) return 'messages';
   if (path === '/peer-market' || path.startsWith('/peer-market/') || hash === '#peer-market' || hash.startsWith('#/peer-market')) return 'peer-market';
-  if (hash.includes('gian-hang') || path.startsWith('/gian-hang/')) return 'store-detail';
+  if (hash.includes('gian-hang') || path.startsWith('/gian-hang/') || path.startsWith('/shop/')) return 'store-detail';
   if (hash.includes('giveaways') || hash.includes('gw=') || hash.includes('giveaway=') || path === '/giveaways' || path.startsWith('/giveaways/') || path === '/giveaway' || path.startsWith('/giveaway/')) return 'giveaways';
   if (hash.includes('store') || hash.includes('cua-hang') || hash.includes('product=') || hash.includes('prod=') || path === '/store' || path.startsWith('/store/') || path === '/cua-hang' || path.startsWith('/cua-hang/')) return 'store';
   if (hash.includes('utilities') || hash.includes('tien-ich') || hash.includes('utility=') || hash.includes('ut=') || path === '/utilities' || path.startsWith('/utilities/') || path === '/tien-ich' || path.startsWith('/tien-ich/')) return 'utilities';
@@ -1012,7 +1012,7 @@ const AppMain: React.FC = () => {
       : t('mall.pageTitles.homeMetaDesc');
   const activeSeoPath =
     mallSubView === 'store-detail' && currentStoreSlug
-      ? `/gian-hang/${currentStoreSlug}`
+      ? `${language === 'vi' ? '/gian-hang' : '/shop'}/${currentStoreSlug}`
       : mallSubView === 'product-detail' && pageProduct?.id
         ? `/product/${encodeURIComponent(String(pageProduct.id))}`
         : getPathForMallSubView(mallSubView);

@@ -89,7 +89,16 @@ export const BrandProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const refreshBrandFromServer = useCallback(async (forceFresh = false): Promise<BrandIdentityConfig> => {
     setIsRefreshing(true);
     try {
-      const url = forceFresh ? `/api/brand?fresh=1&_t=${Date.now()}` : '/api/brand';
+      const isViClient =
+        typeof window !== 'undefined' &&
+        (/^\/vi(?:\/|$)/i.test(window.location?.pathname || '') ||
+          localStorage.getItem('pine_language') === 'vi');
+      const langQuery = isViClient ? 'lang=vi' : '';
+      const url = forceFresh
+        ? `/api/brand?fresh=1&_t=${Date.now()}${langQuery ? `&${langQuery}` : ''}`
+        : langQuery
+          ? `/api/brand?${langQuery}`
+          : '/api/brand';
       const res = await fetch(url, { cache: forceFresh ? 'no-store' : 'default' });
       if (res.ok) {
         const data: any = await res.json();

@@ -1544,7 +1544,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 setSubView('deal-hunter');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               } else if (typeof window !== 'undefined') {
-                window.location.href = `${langPrefix}/san-gia`;
+                window.location.href = `${langPrefix}${language === 'vi' ? '/san-gia' : '/deals'}`;
               }
             })}
             className={shortcutBtnCls}

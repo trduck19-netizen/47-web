@@ -6,6 +6,11 @@ import {
   mergeHomepageSectionsConfig,
   validateHomepageSectionsPayload,
 } from '../../src/config/homepageSections';
+import {
+  isVerifiedAdminBilingualScope,
+  resolvePublicApiLang,
+  stripViFieldsDeep,
+} from '../services/f12_locale_filter_service';
 
 const inFlightSectionsByDb = new WeakMap<object, Map<string, Promise<string>>>();
 const inFlightSectionsFallback = new Map<string, Promise<string>>();
@@ -52,7 +57,12 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
                       (!hasIfNoneMatch && Boolean(request.headers.get('Cache-Control')?.includes('no-cache')));
   const readDb = getPublicReadDb(env) || env.DB;
   const currentEpoch = readDb ? await getCatalogEpoch(readDb, bypassCache ? { bypassMicroCache: true } : undefined) : '0';
-  const etag = `W/"sections-v2-${currentEpoch}"`;
+  const apiLang = resolvePublicApiLang(request);
+  const allowBilingual = apiLang === 'vi' || (await isVerifiedAdminBilingualScope(request, env));
+  const langTag = allowBilingual ? 'vi' : 'en';
+  const etag = allowBilingual
+    ? `W/"sections-v2-${currentEpoch}-vi"`
+    : `W/"sections-v2-${currentEpoch}"`;
 
   if (!bypassCache && matchesIfNoneMatch(request.headers.get('If-None-Match'), etag)) {
     return new Response(null, {
@@ -70,7 +80,7 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
 
   const cache = typeof caches !== 'undefined' ? (caches as any).default : null;
   const cacheKey = cache
-    ? new Request(`${urlObj.origin}${urlObj.pathname}?_v=2&_epoch=${encodeURIComponent(currentEpoch)}`, { method: 'GET' })
+    ? new Request(`${urlObj.origin}${urlObj.pathname}?_v=2&_epoch=${encodeURIComponent(currentEpoch)}&_lang=${langTag}`, { method: 'GET' })
     : null;
 
   if (cache && cacheKey && !bypassCache) {
@@ -102,7 +112,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
         } catch {}
       }
 
-      const sections = mergeHomepageSectionsConfig(rawSections);
+      const mergedSections = mergeHomepageSectionsConfig(rawSections);
+      const sections = allowBilingual ? mergedSections : stripViFieldsDeep(mergedSections);
       return JSON.stringify({
         success: true,
         catalogEpoch: currentEpoch,
@@ -115,15 +126,16 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     let isSingleFlightWaiter = false;
     if (!bypassCache) {
       const flightMap = getInFlightSectionsMap(readDb);
-      const existingFlight = flightMap.get(currentEpoch);
+      const flightKey = `${currentEpoch}:${langTag}`;
+      const existingFlight = flightMap.get(flightKey);
       if (existingFlight) {
         isSingleFlightWaiter = true;
         bodyStr = await existingFlight;
       } else {
         const flightPromise = loadSectionsBody().finally(() => {
-          flightMap.delete(currentEpoch);
+          flightMap.delete(flightKey);
         });
-        flightMap.set(currentEpoch, flightPromise);
+        flightMap.set(flightKey, flightPromise);
         bodyStr = await flightPromise;
       }
     } else {
@@ -155,10 +167,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     return response;
   } catch (err: any) {
     // Safe fallback on error: return default configuration (100% sections enabled)
+    const fallbackSections = mergeHomepageSectionsConfig(null);
     return new Response(
       JSON.stringify({
         success: true,
-        sections: mergeHomepageSectionsConfig(null),
+        sections: allowBilingual ? fallbackSections : stripViFieldsDeep(fallbackSections),
         fallback: true,
       }),
       { status: 200, headers: CORS_HEADERS }

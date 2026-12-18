@@ -341,15 +341,18 @@ async function main() {
     const brandModSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/BrandIdentityModule.tsx'), 'utf8');
     const cmsSrc = fs.readFileSync(path.join(REPO_ROOT, 'src/admin/modules/ContentCMSModule.tsx'), 'utf8');
 
-    for (const href of [
-      '/chinh-sach-gia',
-      '/chinh-sach-thanh-toan',
-      '/chinh-sach-cung-cap-hoan-tien',
-      '/chinh-sach-khieu-nai',
-      '/dieu-kien-han-che-cung-cap',
-      '/ho-tro-truc-tuyen',
+    for (const [viHref, enHref] of [
+      ['/chinh-sach-gia', '/pricing-policy'],
+      ['/chinh-sach-thanh-toan', '/payment-policy'],
+      ['/chinh-sach-cung-cap-hoan-tien', '/delivery-refund-policy'],
+      ['/chinh-sach-khieu-nai', '/complaint-policy'],
+      ['/dieu-kien-han-che-cung-cap', '/service-restrictions'],
+      ['/ho-tro-truc-tuyen', '/online-support'],
     ]) {
-      assert.ok(footerSrc.includes(`href={\`\${langPrefix}${href}\`}`), `MallFooter missing link ${href}`);
+      assert.ok(
+        footerSrc.includes(`language === 'vi' ? '${viHref}' : '${enHref}'`),
+        `MallFooter missing localized policy link pair ${viHref} / ${enHref}`
+      );
     }
     assert.ok(footerSrc.includes('<LegalEntityIdentityBlock variant="footer" />'));
     assert.ok(shellSrc.includes('<LegalEntityIdentityBlock'));

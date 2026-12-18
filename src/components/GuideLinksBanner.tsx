@@ -91,7 +91,7 @@ export const GuideLinksBanner: React.FC<GuideLinksBannerProps> = ({
     const safeUrl = formatSafeUrl(item.url);
     const text = item.text || defaultGuideText;
     const lower = text.toLowerCase();
-    const anchorCandidates = [localizedAnchorToken, 't\u1ea1i \u0111\u00e2y', 'here'].filter(Boolean);
+    const anchorCandidates = [localizedAnchorToken, 'here'].filter(Boolean);
     let anchorIdx = -1;
     let anchorLen = 0;
     for (const token of anchorCandidates) {

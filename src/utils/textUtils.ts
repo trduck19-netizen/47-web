@@ -529,6 +529,15 @@ type SupportedFormatLang = 'vi' | 'en' | 'zh' | 'lo' | 'th' | 'ru';
 const SUPPORTED_FORMAT_LANGS = new Set<SupportedFormatLang>(['vi', 'en', 'zh', 'lo', 'th', 'ru']);
 
 // Compact pure 6-locale time table (kept React/JSON-free because functions/api/games.ts imports textUtils.ts)
+const rtfViSafe = (() => {
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.RelativeTimeFormat === 'function') {
+      return new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });
+    }
+  } catch {}
+  return null;
+})();
+
 const COMMON_TIME_LABELS: Record<
   SupportedFormatLang,
   {
@@ -543,14 +552,14 @@ const COMMON_TIME_LABELS: Record<
   }
 > = {
   vi: {
-    justNow: 'V\u1eeba xong',
-    secondsAgo: (n) => `${n} gi\u00e2y tr\u01b0\u1edbc`,
-    minutesAgo: (n) => `${n} ph\u00fat tr\u01b0\u1edbc`,
-    hoursAgo: (n) => `${n} gi\u1edd tr\u01b0\u1edbc`,
-    yesterday: 'H\u00f4m qua',
-    daysAgo: (n) => `${n} ng\u00e0y tr\u01b0\u1edbc`,
-    recent: 'G\u1ea7n \u0111\u00e2y',
-    recently: 'G\u1ea7n \u0111\u00e2y',
+    justNow: rtfViSafe ? rtfViSafe.format(0, 'second') : 'Just now',
+    secondsAgo: (n) => (rtfViSafe ? rtfViSafe.format(-n, 'second') : `${n}s ago`),
+    minutesAgo: (n) => (rtfViSafe ? rtfViSafe.format(-n, 'minute') : `${n}m ago`),
+    hoursAgo: (n) => (rtfViSafe ? rtfViSafe.format(-n, 'hour') : `${n}h ago`),
+    yesterday: rtfViSafe ? rtfViSafe.format(-1, 'day') : 'Yesterday',
+    daysAgo: (n) => (rtfViSafe ? rtfViSafe.format(-n, 'day') : `${n}d ago`),
+    recent: rtfViSafe ? rtfViSafe.format(0, 'day') : 'Recent',
+    recently: rtfViSafe ? rtfViSafe.format(0, 'second') : 'Recently',
   },
   en: {
     justNow: 'Just now',

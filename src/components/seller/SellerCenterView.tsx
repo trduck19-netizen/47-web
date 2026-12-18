@@ -1952,7 +1952,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               </div>
               <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
                 <span>
-                  {t('sellerCenterExt.storeUrlLabel')} <a href={`${storeLangPrefix}/gian-hang/${sellerData.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">/gian-hang/{sellerData.slug}</a>
+                  {t('sellerCenterExt.storeUrlLabel')} <a href={`${storeLangPrefix}${storeLangPrefix === '/vi' ? '/gian-hang' : '/shop'}/${sellerData.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{storeLangPrefix === '/vi' ? '/gian-hang' : '/shop'}/{sellerData.slug}</a>
                 </span>
                 <span>•</span>
                 <span>{t('sellerCenterExt.reputationLabel')} <strong className="text-foreground">{sellerData.reputation_score ?? 75} {t('sellerCenterExt.reputationPts')}</strong></span>
@@ -1975,7 +1975,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
               {sellerData.is_vacation ? t('sellerPortal.dashboardStrip.resumeSelling') : t('sellerPortal.dashboardStrip.vacationMode')}
             </button>
             <a
-              href={`${storeLangPrefix}/gian-hang/${sellerData.slug}`}
+              href={`${storeLangPrefix}${storeLangPrefix === '/vi' ? '/gian-hang' : '/shop'}/${sellerData.slug}`}
               target="_blank"
               rel="noreferrer"
               className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-all flex items-center gap-1.5 shadow-sm"
@@ -2395,7 +2395,7 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   </button>
                 )}
                 <a
-                  href={`${storeLangPrefix}/gian-hang/${sellerData.slug}`}
+                  href={`${storeLangPrefix}${storeLangPrefix === '/vi' ? '/gian-hang' : '/shop'}/${sellerData.slug}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-semibold transition"

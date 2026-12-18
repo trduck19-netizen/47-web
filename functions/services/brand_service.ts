@@ -589,8 +589,12 @@ export async function saveBrandIdentity(
 /**
  * Builds lightweight public payload embedded into window.__WCG_BRAND__ (0ms Zero-FOUC)
  */
-export function serializeBrandForInlineScript(brand: BrandIdentityConfig): string {
-  const safePayload = {
+export function serializeBrandForInlineScript(
+  brand: BrandIdentityConfig,
+  options?: { includeVi?: boolean }
+): string {
+  const includeVi = options?.includeVi === true;
+  const safePayload: Record<string, any> = {
     brandName: brand.brandName,
     shortName: brand.shortName,
     brandBadge: brand.brandBadge,
@@ -598,7 +602,7 @@ export function serializeBrandForInlineScript(brand: BrandIdentityConfig): strin
     adminPortalName: brand.adminPortalName,
     aiBrandName: brand.aiBrandName,
     coreUnitName: brand.coreUnitName,
-    taglineVi: brand.taglineVi,
+    ...(includeVi ? { taglineVi: brand.taglineVi } : {}),
     taglineEn: brand.taglineEn,
     copyrightHolder: brand.copyrightHolder,
     logoUrl: brand.logoUrl,
@@ -620,16 +624,17 @@ export function serializeBrandForInlineScript(brand: BrandIdentityConfig): strin
 }
 
 /**
- * Generates dynamic PWA /manifest.json content from D1 brand configuration
+ * Generates dynamic PWA /manifest.json content from D1 brand configuration (always English-clean for F12/PWA)
  */
 export function buildDynamicManifestJson(brand: BrandIdentityConfig): Record<string, any> {
   const icon192 = brand.faviconUrl && !brand.faviconUrl.startsWith('data:') ? brand.faviconUrl : '/logo.webp';
   const iconType = icon192.toLowerCase().endsWith('.webp') ? 'image/webp' : 'image/png';
+  const enTagline = brand.taglineEn || DEFAULT_BRAND_IDENTITY.taglineEn;
   return {
     id: '/',
-    name: `${brand.brandName} - ${brand.taglineVi}`,
+    name: `${brand.brandName} - ${enTagline}`,
     short_name: brand.shortName || brand.brandName,
-    description: `${brand.brandName} — ${brand.taglineVi}.`,
+    description: `${brand.brandName} — ${enTagline}.`,
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -647,7 +652,7 @@ export function buildDynamicManifestJson(brand: BrandIdentityConfig): Record<str
       {
         name: `${brand.shortName} Home`,
         short_name: brand.shortName,
-        description: brand.taglineVi,
+        description: enTagline,
         url: '/',
         icons: [{ src: icon192, sizes: '192x192' }],
       },

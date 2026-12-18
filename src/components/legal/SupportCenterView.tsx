@@ -95,7 +95,8 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    fetch('/api/legal/terms-config?doc=support', { signal: controller.signal })
+    const langQuery = activeStorefrontLang === 'vi' ? '&lang=vi' : '';
+    fetch(`/api/legal/terms-config?doc=support${langQuery}`, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: any) => {
         if (!active || !payload?.success || !payload.data) return;
@@ -106,7 +107,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [activeStorefrontLang]);
 
   const brandVars = useMemo<LegalBrandVars>(() => {
     const siteUrl =
@@ -201,7 +202,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           <li className="inline-flex items-center gap-1.5">
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
             <a
-              href={`${langPrefix}/ho-tro`}
+              href={`${langPrefix}${language === 'vi' ? '/ho-tro' : '/support'}`}
               aria-current="page"
               onClick={(e) => e.preventDefault()}
               className="font-bold text-slate-900 dark:text-white focus-visible:outline-2 focus-visible:outline-[#ee4d2d] focus-visible:outline-offset-2 rounded px-0.5 py-0.5"
@@ -477,7 +478,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <a
-            href={`${langPrefix}/dieu-khoan`}
+            href={`${langPrefix}${language === 'vi' ? '/dieu-khoan' : '/terms'}`}
             onClick={makeSpaLinkHandler(onNavigateTerms)}
             className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-[#ee4d2d]/50 p-4 flex items-center justify-between gap-2 transition group"
           >
@@ -491,7 +492,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           </a>
 
           <a
-            href={`${langPrefix}/quy-dinh-nguoi-ban`}
+            href={`${langPrefix}${language === 'vi' ? '/quy-dinh-nguoi-ban' : '/rules'}`}
             onClick={makeSpaLinkHandler(onNavigateSellerRules)}
             className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-400 p-4 flex items-center justify-between gap-2 transition group"
           >
@@ -505,7 +506,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           </a>
 
           <a
-            href={`${langPrefix}/dieu-khoan#san-pham-cam-ban`}
+            href={`${langPrefix}${language === 'vi' ? '/dieu-khoan#san-pham-cam-ban' : '/prohibited-items'}`}
             onClick={makeSpaLinkHandler(onNavigateProhibited)}
             className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-rose-400 p-4 flex items-center justify-between gap-2 transition group"
           >
@@ -519,7 +520,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({
           </a>
 
           <a
-            href={`${langPrefix}/bao-mat`}
+            href={`${langPrefix}${language === 'vi' ? '/bao-mat' : '/privacy'}`}
             onClick={makeSpaLinkHandler(onNavigatePrivacy)}
             className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 p-4 flex items-center justify-between gap-2 transition group"
           >

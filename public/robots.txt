@@ -5,9 +5,7 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Allow: /features
-Allow: /vi/tinh-nang-san
 Disallow: /admin
 Disallow: /api/
 Disallow: /sync-bridge.html
@@ -19,9 +17,7 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Allow: /features
-Allow: /vi/tinh-nang-san
 Disallow: /admin
 Disallow: /api/
 
@@ -32,7 +28,6 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -43,7 +38,6 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -54,7 +48,6 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -65,7 +58,6 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 
@@ -76,7 +68,6 @@ Allow: /.well-known/ucp
 Allow: /ai.md
 Allow: /ai/playbook.json
 Allow: /guide
-Allow: /vi/huong-dan
 Disallow: /admin
 Disallow: /api/
 

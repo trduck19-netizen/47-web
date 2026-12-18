@@ -29,8 +29,6 @@ import { useBrand } from '../context/BrandContext';
 function sanitizeWalletOffAnnouncement(rawMessage: string, walletEnabled: boolean): string {
   if (!rawMessage || walletEnabled) return rawMessage;
   return rawMessage
-    .replace(/v\u00e0\s+b\u1ea3o\s+ch\u1ee9ng\s+V\u00ed\s+Core(?:\s+minh\s+b\u1ea1ch)?/gi, 'v\u00e0 thanh to\u00e1n tr\u1ef1c ti\u1ebfp SePay, MoMo, Crypto & Alipay')
-    .replace(/b\u1ea3o\s+ch\u1ee9ng\s+V\u00ed\s+Core(?:\s+minh\s+b\u1ea1ch)?/gi, 'thanh to\u00e1n tr\u1ef1c ti\u1ebfp SePay, MoMo, Crypto & Alipay')
     .replace(/(?:and\s+)?transparent\s+Core\s+Wallet\s+escrow/gi, 'and direct SePay, MoMo, Crypto & Alipay checkout')
     .replace(/Core\s+Wallet\s+escrow(?:\s+protection)?/gi, 'direct SePay, MoMo, Crypto & Alipay checkout');
 }

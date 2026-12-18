@@ -277,7 +277,7 @@ export async function handleGuideRoutes(routeCtx: WorkerRouteContext): Promise<R
     html = setHead(html, new RegExp(`<meta\\s+${a}="${k}"\\s+content=".*?"\\s*\\/?>`, 'i'), `<meta ${a}="${k}" content="${v}" />`);
   }
   if (html.includes('</head>')) {
-    html = html.replace('</head>', () => `  <script type="application/ld+json">${ld}</script>\n  <script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand)};</script>\n</head>`);
+    html = html.replace('</head>', () => `  <script type="application/ld+json">${ld}</script>\n  <script>window.__WCG_BRAND__=${serializeBrandForInlineScript(brand, { includeVi: lang === 'vi' })};</script>\n</head>`);
   }
 
   const headers = new Headers({

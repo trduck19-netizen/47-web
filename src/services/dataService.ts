@@ -549,8 +549,15 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
                 }
               } catch {}
             }
+            const isViClient =
+              typeof window !== 'undefined' &&
+              (/^\/vi(?:\/|$)/i.test(window.location?.pathname || '') ||
+                localStorage.getItem('pine_language') === 'vi');
             syncLitePollerGate.markRun();
-            const resLite = await fetch('/api/sync-lite', Object.keys(syncHeaders).length > 0 ? { headers: syncHeaders } : undefined);
+            const resLite = await fetch(
+              isViClient ? '/api/sync-lite?lang=vi' : '/api/sync-lite',
+              Object.keys(syncHeaders).length > 0 ? { headers: syncHeaders } : undefined
+            );
             if (resLite.status === 304) {
               syncLitePollerGate.recordSuccess();
               return;
@@ -2544,7 +2551,11 @@ public async syncWithCloudflareKV(forceFresh: boolean = false): Promise<void> {
         }
       } else {
         // 2. Store package (sp_... or game top-up pack)
-        const res = await fetch(`/api/sync-lite?fresh=1&_t=${Date.now()}`);
+        const isViStockClient =
+          typeof window !== 'undefined' &&
+          (/^\/vi(?:\/|$)/i.test(window.location?.pathname || '') ||
+            localStorage.getItem('pine_language') === 'vi');
+        const res = await fetch(`/api/sync-lite?fresh=1&_t=${Date.now()}${isViStockClient ? '&lang=vi' : ''}`);
         if (res.ok) {
           const json = await res.json();
           if (json && json.success && Array.isArray(json.storeProducts)) {

@@ -200,8 +200,8 @@ async function main() {
     assert.ok(cssSrc.includes('.terms-toc-nav a:is(:target-current, .target-current)'));
     assert.ok(cssSrc.includes('@media print'));
     assert.ok(cssSrc.includes('[data-terms-panel]'));
-    // AuthModal clickable link
-    assert.ok(authSrc.includes('${getStorefrontLangPrefix(language)}/dieu-khoan'));
+    // AuthModal clickable link (English canonical /terms by default, /dieu-khoan on /vi/)
+    assert.ok(authSrc.includes("${getStorefrontLangPrefix(language)}${language === 'vi' ? '/dieu-khoan' : '/terms'}"));
     assert.ok(authSrc.includes('target="_blank"'));
   });
 
@@ -228,8 +228,20 @@ async function main() {
       );
 
     const db = createMockD1(sqlite);
-    const res = await termsConfigGet({
+    const enRes = await termsConfigGet({
       request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config'),
+      env: { DB: db },
+    } as any);
+    assert.equal(enRes.status, 200);
+    const enBody: any = await enRes.json();
+    assert.equal(enBody.success, true);
+    assert.equal(enBody.data.version, 'v2.3');
+    assert.equal(enBody.data.legalEntityNameVi, undefined, 'Default EN terms-config must omit legalEntityNameVi');
+    assert.equal(enBody.data.customNoticeVi, undefined, 'Default EN terms-config must omit customNoticeVi');
+    assert.equal(enBody.data.secretFieldShouldNotLeak, undefined, 'Projection must drop unknown fields');
+
+    const res = await termsConfigGet({
+      request: new Request('https://universal-mall-shop.pages.dev/api/legal/terms-config?lang=vi'),
       env: { DB: db },
     } as any);
 

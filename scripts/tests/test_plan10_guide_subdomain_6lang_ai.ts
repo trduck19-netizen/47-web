@@ -1056,9 +1056,10 @@ async function main(): Promise<void> {
       assert.ok(aiGuideBlockMatch[0].includes('X-Content-Type-Options: nosniff'));
 
       const robotsTxt = readRepoFile('public/robots.txt');
-      for (const line of ['Allow: /ai.md', 'Allow: /ai/playbook.json', 'Allow: /guide', 'Allow: /vi/huong-dan']) {
+      for (const line of ['Allow: /ai.md', 'Allow: /ai/playbook.json', 'Allow: /guide', 'Allow: /features']) {
         assert.ok(robotsTxt.includes(line), `public/robots.txt must include "${line}"`);
       }
+      assert.ok(!robotsTxt.includes('/vi/huong-dan'), 'public/robots.txt must not list Vietnamese slug /vi/huong-dan');
       for (const bot of ['GPTBot', 'ClaudeBot', 'PerplexityBot']) {
         assert.ok(robotsTxt.includes(`User-agent: ${bot}`), `public/robots.txt must include ${bot}`);
       }

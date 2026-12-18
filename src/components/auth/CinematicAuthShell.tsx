@@ -118,7 +118,7 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
   const resolvedNavLinks: CinematicAuthNavLink[] = navLinks || [
     { label: t('cinematicAuth.navStore'), href: `${langPrefix || '/'}` },
     { label: t('cinematicAuth.navSeller'), href: `${langPrefix}/seller` },
-    { label: t('cinematicAuth.navTerms'), href: `${langPrefix}/dieu-khoan` },
+    { label: t('cinematicAuth.navTerms'), href: `${langPrefix}${language === 'vi' ? '/dieu-khoan' : '/terms'}` },
   ];
 
   const suppressEnclosingDialogCancelUntilRef = useRef<number>(0);
@@ -403,14 +403,14 @@ export const CinematicAuthShell: React.FC<CinematicAuthShellProps> = ({
         </span>
         <div className="cinematic-auth-footer-links">
           <a
-            href={`${langPrefix}/bao-mat`}
+            href={`${langPrefix}${language === 'vi' ? '/bao-mat' : '/privacy'}`}
             target="_blank"
             rel="noopener noreferrer"
           >
             {t('cinematicAuth.footerPrivacy')}
           </a>
           <a
-            href={`${langPrefix}/dieu-khoan`}
+            href={`${langPrefix}${language === 'vi' ? '/dieu-khoan' : '/terms'}`}
             target="_blank"
             rel="noopener noreferrer"
           >

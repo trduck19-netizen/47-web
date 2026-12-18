@@ -250,7 +250,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               )}
               <li>
                 <a
-                  href={`${langPrefix}/nhiem-vu`}
+                  href={`${langPrefix}${language === 'vi' ? '/nhiem-vu' : '/missions'}`}
                   onClick={handleSpaLink(onNavigateMissions)}
                   className={linkClass}
                 >
@@ -280,7 +280,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               {showDealHunter && onNavigateDealHunter && (
                 <li>
                   <a
-                    href={`${langPrefix}/san-gia`}
+                    href={`${langPrefix}${language === 'vi' ? '/san-gia' : '/deals'}`}
                     data-testid="footer-deal-hunter-link"
                     onClick={handleSpaLink(onNavigateDealHunter)}
                     className={linkClass}
@@ -312,7 +312,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               </li>
               <li>
                 <a
-                  href={`${langPrefix}/quy-dinh-nguoi-ban`}
+                  href={`${langPrefix}${language === 'vi' ? '/quy-dinh-nguoi-ban' : '/rules'}`}
                   onClick={handleSpaLink(onNavigateSellerRules)}
                   className={linkClass}
                 >
@@ -321,7 +321,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               </li>
               <li>
                 <a
-                  href={`${langPrefix}/dieu-khoan#san-pham-cam-ban`}
+                  href={`${langPrefix}${language === 'vi' ? '/dieu-khoan#san-pham-cam-ban' : '/prohibited-items'}`}
                   onClick={handleSpaLink(onNavigateProhibited)}
                   className={linkClass}
                 >
@@ -362,7 +362,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             <ul className="space-y-2 text-[12px] font-medium text-slate-600 dark:text-slate-300 list-none p-0 m-0">
               <li>
                 <a
-                  href={`${langPrefix}/ho-tro`}
+                  href={`${langPrefix}${language === 'vi' ? '/ho-tro' : '/support'}`}
                   onClick={handleSpaLink(onNavigateSupport)}
                   className={linkClass}
                 >
@@ -393,7 +393,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               </li>
               <li>
                 <a
-                  href={`${langPrefix}/dieu-khoan`}
+                  href={`${langPrefix}${language === 'vi' ? '/dieu-khoan' : '/terms'}`}
                   onClick={handleSpaLink(onNavigateTerms)}
                   className={linkClass}
                 >
@@ -402,7 +402,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
               </li>
               <li>
                 <a
-                  href={`${langPrefix}/bao-mat`}
+                  href={`${langPrefix}${language === 'vi' ? '/bao-mat' : '/privacy'}`}
                   onClick={handleSpaLink(onNavigatePrivacy)}
                   className={linkClass}
                 >
@@ -442,7 +442,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 list-none p-0 m-0 text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">
             <li>
               <a
-                href={`${langPrefix}/chinh-sach-gia`}
+                href={`${langPrefix}${language === 'vi' ? '/chinh-sach-gia' : '/pricing-policy'}`}
                 onClick={handleSpaLink(() => onNavigatePolicy?.('pricing'))}
                 className={linkClass}
               >
@@ -451,7 +451,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             </li>
             <li>
               <a
-                href={`${langPrefix}/chinh-sach-thanh-toan`}
+                href={`${langPrefix}${language === 'vi' ? '/chinh-sach-thanh-toan' : '/payment-policy'}`}
                 onClick={handleSpaLink(() => onNavigatePolicy?.('payment'))}
                 className={linkClass}
               >
@@ -460,7 +460,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             </li>
             <li>
               <a
-                href={`${langPrefix}/chinh-sach-cung-cap-hoan-tien`}
+                href={`${langPrefix}${language === 'vi' ? '/chinh-sach-cung-cap-hoan-tien' : '/delivery-refund-policy'}`}
                 onClick={handleSpaLink(() => onNavigatePolicy?.('delivery_refund'))}
                 className={linkClass}
               >
@@ -469,7 +469,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             </li>
             <li>
               <a
-                href={`${langPrefix}/chinh-sach-khieu-nai`}
+                href={`${langPrefix}${language === 'vi' ? '/chinh-sach-khieu-nai' : '/complaint-policy'}`}
                 onClick={handleSpaLink(() => onNavigatePolicy?.('complaint'))}
                 className={linkClass}
               >
@@ -478,7 +478,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             </li>
             <li>
               <a
-                href={`${langPrefix}/dieu-kien-han-che-cung-cap`}
+                href={`${langPrefix}${language === 'vi' ? '/dieu-kien-han-che-cung-cap' : '/service-restrictions'}`}
                 onClick={handleSpaLink(() => onNavigatePolicy?.('service_restrictions'))}
                 className={linkClass}
               >
@@ -487,7 +487,7 @@ export const MallFooter: React.FC<MallFooterProps> = ({
             </li>
             <li>
               <a
-                href={`${langPrefix}/ho-tro-truc-tuyen`}
+                href={`${langPrefix}${language === 'vi' ? '/ho-tro-truc-tuyen' : '/online-support'}`}
                 onClick={handleSpaLink(onNavigateSupport)}
                 className={linkClass}
               >

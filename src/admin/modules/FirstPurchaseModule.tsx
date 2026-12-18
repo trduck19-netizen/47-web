@@ -503,7 +503,7 @@ export const FirstPurchaseModule: React.FC<FirstPurchaseModuleProps> = ({ onShow
               placeholder={t('admGrowthExt.fpExcludedPlaceholder')}
             />
             <p className="text-[10px] text-muted-foreground">
-              {t('admGrowthExt.fpExcludedNotePrefix')} <strong>B&#7896; CODE</strong> {t('admGrowthExt.fpExcludedNoteSuffix')}
+              {t('admGrowthExt.fpExcludedNotePrefix')} <strong>CODE PACK</strong> {t('admGrowthExt.fpExcludedNoteSuffix')}
             </p>
           </div>
         </div>

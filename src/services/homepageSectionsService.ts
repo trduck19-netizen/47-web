@@ -17,6 +17,7 @@ class HomepageSectionsService {
   private pollTimer: any = null;
   private lastFetchTime = 0;
   private lastEtag = '';
+  private lastLangIsVi: boolean | null = null;
 
   constructor() {
     this.sections = this.loadInitialFromStorage();
@@ -102,6 +103,16 @@ class HomepageSectionsService {
         void this.fetchSections(false);
       }
     });
+
+    window.addEventListener('pine_language_changed', (ev: Event) => {
+      if (this.isAdminPortalContext()) return;
+      const nextLang = String((ev as CustomEvent)?.detail || '').toLowerCase();
+      const nextIsVi = nextLang === 'vi';
+      if (this.lastLangIsVi !== null && this.lastLangIsVi !== nextIsVi) {
+        this.lastEtag = '';
+        void this.fetchSections(true);
+      }
+    });
   }
 
   public async fetchSections(force = false): Promise<HomepageSectionConfig[]> {
@@ -114,12 +125,23 @@ class HomepageSectionsService {
     }
 
     try {
+      const isViClient =
+        typeof window !== 'undefined' &&
+        (/^\/vi(?:\/|$)/i.test(window.location?.pathname || '') ||
+          localStorage.getItem('pine_language') === 'vi');
+      if (this.lastLangIsVi !== null && this.lastLangIsVi !== isViClient) {
+        this.lastEtag = '';
+      }
+      this.lastLangIsVi = isViClient;
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (!force && this.lastEtag) {
         headers['If-None-Match'] = this.lastEtag;
       }
       homepageSectionsPollerGate.markRun(now);
-      const res = await fetch('/api/homepage-sections', { headers });
+      const res = await fetch(
+        isViClient ? '/api/homepage-sections?lang=vi' : '/api/homepage-sections',
+        { headers }
+      );
       if (res.status === 429 || res.status === 503) {
         homepageSectionsPollerGate.recordBackoff(res, now);
         return this.sections;
