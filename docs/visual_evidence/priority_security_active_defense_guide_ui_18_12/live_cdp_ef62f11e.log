@@ -1,0 +1,18 @@
+=== 1. LIVE HTTP FEATURE & ACTIVE DEFENSE PROBES (BUILD ef62f11e) ===
+HTTP_CHECK api_brand_protection status=200 build=ef62f11e enabled=false digitalH=48 physicalH=168 ok=true
+HTTP_CHECK api_legal_terms_en status=200 build=ef62f11e title="Terms of Service" version=v3.0 viDiacritics=false ok=true
+HTTP_CHECK guide_ssr_warranty_en status=200 build=ef62f11e title="Warranty, Claims &amp; Disputes — Guide | Pine Universal Mall" hasGuideCfg=true hasLegacy48_168=false ok=true
+HTTP_CHECK admin_mcp_unauth status=401 build=ef62f11e ok=true
+HTTP_CHECK active_defense_dotfile_env status=404 build=ef62f11e ok=true
+HTTP_CHECK active_defense_cms_scanner status=403 build=ef62f11e error=Unauthorized access attempt detected. Request metadata and IP have been logged. incident_id=INC-20261218-E4981E5F ok=true
+
+=== 2. LIVE HEADLESS CHROMIUM CDP VERIFICATION (FALLBACK PER GEMINI.MD SEC 1) ===
+CDP_CHECK shop_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=63.5 reloadOk=true extra={"present":true,"collapsed":true,"hasExpandBtn":true,"widthPx":176,"heightPx":42,"expandedAfterClick":true,"ok":true} ok=true
+CDP_CHECK shop_en_mobile (390x844) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=35.7 reloadOk=true extra={} ok=true
+CDP_CHECK shop_vi_desktop (1366x768) lang=vi overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=66.7 reloadOk=true extra={} ok=true
+CDP_CHECK guide_warranty_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=68.3 reloadOk=true extra={"calloutCount":0,"h1Text":"Warranty Claims, Disputes & Verified Reviews","protectionWindowEnabled":false,"hasHardcoded168":false,"ok":true} ok=true
+CDP_CHECK guide_warranty_vi_mobile (390x844) lang=vi overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=37.4 reloadOk=true extra={"calloutCount":0,"h1ViVerified":true,"hasHardcoded168":false,"ok":true} ok=true
+CDP_CHECK admin_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=22.1 reloadOk=true extra={} ok=true
+CDP_CHECK admin_mobile (390x844) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=19.9 reloadOk=true extra={} ok=true
+
+LIVE_VERIFY_CDP_SUMMARY build=ef62f11e httpFailures=0 cdpFailures=0 totalFailures=0 runtimeExceptions=0

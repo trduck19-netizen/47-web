@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #620)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #622)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -40,6 +40,7 @@
 | **Release `#619` (`Wave 3`)** | Dec 16, 2026 | Phase 10B Auto-Shop Anti-Spam Guard (`Migration 0111`), Telegram API Sourcing Bot -> `/api/mcp/seller` (`APPROVAL_REQUIRED`/`AUTO_PUBLISH`), Rule 8 `SELLER_SOURCING_BOT_MANAGE`, Suite `#117` (`117/117` PASS). |
 | **Release `#620` (`Wave 1/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 1/5 (16 P0 fixes: SSR XSS, 0-VND MCP lockout, Web Push SSRF, email PII isolation, X402 cross-table double-spend, `pay-core`/Affiliate races, Universal QR checkout, 4 runtime crashes, R2/ABA/NOWPayments/Airwallex/VTP pre-activation), Suite `#118` (`118/118` PASS). |
 | **Release `#621` (`Wave 2/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 2/5 (26 core P1 fixes: real D1 SQL/schema, financial concurrency, fail-closed auth/RBAC, `x402-renew`, Passkey L2, `X402TxVerifyBox`, `PublicStoreView`, Antom/KBank OCR/Plain-Text ACK/`REMOTE_MCP`), Suite `#119` (`119/119` PASS). |
+| **Release `#622` (`Wave 3/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 3/5 (Pre-Activation Integrations GHTK/GHN/Discord/Telegram/Sourcing/AI/SLA/Automation, FE<->BE contracts & loop elimination, Migration `0112` `11` indexes `0` full-scans, CI Auto-Rollback fix), Suite `#120` (`120/120` PASS). |
 
 ---
 

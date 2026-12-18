@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-445)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-447)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -55,6 +55,9 @@
 
 ### ISSUE-446: Wave 1/5 — Fixing 16 Sitewide P0 Bugs (Entry 620, Suite `#118`)
 - **Resolution**: Use dynamic `node:crypto` imports for `esbuild` Edge compatibility and fixed-length/multipart R2 streams in `workerd`; align queries with `seller_orders` real columns (`released_at`, `reported_at`), record X402 cross-table claims atomically inside `db.batch()`, isolate multi-recipient emails, and restore stock atomically on order expiration.
+
+### ISSUE-447: Wave 2/5 — Fixing 26 Core P1 Bugs (Entry 621, Suite `#119`)
+- **Resolution**: Keep `pine_edge_tok_`/`wcg_edge_tok_` signed tokens strictly fail-closed (`createSignedToken(memberId, jwtSecret)` with no `session_token` fallback); run SePay webhook rate-limit and `webhook_key_hash` checks before `is_enabled`; disambiguate `db.batch()` `malformed JSON` errors by re-reading live balances to separate `BALANCE_RACE_CONFLICT` from stock/bounty conflicts.
 
 ---
 
