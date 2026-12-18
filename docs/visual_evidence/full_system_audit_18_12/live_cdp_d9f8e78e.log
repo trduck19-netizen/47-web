@@ -1,0 +1,19 @@
+=== 1. LIVE HTTP PARITY & AUDIT HARDENING PROBES (BUILD d9f8e78e) ===
+HTTP_CHECK shop_api_brand status=200 build=d9f8e78e ok=true
+HTTP_CHECK admin_system_readiness_unauth status=401 build=d9f8e78e ok=true
+HTTP_CHECK turnstile_config_schema status=200 build=d9f8e78e enabled=false secretConfigured=true misconfigured=false ok=true
+HTTP_CHECK webhook_momo_get_redacted status=200 build=d9f8e78e leaked=false ok=true
+HTTP_CHECK vote_invalid_code_400 status=400 build=d9f8e78e ok=true
+HTTP_CHECK deep_page_cap_redirect status=302 build=d9f8e78e ok=true
+HTTP_CHECK guide_origin_ssr_en status=200 build=d9f8e78e viDiacritics=false ok=true
+
+=== 2. LIVE HEADLESS CHROMIUM CDP VERIFICATION (FALLBACK PER GEMINI.MD SEC 1) ===
+CDP_CHECK shop_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=62.8 reloadOk=true extra={"interactiveNodes":66,"ok":true} ok=true
+CDP_CHECK shop_en_mobile (390x844) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=35.7 reloadOk=true extra={} ok=true
+CDP_CHECK shop_vi_desktop (1366x768) lang=vi overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=66.7 reloadOk=true extra={} ok=true
+CDP_CHECK guide_en_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=68.3 reloadOk=true extra={"h1Len":44,"ok":true} ok=true
+CDP_CHECK guide_vi_mobile (390x844) lang=vi overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=37.4 reloadOk=true extra={"h1Len":39,"ok":true} ok=true
+CDP_CHECK admin_desktop (1366x768) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=36.4 reloadOk=true extra={} ok=true
+CDP_CHECK admin_mobile (390x844) lang=en overflowPx=0 brokenImgs=0 consoleErr=0 badNet=0 webpKiB=20 reloadOk=true extra={} ok=true
+
+LIVE_VERIFY_CDP_SUMMARY build=d9f8e78e httpFailures=0 cdpFailures=0 totalFailures=0 runtimeExceptions=0

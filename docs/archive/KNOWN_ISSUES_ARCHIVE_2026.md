@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-448)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-449)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -61,6 +61,9 @@
 
 ### ISSUE-448: Wave 3/5 — Pre-Activation Integrations, FE<->BE Contracts & Migration `0112` (Entry 622, Suite `#120`)
 - **Resolution**: Hoist `resolveGhnDistrictAndWard` to module scope; use real `seller_disputes.seller_sla_deadline_at` column and `s.*` in `resolveSponsoredSellerForMember`; project `tablesAvailableBy0112` during cold D1 applies and keep narrow `onShowToast` callback signatures.
+
+### ISSUE-449: Wave 4/5 — Edge Security, P2 Finance, 6-Language SEO/SW, i18n & Top Layer/Light Mode (Entry 623, Suite `#121`)
+- **Resolution**: Execute `UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ?` (no phantom `revoked_reason` column) and assert column state directly on `node:sqlite`; avoid `__test_verify__%` IDs inside in-memory `completeQrOrderD1` fixtures (`ensureSchemaUpgrades` purges them); use `src/components/ui/AccessibleModalShell.tsx` (`disableDismiss`) and keep `formatStorePrice` aligned with Suite `#55`.
 
 ---
 

@@ -16,22 +16,22 @@
    ✅ [Check 5 PASS] No unapproved heavy static data files in src/data/.
 
 🔍 [STAGE: POST-BUILD] Scanning Vite output & Cloudflare Edge Worker bundle...
-   ✅ [Check 6.1 PASS] AdminApp chunk (224.14 KB | AdminApp-CqRdYBG8.js | 229520 B | margin=375.86 KiB / 384880 B) is within optimal budget (< 600 KB).
+   ✅ [Check 6.1 PASS] AdminApp chunk (224.63 KB | AdminApp-BDOqN4_4.js | 230019 B | margin=375.37 KiB / 384381 B) is within optimal budget (< 600 KB).
    ✅ [Check 6.2 PASS] All other component chunks are within budget (< 650 KB).
    📦 [Check 6.3 INFO] Core & Locale Chunk Inventory (name | bytes | KiB | sha256):
-      - index: index-DkVExeYa.js | 177388 B | 173.23 KiB | sha256=a0a6d97e53efc250d9e91198d47736f41b654911f4c52f984c6e3598e083e69a
-      - AdminApp: AdminApp-CqRdYBG8.js | 229520 B | 224.14 KiB | sha256=0a295a09abd15b3e7fa86f35eb2add617f6c5f6d1ec1cfcc043c3807b2d4aa00
+      - index: index-C1shK2wE.js | 177388 B | 173.23 KiB | sha256=fe046f94fa4c81bd7c768f652e2789fcece09adc53c0344d58928f9a6eac043e
+      - AdminApp: AdminApp-BDOqN4_4.js | 230019 B | 224.63 KiB | sha256=d4f512659cca898a7e9454ab8b0a64d8b56fc7012746d51b899332f08b171218
       - locale-vi: locale-vi-Df5hqiwd.js | 333745 B | 325.92 KiB | sha256=67bf9a2aec55b506f1a6df4a127410c346bbd0c1a52480b7c64fa1276e3eefc6
       - locale-en: locale-en-NxV-r582.js | 279745 B | 273.19 KiB | sha256=72a1a8b55c3ce4a2f0ab7a8a4019d0f7c89e5955c6dd10b7bc8d56183c4c9906
       - zh: zh-CJsbTpTi.js | 274380 B | 267.95 KiB | sha256=9678146d750dad0175a265e75a53405fcb1ab1331085a28e28f85486e38636ec
       - lo: lo-pcJrjXO9.js | 546909 B | 534.09 KiB | sha256=7c70e3b5e4c886e63cd58bb11b0bbfbe4b8b806b61e5f99493b649fb9bf3a46a
       - th: th-DSqh-WZH.js | 568542 B | 555.22 KiB | sha256=35d5fb668f61eaa138c4ab5ecebee0654708adb3256ef457c9e9ab807dd03b49
       - ru: ru-xTZDedfT.js | 469760 B | 458.75 KiB | sha256=ae85fe2ebf5f34088f6fae9e5e8454427e9e8ea231f1c60fd2a74e5c0d7c082f
-   ⚡ Edge Worker Bundle (dist/_worker.js): 6.38 MiB (6691140 B | delta=-5.03 KB)
-   ✅ [Check 7 PASS] Edge Worker Bundle (6.38 MiB) is within lean target (warn > 8.20 MiB, hard cap 10.00 MB).
-   📦 Total dist/ distribution bundle size: 22.65 MB
-   ✅ [Check 8 PASS] dist/ directory (22.65 MB) is within optimal distribution budget (<= 85.00 MB).
-CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-CqRdYBG8.js","adminAppBytes":229520,"adminAppKiB":224.14,"adminAppMarginBytes":384880,"adminAppMarginKiB":375.86,"adminAppSha256":"0a295a09abd15b3e7fa86f35eb2add617f6c5f6d1ec1cfcc043c3807b2d4aa00","workerBytes":6691140,"workerMiB":6.38,"workerSha256":"d31a69f103d639403482a9797e51d602cbe3ecde7180935357dd7b014329c8b0","distFileCount":262,"distBytes":23754418,"distMiB":22.65,"trackedChunks":{"index":{"name":"index-DkVExeYa.js","bytes":177388,"kib":173.23,"sha256":"a0a6d97e53efc250d9e91198d47736f41b654911f4c52f984c6e3598e083e69a"},"AdminApp":{"name":"AdminApp-CqRdYBG8.js","bytes":229520,"kib":224.14,"sha256":"0a295a09abd15b3e7fa86f35eb2add617f6c5f6d1ec1cfcc043c3807b2d4aa00"},"locale-vi":{"name":"locale-vi-Df5hqiwd.js","bytes":333745,"kib":325.92,"sha256":"67bf9a2aec55b506f1a6df4a127410c346bbd0c1a52480b7c64fa1276e3eefc6"},"locale-en":{"name":"locale-en-NxV-r582.js","bytes":279745,"kib":273.19,"sha256":"72a1a8b55c3ce4a2f0ab7a8a4019d0f7c89e5955c6dd10b7bc8d56183c4c9906"},"zh":{"name":"zh-CJsbTpTi.js","bytes":274380,"kib":267.95,"sha256":"9678146d750dad0175a265e75a53405fcb1ab1331085a28e28f85486e38636ec"},"lo":{"name":"lo-pcJrjXO9.js","bytes":546909,"kib":534.09,"sha256":"7c70e3b5e4c886e63cd58bb11b0bbfbe4b8b806b61e5f99493b649fb9bf3a46a"},"th":{"name":"th-DSqh-WZH.js","bytes":568542,"kib":555.22,"sha256":"35d5fb668f61eaa138c4ab5ecebee0654708adb3256ef457c9e9ab807dd03b49"},"ru":{"name":"ru-xTZDedfT.js","bytes":469760,"kib":458.75,"sha256":"ae85fe2ebf5f34088f6fae9e5e8454427e9e8ea231f1c60fd2a74e5c0d7c082f"}}}
+   ⚡ Edge Worker Bundle (dist/_worker.js): 6.39 MiB (6699596 B | delta=+8.26 KB)
+   ✅ [Check 7 PASS] Edge Worker Bundle (6.39 MiB) is within lean target (warn > 8.20 MiB, hard cap 10.00 MB).
+   📦 Total dist/ distribution bundle size: 22.68 MB
+   ✅ [Check 8 PASS] dist/ directory (22.68 MB) is within optimal distribution budget (<= 85.00 MB).
+CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppChunk":"AdminApp-BDOqN4_4.js","adminAppBytes":230019,"adminAppKiB":224.63,"adminAppMarginBytes":384381,"adminAppMarginKiB":375.37,"adminAppSha256":"d4f512659cca898a7e9454ab8b0a64d8b56fc7012746d51b899332f08b171218","workerBytes":6699596,"workerMiB":6.39,"workerSha256":"1f5ca6ac33d44dfee7a4777770fd23f119a538da5719a7d8d9c2e2c666b424d9","distFileCount":263,"distBytes":23782598,"distMiB":22.68,"trackedChunks":{"index":{"name":"index-C1shK2wE.js","bytes":177388,"kib":173.23,"sha256":"fe046f94fa4c81bd7c768f652e2789fcece09adc53c0344d58928f9a6eac043e"},"AdminApp":{"name":"AdminApp-BDOqN4_4.js","bytes":230019,"kib":224.63,"sha256":"d4f512659cca898a7e9454ab8b0a64d8b56fc7012746d51b899332f08b171218"},"locale-vi":{"name":"locale-vi-Df5hqiwd.js","bytes":333745,"kib":325.92,"sha256":"67bf9a2aec55b506f1a6df4a127410c346bbd0c1a52480b7c64fa1276e3eefc6"},"locale-en":{"name":"locale-en-NxV-r582.js","bytes":279745,"kib":273.19,"sha256":"72a1a8b55c3ce4a2f0ab7a8a4019d0f7c89e5955c6dd10b7bc8d56183c4c9906"},"zh":{"name":"zh-CJsbTpTi.js","bytes":274380,"kib":267.95,"sha256":"9678146d750dad0175a265e75a53405fcb1ab1331085a28e28f85486e38636ec"},"lo":{"name":"lo-pcJrjXO9.js","bytes":546909,"kib":534.09,"sha256":"7c70e3b5e4c886e63cd58bb11b0bbfbe4b8b806b61e5f99493b649fb9bf3a46a"},"th":{"name":"th-DSqh-WZH.js","bytes":568542,"kib":555.22,"sha256":"35d5fb668f61eaa138c4ab5ecebee0654708adb3256ef457c9e9ab807dd03b49"},"ru":{"name":"ru-xTZDedfT.js","bytes":469760,"kib":458.75,"sha256":"ae85fe2ebf5f34088f6fae9e5e8454427e9e8ea231f1c60fd2a74e5c0d7c082f"}}}
 
 --------------------------------------------------------------------------------
 📊 LEAN GUARD SUMMARY REPORT:
@@ -43,5 +43,5 @@ CANONICAL_LEAN_METRICS={"unit":"KiB/MiB (1024-byte disk fs.statSync)","adminAppC
 ================================================================================
 
 ---
-VERIFIED_SHA=5e10de43 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T15:40:23.320Z FINISHED_AT=2026-12-18T15:40:24.745Z
+VERIFIED_SHA=d9f8e78e DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T17:36:37.392Z FINISHED_AT=2026-12-18T17:36:38.734Z
 LEAN_EXIT=0

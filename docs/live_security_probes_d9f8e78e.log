@@ -1,0 +1,27 @@
+# Live HTTP Security Probes — Target SHA: d9f8e78e
+TIMESTAMP_UTC=2026-12-18T17:52:08.444Z
+SHOP_ORIGIN=https://universal-mall-shop.pages.dev
+ADMIN_ORIGIN=https://admin-universal-mall.pages.dev
+SHOP_X_BUILD_ID=d9f8e78e
+ADMIN_X_BUILD_ID=d9f8e78e
+
+[PASS] P1_MIGRATE_LOCKED | GET https://universal-mall-shop.pages.dev/api/migrate | expected=403 actual=403 | 556ms | GET /api/migrate permanently disabled
+       body_snippet={"success":false,"code":"ENDPOINT_PERMANENTLY_LOCKED","error":"Route /api/migrate has been permanently disabled for security reasons."}
+[PASS] P2_TRANSLATIONS_AUTH | POST https://universal-mall-shop.pages.dev/api/translations | expected=401 actual=401 | 223ms | POST /api/translations requires TRANSLATIONS_MANAGE admin auth
+       body_snippet={"success":false,"code":"UNAUTHORIZED","error":"Administrator privileges or a valid API Key required (X-Api-Key or Authorization: Bearer <token> header)."}
+[PASS] P3_FLOATING_NOTIF_AUTH | GET https://admin-universal-mall.pages.dev/api/admin/floating-notification | expected=401 actual=401 | 209ms | GET /api/admin/floating-notification requires admin auth
+       body_snippet={"success":false,"code":"UNAUTHORIZED","message":"Administrator privileges or a valid API Key required (X-Api-Key or Authorization: Bearer <token> header)."}
+[PASS] P4_ADMIN_REVIEWS_AUTH | GET https://admin-universal-mall.pages.dev/api/admin/reviews | expected=401 actual=401 | 429ms | GET /api/admin/reviews requires REVIEWS_MANAGE admin auth
+       body_snippet={"success":false,"message":"Administrator privileges or a valid API Key required (X-Api-Key or Authorization: Bearer <token> header)."}
+[PASS] P5_USER_AI_KEYS_AUTH | GET https://universal-mall-shop.pages.dev/api/user/ai-keys | expected=401 actual=401 | 215ms | GET /api/user/ai-keys requires authenticated Web member session
+       body_snippet={"success":false,"error":"Sign-in required to view API keys."}
+[PASS] P6_ADMIN_API_KEYS_AUTH | GET https://admin-universal-mall.pages.dev/api/api-keys | expected=401/403 actual=403 | 228ms | GET /api/api-keys rejects unauthenticated caller
+       body_snippet={"success":false,"message":"Administrator privileges or a valid API Key required (X-Api-Key or Authorization: Bearer <token> header)."}
+[PASS] P7_SELLER_PAY_DEBT_AUTH | POST https://universal-mall-shop.pages.dev/api/seller/sepay/pay-debt | expected=401/403 actual=401 | 233ms | POST /api/seller/sepay/pay-debt rejects unauthenticated caller
+       body_snippet={"success":false,"error":"Please sign in to perform this action."}
+[PASS] P8_PLATFORM_LEADS_VISIBILITY_OK | GET https://universal-mall-shop.pages.dev/api/platform-leads/visibility | expected=200 actual=200 | 294ms | GET /api/platform-leads/visibility healthy public read-only
+       body_snippet={"success":true,"enabled":true,"initialized":true,"updated_at":"2026-12-08T09:14:01.700Z"}
+
+PROBES_PASSED=8/8
+PROBES_FAILED=0
+LIVE_SECURITY_PROBES_EXIT=0
