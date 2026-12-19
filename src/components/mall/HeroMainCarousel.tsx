@@ -188,7 +188,7 @@ export const HeroMainCarousel: React.FC<HeroMainCarouselProps> = ({
           <button
             type="button"
             onClick={goPrev}
-            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 after:content-[''] after:absolute after:-inset-2 rounded-full bg-black/35 hover:bg-black/60 text-white flex items-center justify-center opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition z-20 cursor-pointer"
+            className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 after:content-[''] after:absolute after:-inset-2 rounded-full bg-black/35 hover:bg-black/60 text-white items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition z-20 cursor-pointer"
             title={t('heroAiCarousel.prevSlide')}
             aria-label={t('heroAiCarousel.prevSlide')}
           >
@@ -198,7 +198,7 @@ export const HeroMainCarousel: React.FC<HeroMainCarouselProps> = ({
           <button
             type="button"
             onClick={goNext}
-            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 after:content-[''] after:absolute after:-inset-2 rounded-full bg-black/35 hover:bg-black/60 text-white flex items-center justify-center opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition z-20 cursor-pointer"
+            className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 after:content-[''] after:absolute after:-inset-2 rounded-full bg-black/35 hover:bg-black/60 text-white items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition z-20 cursor-pointer"
             title={t('heroAiCarousel.nextSlide')}
             aria-label={t('heroAiCarousel.nextSlide')}
           >
@@ -259,6 +259,15 @@ export const HeroMainCarousel: React.FC<HeroMainCarouselProps> = ({
 
         {totalSlides > 1 && (
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={goPrev}
+              aria-label={t('heroAiCarousel.prevSlide')}
+              title={t('heroAiCarousel.prevSlide')}
+              className="sm:hidden w-6 h-6 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center cursor-pointer relative after:content-[''] after:absolute after:-inset-2"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
             {Array.from({ length: totalSlides }).map((_, idx) => {
               const label =
                 idx === 0
@@ -280,6 +289,15 @@ export const HeroMainCarousel: React.FC<HeroMainCarouselProps> = ({
                 />
               );
             })}
+            <button
+              type="button"
+              onClick={goNext}
+              aria-label={t('heroAiCarousel.nextSlide')}
+              title={t('heroAiCarousel.nextSlide')}
+              className="sm:hidden w-6 h-6 rounded-full bg-black/30 hover:bg-black/50 text-white flex items-center justify-center cursor-pointer relative after:content-[''] after:absolute after:-inset-2"
+            >
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           </div>
         )}
       </div>
