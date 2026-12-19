@@ -2784,6 +2784,7 @@
       "logout": "退出"
     },
     "dashboardStrip": {
+      "shopTimeRemaining": "剩余时间",
       "reputation": "声誉",
       "supportHours": "支持时间",
       "onVacation": "度假时",

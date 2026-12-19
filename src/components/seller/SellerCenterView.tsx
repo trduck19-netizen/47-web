@@ -665,6 +665,30 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
     };
   }, [lifecycle, sellerData]);
 
+  const shopRemainingTimeLabel = useMemo(() => {
+    if (resolvedLifecycle.is_unlimited) {
+      return t('sellerPromo.badgeUnlimited');
+    }
+    if (resolvedLifecycle.is_expired) {
+      return t('sellerPromo.badgeExpired');
+    }
+    if (resolvedLifecycle.is_dormant) {
+      return t('sellerPromo.badgeDormant');
+    }
+    const remDays = Math.max(0, Number(resolvedLifecycle.remaining_days ?? 0));
+    if (remDays >= 1) {
+      return t('sellerPromo.daysRemaining', { days: String(remDays) });
+    }
+    const remHours = Math.max(0, Number(resolvedLifecycle.remaining_hours ?? 0));
+    return t('sellerPromo.hoursRemaining', { hours: String(remHours) });
+  }, [resolvedLifecycle, t]);
+
+  const shopRemainingToneClass = resolvedLifecycle.is_expired
+    ? 'text-rose-700 dark:text-rose-300'
+    : resolvedLifecycle.is_unlimited
+      ? 'text-emerald-700 dark:text-emerald-300'
+      : 'text-amber-700 dark:text-amber-300';
+
   const isProductLimitReached =
     !resolvedLifecycle.is_unlimited &&
     Number(resolvedQuotas.max_products || 0) > 0 &&
@@ -1955,6 +1979,16 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
                   {t('sellerCenterExt.storeUrlLabel')} <a href={`${storeLangPrefix}${storeLangPrefix === '/vi' ? '/gian-hang' : '/shop'}/${sellerData.slug}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{storeLangPrefix === '/vi' ? '/gian-hang' : '/shop'}/{sellerData.slug}</a>
                 </span>
                 <span>•</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('promo_extension')}
+                  className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                >
+                  <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+                  <span>{t('sellerPortal.dashboardStrip.shopTimeRemaining')}:</span>
+                  <strong className={shopRemainingToneClass}>{shopRemainingTimeLabel}</strong>
+                </button>
+                <span>•</span>
                 <span>{t('sellerCenterExt.reputationLabel')} <strong className="text-foreground">{sellerData.reputation_score ?? 75} {t('sellerCenterExt.reputationPts')}</strong></span>
                 <span>•</span>
                 <span>{t('sellerPortal.dashboardStrip.supportHours')}: {sellerData.support_hours}</span>
@@ -1991,6 +2025,17 @@ export const SellerCenterView: React.FC<SellerCenterViewProps> = ({
       {portalMode && activeTab === 'dashboard' && (
         <div className="mb-4 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300 flex-wrap">
+            <button
+              type="button"
+              data-testid="dashboard-shop-remaining-time"
+              onClick={() => setActiveTab('promo_extension')}
+              className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+            >
+              <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span>{t('sellerPortal.dashboardStrip.shopTimeRemaining')}:</span>
+              <strong className={shopRemainingToneClass}>{shopRemainingTimeLabel}</strong>
+            </button>
+            <span>•</span>
             <span>
               {t('sellerPortal.dashboardStrip.reputation')}: <strong className="text-slate-900 dark:text-white">{sellerData.reputation_score ?? 75}</strong>
             </span>

@@ -2784,6 +2784,7 @@
       "logout": "ອອກຈາກລະບົບ"
     },
     "dashboardStrip": {
+      "shopTimeRemaining": "ເວລາທີ່ເຫຼືອ",
       "reputation": "ຊື່ສຽງ",
       "supportHours": "ສະຫນັບສະຫນູນຊົ່ວໂມງ",
       "onVacation": "ໃນວັນພັກ",

@@ -2784,6 +2784,7 @@
       "logout": "Đăng xuất tài khoản"
     },
     "dashboardStrip": {
+      "shopTimeRemaining": "Thời gian còn lại",
       "reputation": "Điểm uy tín",
       "supportHours": "Giờ hỗ trợ",
       "onVacation": "Đang Nghỉ Bán",

@@ -2784,6 +2784,7 @@
       "logout": "Sign out"
     },
     "dashboardStrip": {
+      "shopTimeRemaining": "Time remaining",
       "reputation": "Reputation",
       "supportHours": "Support hours",
       "onVacation": "On Vacation",

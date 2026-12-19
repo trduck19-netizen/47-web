@@ -2784,6 +2784,7 @@
       "logout": "Выйти"
     },
     "dashboardStrip": {
+      "shopTimeRemaining": "Осталось времени",
       "reputation": "Репутация",
       "supportHours": "Часы поддержки",
       "onVacation": "В отпуске",
