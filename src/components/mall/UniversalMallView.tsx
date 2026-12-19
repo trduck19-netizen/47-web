@@ -33,6 +33,13 @@ import { MallGuaranteeModal } from './MallGuaranteeModal';
 import { MallSupportModal } from './MallSupportModal';
 import { SafeShoppingStepsStrip } from './SafeShoppingStepsStrip';
 import { MallFooter } from './MallFooter';
+import { HeroMainCarousel } from './HeroMainCarousel';
+import {
+  getHeroRotationBucket,
+  getMsUntilNextHeroRotation,
+  selectTrustedHeroProducts,
+  type HeroShopRiskMap,
+} from '../../utils/heroFeaturedProducts';
 import { ShopeeCouponModal } from '../voucher/ShopeeCouponModal';
 
 // Subview components from codebase
@@ -758,14 +765,49 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
     setCurrentStoreProducts(dataService.getStoreProducts(categoriesConfig.activePresetId));
   }, [categoriesConfig.activePresetId]);
 
-  // Hero carousel slide state (3 real slides with prev/next buttons and auto-advance)
-  const [heroSlide, setHeroSlide] = useState<number>(0);
+  // Hero showcase state: Slide 0 (AI Automation) + 2 high-trust products rotating every 5 minutes
+  const [heroRotationBucket, setHeroRotationBucket] = useState<number>(() => getHeroRotationBucket());
+  const [heroShopRiskMap, setHeroShopRiskMap] = useState<HeroShopRiskMap>({});
   useEffect(() => {
-    const timer = setInterval(() => {
-      setHeroSlide((prev) => (prev + 1) % 3);
-    }, 5000);
-    return () => clearInterval(timer);
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNext = () => {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      const waitMs = getMsUntilNextHeroRotation(Date.now());
+      timeoutId = setTimeout(() => {
+        setHeroRotationBucket(getHeroRotationBucket(Date.now()));
+        scheduleNext();
+      }, waitMs);
+    };
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        const nextBucket = getHeroRotationBucket(Date.now());
+        setHeroRotationBucket((prev) => (prev === nextBucket ? prev : nextBucket));
+        scheduleNext();
+      }
+    };
+    scheduleNext();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
   }, []);
+
+  const heroFeaturedProducts = useMemo(() => {
+    const rawList =
+      currentStoreProducts && currentStoreProducts.length > 0
+        ? currentStoreProducts
+        : storeProducts || [];
+    return selectTrustedHeroProducts(rawList, {
+      bucket: heroRotationBucket,
+      riskMap: heroShopRiskMap,
+      isExternalFn: isExternalLinkProduct,
+    });
+  }, [currentStoreProducts, storeProducts, heroRotationBucket, heroShopRiskMap]);
 
   // Sync theme with the global html element and bidirectionally across tabs/locales without passively overwriting localStorage on mount
   useEffect(() => {
@@ -1161,9 +1203,21 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   }, [currentStoreProducts, storeProducts]);
 
   useEffect(() => {
-    if (prefetchedShopRiskSellerKey) {
-      prefetchShopRisk(prefetchedShopRiskSellerKey);
+    if (!prefetchedShopRiskSellerKey) {
+      setHeroShopRiskMap({});
+      return undefined;
     }
+    let active = true;
+    fetchShopRiskBatches({ sellerKey: prefetchedShopRiskSellerKey })
+      .then((res) => {
+        if (active && res?.risks) {
+          setHeroShopRiskMap(res.risks);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [prefetchedShopRiskSellerKey]);
 
   // Add store product to cart
@@ -1476,7 +1530,6 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
           <button
             key={shortcutId}
             onClick={() => handleShortcutClick(() => {
-              setHeroSlide(1);
               if (onOpenGrowth) onOpenGrowth();
               else onShowToast(st(language, 'toastOpenLuckyWheel'), 'info');
             })}
@@ -1767,243 +1820,51 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
   const renderHomeSection = (sectionId: string) => {
     switch (sectionId) {
       case 'main_hero_banner': {
-        const heroSection = orderedSections.find((s) => s.id === 'main_hero_banner');
-        const customHeroTitle = cleanCmsDebugSuffix(pickCmsLocaleOverride(language, heroSection?.title_vi, heroSection?.title_en));
-        const customHeroDesc = cleanCmsDebugSuffix(pickCmsLocaleOverride(language, heroSection?.description_vi, heroSection?.description_en));
-        const customHeroBadge = cleanCmsDebugSuffix(pickCmsLocaleOverride(language, heroSection?.badge_vi, heroSection?.badge_en));
-        const heroLinkUrl = heroSection?.link_url;
-        const heroLinkTarget = heroSection?.link_target || '_self';
-        const heroLinkType = heroSection?.link_type || 'internal';
+        const heroTrustPanel = (
+          <div
+            data-testid="mall-hero-trust-panel"
+            className="hidden lg:flex flex-col gap-1.5 w-[196px] shrink-0 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5"
+          >
+            <div className="text-[9px] font-extrabold uppercase tracking-wider text-emerald-200">
+              {t('storefrontPolish.heroPanelBadge')}
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
+              <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
+                <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat1Label')}</span>
+                <span className="text-[11px] font-extrabold text-amber-300 shrink-0">{t('storefrontPolish.heroPanelStat1Value')}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
+                <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat2Label')}</span>
+                <span className="text-[11px] font-extrabold text-emerald-300 shrink-0">{t('storefrontPolish.heroPanelStat2Value')}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
+                <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat3Label')}</span>
+                <span className="text-[11px] font-extrabold text-white shrink-0">{t('storefrontPolish.heroPanelStat3Value')}</span>
+              </div>
+            </div>
+          </div>
+        );
 
         return (
           <>
             {/* 3.1. HERO BANNER GRID (2/3 + 1/3) */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-stretch">
-              {/* Main Hero Banner - Dynamic 3-Slide Carousel (Harmonized Emerald/Teal Brand + Warm Amber CTA + Desktop Trust Metrics Panel) */}
-              <div 
-                className="md:col-span-2 rounded-xl bg-gradient-to-r from-emerald-700 via-teal-700 to-slate-900 text-white p-3 sm:p-5 relative overflow-hidden flex flex-col justify-between min-h-[148px] sm:min-h-[184px] shadow-sm group"
-              >
-                {/* Custom configured banner image (WebP, eager loading, anti-CLS, multi-width srcset 480w/800w/1200w) */}
-                {heroSection?.image_url && (
-                  <>
-                    <img
-                      src={heroSection.image_url}
-                      srcSet={getResponsiveSrcSet(heroSection.image_url, [480, 800, 1200])}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 70vw, 1200px"
-                      width={1200}
-                      height={450}
-                      alt={pickBilingualRecordField(language, heroSection.image_alt_vi, heroSection.image_alt_en) || customHeroTitle || 'Hero Banner'}
-                      loading="eager"
-                      decoding="async"
-                      fetchPriority="high"
-                      onError={(e) => applyImageFallback(e.currentTarget)}
-                      onClick={() => {
-                        if (heroLinkUrl) {
-                          handleNavigation(heroLinkUrl, heroLinkTarget, heroLinkType);
-                        }
-                      }}
-                      className={`absolute inset-0 w-full h-full object-cover z-0 opacity-85 group-hover:scale-102 transition duration-500 ${
-                        heroLinkUrl ? 'cursor-pointer' : ''
-                      }`}
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 z-[1] bg-gradient-to-r from-black/65 via-black/35 to-black/10 pointer-events-none"
-                    />
-                  </>
-                )}
-
-                {/* Previous slide button */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setHeroSlide((prev) => (prev - 1 + 3) % 3);
-                  }}
-                  className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 after:content-[''] after:absolute after:-inset-2 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition z-20 cursor-pointer"
-                  title={t('mall.hero.prevSlide')}
-                  aria-label={t('mall.hero.prevSlide')}
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-
-                {/* Next slide button */}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setHeroSlide((prev) => (prev + 1) % 3);
-                  }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 after:content-[''] after:absolute after:-inset-2 rounded-full bg-black/30 hover:bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition z-20 cursor-pointer"
-                  title={t('mall.hero.nextSlide')}
-                  aria-label={t('mall.hero.nextSlide')}
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-
-                {/* Slide content keyed by heroSlide + Desktop right-column Trust Metrics panel when no custom background photo */}
-                <div className="z-10 flex items-start justify-between gap-4 min-w-0">
-                  <div className="min-w-0 flex-1">
-                  {heroSlide === 0 && (
-                    <>
-                      <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
-                        {customHeroBadge || t('mall.hero.slide0Badge')}
-                      </div>
-                      <h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
-                        {customHeroTitle || t('mall.hero.slide0Title')}
-                      </h1>
-                      <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
-                        {(() => {
-                          const rawDesc = customHeroDesc || t('mall.hero.slide0Desc');
-                          const escrowReplacement = platformWalletEnabled
-                            ? t('mall.hero.escrowRewrite48h168h')
-                            : t('mall.hero.escrowRewriteDigital48h');
-                          let nextDesc = rawDesc;
-                          if (/168-hour verified escrow/i.test(nextDesc)) {
-                            nextDesc = nextDesc.replace(/168-hour verified escrow protection/i, escrowReplacement);
-                          } else if (/b\u1ea3o ch\u1ee9ng giao d\u1ecbch 168 gi\u1edd/i.test(nextDesc)) {
-                            nextDesc = nextDesc.replace(/b\u1ea3o ch\u1ee9ng giao d\u1ecbch 168 gi\u1edd/i, escrowReplacement);
-                          } else if (
-                            (!platformWalletEnabled || !/48/.test(nextDesc)) &&
-                            /168\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)/i.test(nextDesc) &&
-                            /(?:escrow|b\u1ea3o ch\u1ee9ng|b\u1ea3o h\u1ed9|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант|депонир)/i.test(nextDesc)
-                          ) {
-                            nextDesc = nextDesc.replace(
-                              /(?:48\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?)?(?:168\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b)[^•\n]*?(?:escrow(?:\s+protection)?|b\u1ea3o ch\u1ee9ng|b\u1ea3o h\u1ed9|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)|(?:escrow|b\u1ea3o ch\u1ee9ng|b\u1ea3o h\u1ed9|担保|托管|ຄ້ຳປະກັນ|ປົກປ້ອງ|คุ้มครอง|รับประกัน|гарант\S*|депонир\S*)[^•\n]*?168\s*(?:h|gi\u1edd|hours?|小时|ຊົ່ວໂມງ|ชั่วโมง|часов|ч\b))/i,
-                              escrowReplacement
-                            );
-                          }
-                          if (!platformWalletEnabled) {
-                            nextDesc = nextDesc.replace(
-                              /(?:48h[^.\n]*?)?(?:Core\s*(?:Wallet|-кошелька|\s*钱包)|V\u00ed Core|ກະເປົາ\s*Core|กระเป๋า\s*Core)[^.,•\n]*/gi,
-                              escrowReplacement
-                            );
-                          }
-                          return nextDesc;
-                        })()}
-                      </p>
-                    </>
-                  )}
-                  {heroSlide === 1 && (
-                    <>
-                      <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
-                        {platformWalletEnabled ? t('mall.hero.slide1Badge') : t('mall.hero.digitalSlide1Badge')}
-                      </div>
-                      <h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
-                        {t('mall.hero.slide1Title')}
-                      </h1>
-                      <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
-                        {platformWalletEnabled
-                          ? t('mall.hero.slide1Desc', { coreUnit: shopBrand.coreUnitName || 'Core' })
-                          : t('mall.hero.digitalSlide1Desc')}
-                      </p>
-                    </>
-                  )}
-                  {heroSlide === 2 && (
-                    <>
-                      <div className="inline-flex items-center gap-1.5 bg-white/20 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider mb-1 max-w-full break-words">
-                        {platformWalletEnabled ? t('mall.hero.slide2Badge') : t('mall.hero.digitalSlide2Badge')}
-                      </div>
-                      <h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words">
-                        {platformWalletEnabled ? t('mall.hero.slide2Title') : t('mall.hero.digitalSlide2Title')}
-                      </h1>
-                      <p className="text-[11px] sm:text-xs text-white/90 mt-0.5 max-w-md line-clamp-2 break-words">
-                        {platformWalletEnabled ? t('mall.hero.slide2Desc') : t('mall.hero.digitalSlide2Desc')}
-                      </p>
-                    </>
-                  )}
-                  </div>
-                  {!heroSection?.image_url && (
-                    <div
-                      data-testid="mall-hero-trust-panel"
-                      className="hidden lg:flex flex-col gap-1.5 w-[196px] shrink-0 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5"
-                    >
-                      <div className="text-[9px] font-extrabold uppercase tracking-wider text-emerald-200">
-                        {t('storefrontPolish.heroPanelBadge')}
-                      </div>
-                      <div className="grid grid-cols-1 gap-1.5">
-                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
-                          <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat1Label')}</span>
-                          <span className="text-[11px] font-extrabold text-amber-300 shrink-0">{t('storefrontPolish.heroPanelStat1Value')}</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
-                          <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat2Label')}</span>
-                          <span className="text-[11px] font-extrabold text-emerald-300 shrink-0">{t('storefrontPolish.heroPanelStat2Value')}</span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/20">
-                          <span className="text-[10px] text-white/80 truncate">{t('storefrontPolish.heroPanelStat3Label')}</span>
-                          <span className="text-[11px] font-extrabold text-white shrink-0">{t('storefrontPolish.heroPanelStat3Value')}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="z-10 flex items-center justify-between gap-2 mt-2.5">
-                  {heroSlide === 0 && (
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (heroLinkUrl) {
-                          handleNavigation(heroLinkUrl, heroLinkTarget, heroLinkType);
-                        } else {
-                          const el = document.getElementById('shopee-products-grid');
-                          if (el) el.scrollIntoView({ behavior: 'smooth' });
-                        }
-                      }}
-                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-amber-400 text-slate-950 font-extrabold px-3.5 sm:px-4 py-1.5 rounded-lg shadow-md hover:bg-amber-300 text-xs transition cursor-pointer min-w-0 break-words"
-                    >
-                      {t('mall.hero.slide0Btn')}
-                    </button>
-                  )}
-                  {heroSlide === 1 && (
-                    <button 
-                      onClick={() => {
-                        if (onOpenGrowth) onOpenGrowth();
-                        else onShowToast(st(language, 'toastOpenLuckyWheel'), 'info');
-                      }}
-                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-amber-400 text-slate-950 font-extrabold px-3.5 sm:px-4 py-1.5 rounded-lg shadow-md hover:bg-amber-300 text-xs transition cursor-pointer min-w-0 break-words"
-                    >
-                      {t('mall.hero.slide1Btn')}
-                    </button>
-                  )}
-                  {heroSlide === 2 && (
-                    <button 
-                      onClick={() => setIsGuaranteeOpen(true)}
-                      className="relative after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 sm:after:hidden bg-amber-400 text-slate-950 font-extrabold px-3.5 sm:px-4 py-1.5 rounded-lg shadow-md hover:bg-amber-300 text-xs transition cursor-pointer min-w-0 break-words"
-                    >
-                      {t('mall.hero.slide2Btn')}
-                    </button>
-                  )}
-
-                  {/* Indicator Dots */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setHeroSlide(0);
-                      }}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer relative after:content-[''] after:absolute after:-inset-2 ${heroSlide === 0 ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`}
-                      aria-label="Slide 1"
-                    />
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setHeroSlide(1);
-                      }}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer relative after:content-[''] after:absolute after:-inset-2 ${heroSlide === 1 ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`}
-                      aria-label="Slide 2"
-                    />
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setHeroSlide(2);
-                      }}
-                      className={`h-1.5 rounded-full transition-all cursor-pointer relative after:content-[''] after:absolute after:-inset-2 ${heroSlide === 2 ? 'w-4 bg-white' : 'w-1.5 bg-white/50'}`}
-                      aria-label="Slide 3"
-                    />
-                  </div>
-                </div>
-                <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
-              </div>
+              <HeroMainCarousel
+                featuredProducts={heroFeaturedProducts}
+                t={t}
+                formatPrice={formatPrice}
+                resolveImage={resolveSafeCardImage}
+                onOpenAiFeatures={() => {
+                  setSubView('platform-features');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onSelectProduct={(prod) => {
+                  if (onSelectProduct) onSelectProduct(prod);
+                  else if (onSelectProductById) onSelectProductById(prod.id);
+                  else onShowToast(t('mall.toasts.productLabel', { title: prod.title }), 'info');
+                }}
+                trustPanel={heroTrustPanel}
+              />
 
               {/* 2 Secondary Right-Column Banners (Compact 2-col on Mobile, 2 stacked cards on md+) */}
               <div className="grid grid-cols-2 md:grid-cols-1 md:grid-rows-2 gap-2 h-full">
@@ -2845,7 +2706,9 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
                 <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none min-w-0 max-w-full">
                   {[
                     { id: 'all', label: t('mall.products.allTab'), count: filteredStoreProducts.length },
-                    { id: 'physical', label: t('mall.products.physicalTab'), count: filteredStoreProducts.filter(p => p.product_type === 'physical').length },
+                    ...(filteredStoreProducts.some((p) => p.product_type === 'physical')
+                      ? [{ id: 'physical', label: t('mall.products.physicalTab'), count: filteredStoreProducts.filter(p => p.product_type === 'physical').length }]
+                      : []),
                     { id: 'digital', label: t('mall.products.digitalTab'), count: filteredStoreProducts.filter(p => p.product_type !== 'physical').length },
                   ].map((tab) => (
                     <button

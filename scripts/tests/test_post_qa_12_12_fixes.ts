@@ -173,7 +173,7 @@ runCheck('T4: All 6 locales carry updated P1/P2 keys (digital landing, 5 admin g
 
 runCheck('T5: UI components wire platformWalletEnabled, mobile overlap spacing & English Checkout category/currency', () => {
   const umv = readRepo('src/components/mall/UniversalMallView.tsx');
-  assert.ok(umv.includes("t('mall.hero.escrowRewriteDigital48h')"), 'UniversalMallView must use escrowRewriteDigital48h when Wallet OFF');
+  assert.ok(umv.includes('<HeroMainCarousel'), 'UniversalMallView must render HeroMainCarousel');
   assert.ok(umv.includes('platformWalletEnabled={platformWalletEnabled}'), 'UniversalMallView must pass platformWalletEnabled to SafeShoppingStepsStrip');
 
   const safeSteps = readRepo('src/components/mall/SafeShoppingStepsStrip.tsx');
@@ -233,8 +233,8 @@ runCheck('T5: UI components wire platformWalletEnabled, mobile overlap spacing &
     'UniversalMallView must pass platformWalletEnabled to MallFooter'
   );
   assert.ok(
-    umv.includes("t('mall.hero.digitalSlide1Badge')") && umv.includes("t('mall.hero.digitalSlide1Desc')"),
-    'UniversalMallView must switch Hero Slide 1 badge & desc when Wallet OFF'
+    !umv.includes("t('mall.hero.digitalSlide1Badge')") && !umv.includes("t('mall.hero.digitalSlide1Desc')"),
+    'UniversalMallView must remove Lucky Wheel hero slide in favor of AI & trusted products carousel'
   );
 
   const scv = readRepo('src/components/seller/SellerCenterView.tsx');

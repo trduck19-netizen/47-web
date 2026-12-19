@@ -118,13 +118,6 @@ export const MallFooter: React.FC<MallFooterProps> = ({
       : []),
   ];
 
-  const shippingBadges = [
-    { label: 'GHTK', cls: 'text-emerald-700 dark:text-emerald-300' },
-    { label: 'GHN', cls: 'text-orange-600 dark:text-orange-300' },
-    { label: 'Viettel Post', cls: 'text-red-600 dark:text-red-400' },
-    { label: t('mall.footer.instantDeliveryBadge'), cls: 'text-indigo-700 dark:text-indigo-300' },
-  ];
-
   return (
     <footer
       className={`w-full border-t-4 border-[#ee4d2d] mt-8 pb-24 sm:pb-10 text-xs ${
@@ -510,20 +503,6 @@ export const MallFooter: React.FC<MallFooterProps> = ({
                   className={`px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px] font-extrabold tracking-tight ${badge.cls}`}
                 >
                   {badge.label}
-                </span>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mr-1">
-                {t('mall.footer.shippingPartners')}:
-              </span>
-              {shippingBadges.map((carrier) => (
-                <span
-                  key={carrier.label}
-                  className={`px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs text-[10px] font-extrabold tracking-tight ${carrier.cls}`}
-                >
-                  {carrier.label}
                 </span>
               ))}
             </div>

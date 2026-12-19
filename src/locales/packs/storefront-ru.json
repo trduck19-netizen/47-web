@@ -1818,16 +1818,32 @@
     "cloud-phone": "Облачный телефон"
   },
   "storefrontPolish": {
-    "heroPanelBadge": "ПРОВЕРЕННАЯ ЭКОСИСТЕМА",
-    "heroPanelStat1Value": "0 сек",
-    "heroPanelStat1Label": "Мгновенная выдача",
-    "heroPanelStat2Value": "0% комиссия",
-    "heroPanelStat2Label": "Прямой QR-шлюз",
-    "heroPanelStat3Value": "48ч/168ч",
-    "heroPanelStat3Label": "Эскроу-защита",
+    "heroPanelBadge": "АВТОМАТИЗАЦИЯ НА БАЗЕ AI",
+    "heroPanelStat1Value": "44 MCP",
+    "heroPanelStat1Label": "Инструментов для ИИ",
+    "heroPanelStat2Value": "24/7",
+    "heroPanelStat2Label": "Автопокупки и продажи",
+    "heroPanelStat3Value": "0% комиссия",
+    "heroPanelStat3Label": "Прямой QR-шлюз",
     "storeCatalogBadge": "МУЛЬТИКАТЕГОРИЙНЫЙ КАТАЛОГ",
     "storeCatalogTitle": "Все товары маркетплейса",
     "storeCatalogDesc": "Фильтруйте по цифровым категориям, платёжным странам и проверенным товарам с выдачей за 0 сек.",
     "emptyActionBrowse": "Открыть каталог"
+  },
+  "heroAiCarousel": {
+    "slide0Badge": "AI-МАРКЕТПЛЕЙС АВТОМАТИЗАЦИИ",
+    "slide0Title": "ИИ АВТОМАТИЗИРУЕТ ПОКУПКИ И ПРОДАЖИ",
+    "slide0Desc": "Подключите ИИ-ассистента через 44 инструмента MCP, чтобы 24/7 находить выгодные предложения, оформлять заказы, публиковать товары, вести склад и обрабатывать продажи.",
+    "slide0Btn": "Открыть AI-маркетплейс →",
+    "productBadgeVerified": "Надёжность {score}/100",
+    "productBadgeOfficial": "Официальный магазин",
+    "productRotateTag": "Смена каждые 5 мин",
+    "productStockLabel": "В наличии: {count}",
+    "productCta": "Смотреть товар →",
+    "productSlideAria": "Проверенный товар {index}",
+    "aiSlideAria": "Обзор AI-маркетплейса",
+    "prevSlide": "Предыдущий слайд",
+    "nextSlide": "Следующий слайд",
+    "regionLabel": "Витрина AI-маркетплейса и надёжных товаров"
   }
 }

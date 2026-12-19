@@ -533,7 +533,7 @@ async function main() {
     assert.equal(mallViewSrc.includes('visibleShortcuts.length === 7'), false, 'No === 7 shortcut splice hack');
     assert.ok(mallViewSrc.includes("case 'shortcut_digital_deals':"), 'UniversalMallView handles shortcut_digital_deals');
     assert.ok(mallViewSrc.includes("t('mall.services.digitalWarranty')"), 'Uses digitalWarranty when wallet off');
-    assert.ok(mallViewSrc.includes("t('mall.hero.digitalSlide2Title')"), 'Uses digitalSlide2Title when wallet off');
+    assert.ok(mallViewSrc.includes('<HeroMainCarousel'), 'UniversalMallView uses HeroMainCarousel for AI automation & 5-min trusted products');
     assert.ok(mallViewSrc.includes('data-testid="hero-ai-connect-banner"') && mallViewSrc.includes("t('sfModulesExt.heroAiGuideTitle')"), 'Uses AI quick-connect guide banner in side1 slot');
     assert.ok(mallViewSrc.includes("t('mall.hero.digitalSide2Title')"), 'Uses digitalSide2Title when wallet off');
 

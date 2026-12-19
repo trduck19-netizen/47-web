@@ -353,8 +353,10 @@ async function run() {
       /case 'news_section':\r?\n\s*return null;/.test(mallView),
       'Homepage must completely suppress retired news_section across all locales'
     );
+    const heroCarousel = readRepo('src/components/mall/HeroMainCarousel.tsx');
     assert.ok(
-      mallView.includes("<h1 className=\"text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words\">"),
+      mallView.includes('<HeroMainCarousel') &&
+        heroCarousel.includes('<h1 className="text-base sm:text-xl lg:text-2xl font-extrabold tracking-tight leading-snug line-clamp-2 break-words'),
       'Homepage hero banner must render <h1>'
     );
 

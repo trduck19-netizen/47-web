@@ -1818,16 +1818,32 @@
     "cloud-phone": "Cloud Phone"
   },
   "storefrontPolish": {
-    "heroPanelBadge": "VERIFIED ECOSYSTEM",
-    "heroPanelStat1Value": "0 sec",
-    "heroPanelStat1Label": "Instant Delivery",
-    "heroPanelStat2Value": "0% Fee",
-    "heroPanelStat2Label": "Direct QR Rail",
-    "heroPanelStat3Value": "48h/168h",
-    "heroPanelStat3Label": "Escrow Shield",
+    "heroPanelBadge": "AI-POWERED AUTOMATION",
+    "heroPanelStat1Value": "44 MCP",
+    "heroPanelStat1Label": "Tools for AI Agents",
+    "heroPanelStat2Value": "24/7",
+    "heroPanelStat2Label": "Auto Buy & Sell",
+    "heroPanelStat3Value": "0% Fee",
+    "heroPanelStat3Label": "Direct QR Rail",
     "storeCatalogBadge": "MULTI-CATEGORY CATALOG",
     "storeCatalogTitle": "All Marketplace Products",
     "storeCatalogDesc": "Filter by digital category, payment country rail, and verified 0s instant-delivery listings.",
     "emptyActionBrowse": "Browse Catalog"
+  },
+  "heroAiCarousel": {
+    "slide0Badge": "AI AUTOMATION MARKETPLACE",
+    "slide0Title": "AI AUTOMATES BUYING & SELLING FOR YOU",
+    "slide0Desc": "Connect your AI assistant via 44 MCP tools to discover deals, place orders, publish listings, manage inventory, and fulfill sales 24/7 with minimal manual effort.",
+    "slide0Btn": "Explore AI Marketplace →",
+    "productBadgeVerified": "Trust {score}/100",
+    "productBadgeOfficial": "Official Store",
+    "productRotateTag": "Rotates every 5 min",
+    "productStockLabel": "{count} in stock",
+    "productCta": "View Product →",
+    "productSlideAria": "Trusted product {index}",
+    "aiSlideAria": "AI Marketplace Overview",
+    "prevSlide": "Previous slide",
+    "nextSlide": "Next slide",
+    "regionLabel": "AI marketplace and trusted products showcase"
   }
 }

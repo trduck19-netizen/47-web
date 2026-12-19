@@ -1818,16 +1818,32 @@
     "cloud-phone": "Cloud Phone"
   },
   "storefrontPolish": {
-    "heroPanelBadge": "HỆ SINH THÁI BẢO CHỨNG",
-    "heroPanelStat1Value": "0 giây",
-    "heroPanelStat1Label": "Giao mã tự động",
-    "heroPanelStat2Value": "0% phí",
-    "heroPanelStat2Label": "Cổng QR trực tiếp",
-    "heroPanelStat3Value": "48h/168h",
-    "heroPanelStat3Label": "Bảo vệ giao dịch",
+    "heroPanelBadge": "TỰ ĐỘNG HÓA BỞI AI",
+    "heroPanelStat1Value": "44 MCP",
+    "heroPanelStat1Label": "Công cụ cho AI",
+    "heroPanelStat2Value": "24/7",
+    "heroPanelStat2Label": "Tự động mua bán",
+    "heroPanelStat3Value": "0% phí",
+    "heroPanelStat3Label": "Cổng QR trực tiếp",
     "storeCatalogBadge": "KỆ HÀNG ĐA NGÀNH",
     "storeCatalogTitle": "Cửa Hàng Đa Ngành",
     "storeCatalogDesc": "Lọc theo danh mục số, quốc gia thanh toán và tìm kiếm sản phẩm giao tự động 0 giây.",
     "emptyActionBrowse": "Khám phá kệ hàng"
+  },
+  "heroAiCarousel": {
+    "slide0Badge": "SÀN THƯƠNG MẠI AI TỰ ĐỘNG",
+    "slide0Title": "AI TỰ ĐỘNG HÓA MUA & BÁN GIÚP BẠN",
+    "slide0Desc": "Kết nối trợ lý AI qua 44 công cụ MCP để tự động tìm deal, đặt mua, đăng bán, quản lý kho và xử lý đơn hàng 24/7 — nhẹ tay vận hành, tối ưu từng giao dịch.",
+    "slide0Btn": "Khám phá Sàn AI →",
+    "productBadgeVerified": "Uy tín {score}/100",
+    "productBadgeOfficial": "Gian hàng chính hãng",
+    "productRotateTag": "Đổi mỗi 5 phút",
+    "productStockLabel": "Còn {count}",
+    "productCta": "Xem sản phẩm →",
+    "productSlideAria": "Sản phẩm uy tín {index}",
+    "aiSlideAria": "Giới thiệu Sàn AI",
+    "prevSlide": "Slide trước",
+    "nextSlide": "Slide kế tiếp",
+    "regionLabel": "Khung giới thiệu Sàn AI và sản phẩm uy tín"
   }
 }

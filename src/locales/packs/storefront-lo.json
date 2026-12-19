@@ -1818,16 +1818,32 @@
     "cloud-phone": "ຄລາວໂຟນ"
   },
   "storefrontPolish": {
-    "heroPanelBadge": "ລະບົບນິເວດຢືນຢັນແລ້ວ",
-    "heroPanelStat1Value": "0 ວິນາທີ",
-    "heroPanelStat1Label": "ສົ່ງລະຫັດອັດຕະໂນມັດ",
-    "heroPanelStat2Value": "ຟຣີ 0%",
-    "heroPanelStat2Label": "ຊຳລະ QR ໂດຍຕົງ",
-    "heroPanelStat3Value": "48/168 ຊມ.",
-    "heroPanelStat3Label": "ຄ້ຳປະກັນການຊື້",
+    "heroPanelBadge": "ອັດຕະໂນມັດດ້ວຍ AI",
+    "heroPanelStat1Value": "44 MCP",
+    "heroPanelStat1Label": "ເຄື່ອງມືສຳລັບ AI",
+    "heroPanelStat2Value": "24/7",
+    "heroPanelStat2Label": "ຊື້ຂາຍອັດຕະໂນມັດ",
+    "heroPanelStat3Value": "ຟຣີ 0%",
+    "heroPanelStat3Label": "ຊຳລະ QR ໂດຍຕົງ",
     "storeCatalogBadge": "ລາຍການສິນຄ້າຫຼາຍໝວດ",
     "storeCatalogTitle": "ຮ້ານຄ້າຫຼາຍໝວດໝູ່",
     "storeCatalogDesc": "ກັ່ນຕອງຕາມໝວດສິນຄ້າດິຈິຕອນ, ປະເທດຊ່ອງທາງຊຳລະ ແລະ ສິນຄ້າສົ່ງໄວ 0 ວິນາທີ.",
     "emptyActionBrowse": "ເບິ່ງສິນຄ້າທັງໝົດ"
+  },
+  "heroAiCarousel": {
+    "slide0Badge": "ຕະຫຼາດ AI ອັດຕະໂນມັດ",
+    "slide0Title": "AI ຊ່ວຍຊື້ ແລະ ຂາຍອັດຕະໂນມັດໃຫ້ທ່ານ",
+    "slide0Desc": "ເຊື່ອມຕໍ່ຜູ້ຊ່ວຍ AI ຜ່ານ 44 ເຄື່ອງມື MCP ເພື່ອຄົ້ນຫາດີວ, ສັ່ງຊື້, ລົງຂາຍ, ຈັດການສະຕັອກ ແລະ ດູແລຄຳສັ່ງຊື້ 24/7 — ປະຢັດເວລາ ແລະ ຄຸ້ມຄ່າທຸກທຸລະກຳ.",
+    "slide0Btn": "ສຳຫຼວດຕະຫຼາດ AI →",
+    "productBadgeVerified": "ຄວາມໜ້າເຊື່ອຖື {score}/100",
+    "productBadgeOfficial": "ຮ້ານຄ້າທາງການ",
+    "productRotateTag": "ປ່ຽນທຸກ 5 ນາທີ",
+    "productStockLabel": "ເຫຼືອ {count}",
+    "productCta": "ເບິ່ງສິນຄ້າ →",
+    "productSlideAria": "ສິນຄ້າໜ້າເຊື່ອຖື {index}",
+    "aiSlideAria": "ແນະນຳຕະຫຼາດ AI",
+    "prevSlide": "ສະໄລ້ກ່ອນໜ້າ",
+    "nextSlide": "ສະໄລ້ຖັດໄປ",
+    "regionLabel": "ປ້າຍແນະນຳຕະຫຼາດ AI ແລະ ສິນຄ້າໜ້າເຊື່ອຖື"
   }
 }

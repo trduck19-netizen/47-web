@@ -424,7 +424,8 @@ async function run() {
     const mallSrc = readRepo('src/components/mall/UniversalMallView.tsx');
     assert.ok(mallSrc.includes("loading={flashIdx < 6 ? 'eager' : 'lazy'}"));
     assert.ok(mallSrc.includes("loading={shelfIdx < 6 ? 'eager' : 'lazy'}"));
-    assert.ok(mallSrc.includes('fetchPriority="high"'));
+    const heroSrc = readRepo('src/components/mall/HeroMainCarousel.tsx');
+    assert.ok(mallSrc.includes('fetchPriority="high"') || heroSrc.includes('fetchPriority="high"'));
     assert.ok(readRepo('src/components/mall/MallFooter.tsx').includes("dataset.fallbackApplied = '1'"));
     assert.ok(readRepo('src/components/sponsored/FeaturedStoresStrip.tsx').includes("dataset.fallbackApplied = '1'"));
     assert.ok(readRepo('src/components/sponsored/SponsoredSlotCard.tsx').includes("dataset.fallbackApplied = '1'"));

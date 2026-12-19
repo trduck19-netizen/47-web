@@ -1818,16 +1818,32 @@
     "cloud-phone": "云手机"
   },
   "storefrontPolish": {
-    "heroPanelBadge": "认证保障生态",
-    "heroPanelStat1Value": "0 秒",
-    "heroPanelStat1Label": "自动发卡",
-    "heroPanelStat2Value": "0% 佣金",
-    "heroPanelStat2Label": "直收二维码",
-    "heroPanelStat3Value": "48h/168h",
-    "heroPanelStat3Label": "交易担保",
+    "heroPanelBadge": "AI 智能自动化",
+    "heroPanelStat1Value": "44 MCP",
+    "heroPanelStat1Label": "AI 专属工具",
+    "heroPanelStat2Value": "24/7",
+    "heroPanelStat2Label": "自动买卖",
+    "heroPanelStat3Value": "0% 佣金",
+    "heroPanelStat3Label": "直收二维码",
     "storeCatalogBadge": "全品类商品目录",
     "storeCatalogTitle": "多品类商城货架",
     "storeCatalogDesc": "按数字分类、支付国家通道快速筛选，选购认证 0 秒自动发货商品。",
     "emptyActionBrowse": "浏览全部商品"
+  },
+  "heroAiCarousel": {
+    "slide0Badge": "AI 自动化交易平台",
+    "slide0Title": "AI 自动为您完成买卖运营",
+    "slide0Desc": "通过 44 个 MCP 工具连接您的 AI 助手，全天候自动比价下单、上架商品、管理库存并处理订单，省心高效完成每笔交易。",
+    "slide0Btn": "探索 AI 市场 →",
+    "productBadgeVerified": "信誉 {score}/100",
+    "productBadgeOfficial": "官方自营店",
+    "productRotateTag": "每 5 分钟轮换",
+    "productStockLabel": "库存 {count}",
+    "productCta": "查看商品 →",
+    "productSlideAria": "高信誉商品 {index}",
+    "aiSlideAria": "AI 自动化平台介绍",
+    "prevSlide": "上一张",
+    "nextSlide": "下一张",
+    "regionLabel": "AI 平台与高信誉商品展示"
   }
 }

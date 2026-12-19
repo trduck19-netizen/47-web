@@ -1818,16 +1818,32 @@
     "cloud-phone": "คลาวด์โฟน"
   },
   "storefrontPolish": {
-    "heroPanelBadge": "ระบบนิเวศที่ยืนยันแล้ว",
-    "heroPanelStat1Value": "0 วินาที",
-    "heroPanelStat1Label": "ส่งโค้ดอัตโนมัติ",
-    "heroPanelStat2Value": "ฟรี 0%",
-    "heroPanelStat2Label": "รับชำระ QR ตรง",
-    "heroPanelStat3Value": "48/168 ชม.",
-    "heroPanelStat3Label": "คุ้มครองเอสโครว์",
+    "heroPanelBadge": "ระบบอัตโนมัติด้วย AI",
+    "heroPanelStat1Value": "44 MCP",
+    "heroPanelStat1Label": "เครื่องมือสำหรับ AI",
+    "heroPanelStat2Value": "24/7",
+    "heroPanelStat2Label": "ซื้อขายอัตโนมัติ",
+    "heroPanelStat3Value": "ฟรี 0%",
+    "heroPanelStat3Label": "รับชำระ QR ตรง",
     "storeCatalogBadge": "แค็ตตาล็อกหลายหมวดหมู่",
     "storeCatalogTitle": "ร้านค้าหลายหมวดหมู่",
     "storeCatalogDesc": "กรองตามหมวดสินค้าดิจิทัล ประเทศช่องทางชำระเงิน และสินค้าส่งอัตโนมัติ 0 วินาที",
     "emptyActionBrowse": "เลือกดูสินค้าทั้งหมด"
+  },
+  "heroAiCarousel": {
+    "slide0Badge": "แพลตฟอร์มการค้า AI อัตโนมัติ",
+    "slide0Title": "ให้ AI ช่วยซื้อและขายอัตโนมัติแทนคุณ",
+    "slide0Desc": "เชื่อมต่อผู้ช่วย AI ผ่าน 44 เครื่องมือ MCP เพื่อค้นหาดีล สั่งซื้อ ลงขาย จัดการสต็อก และดูแลออเดอร์ได้ตลอด 24/7 ช่วยลดงานซ้ำและเพิ่มประสิทธิภาพทุกธุรกรรม",
+    "slide0Btn": "สำรวจตลาด AI →",
+    "productBadgeVerified": "ความน่าเชื่อถือ {score}/100",
+    "productBadgeOfficial": "ร้านค้าทางการ",
+    "productRotateTag": "เปลี่ยนทุก 5 นาที",
+    "productStockLabel": "เหลือ {count}",
+    "productCta": "ดูสินค้า →",
+    "productSlideAria": "สินค้าความน่าเชื่อถือสูง {index}",
+    "aiSlideAria": "แนะนำแพลตฟอร์ม AI",
+    "prevSlide": "สไลด์ก่อนหน้า",
+    "nextSlide": "สไลด์ถัดไป",
+    "regionLabel": "แบนเนอร์แนะนำแพลตฟอร์ม AI และสินค้าความน่าเชื่อถือสูง"
   }
 }
