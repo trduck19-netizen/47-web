@@ -1,0 +1,67 @@
+{
+  "startedAt": "2026-12-19T06:26:28.452Z",
+  "checks": [
+    {
+      "view": "desktop_1366x768",
+      "viHeroRect0": {
+        "w": 744,
+        "h": 262
+      },
+      "viHeroRect1": {
+        "w": 744,
+        "h": 262
+      },
+      "viHeroRect2": {
+        "w": 744,
+        "h": 262
+      },
+      "pair": [
+        "sprod_1795767321621_14zva",
+        "sprod_1795767222488_bfar8"
+      ],
+      "f5Stable": true,
+      "aiCtaOpened": true,
+      "shippingHidden": true
+    },
+    {
+      "view": "mobile_390x844",
+      "viOverflow0": 0,
+      "viOverflow1": 0,
+      "enOverflow0": 0
+    }
+  ],
+  "screenshots": [
+    {
+      "filename": "vi_desktop_slide0_ai.webp",
+      "kib": 70
+    },
+    {
+      "filename": "vi_desktop_slide1_prod.webp",
+      "kib": 65.7
+    },
+    {
+      "filename": "vi_desktop_slide2_prod.webp",
+      "kib": 66.5
+    },
+    {
+      "filename": "vi_desktop_footer_no_shipping.webp",
+      "kib": 60.3
+    },
+    {
+      "filename": "en_desktop_slide0_ai.webp",
+      "kib": 67.7
+    },
+    {
+      "filename": "vi_mobile_slide0_ai.webp",
+      "kib": 85.3
+    },
+    {
+      "filename": "vi_mobile_slide1_prod.webp",
+      "kib": 80.3
+    }
+  ],
+  "consoleErrors": [],
+  "badNet": [],
+  "finishedAt": "2026-12-19T06:26:46.786Z"
+}
+HERO_LIVE_CDP_EXIT=0
