@@ -737,7 +737,7 @@
       "store_plural": "Multi-Industry Store ({count} Products)",
       "seller": "Marketplace & Seller Portal",
       "account": "Account & {coreUnit} Wallet",
-      "missions": "Game Mission Center",
+      "missions": "Shop Extension Missions",
       "telegram": "Telegram Community & Alerts",
       "az": "Complete A-Z Game Index",
       "terms": "Mall Terms of Service",
@@ -1025,7 +1025,7 @@
       "todayCodes": "Today's Giftcodes - Limited Daily Game Codes 2026 | {brandName}",
       "giveaways": "Free Gaming Giveaway Events 2026 | {brandName}",
       "utilities": "Game Top-ups & Licensed Digital Utilities | {brandName}",
-      "missions": "Missions for Free Rewards & Wallet Credits | {brandName}",
+      "missions": "Platform & Shop Promotion Missions | {brandName}",
       "telegram": "Telegram Community & Instant Alerts | {brandName}",
       "messages": "Messages & Live Support | {brandName}"
     },

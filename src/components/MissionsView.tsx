@@ -11,6 +11,7 @@ import {
   Search,
   RefreshCw,
   Award,
+  Store,
 } from 'lucide-react';
 import type { Mission, MissionSubmission } from '../types/mission';
 import type { UserProfile } from '../types/game';
@@ -18,6 +19,7 @@ import { missionService } from '../services/missionService';
 import { MissionDetailModal } from './MissionDetailModal';
 import { useBrand } from '../context/BrandContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getSellerPortalHref } from '../i18n/storefrontMultilangText';
 
 interface MissionsViewProps {
   currentUser: UserProfile | null;
@@ -33,7 +35,8 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
   initialMissionId,
 }) => {
   const { platformWalletEnabled } = useBrand();
-  const { t, formatCurrency, formatNumber } = useLanguage();
+  const { language, t, formatCurrency, formatNumber } = useLanguage();
+  const sellerPromoHref = `${getSellerPortalHref(language)}#/promo-extension`;
   const [missions, setMissions] = useState<Mission[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -208,6 +211,20 @@ export const MissionsView: React.FC<MissionsViewProps> = ({
               <span className="text-muted-foreground">{t('sfModulesExt.ms_statDelivered')}</span>
               <strong className="text-foreground font-mono">{formatNumber(totalRewardsDelivered)}</strong>
             </div>
+          </div>
+
+          <div className="pt-2 flex justify-center">
+            <a
+              href={sellerPromoHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="missions-promo-extension-cta"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+            >
+              <Store className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('sfModulesExt.ms_promoCta')}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+            </a>
           </div>
         </div>
       </div>

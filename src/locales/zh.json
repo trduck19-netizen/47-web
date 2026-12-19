@@ -735,7 +735,7 @@
       "store": "多行业商店（{count} 产品）",
       "seller": "市场和卖家门户",
       "account": "帐户和 {coreUnit} 钱包",
-      "missions": "游戏任务中心",
+      "missions": "店铺延期任务中心",
       "telegram": "Telegram 社区和提醒",
       "az": "完整的 A-Z 游戏索引",
       "terms": "商城服务条款",
@@ -1025,7 +1025,7 @@
       "todayCodes": "今日礼品代码 - 2026 年限量每日游戏代码 | {brandName}",
       "giveaways": "2026 年免费游戏赠品活动 | {brandName}",
       "utilities": "游戏充值和授权数字实用程序 | {brandName}",
-      "missions": "免费奖励和钱包积分的任务| {brandName}",
+      "missions": "推广平台与店铺延期任务 | {brandName}",
       "telegram": "Telegram 社区和即时警报 | {brandName}",
       "messages": "消息和实时支持 | {brandName}"
     },

@@ -58,6 +58,7 @@ interface StoreViewProps {
   initialGameSlug?: string;
   onClearGameFilter?: () => void;
   onFilteredCountChange?: (count: number) => void;
+  hideHeroBanner?: boolean;
   externalSearchQuery?: string;
   onClearExternalSearch?: () => void;
 }
@@ -109,6 +110,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
   initialGameSlug,
   onClearGameFilter,
   onFilteredCountChange,
+  hideHeroBanner = false,
   externalSearchQuery,
   onClearExternalSearch,
 }) => {
@@ -480,7 +482,8 @@ export const StoreView: React.FC<StoreViewProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-1 sm:px-3 py-2 sm:py-4 space-y-2.5 sm:space-y-3.5 animate-fade-in">
-      {/* Slim Shopee-Style Store Header Banner (Compact single-row title+count on mobile) */}
+      {/* Slim Shopee-Style Store Header Banner (hidden when parent already renders store-catalog-hero) */}
+      {!hideHeroBanner && (
       <div className="relative p-3 sm:p-4 rounded-xl bg-gradient-to-r from-[#ee4d2d] via-[#f55c38] to-[#ff7337] text-white shadow-xs overflow-hidden">
         <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full blur-2xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-2 sm:gap-3">
@@ -539,6 +542,7 @@ export const StoreView: React.FC<StoreViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* 2-Tier Clean Category Navigation (Row 1: Primary Industries; Row 2: Digital Package Sub-Chips) */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-2 sm:p-2.5 space-y-1.5 shadow-2xs">

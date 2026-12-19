@@ -4099,6 +4099,7 @@ export const UniversalMallView: React.FC<UniversalMallViewProps> = ({
             />
             <div className="rounded-none sm:rounded-xl overflow-visible shadow-none sm:shadow-sm p-0 sm:p-3 bg-transparent sm:bg-white dark:bg-transparent sm:dark:bg-slate-900 border-0 sm:border sm:border-slate-200 sm:dark:border-slate-800">
               <StoreView
+                hideHeroBanner
                 externalSearchQuery={searchKeyword}
                 onClearExternalSearch={() => setSearchKeyword('')}
                 onSelectProduct={onSelectProduct || (() => {})}
