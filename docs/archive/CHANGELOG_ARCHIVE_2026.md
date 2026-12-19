@@ -1,4 +1,4 @@
-# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #624)
+# CHANGELOG ARCHIVE 2026 — Condensed English Milestone Index (Releases #1 – #625)
 
 > **Historical Full Log Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese release log (673 archived release entries across 49 release dates from initial launch through `2026-12-16`, Releases `#1` – `#607`, 17,423 lines) is preserved losslessly in Git history at commit `de267803`.
@@ -43,6 +43,7 @@
 | **Release `#622` (`Wave 3/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 3/5 (Pre-Activation Integrations GHTK/GHN/Discord/Telegram/Sourcing/AI/SLA/Automation, FE<->BE contracts & loop elimination, Migration `0112` `11` indexes `0` full-scans, CI Auto-Rollback fix), Suite `#120` (`120/120` PASS). |
 | **Release `#623` (`Wave 4/5`)** | Dec 16, 2026 | Sitewide 106-Bug Remediation Wave 4/5 (Edge CORS/CSP/HEAD/IPv6 SSRF/HITL digest, P2 Finance & Gateways, 6-Language SEO/SW/Auth/Polling/Currency, 6 missing i18n keys, Top Layer `<dialog>` `UserProfileModal` & Light Mode contrast), Suite `#121` (`121/121` PASS). |
 | **Release `#624` (`Wave 5/5`)** | Dec 16, 2026 | Completed 106-Bug Sitewide Remediation Plan (`81/81 -> 0` native browser dialogs via Top Layer `<dialog>` `AppDialogHost`, CSS `@layer base`, P3 auth/gateway hardening, deleted dead `orderService.ts`, TS debt ratcheted `795 -> 686 < 700`), Suite `#122` (`122/122` PASS, `docs/bao_cao_sua_106_loi_5_dot_16_12.md`). |
+| **Release `#625` (`35c28bcf`)** | Dec 17, 2026 | Synced 9 cloud commits (`Phase 9`, `10A`, `10B`, Waves `1–5`), applied Migrations `0111`–`0112`, and fixed `wrangler d1 execute --remote --file=` dropping `SELECT`/`PRAGMA` `results` arrays (`--command=` chunking `<= 6,000` chars). |
 
 ---
 

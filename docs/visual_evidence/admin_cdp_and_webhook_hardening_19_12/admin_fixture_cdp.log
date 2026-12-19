@@ -1,0 +1,16 @@
+=== AUTHENTICATED ADMIN CDP FIXTURE (http://127.0.0.1:5173) ===
+VIEW dashboard_readiness_light_en theme=light lang=en isLight=true docOvf=0 tables=0(min=0) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=true/9 webpKiB=57.4 ok=true
+VIEW dashboard_readiness_dark_en theme=dark lang=en isLight=false docOvf=0 tables=0(min=0) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=true/9 webpKiB=57.6 ok=true
+VIEW dashboard_readiness_light_vi theme=light lang=vi isLight=true docOvf=0 tables=0(min=0) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=true/9 webpKiB=57.4 ok=true
+VIEW event_scheduler_api_light_en theme=light lang=en isLight=true docOvf=0 tables=2(min=2) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=71.6 ok=true
+VIEW event_scheduler_api_dark_en theme=dark lang=en isLight=false docOvf=0 tables=2(min=2) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=71.2 ok=true
+VIEW growth_wheel_light_en theme=light lang=en isLight=true docOvf=0 tables=1(min=1) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=50.4 ok=true
+VIEW growth_wheel_dark_en theme=dark lang=en isLight=false docOvf=0 tables=1(min=1) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=49.5 ok=true
+VIEW marketing_products_light_en theme=light lang=en isLight=true docOvf=0 tables=1(min=1) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=86.1 ok=true
+VIEW marketing_products_dark_en theme=dark lang=en isLight=false docOvf=0 tables=1(min=1) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=83.4 ok=true
+VIEW private_codes_campaigns_light_en theme=light lang=en isLight=true docOvf=0 tables=1(min=1) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=71.4 ok=true
+VIEW private_codes_campaigns_dark_en theme=dark lang=en isLight=false docOvf=0 tables=1(min=1) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=71.4 ok=true
+VIEW private_codes_api_light_en theme=light lang=en isLight=true docOvf=0 tables=2(min=2) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=56.5 ok=true
+VIEW private_codes_api_dark_en theme=dark lang=en isLight=false docOvf=0 tables=2(min=2) tblBad=0 lowContrast=0 rawKeys=0 garbled=0 brokenImg=0 consoleErr=0 badNet=0 readiness=false/0 webpKiB=55.2 ok=true
+
+ADMIN_FIXTURE_CDP_SUMMARY views=13 failures=0

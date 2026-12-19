@@ -1,4 +1,4 @@
-# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-449)
+# KNOWN ISSUES ARCHIVE 2026 — Condensed English Summary (ISSUE-001 – ISSUE-450)
 
 > **Historical Full Archive Reference (PLAN-01 v2 English-First Standardization):**
 > The complete original Vietnamese archive of 452 historical issue entries (`ISSUE-001` through `ISSUE-433`, 6,898 lines, covering early 2026 through `2026-12-16`) is preserved losslessly in Git history at commit `de267803`.
@@ -64,6 +64,9 @@
 
 ### ISSUE-449: Wave 4/5 — Edge Security, P2 Finance, 6-Language SEO/SW, i18n & Top Layer/Light Mode (Entry 623, Suite `#121`)
 - **Resolution**: Execute `UPDATE digital_file_grants SET status = 'REVOKED', updated_at = ?` (no phantom `revoked_reason` column) and assert column state directly on `node:sqlite`; avoid `__test_verify__%` IDs inside in-memory `completeQrOrderD1` fixtures (`ensureSchemaUpgrades` purges them); use `src/components/ui/AccessibleModalShell.tsx` (`disableDismiss`) and keep `formatStorePrice` aligned with Suite `#55`.
+
+### ISSUE-450: Wave 5/5 — Remove `81/81` Native Dialogs, P3 Hardening & TS Ratchet `795 -> 686` (Entry 624, Suite `#122`)
+- **Resolution**: Pass `{ operation, source, parentOrderId }` to `logSponsoredRoasSyncError`; keep `hostStack` in `src/utils/appDialog.ts` failing closed when unmounted; retain `window.__PINE_LOCALE_BOOT_PENDING__ = true` on `/` for lazy `storefront-en.json`; refine type definitions (`NewsArticle.excerpt?: string`, typed fallback catches) to eliminate TS debt at `+0 B`.
 
 ---
 

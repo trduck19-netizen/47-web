@@ -38,7 +38,12 @@
 
 ---
 
-## 2. RECENT ACTIVE ISSUES (ISSUE-469 -> ISSUE-450)
+## 2. RECENT ACTIVE ISSUES (ISSUE-470 -> ISSUE-451)
+
+### ISSUE-470: Authenticated Admin CDP Contrast Audit & Seller Webhook `POST 401` Unification (`14a9afa9` -> `455bb2f3`, Entry 645, Suite `#139`) — Pre-Auth Body Validation, Uniform `401 UNAUTHORIZED` & WCAG AA Light/Dark Admin Badges (2026-12-19)
+- **Root Cause & Mandatory Guardrails**:
+  1. *No configuration/partner-code oracle on seller webhook `POST` (`functions/api/webhooks/{momo,sepay,crypto,alipay}/seller/[sellerId].ts`)*: Always validate `?api_key=` / `64 KB` body size / JSON parsing **before** querying D1 gateway config rows, and return uniform HTTP `401` `{ success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }` whether a seller is unconfigured, `partnerCode` mismatches, or signature verification fails (preserving `429 RATE_LIMITED` on repeated invalid attempts without locking out valid signed callbacks, plus post-auth `403` `admin_locked`/`is_active`). Locked by Suite `#139` T3 + live `4/4` probe.
+  2. *Verify Light/Dark WCAG AA contrast on tinted Admin pills via computed CDP (`EventSchedulerModule`, `GrowthModule`, `MarketingModule`, `PrivateCodesModule`, `SearchableGameSelect`)*: Even when `bg-card` switches to `#FFFFFF` in Light Mode, unprefixed dark-mode tints (`text-amber-200`, `text-purple-300`, `text-emerald-400`, `text-blue-400`, `text-primary-light`, `bg-emerald-950/80`) or `bg-amber-500 text-white` / `text-slate-400` drop to `1.19–2.95:1` in Light Mode, while unprefixed `-600` badges (`text-purple-600`, `text-blue-600`, `text-rose-600`) drop to `2.99–3.49:1` in Dark Mode. Always pair `text-emerald-800 dark:text-emerald-300`, `text-amber-800 dark:text-amber-300`, `text-rose-700 dark:text-rose-300`, `text-blue-700 dark:text-blue-300`, `text-purple-700/800 dark:text-purple-300`, `text-indigo-700 dark:text-indigo-300`, and `bg-emerald-700`/`bg-amber-700` with white text.
 
 ### ISSUE-469: Full-System 12-Tier Audit & Tier 13 Config Readiness (`4719cacb` -> `d9f8e78e`, Entry 644, Suite `#139`) — Web Crypto `secure_random.ts`, Immune Seller Webhooks, `check:config-readiness` Gate `#10`/`5d`, `TIER0 = 29` (`SYSTEM_READINESS_READ`) & Live CI `VITE_TURNSTILE_SITE_KEY` Trap (2026-12-18)
 - **Root Cause & Mandatory Guardrails**:
@@ -138,11 +143,6 @@
 - **Root Cause & Mandatory Guardrails**:
   1. *Cloudflare D1 `/import` vs `/query` API difference on `--remote` (`scripts/verify-and-apply-d1-migrations.mjs`)*: When batching `SELECT`/`PRAGMA` statements over `3,500` chars into `--remote --json --file=<spill.sql>`, Wrangler invokes D1's `/import` endpoint, which returns upload metadata **without per-statement `results` arrays** (unlike `--local` SQLite), leaving `inspectRes[1]` empty and throwing false error `Core table members does not exist yet in target D1.` across both GitHub Actions CI Step 6 and local `deploy-all.mjs`.
   2. **Mandatory Rule**: Use `--file=` only for explicit DDL/DML writes (`filePath`) or `--local` reads (`isLocal`); for all `--remote` read batches requiring positional `results`, split statements by `;` (respecting `'...'` literals and `--` comments) into `--command=` chunks `<= 6,000` chars and concatenate JSON results 1:1.
-
-### ISSUE-450: Wave 5/5 — Remove `81/81` Native Dialogs, P3 Hardening & TS Ratchet `795 -> 686` (Entry 624, Suite `#122`) — `logSponsoredRoasSyncError` Signature, `AppDialogHost` Stack, Lazy `storefront-en.json` & `NewsArticle.excerpt` Cleanup (2026-12-16)
-- **Root Cause & Mandatory Guardrails**:
-  1. *Structured `logSponsoredRoasSyncError` signature & preventing stacked `AppDialogHost` instances (`seller_universal_qr_service.ts`, `src/utils/appDialog.ts`)*: `logSponsoredRoasSyncError(db, context, err)` requires an object `{ operation, source, parentOrderId }` as its 2nd parameter (NOT a raw `orderId` string) — always run `tsc:ratchet` immediately after adding service calls. Because `<AppDialogHost />` is mounted in `App.tsx`, `SellerPortalApp.tsx`, and `AdminApp.tsx`, `appDialog.ts` MUST maintain a `hostStack` dispatching only to the topmost host to prevent duplicate overlapping `<dialog>` mounts during route switches, failing closed (`false`/`null`) when no UI host is mounted (never falling back to `window.confirm`).
-  2. *Lazy `storefront-en.json` & zero-bloat TS debt reduction (`index.html`, `src/types/game.ts`, `functions/services/snapshotService.ts`)*: When all locales (including `en`) lazy-load `packs/storefront-*.json`, `index.html` MUST keep `window.__PINE_LOCALE_BOOT_PENDING__ = true;` on `/` to avoid i18n key flicker (in sync with Suite `#78`). To cut large TypeScript debt without bloating bundles (e.g., 79 `summary`-only entries in `seedNews.ts` and 30 `RealEventHubData` fallback errors in `snapshotService.ts`), refine source type definitions (`NewsArticle.excerpt?: string`, typed `.catch((): RealEventHubData => ...)`) rather than duplicating static data — dropping `-109` errors (`795 -> 686`) at `+0 B` bundle cost.
 
 ---
 

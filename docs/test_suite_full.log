@@ -536,13 +536,13 @@ SUMMARY: 32/32 checks passed.
 
 ▶ [17/139] test:auth-admin-reset (node --import tsx --test scripts/tests/test_admin_reset_password.ts)
 ▶ admin password reset and storefront login with shared configuration
-  ✔ requires admin authorization, a non-empty string password and configured pepper (68.0022ms)
-  ✔ reports no successful write for an absent member (0.9931ms)
-  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (41.0092ms)
-  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (54.0369ms)
-  ✔ only authorized operators see no-store deployment fingerprints (32.9867ms)
-  ✔ new member bootstrap still accepts its configured initial credentials (83.3989ms)
-✔ admin password reset and storefront login with shared configuration (338.9042ms)
+  ✔ requires admin authorization, a non-empty string password and configured pepper (21.3552ms)
+  ✔ reports no successful write for an absent member (0.4808ms)
+  ✔ persists a new PBKDF2 hash, clears existing session and emits a no-store diagnostic (15.6753ms)
+  ✔ an older normal sync snapshot preserves the reset and still syncs member profile data (16.6071ms)
+  ✔ only authorized operators see no-store deployment fingerprints (8.0273ms)
+  ✔ new member bootstrap still accepts its configured initial credentials (28.4589ms)
+✔ admin password reset and storefront login with shared configuration (109.0925ms)
 ℹ tests 7
 ℹ suites 0
 ℹ pass 7
@@ -550,7 +550,7 @@ SUMMARY: 32/32 checks passed.
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2488.3094
+ℹ duration_ms 774.0738
 
 ▶ [18/139] test:scam-risk (node --import tsx scripts/tests/test_scam_risk_dot1.ts)
 ✅ [PASS 1] 1. Migration 0070 schema + PEPPER_SALT fail-closed + non-blocking skip
@@ -2257,7 +2257,7 @@ Suite #130 summary: 7 passed, 0 failed
 Suite #131/#132 Summary: 18 passed, 0 failed
 
 ▶ [131/139] test:e2e-wrangler-messages (node scripts/tests/e2e_wrangler_messages.mjs)
-[E2E-WRANGLER-MESSAGES] Started at 2026-12-18T17:46:02.348Z | Base: http://127.0.0.1:8791
+[E2E-WRANGLER-MESSAGES] Started at 2026-12-19T05:09:10.403Z | Base: http://127.0.0.1:8791
 PASS | initialized_isolated_local_sqlite_d1
 PASS | wrangler_pages_dev_ready
 PASS | ssr_messages_vi_en_200
@@ -2282,7 +2282,7 @@ PASS | admin_replies_to_buyer_support
 Summary: 14/14 PASS (Wrangler Local Worker + D1 Messaging E2E)
 
 ▶ [132/139] test:e2e-wrangler-trust (node scripts/tests/e2e_wrangler_trust_visual.mjs)
-[E2E-WRANGLER-TRUST] Started UTC=2026-12-18T17:46:51.312Z Base=http://127.0.0.1:8794
+[E2E-WRANGLER-TRUST] Started UTC=2026-12-19T05:09:40.095Z Base=http://127.0.0.1:8794
 PASS | initialized_isolated_local_d1_pre_0063
 PASS | proactive_d1_migration_0063_applied_and_verified
 PASS | wrangler_pages_dev_ready
@@ -2395,7 +2395,7 @@ ALL 6/6 SUITE #137 PRIORITY SECURITY + ACTIVE DEFENSE + GUIDE TOGGLE + LIVE UI T
   PASS | T6: Permanent check:config-readiness guard (live PASS + temp fixture FAIL) & Admin UI Rule 9/lazy checks
 
 Suite #139 Summary: 6/6 passed, 0 failed.
-SMART_TEST_SUMMARY mode=all suites=139/139 totalPlan=139 failed=0 elapsedMs=708813 SMART_TEST_EXIT=0
+SMART_TEST_SUMMARY mode=all suites=139/139 totalPlan=139 failed=0 elapsedMs=280168 SMART_TEST_EXIT=0
 [SellerProducts risk screening unavailable] MISSING_CONFIGURATION
 [SellerProducts risk screening unavailable] LOOKUP_FAILED
 [Heal order error] table orders has no column named product_id
@@ -2562,7 +2562,7 @@ SMART_TEST_SUMMARY mode=all suites=139/139 totalPlan=139 failed=0 elapsedMs=7088
     at async <anonymous> (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:638:19)
     at async test (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:65:5)
     at async run (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:605:3)
-[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797615539242
+[Admin KV Sync] Error fetching from /api/sync: Failed to parse URL from /api/sync?t=1797656799868
 [loadAllStoreProductsD1 seller_products error] Error: no such table: seller_products
     at Object.all (<CLEAN_WORKTREE>\scripts\tests\test_hau_kiem_a3f59aa.ts:307:27)
     at loadAllStoreProductsD1 (<CLEAN_WORKTREE>\functions\services\d1_service.ts:5553:10)
@@ -2734,7 +2734,7 @@ SMART_TEST_SUMMARY mode=all suites=139/139 totalPlan=139 failed=0 elapsedMs=7088
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797615568611_e039624b7f9d1437 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
+[DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwatch_1797656810418_bff00f640ac050a1 WATCH_NOTIFY_BATCH_FAILED INJECTED_WATCH_NOTIFICATION_INSERT_FAULT
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_03 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
 [DigitalWatch] Atomic notify batch failed (rolled back, cursor pinned for retry): dwr_m4_03 WATCH_NOTIFY_BATCH_AND_VERIFY_READ_FAILED SQLITE_BUSY: raw_internal_stack_should_not_leak_write
 [DigitalWatch] Post-batch verification SELECT failed: dwr_m4_01 SQLITE_IOERR: raw_internal_stack_should_not_leak_read
@@ -2773,7 +2773,6 @@ SMART_TEST_SUMMARY mode=all suites=139/139 totalPlan=139 failed=0 elapsedMs=7088
   errcode: 1,
   errstr: 'SQL logic error'
 }
-[Tombstones] Error reading tombstones: no such column: delete_reason
 [PeerMarket] Strict D1 config write threw: INJECTED_D1_WRITE_DENIED
 [PeerMarket] Failed reading config from system_settings: INJECTED_POST_WRITE_READ_FAULT
 [Migration 0073_purge_unverified_sepay_and_orphan_carts error] INJECTED_CART_DELETE_FAILURE
@@ -2854,5 +2853,5 @@ Error initializing AdminDataService: ReferenceError: localStorage is not defined
     at async main (<CLEAN_WORKTREE>\scripts\tests\test_plan09_full_audit_remediation.ts:4995:3)
 
 ---
-VERIFIED_SHA=d9f8e78e DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-18T17:36:38.736Z FINISHED_AT=2026-12-18T17:48:27.923Z
+VERIFIED_SHA=455bb2f3 DIRTY_FILES=0 CLEAN_WORKTREE=true STARTED_AT=2026-12-19T05:05:46.568Z FINISHED_AT=2026-12-19T05:10:26.875Z
 FULL_SUITE_EXIT=0
