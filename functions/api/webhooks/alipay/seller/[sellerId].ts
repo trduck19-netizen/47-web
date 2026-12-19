@@ -78,21 +78,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSellerAlipaySchema(env.DB);
     const nowIso = new Date().toISOString();
 
-    const cfg = await env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
-      .bind(sellerId)
-      .first<SellerAlipayConfigRow>();
-
-    if (!cfg) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Store has not configured an Alipay payment gateway.' }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    const rateLimit = evaluateGatewayRateLimit(cfg);
-    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
-    // cannot lock out genuine signed gateway callbacks for this seller.
-
     const rawBodyRes = await readRawTextBodyWithLimit(request, 65536);
     if (!rawBodyRes.ok) {
       return new Response(
@@ -101,6 +86,22 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const rawBodyText = rawBodyRes.rawText;
+
+    const cfg = await env.DB.prepare('SELECT * FROM seller_alipay_config WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<SellerAlipayConfigRow>();
+
+    if (!cfg) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const rateLimit = evaluateGatewayRateLimit(cfg);
+    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
+    // cannot lock out genuine signed gateway callbacks for this seller.
+
     const mode = normalizeAlipayProviderMode(cfg.provider_mode);
 
     let verifyRes: Awaited<ReturnType<typeof verifyAlipayWebhookSignature>>;
@@ -128,11 +129,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : await recordGatewayAuthFailure(env.DB, 'seller_alipay_config', cfg, nowIso);
       const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
-        JSON.stringify({
-          success: false,
-          code: status === 429 ? 'RATE_LIMITED' : verifyRes.reason || 'INVALID_SIGNATURE',
-          error: 'Alipay IPN signature is invalid or expired.',
-        }),
+        JSON.stringify(
+          status === 429
+            ? { success: false, code: 'RATE_LIMITED', error: 'Too many failed authentication attempts.' }
+            : { success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }
+        ),
         {
           status,
           headers: status === 429 ? { ...CORS_HEADERS, 'Retry-After': '3600' } : CORS_HEADERS,

@@ -68,20 +68,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     await ensureSellerSepaySchema(env.DB);
 
-    const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
-      .bind(sellerId)
-      .first<SellerSepayConfigRow>();
-
-    if (!cfg || !cfg.webhook_key_hash) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Store has not configured a dedicated SePay Webhook.' }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    const rateLimit = evaluateSepayWebhookRateLimit(cfg);
-    // S4.2: a hot failure window only throttles INVALID keys; genuine signed SePay callbacks always pass.
-
     // Reject api_key/key in URL query string to prevent leakage in access & proxy logs
     const url = new URL(request.url);
     if (url.searchParams.has('api_key') || url.searchParams.has('apiKey') || url.searchParams.has('key')) {
@@ -110,6 +96,20 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       );
     }
     const payload: any = bodyRead.data && typeof bodyRead.data === 'object' ? bodyRead.data : {};
+
+    const cfg = await env.DB.prepare('SELECT * FROM seller_sepay_configs WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<SellerSepayConfigRow>();
+
+    if (!cfg || !cfg.webhook_key_hash) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const rateLimit = evaluateSepayWebhookRateLimit(cfg);
+    // S4.2: a hot failure window only throttles INVALID keys; genuine signed SePay callbacks always pass.
 
     const transactionId = String(
       payload.id || payload.transactionId || payload.transaction_id || payload.referenceCode || payload.code || ''
@@ -191,8 +191,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return new Response(
         JSON.stringify({
           success: false,
-          error: 'Unauthorized: Invalid store SePay Webhook authentication key.',
-          seller_id: sellerId,
+          code: 'UNAUTHORIZED',
+          error: 'Unauthorized webhook request.',
         }),
         { status: 401, headers: CORS_HEADERS }
       );

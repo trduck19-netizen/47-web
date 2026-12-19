@@ -77,21 +77,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSellerCryptoSchema(env.DB);
     const nowIso = new Date().toISOString();
 
-    const cfg = await env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
-      .bind(sellerId)
-      .first<SellerCryptoConfigRow>();
-
-    if (!cfg) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Store has not configured a Crypto payment gateway.' }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    const rateLimit = evaluateGatewayRateLimit(cfg);
-    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
-    // cannot lock out genuine signed gateway callbacks for this seller.
-
     const rawBodyRes = await readRawTextBodyWithLimit(request, 65536);
     if (!rawBodyRes.ok) {
       return new Response(
@@ -114,6 +99,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         { status: 400, headers: CORS_HEADERS }
       );
     }
+
+    const cfg = await env.DB.prepare('SELECT * FROM seller_crypto_config WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<SellerCryptoConfigRow>();
+
+    if (!cfg) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const rateLimit = evaluateGatewayRateLimit(cfg);
+    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
+    // cannot lock out genuine signed gateway callbacks for this seller.
 
     let signatureValid = false;
     try {
@@ -140,11 +140,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : await recordGatewayAuthFailure(env.DB, 'seller_crypto_config', cfg, nowIso);
       const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
-        JSON.stringify({
-          success: false,
-          code: status === 429 ? 'RATE_LIMITED' : 'INVALID_SIGNATURE',
-          error: 'Crypto IPN signature is invalid or rejected.',
-        }),
+        JSON.stringify(
+          status === 429
+            ? { success: false, code: 'RATE_LIMITED', error: 'Too many failed authentication attempts.' }
+            : { success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }
+        ),
         {
           status,
           headers: status === 429 ? { ...CORS_HEADERS, 'Retry-After': '3600' } : CORS_HEADERS,

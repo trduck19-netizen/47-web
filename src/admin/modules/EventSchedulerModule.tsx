@@ -766,7 +766,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800">
                 <span className="text-[11px] text-amber-700 dark:text-amber-400 font-semibold block">{t('admOpsBExt.es_metricScopeLabel')}</span>
-                <span className="text-xs font-bold text-amber-200 mt-1 font-mono block">EVENT_SCHEDULER_FULL</span>
+                <span className="text-xs font-bold text-amber-800 dark:text-amber-200 mt-1 font-mono block">EVENT_SCHEDULER_FULL</span>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800">
                 <span className="text-[11px] text-slate-600 dark:text-neutral-400 font-semibold block">{t('admOpsBExt.es_metricBackendLabel')}</span>
@@ -1281,7 +1281,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                     <td className="p-3 text-amber-700 dark:text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
                   </tr>
                   <tr className="hover:bg-slate-50 dark:hover:bg-neutral-800/40">
-                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-400 font-bold">POST</span></td>
+                    <td className="p-3"><span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 font-bold">POST</span></td>
                     <td className="p-3 text-slate-900 dark:text-white">/api/event-scheduler</td>
                     <td className="p-3 font-sans">{t('admOpsBExt.es_epPostDesc')}</td>
                     <td className="p-3 text-amber-700 dark:text-amber-400 font-bold">EVENT_SCHEDULER_FULL</td>
@@ -1323,8 +1323,8 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
             <div className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">{t('admOpsBExt.es_kpiLive')}</div>
             <div className="text-xl sm:text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">{formatNumber(stats.live)}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-950/80 border border-emerald-800/60 flex items-center justify-center text-emerald-700 dark:text-emerald-400">
-            <Zap className="w-5 h-5 fill-emerald-400" />
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center text-emerald-800 dark:text-emerald-300">
+            <Zap className="w-5 h-5 fill-emerald-500 dark:fill-emerald-400" />
           </div>
         </div>
 
@@ -1598,7 +1598,7 @@ export const EventSchedulerModule: React.FC<EventSchedulerModuleProps> = ({ onSh
                 }}
                 className={`p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
                   formData.type === 'GIVEAWAY'
-                    ? 'bg-amber-500/20 border-amber-500 text-amber-200 shadow-md'
+                    ? 'bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 shadow-md'
                     : 'bg-white dark:bg-neutral-900 border-slate-200 dark:border-neutral-800 text-slate-600 dark:text-neutral-400 hover:border-slate-300 dark:hover:border-neutral-700'
                 }`}
               >

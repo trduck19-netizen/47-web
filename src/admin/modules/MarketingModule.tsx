@@ -1314,8 +1314,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <span
                 className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
                   config.isEnabled
-                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                    : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
                 }`}
               >
                 {config.isEnabled ? t('admGrowthExt.mktHeaderStatusOn') : t('admGrowthExt.mktHeaderStatusOff')}
@@ -1361,7 +1361,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
               <SlidersHorizontal className="w-4 h-4 text-primary" />
               <span>{t('admGrowthExt.mktMapHeading', { total: MARKETING_SUB_TABS.length })}</span>
             </span>
-            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/15 text-primary-light border border-primary/30 font-mono font-bold">
+            <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-primary/15 text-indigo-700 dark:text-indigo-300 border border-primary/30 font-mono font-bold">
               {t('admGrowthExt.mktMapViewing', { current: currentTabIndex + 1, total: MARKETING_SUB_TABS.length, title: currentTab.fullTitle })}
             </span>
           </div>
@@ -1411,11 +1411,11 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                         isActive
                           ? 'bg-white/25 text-white border-white/40'
                           : tab.badgeTone === 'emerald'
-                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                          ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
                           : tab.badgeTone === 'amber'
-                          ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/40 font-bold'
+                          ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40 font-bold'
                           : tab.badgeTone === 'primary'
-                          ? 'bg-primary/15 text-primary-light border-primary/30'
+                          ? 'bg-primary/15 text-indigo-700 dark:text-indigo-300 border-primary/30'
                           : 'bg-muted text-muted-foreground border-border/60'
                       }`}
                     >
@@ -2726,7 +2726,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                     type="button"
                     onClick={handleSaveConfig}
                     disabled={isSaving}
-                    className="py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50"
+                    className="py-1.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{isSaving ? t('admGrowthExt.mktSavingBtn') : t('admGrowthExt.mktSaveNowBtn')}</span>
@@ -2769,7 +2769,7 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                                   ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30'
                                   : prod.type === 'utility'
                                   ? 'bg-teal-500/20 text-teal-700 dark:text-teal-300 border border-teal-500/30'
-                                  : 'bg-primary/20 text-primary-light border border-primary/30'
+                                  : 'bg-primary/20 text-indigo-700 dark:text-indigo-300 border border-primary/30'
                               }`}
                             >
                               {prod.type === 'giveaway'
@@ -2789,8 +2789,8 @@ export const MarketingModule: React.FC<MarketingModuleProps> = ({ onShowToast })
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono font-bold border ${
                               realStock > 0
-                                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                                : 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
                             }`}
                           >
                             {realStock > 0 ? (

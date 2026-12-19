@@ -36,10 +36,10 @@ import { onRequestPost as votePost } from '../../functions/api/vote';
 import { onRequestPost as trackDownloadPost } from '../../functions/api/track-download';
 import { onRequestPost as voucherVerifyPost } from '../../functions/api/vouchers/verify';
 import { onRequestPost as sellerWithdrawPost } from '../../functions/api/seller/finance/withdraw';
-import { onRequestGet as momoWhGet } from '../../functions/api/webhooks/momo/seller/[sellerId]';
-import { onRequestGet as cryptoWhGet } from '../../functions/api/webhooks/crypto/seller/[sellerId]';
-import { onRequestGet as alipayWhGet } from '../../functions/api/webhooks/alipay/seller/[sellerId]';
-import { onRequestGet as sepayWhGet } from '../../functions/api/webhooks/sepay/seller/[sellerId]';
+import { onRequestGet as momoWhGet, onRequestPost as momoWhPost } from '../../functions/api/webhooks/momo/seller/[sellerId]';
+import { onRequestGet as cryptoWhGet, onRequestPost as cryptoWhPost } from '../../functions/api/webhooks/crypto/seller/[sellerId]';
+import { onRequestGet as alipayWhGet, onRequestPost as alipayWhPost } from '../../functions/api/webhooks/alipay/seller/[sellerId]';
+import { onRequestGet as sepayWhGet, onRequestPost as sepayWhPost } from '../../functions/api/webhooks/sepay/seller/[sellerId]';
 import { executeBuyerMcpExtendedTool } from '../../functions/services/mcp_buyer_extended_tools';
 import { TIER0_RESTRICTED_SCOPES } from '../../src/shared/tier0Scopes';
 
@@ -247,6 +247,46 @@ async function main() {
         assert.equal('is_enabled' in j, false, `${name} GET must not leak is_enabled`);
         assert.equal('admin_locked' in j, false, `${name} GET must not leak admin_locked`);
       }
+
+      // S4.2d: 4 seller webhook POST probes on unconfigured sellers must return uniform 401 UNAUTHORIZED (never 404)
+      for (const [name, fn] of [
+        ['momo', momoWhPost],
+        ['crypto', cryptoWhPost],
+        ['alipay', alipayWhPost],
+        ['sepay', sepayWhPost],
+      ] as const) {
+        const r = await fn({
+          params: { sellerId: 'sel_unconfigured_139' },
+          request: new Request(`https://example.test/api/webhooks/${name}/seller/sel_unconfigured_139`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          }),
+          env: { DB: db as any },
+        } as any);
+        assert.equal(r.status, 401, `${name} unconfigured POST must return uniform 401`);
+        const txt = await r.text();
+        assert.equal(/configured/i.test(txt), false, `${name} unconfigured POST must not mention configured`);
+        const j: any = JSON.parse(txt);
+        assert.equal(j.code, 'UNAUTHORIZED', `${name} unconfigured POST code must be UNAUTHORIZED`);
+      }
+
+      // S4.2d: MoMo mismatched partnerCode must return identical 401 UNAUTHORIZED (never PARTNER_CODE_MISMATCH)
+      raw.prepare(
+        `INSERT INTO seller_momo_config (seller_id, shop_id, partner_code, is_active) VALUES ('sel_139', 'sel_139', 'MOMO_REAL_139', 1)`
+      ).run();
+      const momoMismatch = await momoWhPost({
+        params: { sellerId: 'sel_139' },
+        request: new Request('https://example.test/api/webhooks/momo/seller/sel_139', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ partnerCode: 'WRONG_PARTNER' }),
+        }),
+        env: { DB: db as any },
+      } as any);
+      assert.equal(momoMismatch.status, 401, 'MoMo mismatched partnerCode must return 401');
+      const momoMismatchJson: any = await momoMismatch.json();
+      assert.equal(momoMismatchJson.code, 'UNAUTHORIZED', 'MoMo mismatched partnerCode must return UNAUTHORIZED');
 
       // MCP buyer list_giveaways reads real end_time column via AS expires_at
       raw.prepare(

@@ -197,7 +197,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
           onClick={() => setActiveTab('wheel')}
           className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer ${
             activeTab === 'wheel'
-              ? 'bg-white dark:bg-slate-900 text-amber-600 dark:text-amber-400 shadow-sm'
+              ? 'bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-300 shadow-sm'
               : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
@@ -570,7 +570,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                   {config.slices.map((slice, i) => (
                     <tr key={slice.id} className="text-xs">
-                      <td className="py-2.5 font-bold font-mono text-slate-400">#{i + 1}</td>
+                      <td className="py-2.5 font-bold font-mono text-slate-600 dark:text-slate-400">#{i + 1}</td>
                       <td className="py-2.5 pr-2">
                         <input
                           type="text"
@@ -608,7 +608,7 @@ export const GrowthModule: React.FC<GrowthModuleProps> = ({ onShowToast }) => {
                             onChange={(e) => updateSlice(i, 'color', e.target.value)}
                             className="w-7 h-7 rounded border border-slate-300 dark:border-slate-700 cursor-pointer"
                           />
-                          <span className="font-mono text-[10px] text-slate-400">{slice.color}</span>
+                          <span className="font-mono text-[10px] text-slate-600 dark:text-slate-400">{slice.color}</span>
                         </div>
                       </td>
                       <td className="py-2.5 text-right pl-2">

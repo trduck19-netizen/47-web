@@ -187,8 +187,8 @@ export const SearchableGameSelect: React.FC<SearchableGameSelectProps> = ({
               </div>
             </>
           ) : (
-            <div className="flex items-center gap-2 text-slate-400 dark:text-slate-500">
-              <Gamepad2 className="w-4 h-4 text-slate-400 dark:text-slate-500" />
+            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
+              <Gamepad2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
               <span className="truncate">{resolvedPlaceholder}</span>
             </div>
           )}

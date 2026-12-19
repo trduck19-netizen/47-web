@@ -79,21 +79,6 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
     await ensureSellerMomoSchema(env.DB);
     const nowIso = new Date().toISOString();
 
-    const cfg = await env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
-      .bind(sellerId)
-      .first<SellerMomoConfigRow>();
-
-    if (!cfg) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Store has not configured a MoMo payment gateway.' }),
-        { status: 404, headers: CORS_HEADERS }
-      );
-    }
-
-    const rateLimit = evaluateGatewayRateLimit(cfg);
-    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
-    // cannot lock out genuine signed gateway callbacks for this seller.
-
     const bodyRead = await readJsonBodyWithLimit<Record<string, any>>(request, 65536);
     if (!bodyRead.ok) {
       return new Response(
@@ -109,6 +94,21 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       bodyRead.data && typeof bodyRead.data === 'object' ? bodyRead.data : {};
     const rawBodyText = JSON.stringify(payload);
 
+    const cfg = await env.DB.prepare('SELECT * FROM seller_momo_config WHERE seller_id = ? LIMIT 1')
+      .bind(sellerId)
+      .first<SellerMomoConfigRow>();
+
+    if (!cfg) {
+      return new Response(
+        JSON.stringify({ success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }),
+        { status: 401, headers: CORS_HEADERS }
+      );
+    }
+
+    const rateLimit = evaluateGatewayRateLimit(cfg);
+    // S4.2: never reject before verifying the signature, so a hostile flood of invalid IPNs
+    // cannot lock out genuine signed gateway callbacks for this seller.
+
     const incomingPartner = String(payload.partnerCode || '').trim();
     if (!cfg.partner_code || (incomingPartner && incomingPartner !== cfg.partner_code.trim())) {
       const failCount = rateLimit.blocked
@@ -116,11 +116,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : await recordGatewayAuthFailure(env.DB, 'seller_momo_config', cfg, nowIso);
       const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
-        JSON.stringify({
-          success: false,
-          code: 'PARTNER_CODE_MISMATCH',
-          error: 'PartnerCode in IPN does not match the store MoMo configuration.',
-        }),
+        JSON.stringify(
+          status === 429
+            ? { success: false, code: 'RATE_LIMITED', error: 'Too many failed authentication attempts.' }
+            : { success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }
+        ),
         {
           status,
           headers: status === 429 ? { ...CORS_HEADERS, 'Retry-After': '3600' } : CORS_HEADERS,
@@ -151,11 +151,11 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
         : await recordGatewayAuthFailure(env.DB, 'seller_momo_config', cfg, nowIso);
       const status = rateLimit.blocked || failCount >= 10 ? 429 : 401;
       return new Response(
-        JSON.stringify({
-          success: false,
-          code: status === 429 ? 'RATE_LIMITED' : 'INVALID_SIGNATURE',
-          error: 'MoMo IPN HMAC-SHA256 signature is invalid or rejected.',
-        }),
+        JSON.stringify(
+          status === 429
+            ? { success: false, code: 'RATE_LIMITED', error: 'Too many failed authentication attempts.' }
+            : { success: false, code: 'UNAUTHORIZED', error: 'Unauthorized webhook request.' }
+        ),
         {
           status,
           headers: status === 429 ? { ...CORS_HEADERS, 'Retry-After': '3600' } : CORS_HEADERS,

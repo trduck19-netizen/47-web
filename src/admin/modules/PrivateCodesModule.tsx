@@ -1306,7 +1306,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
         >
           <KeyRound className="w-3.5 h-3.5 text-purple-400" />
           <span>{t('admOpsAExt.pc_subtabApi')}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-mono">
+          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-800 dark:text-purple-200 font-mono">
             GIVEAWAYS_FULL
           </span>
         </button>
@@ -1380,7 +1380,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                   {t('admOpsAExt.pc_createKeyCardTitle')}
                 </h4>
               </div>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-600 dark:text-slate-400">
                 {t('admOpsAExt.pc_createKeyCardHint')}
               </span>
             </div>
@@ -1417,9 +1417,9 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-2 text-xs text-slate-500">
-                  <Shield className="w-3.5 h-3.5 text-purple-500" />
-                  <span>{t('admOpsAExt.pc_autoScopePrefix')} <strong className="text-purple-600 dark:text-purple-400 font-mono">GIVEAWAYS_FULL</strong></span>
+                <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  <Shield className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>{t('admOpsAExt.pc_autoScopePrefix')} <strong className="text-purple-700 dark:text-purple-300 font-mono">GIVEAWAYS_FULL</strong></span>
                 </div>
                 <button
                   type="submit"
@@ -1494,7 +1494,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                   {t('admOpsAExt.pc_keyListTitle', { count: giveawayApiKeys.length })}
                 </h4>
               </div>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-600 dark:text-slate-400">
                 {t('admOpsAExt.pc_keyListHint')}
               </span>
             </div>
@@ -1533,12 +1533,12 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                             <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                               <span>{keyItem.key_name}</span>
                               {keyItem.id === 'ak_preset_giveaways_full' && (
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-purple-500/10 text-purple-600 font-mono">
+                                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-300 font-mono">
                                   PRESET
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] text-slate-400 font-mono">{keyItem.id}</span>
+                            <span className="text-[10px] text-slate-600 dark:text-slate-400 font-mono">{keyItem.id}</span>
                           </td>
                           <td className="p-3 font-mono text-[11px] text-purple-600 dark:text-purple-400">
                             {keyItem.key_prefix || (keyItem.raw_key ? keyItem.raw_key.substring(0, 16) + '...' : 'pine_gw_...')}
@@ -1548,7 +1548,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                               {keyItem.scope}
                             </span>
                           </td>
-                          <td className="p-3 text-slate-500 text-[11px]">
+                          <td className="p-3 text-slate-600 dark:text-slate-300 text-[11px]">
                             {keyItem.expires_at ? formatFullDateTime(keyItem.expires_at) : t('admOpsAExt.pc_permanent')}
                           </td>
                           <td className="p-3 text-center">
@@ -1557,8 +1557,8 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                               onClick={() => handleToggleApiKey(keyItem)}
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold transition-all cursor-pointer ${
                                 isActive
-                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                  ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20'
+                                  : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20'
                               }`}
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-rose-500'}`} />
@@ -1613,7 +1613,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                   {t('admOpsAExt.pc_testerTitle')}
                 </h4>
               </div>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-600 dark:text-slate-400">
                 {t('admOpsAExt.pc_testerHint')}
               </span>
             </div>
@@ -1765,7 +1765,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
             )}
 
             <div className="flex items-center justify-between pt-1">
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-600 dark:text-slate-400">
                 Endpoint: <strong className="text-purple-600 dark:text-purple-400 font-mono">/api/giveaways/manage</strong>
               </span>
               <button
@@ -1853,7 +1853,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
                   <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 font-bold">GET</span>
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-bold">GET</span>
                     </td>
                     <td className="p-3 text-slate-900 dark:text-white font-bold">/api/giveaways/manage</td>
                     <td className="p-3 font-sans text-slate-600 dark:text-slate-400">
@@ -1863,7 +1863,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                   </tr>
                   <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 font-bold">POST</span>
+                      <span className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 font-bold">POST</span>
                     </td>
                     <td className="p-3 text-slate-900 dark:text-white font-bold">/api/giveaways/manage</td>
                     <td className="p-3 font-sans text-slate-600 dark:text-slate-400">
@@ -1873,7 +1873,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                   </tr>
                   <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold">PUT</span>
+                      <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-800 dark:text-amber-300 font-bold">PUT</span>
                     </td>
                     <td className="p-3 text-slate-900 dark:text-white font-bold">/api/giveaways/manage</td>
                     <td className="p-3 font-sans text-slate-600 dark:text-slate-400">
@@ -1883,7 +1883,7 @@ export const PrivateCodesModule: React.FC<PrivateCodesModuleProps> = ({ onShowTo
                   </tr>
                   <tr className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
                     <td className="p-3">
-                      <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 font-bold">DELETE</span>
+                      <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-700 dark:text-rose-300 font-bold">DELETE</span>
                     </td>
                     <td className="p-3 text-slate-900 dark:text-white font-bold">/api/giveaways/manage</td>
                     <td className="p-3 font-sans text-slate-600 dark:text-slate-400">
@@ -2116,7 +2116,7 @@ async function toggleGiveaway(giveawayId, isActive) {
           <div className="flex flex-wrap items-center gap-2">
             {/* DISPLAY COLUMN TOGGLES */}
             <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 px-1 uppercase tracking-wider">{t('admOpsAExt.pc_displayLabel')}</span>
+              <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300 px-1 uppercase tracking-wider">{t('admOpsAExt.pc_displayLabel')}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -2126,7 +2126,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                 }}
                 className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                   showAdminClaimed
-                    ? 'bg-amber-500 text-white shadow-xs'
+                    ? 'bg-amber-700 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                 }`}
                 title={showAdminClaimed ? t('admOpsAExt.pc_hideClaimedTitle') : t('admOpsAExt.pc_showClaimedTitle')}
@@ -2144,7 +2144,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                 }}
                 className={`px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
                   showAdminStock
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-emerald-700 text-white shadow-xs'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-white line-through opacity-70'
                 }`}
                 title={showAdminStock ? t('admOpsAExt.pc_hideStockTitle') : t('admOpsAExt.pc_showStockTitle')}
@@ -2179,7 +2179,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                 type="button"
                 disabled={isSimulating}
                 onClick={handleRunSimulation}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
                 title={t('admOpsAExt.pc_btnRunSimTitle')}
               >
                 <Zap className={`h-3.5 w-3.5 ${isSimulating ? 'animate-spin' : ''}`} />
@@ -2191,7 +2191,7 @@ async function toggleGiveaway(giveawayId, isActive) {
               type="button"
               disabled={isResettingAllFomo}
               onClick={handleResetAllFomoToReal}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/30 transition-all cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
               title={t('admOpsAExt.pc_btnResetAllFomoTitle')}
             >
               <RotateCcw className={`h-3.5 w-3.5 ${isResettingAllFomo ? 'animate-spin' : ''}`} />
@@ -2213,7 +2213,7 @@ async function toggleGiveaway(giveawayId, isActive) {
             <button
               type="button"
               onClick={() => handleBatchToggleAll(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition-all cursor-pointer shadow-sm active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 transition-all cursor-pointer shadow-sm active:scale-95"
               title={t('admOpsAExt.pc_btnOpenAllTitle')}
             >
               <Play className="h-3.5 w-3.5" />
@@ -2271,7 +2271,7 @@ async function toggleGiveaway(giveawayId, isActive) {
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
                 statusFilter === 'ACTIVE'
                   ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20'
+                  : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20'
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
@@ -2403,7 +2403,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                 const activeIds = new Set(displayedGiveaways.filter(isGwActive).map((g) => g.id));
                 setSelectedCampaignIds(activeIds);
               }}
-              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold transition-all cursor-pointer text-[11px] border border-emerald-500/20"
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-semibold transition-all cursor-pointer text-[11px] border border-emerald-500/20"
             >
               {t('admOpsAExt.pc_selectOpenCount', { count: displayedGiveaways.filter(isGwActive).length })}
             </button>
@@ -2600,11 +2600,11 @@ async function toggleGiveaway(giveawayId, isActive) {
                         return (
                           <div className="space-y-1">
                             <div className="flex items-center gap-1 font-mono text-[11px] flex-wrap">
-                              <span className="text-slate-400 font-sans text-[10px] font-semibold">{t('admOpsAExt.pc_realLabel')}</span>
-                              <span className={`font-bold ${remaining > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
+                              <span className="text-slate-600 dark:text-slate-400 font-sans text-[10px] font-semibold">{t('admOpsAExt.pc_realLabel')}</span>
+                              <span className={`font-bold ${remaining > 0 ? 'text-emerald-800 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>
                                 {remaining}
                               </span>
-                              <span className="text-slate-400 text-[10px]">/{totalCount}</span>
+                              <span className="text-slate-600 dark:text-slate-400 text-[10px]">/{totalCount}</span>
 
                               {(() => {
                                 const rawPool = Array.isArray(gw.codes_pool) ? gw.codes_pool : [];
@@ -2625,7 +2625,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                                 <>
                                   <span className="text-slate-300 dark:text-slate-600 mx-0.5">•</span>
 
-                                  <span className="text-slate-400 font-sans text-[10px]">{t('admOpsAExt.pc_addedLabel')}</span>
+                                  <span className="text-slate-600 dark:text-slate-400 font-sans text-[10px]">{t('admOpsAExt.pc_addedLabel')}</span>
                                   {isSimOn && remaining > 0 ? (
                                     <span className="font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/40 px-1 rounded text-[10px]" title={t('admOpsAExt.pc_addedTitle', { cur: effectiveAddition, cfg: additionConfig })}>
                                       +{effectiveAddition}
@@ -2635,7 +2635,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                                       {t('admOpsAExt.pc_simOffBadge')}
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] text-rose-400 font-sans italic">
+                                    <span className="text-[10px] text-rose-700 dark:text-rose-300 font-sans italic">
                                       {t('admOpsAExt.pc_simOutBadge')}
                                     </span>
                                   )}
@@ -2643,7 +2643,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                               )}
 
                               {remaining === 0 && (
-                                <span className="ml-1 inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                                <span className="ml-1 inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20">
                                   {t('admOpsAExt.pc_outOfStock')}
                                 </span>
                               )}
@@ -2651,11 +2651,11 @@ async function toggleGiveaway(giveawayId, isActive) {
 
                             {isDevMode && showVirtualStats && (
                               <div className="flex items-center gap-1.5 font-mono text-[10px] bg-slate-50 dark:bg-slate-800/60 px-1.5 py-0.5 rounded-lg border border-slate-200/60 dark:border-slate-700/60">
-                                <span className="text-amber-500 dark:text-amber-400 font-sans text-[9px] font-bold flex items-center gap-0.5">
+                                <span className="text-amber-800 dark:text-amber-300 font-sans text-[9px] font-bold flex items-center gap-0.5">
                                   <Sparkles className="w-2.5 h-2.5" />
                                   {t('admOpsAExt.pc_displayLabel')}
                                 </span>
-                                <span className={`font-bold ${webDisplayRemaining > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-rose-500'}`}>
+                                <span className={`font-bold ${webDisplayRemaining > 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-rose-700 dark:text-rose-300'}`}>
                                   {t('admOpsAExt.pc_remainingShort', { count: webDisplayRemaining })}
                                 </span>
                                 <span className="text-slate-300 dark:text-slate-600">|</span>
@@ -2727,7 +2727,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                                       e.stopPropagation();
                                       handleResetGlobalCooldown(gw);
                                     }}
-                                    className="ml-1 text-[9px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer font-bold transition-all"
+                                    className="ml-1 text-[9px] px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer font-bold transition-all"
                                     title={t('admOpsAExt.pc_btnResetWaitingTitle')}
                                   >
                                     {t('admOpsAExt.pc_btnWaitingOpenNow')}
@@ -2754,8 +2754,8 @@ async function toggleGiveaway(giveawayId, isActive) {
                               <span
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border select-none ${
                                   active
-                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25'
+                                    ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
+                                    : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25'
                                 }`}
                               >
                                 <span
@@ -2766,7 +2766,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                                 <span>{active ? t('admOpsAExt.pc_statusOpen') : t('admOpsAExt.pc_statusClosed')}</span>
                               </span>
                               {!active && (
-                                <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium block mt-0.5">
+                                <span className="text-[10px] text-amber-800 dark:text-amber-300 font-medium block mt-0.5">
                                   {t('admOpsAExt.pc_closedStockHint', { count: poolCount })}
                                 </span>
                               )}
@@ -2815,7 +2815,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                             <button
                               type="button"
                               onClick={() => handleToggleActive(gw)}
-                              className="inline-flex items-center justify-center gap-1 w-full px-1.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[10.5px] font-bold transition-all cursor-pointer border border-emerald-500/25 shadow-2xs hover:scale-[1.02] active:scale-95"
+                              className="inline-flex items-center justify-center gap-1 w-full px-1.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-[10.5px] font-bold transition-all cursor-pointer border border-emerald-500/25 shadow-2xs hover:scale-[1.02] active:scale-95"
                               title={t('admOpsAExt.pc_btnReopenSingleTitle')}
                             >
                               <Play className="h-3 w-3 text-emerald-500 shrink-0" />
@@ -2827,7 +2827,7 @@ async function toggleGiveaway(giveawayId, isActive) {
                             <button
                               type="button"
                               onClick={() => setFomoAdjustCampaign(gw)}
-                              className="inline-flex items-center justify-center gap-1 w-full px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 text-[10.5px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-2xs"
+                              className="inline-flex items-center justify-center gap-1 w-full px-1.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10.5px] font-bold transition-colors cursor-pointer border border-amber-500/25 shadow-2xs"
                               title={t('admOpsAExt.pc_btnFomoTitle')}
                             >
                               <Sparkles className="h-3 w-3 text-amber-500 shrink-0" />
@@ -2898,7 +2898,7 @@ async function toggleGiveaway(giveawayId, isActive) {
               <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                 {t('admOpsAExt.pc_bottomApiTitle')}
               </h4>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400 font-mono font-bold">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-800 dark:text-purple-300 font-mono font-bold">
                 GIVEAWAYS_FULL
               </span>
             </div>
