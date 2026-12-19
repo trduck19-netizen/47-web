@@ -1,0 +1,55 @@
+{
+  "startedAt": "2026-12-19T06:38:24.606Z",
+  "checks": [
+    {
+      "route": "/vi/store",
+      "h1Count": 1,
+      "h1s": [
+        "C\\u1eeda H\\u00e0ng \\u0110a Ng\\u00e0nh"
+      ],
+      "orangeBanner": false,
+      "overflowPx": 0,
+      "bodyHasDuplicateHero": false
+    },
+    {
+      "route": "/vi/nhiem-vu",
+      "h1": "Gi\\u1edbi Thi\\u1ec7u S\\u00e0n & Gian H\\u00e0ng \\u2014 Gia H\\u1ea1n Th\\u1eddi Gian Gian H\\u00e0ng",
+      "ctaHref": "/vi/seller#/promo-extension",
+      "overflowPx": 0,
+      "hasLegacyGame": false,
+      "title": "Nhi\\u1ec7m V\\u1ee5 Gi\\u1edbi Thi\\u1ec7u S\\u00e0n & Gia H\\u1ea1n Gian H\\u00e0ng | Pine Universal Mall"
+    },
+    {
+      "route": "/en/missions",
+      "h1": "Promote the Marketplace & Your Shop \\u2014 Extend Shop Duration",
+      "hasLegacy": false,
+      "overflowPx": 0,
+      "title": "Platform & Shop Promotion Missions | Pine Universal Mall"
+    }
+  ],
+  "screenshots": [
+    {
+      "filename": "vi_desktop_store_single_hero.webp",
+      "kib": 68.3
+    },
+    {
+      "filename": "vi_desktop_missions_promo.webp",
+      "kib": 48.6
+    },
+    {
+      "filename": "en_desktop_missions_promo.webp",
+      "kib": 47.8
+    },
+    {
+      "filename": "vi_mobile_store_single_hero.webp",
+      "kib": 103.3
+    },
+    {
+      "filename": "vi_mobile_missions_promo.webp",
+      "kib": 61.3
+    }
+  ],
+  "consoleErrors": [],
+  "finishedAt": "2026-12-19T06:38:34.206Z"
+}
+STORE_MISSIONS_CDP_EXIT=0

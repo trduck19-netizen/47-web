@@ -45,6 +45,7 @@
 | **Release `#624` (`Wave 5/5`)** | Dec 16, 2026 | Completed 106-Bug Sitewide Remediation Plan (`81/81 -> 0` native browser dialogs via Top Layer `<dialog>` `AppDialogHost`, CSS `@layer base`, P3 auth/gateway hardening, deleted dead `orderService.ts`, TS debt ratcheted `795 -> 686 < 700`), Suite `#122` (`122/122` PASS, `docs/bao_cao_sua_106_loi_5_dot_16_12.md`). |
 | **Release `#625` (`35c28bcf`)** | Dec 17, 2026 | Synced 9 cloud commits (`Phase 9`, `10A`, `10B`, Waves `1–5`), applied Migrations `0111`–`0112`, and fixed `wrangler d1 execute --remote --file=` dropping `SELECT`/`PRAGMA` `results` arrays (`--command=` chunking `<= 6,000` chars). |
 | **Release `#626` (`4a5faa09`)** | Dec 17, 2026 | 4-wave full removal of legacy game news, game events, crawlers & game giftcodes (Option A preserving Lucky Wheel & commercial giveaway framework), Suite `#123` (`123/123` PASS), TS ratchet `686 -> 529`, `dist/` `78.10 -> 21.18 MiB` (`-72.9%`), `_worker.js` `7.37 -> 6.10 MiB`, live D1 sealed post-deploy. |
+| **Release `#627` (`16f097cc` -> `PLAN-01 v2`)** | Dec 17, 2026 | Completed `PLAN-02` (`ECHOID` cinematic fullscreen login synced with Admin Brand Identity, Suite `#124`) & `PLAN-01 v2` (100% English-first codebase standardization preserving 7 VI locale packs, permanent `check:no-vietnamese`, Suite `#125` — `125/125` PASS). |
 
 ---
 
