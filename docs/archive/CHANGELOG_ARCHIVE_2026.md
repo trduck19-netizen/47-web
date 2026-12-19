@@ -46,6 +46,7 @@
 | **Release `#625` (`35c28bcf`)** | Dec 17, 2026 | Synced 9 cloud commits (`Phase 9`, `10A`, `10B`, Waves `1–5`), applied Migrations `0111`–`0112`, and fixed `wrangler d1 execute --remote --file=` dropping `SELECT`/`PRAGMA` `results` arrays (`--command=` chunking `<= 6,000` chars). |
 | **Release `#626` (`4a5faa09`)** | Dec 17, 2026 | 4-wave full removal of legacy game news, game events, crawlers & game giftcodes (Option A preserving Lucky Wheel & commercial giveaway framework), Suite `#123` (`123/123` PASS), TS ratchet `686 -> 529`, `dist/` `78.10 -> 21.18 MiB` (`-72.9%`), `_worker.js` `7.37 -> 6.10 MiB`, live D1 sealed post-deploy. |
 | **Release `#627` (`16f097cc` -> `PLAN-01 v2`)** | Dec 17, 2026 | Completed `PLAN-02` (`ECHOID` cinematic fullscreen login synced with Admin Brand Identity, Suite `#124`) & `PLAN-01 v2` (100% English-first codebase standardization preserving 7 VI locale packs, permanent `check:no-vietnamese`, Suite `#125` — `125/125` PASS). |
+| **Release `#628` (`86c8061b` -> `8dc0a116`)** | Dec 17, 2026 | Post-release audit remediation for `0a34f805`: fixed ECHOID navbar/Light-Mode contrast, `/bao-mat` link, duplicate Admin CTA, mobile `19px` overflow & word-break, and gitignore-aware `check:no-vietnamese` (`ISSUE-453`, Suites `#124`–`#125`). |
 
 ---
 
